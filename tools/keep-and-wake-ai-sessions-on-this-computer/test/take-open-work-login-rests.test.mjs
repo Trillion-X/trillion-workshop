@@ -64,7 +64,8 @@ test('every login resting leaves the work untaken, and the card and the log name
   const pass = await runPass({ locate: located, settings: rested, call, computer: 'Mac', spawnRun: () => { throw new Error('must not start'); }, now: () => new Date(NOW), log: entry => lines.push(entry) });
   await Promise.all(pass.runs);
   assert.equal(calls.some(([path]) => path === '/handoffs/take'), false, 'nothing is taken while every login rests');
-  assert.deepEqual(lines.find(entry => entry.did === 'every login rests'), { did: 'every login rests', ai: 'claude', handoff_id: 'h1', until: SOONER });
+  assert.equal(lines.find(entry => entry.did === 'planned').left['its AI is resting'], 1);
+  assert.equal(calls.find(([path]) => path === '/agents/publish')[1].capacity.resting[0].until, SOONER);
 });
 
 test('a rest kept for the whole AI before rests were per login holds the pool\'s first login only', () => {

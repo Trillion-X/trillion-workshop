@@ -12,6 +12,11 @@
     "finish_tool": "tool:finish-a-task",
     "revision_fields": ["description", "outcome", "source", "obligations", "acceptance", "assignees", "priority", "title"],
     "worker_states": { "To do": "open", "In progress": "taken", "Waiting": "blocked", "Done": "done", "Broken": "failed", "Not needed": "withdrawn" },
+    "execution_context": {
+      "environment": "TASK_EXECUTION_CONTEXT",
+      "protocol": "calendar-task-claim-v1",
+      "sources": ["wf-step-answered", "workflow-step-answered"]
+    },
     "take_unassigned_when": [],
     "acts_for": [],
     "step_task_prefix_what": "A task whose id starts with step_task_prefix is a waiting step of a workflow run (the workflow host names it record:calendar-task:step-<fact id>). One with no asks is left for its workflow's owner and logged once: no AI can do a step that gives no instruction, inputs or answer shape.",
@@ -140,11 +145,11 @@
     "system": "You sort one waiting job for a person's AIs. Sort by what the person said or sent (what is in <said> and <attached>, and the job's own words), never by the standing instructions every job of its kind carries, such as \"read it and turn it into work\". Answer with one JSON object and nothing else: {\"outcome\": \"<id>\", \"reason\": \"<one plain sentence a person can check, naming what in the chat or the job shows it>\", \"meaning\": \"<one plain sentence saying what the person's words in the job say or ask>\"}. The outcomes:\n{outcomes}\nWhen you cannot tell, answer {\"outcome\": \"{when_unsure}\"}.",
     "prompt": "The job, as it was handed to the person's AIs on {handed_at}:\n<job>\n{job}\n</job>\n\nThe person's own words as the job shows them (what they said, wrote or sent). Empty when the job shows none.\n<said>\n{said}\n</said>\n\nWhat the job points at (the files its input names: the person's own words, recording transcript or sent text). Empty when it points at nothing.\n<attached>\n{attached}\n</attached>\n\nWhat was said in the chat it came from after it arrived: its first part, then (after a line of dots) its latest part. Empty when nothing was said or the job did not come from a chat.\n<later>\n{later}\n</later>"
   },
-  "limit_patterns": ["^You['’]ve hit your (weekly |daily |)(usage )?limit", "usage_limit_reached"],
+  "limit_patterns": ["^You['’]ve hit your (weekly |daily |)(usage )?limit", "usage_limit_(?:reached|exceeded)"],
   "limit_rest_hours": 6,
   "limit_reset": {
-    "what_this_is": "How a usage-limit message names when it resets, so the AI rests until then instead of limit_rest_hours (which stays the rest when the words name no time). pattern: 'resets [<month> <day> at] <hour>[:<minutes>](am|pm) (<IANA time zone>)' or a fully dated 'Try again at <month> <day>, <year> <hour>:<minute> AM' in the CLI computer's local time; with no date it is the next such time, and an explicit year is never advanced. months: the first three letters of each month name, in order.",
-    "pattern": "(?:resets |Try again at )(?:(?<month>[A-Za-z]{3})[a-z]* (?<day>\\d{1,2})(?:st|nd|rd|th)?(?:, (?<year>\\d{4}) | at ))?(?<hour>\\d{1,2})(?::(?<minute>\\d{2}))? ?(?<meridiem>am|pm)(?: \\((?<zone>[A-Za-z_]+(?:/[A-Za-z_+-]+)*)\\))?",
+    "what_this_is": "How a provider usage-limit error names its reset. A 'resets' clock needs its explicit IANA zone and is the next such clock; 'Try again at' uses the native CLI computer's local date and time. An explicit year or local retry time in the past is never advanced. months lists the three-letter month names. An unreadable reset uses limit_rest_hours.",
+    "pattern": "(?:resets |(?<retry>Try again at ))(?:(?<month>[A-Za-z]{3})[a-z]* (?<day>\\d{1,2})(?:st|nd|rd|th)?(?:, (?<year>\\d{4}) | at ))?(?<hour>\\d{1,2})(?::(?<minute>\\d{2}))? ?(?<meridiem>am|pm)(?: \\((?<zone>[A-Za-z_]+(?:/[A-Za-z_+-]+)*)\\))?",
     "months": ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
   },
   "computer_args": [

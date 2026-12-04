@@ -11,7 +11,8 @@
     "working": "It is working again.",
     "answered": "It answered again at {at}.",
     "board_rows_closed": "No open board row names it any more.",
-    "not_stopped": "It is no longer stopped: neither it nor any of its helper AIs is stopped now."
+    "not_stopped": "It is no longer stopped: neither it nor any of its helper AIs is stopped now.",
+    "intentional_stop": "The chat was stopped deliberately, so automatic recovery is withheld."
   },
   "chats": [
     {
@@ -109,7 +110,8 @@
             }
           ],
           "finished": true,
-          "why": "the person stopped it themselves"
+          "why": "the person stopped it themselves",
+          "intentional_stop": true
         },
         {
           "when": [
@@ -128,7 +130,8 @@
             }
           ],
           "finished": true,
-          "why": "the person stopped it themselves"
+          "why": "the person stopped it themselves",
+          "intentional_stop": true
         },
         {
           "when": [
@@ -157,6 +160,17 @@
         }
       ],
       "queued": {
+        "delivered": [
+          {
+            "when": [{ "path": ["type"], "equals": "user" }],
+            "text_path": ["message", "content"],
+            "prefixes": ["Another Claude session sent a message:\n"]
+          },
+          {
+            "when": [{ "path": ["type"], "equals": "attachment" }, { "path": ["attachment", "type"], "equals": "queued_command" }],
+            "text_path": ["attachment", "prompt"]
+          }
+        ],
         "enqueue": {
           "path": [
             "operation"
@@ -299,10 +313,21 @@
                 "payload",
                 "type"
               ],
-              "one_of": [
-                "task_complete",
-                "turn_aborted"
-              ]
+              "equals": "turn_aborted"
+            }
+          ],
+          "finished": true,
+          "intentional_stop": true,
+          "why": "A turn explicitly aborted without a provider error is not automatically resumed."
+        },
+        {
+          "when": [
+            {
+              "path": [
+                "payload",
+                "type"
+              ],
+              "equals": "task_complete"
             }
           ],
           "finished": true

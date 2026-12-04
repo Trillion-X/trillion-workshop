@@ -19,3 +19,52 @@ test('a signed event kept before 202 survives restart and is not replayed after 
     assert.deepEqual(receiverInbox(folder).pending(), []);
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
+
+test('failed delivery retries retain their backoff and budget through restart and duplicate events', () => {
+  const folder = tempFolder(join(tmpdir(), 'receiver-budget-'));
+  let at = new Date('2026-12-04T06:00:00Z');
+  const open = () => receiverInbox(folder, { now: () => at, retrySeconds: [5, 30] });
+  try {
+    const event = { type: 'handoff.finished', subject_id: 'h_result' };
+    open().accept('ev_result', event);
+    assert.equal(open().begin('ev_result').attempts, 1);
+    open().failed('ev_result', 'Recipient exited 7.');
+    open().accept('ev_result', event);
+    assert.equal(open().begin('ev_result'), null);
+    assert.deepEqual(open().pending(), []);
+    at = new Date(at.getTime() + 5000);
+    assert.equal(open().begin('ev_result').attempts, 2);
+    open().failed('ev_result', 'Recipient still unavailable.');
+    at = new Date(at.getTime() + 30000);
+    assert.equal(open().begin('ev_result').attempts, 3);
+    const exhausted = open().failed('ev_result', 'Final allowed attempt failed.');
+    assert.equal(exhausted.state, 'failed');
+    assert.equal(exhausted.next_at, null);
+    assert.equal(exhausted.event.subject_id, 'h_result');
+    assert.equal(exhausted.last_error, 'Final allowed attempt failed.');
+    at = new Date(at.getTime() + 86_400_000);
+    open().accept('ev_result', event);
+    assert.equal(open().begin('ev_result'), null);
+    assert.deepEqual(open().pending(), []);
+    assert.equal(open().read('ev_result').state, 'failed');
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('disappearing during every command cannot create an unbounded restart loop', () => {
+  const folder = tempFolder(join(tmpdir(), 'receiver-interrupted-'));
+  let at = new Date('2026-12-04T06:00:00Z');
+  const open = () => receiverInbox(folder, { now: () => at, retrySeconds: [5] });
+  try {
+    open().accept('ev_interrupted', { type: 'proof.result', subject_id: 'h_result' });
+    assert.equal(open().begin('ev_interrupted').attempts, 1);
+    assert.equal(open().begin('ev_interrupted'), null);
+    at = new Date(at.getTime() + 5000);
+    assert.equal(open().begin('ev_interrupted').attempts, 2);
+    at = new Date(at.getTime() + 5000);
+    const exhausted = open().begin('ev_interrupted');
+    assert.equal(exhausted.state, 'failed');
+    assert.match(exhausted.last_error, /stopped during/);
+    assert.equal(exhausted.attempts, 2);
+    assert.deepEqual(open().pending(), []);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});

@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findStoppedChats, processAlive, readRules } from '../harness/wake-handlers/wake-stopped-chats.mjs';
+import { findStoppedChats, pendingOf, processAlive, readRules } from '../harness/wake-handlers/wake-stopped-chats.mjs';
 
 const NOW = Date.parse('2026-11-30T20:00:00Z');
 const OLD = NOW - 60 * 60_000;
@@ -46,6 +46,96 @@ const cutOff = { type: 'user', message: { content: [{ type: 'tool_result', conte
 const apiError = { type: 'assistant', isApiErrorMessage: true, message: { stop_reason: 'stop_sequence' }, timestamp: '2026-11-30T18:52:00Z' };
 const liveRow = (n, fields) => ({ pid: process.pid, sessionId: session(n), kind: 'interactive', status: 'busy', statusUpdatedAt: NOW - 60_000, ...fields });
 const ids = answer => answer.stopped.map(entry => [entry.source_id.replace(/-aaaa-4bbb-8ccc-dddddddddddd$/, ''), entry.kind, entry.reason]).sort();
+
+test('a dequeued prompt counts delivered only when its actual consumed user or queued-command row exists', () => {
+  const queued = readRules().chats.find(chat => chat.id === 'claude-code').queued;
+  const enqueue = content => ({ type: 'queue-operation', operation: 'enqueue', content });
+  const dequeue = { type: 'queue-operation', operation: 'dequeue' };
+  const user = content => ({ type: 'user', entrypoint: 'sdk-cli', promptSource: 'sdk', message: { role: 'user', content } });
+  assert.equal(pendingOf([enqueue('install the prepared correction'), dequeue], queued), 1,
+    'a host can disappear after dequeue but before the message reaches the actual conversation');
+  assert.equal(pendingOf([enqueue('install the prepared correction'), dequeue, user('install the prepared correction')], queued), 0,
+    'the observed Claude 2.1.332 installer sequence has actually delivered the prompt');
+  assert.equal(pendingOf([enqueue('original'), dequeue, user('unrelated')], queued), 1);
+  assert.equal(pendingOf([enqueue('original'), user([{ type: 'tool_result', content: 'original' }])], queued), 1,
+    'a quoted tool result cannot acknowledge a queued prompt');
+  assert.equal(pendingOf([enqueue('original'), user([{ type: 'text', text: 'original' }])], queued), 0);
+  assert.equal(pendingOf([enqueue('same'), enqueue('same'), user('same')], queued), 1,
+    'one consumed row acknowledges only one queued occurrence');
+  assert.equal(pendingOf([enqueue('cancelled'), { type: 'queue-operation', operation: 'remove', content: 'cancelled' }], queued), 0);
+  assert.equal(pendingOf([enqueue('peer message'), user('Another Claude session sent a message:\npeer message')], queued), 0);
+  assert.equal(pendingOf([enqueue('peer message'), { type: 'attachment', attachment: { type: 'queued_command', origin: { kind: 'peer' }, prompt: 'peer message' } }], queued), 0);
+  assert.equal(pendingOf([enqueue(''), user([{ type: 'tool_result', content: 'anything' }])], queued), 1,
+    'an unrecognized textless queue entry is retained, not acknowledged by empty extracted text');
+});
+
+test('an intentional stop is never recovered through stale board ownership, even outside the look-back window', () => {
+  const w = world();
+  try {
+    const stoppedAt = '2026-11-29T18:41:00Z';
+    w.claude(1, [{ type: 'user', message: { content: '[Request interrupted by user]' }, timestamp: stoppedAt }], NOW - 25 * 60 * 60_000);
+    w.claude(2, [{ type: 'user', message: { content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] }, timestamp: stoppedAt }], NOW - 25 * 60 * 60_000);
+    const codexPath = w.codex(3, [{ type: 'event_msg', payload: { type: 'turn_aborted' }, timestamp: stoppedAt }], NOW - 25 * 60 * 60_000);
+    const board_rows = [1, 2, 3].map(n => ({ id: `record:calendar-task:stopped-${n}`, session: session(n).slice(0, 8) }));
+    const open = [
+      ...[1, 2].map(n => ({ source_id: `claude-code:${session(n)}`, stopped_at: stoppedAt, transcript: w.claudePath(n), kind: 'gone' })),
+      { source_id: `codex:${session(3)}`, stopped_at: stoppedAt, transcript: codexPath, kind: 'gone' },
+    ];
+    const answer = w.check({ board_rows, open });
+    assert.deepEqual(answer.stopped, []);
+    assert.equal(answer.settled.length, 3);
+    assert.ok(answer.settled.every(row => row.why === readRules().settled.intentional_stop));
+  } finally { w.done(); }
+});
+
+test('stopping a parent chat also fences its failed helper lanes and stale waiting status', () => {
+  const w = world();
+  try {
+    w.claude(1, [{ type: 'user', message: { content: '[Request interrupted by user]' }, timestamp: '2026-11-30T19:00:00Z' }]);
+    w.write(join(w.home, '.claude', 'projects', 'proj', session(1), 'subagents', 'agent-aold-failure-0123456789abcdef.jsonl'), [apiError]);
+    const open = [{ source_id: `claude-code:${session(1)}`, stopped_at: apiError.timestamp, kind: 'stopped' }];
+    assert.deepEqual(w.check({ open }).stopped, []);
+    w.liveFile('1', liveRow(1, { kind: 'bg', status: 'waiting', statusUpdatedAt: NOW - 10 * 60_000, waitingFor: 'permission' }));
+    const answer = w.check({ open, board_rows: [{ id: 'record:calendar-task:old', session: session(1).slice(0, 8) }] });
+    assert.deepEqual(answer.stopped, []);
+    assert.equal(answer.settled[0].why, readRules().settled.intentional_stop);
+  } finally { w.done(); }
+});
+
+test('a newer request after an intentional stop can be recovered, and a provider error is never treated as an intentional abort', () => {
+  const w = world();
+  try {
+    w.claude(1, [{ type: 'user', message: { content: '[Request interrupted by user]' }, timestamp: '2026-11-30T18:00:00Z' }, cutOff]);
+    w.codex(2, [{ type: 'event_msg', payload: { type: 'turn_aborted', error: { message: 'service unavailable' } }, timestamp: '2026-11-30T18:45:00Z' }]);
+    assert.deepEqual(ids(w.check()), [
+      ['claude-code:00000001', 'stopped', 'being cut off before its turn finished'],
+      ['codex:00000002', 'stopped', 'an error from the AI service'],
+    ]);
+  } finally { w.done(); }
+});
+
+test('headless work whose program owns recovery is not rediscovered through board rows', () => {
+  const w = world();
+  try {
+    w.write(w.claudePath(1), [{ type: 'user', entrypoint: 'sdk-cli', message: { content: 'program-owned work' } }, cutOff]);
+    assert.deepEqual(w.check({ board_rows: [{ id: 'record:calendar-task:program-owned', session: session(1).slice(0, 8) }] }).stopped, []);
+  } finally { w.done(); }
+});
+
+test('a known usage-limit stop remains open before its reset, then is detected with the same stop identity', () => {
+  const w = world();
+  try {
+    const stopped_at = '2026-11-30T19:10:00Z';
+    w.codex(1, [{ timestamp: stopped_at, type: 'event_msg', payload: { type: 'task_complete', error: { codex_error_info: 'usage_limit_exceeded' } } }]);
+    const open = [{ source_id: `codex:${session(1)}`, stopped_at, kind: 'stopped' }];
+    const beforeReset = w.check({ open });
+    assert.deepEqual(beforeReset.stopped, []);
+    assert.deepEqual(beforeReset.settled, [], 'a cooldown is not successful continuation');
+    const afterReset = w.check({ open }, Date.parse('2026-11-30T20:13:00Z'));
+    assert.equal(afterReset.stopped[0].stopped_at, stopped_at);
+    assert.deepEqual(afterReset.settled, []);
+  } finally { w.done(); }
+});
 
 test('a cut-off chat, a usage limit past its reset and a service error are stopped; finished, interrupted, moving, headless and not-yet-reset chats are not', () => {
   const w = world();

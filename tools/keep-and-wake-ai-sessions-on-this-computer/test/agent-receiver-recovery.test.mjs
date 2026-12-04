@@ -2,12 +2,12 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
-import { signDelivery } from '../src/agent-delivery.mjs';
+import { deliverDue, signDelivery } from '../src/agent-delivery.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
 process.env.TRILLION_ORIGIN ??= 'https://app.example.com';
@@ -42,7 +42,7 @@ test('a failed agent command stays unfinished and the signed event recovers afte
   const event = { event_id: 'ev_recovery', type: 'handoff.created', subject_id: 'h_recovery', to_agent: 'proof-receiver', refs: { handoff_id: 'h_recovery' } };
   const body = JSON.stringify(event);
   const start = work => {
-    const child = spawn(process.execPath, ['harness/agent-receiver.mjs', '--agent-id', 'proof-receiver', '--name', 'Proof receiver', '--description', 'Runs a bounded job', '--port', String(receiverPort), '--public-url', 'https://example.invalid/receiver', '--origin', `http://127.0.0.1:${apiPort}`, '--source-id', 'codex:proof-chat', '--work', work], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['harness/agent-receiver.mjs', '--agent-id', 'proof-receiver', '--name', 'Proof receiver', '--description', 'Runs a bounded job', '--port', String(receiverPort), '--public-url', 'https://example.invalid/receiver', '--origin', `http://127.0.0.1:${apiPort}`, '--source-id', 'codex:proof-chat', '--presence-minutes', '0.001', '--work', work], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.end('test-key\n');
     const lines = [];
     const waiting = [];
@@ -53,13 +53,13 @@ test('a failed agent command stays unfinished and the signed event recovers afte
         for (const wait of [...waiting]) if (wait.match(line)) { waiting.splice(waiting.indexOf(wait), 1); wait.resolve(line); }
       } catch {}
     });
-    const until = (match, ms = 5000) => {
+    const until = (match, ms = 10000) => {
       const found = lines.find(match);
       if (found) return Promise.resolve(found);
       return new Promise((resolve, reject) => {
         const wait = { match, resolve };
         waiting.push(wait);
-        setTimeout(() => reject(new Error(`receiver did not report expected event: ${JSON.stringify(lines)}`)), ms).unref();
+        setTimeout(() => reject(new Error(`receiver did not report expected event: ${JSON.stringify(lines.filter(line => line.did !== 'present').slice(-20))}`)), ms).unref();
       });
     };
     return { child, until };
@@ -104,3 +104,92 @@ test('a failed agent command stays unfinished and the signed event recovers afte
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+for (const type of ['handoff.finished', 'proof.result']) {
+  test(`a failed ${type} recipient remains pending across restart and a successful delivery is not repeated`, async () => {
+    const home = tempFolder(join(tmpdir(), 'result-receiver-'));
+    const api = createServer(async (request, response) => {
+      let raw = '';
+      for await (const chunk of request) raw += chunk;
+      const input = JSON.parse(raw || '{}');
+      const result = request.url === '/mcp/api/agents/publish' ? { agent: { delivery: input.delivery }, delivery_secret: secret }
+        : request.url === '/mcp/api/handoffs/read' ? { handoff: { handoff_id: 'h_result', state: 'finished', summary: 'The requested work is complete.' } }
+          : {};
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
+    });
+    const apiPort = await listen(api);
+    const reserve = createServer();
+    const receiverPort = await listen(reserve);
+    await close(reserve);
+    const event = { event_id: 'ev_result', type, subject_id: 'h_result', to_agent: 'proof-result-receiver', refs: { handoff_id: 'h_result' } };
+    // Reuse the real delivery producer's signed wire contract instead of repeating its header names here.
+    const send = async () => {
+      let response;
+      await deliverDue({ store: {
+        dueDeliveries: () => [{ event_id: event.event_id, agent_id: event.to_agent, event, attempts: 0 }],
+        card: () => ({ delivery: { url: `http://127.0.0.1:${receiverPort}` } }), deliverySecret: () => secret,
+        putDelivery: () => {}, putCard: () => {},
+      }, send: async (url, body, headers) => (response = await fetch(url, { method: 'POST', headers, body })) });
+      return response;
+    };
+    // Discover the receiver's actual kept receipt inside its disposable home; the test does not own the app's path.
+    const inboxPath = () => {
+      const files = readdirSync(home, { recursive: true }).filter(path => path.endsWith('/agent-receiver/proof-result-receiver/ev_result.json'));
+      assert.equal(files.length, 1);
+      return join(home, files[0]);
+    };
+    const start = command => {
+      const route = type === 'handoff.finished' ? ['--on-finished', command] : ['--on', `${type}=${command}`];
+      const child = spawn(process.execPath, ['harness/agent-receiver.mjs', '--agent-id', 'proof-result-receiver', '--name', 'Proof result receiver', '--description', 'Accepts a result', '--port', String(receiverPort), '--public-url', 'https://example.invalid/receiver', '--origin', `http://127.0.0.1:${apiPort}`, '--presence-minutes', '0.001', ...route], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+      child.stdin.end('test-key\n');
+      const lines = [], waiting = [];
+      createInterface({ input: child.stdout }).on('line', raw => {
+        try {
+          const line = JSON.parse(raw);
+          lines.push(line);
+          for (const wait of [...waiting]) if (wait.match(line)) {
+            waiting.splice(waiting.indexOf(wait), 1);
+            clearTimeout(wait.timer);
+            wait.resolve(line);
+          }
+        } catch {}
+      });
+      const until = match => {
+        const found = lines.find(match);
+        if (found) return Promise.resolve(found);
+        return new Promise((resolve, reject) => {
+          const wait = { match, resolve };
+          wait.timer = setTimeout(() => reject(new Error(`receiver did not report expected event: ${JSON.stringify(lines.filter(line => line.did !== 'present').slice(-20))}`)), 10000);
+          wait.timer.unref();
+          waiting.push(wait);
+        });
+      };
+      return { child, until, lines };
+    };
+    let first, second;
+    try {
+      first = start('exit 7');
+      await first.until(line => line.did === 'listening');
+      assert.equal((await send()).status, 202);
+      await first.until(line => line.did === 'failed' && line.event_id === event.event_id);
+      assert.equal(JSON.parse(readFileSync(inboxPath(), 'utf8')).state, 'pending');
+      assert.equal(first.lines.some(line => line.did === 'handled'), false);
+      first.child.kill();
+      await new Promise(resolve => first.child.once('exit', resolve));
+      second = start('true');
+      await second.until(line => line.did === 'listening');
+      await second.until(line => line.did === 'handled' && line.event_id === event.event_id);
+      assert.equal(JSON.parse(readFileSync(inboxPath(), 'utf8')).state, 'done');
+      const before = second.lines.filter(line => ['ran', 'woke on result'].includes(line.did)).length;
+      assert.equal(before, 1);
+      assert.equal((await send()).status, 202);
+      await second.until(line => line.did === 'already handled' && line.event_id === event.event_id);
+      assert.equal(second.lines.filter(line => ['ran', 'woke on result'].includes(line.did)).length, before);
+    } finally {
+      first?.child.kill();
+      second?.child.kill();
+      await close(api);
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}

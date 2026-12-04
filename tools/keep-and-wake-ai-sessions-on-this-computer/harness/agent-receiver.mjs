@@ -18,7 +18,8 @@
 //                     sends that event back to the sender about the same subject, once per event (the command never
 //                     holds the account key); a type with no command is logged only
 // Every --presence-minutes it reports it is present (agent_presence) and renews its capacity; neither returns work.
-// Each event is checked against its signature and saved before 202; unfinished events replay after restart or presence.
+// Each event is checked against its signature and saved before 202; unfinished events replay after restart or presence,
+// within the delivery rail's existing retry budget and backoff. Exhaustion remains a failed receipt, never completion.
 // --fail-first answers the first n events
 // with 503, to show that the service tries again. One JSON line per thing that happened goes to stdout.
 import { createServer } from 'node:http';
@@ -74,9 +75,14 @@ function run(command, input) {
     const child = spawn('/bin/sh', ['-c', command], { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
+    let inputError = null;
     child.stdout.on('data', chunk => { out += chunk; });
     child.stderr.on('data', chunk => { err += chunk; });
-    child.on('close', code => resolve({ code, out: out.trim(), err: err.trim() }));
+    child.on('error', error => resolve({ code: -1, out: out.trim(), err: error.message }));
+    // A command can exit before reading its input. Its exit status still decides success; a broken stdin pipe must
+    // not crash the receiver and lose every other pending delivery with it.
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') inputError = error; });
+    child.on('close', code => resolve({ code: inputError && code === 0 ? -1 : code, out: out.trim(), err: inputError?.message ?? err.trim() }));
     child.stdin.end(JSON.stringify(input));
   });
 }
@@ -92,9 +98,8 @@ const inFlight = new Set();
 let replaying = null;
 const replayPending = () => {
   replaying ??= (async () => {
-    try { for (const [eventId] of inbox.pending()) await processEvent(eventId); }
-    finally { replaying = null; }
-  })();
+    for (const [eventId] of inbox.pending()) await processEvent(eventId);
+  })().finally(() => { replaying = null; });
   return replaying;
 };
 const presence = async () => {
@@ -112,8 +117,13 @@ let failFirst = Number(args['fail-first'] ?? 0);
 
 function processEvent(eventId) {
   if (inFlight.has(eventId)) return Promise.resolve();
-  const entry = inbox.read(eventId);
-  if (entry?.state !== 'pending') return Promise.resolve();
+  const entry = inbox.begin(eventId);
+  if (!entry) return Promise.resolve();
+  if (entry.state === 'failed') {
+    log({ did: 'recovery exhausted', event_id: eventId, subject_id: entry.event.subject_id,
+      attempts: entry.attempts, error: entry.last_error });
+    return Promise.resolve();
+  }
   inFlight.add(eventId);
   return handle(entry.event, eventId).then(() => {
     inbox.done(eventId);
@@ -123,7 +133,9 @@ function processEvent(eventId) {
       inbox.refused(eventId, error.message);
       return log({ did: 'not for this receiver', event_id: eventId, subject_id: entry.event.subject_id, reason: error.message });
     }
-    log({ did: 'failed', event_id: eventId, subject_id: entry.event.subject_id, error: error.message });
+    const failure = inbox.failed(eventId, error.message);
+    log({ did: 'failed', event_id: eventId, subject_id: entry.event.subject_id, error: error.message,
+      state: failure?.state, attempts: failure?.attempts, next_at: failure?.next_at });
   }).finally(() => inFlight.delete(eventId));
 }
 
@@ -186,13 +198,19 @@ async function handle(event, eventId) {
   if (event.type === 'handoff.finished') {
     const read = await call('/handoffs/read', { handoff_id: event.subject_id });
     log({ did: 'woke on result', handoff_id: event.subject_id, taken_by: read.handoff.taken_by, summary: read.handoff.summary });
-    if (args['on-finished']) await run(args['on-finished'], read.handoff);
+    if (args['on-finished']) {
+      const delivered = await run(args['on-finished'], read.handoff);
+      if (delivered.code !== 0) throw new Error(delivered.err || `The result handler ended with ${delivered.code}.`);
+    }
     return;
   }
   const command = handlers.get(event.type);
   if (!command) return log({ did: 'no command for this type', type: event.type, subject_id: event.subject_id });
   const done = await run(command, event);
   log({ did: 'ran', type: event.type, subject_id: event.subject_id, ok: done.code === 0, output: done.out.slice(0, 200) });
+  // A receipt means the recipient command succeeded. Keep failures in the existing durable inbox so restart or
+  // the existing presence cadence can retry; do not acknowledge a lost message as completed work.
+  if (done.code !== 0) throw new Error(done.err || `The ${event.type} handler ended with ${done.code}.`);
   let reply = null;
   try { reply = JSON.parse(done.out.split('\n').at(-1)).reply ?? null; } catch { reply = null; }
   if (!reply || !event.from_agent) return;

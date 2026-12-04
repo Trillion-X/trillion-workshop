@@ -65,13 +65,13 @@ export function rowsOf(text) {
 
 /**
  * What a chat's transcript says about its last turn, from its rows in order.
- * → null (no turn row: nothing to judge) | { finished: true, row } | { stopped: reason, row, resumes_at_ms | null, idle_too }
+ * → null (no turn row: nothing to judge) | { finished: true, row, intentional_stop? } | { stopped: reason, row, resumes_at_ms | null, idle_too }
  */
 export function judge(rows, chat) {
   const last = rows.findLast(row => holds(row, chat.turn_row));
   if (!last) return null;
   const rule = chat.rows.find(item => item.when.every(test => holds(last, test)));
-  if (!rule || rule.finished) return { finished: true, row: last };
+  if (!rule || rule.finished) return { finished: true, row: last, ...(rule?.intentional_stop ? { intentional_stop: true } : {}) };
   const stoppedMs = Date.parse(last.timestamp ?? '') || null;
   let resumesMs = null;
   if (rule.resumes_at) {
@@ -170,10 +170,20 @@ export function liveStates(live, rows, { now, isAlive = processAlive }) {
   return states;
 }
 
-/** The messages waiting in a transcript: enqueued rows not matched by a later remove with the same text. */
+/** Messages without a later cancellation or matching consumed message. A dequeue alone is not delivery: a host can
+ * remove a queue entry and stop before putting that prompt into the conversation. The same source rows used by the
+ * existing transcript keeper prove consumption, without attributing SDK or peer prompts to the person. */
 export function pendingOf(rows, queued) {
   const waiting = [];
   for (const row of rows) {
+    const delivered = (queued.delivered ?? []).find(rule => rule.when.every(test => holds(row, test)));
+    if (delivered) {
+      let text = textOf(at(row, delivered.text_path));
+      const prefix = (delivered.prefixes ?? []).find(value => text.startsWith(value));
+      if (prefix) text = text.slice(prefix.length);
+      const i = text ? waiting.indexOf(text) : -1;
+      if (i >= 0) waiting.splice(i, 1);
+    }
     if (!holds(row, queued.row)) continue;
     const text = textOf(at(row, queued.text_path));
     if (holds(row, queued.enqueue)) waiting.push(text);
@@ -246,30 +256,35 @@ export function findStops(rules, here, { now, judged = new Set() }) {
       if (chat.skip_when.some(test => head.some(row => holds(row, test)))) continue;
       const state = live.get(item.session);
       if (state?.working) continue;
+      const verdict = lastTurn(item.path, chat, rules, item.stat.size);
+      // A deliberate stop fences the whole chat, including older failed helper lanes and stale board ownership.
+      // A later request replaces this last-turn verdict and can be recovered in the normal way.
+      if (verdict?.intentional_stop) continue;
       const base = { source_id, chat: chat.id, session: item.session, chat_transcript: item.path };
       if (state?.stuck) {
         stops.push({ ...base, lane: null, reason: state.stuck.reason, stopped_at: new Date(state.stuck.since_ms).toISOString(),
           transcript: item.path, queued_messages: queuedOf(item.path, rules, chat), stuck: true });
         continue;
       }
-      const verdict = lastTurn(item.path, chat, rules, item.stat.size);
       const laneVerdicts = item.lanes.map(lane => lastTurn(lane.path, chat, rules, lane.stat.size));
       const quietMs = Math.max(quietOf(verdict, item.stat), ...item.lanes.map((lane, i) => quietOf(laneVerdicts[i], lane.stat)));
       if (quietMs > quietBefore) continue;
-      // Judged this check: active in the look-back window and quiet long enough to judge, so if it is not stopped now it
-      // went on. A turn still running is never judged: a chat that fails on every turn would settle and stop again.
-      judged.add(source_id);
       // An idle live session is judged only by the rows that say they hold for one (idle_too).
-      const ready = found => found?.stopped && (!state?.idle || found.idle_too)
-        && (found.resumes_at_ms ?? 0) + rules.after_reset_minutes * 60_000 <= now;
+      const applies = found => found?.stopped && (!state?.idle || found.idle_too);
+      const ready = found => applies(found) && (found.resumes_at_ms ?? 0) + rules.after_reset_minutes * 60_000 <= now;
+      let remainsStopped = applies(verdict);
       const stopOf = (found, path, lane) => ({ ...base, lane, reason: found.stopped,
         stopped_at: found.row.timestamp ?? new Date(statOf(path)?.mtimeMs ?? now).toISOString(), transcript: path,
         queued_messages: queuedOf(path, rules, chat) });
       if (ready(verdict)) stops.push(stopOf(verdict, item.path, null));
       for (const [i, lane] of item.lanes.entries()) {
         if (lane.stat.mtimeMs < since || newestLane.get(lane.name) > lane.stat.mtimeMs) continue;
+        remainsStopped ||= applies(laneVerdicts[i]);
         if (ready(laneVerdicts[i])) stops.push(stopOf(laneVerdicts[i], lane.path, lane.name));
       }
+      // Waiting for a usage limit's reset is not evidence of recovery. Otherwise the same stop is closed now and
+      // reopened after reset, creating another recovery run for work whose state never changed.
+      if (!remainsStopped) judged.add(source_id);
     }
   }
   return stops;
@@ -321,7 +336,9 @@ export function addBoardRows(sessions, here, rules, { now, board_rows }) {
     if (typeof row?.id !== 'string' || typeof row?.session !== 'string' || !row.session) continue;
     const found = transcriptStartingWith(here, row.session);
     if (!found || found.live.has(found.session)) continue;
+    if (found.chat.skip_when.some(test => headRows(found.path, rules).some(row => holds(row, test)))) continue;
     const verdict = lastTurn(found.path, found.chat, rules, found.stat.size);
+    if (verdict?.intentional_stop) continue;
     const quietMs = quietOf(verdict, found.stat);
     if (now - quietMs < rules.quiet_minutes * 60_000) continue;
     const source_id = `${found.chat.source_prefix}${found.session}`;
@@ -354,7 +371,9 @@ export function settledOf(open, sessions, here, rules, { now, judged = new Set()
     const stat = path ? statOf(path) : null;
     const verdict = stat?.isFile() ? lastTurn(path, place.chat, rules, stat.size) : null;
     const turnMs = Date.parse(verdict?.row?.timestamp ?? '');
-    if (verdict?.finished && Number.isFinite(turnMs) && Number.isFinite(stoppedMs) && turnMs > stoppedMs) {
+    if (verdict?.intentional_stop) {
+      settled.push({ source_id: row.source_id, why: rules.settled.intentional_stop, at: verdict.row.timestamp ?? new Date(now).toISOString(), intentional_stop: true });
+    } else if (verdict?.finished && Number.isFinite(turnMs) && Number.isFinite(stoppedMs) && turnMs > stoppedMs) {
       settled.push({ source_id: row.source_id, why: fill(rules.settled.answered, { at: verdict.row.timestamp }), at: verdict.row.timestamp });
     } else if (row.kind === 'gone') {
       settled.push({ source_id: row.source_id, why: rules.settled.board_rows_closed, at: new Date(now).toISOString() });

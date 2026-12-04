@@ -55,9 +55,9 @@
 //
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, freemem, homedir, hostname, loadavg } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiOrder, chosenAi as chosenAiOnThisComputer, computerSettings } from './chosen-ai.mjs';
 import { isOwnWork, takingOrder } from '../src/own-work.mjs';
@@ -195,6 +195,7 @@ export function hasHeadroom(measured, limits) {
 }
 
 const cannotFinishHere = read => (Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
+  : Array.isArray(read?.obligations) && read.obligations.length ? 'the task names obligations that require their original consumer checks'
   : read?.asks?.submit ? uncheckable(read.asks.submit) : null);
 // What a step's AI works from, as its workflow gave it, for the task prompt: the step's own input (every asks field but do,
 // submit and checks) and, for a step of an engine run, that run's input and its earlier steps' answers (told_as.payload.run,
@@ -217,6 +218,19 @@ const sameClaim = (task, job) => typeof job?.agent_id === 'string' && job.agent_
   && task?.taken_by === job.agent_id && task.taken_at === job.taken_at;
 // The file a task run writes its answer to ({result, evidence}); this computer checks it and finishes the task (finishFromAnswer).
 export const resultFileOf = (settings, handoff_id) => join(home(settings.state_folder), 'results', `${encodeURIComponent(handoff_id)}.json`);
+
+/** A workflow step's existing parent, carried only from the task the shared take actually returned. The hook reads
+ * that same task and run again; this receipt is a reference and an exact claim fence, never a substitute open run. */
+export function workflowContextOf(task, settings) {
+  const rules = settings.tasks?.execution_context;
+  const payload = task?.told_as?.payload;
+  const run = typeof payload?.run === 'string' ? payload.run : payload?.run?.run;
+  const workflow = payload?.workflow ?? task?.workflow;
+  const step = payload?.step;
+  if (!rules || !settings.tasks_store || !Array.isArray(rules.sources) || !rules.sources.includes(task?.told_as?.source)
+    || ![run, workflow, step].every(value => typeof value === 'string' && value.trim())) return null;
+  return { protocol: rules.protocol, store: settings.tasks_store, source: task.told_as.source, run, workflow, step };
+}
 
 // Programs. A helper the Mac app starts has a short PATH, so a program a command names is looked for on this PATH, then in
 // the folders take-open-work.json program_paths names (~ expanded), then by the person's login shell. A program found is
@@ -387,14 +401,34 @@ export function chosenAi(settings, now = new Date().toISOString(), runnable = ()
   return awake ? rowOf(awake) : null;
 }
 
+// The existing local receipt files survive interruption as either the previous whole JSON or the new whole JSON.
+// Publish an exclusive claim with a hard link, so two coordinators cannot both replace an absent receipt. No account
+// take or worker launch happens until this returns. The same-directory temporary name is never a claim by itself.
+function keepStateJson(path, value, { exclusive = false } = {}) {
+  const part = `${path}.${process.pid}.${randomUUID()}.part`;
+  try {
+    writeFileSync(part, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+    const file = openSync(part, 'r');
+    try { fsyncSync(file); } finally { closeSync(file); }
+    if (exclusive) {
+      try { linkSync(part, path); }
+      catch (error) { if (error.code === 'EEXIST') return false; throw error; }
+    } else renameSync(part, path);
+    const directory = openSync(dirname(path), 'r');
+    try { fsyncSync(directory); } finally { closeSync(directory); }
+    return true;
+  } finally {
+    try { unlinkSync(part); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+}
+
 /** Keeps that an AI row rests until `until`, and why (<state>/resting.json { id: { until, because } }, read back by
  * readSettings, which also reads the older { id: until }). */
 export function restAi(settings, id, until, because = null) {
   const path = join(home(settings.state_folder), 'resting.json');
-  let resting = {};
-  try { resting = JSON.parse(readFileSync(path, 'utf8')); } catch { /* none yet */ }
+  const resting = readOwnConfig(path);
   mkdirSync(home(settings.state_folder), { recursive: true });
-  writeFileSync(path, JSON.stringify({ ...resting, [id]: { until, because } }));
+  keepStateJson(path, { ...resting, [id]: { until, because } });
 }
 
 /** Keeps what went wrong with an AI row that did NOT make it rest (a run that could not start, one that timed out
@@ -430,14 +464,16 @@ const zoneInstant = ({ year, month, day, hour, minute }, zone) => {
 /** When an AI's usage-limit words say it resets (settings.limit_reset): the ISO instant of "resets Oct 13 at 7am
  * (America/Los_Angeles)", or of "resets 7am (America/Los_Angeles)" the next time that clock reads it; null when the words
  * name no (readable) reset, so the caller rests limit_rest_hours instead. */
-export function limitResetAt(settings, words, nowMs) {
+export function limitResetAt(settings, words, nowMs, localZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const rule = settings.limit_reset;
-  const found = rule && new RegExp(rule.pattern, 'i').exec(providerFailureWords(words));
+  const said = providerErrorLines(words).join('\n');
+  const found = rule && new RegExp(rule.pattern, 'i').exec(said);
   if (!found) return null;
-  const { month, day, hour, minute, meridiem, year, zone: namedZone } = found.groups;
-  // The CLI's fully dated "Try again at" message uses this computer's local clock. A bare clock still needs a zone.
-  if ((!namedZone && !year) || Number(hour) < 1 || Number(hour) > 12 || Number(minute ?? 0) > 59) return null;
-  const zone = namedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const { month, day, hour, minute, meridiem, year, retry, zone: namedZone } = found.groups;
+  // Codex renders its retry clock in the native host's local timezone, including an explicit year when not today.
+  // The existing zoned 'resets' format still needs its zone; neither a past local retry nor an explicit year rolls.
+  if ((!namedZone && !year && !retry) || Number(hour) < 1 || Number(hour) > 12 || Number(minute ?? 0) > 59) return null;
+  const zone = namedZone ?? localZone;
   const at = { hour: (Number(hour) % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0), minute: Number(minute ?? 0) };
   try {
     const today = zoneClock(nowMs, zone);
@@ -446,8 +482,9 @@ export function limitResetAt(settings, words, nowMs) {
     const first = { ...at, year: year ? Number(year) : today.year, month: named, day: month ? Number(day) : today.day };
     let instant = zoneInstant(first, zone);
     const actual = zoneClock(instant, zone);
-    if (month && (actual.year !== first.year || actual.month !== first.month + 1 || actual.day !== first.day)) return null;
-    if (year && instant <= nowMs) return null; // An explicit year is never silently moved to a later year.
+    if (actual.year !== first.year || actual.month !== first.month + 1 || actual.day !== first.day
+      || actual.hour !== first.hour || actual.minute !== first.minute) return null;
+    if ((year || retry) && instant <= nowMs) return null;
     // Already past: a dated reset is next year's, a bare time is tomorrow's.
     if (instant <= nowMs) instant = zoneInstant(month ? { ...first, year: first.year + 1 } : { ...first, day: first.day + 1 }, zone);
     return new Date(instant).toISOString();
@@ -473,23 +510,23 @@ export function withComputerArgs(settings, values) {
   };
 }
 
-/** Whether an AI run's words say it reached its usage limit (settings.limit_patterns, case-insensitive, per line); only a
- * run that failed is read this way, so work that merely talks about limits is never taken for one. */
-export const reachedLimit = (settings, words) => (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(providerFailureWords(words)));
-
-// A CLI turn separates errors from its answer in JSON lines. Read only the error messages, never an agent's answer
-// quoting a limit. Dec 4: the native Codex owner returned turn.failed with a curly apostrophe and a dated reset;
-// treating that as ordinary output repeatedly resumed the same exhausted login and consumed the task's attempts.
-function providerFailureWords(words) {
-  return String(words ?? '').split('\n').map(line => {
+/** Provider errors from native plain output or JSONL error envelopes. Structured assistant/tool text is not a provider
+ * refusal, even if it quotes a usage-limit message. Codex's actual error uses a typographic apostrophe. */
+export function providerErrorLines(words) {
+  return String(words ?? '').split('\n').flatMap(line => {
     let row;
-    try { row = JSON.parse(line); } catch { return line; }
-    if (row?.type === 'error') return typeof row.message === 'string' ? row.message : '';
-    if (row?.type === 'turn.failed') return typeof row.error?.message === 'string' ? row.error.message : '';
-    if (row?.type === 'item.completed' && row.item?.type === 'error') return typeof row.item.message === 'string' ? row.item.message : '';
-    return '';
-  }).join('\n');
+    try { row = JSON.parse(line); } catch { return [line]; }
+    const error = row?.type === 'error' ? row : row?.type === 'turn.failed' ? row.error
+      : row?.type === 'item.completed' && row.item?.type === 'error' ? row.item : null;
+    if (error) return [error.message, error.code, error.codex_error_info].filter(value => typeof value === 'string');
+    if (row?.type === 'result' && row.is_error === true) return [row.result, ...(Array.isArray(row.errors) ? row.errors : [])].filter(value => typeof value === 'string');
+    return [];
+  }).map(line => line.replaceAll('\u2019', "'"));
 }
+
+/** Whether a failed AI run contains a provider usage-limit refusal; the caller checks the process outcome first. */
+export const reachedLimit = (settings, words) => providerErrorLines(words).some(line =>
+  (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(line)));
 
 /** The line of a run's words in which the provider refused the login itself (settings.login_refused.patterns: an account
  * or organisation refusal, never a task's own failure), or null. Such a login is rested and no next task is run on it, so a
@@ -584,7 +621,13 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
-  const room = hasHeadroom(headroom, settings.headroom) ? 1 : 0;
+  const hasRoom = hasHeadroom(headroom, settings.headroom);
+  const cap = settings.max_concurrent ?? Infinity;
+  if (cap !== Infinity && (!Number.isInteger(cap) || cap < 0)) throw new Error('max_concurrent must be a nonnegative integer.');
+  // Started receipts outlive the helper. Recovery has already marked dead workers ended, so a still-open receipt
+  // reserves its slot even after this coordinator restarts. One start per pass alone is not a concurrency cap.
+  const running = [...started.values()].filter(record => !record.ended_at).length;
+  const room = hasRoom && running < cap ? 1 : 0;
   const sourceOwners = new Map(agents.filter(card => card.takes_work && card.source_id).map(card => [card.source_id, card.agent_id]));
   const busyChats = new Set([...started.values()].filter(record => (record.mode === 'chat' || record.mode === 'turn') && record.source_id && !record.ended_at).map(record => record.source_id));
   // The AI that takes unnamed work now: the first chosen AI whose program is installed (null when none is).
@@ -683,7 +726,8 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     if (job.mode === 'chat') busyChats.add(source_id);
     if (job.mode === 'turn' && !job.fresh) busyChats.add(job.source_id);
   }
-  ready.slice(room).forEach(() => leave(room ? 'one run starts per pass' : 'the computer has no headroom now'));
+  ready.slice(room).forEach(() => leave(room ? 'one run starts per pass'
+    : !hasRoom ? 'the computer has no headroom now' : 'this computer is already running its allowed tasks'));
   return { start: ready.slice(0, room), ready, left };
 }
 
@@ -704,42 +748,70 @@ export function readTriaged(folder) {
 export function startedRecords(folder) {
   const dir = join(folder, 'started');
   mkdirSync(dir, { recursive: true });
+  const rearming = new Set();
   const path = id => {
     const encoded = join(dir, `${encodeURIComponent(id)}.json`);
     const legacy = join(dir, `${id.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
     try { if (JSON.parse(readFileSync(legacy, 'utf8')).handoff_id === id) return legacy; } catch { /* no matching older receipt */ }
     return encoded;
   };
+  const read = name => {
+    try {
+      const record = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+      if (!record || typeof record.handoff_id !== 'string' || !record.handoff_id) throw new Error('missing task identity');
+      return record;
+    } catch (error) {
+      throw new Error(`The local task receipt ${name} is unreadable; preserve it and reconcile its original claim before taking more work.`, { cause: error });
+    }
+  };
   return {
+    file: path,
     all() {
       const found = new Map();
-      for (const name of readdirSync(dir)) {
+      const names = readdirSync(dir);
+      for (const name of names) {
         if (!name.endsWith('.json')) continue;
-        try { const record = JSON.parse(readFileSync(join(dir, name), 'utf8')); found.set(record.handoff_id, record); } catch { /* a record being written */ }
+        const record = read(name); found.set(record.handoff_id, record);
+      }
+      // rearm archives an ended receipt before the next exclusive claim. If the coordinator dies between them,
+      // recover that exact ended receipt, including its attempt budget, rather than treating the task as unseen.
+      const archived = new Map();
+      for (const name of names.filter(name => name.endsWith('.history'))) {
+        const record = read(name);
+        if (record.rearm_pending !== true || found.has(record.handoff_id) || rearming.has(record.handoff_id)) continue;
+        const previous = archived.get(record.handoff_id);
+        if (!previous || (record.attempt ?? 1) > (previous.attempt ?? 1)) archived.set(record.handoff_id, record);
+      }
+      for (const [id, record] of archived) {
+        if (!record.ended_at) throw new Error(`The archived task receipt ${id} has no end; preserve its ownership before taking more work.`);
+        if (keepStateJson(path(id), record, { exclusive: true })) found.set(id, record);
+        else found.set(id, read(path(id).slice(dir.length + 1)));
       }
       return found;
     },
     history() {
-      return readdirSync(dir).filter(name => name.endsWith('.history')).flatMap(name => { try { return [JSON.parse(readFileSync(join(dir, name), 'utf8'))]; } catch { return []; } });
+      return readdirSync(dir).filter(name => name.endsWith('.history')).map(read);
     },
     // Exclusive create: false when this computer already started (or is starting) that handoff.
     claim(record) {
-      let fd;
-      try { fd = openSync(path(record.handoff_id), 'wx'); } catch { return false; }
-      writeFileSync(fd, JSON.stringify(record));
-      closeSync(fd);
-      return true;
+      const kept = keepStateJson(path(record.handoff_id), record, { exclusive: true });
+      rearming.delete(record.handoff_id);
+      return kept;
     },
     update(id, change) {
       const record = { ...JSON.parse(readFileSync(path(id), 'utf8')), ...change };
-      writeFileSync(path(id), JSON.stringify(record));
+      keepStateJson(path(id), record);
       return record;
     },
     rearm(id) {
       const earlier = JSON.parse(readFileSync(path(id), 'utf8'));
       if (!earlier.ended_at) return null;
       const attempt = earlier.attempt ?? 1;
+      // Only archives made by this interrupted-rearm protocol are candidates for restoration. Old histories may
+      // intentionally outlive retired receipts and must never be recreated merely because their current file is gone.
+      keepStateJson(path(id), { ...earlier, rearm_pending: true });
       renameSync(path(id), `${path(id)}.attempt-${attempt}.history`);
+      rearming.add(id);
       return attempt + 1;
     },
   };
@@ -868,17 +940,23 @@ export async function finishFromAnswer(call, settings, { job, read, logPath, at 
  *  ({ref, observation}). → refusal words, or null when finished. */
 export async function finishWithAnswer(call, settings, { job, read, answer, evidence, at = new Date() }) {
   const words = settings.words;
+  job.finish_pending = false;
+  if ((read?.obligations ?? []).length) return fill(words.answer_refused, { why: 'the task names obligations that require their original consumer checks' });
   const outcome = requestedOutcome(read);
   if (!outcome) return fill(words.answer_refused, { why: 'the task names no outcome to check against' });
   const target = { type: settings.tasks.kind, id: job.handoff_id };
   const acceptance = { outcome, target, rules: [{ id: 'outcome', path: 'answer', required: true }] };
   const check = { target, outcome, checked_at: at.toISOString(), evidence: [evidence], obligations: [] };
+  if (read.acceptance && !sameAcceptance(read.acceptance, acceptance)) return fill(words.answer_refused, { why: 'the saved acceptance requires its original consumer checks' });
   try {
     await call('/handoffs/answer', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, answer });
     // A retry finds the acceptance an earlier attempt saved; a different saved acceptance is never replaced (the shared plan refuses it).
     if (!sameAcceptance(read.acceptance, acceptance)) await call('/handoffs/plan', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, acceptance });
     await call('/handoffs/finish', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at, result: JSON.stringify(answer), check });
   } catch (error) {
+    // The complete result is still on disk. A lost finish response must not release this exact claim and cause a new
+    // AI to repeat the work; the ordinary recovery pass rereads the original task before retrying its completion.
+    job.finish_pending = error.refused !== true;
     return fill(words.answer_not_finished, { why: error?.message ?? String(error) });
   }
   return null;
@@ -937,11 +1015,10 @@ function endLogin(auth, job, log, records) {
   }
 }
 
-export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawn, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom }) {
-  const folder = home(settings.state_folder);
-  const records = startedRecords(folder);
-  const ai = chosenAi(settings);
-  const agent_id = `${call.tasks ? 'ai:' : ''}${takerCard(settings, computer).agent_id}`;
+/** Reconcile this computer's durable receipts before any backlog listing or triage can fail. The original
+ * claim key and timestamp remain the only authority to release it; a new worker's claim is never borrowed. */
+export async function recoverOwnedRuns({ settings, call, log = () => {}, now = () => new Date() }) {
+  const records = startedRecords(home(settings.state_folder));
   const nowIso = now().toISOString();
   // A transport loss may hide a still-running atomic take. Recover its original request key before deciding
   // whether this task was claimed; a fresh key could take it twice after a release or strand a late claim.
@@ -949,7 +1026,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     if (!record.claim_pending) continue;
     try {
       const taken = await call('/handoffs/take', { agent_id: record.agent_id, handoff_id: record.handoff_id, request_key: record.request_key, ...(record.acting_for ? { acting_for: record.acting_for } : {}) });
-      const released = !taken.handoff || await releaseHeld(call, settings, { ...record, taken_at: taken.handoff.taken_at });
+      if (taken.handoff && typeof taken.handoff.taken_at !== 'string') throw new Error('The recovered claim names no original taken_at.');
+      // Keep the answer to the original take before releasing it. If this coordinator also disappears, the next one
+      // still has the exact claim timestamp rather than a pending-release receipt that lost its ownership fence.
+      const recovered = records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso,
+        release_pending: Boolean(taken.handoff), ...(taken.handoff ? { taken_at: taken.handoff.taken_at } : {}) });
+      const released = !taken.handoff || await releaseHeld(call, settings, recovered);
       records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, release_pending: !released, ...(released ? { released_at: nowIso } : {}) });
     } catch { log({ did: 'claim recovery pending', handoff_id: record.handoff_id }); }
   }
@@ -960,13 +1042,79 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       records.update(record.handoff_id, { ended_at: nowIso, lost: true });
   }
   for (const record of records.all().values()) {
+    // Only outputs bound to this attempt before the launch gate opened are eligible. A lost claim's typed result
+    // carries its own evidence; an unstructured chat reply additionally needs the kept successful exit. Old receipts
+    // and unfinished chat text never acquire invented success, and the existing answer/consumer checks still apply.
+    const claimedResult = record.mode === 'claim' && record.result_file === resultFileOf(settings, record.handoff_id);
+    const turn = record.mode === 'turn' && record.code === 0 && record.turn_context;
+    if (!call.tasks || !record.ended_at || record.released_at || !record.pid || (!claimedResult && !turn)
+      || (!record.lost && !record.final_read_pending && !record.answer_pending && record.code !== 0)) continue;
+    let read;
+    try {
+      const answer = await call('/handoffs/read', { handoff_id: record.handoff_id });
+      if (!answer || !Object.hasOwn(answer, 'handoff')) throw new Error('The original task was not read.');
+      read = answer.handoff;
+      if (read !== null && (!read || typeof read.state !== 'string')) throw new Error('The original task state is unreadable.');
+      if (read?.state !== 'taken' || !sameClaim(read, record)) {
+        records.update(record.handoff_id, { answer_pending: false });
+        continue;
+      }
+      const job = { ...record };
+      const refusal = claimedResult
+        ? await finishFromAnswer(call, settings, { job, read, logPath: record.log, at: now() })
+        : await finishTurn(call, settings, { job: Object.assign(job, turn), read,
+          out: readFileSync(turn.out, 'utf8'), outPath: turn.out, logPath: record.log, computer: turn.computer, at: now() });
+      if (job.finish_pending) throw new Error('The original result awaits its finish readback.');
+      if (refusal === null) {
+        const finished = (await call('/handoffs/read', { handoff_id: record.handoff_id }))?.handoff;
+        if (finished?.state !== 'finished') throw new Error('The original result has no accepted finish readback.');
+        records.update(record.handoff_id, { answer_pending: false, final_read_pending: false,
+          release_pending: false, released_at: nowIso, finished_at: nowIso });
+        log({ did: 'finished from kept result', handoff_id: record.handoff_id });
+      } else records.update(record.handoff_id, { answer_pending: false, recovery_because: refusal,
+        ...(job.check_refused ? { check_refused: job.check_refused } : {}) });
+    } catch {
+      records.update(record.handoff_id, { answer_pending: true, release_pending: false });
+      log({ did: 'kept result awaits completion', handoff_id: record.handoff_id });
+    }
+  }
+  for (const record of records.all().values()) {
     // Claims and turns are taken by this computer, so a lost or unreleased one is given back by it.
-    if ((!record.lost && !record.release_pending) || (record.released_at && !record.release_pending) || (record.mode !== 'claim' && record.mode !== 'turn')) continue;
+    if (record.answer_pending || (!record.lost && !record.release_pending) || (record.released_at && !record.release_pending) || (record.mode !== 'claim' && record.mode !== 'turn')) continue;
     if (await releaseHeld(call, settings, record, record.recovery_because)) {
       records.update(record.handoff_id, { released_at: nowIso, release_pending: false, final_read_pending: false });
       log({ did: record.lost ? 'released lost run' : 'released pending run', handoff_id: record.handoff_id });
     } else records.update(record.handoff_id, { release_pending: true });
   }
+}
+
+/** The configured AI cannot start before its PID is durably attached to the original task. The short shell is
+ * replaced by that same AI (exec preserves its PID); it is not another worker or supervisor. If the coordinator
+ * disappears before releasing the private pipe, EOF exits the gate without running the program. */
+export function spawnAfterReceipt(program, args, options, keep) {
+  const child = spawn('/bin/sh', ['-c', 'IFS= read -r ready <&3 || exit 125\n[ "$ready" = go ] || exit 125\nexec 3<&-\nexec "$@"', 'task-launch', program, ...args],
+    { ...options, stdio: [...options.stdio, 'pipe'] });
+  if (!child.pid) return child;
+  const gate = child.stdio[3];
+  gate.on('error', () => {});
+  try {
+    keep(child);
+    gate.end('go\n');
+  } catch (error) {
+    gate.destroy();
+    child.kill('SIGTERM');
+    throw error;
+  }
+  return child;
+}
+
+export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawnAfterReceipt, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom }) {
+  const folder = home(settings.state_folder);
+  const records = startedRecords(folder);
+  const ai = chosenAi(settings);
+  const agent_id = `${call.tasks ? 'ai:' : ''}${takerCard(settings, computer).agent_id}`;
+  const nowIso = now().toISOString();
+  await recoverOwnedRuns({ settings, call, log, now });
   const open = [];
   const listedCards = new Map();
   let listedAgents = [];
@@ -1052,7 +1200,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       }
       continue;
     }
-    if (record?.claim_pending || record?.release_pending || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
+    if (record?.claim_pending || record?.release_pending || record?.answer_pending || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
     if (record.parked && record.parked_move === item.last_move?.key) continue;
     executions.set(item.handoff_id, revised ? 0 : record.executor_starts ?? (record.pid ? attempt : 0));
     attempts.set(item.handoff_id, revised ? 1 : attempt + 1);
@@ -1179,19 +1327,32 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // A job this computer already started keeps its record; the login taken for it is let go at once, never held until it
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
       try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
       catch (error) {
-        records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks && !error.refused ? { claim_pending: true } : {}) });
+        records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks ? { claim_pending: !error.refused } : {}) });
         log({ did: 'not taken', handoff_id: job.handoff_id, note: error.message });
         endLogin(auth, job, log, records);
         continue;
       }
-      if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken' }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
-      if (call.tasks) { job.taken_at = taken.handoff.taken_at; job.prompt = fill(job.prompt, { taken_at: job.taken_at }); records.update(job.handoff_id, { taken_at: job.taken_at }); }
+      if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
+      if (call.tasks) {
+        job.taken_at = taken.handoff.taken_at;
+        const earlierPrompt = job.prompt;
+        job.prompt = fill(job.prompt, { taken_at: job.taken_at });
+        // The planner had already filled the command. Bind the actual claim in both transports, not only job.prompt.
+        job.command = job.command.map(part => part.replaceAll(earlierPrompt, job.prompt));
+        if (job.stdin !== undefined) job.stdin = job.stdin.replaceAll(earlierPrompt, job.prompt);
+        const context = job.mode === 'claim' ? workflowContextOf(taken.handoff, settings) : null;
+        const receipt = records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ...(context ? { workflow_context: context } : {}) });
+        if (context) job.execution_env = { [settings.tasks.execution_context.environment]: JSON.stringify({
+          protocol: context.protocol, receipt: records.file(job.handoff_id), request_key: receipt.request_key,
+        }) };
+      }
     }
     const logPath = join(folder, 'runs', `${call.tasks ? encodeURIComponent(job.handoff_id) : job.handoff_id}.log`);
     mkdirSync(join(folder, 'runs'), { recursive: true });
@@ -1203,7 +1364,20 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     const replyPath = job.mode === 'turn' ? join(folder, 'runs', `${encodeURIComponent(job.handoff_id)}.out`) : null;
     const replyOut = replyPath ? openSync(replyPath, 'w') : out;
     let child;
-    try { child = spawnRun(program, job.command.slice(1), { cwd: job.cwd, env: { ...childEnv(), ...(job.env ?? {}), ...auth.env }, stdio: [job.stdin === undefined ? 'ignore' : 'pipe', replyOut, out] }); } catch (error) {
+    const executionEnv = { ...childEnv(), ...(job.env ?? {}), ...auth.env };
+    // A helper started inside another task must never inherit that task's admission to a different claim.
+    if (settings.tasks?.execution_context?.environment) delete executionEnv[settings.tasks.execution_context.environment];
+    Object.assign(executionEnv, job.execution_env ?? {});
+    let startedKept = false;
+    const keepStarted = spawned => {
+      if (spawned.pid) job.executor_starts += 1;
+      records.update(job.handoff_id, { pid: spawned.pid, log: logPath, executor_starts: job.executor_starts,
+        ...(call.tasks && job.mode === 'claim' ? { result_file: resultFileOf(settings, job.handoff_id) } : {}),
+        ...(call.tasks && job.mode === 'turn' ? { turn_context: { source_id: job.source_id, fresh: job.fresh,
+          session: job.session, out: replyPath, computer } } : {}) });
+      startedKept = true;
+    };
+    try { child = spawnRun(program, job.command.slice(1), { cwd: job.cwd, env: executionEnv, stdio: [job.stdin === undefined ? 'ignore' : 'pipe', replyOut, out] }, keepStarted); } catch (error) {
       closeSync(out);
       if (replyPath) closeSync(replyOut);
       endLogin(auth, job, log, records);
@@ -1216,8 +1390,9 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     if (job.stdin !== undefined) { child.stdin?.on?.('error', () => {}); child.stdin?.end?.(job.stdin); }
     // A program that cannot be started (not found) never gets a pid: the error comes as an event, then it closes.
     let startError = null;
-    if (child.pid) job.executor_starts += 1;
-    records.update(job.handoff_id, { pid: child.pid, log: logPath, executor_starts: job.executor_starts });
+    // Injected test launchers may return without using the admission callback. The production launcher always keeps
+    // the receipt before its pipe opens; retain this seam for harmless fixture children and failed shell starts.
+    if (!startedKept) keepStarted(child);
     log({ did: 'started', handoff_id: job.handoff_id, mode: job.mode, pid: child.pid });
     begun.push(job.handoff_id);
     // While the run is alive the account is looked at every busy.check_every_seconds; when it keeps answering busy
@@ -1265,7 +1440,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       // A turn's own words (its standard output) may be where it says it reached its limit.
       if (replyPath) { try { said = `${said}\n${tailOf(replyPath, 20000)}`; } catch { /* nothing said */ } }
       // A line of the run's words that says it reached its limit, for the reason shown beside the rest.
-      const limitLine = () => (said.split('\n').find(line => reachedLimit(settings, line)) ?? '').trim().slice(0, 200);
+      const limitLine = () => (providerErrorLines(said).find(line => reachedLimit(settings, line)) ?? '').trim().slice(0, 200);
       // A run that timed out is NOT a reason to rest its AI (2026-10-08: Codex was rested 6h for a timeout caused by
       // the Trillion account erroring, not by Codex): it rests only when its own words say it reached its limit, until
       // the reset they name. Otherwise why it was stopped is kept and shown on the card.
@@ -1331,6 +1506,11 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         refusal = job.mode === 'turn'
           ? await finishTurn(call, settings, { job, read, out: readFileSync(replyPath, 'utf8'), outPath: replyPath, logPath, computer, at: now() })
           : await finishFromAnswer(call, settings, { job, read, logPath, at: now() });
+        if (job.finish_pending) {
+          records.update(job.handoff_id, { answer_pending: true, release_pending: false });
+          log({ did: 'kept result awaits completion', handoff_id: job.handoff_id });
+          return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
+        }
         if (refusal !== null && job.check_refused) records.update(job.handoff_id, { check_refused: job.check_refused });
         if (refusal === null) read = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
       }
@@ -1406,7 +1586,7 @@ export function readSettings() {
   const settings = withComputerArgs(mergeSettings(shared, own), computerSettings());
   const kept = name => { try { return JSON.parse(readFileSync(join(home(settings.state_folder), name), 'utf8')); } catch { return {}; } };
   // resting.json holds { id: { until, because } }, or the older { id: until }.
-  const rows = Object.entries(kept('resting.json'));
+  const rows = Object.entries(readOwnConfig(join(home(settings.state_folder), 'resting.json')));
   const resting = Object.fromEntries(rows.map(([id, row]) => [id, typeof row === 'string' ? row : row?.until]));
   const resting_because = Object.fromEntries(rows.filter(([, row]) => row?.because).map(([id, row]) => [id, row.because]));
   return { ...settings, tasks_store: computerSettings().tasks_store ?? null, use_ai: chosenAiOnThisComputer(), ai_order: aiOrder(), ...restsByLogin(settings.ai_auth, resting, resting_because), trouble: kept('trouble.json') };
@@ -1502,12 +1682,14 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       const { result, kept } = await act(rules.move_tool, { as: body.agent_id, id: body.handoff_id, action: 'plan', taken_at: body.taken_at, acceptance: body.acceptance }, randomUUID());
       if (!kept) throw new Error('The task changed before its acceptance was saved; the next pass reads it again.');
       if (typeof result?.moved !== 'boolean') throw new Error('The shared plan returned no transition result.');
-      if (!result.moved) throw new Error('The shared plan did not save the acceptance.');
+      if (!result.moved) throw Object.assign(new Error('The shared plan refused this acceptance.'), { refused: true });
       return { moved: true };
     }
     if (path === '/handoffs/finish') {
       const { result, kept } = await act(rules.finish_tool, { as: body.agent_id, id: body.handoff_id, taken_at: body.taken_at, result: body.result, check: body.check }, randomUUID());
       if (!kept) throw new Error('The task changed before its finish was written; the next pass reads it again.');
+      if (typeof result?.moved !== 'boolean') throw new Error('The shared finish returned no transition result.');
+      if (!result.moved) throw Object.assign(new Error('The shared finish refused this result against its saved consumer acceptance.'), { refused: true });
       return { result };
     }
     // A finding on the board is a task record of the store (its id the finding's own): kept once and counted again by each
@@ -1685,16 +1867,23 @@ export default async function takeOpenWork({ afterRuns = null } = {}) {
   const settings = readSettings();
   const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), part: 'take-open-work', ...entry })}\n`);
   const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
-  // New work is sorted first, so only real work gets a full run (harness/triage-open-work.mjs).
-  let listed = await listOpenWork(call);
+  return takeOpenWorkPass({ settings, call, computer: computerName(), log, afterRuns });
+}
+
+/** The helper's full pass, with its account and computer supplied. Recovery uses exact task reads before a
+ * failed backlog page or triage can prevent old claims from returning to their existing owner. */
+export async function takeOpenWorkPass({ settings, call, computer, log = () => {}, afterRuns = null, now = () => new Date() }) {
+  await recoverOwnedRuns({ settings, call, log, now });
+  // New work is sorted before execution, after the receipts of earlier work have been reconciled.
+  let listed = await listOpenWork(call, { backoff_seconds: settings.page_retry?.backoff_seconds });
   let sorted = null;
   if (settings.triage && !call.tasks) {
     const triage = await import('./triage-open-work.mjs');
-    sorted = await triage.runTriage({ settings, call, computer: computerName(), log, listed });
+    sorted = await triage.runTriage({ settings, call, computer, log, listed });
     const closed = new Set(sorted?.closed ?? []);
     if (closed.size) listed = { ...listed, work: listed.work.filter(item => !closed.has(item.handoff_id)) };
   }
-  const { runs, ...rest } = await runPass({ settings, call, computer: computerName(), log, alreadyPublished: !call.tasks, listed });
+  const { runs, ...rest } = await runPass({ settings, call, computer, log, now, alreadyPublished: !call.tasks, listed });
   if (afterRuns && runs.length) Promise.allSettled(runs).then(() => afterRuns());
   return { ...rest, idle: !rest.started.length && !(sorted?.verdicts?.length) };
 }
@@ -1705,6 +1894,7 @@ async function main(argv) {
   if (!pairs.once) throw new Error('Run one pass with --once.');
   const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
   const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
+  await recoverOwnedRuns({ settings, call, log });
   if (settings.triage && !call.tasks && !pairs['handoff-id']) { const triage = await import('./triage-open-work.mjs'); await triage.runTriage({ settings, call, computer: computerName(), log }); }
   const pass = await runPass({ settings, call, computer: computerName(), log, onlyHandoffId: pairs['handoff-id'] ?? null });
   const ended = await Promise.all(pass.runs);

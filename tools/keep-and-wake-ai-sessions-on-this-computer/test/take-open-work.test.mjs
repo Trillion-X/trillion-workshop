@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountCaller, actedFor, chatFileOfActor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, hasHeadroom, measureHeadroom, unaskedStep, withComputerArgs, withWorkMcp, liveActorChats } from '../harness/take-open-work.mjs';
+import { accountCaller, actedFor, chatFileOfActor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, hasHeadroom, measureHeadroom, unaskedStep, withComputerArgs, withWorkMcp, liveActorChats, takeOpenWorkPass } from '../harness/take-open-work.mjs';
 import { runTriage } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 // Headroom always met, never met, and a measurement that meets any limit above no load.
@@ -75,6 +75,48 @@ test('a workflow step with no asks is left for its owner, never run; a step with
   const { ready, left } = plan({ ...base, agent_id: me, open: [unasked, asked, plain], settings });
   assert.deepEqual(ready.map(item => item.handoff_id).sort(), [asked.handoff_id, plain.handoff_id].sort());
   assert.equal(left['a workflow step with no asks'], 1);
+});
+
+test('the declared concurrency cap counts live started receipts across coordinator restart and releases a slot only when ended', async () => {
+  const folder = tempFolder(join(tmpdir(), 'take-open-work-cap-'));
+  const configured = { ...settings, state_folder: folder, max_concurrent: 1 };
+  const states = new Map([['h1', 'open'], ['h2', 'open']]);
+  const listeners = new Map();
+  let offered = 'h1';
+  let starts = 0;
+  const call = async (path, body) => {
+    if (path === '/handoffs/open-page') return { work: [job(offered, { state: states.get(offered) })], agents: [], next_after: null };
+    if (path === '/handoffs/take') states.set(body.handoff_id, 'taken');
+    return { handoff: { ...job(body?.handoff_id ?? offered), state: states.get(body?.handoff_id ?? offered), taken_by: 'take-open-work-mac' } };
+  };
+  const spawnRun = () => {
+    starts += 1;
+    const events = {};
+    listeners.set(offered, events);
+    return { pid: process.pid, on: (name, fn) => { events[name] = fn; } };
+  };
+  const pass = () => runPass({ settings: { ...configured }, call, computer: 'Mac', locate: located, spawnRun,
+    now: () => new Date(NOW), measure: () => MEASURED });
+  const first = await pass();
+  assert.equal(starts, 1);
+  offered = 'h2';
+  const restarted = await pass();
+  assert.deepEqual(restarted.started, []);
+  assert.equal(restarted.left['this computer is already running its allowed tasks'], 1);
+  assert.equal(states.get('h2'), 'open', 'no claim is made when the old live worker occupies the only slot');
+  assert.equal(starts, 1);
+  states.set('h1', 'finished');
+  listeners.get('h1').close(0);
+  await Promise.all(first.runs);
+  const next = await pass();
+  assert.equal(starts, 2);
+  assert.deepEqual(next.started, ['h2']);
+  states.set('h2', 'finished');
+  listeners.get('h2').close(0);
+  await Promise.all(next.runs);
+  const stopped = plan({ ...base, settings: { ...settings, max_concurrent: 0 }, open: [job('h3')] });
+  assert.deepEqual(stopped.start, []);
+  assert.equal(stopped.left['this computer is already running its allowed tasks'], 1);
 });
 
 test('never twice: a job started here, one handed to a named agent, one held by another AI, waiting on other work or with something an AI said in the way is left; Trillion\'s own wait is taken', () => {
@@ -1062,6 +1104,49 @@ test('task asynchronous tool claims are read to completion before the child star
   assert.equal((await Promise.all(pass.runs))[0].finished, true);
 });
 
+for (const source of ['wf-step-answered', 'workflow-step-answered']) {
+  test(`a ${source} worker carries its exact claimed task and parent without borrowing the starter identity`, async () => {
+    const f = await jobFixture();
+    f.configured.tasks_store = 'synthetic-task-store';
+    const run = source === 'wf-step-answered' ? '/synthetic/wf/runs/one-workflow_proof' : { run: 'synthetic-engine-run' };
+    Object.assign(f.task(), { workflow: 'workflow:proof', told_as: { source, payload: { run, workflow: 'workflow:proof', step: 'answer' } } });
+    let launched;
+    const pass = await f.pass((program, args, options) => {
+      launched = JSON.parse(options.env[settingsFile.tasks.execution_context.environment]);
+      const receipt = JSON.parse(readFileSync(launched.receipt, 'utf8'));
+      assert.equal(receipt.request_key, launched.request_key);
+      assert.equal(receipt.taken_at, f.task().taken_at);
+      assert.equal(receipt.agent_id, f.as);
+      assert.equal(receipt.workflow_context.run, typeof run === 'string' ? run : run.run);
+      assert.equal(receipt.workflow_context.step, 'answer');
+      assert.equal(receipt.workflow_context.store, 'synthetic-task-store');
+      const prompt = args.find(arg => arg.includes('This computer has taken calendar-task'));
+      assert.ok(prompt.includes(`at ${f.task().taken_at}`), 'the actual command receives the exact claim timestamp');
+      assert.ok(!prompt.includes('{taken_at}'));
+      assert.equal(options.env.WF_ACTOR, process.env.WF_ACTOR, 'no parent actor is fabricated');
+      return f.child(() => f.finish());
+    });
+    assert.equal((await Promise.all(pass.runs))[0].finished, true);
+    assert.ok(launched.request_key);
+  });
+}
+
+test('an unrelated spawned task never inherits another task admission reference', async () => {
+  const f = await jobFixture();
+  const variable = settingsFile.tasks.execution_context.environment;
+  const previous = process.env[variable];
+  process.env[variable] = JSON.stringify({ receipt: '/synthetic/unrelated', request_key: 'wrong-claim' });
+  try {
+    const pass = await f.pass((program, args, options) => {
+      assert.equal(options.env[variable], undefined);
+      return f.child(() => f.finish());
+    });
+    assert.equal((await Promise.all(pass.runs))[0].finished, true);
+  } finally {
+    if (previous === undefined) delete process.env[variable]; else process.env[variable] = previous;
+  }
+});
+
 
 test('task local receipts keep distinct colon and underscore ids distinct', () => {
   const records = startedRecords(tempFolder(join(tmpdir(), 'synthetic-distinct-ids-')));
@@ -1101,6 +1186,54 @@ test('task unavailable final read retains exact claim recovery before the next b
   assert.equal(updated.final_read_pending, false);
 });
 
+
+for (const previous of ['release pending', 'worker disappeared']) {
+  test(`the full helper pass recovers ${previous} before a failed backlog read`, async () => {
+    const f = await jobFixture();
+    f.configured.page_retry = { backoff_seconds: [] };
+    const takenAt = '2026-11-07T11:00:00.000Z';
+    f.held.set(f.as, { type: 'ai', value: { label: 'Fixture worker' } });
+    Object.assign(f.task(), { status: 'In progress', taken_by: f.as, taken_at: takenAt });
+    const receipts = startedRecords(f.configured.state_folder);
+    receipts.claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as,
+      started_at: takenAt, taken_at: takenAt, executor_starts: 1,
+      ...(previous === 'release pending' ? { ended_at: '2026-11-07T11:01:00.000Z', release_pending: true } : {}) });
+    const original = f.raw.resource;
+    let readBacklog = false;
+    f.raw.resource = async (address, method, input, key) => {
+      if (method === 'records:list') {
+        readBacklog = true;
+        assert.equal(f.task().status, 'To do', 'the original claim is released before the first backlog page');
+        throw new Error('Synthetic backlog unavailable');
+      }
+      return original(address, method, input, key);
+    };
+    await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture', now: () => new Date('2026-11-07T12:00:00.000Z') }), /Synthetic backlog unavailable/);
+    assert.equal(readBacklog, true);
+    assert.equal(f.task().released_taken_at, takenAt);
+    assert.equal(f.task().continuation.owner, f.as);
+    assert.equal(receipts.all().get('calendar-task:synthetic').release_pending, false);
+  });
+}
+
+for (const status of ['Done', 'Not needed']) {
+  test(`the full helper pass keeps ${status} work unchanged when reconciling an old receipt`, async () => {
+    const f = await jobFixture();
+    f.configured.page_retry = { backoff_seconds: [] };
+    Object.assign(f.task(), { status, taken_by: f.as, taken_at: '2026-11-07T11:00:00.000Z' });
+    const before = structuredClone(f.task());
+    startedRecords(f.configured.state_folder).claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as,
+      started_at: '2026-11-07T11:00:00.000Z', taken_at: '2026-11-07T11:00:00.000Z', release_pending: true });
+    const original = f.raw.resource;
+    f.raw.resource = async (address, method, input, key) => {
+      if (method === 'records:list') throw new Error('Synthetic backlog unavailable');
+      return original(address, method, input, key);
+    };
+    await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Synthetic backlog unavailable/);
+    assert.deepEqual(f.task(), before);
+    assert.equal(f.calls.filter(row => row.method === 'tools:run').length, 0);
+  });
+}
 
 test('task recovery never borrows a newer same-AI claim timestamp when its original fence is missing', async () => {
   const current = { state: 'taken', taken_by: 'ai:synthetic-worker', taken_at: '2026-11-07T13:00:00.000Z' };
