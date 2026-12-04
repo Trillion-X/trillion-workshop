@@ -9,7 +9,7 @@
     "options_with_value": "options that take a value, so their value is not read as an operand; a short one may be the last letter of a cluster (-xzf FILE) or have its value attached (-ofile); a long one may be --name=value",
     "bundled_first_word": "the first word may be letters with no dash, read as a short-option cluster (tar xzf FILE)",
     "local_only": "an operand shaped host:path names another computer and is never a local write (rsync, scp)",
-    "writes": "each place the command writes; every entry whose conditions hold adds its paths. Conditions: when (any of these options present), unless (none of these present), min_operands, max_operands. Kinds: option (each value of these options), key (operands key=value, the value), operands (all, last, or an index), operand_name (the file name of that operand, strip_suffix taken off), url_name (the file name of the first URL operand), literal (a fixed path; $TMPDIR is read). under_option: a relative path is joined under that option's value; append: added to the end."
+    "writes": "each place the command writes; every entry whose conditions hold adds its paths. Conditions: when (any of these options present), unless (none of these present), min_operands, max_operands. Kinds: option (each value of these options), global_option (each value of these options given before the subcommand: git --work-tree), key (operands key=value, the value), operands (all, last, or an index), operand_name (the file name of that operand, strip_suffix taken off), url_name (the file name of the first URL operand), literal (a fixed path; $TMPDIR is read). under_option: a relative path is joined under that option's value; append: added to the end."
   },
   "not_a_path": ["-", "/dev/stdout", "/dev/stderr"],
   "wrappers": {
@@ -40,6 +40,7 @@
       "writes": [{ "min_operands": 2, "operands": "last" }, { "option": ["--log-file"] }] },
     { "names": ["scp"], "local_only": true, "options_with_value": ["-P", "-i", "-o", "-F", "-c", "-l", "-S", "-J"],
       "writes": [{ "min_operands": 2, "operands": "last" }] },
+    { "names": ["clonefile"], "writes": [{ "min_operands": 2, "operands": "last" }] },
     { "names": ["dd"], "writes": [{ "key": "of" }] },
     { "names": ["tar", "bsdtar", "gtar"], "bundled_first_word": true,
       "options_with_value": ["-f", "--file", "-C", "--directory", "-T", "--files-from", "-X", "--exclude-from", "-b", "--blocking-factor", "--exclude"],
@@ -76,6 +77,14 @@
     { "names": ["git"], "subcommand": ["init"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
       "options_with_value": ["--template", "--separate-git-dir", "-b", "--initial-branch", "--object-format", "--shared"],
       "writes": [{ "operands": 0 }, { "max_operands": 0, "literal": "." }] },
+    { "names": ["git"], "subcommand": ["checkout-index"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
+      "writes": [{ "option": ["--prefix"] }] },
+    { "names": ["git"], "subcommand": ["checkout"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
+      "options_with_value": ["-b", "-B", "--orphan", "--conflict", "--pathspec-from-file"], "writes": [{ "global_option": ["--work-tree"] }] },
+    { "names": ["git"], "subcommand": ["restore"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
+      "options_with_value": ["-s", "--source", "--conflict", "--pathspec-from-file"], "writes": [{ "global_option": ["--work-tree"] }] },
+    { "names": ["git"], "subcommand": ["read-tree"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
+      "options_with_value": ["--prefix", "--index-output"], "writes": [{ "global_option": ["--work-tree"] }, { "option": ["--index-output"] }] },
     { "names": ["git"], "subcommand": ["archive"], "global_options_with_value": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"], "cwd_option": "-C",
       "options_with_value": ["-o", "--output", "--format", "--prefix", "--remote", "--exec", "--add-file", "--add-virtual-file"],
       "writes": [{ "option": ["-o", "--output"] }] }

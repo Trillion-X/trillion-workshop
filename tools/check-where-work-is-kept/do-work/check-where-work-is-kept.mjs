@@ -200,21 +200,22 @@ function readArguments(args, withValue) {
   return { present, values, operands };
 }
 
-// The row for a command line's words, and the words after the command (and its subcommand): { row, args, cwd } or null.
-// `cwd` is the value of the row's cwd_option (git -C), when given.
+// The row for a command line's words, and the words after the command (and its subcommand): { row, args, globals } or
+// null. `globals` holds the values of the options given before the subcommand (git -C DIR, --work-tree=DIR).
 function rowFor(words) {
   const name = basename(words[0].text);
   for (const row of COMMANDS.commands) {
     if (!row.names.includes(name)) continue;
-    if (!row.subcommand) return { row, args: words.slice(1), cwd: null };
+    if (!row.subcommand) return { row, args: words.slice(1), globals: {} };
     let i = 1;
-    let cwd = null;
-    const global = row.global_options_with_value ?? [];
+    const globals = {};
+    const withValue = row.global_options_with_value ?? [];
     while (i < words.length && words[i].text.startsWith('-')) {
       const word = words[i].text;
-      if (global.includes(word)) { if (word === row.cwd_option) cwd = words[i + 1] ?? null; i += 2; } else i += 1;
+      const at = word.indexOf('=');
+      if (word.startsWith('--') && at > 0) { (globals[word.slice(0, at)] ??= []).push({ ...words[i], text: word.slice(at + 1) }); i += 1; } else if (withValue.includes(word)) { if (words[i + 1]) (globals[word] ??= []).push(words[i + 1]); i += 2; } else i += 1;
     }
-    if (row.subcommand.every((part, at) => words[i + at]?.text === part)) return { row, args: words.slice(i + row.subcommand.length), cwd };
+    if (row.subcommand.every((part, at) => words[i + at]?.text === part)) return { row, args: words.slice(i + row.subcommand.length), globals };
   }
   return null;
 }
@@ -240,7 +241,8 @@ function writesOf(simple) {
   if (!words.length) return found;
   const match = rowFor(words);
   if (!match) return found;
-  const { row, cwd } = match;
+  const { row, globals } = match;
+  const cwd = row.cwd_option ? globals[row.cwd_option]?.[0] ?? null : null;
   let args = match.args;
   if (row.bundled_first_word && /^[A-Za-z]+$/.test(args[0]?.text ?? '')) args = [{ ...args[0], text: `-${args[0].text}` }, ...args.slice(1)];
   const read = readArguments(args, row.options_with_value ?? []);
@@ -256,6 +258,7 @@ function writesOf(simple) {
     if (spec.max_operands !== undefined && operands.length > spec.max_operands) continue;
     let made = [];
     if (spec.option) made = spec.option.flatMap((name) => read.values[name] ?? []);
+    else if (spec.global_option) made = spec.global_option.flatMap((name) => globals[name] ?? []);
     else if (spec.key) made = operands.filter((one) => one.text.startsWith(`${spec.key}=`)).map((one) => ({ ...one, text: one.text.slice(spec.key.length + 1) }));
     else if (spec.operands === 'all') made = operands.slice(spec.skip_operands ?? 0);
     else if (spec.operands === 'last') made = operands.slice(-1);
