@@ -734,7 +734,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens",
-        "commit": "2fbeaafe8961aae011495c858539297b1b71d53c"
+        "commit": "961431e330092db739fd36f33bf835e82616f33e"
       },
       "synced": true,
       "projection": {
@@ -744,14 +744,14 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens"
       },
-      "copied_at_commit": "2fbeaafe8961aae011495c858539297b1b71d53c",
-      "copied_at_files_blake3": "3c5b506bc128266bb9d2a5aa62ad5162e1e98c267e25cca444c4a254be0f0b0e",
+      "copied_at_commit": "961431e330092db739fd36f33bf835e82616f33e",
+      "copied_at_files_blake3": "93a588faf0dc52cfb91655f3abd116d501cace840aa4f8e4e7e4965fce16a01a",
       "files": {
-        "README.md": "d7f13704c739ee82d0f30ae75ff8f24fe2b36d7e940a5b81d53529a0fa74cfdc",
+        "README.md": "7b54f18a5e1424b1e9711e4a69c37f091b62942f2c2deca7ac6a449459fae16e",
         "do-work/build-owned-page.mjs": "1f8449f83fe3d5dc3ef4280915ea53e21ea6ec4ccfce847c297aafb647307700",
         "kits/screens.json": "7a757c0c6cf79addea9e99a78f8f8d9073703e9d9ca9627377c487b9378fc155",
         "show/a2ui-messages.mjs": "760bcc3b80bd588b43c48bcacdbd40c7f5064865d9f0a4195318194430b3a9a0",
-        "show/a2ui.ts": "87281b77fdc90e9bb99b1524e35e26e5dbdaa2c8803a8072f5765d5cb1d707da",
+        "show/a2ui.ts": "117fba36456e9dca3b569eb496f5f1ef446fef65cd20d39b19771e4ffd305961",
         "show/load-screen.mjs": "66e28d68637fd55c37f1212c00f307401986becd4acad7e747be1951280958cb",
         "show/placeable-surface-host/PlaceableSurfaceHost.tsx": "5be9912c99bf7c7b2ff4c5c3d7a7fbb4a7ab159f23298bb57d99aedf652550e1",
         "show/placeable-surface-intent/placeable-surface-entry.ts": "71c5809b4b47057e4d0acfb5b028089328cef71dddfcf6eb07dc3f23837c361d",
