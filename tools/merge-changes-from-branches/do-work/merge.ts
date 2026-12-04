@@ -6,7 +6,7 @@
 //   through the views ref_heads and ref_holds; the projected ref's head is the thing's `things` row. Run directly where the code
 //   is: `node do-work/merge.ts < request.json` with TOOL_CALL_COMMAND naming the command that runs a tool (the answer is
 //   printed as JSON); behind the engine for callers without the code, where the run's door on fd 3 carries its SQL calls
-//   (the card's run adds --door-module, the file that reads that door).
+//   (the card's run adds --door, using the existing generic records-door client).
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Every write goes through tool:run-sql-in-my-database as `statements` with `then: commit`: one transaction per operation
@@ -34,7 +34,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { CompiledRule, chooseRule, pathTokens, units, type Json, type Rule } from '../read-data/units.ts';
 import { mergeContent, type Conflict, type Hooks, type ToolAnswer } from '../read-data/ways.ts';
@@ -946,31 +947,17 @@ export function localReader(home: string = userInfo().homedir): string[] | null 
   return words as string[];
 }
 
-/** What a door module answers: the workflows tool's engine-door.mjs (readDoor reads fd 3, runTool calls a tool through it). */
-type DoorModule = { readDoor: () => Record<string, unknown>; runTool: (door: Record<string, unknown>, tool: string, input: Json, key: string) => Promise<unknown> };
-
 /**
- * The SQL road and tools through the run's own door, when the engine runs this tool: the engine writes the door on fd 3 and
- * the card's invoke.records.runs names the tools this run may call. The module that reads the door is the one the card's
- * run names after --door-module (the workflows tool's read-data/engine-door.mjs, which the card's package_files lay at
- * /opt/workflows), as a row names the module run-a-function.mjs loads: the engine wiring is the card's, so this tool's own
- * code imports no other tool for it. Null when no module is named or no door was handed (a run where the code is), so the
- * caller's command is used instead.
+ * The run's own SQL/tool door. The existing records-door client reads fd 3, preserves the run's capability and unwraps
+ * a completed tool answer; it refuses a failed nested run. The direct import is the real package dependency, so an
+ * ordinary tool copy carries it without a workflow engine. --door is explicit: a missing or malformed descriptor is
+ * a refusal, never a switch to a broader local command. A direct CLI invocation without --door keeps engineIo below.
  */
-async function doorIo(argv: string[]): Promise<Io | null> {
-  const at = argv.indexOf('--door-module');
-  if (at < 0) return null;
-  const file = argv[at + 1];
-  if (!file) throw new Error('--door-module names no file.');
-  const { readDoor, runTool } = await import(pathToFileURL(file).href) as DoorModule;
-  let door: Record<string, unknown>;
-  try { door = readDoor(); } catch { return null; }
-  const call = async (tool: string, input: Json) => {
-    const answer = await runTool(door, tool, input, `merge:${randomUUID()}`) as Row;
-    if (answer.exit_code) throw new Error(`${tool} failed: ${JSON.stringify(answer.error ?? answer.result?.error ?? answer)}`);
-    return answer.result;
-  };
-  return { sql: async request => call('tool:run-sql-in-my-database', request as Json), callTool: async (tool, input) => call(tool, input) as Promise<ToolAnswer> };
+export function doorIo(): Io {
+  const door = openRecordsDoor();
+  const call = (tool: string, input: Json) => door.run(tool, input, { key: `merge:${randomUUID()}` });
+  return { sql: async request => call('tool:run-sql-in-my-database', request as Json),
+    callTool: async (tool, input) => call(tool, input) as Promise<ToolAnswer> };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -978,7 +965,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   const ask = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   try {
-    process.stdout.write(`${JSON.stringify(await runOp(ask, (await doorIo(process.argv.slice(2))) ?? engineIo()))}\n`);
+    const argumentsGiven = process.argv.slice(2);
+    if (argumentsGiven.length > 1 || (argumentsGiven.length === 1 && argumentsGiven[0] !== '--door')) {
+      throw new Error('Run with --door for the handed descriptor, or no arguments for the configured local command.');
+    }
+    process.stdout.write(`${JSON.stringify(await runOp(ask, argumentsGiven.length === 1 ? doorIo() : engineIo()))}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ status: 'refused', refused: { why: (error as Error).message } })}\n`);
     process.exitCode = 1;
@@ -986,3 +977,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 }
 
 export { ancestorsOf, isAncestor };
+
