@@ -90,7 +90,7 @@ def one(run, request, row_id, identity):
     began = time.time()
     ran = subprocess.run([sys.executable, os.path.join(HERE, "who-in-recording.py")], capture_output=True, text=True,
                          input=json.dumps({"identity": identity, "segments": segments, "prints_dir": request.get("prints_dir") or os.path.expanduser("~/.local/share/people-prints"), "face_every": request.get("face_every", 30),
-                                           "max_seconds": request.get("max_seconds", 1800), "caller": "who-backfill", "cli": request.get("cli")}))
+                                           "max_seconds": request.get("max_seconds", 1800), "caller": request["caller"], "cli": request.get("cli")}))
     line = [l for l in ran.stdout.splitlines() if l.startswith("{")]
     if not line:
         return {"identity": identity, "ok": False, "error": ran.stderr[-300:]}
@@ -107,6 +107,9 @@ def one(run, request, row_id, identity):
 
 def main():
     request = json.load(sys.stdin)
+    # a label is a lead's to release: a backfill that names none is refused, never given one of this tool's own
+    if not request.get("caller"):
+        raise SystemExit("caller_not_named: the request names no caller; a lead releases the label the backfill reads under")
     run = sql_runner(request)
     budget, limit = int(request.get("budget_bytes", 6_000_000_000)), int(request.get("connections", 40))
     width = max(1, int(request.get("width", 2)))
