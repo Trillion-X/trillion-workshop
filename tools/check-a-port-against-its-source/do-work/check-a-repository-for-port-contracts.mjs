@@ -102,29 +102,37 @@ export function judgeRepository({ root, span, rules, rulesPath = 'ports/feature-
   const resolved = span.since ? { from: rules.since, to: span.to }
     : span.from !== undefined && startsEarlier(span.from) ? { from: rules.since, to: span.to } : span;
 
-  // Contracts live in the judged tree, or where the rules' contracts_in names: { repository, tree? } (tree absent: the
-  // files on disk in that checkout).
+  // Only what the span touches is judged: its feature files, and any contract it adds or changes. A span with neither
+  // reads no contract at all.
   const contractsMatch = new RegExp(rules.contracts_match);
+  const changes = readers.changesOf(resolved);
+  const selected = new Set(changes.filter(change => featureRule(rules, change)).map(change => change.path));
+  const changedContracts = new Set(changes.map((change) => change.path).filter((path) => contractsMatch.test(path)));
+  if (!selected.size && !changedContracts.size) {
+    readers.assertScope();
+    return { valid: true, judged: [], errors: [] };
+  }
+
+  // Contracts live in the judged tree, or where the rules' contracts_in names: { repository, tree? } (tree absent: the
+  // files on disk in that checkout). Every one is read, in one batch, because a contract anywhere may claim a changed
+  // file; an unreadable one is an error only when this span changed it (one it did not change claims nothing here).
   const away = rules.contracts_in && readers.checkout(rules.contracts_in.repository);
   if (rules.contracts_in && !away) throw new Error(`the contracts' repository ${rules.contracts_in.repository} has no checkout here`);
   const contractReader = away ? gitReaders({ root: away, tree: rules.contracts_in.tree }) : readers;
-  const listed = contractReader.listPaths({ untracked: true });
   const contracts = [];
   const errors = [];
-  const contractPaths = listed.filter((one) => contractsMatch.test(one));
-  contractReader.prefetchTargets(contractPaths);
-  for (const path of contractPaths) {
+  const read = contractReader.readTargets(contractReader.listPaths({ untracked: true }).filter((one) => contractsMatch.test(one)));
+  for (const [path, bytes] of read) {
     try {
-      contracts.push({ path, contract: JSON.parse(contractReader.readTarget(path).toString('utf8')) });
+      if (bytes === null) throw new Error('it is not a regular file');
+      contracts.push({ path, contract: JSON.parse(bytes.toString('utf8')) });
     } catch (error) {
-      errors.push(`${path} is not a readable contract: ${error.message}`);
+      if (changedContracts.has(path)) errors.push(`${path} is not a readable contract: ${error.message}`);
     }
   }
 
   // A union identifies candidate paths once per immutable repository revision. Each answer still uses
   // Git's original per-pattern expression and flags on those paths; filename matches remain independent.
-  const changes = readers.changesOf(resolved);
-  const selected = new Set(changes.filter(change => featureRule(rules, change)).map(change => change.path));
   const selectedSearches = contracts.filter(({contract}) => contract?.mode === 'NO_PRIOR_OWNER'
     && (contract.targets ?? []).some(target => selected.has(target?.path))).map(({contract}) => contract.proof?.search);
   const searchScope = [...searchRepositories, ...selectedSearches.flatMap(search =>
@@ -197,13 +205,14 @@ if (process.argv[1] && import.meta.url === `file://${realpathSync(process.argv[1
     const root = option(args, '--root') ?? process.cwd();
     const range = option(args, '--range');
     const command = option(args, '--for-command');
-    if (command !== undefined && !spanForCommand(root, command)) {
+    const published = command === undefined ? undefined : spanForCommand(root, command);
+    if (command !== undefined && !published) {
       console.log(JSON.stringify({ valid: true, judged: [], errors: [], unjudged: 'the command commits and pushes nothing' }));
       process.exit(0);
     }
-    const span = command !== undefined ? spanForCommand(root, command) : args.includes('--staged') ? { staged: true }
+    const span = published ?? (args.includes('--staged') ? { staged: true }
       : range ? { from: range.split('..')[0], to: range.split('..')[1] }
-        : args.includes('--since-rules') ? { since: true, to: 'HEAD' } : null;
+        : args.includes('--since-rules') ? { since: true, to: 'HEAD' } : null);
     if (!span) throw new Error('give --staged, --range <from>..<to>, --since-rules or --for-command <command>');
     const rulesJson = option(args, '--rules-json');
     const result = judgeRepository({

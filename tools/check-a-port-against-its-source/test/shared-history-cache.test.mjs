@@ -417,15 +417,21 @@ test('immutable target batches keep byte-exact copied blobs without per-contract
   const files = {'ports/first.json': '{"id":"one"}\n', 'ports/tab\tline\n.json': '{"id":"two"}\n',
     'ports/binary.json': Buffer.from([0, 255, 10, 65])};
   const tip = commit(root, files), calls = traceGit(t), reader = gitReaders({root, tree: tip});
-  reader.prepareTargetReads([...Object.keys(files), 'ports/missing.json']);
-  for (const [path, bytes] of Object.entries(files)) assert.deepEqual(reader.readTarget(path), Buffer.from(bytes));
-  reader.readTarget('ports/first.json').fill(0);
+  const read = reader.readTargets([...Object.keys(files), 'ports/missing.json']);
+  for (const [path, bytes] of Object.entries(files)) assert.deepEqual(read.get(path), Buffer.from(bytes));
+  assert.equal(read.get('ports/missing.json'), null);
+  read.get('ports/first.json').fill(0);
   assert.equal(reader.readTarget('ports/first.json').toString(), files['ports/first.json']);
   assert.equal(calls.filter(args => args.includes('--batch')).length, 1);
   assert.equal(calls.filter(args => args.includes('cat-file') && args.includes('blob')).length, 0);
-  const staged = gitReaders({root, tree: ':'});
-  staged.prepareTargetReads(Object.keys(files));
-  assert.equal(calls.filter(args => args.includes('--batch')).length, 1, 'private index generation stays on its fresh read route');
+  // The staged index names the same object IDs; one batch reads them, and the index is listed once.
+  const before = calls.length;
+  const staged = gitReaders({root, tree: ':'}).readTargets(Object.keys(files));
+  for (const [path, bytes] of Object.entries(files)) assert.deepEqual(staged.get(path), Buffer.from(bytes));
+  const stagedCalls = calls.slice(before);
+  assert.equal(stagedCalls.filter(args => args.includes('--batch')).length, 1);
+  assert.equal(stagedCalls.filter(args => args.includes('ls-files')).length, 1);
+  assert.equal(stagedCalls.filter(args => args.includes('cat-file') && args.includes('blob')).length, 0);
 });
 
 test('a malformed optional batch seeds no partial target cache and falls back to original blob reads', t => {
@@ -440,8 +446,8 @@ test('a malformed optional batch seeds no partial target cache and falls back to
   };
   syncBuiltinESMExports();
   try {
-    const reader = gitReaders({root, tree: tip}); reader.prepareTargetReads(Object.keys(files));
-    for (const [path, bytes] of Object.entries(files)) assert.equal(reader.readTarget(path).toString(), bytes);
+    const read = gitReaders({root, tree: tip}).readTargets(Object.keys(files));
+    for (const [path, bytes] of Object.entries(files)) assert.equal(read.get(path).toString(), bytes);
     assert.equal(batches, 1); assert.equal(singles, 2);
   } finally { childProcess.execFileSync = original; syncBuiltinESMExports(); }
 });

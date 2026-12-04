@@ -29,16 +29,15 @@ test('batched contract reads equal one git process per blob, byte for byte', () 
   const paths = [...Array(390).keys()].map((index) => `ports/contract-${index}.json`).concat(['ports/binary.bin', 'ports/absent.json']);
   const plain = gitReaders({ root, tree: 'HEAD' });
   const expected = paths.map((path) => plain.readTarget(path));
-  const batched = gitReaders({ root, tree: 'HEAD' });
   const started = Date.now();
-  batched.prefetchTargets(paths);
+  const read = gitReaders({ root, tree: 'HEAD' }).readTargets(paths);
   const seconds = (Date.now() - started) / 1000;
-  const actual = paths.map((path) => batched.readTarget(path));
+  const actual = paths.map((path) => read.get(path));
   assert.equal(actual.length, 392);
   actual.forEach((bytes, index) => {
     if (expected[index] === null) assert.equal(bytes, null, paths[index]);
     else assert.ok(Buffer.from(expected[index]).equals(Buffer.from(bytes)), `${paths[index]} is byte-identical`);
   });
   assert.equal(actual.at(-1), null, 'a path git cannot find reads as null');
-  console.log(`prefetch of ${paths.length} blobs took ${seconds.toFixed(3)} s`);
+  console.log(`one read of ${paths.length} blobs took ${seconds.toFixed(3)} s`);
 });

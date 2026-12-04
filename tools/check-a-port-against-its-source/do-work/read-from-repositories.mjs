@@ -17,6 +17,8 @@
 //     readSource(source)            Buffer | null   the bytes of that path at source.commit
 //     readTarget(path)              Buffer | null   the bytes of a path of `root` in `tree` (a commit, ':' for the staged
 //                                                   index, or undefined for the file on disk)
+//     readTargets(paths)            Map<path, Buffer | null>  many paths in one read: one scope check around it, one
+//                                                   `git cat-file --batch` for the blobs
 //     targetState(path)             { state, mode?, bytes? } absent, unreadable or regular; known leaf modes are Git mode strings
 //     targetAtCommit(commit, path)  Buffer | null   the bytes of a path of `root` at a commit
 //     baselineHistory(commit, paths) object | null ancestry and all earlier/parallel content, with explicit coverage
@@ -164,7 +166,13 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
   const environment = { ...process.env };
   const git = (folder, args, options = {}) => repositoryGit(folder, args, { ...options, environment,
     verifiedContext: folder === here ? currentContext() : null, history: folder === here });
-  const common = git(here, ['rev-parse', '--path-format=absolute', '--git-common-dir'])?.trim();
+  // Every fixed location this reader stats or reads, from one git process: the common folder, then the git paths in
+  // LOCATED's order (the index as the caller's private index names it).
+  const LOCATED = ['info/grafts', 'shallow', 'index', 'MERGE_HEAD', 'HEAD'];
+  const locations = git(here, ['rev-parse', '--path-format=absolute', '--git-common-dir',
+    ...LOCATED.flatMap((name) => ['--git-path', name])], { index: true })?.split('\n');
+  const common = locations?.[0];
+  const located = Object.fromEntries(LOCATED.map((name, at) => [name, locations?.[at + 1] || undefined]));
   const owner = common && basename(common) === '.git' ? dirname(common) : here;
   const self = basename(owner);
   const repositoryLabel = (name) => typeof name === 'string' && name.length > 0
@@ -193,9 +201,12 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
   const mainOf = (name) => {
     if (mains.has(name)) return mains.get(name);
     const folder = checkout(name);
-    const main = folder && (['refs/remotes/origin/main', 'refs/heads/main', 'HEAD']
-      .map((ref) => git(folder, ['rev-parse', '--verify', '-q', `${ref}^{commit}`])?.trim())
-      .find(Boolean) ?? null);
+    let main = null;
+    // The first of these that names a commit; the later ones are asked only when it does not.
+    for (const ref of folder ? ['refs/remotes/origin/main', 'refs/heads/main', 'HEAD'] : []) {
+      main = git(folder, ['rev-parse', '--verify', '-q', `${ref}^{commit}`])?.trim() || null;
+      if (main) break;
+    }
     mains.set(name, main);
     return main;
   };
@@ -210,12 +221,37 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     if (!judgedRead) { judged = resolveCommit(here, tree === undefined || tree === ':' ? 'HEAD' : tree); judgedRead = true; }
     return judged;
   };
+  // A file's generation: any rewrite (git writes refs by lock and rename) gives a new one.
+  const generationOf = (path) => {
+    try {
+      const stat = lstatSync(path, { bigint: true });
+      return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    } catch (error) { return error.code === 'ENOENT' ? 'absent' : null; }
+  };
+  // HEAD's commit, asked of git again only when a file that can move it has a new generation: HEAD, the loose ref it
+  // names, packed-refs, or a reftable's table list. The generations are taken before git is asked, so a move during
+  // the ask is seen at the next call.
+  let headGenerations, headCommit;
+  const currentHead = () => {
+    const files = [located.HEAD, join(common, 'packed-refs'), join(common, 'reftable', 'tables.list')];
+    try {
+      const named = /^ref: (refs\/[^\n]+)\n?$/.exec(readFileSync(located.HEAD, 'utf8'));
+      if (named) files.push(join(common, named[1]));
+    } catch { files.push('unreadable HEAD'); }
+    const generations = files.map(generationOf);
+    if (generations.includes(null) || generations.join('\0') !== headGenerations) {
+      headCommit = git(here, ['rev-parse', '--verify', '-q', 'HEAD^{commit}'])?.trim() ?? null;
+      headGenerations = generations.includes(null) ? undefined : generations.join('\0');
+    }
+    return headCommit;
+  };
   let parentSnapshot;
   const pendingParents = () => {
     const context = currentContext();
     if (context) return {stamp: JSON.stringify(context.parents), tips: [...context.parents]};
-    const head = git(here, ['rev-parse', '--verify', '-q', 'HEAD^{commit}'])?.trim() ?? null;
-    const location = git(here, ['rev-parse', '--git-path', 'MERGE_HEAD'])?.trim();
+    if (!common || !located.HEAD) throw new Error('the staged parents could not be read');
+    const head = currentHead();
+    const location = located.MERGE_HEAD;
     if (!location) throw new Error('the staged merge parents could not be read');
     let raw = '', present = false;
     try {
@@ -240,8 +276,7 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     } else if (pendingParents().stamp !== parentSnapshot.stamp) throw new Error('the staged parents changed during the repository judgment');
     return [...parentSnapshot.tips];
   };
-  const grafts = git(here, ['rev-parse', '--git-path', 'info/grafts'])?.trim();
-  const shallow = git(here, ['rev-parse', '--git-path', 'shallow'])?.trim();
+  const grafts = located['info/grafts'], shallow = located.shallow;
   const completeHistory = () => {
     try {
       return Boolean(grafts && shallow) && ![grafts, shallow].some((path) => existsSync(resolve(here, path)) && readFileSync(resolve(here, path), 'utf8').trim());
@@ -278,14 +313,15 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
   };
   const blobAt = (folder, object) => blobs(`${folder}\0${object}`, () => git(folder, ['cat-file', 'blob', object], { bytes: true }));
 
-  const prepareTargetReads = (paths) => {
-    // The immutable target tree already binds these object IDs. Staged/private-index reads keep their existing
-    // fresh generation route; an unavailable/malformed optional batch never seeds even a partial cache.
-    if (tree === ':' || tree === undefined || !Array.isArray(paths) || paths.length > 4096) return;
-    const metadata = treeAt(here, judgedCommit());
-    if (!metadata) return;
-    const objects = [...new Set(paths.map(path => metadata.entries.get(path))
-      .filter(entry => entry?.type === 'blob' && /^100(?:644|755)$/.test(entry.mode)).map(entry => entry.object))];
+  // Seeds the blob cache for many paths with one `git cat-file --batch`. An object ID names its bytes for good, so a
+  // batch is as fresh as the tree or staged index that named the IDs (`staged`: that index, read once by the caller).
+  // An unavailable or malformed batch seeds nothing, and each read then asks git for its own blob.
+  const prepareTargetReads = (paths, staged) => {
+    if (tree === undefined || paths.length > 4096) return;
+    const objectOf = tree === ':'
+      ? (path) => { const rows = staged?.entries.get(path); return rows?.length === 1 && rows[0].stage === '0' && /^100(?:644|755)$/.test(rows[0].mode) ? rows[0].object : null; }
+      : ((metadata) => (path) => { const entry = metadata?.entries.get(path); return entry?.type === 'blob' && /^100(?:644|755)$/.test(entry.mode) ? entry.object : null; })(treeAt(here, judgedCommit()));
+    const objects = [...new Set(paths.map(objectOf).filter(Boolean))];
     if (!objects.length) return;
     const wire = git(here, ['cat-file', '--batch'], {bytes: true, input: objects.join('\n') + '\n', maxBuffer: 1 << 26});
     if (wire === null) return;
@@ -436,9 +472,8 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
   let indexLocation, indexStamp, indexMetadata, judgedIndexStamp;
   const indexGeneration = () => {
     if (!indexLocation) {
-      const location = git(here, ['rev-parse', '--git-path', 'index'], { index: true })?.trim();
-      if (!location) return null;
-      indexLocation = resolve(here, location);
+      if (!located.index) return null;
+      indexLocation = resolve(here, located.index);
     }
     try {
       const stat = statSync(indexLocation, { bigint: true });
@@ -529,7 +564,7 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     indexStamp = before; indexMetadata = { entries, directories };
     return indexMetadata;
   };
-  const inspectTarget = (path) => {
+  const inspectTarget = (path, staged = stagedIndex) => {
     const parts = relativeParts(path);
     if (!parts) return { state: 'unreadable' };
     if (tree === undefined) {
@@ -546,7 +581,7 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
       } catch (error) { return error.code === 'ENOENT' ? { state: 'absent' } : { state: 'unreadable', ...(mode ? { mode } : {}) }; }
     }
     if (tree !== ':') return inspectAtCommit(here, judgedCommit(), path);
-    const metadata = stagedIndex();
+    const metadata = staged();
     if (!metadata) return { state: 'unreadable' };
     if (parentPaths(parts).some((parent) => metadata.entries.has(parent))) return { state: 'unreadable' };
     const rows = metadata.entries.get(path);
@@ -565,6 +600,7 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     if (tree === ':' && (before === null || before !== indexGeneration())) return { state: 'unreadable' };
     return state.state === 'regular' ? { ...state, bytes: copiedBytes(state.bytes) } : { ...state };
   };
+  const listings = new Map();
   const preparedSearches = new Map();
   let preparedSearchBytes = 0;
   // Git's own regex engine classifies exactly the complete lines its union matched. This avoids reading the
@@ -613,7 +649,6 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
       try {
         if (lines.length) {
           // Only the reader owns this bounded, private, short-lived corpus. No caller supplies its location.
-          const common = git(here, ['rev-parse', '--path-format=absolute', '--git-common-dir'])?.trim();
           if (!common || !statSync(common).isDirectory()) continue;
           workspace = mkdtempSync(join(common, 'port-search-lines-'));
           chmodSync(workspace, 0o700);
@@ -645,11 +680,21 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     if (!prepared?.answers.has(pattern)) return git(folder, ['grep', '-z', '-l', '-i', '-I', '-E', '-e', pattern, main, '--']);
     return prepared.answers.get(pattern).map(path => main + ':' + path + '\0').join('');
   };
-  // The batched contract read, under the name the judge calls it by.
-  const prefetchTargets = prepareTargetReads;
+  // Many paths of the judged tree in one read: the scope is checked once before and once after, the staged index is
+  // listed once, and the blobs come from one batch. Answers a Map of path to bytes (a copy), or null where not regular.
+  const readTargets = (paths) => {
+    assertScope();
+    const before = tree === ':' ? indexGeneration() : undefined;
+    const staged = tree === ':' ? stagedIndex() : undefined;
+    prepareTargetReads(paths, staged);
+    const states = paths.map((path) => inspectTarget(path, () => staged));
+    assertScope();
+    if (tree === ':' && (before === null || before !== indexGeneration())) throw new Error('the staged index changed during the repository judgment');
+    return new Map(paths.map((path, at) => [path, states[at].state === 'regular' ? copiedBytes(states[at].bytes) : null]));
+  };
   const api = {
     prepareCodeSearch,
-    prepareTargetReads,
+    readTargets,
     self,
     repositoryName,
     checkout,
@@ -688,10 +733,16 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
       assertScope();
       const args = tree === undefined ? ['ls-files', '-z', '--cached', ...(untracked ? ['--others', '--exclude-standard'] : [])]
         : tree === ':' ? ['ls-files', '-z'] : ['ls-tree', '-r', '-z', '--name-only', judgedCommit()];
-      const listed = git(here, args, { index: tree === ':' });
+      // A staged listing is kept for the index generation it was read at; a commit's for good; files on disk are read each time.
+      const generation = tree === ':' ? indexGeneration() : tree === undefined ? null : 'commit';
+      const key = JSON.stringify(args);
+      if (generation === null || listings.get(key)?.generation !== generation) {
+        const listed = git(here, args, { index: tree === ':' });
+        if (listed === null) throw new Error('the declared repository paths could not be read');
+        listings.set(key, { generation, paths: listed.split('\0').filter(Boolean) });
+      }
       assertScope();
-      if (listed === null) throw new Error('the declared repository paths could not be read');
-      return listed.split('\0').filter(Boolean);
+      return [...listings.get(key).paths];
     },
     changesOf(span) {
       span = snapshotSpan(span);
@@ -705,18 +756,24 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
         if (listed === null) throw new Error('the declared repository changes could not be read');
         return listed.split('\0').filter(Boolean);
       };
-      const added = new Set(read([...diff.filter((one) => one !== '--numstat' && one !== '--diff-filter=AM'), '--name-only', '--diff-filter=A']));
-      return read(diff).map((line) => {
-        const [plus, , ...rest] = line.split('\t');
-        const path = rest.join('\t');
-        return { path, added: added.has(path), lines_added: plus === '-' ? 0 : Number(plus) };
-      });
+      // --raw gives each path's status (`:old new object object A\0path`), then --numstat its added lines.
+      const fields = read([...diff, '--raw']);
+      const added = new Set(), changes = [];
+      for (let at = 0; at < fields.length; at += 1) {
+        if (fields[at].startsWith(':')) {
+          if (fields[at].endsWith(' A')) added.add(fields[at + 1]);
+          at += 1;
+          continue;
+        }
+        const [plus, , ...rest] = fields[at].split('\t');
+        changes.push({ path: rest.join('\t'), lines_added: plus === '-' ? 0 : Number(plus) });
+      }
+      return changes.map((change) => ({ path: change.path, added: added.has(change.path), lines_added: change.lines_added }));
     },
     readSource(source) {
       const path = source?.repository && source?.commit ? pathOf(source) : null;
       return path ? copiedBytes(regularAtCommit(source.commit, path, checkout(source.repository))) : null;
     },
-    prefetchTargets,
     readTarget(path) {
       const state = targetState(path);
       return state.state === 'regular' ? state.bytes : null;
