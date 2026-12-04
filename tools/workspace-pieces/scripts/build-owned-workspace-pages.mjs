@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { workshopShellImportsPlugin } from './workshop-shell-imports.mjs';
 import { partsAreToolsPlugin } from '../../workspace-screens/web/scripts/parts-are-tools.mjs';
+import { classCandidates, workspaceUtilitiesOnlySource } from '../../screen-look/do-work/workspace-utility-source.mjs';
 
 /**
  * Build the requested Workshop pages in a staging directory. Every output is
@@ -31,6 +32,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   ];
   const names = new Map();
   const compiled = new Map();
+  // Every script file a compiled module was made from: the class words the pages draw with are read from them.
+  const classSources = new Set();
   const written = new Map();
   // A catalog can be declared by a separate project at runtime.
   const importsFromNpm = new Map([['zod', null]]);
@@ -145,6 +148,11 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
       await emit(owner, asset.path === base ? file : relative(join(output, owner, 'show'), asset.path), asset.contents);
     }
     compiled.set(address, { sourcePackage, inputs: Object.keys(result.metafile.inputs), owner });
+    for (const input of Object.keys(result.metafile.inputs)) {
+      if (/^[\w-]+:/.test(input)) continue; // a shared address another tool compiles (namespace:/pages/...), not a file here
+      const file = resolve(scope, input);
+      if (pathsInside(tools, file) && /\.(m?[jt]sx?)$/.test(file)) classSources.add(file);
+    }
   }
   // React packages ship CommonJS entry points. Give the shared UI owner one browser module for each public dependency.
   const vendorsAt = join(output, 'ui/show/dependencies');
@@ -170,7 +178,17 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const utilities = things.map(row => row.payload).find(row =>
     row?.subject_id === 'resource:global-css' && row.value_json?.includes('tailwindcss v'));
   if (!utilities) throw new Error('Screen Look did not declare its shared utility stylesheet.');
-  await emit('screen-look', 'global.css', JSON.parse(utilities.value_json));
+  // The kept sheet carries the reset, the theme and the utilities of the day it was made; a class a shared part names since
+  // (the option row's text-start, Dec 3 2026: every Find row's words sat in the middle of the row) was in no sheet. So the
+  // utilities every compiled module names are compiled against Screen Look's theme and laid after it: one later, sorted
+  // utilities layer, whose order wins for every class it holds.
+  const { compile } = require('@tailwindcss/node');
+  const named = await compile(workspaceUtilitiesOnlySource(await readFile(join(screenLook, 'show/coss-workspace.css'), 'utf8')), {
+    base: dirname(require.resolve('tailwindcss/package.json')), onDependency: () => {},
+  });
+  const candidates = new Set();
+  for (const file of [...classSources].sort()) for (const word of classCandidates(await readFile(file, 'utf8'))) candidates.add(word);
+  await emit('screen-look', 'global.css', JSON.parse(utilities.value_json) + '\n' + named.build([...candidates]));
   await writeFile(join(output, 'compiled.json'), JSON.stringify(Object.fromEntries(compiled), null, 2));
   return { modules: compiled.size, owners: [...new Set([...names.values()].map(item => item.owner))].sort() };
 }
