@@ -5,23 +5,33 @@
 // defaultWorkflowFor: a screen that needs "the setup workflow" asks for the recipe whose default_for names setup, never
 // a recipe id it knows). Nothing is written and no recipe is known to the code.
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const RECIPES = new URL('../recipes/', import.meta.url);
+const recipeFile = (folder, name) => folder instanceof URL ? new URL(name, folder) : join(folder, name);
+const payloads = file => (JSON.parse(readFileSync(file, 'utf8')).records ?? []).map(record => record.payload).filter(Boolean);
 
-/** Every shipped recipe's payload, file by file in name order. */
-export function publicRecipes() {
-  return readdirSync(RECIPES).filter(file => file.endsWith('.json')).sort()
-    .flatMap(name => (JSON.parse(readFileSync(new URL(name, RECIPES), 'utf8')).records ?? []).map(record => record.payload).filter(Boolean));
+/** Every published payload, file by file in name order. A distributor may supply its own recipe directory. */
+export function publicRecipes(folder = RECIPES) {
+  return readdirSync(folder).filter(file => file.endsWith('.json')).sort()
+    .flatMap(name => payloads(recipeFile(folder, name)));
 }
 
-/** The shipped recipe with this id, or a refusal naming it. */
-export function publicRecipe(id) {
-  const found = publicRecipes().find(payload => payload.id === id);
+/** Read the named file directly; only legacy bundles need a catalog search. No cache hides edits to the information. */
+export function publicRecipe(id, folder = RECIPES) {
+  if (typeof id !== 'string' || !/^workflow:[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`No recipe ${id} is in this recipe directory.`);
+  try {
+    const found = payloads(recipeFile(folder, `${id.slice('workflow:'.length)}.json`)).find(payload => payload.id === id);
+    if (found) return found;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const found = publicRecipes(folder).find(payload => payload.id === id);
   if (!found) throw new Error(`No recipe ${id} is in the person's workflows or the recipes folder.`);
   return found;
 }
 
 /** The id of the shipped recipe whose `default_for` names `purpose`, or null when none does. */
-export function defaultRecipeFor(purpose) {
-  return publicRecipes().find(payload => [payload.default_for].flat().includes(purpose))?.id ?? null;
+export function defaultRecipeFor(purpose, folder = RECIPES) {
+  return publicRecipes(folder).find(payload => [payload.default_for].flat().includes(purpose))?.id ?? null;
 }
