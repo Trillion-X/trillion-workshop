@@ -1,21 +1,7 @@
-import {
-  lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync,
-} from 'node:fs';
-import { basename, dirname, join, posix, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { posix } from 'node:path';
 
 const manifestFile = 'workshop-imports.json';
-const publishedFile = new URL('../../published-tools.json', import.meta.url);
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** The one list of published tools (tools/published-tools.json): which file kinds are projected, which top-level names stay
- *  at the source, which top-level folders hold tests, the folder each tool is published at, its own rewrites and its copies
- *  (a file of a source-only folder published at another path of the tool), and the source-only folders it publishes as they are
- *  (`publishes`). The push gate and the Workshop's build read the
- *  same list, so a new published tool is one entry, never code. */
-export function loadPublished(file = publishedFile) {
-  return checkPublished(JSON.parse(readFileSync(file, 'utf8')));
-}
 
 /** The list of published tools as a source commit holds it (read from a git object by a sync of a copy), checked as
  *  loadPublished checks the file beside this script. */
@@ -83,26 +69,10 @@ function projectFile(path, source, { runtime, test, mounts }, distribution, publ
 /** `distribution` is the tool's folder in the Workshop (tools/<tool>); `published` is the list of published tools as the
  *  engine commit holds it (a sync reads it from a git object; a run in a checkout reads the file beside it); `folder` is the
  *  tool's entry in it, when its copy lives at another place than its entry's name. */
-export function projectSourceFile(path, source, manifest, distribution, published = loadPublished(), folder = distribution) {
+export function projectSourceFile(path, source, manifest, distribution, published, folder = distribution) {
   if (!asPath(path)) throw new Error('Invalid package-relative source path: ' + path);
   return projectFile(path, source, dependencies(manifest), distribution, published,
     published.tools.find(tool => tool.folder === folder));
-}
-
-function filesUnder(root, omitRoot = new Set()) {
-  const files = new Map();
-  function read(folder, prefix = '') {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      if (notSource.has(entry.name) || (!prefix && omitRoot.has(entry.name))) continue;
-      const path = prefix + entry.name;
-      const absolute = join(folder, entry.name);
-      if (entry.isDirectory()) read(absolute, path + '/');
-      else if (entry.isFile()) files.set(path, readFileSync(absolute));
-      else throw new Error('Expected a regular source file: ' + absolute);
-    }
-  }
-  read(root);
-  return files;
 }
 
 /** The Workshop files of one published tool. `files` maps each path of the source folder (relative to it) to its bytes,
@@ -136,78 +106,3 @@ export function projectFolder(files, folder, published, distribution = folder) {
   return result;
 }
 
-export function projectPackage(sourceFolder, published = loadPublished()) {
-  const folder = posix.join('tools', basename(resolve(sourceFolder)));
-  const entry = published.tools.find(tool => tool.folder === folder);
-  // A checkout's source-only folders (an engine crate and its build output) are never read; a copy's `from` is read alone.
-  const files = filesUnder(sourceFolder, new Set(published.source_only.filter(name => !(entry?.publishes ?? []).includes(name))));
-  for (const { from } of entry?.copies ?? []) files.set(from, readFileSync(join(sourceFolder, from)));
-  return projectFolder(files, folder, published);
-}
-
-export function checkDistribution(sourceFolder, distributionFolder) {
-  const expected = projectPackage(sourceFolder);
-  const actual = filesUnder(distributionFolder);
-  const paths = new Set([...expected.keys(), ...actual.keys()]);
-  const differences = [...paths].filter(path => {
-    const projected = expected.get(path);
-    const distributed = actual.get(path);
-    return !projected || !distributed || !projected.equals(distributed);
-  });
-  if (differences.length) throw new Error('Workshop distribution differs: ' + differences.sort().join(', '));
-  return expected.size;
-}
-
-export function writeDistribution(sourceFolder, distributionFolder) {
-  const expected = projectPackage(sourceFolder);
-  const target = resolve(distributionFolder);
-  const info = lstatSync(target, { throwIfNoEntry: false });
-  if (info && !info.isDirectory()) throw new Error('Expected a Workshop package directory: ' + target);
-  const actual = info ? filesUnder(target) : new Map();
-  const extra = [...actual.keys()].filter(path => !expected.has(path));
-  if (extra.length) throw new Error('Remove extra Workshop distribution files before regenerating: ' + extra.sort().join(', '));
-
-  const changes = [...expected].filter(([path, content]) => !actual.get(path)?.equals(content));
-  if (!changes.length) return expected.size;
-  for (const [path] of changes) {
-    const existing = lstatSync(join(target, path), { throwIfNoEntry: false });
-    if (existing && !existing.isFile()) throw new Error('Expected a Workshop distribution file: ' + path);
-  }
-
-  const parent = dirname(target);
-  mkdirSync(parent, { recursive: true });
-  const staged = mkdtempSync(join(parent, '.notice-projection-'));
-  try {
-    for (const [path, content] of changes) {
-      const stagedFile = join(staged, path);
-      mkdirSync(dirname(stagedFile), { recursive: true });
-      writeFileSync(stagedFile, content);
-    }
-    for (const [path] of changes) {
-      const targetFile = join(target, path);
-      mkdirSync(dirname(targetFile), { recursive: true });
-      renameSync(join(staged, path), targetFile);
-    }
-  } finally {
-    rmSync(staged, { recursive: true, force: true });
-  }
-  return checkDistribution(sourceFolder, target);
-}
-
-if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
-  const [flag, target, ...extra] = process.argv.slice(2);
-  const named = extra[0] === '--source' && extra.length === 2;
-  if (!['--check', '--write'].includes(flag) || !target || (extra.length && !named)) {
-    console.error('Usage: node workshop.mjs (--check | --write) <Workshop package folder> [--source <source folder>]');
-    process.exitCode = 2;
-  } else {
-    try {
-      const source = named ? resolve(extra[1]) : fileURLToPath(new URL('..', import.meta.url));
-      const count = (flag === '--write' ? writeDistribution : checkDistribution)(source, target);
-      console.log(count + ' Workshop files match the source projection.');
-    } catch (error) {
-      console.error(error.message);
-      process.exitCode = 1;
-    }
-  }
-}

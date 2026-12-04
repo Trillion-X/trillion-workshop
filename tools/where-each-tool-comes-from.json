@@ -484,7 +484,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a"
+        "commit": "2310566244bebb26b65c5b9174163c5ab439ff0b"
       },
       "synced": true,
       "projection": {
@@ -494,8 +494,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a",
-      "copied_at_files_blake3": "dea452dd60bc4fd1ab69b0bc810a182c1e0937c8d5d8868b0676ecc89ce860bd",
+      "copied_at_commit": "2310566244bebb26b65c5b9174163c5ab439ff0b",
+      "copied_at_files_blake3": "b99ebb0ee48506f73777676f27241a0e29073edded90073d18c11bfb224d7171",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
@@ -588,7 +588,7 @@
         "tests/whatsapp-linked-device.test.mjs": "fcd8a6ede3382418c2d2507630462955e9332f8698530eeadb65a9b518f5b933",
         "things-to-store-and-run.json": "e047f06779543f75ef69815d756a1a0d6a00cb020e52a2bd461f8b6837eedf4a",
         "what-this-tool-does-and-how-to-run-it.json": "3ba001571c051646fe027c6618171b30c04928d3b76ab38ff317a0565fb399a9",
-        "read-data/workshop-projection.mjs": "16cbe8a1c33c1a842f39c1adc3484918a3cf4878ef173e230b67ff622bd14965"
+        "read-data/workshop-projection.mjs": "b57124d08c81d50c2e7ec38fbc49eb92ef71cecc357aff725e94005001ece6b5"
       },
       "needs_tools": [],
       "executable_files": []
