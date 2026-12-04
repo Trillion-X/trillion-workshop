@@ -1,11 +1,11 @@
-// Adding a tool also adds the sibling folders its files import. The caller's native Node package exports the recorded import
-// names, so hash-content-with-blake3 can reach content-identity and hash "abc" to the published BLAKE3 vector.
+// Adding a tool also adds the sibling folders its files import. The caller copies the documented Node resolver through
+// the same add tool, so hash-content-with-blake3 reaches content-identity and hashes "abc" to the published BLAKE3 vector.
 // content-identity's own tests import tools/workflows, which this project does not copy; the closure follows runtime imports
 // only, so the whole folder is copied and those tests are named in tests_left_out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { tarFiles } from '../../content-identity/read-data/manifest.mjs';
@@ -17,10 +17,12 @@ const committed = (paths: string[]): Record<string, string> => Object.fromEntrie
     .map(([name, bytes]: [string, Buffer]) => [name, bytes.toString('utf8')]));
 
 test('a tool\'s needs come with it and its sibling imports resolve', async () => {
-  // Made-up copies of the two committed folders under the test's own temp folder, each with its card.
-  const files = committed(['tools/hash-content-with-blake3', 'tools/content-identity']);
+  // Real tool files and the documented, independently copied resolver under the test's own temp folder.
+  const hookPaths = ['import-names.mjs', 'resolve-hook.mjs', 'register-resolve-hook.mjs'];
+  const files = committed(['tools/hash-content-with-blake3', 'tools/content-identity',
+    ...hookPaths.map(path => `tools/add-a-tool-to-a-project/read-data/${path}`)]);
   const { repo, commit } = makeRepo(files, 'trillion-workshop');
-  const registry = makeRegistry(repo, commit, ['hash-content-with-blake3', 'content-identity']);
+  const registry = makeRegistry(repo, commit, ['hash-content-with-blake3', 'content-identity', 'add-a-tool-to-a-project']);
   const project = emptyProject();
   const output = await add({ project, tool: 'hash-content-with-blake3', from: registry });
   // content-identity's own tests import tools/workflows, which is no runtime need of it and not in this registry: its tests stay
@@ -33,12 +35,15 @@ test('a tool\'s needs come with it and its sibling imports resolve', async () =>
   assert.deepEqual(record.tools['hash-content-with-blake3'].needs_tools, ['content-identity']);
   assert.deepEqual(record.tools['content-identity'].from, { registry: originAddress(registry), tool: 'content-identity' });
   assert.notEqual(record.tools['hash-content-with-blake3'].closure_blake3, record.tools['content-identity'].closure_blake3);
+  const resolver = await add({ project, tool: 'add-a-tool-to-a-project', from: registry, prepare: false });
+  assert.deepEqual(resolver.refused, []);
+  assert.deepEqual(resolver.added.map(a => a.tool), ['add-a-tool-to-a-project']);
   // The project's own packages: this checkout's, as a project's workspace install would give them.
   symlinkSync(join(workshop, 'node_modules'), join(project, 'node_modules'));
-  const exports = Object.fromEntries(Object.entries(output.import_map!).map(([specifier, [target]]) =>
-    [specifier.replace(/^trillion-workshop\//u, './'), target]));
-  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'trillion-workshop', private: true, exports }));
-  const answer = JSON.parse(execFileSync('node', [join(project, 'hash-content-with-blake3', 'do-work', 'hash-content.mjs'), project],
-    { input: '{"text":"abc"}', encoding: 'utf8' }));
+  assert.equal(JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')).name, 'a-project');
+  const answer = JSON.parse(execFileSync(process.execPath, ['--import',
+    join(project, 'add-a-tool-to-a-project', 'read-data', 'register-resolve-hook.mjs'),
+    join(project, 'hash-content-with-blake3', 'do-work', 'hash-content.mjs'), project],
+    { cwd: project, input: '{"text":"abc"}', encoding: 'utf8' }));
   assert.equal(answer.result.blake3, '6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85');
 });
