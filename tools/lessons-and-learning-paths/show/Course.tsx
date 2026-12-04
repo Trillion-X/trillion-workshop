@@ -91,7 +91,9 @@ export function View({ course, lessons, doneCount, action, heading, join, landin
         <ListCard heading={cardWords.contents} items={course.features ?? []} name="contents" />
         <ListCard heading={cardWords.requirements} items={course.requirements ?? []} name="requirements" />
       </Text>
-      {course.short_description === undefined || course.short_description === '' ? null : <Text as="h2" variant={landing ? 'heading-2xl' : 'heading-lg'} data-course-lessons-heading>{course.short_description}</Text>}
+      {/* A public landing page shows the course's short description on its card already: drawn again over the lessons it is a
+          second label saying the same thing (Dec 3 2026 review), so only a member's course page heads its lessons with it. */}
+      {landing || course.short_description === undefined || course.short_description === '' ? null : <Text as="h2" variant="heading-lg" data-course-lessons-heading>{course.short_description}</Text>}
       {!landing || doneCount > 0 ? <Text as="div" className="grid gap-2" data-course-progress={`${doneCount}/${lessons.length}`}>
         <Text as="p" variant="label" color="muted">{course.category ? `${course.category} ${cardWords.course} · ${progress}` : progress}</Text>
         <ProgressBar percentage={percentage} color="var(--color-success)" />

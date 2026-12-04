@@ -176,6 +176,8 @@ test('a landing course draws its title plain, the join post under the header and
   const join = { action: '/checkout', hiddenFields: { plan: 'membership' }, label: 'Join from $99 a month', choose: { label: 'Choose your own amount', href: '/#pricing' }, note: 'Cancel anytime.', repeat: { heading: 'One membership opens every course.', lead: 'Pay what you want.' } };
   const html = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Big Breakdown', description: '' }, lessons, doneCount: 0, join, landing: true });
   assert.match(html, /<h1[^>]*>The Big Breakdown<\/h1>/);
+  const described = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Big Breakdown', description: '', short_description: 'A short line.' }, lessons, doneCount: 0, landing: true });
+  assert.doesNotMatch(described, /data-course-lessons-heading|A short line\./, 'a landing page does not repeat the short description over its lessons');
   assert.equal((html.match(/<form[^>]*action="\/checkout"/g) ?? []).length, 2);
   assert.equal((html.match(/name="plan" value="membership"/g) ?? []).length, 2);
   assert.equal((html.match(/Join from \$99 a month/g) ?? []).length, 2);
