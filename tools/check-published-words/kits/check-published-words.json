@@ -78,9 +78,9 @@
   ],
   "instructions": [
     "1. Read your word rules (rows with id, pattern, says, and the channels each covers) and, to have a model judge each line, your judge row (rubric and calibrated examples).",
-    "2. Run tool:check-published-words with mode laws, the rules, the piece's beats, hooks, titles and any rewrites. Read passed, failures (each names the line, the rule and the match) and lines.",
+    "2. Run tool:check-published-words with mode laws, the rules, beats, hooks, titles with explicit cover_words, and rewrites. For recorded speech give cited spoken_spans and the owner-declared spoken_fold; the shared matcher derives origin. Read passed, status, failures, held, origins and lines. A held result is not a pass.",
     "3. When laws passes, ask a model the judge_input (one call), then run tool:check-published-words with mode judge, the model's answer and the lines from step 2.",
-    "4. On a failure, rewrite or re-pick the footage for the named line, never label or disclaim it, and run the laws again."
+    "4. On a failure, correct the named problem or re-pick the source and run the laws again. A rule applicability or unreadable-pattern problem is repaired at its source, never concealed by rewriting authentic speech. A held result stays held until the owner rules or exact authorized decision resolve it."
   ],
   "worked_examples": [
     {

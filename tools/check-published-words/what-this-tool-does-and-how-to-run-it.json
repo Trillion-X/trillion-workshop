@@ -9,7 +9,7 @@
         "id": "tool:check-published-words",
         "label": "Check every word my piece will publish against my word rules, and the judge's verdicts on maker's notes (runs on your computer)",
         "job": "Before anything is shot or posted, make sure no published word breaks my word rules or reads as a note from the maker",
-        "description": "Two modes. mode laws holds each published line (every spoken or on-screen beat, hook, title and the words on a cover, after the rewrites a word check made) to every rule row that applies to the channel (rules: id, pattern, says, only_channels, skip_channels) and fails the piece by name on a match; a beat new in the piece must say what the viewer gets from it (viewer_gets). With judge (rubric and examples, required) it also answers judge_input: the very lines it checked, for one model call; no judge row and no without_judge true means nothing passes. mode judge reads that model's verdicts (model, the model step's answer, and lines, the laws answer's lines): every line needs a verdict, a line judged maker_note or with none fails. The rows are handed in; nothing is read from a database here. Nothing passes on silence: no rules, no lines, an unreadable pattern or unreadable verdicts each fail. Answers passed, failures, problems (one plain sentence each), and in laws mode checked, rules, lines and judge_input.",
+        "description": "Two modes. mode laws holds each published line (every spoken or on-screen beat, hook, title and the words on a cover, after the rewrites a word check made) to every rule row that applies to the channel (rules: id, pattern, says, only_channels, skip_channels) and fails the piece by name on a match; a beat new in the piece must say what the viewer gets from it (viewer_gets). With judge (rubric and examples, required) it also answers judge_input: the very lines it checked, for one model call; no judge row and no without_judge true means nothing passes. mode judge reads that model's verdicts (model, the model step's answer, and lines, the laws answer's lines): every line needs a verdict, a line judged maker_note or with none fails. The rows are handed in; nothing is read from a database here. Nothing passes on silence: no rules, no lines, an unreadable pattern or unreadable verdicts each fail. Answers passed, failures, problems (one plain sentence each), and in laws mode checked, rules, lines and judge_input. Laws uses the shared Unicode-capable rules-and-verdicts engine. Only explicit cover_words is checked as cover text; a combined cover description without that field is refused. Optional spoken_spans plus the owner-declared spoken_fold derive literal recording origin; when and held_when stay on the rule rows. A caller-provided origin label is not proof. Held findings remain held and passed is false. This is a pure local check requiring Python, Node and the full Workshop checkout with its locked dependencies; it does not require a Mac-specific API.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -26,7 +26,7 @@
             },
             "rules": {
               "type": "array",
-              "description": "laws: the word-rule rows {id, pattern, says, only_channels?, skip_channels?, flags?}.",
+              "description": "laws: word-rule rows {id, pattern, says, only_channels?, skip_channels?, flags?, when?, held_when?}; conditions use the shared judge semantics.",
               "items": {
                 "type": "object",
                 "required": [
@@ -49,7 +49,7 @@
             },
             "titles": {
               "type": "array",
-              "description": "laws: {id, text, pikzels?: {title_text}}."
+              "description": "laws: {id, text, cover_words?, cover?}; cover_words is actual published writing. A nonempty cover picture description requires an explicit cover_words string, empty when there is no text."
             },
             "rewrites": {
               "type": "array",
@@ -69,12 +69,74 @@
             "without_judge": {
               "type": "boolean",
               "description": "laws: true to check the laws alone, with no judge row."
+            },
+            "spoken_spans": {
+              "type": "array",
+              "description": "Read source recording spans. The shared literal matcher derives origins; it does not read or authenticate source files here.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "clip",
+                  "from",
+                  "to",
+                  "text",
+                  "speaker_verified"
+                ],
+                "properties": {
+                  "clip": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "to": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "speaker_verified": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "spoken_fold": {
+              "type": "object",
+              "description": "The owner-declared literal text fold, required when spoken_spans is nonempty; the shared artifact-ref fold semantics apply."
+            },
+            "origin_words": {
+              "type": "object",
+              "description": "Optional origin vocabulary already used by the owner rules, with own, added and unverified names.",
+              "required": [
+                "own",
+                "added",
+                "unverified"
+              ],
+              "properties": {
+                "own": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "added": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unverified": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "{ passed, failures: [{where, rule|why, says?, match?, text}], problems: [text], checked?, rules?, lines?, judge_input?, judged? } or { error }."
+          "description": "{ passed, status?: passed|failed|held, failures, held?, origins?, rule_results?, problems, checked?, rules?, lines?, judge_input?, judged? } or { error }. Held findings do not pass."
         },
         "invoke": {
           "kind": "on-your-computer",
@@ -83,21 +145,23 @@
           ],
           "run": "python3 tools/check-published-words/do-work/check_published_words.py --request {request}",
           "needs": [
-            "a Mac",
-            "python"
+            "python",
+            "node",
+            "Workshop checkout and its locked Node dependencies"
           ],
           "files": {
             "package_files": [
               {
                 "package": "check-published-words",
                 "paths": [
-                  "do-work/check_published_words.py"
+                  "do-work/check_published_words.py",
+                  "do-work/check-word-laws.mjs"
                 ],
                 "at": "/opt/check-published-words"
               }
             ]
           },
-          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read passed; each problem names a line, the rule it breaks and the words that broke it."
+          "say": "Runs in the full Workshop checkout with Python and Node and its locked dependencies. Read passed, status and held; each problem names its line and rule. A held or unqualified result never passes."
         },
         "maker": "maker:check-published-words",
         "licence_class": "licence:maker-own",

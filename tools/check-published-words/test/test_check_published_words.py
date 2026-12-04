@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'do-work'))
@@ -29,14 +30,21 @@ class Laws(unittest.TestCase):
 
     def test_clean_words_pass_and_every_rule_applying_to_the_channel_is_named(self):
         out = laws({'rules': RULES, 'beats': BEATS[:1], 'hooks': [{'id': 'h1', 'words': 'Loose wrists win.'}],
-                     'titles': [{'id': 't1', 'text': 'The loose wrist', 'pikzels': {'title_text': 'LOOSE'}}]})
+                     'titles': [{'id': 't1', 'text': 'The loose wrist', 'cover_words': 'LOOSE', 'pikzels': {'title_text': 'The loose wrist'}}]})
         self.assertTrue(out['passed'], out['problems'])
         self.assertEqual(out['rules'], ['no-the-footage', 'only-long'])
         self.assertEqual([l['id'] for l in out['lines']], ['beat b1', 'hook h1', 'title t1', 'cover t1'])
 
-    def test_the_cover_picture_description_is_a_published_line_too(self):
-        out = laws({'rules': RULES, 'titles': [{'id': 't1', 'text': 'The loose wrist', 'cover': 'Me at the baseline, text: the second video you asked about'}]})
-        self.assertEqual([(f['where'], f['rule']) for f in out['failures']], [('cover picture t1', 'only-long')])
+    def test_only_explicit_cover_words_are_public_copy(self):
+        title = {'id': 't1', 'text': 'The loose wrist', 'cover': 'The footage supplies a frame of the person at the baseline.',
+                 'cover_words': 'the second video', 'pikzels': {'title_text': 'The loose wrist'}}
+        out = laws({'rules': RULES, 'titles': [title]})
+        self.assertEqual([(f['where'], f['rule']) for f in out['failures']], [('cover t1', 'only-long')])
+        self.assertEqual([line['id'] for line in out['lines']], ['title t1', 'cover t1'])
+        title['cover_words'] = ''
+        self.assertTrue(laws({'rules': RULES, 'titles': [title]})['passed'])
+        del title['cover_words']
+        self.assertEqual([f['rule'] for f in laws({'rules': RULES, 'titles': [title]})['failures']], ['cover-words-explicit'])
 
     def test_a_rewrite_replaces_the_line_it_names(self):
         out = laws({'rules': RULES, 'beats': BEATS, 'rewrites': [{'id': 'b2', 'after': 'Here is what to feel in your wrist.'}]})
@@ -52,7 +60,7 @@ class Laws(unittest.TestCase):
         self.assertFalse(laws({'rules': RULES})['passed'])
         bad = laws({'rules': [{'id': 'broken', 'pattern': '(', 'says': 's'}], 'beats': BEATS})
         self.assertFalse(bad['passed'])
-        self.assertIn('broken', bad['problems'][0])
+        self.assertIn('shared word judge could not run', bad['problems'][0])
 
     def test_a_new_line_without_viewer_gets_is_refused(self):
         beat = {'id': 'b3', 'words': 'Watch the next swing.', 'new_in_piece': True, 'viewer_gets': 'a cue'}
@@ -69,6 +77,55 @@ class Laws(unittest.TestCase):
         out = C.run({'mode': 'laws', 'rules': RULES, 'beats': BEATS[:1], 'judge': {'rubric': 'r', 'examples': ['e']}})
         self.assertEqual(out['judge_input'], {'rubric': 'r', 'examples': ['e'], 'lines': [{'id': 'beat b1', 'kind': 'voice line', 'text': 'Keep your wrist loose.'}]})
         self.assertIsNone(laws({'rules': RULES, 'beats': BEATS[:1]})['judge_input'])
+
+    def test_unicode_properties_and_legacy_word_boundaries_use_the_shared_judge(self):
+        rules = [{'id': 'capital', 'pattern': r'\p{Lu}', 'flags': '', 'says': 'A made-up capital check.'},
+                 {'id': 'legacy', 'pattern': r'\mzirble\M', 'says': 'A made-up legacy-boundary check.'}]
+        out = laws({'rules': rules, 'beats': [{'id': 'unicode', 'words': 'Élan zirble.'}]})
+        self.assertFalse(out['passed'])
+        self.assertEqual([(f['rule'], f['match']) for f in out['failures']], [('capital', 'É'), ('legacy', 'zirble')])
+
+    def test_recording_origin_is_literal_proof_and_rules_decide_applicability(self):
+        rules = [{'id': 'added-only', 'pattern': r'\bzirble\b', 'says': 'A made-up added-copy rule.',
+                  'when': {'path': 'origin', 'where': ['added-words', 'unverified-speaker']}},
+                 {'id': 'mechanical', 'pattern': r'\bclipped-\s', 'says': 'A made-up mechanical rule.'}]
+        beat = {'id': 'own', 'words': 'I zirble these notes.', 'facts': {'origin': 'own-words'}}
+        span = {'clip': 'source-one', 'from': 1, 'to': 5, 'text': 'I zirble these notes.', 'speaker_verified': True}
+        given = {'rules': rules, 'beats': [beat], 'spoken_spans': [span], 'spoken_fold': {'collapse_space': True}}
+        out = laws(given)
+        self.assertTrue(out['passed'], out['problems'])
+        self.assertEqual(out['origins'][0]['origin'], 'own-words')
+        self.assertEqual(out['origins'][0]['span']['clip'], 'source-one')
+        # The same unit without the cited words cannot self-assert an origin and evade the rule.
+        self.assertFalse(laws({**given, 'spoken_spans': []})['passed'])
+        self.assertFalse(laws({**given, 'spoken_spans': [{**span, 'speaker_verified': False}]})['passed'])
+        self.assertFalse(laws({**given, 'beats': [{**beat, 'words': 'I zirble these invented notes.'}]})['passed'])
+        self.assertFalse(laws({**given, 'rewrites': [{'id': 'own', 'after': 'I zirble these invented notes.'}]})['passed'])
+        mechanical = 'I zirble these clipped- notes.'
+        out = laws({**given, 'beats': [{**beat, 'words': mechanical}], 'spoken_spans': [{**span, 'text': mechanical}]})
+        self.assertEqual([f['rule'] for f in out['failures']], ['mechanical'])
+
+    def test_a_held_finding_stays_held_and_missing_provenance_never_passes(self):
+        rule = {'id': 'held-copy', 'pattern': r'\bzirble\b', 'says': 'A made-up held rule.',
+                'held_when': {'path': 'origin', 'where': 'own-words'}}
+        span = {'clip': 'source-one', 'from': 1, 'to': 5, 'text': 'I zirble these notes.', 'speaker_verified': True}
+        given = {'rules': [rule], 'beats': [{'id': 'own', 'words': span['text']}], 'spoken_spans': [span], 'spoken_fold': {}}
+        out = laws(given)
+        self.assertFalse(out['passed'])
+        self.assertEqual(out['status'], 'held')
+        self.assertEqual(out['failures'], [])
+        self.assertEqual([f['rule'] for f in out['held']], ['held-copy'])
+        self.assertFalse(laws({**given, 'spoken_fold': None})['passed'])
+        incomplete = dict(span)
+        del incomplete['speaker_verified']
+        self.assertFalse(laws({**given, 'spoken_spans': [incomplete]})['passed'])
+
+    def test_an_unavailable_shared_runtime_does_not_pass_unchecked_words(self):
+        with patch.object(C.subprocess, 'run', side_effect=FileNotFoundError('node is unavailable')):
+            out = laws({'rules': RULES, 'beats': BEATS[:1]})
+        self.assertFalse(out['passed'])
+        self.assertEqual(out['failures'][0]['rule'], 'word-rule-engine')
+        self.assertIn('node is unavailable', out['problems'][0])
 
 
 def model(verdicts):
