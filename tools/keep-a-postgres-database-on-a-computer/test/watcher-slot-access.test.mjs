@@ -44,7 +44,8 @@ test('a plain watcher can repeat and confirm only the offered commits of its own
   const postgres = new EmbeddedPostgres({
     databaseDir: join(directory, 'db'), port, user: 'fixture', password: 'fixture',
     persistent: false, onLog: () => {},
-    postgresFlags: ['-c', 'wal_level=logical', '-c', 'max_slot_wal_keep_size=128MB'],
+    // The WAL cap is left at Postgres's default (none) so the test can show the install refuses an uncapped server.
+    postgresFlags: ['-c', 'wal_level=logical'],
   });
   await postgres.initialise();
   await postgres.start();
@@ -85,14 +86,32 @@ test('a plain watcher can repeat and confirm only the offered commits of its own
     CREATE PUBLICATION includes_business_data FOR TABLE public.business_data;
     RESET ROLE;
   `);
-  await owner.query("SELECT pg_create_logical_replication_slot('owner_feed','pgoutput')");
   await other.query("SELECT pg_create_logical_replication_slot('other_feed','pgoutput')");
+  const slotCount = async name => (await admin.query(
+    'SELECT count(*)::int AS n FROM pg_replication_slots WHERE slot_name = $1', [name])).rows[0].n;
   await assert.rejects(installWith(owner, 'elevated_reader'), /no membership or elevated role rights/);
-  await assert.rejects(installWith(owner, 'feed_reader', 'other_feed'), /named local permanent/);
+  await assert.rejects(installWith(owner, 'feed_reader', 'other_feed'), /not a local permanent pgoutput slot/);
   await assert.rejects(installWith(owner, 'feed_reader', 'owner_feed', 'includes_business_data'), /must be empty/);
+  assert.equal(await slotCount('owner_feed'), 0, 'a refused install makes no slot');
+
+  const capTo = async value => {
+    await admin.query(`ALTER SYSTEM SET max_slot_wal_keep_size = '${value}'`);
+    await admin.query('SELECT pg_reload_conf()');
+    for (let i = 0; i < 50 && (await owner.query("SELECT current_setting('max_slot_wal_keep_size') AS v")).rows[0].v !== value; i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  };
+  await assert.rejects(installWith(owner), /positive max_slot_wal_keep_size/);
+  assert.equal(await slotCount('owner_feed'), 0, 'an uncapped server gets no slot');
+  await capTo('128MB');
+
   await installWith(owner);
+  assert.equal(await slotCount('owner_feed'), 1, 'the install makes its named slot');
   await installWith(owner);
+  assert.equal(await slotCount('owner_feed'), 1, 'a repeated install keeps the one slot');
   await assert.rejects(installWith(owner, 'extra_reader'), /different database, slot, publication or login/);
+  await assert.rejects(installWith(owner, 'feed_reader', 'second_feed'), /different database, slot, publication or login/);
+  assert.equal(await slotCount('second_feed'), 0, 'a mismatched install makes no slot');
 
   const watcher = await open('owned_feed', 'feed_reader');
   const thirdParty = await open('owned_feed', 'extra_reader');

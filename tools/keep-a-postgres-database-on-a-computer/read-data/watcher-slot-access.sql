@@ -1,6 +1,8 @@
 -- Install as the Postgres server owner after a database and its empty pgoutput
 -- publication exist. Give watcher_replication.worker, .slot and .publication
 -- as transaction-local settings. The worker is a plain, dedicated login.
+-- The install makes the named permanent pgoutput slot when it is missing, and
+-- only on a server whose max_slot_wal_keep_size is positive.
 -- One server-owned row holds the lease's unacknowledged complete commit LSNs.
 DO $install$
 DECLARE
@@ -26,10 +28,11 @@ BEGIN
     OR EXISTS (SELECT 1 FROM pg_database WHERE datdba = worker_id) THEN
     RAISE EXCEPTION 'The watcher login must have no membership or elevated role rights';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = slot AND database = current_database()
+  IF EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = slot) AND NOT EXISTS (
+      SELECT 1 FROM pg_replication_slots WHERE slot_name = slot AND database = current_database()
       AND slot_type = 'logical' AND plugin = 'pgoutput' AND NOT temporary AND NOT two_phase
       AND invalidation_reason IS NULL) THEN
-    RAISE EXCEPTION 'The owner has not created the named local permanent pgoutput slot';
+    RAISE EXCEPTION 'The named slot exists but is not a local permanent pgoutput slot';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_publication p JOIN pg_database d ON d.datname = current_database()
@@ -41,6 +44,23 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'watcher_replication' AND nspowner <> admin_id) THEN
     RAISE EXCEPTION 'The slot access schema is owned elsewhere';
+  END IF;
+  IF to_regclass('watcher_replication.feed') IS NOT NULL THEN
+    EXECUTE 'SELECT * FROM watcher_replication.feed' INTO kept;
+    IF kept IS NOT NULL AND (kept.database_name, kept.slot_name, kept.publication_name, kept.worker_id)
+      IS DISTINCT FROM (current_database(), slot::name, publication::name, worker_id) THEN
+      RAISE EXCEPTION 'The existing adapter is for a different database, slot, publication or login';
+    END IF;
+  END IF;
+
+  -- The install makes the slot it names, last of all checks and before any write: a slot is kept even when its
+  -- transaction rolls back, and Postgres makes a logical slot only in a transaction that has written nothing.
+  -- A slot pins WAL while its reader is away, so the server must cap what a slot may keep first.
+  IF NOT EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = slot) THEN
+    IF pg_size_bytes(current_setting('max_slot_wal_keep_size')) <= 0 THEN
+      RAISE EXCEPTION 'Set a positive max_slot_wal_keep_size before a slot may keep WAL';
+    END IF;
+    PERFORM pg_create_logical_replication_slot(slot, 'pgoutput', false, false);
   END IF;
 
   CREATE SCHEMA IF NOT EXISTS watcher_replication;
