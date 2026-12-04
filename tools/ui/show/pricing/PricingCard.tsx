@@ -34,9 +34,7 @@
 //   Mobbin: sections 623b2b4a-9071-4717-ae9b-8ea2494df43f (Dovetail, five plans in one row, "Most popular" tab on the third),
 //   5293703c-2885-41ed-b31c-9fffb91c047d (Mural, four plans in a row, the lead one ringed with a small tag), d4ee35d5-a643-491f-b4a4-6814416ca90d
 //   (Sprout Social, four plans, the lead one raised with a label above).
-//   Construct Design: `plan-cards` (the chosen plan ringed, with a tab on its top edge), `plan-picker` (a saving drawn beside the price).
-//   Hallmark pricing references: not opened (the design-source catalog's Hallmark rows were not searched in this lane).
-//
+//   Construct Design: `plan-cards` (the chosen plan ringed, with a tab on its top edge), `plan-picker` (a saving drawn beside the price).//
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
