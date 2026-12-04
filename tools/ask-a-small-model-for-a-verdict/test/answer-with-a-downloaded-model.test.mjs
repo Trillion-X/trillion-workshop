@@ -134,17 +134,17 @@ test('the hosted route: calls bounded by line count and bytes, the prompt, and o
 });
 
 test('the model is found in the cache this computer reports, runs on the device it has, and no route is guessed', () => {
-  const words = 'This computer has not said where it keeps ai-command-center. Set AI_COMMAND_CENTER, or consult_route in this tool\'s settings.';
+  const route = join(here, '..', '..', 'route-model-calls', 'src', 'consult-model.py');
   const base = { repo: 'made-up/decider', snapshot: 'abc123' };
   const fromEnv = probe({ probe: 'place', settings: { ...SETTINGS, base_model: base } }, { HF_HUB_CACHE: '/models/hub' }).result;
   assert.equal(fromEnv.model, '/models/hub/models--made-up--decider/snapshots/abc123');
   assert.equal(fromEnv.device, 'cpu');
-  assert.deepEqual(fromEnv.route, { refused: words });
+  assert.equal(fromEnv.route, route);
   assert.equal(fromEnv.cache, null);
   const fromSetting = probe({ probe: 'place', settings: { ...SETTINGS, base_model: base, model_cache_root: '/elsewhere', device: 'mps', consult_route: '/routes/consult.py', cache_file: '/kept/answers.jsonl' } }, { HF_HUB_CACHE: '/models/hub', DECIDER_DEVICE: 'cuda' }).result;
   assert.deepEqual(fromSetting, { model: '/elsewhere/models--made-up--decider/snapshots/abc123', cache: '/kept/answers.jsonl', device: 'mps', route: '/routes/consult.py' });
-  const fromPlace = probe({ probe: 'place' }, { HF_HOME: '/hf', DECIDER_DEVICE: 'cuda', AI_COMMAND_CENTER: '/acc' }).result;
-  assert.deepEqual(fromPlace, { model: null, cache: null, device: 'cuda', route: '/acc/.claude/hooks/consult-model.py' });
+  const fromPlace = probe({ probe: 'place' }, { HF_HOME: '/hf', DECIDER_DEVICE: 'cuda' }).result;
+  assert.deepEqual(fromPlace, { model: null, cache: null, device: 'cuda', route });
 });
 
 test('the answerer names no home folder, install folder, fixed local port, model, person or adapter of its own', () => {

@@ -58,7 +58,6 @@ ADAPTERS = {}
 MLX_PINS = {}
 SETTINGS = {}
 LINE_SETS = {}
-COMPUTER_DID_NOT_REPORT = "This computer has not said where it keeps {what}. Set {name}, or {setting} in this tool's settings."
 
 
 class Refused(Exception):
@@ -94,13 +93,11 @@ def configure(settings, line_sets=None):
 
 
 def consult_route():
-    """The declared hosted-model route (it owns price and budget): the setting's consult_route, else the ai-command-center
-    checkout this computer reports (AI_COMMAND_CENTER). A computer that reports none is refused in plain words; no home folder is guessed."""
+    """The declared hosted-model route (it owns price and budget): the setting's consult_route, else tools/route-model-calls
+    beside this tool in the same package (src/consult-model.py)."""
     if SETTINGS.get("consult_route"):
         return Path(SETTINGS["consult_route"]).expanduser()
-    if not os.environ.get("AI_COMMAND_CENTER"):
-        raise Refused(COMPUTER_DID_NOT_REPORT.format(what="ai-command-center", name="AI_COMMAND_CENTER", setting="consult_route"))
-    return Path(os.environ["AI_COMMAND_CENTER"]) / ".claude/hooks/consult-model.py"
+    return Path(__file__).resolve().parents[2] / "route-model-calls" / "src" / "consult-model.py"
 
 
 def device(torch):
