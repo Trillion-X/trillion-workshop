@@ -220,6 +220,7 @@ export function articlePageParts({ article, articles, url, words, signup = null,
   return {
     article: {
       title: article.title, lead: article.description,
+      ...(article.picture?.src ? { image: article.picture } : {}),
       byline: bylineOf(article, words, locale),
       markdown: withoutDeadLinks(article.markdown, live, basePath), toc: true,
       ...(words.contents_label ? { contents_label: words.contents_label } : {}),

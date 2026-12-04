@@ -770,12 +770,13 @@ export function documentBodyHtml(page) {
     + `<h1 class="doc-h1">${escapeHtml(article.title ?? '')}</h1>`
     + (textOrNull(article.lead) ? `<p class="doc-lead">${escapeHtml(article.lead)}</p>` : '')
     + (textOrNull(article.byline) ? `<p class="doc-byline">${escapeHtml(article.byline)}</p>` : '')
+    + (article.image ? figureHtml(article.image) : '')
     + (list(article.dates).map(dateHtml).join('') ? `<div class="doc-dates">${list(article.dates).map(dateHtml).join('')}</div>` : '')
     + minimapHtml(sections, textOrNull(article.contents_label) ?? 'On this page')
     + `<div class="doc-body">${markdownHtml(article.markdown, { cites: citedPassages(page?.blocks) })}</div>`
     + shareRowHtml(article.share, shareControls)
     + '</article>' : '';
-  const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks, shareControls)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
+  const body = `${headerHtml(page?.header)}<main class="doc-main${page?.wide === true ? ' doc-main--wide' : ''}">${articleHtml}${blocksHtml(page?.blocks, shareControls)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
   return page?.hidden_when_scripted
     ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
     : body;
@@ -811,6 +812,9 @@ const DOCUMENT_CSS = `
 .doc-page{margin:0;background:var(--ground-surface, var(--surface-base));color:var(--words-primary, var(--ink));font-family:var(--font-primary,var(--font-primary));-webkit-font-smoothing:antialiased}
 .doc-page{--share-ink:var(--ink);--share-muted:var(--grey-strong);--share-line:var(--grey-soft);--share-fill:var(--paper-tint);--share-strong:var(--button-bg);--share-on-strong:var(--button-text);--share-focus:var(--focus-ring)}
 .doc-main{max-width:720px;margin:0 auto;padding:40px 24px 24px;overflow-wrap:break-word}
+/* A wide page (page.wide): the header's content width for every block, so the title, the words, the picture cards and the footer share one column. */
+.doc-main--wide{max-width:1208px}
+.doc-main--wide .doc-block:has(>.doc-cards){width:auto;margin-left:0}
 .doc-h1{margin:0 0 20px;font-family:var(--font-display);font-weight:400;font-size:clamp(36px,6vw,52px);line-height:1.1;letter-spacing:-.01em}
 .doc-lead{margin:0 0 20px;font-size:21px;line-height:1.5;color:var(--words-secondary, var(--grey-strong))}
 .doc-byline{margin:0 0 32px;font-size:14px;color:var(--grey)}
@@ -872,7 +876,7 @@ const DOCUMENT_CSS = `
 .doc-card-title{font-family:var(--font-display);font-size:24px;line-height:1.2}
 .doc-card-link:hover .doc-card-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .doc-card-detail{font-size:15px;line-height:1.5;color:var(--words-secondary, var(--grey-strong))}
-@media (min-width:960px){.doc-block:has(>.doc-cards){width:min(1160px,calc(100vw - 48px));margin-left:calc(50% - min(580px,50vw - 24px))}}
+@media (min-width:960px){.doc-main:not(.doc-main--wide) .doc-block:has(>.doc-cards){width:min(1160px,calc(100vw - 48px));margin-left:calc(50% - min(580px,50vw - 24px))}}
 /* The articles index (tone index): the first card is the featured one, its picture beside its words, across the grid. */
 @media (min-width:960px){.doc-block--index .doc-cards>.doc-card:first-child{grid-column:1/-1}
 .doc-block--index .doc-cards>.doc-card:first-child .doc-card-link{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:36px;align-content:center;align-items:center}

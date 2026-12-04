@@ -50,7 +50,8 @@ test('an article page is its title, lead, byline, body, contents rail and share 
   assert.deepEqual(parts.article, {
     title: 'Title a', lead: 'About a.', byline: 'Published November 20, 2026 · 1 min read', markdown: 'Words of a.', toc: true,
     share: { url: 'https://example.test/articles/a', text: 'Title a' },
-  });
+    image: { src: '/a.png', alt: 'A', width: 1200, height: 630 },
+  }, 'the article carries its own picture');
   const labelled = page(ALL[0], { words: { ...WORDS, contents_label: 'In this article' } });
   assert.equal(labelled.article.contents_label, 'In this article');
 });

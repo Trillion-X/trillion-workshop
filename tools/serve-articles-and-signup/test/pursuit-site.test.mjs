@@ -105,6 +105,7 @@ test('the index draws the listed articles as cards and carries its own canonical
   assert.match(html, /<a class="doc-card-link" href="\/articles\/second">[\s\S]*?<span class="doc-card-title">Second<\/span>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/articles"\/>/);
   assert.match(html, /<form class="doc-form" method="post" action="\/subscribe">/);
+  assert.match(html, /<main class="doc-main doc-main--wide">/, 'one column at the header\'s width');
   assert.match(html, /<section class="doc-block doc-block--index">/, 'the index block is the index tone');
   assert.match(html, /\.doc-block--index \.doc-cards>\.doc-card:first-child\{grid-column:1\/-1\}/, 'its first card is the featured one');
 });

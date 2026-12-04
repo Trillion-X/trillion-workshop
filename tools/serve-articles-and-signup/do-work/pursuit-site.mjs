@@ -116,7 +116,7 @@ export function createSite({ db, mail, origin, brand, secret, signupText, words,
   function drawn({ head, status = 200, article = null, blocks = [], bare = null }) {
     const html = layout
       ? layout({ title: head.title, description: head.description, body: bare() })
-      : documentPageHtml({ lang: 'en', theme_attributes: themeAttributes, stylesheets, header: header ?? { brand: { name: brand, href: '/' } }, footer, icons, article, blocks, link_preview: linkPreview }).replace('</head>', `${tokenStyle}</head>`);
+      : documentPageHtml({ lang: 'en', theme_attributes: themeAttributes, stylesheets, header: header ?? { brand: { name: brand, href: '/' } }, footer, icons, wide: true, article, blocks, link_preview: linkPreview }).replace('</head>', `${tokenStyle}</head>`);
     return new Response(withSearchHead(html, head), {
       status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
     });
