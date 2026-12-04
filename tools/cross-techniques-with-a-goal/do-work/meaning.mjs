@@ -35,7 +35,6 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -94,6 +93,7 @@ async function road(model, input) {
   let last;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const out = await askOnce(ask, limit);
+    if (out.refused) throw new Error(`The road was refused: ${out.refused}`);
     if (out.timedOut) { last = new Error(`The road did not answer in ${limit} ms.`); continue; }
     const at = out.stdout.indexOf('{');
     let answered;
@@ -112,8 +112,8 @@ async function road(model, input) {
 // tools/workflows, and no other tree. A program is never a call's input (a remote caller could make the engine run any command), so
 // nothing the call carries names a program, a tree, a port or a held key: the local doors' ports come from the computer's sealed
 // declaration (an app's Contents/Resources/computer-reader.json under /Applications, or the file COMPUTER_READER names), the held keys' names
-// and descriptors from the road tool's own row, and each key's value from the computer's vault reader (VAULT_READER, else the
-// read-a-held-value.sh in a scripts folder of a repository under ~/dev), by name, written to that descriptor only.
+// and descriptors from the road tool's own row, and each key's value from the computer's vault reader, the one program the setting
+// VAULT_READER names, by name, written to that descriptor only. With no VAULT_READER the call is refused by that name; nothing is searched for.
 const tree = fileURLToPath(new URL('../../', import.meta.url));
 function computerPorts(environment = process.env) {
   const files = environment.COMPUTER_READER ? [environment.COMPUTER_READER]
@@ -134,26 +134,19 @@ function heldKeys() {
   } catch { return []; }
 }
 function vaultReader(environment = process.env) {
-  const named = environment.VAULT_READER || environment.FILES_VAULT_READER;
-  if (named && existsSync(named)) return named;
-  const dev = join(homedir(), 'dev');
-  try {
-    for (const entry of readdirSync(dev)) {
-      const file = join(dev, entry, 'scripts', 'read-a-held-value.sh');
-      if (existsSync(file)) return file;
-    }
-  } catch { /* no repository folder here */ }
-  return null;
+  const named = environment.VAULT_READER;
+  if (!named || !existsSync(named)) throw new Error(named ? `VAULT_READER names ${named}, which is not on this computer: name the vault reader.` : 'VAULT_READER is not set: name the vault reader (the program that answers `read NAME` with a held value) to reach a route that needs a held key.');
+  return named;
 }
 function heldValue(name) {
   const reader = vaultReader();
-  if (!reader) throw new Error(`No vault reader is on this computer to read the held key ${name}.`);
   const value = execFileSync(reader, ['read', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   if (!value) throw new Error(`The held key ${name} could not be read (the vault gave no value).`);
   return value;
 }
 function askOnce(ask, limit) {
   const keys = heldKeys();
+  if (keys.length) { try { vaultReader(); } catch (error) { return Promise.resolve({ stdout: '', stderr: '', refused: String(error.message) }); } }
   const stdio = ['pipe', 'pipe', 'pipe'];
   for (let fd = 3; fd <= Math.max(2, ...keys.map(key => key.fd)); fd += 1) stdio[fd] = keys.some(key => key.fd === fd) ? 'pipe' : 'ignore';
   return new Promise(resolve => {

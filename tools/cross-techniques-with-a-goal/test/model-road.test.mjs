@@ -74,3 +74,13 @@ test('a road that never answers is stopped at its limit after two tries, and an 
   const words = await stand(reply(`console.log(JSON.stringify({ choices: [{ message: { content: 'no object here' } }] }));`));
   await assert.rejects(words.writer({ job: 'j' })(call), /not JSON/);
 });
+
+test('a route that needs a held key is refused by the name VAULT_READER when no vault reader is declared, and nothing is searched for', async () => {
+  const { writer } = await stand(reply(`console.log(JSON.stringify({ choices: [{ message: { content: '{}' } }] }));`), { keys: [{ secret_name: 'a-held-name', fd: 4 }] });
+  delete process.env.VAULT_READER;
+  process.env.FILES_VAULT_READER = process.env.COMPUTER_READER;
+  await assert.rejects(writer({ job: 'j' })(call), /The road was refused: VAULT_READER is not set/);
+  process.env.VAULT_READER = '/no/such/reader';
+  await assert.rejects(writer({ job: 'j' })(call), /VAULT_READER names \/no\/such\/reader/);
+  delete process.env.FILES_VAULT_READER;
+});
