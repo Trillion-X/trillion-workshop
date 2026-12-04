@@ -813,7 +813,7 @@ const DOCUMENT_CSS = `
 .doc-page{--share-ink:var(--ink);--share-muted:var(--grey-strong);--share-line:var(--grey-soft);--share-fill:var(--paper-tint);--share-strong:var(--button-bg);--share-on-strong:var(--button-text);--share-focus:var(--focus-ring)}
 .doc-main{max-width:720px;margin:0 auto;padding:40px 24px 24px;overflow-wrap:break-word}
 /* A wide page (page.wide): the header's content width for every block, so the title, the words, the picture cards and the footer share one column. */
-.doc-main--wide{max-width:1208px}
+.doc-main--wide{max-width:1160px}
 .doc-main--wide .doc-block:has(>.doc-cards){width:auto;margin-left:0}
 .doc-h1{margin:0 0 20px;font-family:var(--font-display);font-weight:400;font-size:clamp(36px,6vw,52px);line-height:1.1;letter-spacing:-.01em}
 .doc-lead{margin:0 0 20px;font-size:21px;line-height:1.5;color:var(--words-secondary, var(--grey-strong))}
@@ -826,7 +826,9 @@ const DOCUMENT_CSS = `
 .doc-minimap a:hover,.doc-minimap a[aria-current=location]{color:var(--words-primary, var(--ink))}
 .doc-minimap a[aria-current=location]::before{background:var(--focus-ring, var(--ink));transform:scale(1.35)}
 .doc-minimap a:focus-visible{border-radius:6px;outline:2px solid var(--focus-ring);outline-offset:3px}
-@media (min-width:1240px){.doc-minimap{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:5;width:200px;max-height:76vh;overflow-y:auto;margin:0;padding:12px 14px;background:var(--ground-surface, var(--surface-base));font-size:12px}.doc-minimap a{min-height:30px;padding:3px 0}}
+@media (min-width:1240px){.doc-main:not(.doc-main--wide) .doc-minimap{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:5;width:200px;max-height:76vh;overflow-y:auto;margin:0;padding:12px 14px;background:var(--ground-surface, var(--surface-base));font-size:12px}.doc-main:not(.doc-main--wide) .doc-minimap a{min-height:30px;padding:3px 0}}
+/* A wide page has no margin beside its column until the screen is wide enough for the rail, so below that the contents stay in the page. */
+@media (min-width:1700px){.doc-main--wide .doc-minimap{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:5;width:200px;max-height:76vh;overflow-y:auto;margin:0;padding:12px 14px;background:var(--ground-surface, var(--surface-base));font-size:12px}.doc-main--wide .doc-minimap a{min-height:30px;padding:3px 0}}
 @media (prefers-reduced-motion:reduce){.doc-minimap a,.doc-minimap a::before{transition:none}}
 .doc-body,.doc-block{font-size:18px;line-height:1.7}
 .doc-h2{margin:44px 0 12px;font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1.2}
