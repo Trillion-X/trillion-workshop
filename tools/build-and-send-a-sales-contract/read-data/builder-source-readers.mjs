@@ -1,7 +1,13 @@
-// The readers the account hands to the sales contract builder's source reads: the lists reader and the rule for a tool
-// run's answer. Port of dealResources' readers in the old native commercial owner (src/native-commercial-domain.mjs at
+// The readers the account hands to the sales contract builder's source reads: the offers reader, the lists reader and the
+// rule for a tool run's answer. Port of dealResources' readers in the old native commercial owner (src/native-commercial-domain.mjs at
 // 3b7063d6f3). Storage-free: the caller passes the lists and a way to read one list's rows.
 import data from './builder-source-readers.json' with { type: 'json' };
+import { readCheckoutOffers } from '#tools/funnels-and-offers/read-data/read-offers.ts';
+
+/** The pursuit's offer rows as the offers owner reads them: { offers } on sale, each with its price options. */
+export function offersReaderAnswer(rows) {
+  return { offers: readCheckoutOffers(rows.map(row => ({ kind: 'commercial-offer', ...row }))) };
+}
 
 /**
  * lists: every list ({ id, row_type, label, fields }); readList(id) → { rows: [{ id, title?, values }] }.

@@ -1,4 +1,5 @@
-// The two reads of the person's own payment service that the sales contract builder's offers and customers come from:
+// The read of the person's own payment service that the sales contract builder's customers come from (its offers are the
+// pursuit's own offer rows, read through builder-source-readers.mjs offersReaderAnswer):
 // which tool runs, with what input, under which connection, and where its list sits in the answer.
 // Port of the Stripe sources in the builder DATA (src/sales-contract-builder.json at 3b7063d6f3). Storage-free and
 // run-free: this names the reads; the builder's reader runs them and marks each one's state.

@@ -1,7 +1,7 @@
 // tools/build-and-send-a-sales-contract/web/src/workspace/contract-builder-data.ts
 //
 // What the private deal builder reads, and nothing it writes: the pursuits (the vault's pursuit connections), and from
-// the chosen pursuit's own database its customers (leads), its offers with price parts (offers, offer_price_parts) and
+// the chosen pursuit's own database its customers (leads), its offers on sale and their price parts (offers, offer_price_parts) and
 // its sender (email_sender). Every read is one tool:run-sql-in-my-database call through the door, with a statement
 // time limit. The builder keeps its draft in the screen; nothing here saves a contract.
 
@@ -15,7 +15,8 @@ const SQL_TOOL = 'tool:run-sql-in-my-database';
 
 export type Pursuit = { id: string; title: string; connection: string };
 export type Customer = { id: string; name: string | null; email: string };
-export type Offer = { id: string; label: string };
+/** An offer row as the pursuit keeps it; the offers owner's reader (funnels-and-offers read-offers.ts) reads its prices. */
+export type Offer = { id: string; label: string } & Record<string, unknown>;
 export type PricePart = {
   id: string; piece: string; option_key: string; label: string; basis: 'flat' | 'per_unit' | 'percent' | 'at_cost';
   unit: string | null; amount_cents: number | null; percent: number | null; shown_publicly: boolean; position: number;
@@ -45,9 +46,9 @@ export async function searchCustomers(pursuit: Pursuit, search: string): Promise
   return sql<Customer>(pursuit, 'select id, name, email from leads where ($1 = \'\' or name ilike $2 or email ilike $2) order by made_at desc nulls last limit 20', [text, `%${text}%`]);
 }
 
-/** The offers that have price parts, in the order the offers are sorted. */
+/** The offer rows on sale, whole, in the order the offers are sorted; the deal's quote reads their prices through the offers owner. */
 export async function readOffers(pursuit: Pursuit): Promise<Offer[]> {
-  return sql<Offer>(pursuit, 'select o.id, o.label from offers o where exists (select 1 from offer_price_parts p where p.offer = o.id) order by o.sort_order nulls last limit 50');
+  return sql<Offer>(pursuit, 'select * from offers where for_sale is distinct from false order by sort_order nulls last limit 50');
 }
 
 /** One offer's price parts, in their order. Amounts and percents come back as numbers. */

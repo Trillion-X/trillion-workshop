@@ -42,3 +42,16 @@ test('a run that did not complete says why, or that it took too long', () => {
   assert.throws(() => toolReaderAnswer({ state: 'failed', error: 'The key was refused.' }), { message: 'The key was refused.' });
   assert.throws(() => toolReaderAnswer({ state: 'working' }), { message: 'It took too long to answer.' });
 });
+
+test('the builder\'s offers are the pursuit\'s offer rows, read by the offers owner, priced from their own options', async () => {
+  const { offersReaderAnswer } = await import('../read-data/builder-source-readers.mjs');
+  const { readDealResources } = await import('../do-work/sales-contract-builder.mjs');
+  const rows = [
+    { id: 'offer:inner-circle', label: 'Inner circle', summary: 'Every video answered', for_sale: true, price_options: [{ id: 'price:inner-circle:monthly', label: '$999 /month', currency: 'usd', interval: 'month', amount_cents: 99900 }] },
+    { id: 'offer:retired', label: 'Retired', for_sale: false, price_options: [{ id: 'price:retired', label: '$5', amount_cents: 500 }] },
+  ];
+  const { sources } = await readDealResources({ readers: { offers: () => offersReaderAnswer(rows) }, connected: () => false });
+  const offers = sources.find(source => source.group === 'offers');
+  assert.equal(offers.state, 'read');
+  assert.deepEqual(offers.items, [{ id: 'offer:inner-circle', label: 'Inner circle', detail: 'Every video answered', amount_cents: 99900, currency: 'usd', interval: 'month' }]);
+});

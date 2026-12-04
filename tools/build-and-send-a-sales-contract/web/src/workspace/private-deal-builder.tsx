@@ -13,7 +13,7 @@ import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { refusal } from '../../../../workspace-screens/web/src/workspace/failure';
 import words from './contract-builder-words.json';
 import templates from './contract-templates.json';
-import { quoteLines, composeMessage } from '../../../do-work/contract-builder-quote.mjs';
+import { quoteADeal, composeMessage } from '../../../do-work/contract-builder-quote.mjs';
 import {
   readPursuits, searchCustomers, readOffers, readPriceParts, readSender, dryRunWithEmailTool,
   type Customer, type Offer, type Pursuit, type PricePart, type Sender,
@@ -103,9 +103,9 @@ function PrivateDealBuilder({ pursuits }: { pursuits: Pursuit[] }) {
   }, [pursuit, offer]);
 
   const quote = React.useMemo(() => {
-    if (!parts.length) return null;
-    try { return quoteLines(parts, choices); } catch { return null; }
-  }, [parts, choices]);
+    if (!offer) return null;
+    try { return quoteADeal({ offers, parts, offer_id: offer.id, choices }); } catch { return null; }
+  }, [offers, offer, parts, choices]);
 
   const setChoice = (piece: string, change: Partial<Choice>) => setChoices(current => ({ ...current, [piece]: { ...current[piece], ...change } }));
   const pickTemplate = (next: Template) => { setTemplate(next); setSubject(next.subject); setBody(next.body); };

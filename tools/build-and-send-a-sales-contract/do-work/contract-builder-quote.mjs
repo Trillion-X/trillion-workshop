@@ -3,53 +3,64 @@
 // Pure: a private deal's price lines, its total, and the message the customer gets. The builder screen (web/src/workspace)
 // draws these and the person edits them on the spot; nothing here reads a database or sends.
 //
-// The price parts are the owner's rows (offer_price_parts of the pursuit's database, read by the screen). A piece is one
-// row group (format, length, publicity, testimonial, travel); its option is the one chosen. Each part's basis says how it
-// counts: `flat` (one amount), `per_unit` (an amount times a whole quantity), `percent` (a share of the amount lines, so
-// a negative percent is a discount) and `at_cost` (named, never added to the total).
+// A deal is priced from the offer's own rows, read by the offers owner (funnels-and-offers): the offer row through
+// readCheckoutOffers, and its priced parts (offer_price_parts) through quotePriceParts. An offer with priced parts is
+// quoted part by part (one chosen option per piece); an offer with none is quoted at the price option the deal names.
+// Nothing here keeps a price of its own: an amount the seller changes on the spot is that deal's own value laid over the
+// offer's part, and the owner's quote counts it.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Nothing here names a piece, option, label or word: they are the rows' own text, and the template's words are DATA.
 //   2. A line with no amount yet is unpriced, never zero: the total is null and the quote says so.
-//   3. Money is whole cents everywhere; a percent line is rounded once, to the nearest cent.
+//   3. Money is whole cents everywhere; the owner's quote rounds a percent line once, to the nearest cent.
+//   4. One pricer: the offers owner's readers. A second copy of the part arithmetic or of an offer's price is never kept here.
+import { readCheckoutOffers, findCheckoutOfferBySelector } from '#tools/funnels-and-offers/read-data/read-offers.ts';
+import { quotePriceParts } from '#tools/funnels-and-offers/read-data/offer-price-parts.mjs';
 
-const isWhole = value => Number.isSafeInteger(value) && value > 0;
 const isCents = value => Number.isSafeInteger(value) && value >= 0;
 
-/** The choices for each piece: { [piece]: { option, quantity?, amount_cents? } }. Every piece has exactly one option. */
-export function quoteLines(parts, choices) {
-  const pieces = new Map();
-  for (const part of parts) pieces.set(part.piece, [...(pieces.get(part.piece) ?? []), part]);
-  for (const piece of Object.keys(choices)) if (!pieces.has(piece)) throw new Error('A choice names a part the offer does not have.');
-  const lines = [];
-  for (const [piece, options] of pieces) {
-    const choice = choices[piece];
-    const part = options.find(row => row.option_key === choice?.option);
-    if (!part) throw new Error('Every part needs exactly one chosen option.');
-    const quantity = part.basis === 'per_unit' ? choice.quantity ?? 1 : 1;
-    if (part.basis === 'per_unit' && !isWhole(quantity)) throw new Error('A per-unit part needs a whole number of units.');
-    const amount = choice.amount_cents !== undefined ? choice.amount_cents : part.amount_cents;
-    lines.push(lineOf(part, piece, quantity, amount));
-  }
-  return { lines, total_cents: totalOf(lines) };
+/**
+ * The deal's quote from the offer rows.
+ * offers: the pursuit's offer rows; parts: the offer_price_parts rows of the deal's offer (empty when it has none);
+ * offer_id: the offer the deal sells; choices: { [piece]: { option, quantity?, amount_cents? } } for an offer with parts;
+ * option_id: the price option, for an offer with no parts (its only option when absent).
+ * → { offer_id, offer_label, currency, lines: [{ piece, option, label, unit, basis, quantity, amount_cents }], total_cents, status }
+ */
+export function quoteADeal({ offers, parts = [], offer_id: offerId, choices = {}, option_id: optionId }) {
+  const read = readCheckoutOffers(offers.map(row => ({ kind: 'commercial-offer', ...row })), { includeSuperseded: true });
+  const offer = findCheckoutOfferBySelector(read, offerId);
+  if (!offer) throw new Error(`${offerId} is not an offer row.`);
+  const own = parts.filter(part => part.offer === undefined || part.offer === offer.id);
+  if (own.length) return { offer_id: offer.id, offer_label: offer.label, currency: 'usd', ...partsQuote(own, choices) };
+  const options = offer.price_options;
+  const option = optionId ? options.find(item => item.id === optionId) : options.length === 1 ? options[0] : undefined;
+  if (!option) throw new Error(optionId ? `${offer.id} has no price option ${optionId}.` : `${offer.id} has ${options.length} price options; name the one the deal sells.`);
+  const amount = isCents(option.amount_cents) ? option.amount_cents : null;
+  return {
+    offer_id: offer.id,
+    offer_label: offer.label,
+    currency: option.currency ?? 'usd',
+    lines: [{ piece: null, option: option.id, label: option.label, unit: option.interval ?? null, basis: 'flat', quantity: 1, amount_cents: amount }],
+    total_cents: amount,
+    status: amount === null ? 'ask' : 'priced',
+  };
 }
 
-function lineOf(part, piece, quantity, amount) {
-  const base = { piece, option: part.option_key, label: part.label, unit: part.unit ?? null, basis: part.basis, quantity };
-  if (part.basis === 'at_cost') return { ...base, kind: 'at_cost', amount_cents: null, total_cents: null };
-  if (part.basis === 'percent') return { ...base, kind: 'percent', percent: part.percent ?? null, amount_cents: null, total_cents: null };
-  if (!isCents(amount)) return { ...base, kind: 'amount', amount_cents: null, total_cents: null };
-  return { ...base, kind: 'amount', amount_cents: amount, total_cents: amount * quantity };
-}
-
-/** The total: every amount line, plus each percent line on the amount lines. Null while any amount line is unpriced. */
-export function totalOf(lines) {
-  const amounts = lines.filter(line => line.kind === 'amount');
-  if (amounts.some(line => line.total_cents === null)) return null;
-  const base = amounts.reduce((sum, line) => sum + line.total_cents, 0);
-  const shares = lines.filter(line => line.kind === 'percent' && Number.isSafeInteger(line.percent))
-    .reduce((sum, line) => sum + Math.round((base * line.percent) / 100), 0);
-  return base + shares;
+/** The owner's part quote, with an amount changed on the spot laid over the chosen part, and each line's basis. */
+function partsQuote(parts, choices) {
+  const chosen = part => choices[part.piece]?.option === part.option_key;
+  const priced = parts.map(part => (chosen(part) && choices[part.piece].amount_cents !== undefined ? { ...part, amount_cents: choices[part.piece].amount_cents } : part));
+  const basisOf = new Map(priced.map(part => [`${part.piece}\u0000${part.option_key}`, part.basis]));
+  const asked = Object.fromEntries(Object.entries(choices).map(([piece, choice]) => {
+    const part = priced.find(row => row.piece === piece && row.option_key === choice?.option);
+    return [piece, part?.basis === 'per_unit' ? { option: choice.option, quantity: choice.quantity ?? 1 } : { option: choice?.option }];
+  }));
+  const quote = quotePriceParts({ parts: priced, choices: asked, view: 'owner' });
+  return {
+    lines: quote.lines.map(line => ({ piece: line.piece, option: line.option, label: line.label, unit: line.unit, basis: basisOf.get(`${line.piece}\u0000${line.option}`), quantity: line.quantity, amount_cents: line.amount_cents })),
+    total_cents: quote.total_cents,
+    status: quote.status,
+  };
 }
 
 /** The template's words with its placeholders filled. `words` names the text shown where a value is not set. */
@@ -60,9 +71,7 @@ export function fillTemplate(text, values) {
 /** The lines as the customer reads them, one per line of text. Amounts are formatted by the caller's `money`. */
 export function linesText(lines, money, words) {
   return lines.map(line => {
-    const amount = line.kind === 'at_cost' ? words.at_cost
-      : line.kind === 'percent' ? (line.percent === null ? words.unpriced : `${line.percent}%`)
-        : line.total_cents === null ? words.unpriced : money(line.total_cents);
+    const amount = line.basis === 'at_cost' ? words.at_cost : line.amount_cents === null ? words.unpriced : money(line.amount_cents);
     const count = line.basis === 'per_unit' ? `${line.quantity} × ` : '';
     return `${line.label} — ${count}${amount}`;
   }).join('\n');
