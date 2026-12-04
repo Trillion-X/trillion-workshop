@@ -134,3 +134,17 @@ test('the independent card declares every package its actual run mounts', () => 
     assert.match(declaration.fetch.any.url, /^https:\/\//);
   }
 });
+
+// Without its own runtime declaration, a registered copy can choose a system Node with configuration outside its grant.
+test('the independent card pins the Node runtime it actually starts', () => {
+  const row = card.records.find(one => one.payload?.id === 'tool:merge-changes-from-branches').payload;
+  const declaration = row.invoke.programs?.[row.invoke.run[0]];
+  assert.ok(declaration?.fetch, 'A copied tool must not inherit its publisher\'s Node declaration');
+  for (const platform of ['macos-aarch64', 'macos-x86_64', 'linux-aarch64', 'linux-x86_64']) {
+    const program = declaration.fetch[platform];
+    assert.equal(program?.executable, 'bin/node', platform);
+    assert.match(program.blake3, /^[a-f0-9]{64}$/);
+    assert.match(program.url, /^https:\/\/nodejs\.org\/dist\//);
+    assert.ok(program.version);
+  }
+});
