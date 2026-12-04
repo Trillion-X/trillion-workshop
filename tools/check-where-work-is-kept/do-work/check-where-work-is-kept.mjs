@@ -38,7 +38,7 @@
 // on stderr (a model that failed, rules that could not be read). The second is the Workshop tool: { result } on the
 // last line, a refusal being a result like any other.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -345,10 +345,22 @@ export function writtenPaths(call, { cwd, home = homedir() } = {}) {
 // ---------------------------------------------------------------------------------------------------------------
 // Placing one path.
 
+// A folder is a checkout only when its .git is a repository: a folder holding HEAD, or a worktree's `gitdir:` file. A
+// stray folder named .git (Dec 4 2026: a test made .claude/.git/scratch inside ai-command-center) is not one, so it
+// cannot hide the checkout around it.
+function isRepository(dotGit) {
+  try {
+    if (statSync(dotGit).isDirectory()) return existsSync(join(dotGit, 'HEAD'));
+    return readFileSync(dotGit, 'utf8').startsWith('gitdir:');
+  } catch {
+    return false;
+  }
+}
+
 function checkoutOf(path) {
   let at = path;
   for (;;) {
-    if (existsSync(join(at, '.git')) && basename(at) !== '.git') return at;
+    if (basename(at) !== '.git' && isRepository(join(at, '.git'))) return at;
     const up = dirname(at);
     if (up === at) return null;
     at = up;
