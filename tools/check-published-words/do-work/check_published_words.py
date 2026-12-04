@@ -13,7 +13,7 @@ laws   Every published line (each spoken or on-screen beat, each hook, each titl
        purpose is to qualify or disclaim the footage is refused. The person's judge row (rubric and calibrated examples) is
        handed in and the answer carries judge_input: the same lines, for the one model call that judges them; without the row
        nothing passes, unless without_judge is true (the laws alone).
-       request = {mode: "laws", rules: [{id, pattern, says, only_channels?, skip_channels?, flags?, when?, held_when?}],
+       request = {mode: "laws", rules: [{id, pattern, says, only_channels?, skip_channels?, flags?, when?, unless?, held_when?}],
                   judge: {rubric, examples}, channel?, beats?, hooks?, titles?, rewrites?, without_judge?,
                   spoken_spans?: [{clip, from, to, text, speaker_verified}], spoken_fold?, origin_words?}
 judge  Reads the model's verdicts for the lines the laws mode checked. Every line needs a verdict; a line judged maker_note, or a

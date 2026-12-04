@@ -127,6 +127,29 @@ class Laws(unittest.TestCase):
         self.assertEqual(out['failures'][0]['rule'], 'word-rule-engine')
         self.assertIn('node is unavailable', out['problems'][0])
 
+    def test_exclusion_requires_literal_verified_words_with_owner_origin_names(self):
+        rules = [{'id': 'writing-only', 'pattern': r'\bzirble\b', 'says': 'A made-up writing rule.',
+                  'unless': {'path': 'origin', 'where': 'his-words'}},
+                 {'id': 'mechanical', 'pattern': r'\bclipped-\s', 'says': 'A made-up mechanical rule.'}]
+        span = {'clip': 'source-one', 'from': 1, 'to': 5, 'text': 'I zirble these notes.', 'speaker_verified': True}
+        given = {'rules': rules, 'beats': [{'id': 'own', 'words': span['text']}],
+                 'spoken_spans': [span], 'spoken_fold': {},
+                 'origin_words': {'own': 'his-words', 'added': 'added-words', 'unverified': 'unverified-speaker'}}
+        out = laws(given)
+        self.assertTrue(out['passed'], out['problems'])
+        self.assertEqual(out['origins'][0]['origin'], 'his-words')
+        for change in ({'spoken_spans': []},
+                       {'spoken_spans': [{**span, 'speaker_verified': False}]},
+                       {'beats': [{'id': 'own', 'words': 'I zirble invented notes.', 'facts': {'origin': 'his-words'}}]}):
+            with self.subTest(change=change):
+                bad = laws({**given, **change})
+                self.assertFalse(bad['passed'])
+                self.assertIn('writing-only', [finding['rule'] for finding in bad['failures']])
+        mechanical = 'I zirble these clipped- notes.'
+        out = laws({**given, 'beats': [{'id': 'own', 'words': mechanical}],
+                    'spoken_spans': [{**span, 'text': mechanical}]})
+        self.assertEqual([finding['rule'] for finding in out['failures']], ['mechanical'])
+
 
 def model(verdicts):
     return {'choices': [{'message': {'content': 'ok ' + json.dumps({'verdicts': verdicts})}}]}

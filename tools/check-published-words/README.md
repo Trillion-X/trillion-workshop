@@ -9,7 +9,7 @@ with Python, Node 22.6 or newer, and the checkout's locked Node dependencies ava
 
 | Mode | Request | Answer |
 |------|---------|--------|
-| `laws` | `rules` (rows `{id, pattern, says, only_channels?, skip_channels?, flags?, when?, held_when?}`), `channel?` (default `video`), `beats`, `hooks`, `titles`, `rewrites`, `judge` (`{rubric, examples}`, required unless `without_judge` is true), `without_judge?`, `spoken_spans?`, `spoken_fold?`, `origin_words?` | `passed`, `status`, `failures` (line, rule, what it says, the match), `held`, `origins`, `rule_results`, `problems`, `checked`, `rules`, `lines`, `judge_input` |
+| `laws` | `rules` (rows `{id, pattern, says, only_channels?, skip_channels?, flags?, when?, unless?, held_when?}`), `channel?` (default `video`), `beats`, `hooks`, `titles`, `rewrites`, `judge` (`{rubric, examples}`, required unless `without_judge` is true), `without_judge?`, `spoken_spans?`, `spoken_fold?`, `origin_words?` | `passed`, `status`, `failures` (line, rule, what it says, the match), `held`, `origins`, `rule_results`, `problems`, `checked`, `rules`, `lines`, `judge_input` |
 | `judge` | `model` (the model step's answer: `choices[0].message.content` holds `{"verdicts":[{id, verdict: teaches or maker_note, why}]}`), `lines` (the laws answer's lines) | `passed`, `failures`, `judged`, `problems` |
 
 A published line is each spoken or on-screen beat, each hook, each title and its explicit `cover_words`; a rewrite (`{id, after}`)
@@ -23,11 +23,13 @@ This prevents a missing extraction from looking like a clean cover.
 
 For recorded speech, provide `spoken_spans` with `{clip, from, to, text, speaker_verified}` and the owner's `spoken_fold`.
 The shared `withSpokenOrigins` function derives the origin from literal words in those spans. A changed or newly added line,
-an unverified speaker, or no cited span does not receive the original speaker's treatment. Rule rows use `when` and
-`held_when` over those derived facts; this tool contains no named word exception. A held finding still returns
+an unverified speaker, or no cited span does not receive the original speaker's treatment. Rule rows use `when`, `unless` and
+`held_when` over those derived facts; this tool contains no named word exception. `unless` requires the companion shared-judge
+implementation. It can exclude the owner's proven original words while still checking missing or unverified origins;
+`origin_words` must match the owner's configured labels. A held finding still returns
 `passed: false`. Mechanical and factual rules remain applicable as their own rows specify.
 
 Unicode property expressions use the shared ECMAScript judge; PostgreSQL word-boundary spellings are adapted at this
 boundary. Broken rules and an unavailable Node/shared-judge dependency fail visibly instead of passing unchecked text.
 
-Tests: `python3 -I test/test_check_published_words.py`.
+Tests: `python3 -I test/test_check_published_words.py`. The exclusion integration case requires the companion shared-judge change in PR426. Apply that dependency before testing or installing this revision. The 18-test combined run verifies the owner-configured origin vocabulary and keeps unverified speech, changed wording and mechanical faults checked.
