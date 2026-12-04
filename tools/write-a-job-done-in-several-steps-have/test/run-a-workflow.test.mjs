@@ -127,27 +127,23 @@ test('a parallel loop asks every lane before it pauses, so every lane is waiting
   assert.equal(run.waiting.length, lanes);
 });
 
-// A listed workflow row runs as this tool (source:workflow-recipes invoke_with): the engine hands the row's id as `row`
-// beside the wake's input. Every shipped wake must start its run on the engine at the step its start_at names.
-test('(w) every shipped workflow wake runs on the engine from its row id and starts at the step its start_at names, with its kit', async () => {
-  const { publicRecipes } = await import('../../workflows/read-data/public-recipes.mjs');
-  const woken = publicRecipes().flatMap(recipe => (recipe.wakes ?? []).map(wake => ({ recipe, wake })));
-  assert.ok(woken.length >= 14, `expected the shipped wakes, found ${woken.length}`);
-  for (const { recipe, wake } of woken) {
-    const run = await runWorkflow({ row: recipe.id, ...wake.input });
-    assert.notEqual(run.status, 'failed', `${recipe.id} ${wake.id}: ${run.error_message}`);
-    if (recipe.definition) continue;
-    const first = wake.input.start_at ?? recipe.steps[0].id;
-    assert.equal(run.definition.steps[0].id, first, `${recipe.id} ${wake.id}`);
-    assert.ok(run.kit && typeof run.kit === 'object', `${recipe.id} carries a kit`);
-  }
+// A recipe id selects explicit caller-supplied information; the engine installation supplies no catalog.
+const selectedRecipe = { id: 'workflow:made-up-selected', label: 'A supplied recipe', steps: [
+  { id: 'first', title: 'First', do: 'Say first.', submit: { type: 'object' } },
+  { id: 'second', title: 'Second', do: 'Say second.', submit: { type: 'object' } },
+] };
+test('(w) a supplied publication runs by id from the requested step and carries its kit', async () => {
+  const run = await runWorkflow({ row: selectedRecipe.id, published: [selectedRecipe], start_at: 'second' });
+  assert.equal(run.status, 'paused');
+  assert.equal(run.definition.steps[0].id, 'second');
+  assert.ok(run.kit && typeof run.kit === 'object');
+  await assert.rejects(runWorkflow({ row: selectedRecipe.id }), /Give exactly one recipe/);
+  await assert.rejects(runWorkflow({ row: selectedRecipe.id, published: [selectedRecipe, selectedRecipe] }), /found 2/);
 });
 
 test('(x) a start_at that names no step is refused, and fields of its own are refused unless the row is named by id', async () => {
-  const { publicRecipes } = await import('../../workflows/read-data/public-recipes.mjs');
-  const shipped = publicRecipes().find(recipe => recipe.steps?.length);
-  await assert.rejects(runWorkflow({ row: shipped.id, start_at: 'made-up-step' }), /start_at names "made-up-step", which is not a step/);
-  await assert.rejects(runWorkflow({ recipe: shipped, start_at: 'x' }), /Only a listed workflow row's run takes fields of its own/);
+  await assert.rejects(runWorkflow({ row: selectedRecipe.id, published: [selectedRecipe], start_at: 'made-up-step' }), /start_at names "made-up-step", which is not a step/);
+  await assert.rejects(runWorkflow({ recipe: selectedRecipe, start_at: 'x' }), /Only a listed workflow row's run takes fields of its own/);
 });
 
 // A woken run's input holds the fact that woke it: the engine hands the task's cause.detail ({kind, from, event_id,
