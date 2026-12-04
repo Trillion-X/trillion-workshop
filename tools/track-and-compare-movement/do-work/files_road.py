@@ -185,8 +185,8 @@ WORD = re.compile(r"^[a-z][a-z0-9_]*$")
 def row_file(shell, row, owner):
     """{"identity", "name"} of a kept thing's row: the owner's map (where_each_kind_lives in <owner>_for_who_runs_it) names the
     database and table that hold the row's kind; the row's identity and its facts' file name are read there. When this
-    computer's SQL_READER_COMMAND names its local SQL reader (run-sql-in-my-database/do-work/sql_reader.py: the request on
-    stdin, {"result"} or {"error"} on stdout) the SQL runs on this computer and no engine is asked (code on
+    computer's run-sql settings name its local SQL reader (local_reader, read by run-sql-in-my-database/do-work/sql_reader.py:
+    the request on stdin, {"result"} or {"error"} on stdout) the SQL runs on this computer and no engine is asked (code on
     this computer runs directly, Dec 3 2026); without it, through the person's installed command (`shell`) and the engine."""
     import measured_facts
     kind = str(row).split(":", 1)[0]
@@ -198,7 +198,7 @@ def row_file(shell, row, owner):
     elif shell:
         ask = {"sql": [shell, "run-a-tool", "tool:run-sql-in-my-database", "-"], "database": f"{owner}_for_who_runs_it"}
     else:
-        raise ValueError(f"{row}: reading a kept row needs a local SQL reader (SQL_READER_COMMAND) or the person's installed command "
+        raise ValueError(f"{row}: reading a kept row needs a local SQL reader (local_reader in this computer's run-sql settings) or the person's installed command "
                          "(files_stream.shell or --shell)")
     where = measured_facts.run_sql(ask, "select s->>'database' as database, coalesce(s->>'schema', 'public') as schema, "
                                         "s->>'table' as tbl from public.where_each_kind_lives, jsonb_array_elements(sources) s "

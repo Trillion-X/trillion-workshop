@@ -4,6 +4,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'do-work'))
 import kept_facts  # noqa: E402
 
+
+# This computer's own run-sql settings never reach these tests: each reads as a computer with no settings file (the engine
+# road), unless a test names its own.
+_NO_SETTINGS = None
+
+
+def setUpModule():
+    global _NO_SETTINGS
+    from unittest import mock as _mock
+    _NO_SETTINGS = _mock.patch.object(kept_facts.sql_reader, "settings_path",
+                                      return_value=os.path.join(tempfile.mkdtemp(prefix="no-run-sql-settings-"), "settings.json"))
+    _NO_SETTINGS.start()
+
+
+def tearDownModule():
+    _NO_SETTINGS.stop()
+
+
 STORE = r'''
 import json, sys
 q = json.load(sys.stdin); path = sys.argv[1]

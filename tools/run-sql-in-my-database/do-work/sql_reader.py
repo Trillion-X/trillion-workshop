@@ -2,10 +2,12 @@
 """The Python half of sql-reader.mjs: a tool run as a program on the caller's own computer reads its SQL there, never
 through the engine, and the local SQL reader is a setting of the computer, never a tool's input.
 
-    SQL_READER_COMMAND      a JSON list: the program and its arguments. It takes tool:run-sql-in-my-database's own request on
-                            standard input and prints one object, {"result": ...} or {"error": ...}.
-    SQL_READER_LINES=1      the reader answers one request per input line on one running process (a reader's --lines form).
-    SQL_READER_READS_ONLY=1 the reader only reads: a tool sends its writes through its engine road.
+The one place a computer names its local SQL reader is this tool's own computer settings file (read-data/sql-here.json
+`settings_file`, kept with `sql_here.py --keep-settings`): `local_reader`, a JSON list, the program and its leading words. It
+answers one request per input line (sql_here.py --lines): it takes this tool's own request ({credential_name | database, sql,
+params} or {statements, then}) and prints one object per line, {"result": ...} or {"error": ...}. Dec 3 2026 (team-lead): one
+setting, one road; the environment variables SQL_READER_* that came before are gone, so nothing has to pass a variable to a
+step. A computer with no settings file keeps its engine road; a settings file that names no local_reader is refused by name.
 
 A program named in a tool's input would let a remote caller make the engine run any command where the tool runs (Dec 3
 2026), so an input that names one (sql_reader) is refused by name: refuse_a_program_in_the_input(request)."""
@@ -13,36 +15,44 @@ import json
 import os
 
 PROGRAM_INPUTS = ("sql_reader",)
+HERE = os.path.dirname(os.path.realpath(__file__))
 
 
 class ProgramInInput(ValueError):
     pass
 
 
-def sql_reader(env=None):
-    """The reader's argv from SQL_READER_COMMAND, or None when this computer names none."""
-    given = (os.environ if env is None else env).get("SQL_READER_COMMAND")
-    if not given:
-        return None
+def settings_path():
+    """This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`)."""
+    with open(os.path.join(HERE, "..", "read-data", "sql-here.json"), encoding="utf-8") as handle:
+        return os.path.expanduser(json.load(handle)["settings_file"])
+
+
+def sql_reader():
+    """The local reader's argv from this computer's run-sql settings, or None when this computer keeps no settings file."""
+    path = settings_path()
     try:
-        reader = json.loads(given)
+        with open(path, encoding="utf-8") as handle:
+            kept = json.load(handle)
+    except FileNotFoundError:
+        return None
     except ValueError:
-        reader = None
+        raise ValueError(f"this computer's run-sql settings {path} are not JSON") from None
+    reader = kept.get("local_reader") if isinstance(kept, dict) else None
     if not isinstance(reader, list) or not reader or not all(isinstance(part, str) and part for part in reader):
-        raise ValueError("SQL_READER_COMMAND must be a JSON list: the program and its arguments")
-    return reader
+        raise ValueError(f"this computer's run-sql settings ({path}) name no local_reader: a JSON list, the program and its "
+                         "leading words (keep it with sql_here.py --keep-settings)")
+    return [os.path.expanduser(reader[0])] + reader[1:]
 
 
-def reader_lines(env=None):
-    return (os.environ if env is None else env).get("SQL_READER_LINES") == "1"
-
-
-def reader_reads_only(env=None):
-    return (os.environ if env is None else env).get("SQL_READER_READS_ONLY") == "1"
+def reader_lines():
+    """The local reader always answers one request per line (sql_here.py --lines)."""
+    return True
 
 
 def refuse_a_program_in_the_input(request):
     named = [key for key in PROGRAM_INPUTS if isinstance(request, dict) and key in request]
     if named:
         raise ProgramInInput(f"{', '.join(named)} is not an input: a program is never named in a tool's input (a remote caller "
-                             "could run any command); this computer names its SQL reader in SQL_READER_COMMAND")
+                             "could run any command); this computer names its local SQL reader in its run-sql settings "
+                             "(local_reader)")

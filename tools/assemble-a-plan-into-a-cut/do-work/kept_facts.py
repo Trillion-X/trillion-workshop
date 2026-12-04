@@ -13,7 +13,7 @@ fingerprint, value, measured_by. Here
                the reader's command)
 Where the rows are: the request's `facts` when it gives one (an override); else the person's own map: the request's (or
 the plan's) `owner` names the pursuit, and the source of its where_each_kind_lives map whose table is recording_facts (of any
-kind) gives the database and table. The computer's SQL_READER_COMMAND names its local SQL reader (never the request: a program
+kind) gives the database and table. The computer's run-sql settings name its local SQL reader (local_reader) (never the request: a program
 in a request is refused, run-sql-in-my-database/do-work/sql_reader.py); else the account command (`files_stream.shell`).
 With neither, nothing is read or kept and every window is measured."""
 import json
@@ -44,7 +44,7 @@ FOUND = {}
 
 
 def sql_ask(req, database):
-    """The owner's SQL request road: this computer's local reader (SQL_READER_COMMAND, SQL_READER_LINES) where the
+    """The owner's SQL request road: this computer's local reader (local_reader in its run-sql settings) where the
     connection is held, reads and writes alike, else the account command."""
     try:
         sql_reader.refuse_a_program_in_the_input(req)

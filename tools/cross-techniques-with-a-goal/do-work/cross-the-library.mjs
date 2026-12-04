@@ -5,7 +5,7 @@
 //   run what was written by hand each time (read every library source, shape the rows, load the vocabulary, cross each
 //   goal). One JSON request on standard input, { result } (or { error }) on the last line:
 //     { cli,                                                         the command the person installed (it names their door)
-//       (no program is ever an input: this computer's SQL_READER_COMMAND names its local SQL reader, run-sql-in-my-database's sql-reader.mjs; without it the SQL goes through `cli`
+//       (no program is ever an input: this computer's run-sql settings name its local SQL reader (local_reader), run-sql-in-my-database's sql-reader.mjs; without it the SQL goes through `cli`
 //       sources: [{ database, schema?, table, where?, computer? }],   the library row of the person's where_each_kind_lives map
 //       map?: { database, pin? },                                     or: read the sources from that map row in this database
 //       goals: [{ id, goal, constraints? }],                          (none when list_only)
@@ -30,7 +30,7 @@
 //      query), the crossed rows by their content digest (BLAKE3 of the shaped rows and the vocabulary), and each crossing
 //      by the digest of those rows, its goal and its constraints: an unchanged source is not read again, the same library
 //      and goal cross once, and a changed row gives a new digest and a new crossing.
-//   4. The rows are read and written by the person's own SQL reader on this computer (the computer's SQL_READER_COMMAND, sql-reader.mjs: the code and
+//   4. The rows are read and written by the person's own SQL reader on this computer (local_reader in the computer's run-sql settings, sql-reader.mjs: the code and
 //      the vault's reader are here, so no door is asked and no reply has a size limit), else through the person's own
 //      tool:run-sql-in-my-database (their installed command, input `cli`), never a login of this file's; the writer is the
 //      person's tool:ask-a-model. No key is read here.
@@ -43,7 +43,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
 import { describeRows, isStale, stampOf, stampRows } from './describe-the-library.mjs';
-import { readerReadsOnly, refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
 import { writer } from './meaning.mjs';
@@ -209,7 +209,7 @@ export async function crossTheLibrary(input, deps = {}) {
       const idField = idOf(row);
       return made.row && !row[READING.stamp_field] && idField ? [{ source: { ...sources[at], pin: pinOf(sources[at]) }, id: made.id, row, idField, rawId: row[idField] }] : [];
     }));
-    const write = deps.writeRows ?? (request => writeRows(request, readerReadsOnly() ? account : run));
+    const write = deps.writeRows ?? (request => writeRows(request, run));
     const stamped = await stampRows(unstamped, { read, write });
     unstamped.forEach(item => { item.row[READING.stamp_field] = stampOf(item.row); });
     described = await describeRows({ sources: lacking, describe: input.describe }, { read, write, cacheFolder, ...(deps.describe ?? {}) });

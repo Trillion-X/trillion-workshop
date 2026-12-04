@@ -1,5 +1,7 @@
 {
-  "_what": "Defaults for do-work/sql_here.py, the tool run on a computer by a caller with a shell there. A computer's own ~/.config/run-sql-in-my-database/settings.json names held_value_reader and engine_operation_command and may override any direct_connections key.",
+  "_what": "Defaults for do-work/sql_here.py, the tool run on a computer by a caller with a shell there. A computer's own settings_file names held_value_reader, engine_operation_command and local_reader (what other tools run to reach sql_here.py --lines) and may override any direct_connections key; it is the one place a computer names its local SQL reader.",
+  "settings_file": "~/.config/run-sql-in-my-database/settings.json",
+  "settings_file_why": "Where a computer keeps a tool's own settings: ~/.config/<tool>/, as use-your-tools-from-a-shell (~/.config/{cli}/computer) and media-composition (~/.config/davinci-resolve-mcp) already do. Written only by sql_here.py --keep-settings; read by sql_here.py, sql_reader.py and sql-reader.mjs.",
   "direct_connections": {
     "most_from_this_computer": 48,
     "slots": "~/.local/state/run-sql-in-my-database/slots",
@@ -7,7 +9,11 @@
     "keep_idle_seconds": 60,
     "server_idle_session_ms": 600000,
     "connect_tries": 3,
-    "vault_read_waits_seconds": [0.5, 1.5, 4],
+    "vault_read_waits_seconds": [
+      0.5,
+      1.5,
+      4
+    ],
     "first_wait_seconds": 1,
     "wait_factor": 3,
     "try_again_when": [

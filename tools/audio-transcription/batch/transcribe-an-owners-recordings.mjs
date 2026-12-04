@@ -24,7 +24,7 @@
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // Workflow handback wraps the same input as { request: path } on stdin.
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
-//   input: { cli, computer, state,          (this computer's SQL_READER_COMMAND, when set, reads and writes the SQL here)
+//   input: { cli, computer, state,          (this computer's run-sql settings' local_reader, when named, reads and writes the SQL here)
 //            jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
