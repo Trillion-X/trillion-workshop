@@ -12,6 +12,7 @@ For a URL row, `launched` means the operating system's opener exited successfull
 | `read-data/open-in-ai.json` | The apps (one row each; the rows are the allowlist), the opener, the longest prompt, and every word said. A new app is one more row. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:open-in-ai`: a `computer` row with the `open-a-local-app` capability, run by `tools/workflows`'s `run-a-function.mjs`. |
 | `test/open-in-ai.test.mjs` | A url launch is one percent-encoded argument and waits for a successful opener exit; fake and real child processes cover nonzero exits, signals and spawn failure without exposing the prompt; an unknown, missing or badly asked app is typed and nothing runs; an argv row runs in the folder named; `dry_run` runs nothing; the row runs `openInAi`. |
+| `test/check-handoff.json` | The committed native-check steps file runs the same opener test through `tool:check-a-commit-in-a-clean-checkout`. |
 | `part.json` | Nothing here is imported by other code. |
 
 ## Input and answer
