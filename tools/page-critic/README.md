@@ -26,6 +26,14 @@ Judges a public page against the saved craft rules at every width they name, and
 
 The result retains `rendered_labels` for readable as well as too-small labels. It measures individual SVG character heights perpendicular to their screen-transformed baseline, rather than treating a rotated or multiline union box or sideways shear as readable type height. Hidden ancestors are excluded; unavailable geometry is a finding. This is a configured size check, separate from containment, clipping, contrast, glyph shape or comprehension. A consumer selects its own diagram parts and keeps its own bound; the shared template has no universal minimum or default label selection.
 
+## Control hit areas
+
+A caller can set `reads.minimum_hit_size` on a `controls` rule when the question concerns the area that receives a pointer, including an enabled `::before` or `::after` expansion. The value is the owner's positive finite minimum in CSS pixels. The existing visible-box reader remains the default when that value is absent.
+
+The optional reader uses Chromium's actual pseudo-element geometry and hit observations. It records an observed minimum square only when the requested CSS-pixel grid and boundary points all target the same control. An insufficient possible region can establish a small target. Clipped, overlapping, nonrectangular or unsupported geometry that does not yield a witness stays in `not_read`; failed samples do not prove that no acceptable target exists. Visible dimensions are retained separately. This measurement is not a continuous-geometry proof or a future-state guarantee.
+
+The owner supplies its existing `fails_when` comparison, calibration cases, selectors and widths. For example, an owner whose minimum is 24 uses `reads.minimum_hit_size: 24` and its existing `smaller < 24` comparison. The reader does not introduce a global minimum or declare a rule qualified without its calibration.
+
 ## Frame, reduced-motion and page-order rules
 
 Rows of `read-data/page-craft-rules.json`, each one line a person reads, measured in `do-work/measure-page-craft.mjs`:
