@@ -83,13 +83,9 @@
                 "project_commit": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{40}$"
-                },
-                "projection_base": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{40}$"
                 }
               },
-              "description": "The exact approved branch tip, source and tool-relative paths. A moved tip is refused. For a published copy, also name its projection commit on the project main branch.",
+              "description": "The exact approved branch tip, source and tool-relative paths. A moved tip is refused. A published copy's projection is read from its record line.",
               "additionalProperties": false
             },
             "github_review_policy": {
@@ -545,15 +541,6 @@
                       "from": "input",
                       "path": "approved_edit.project_commit"
                     }
-                  },
-                  "projection_base": {
-                    "$kind": "binding",
-                    "values": [
-                      "input",
-                      "approved_edit",
-                      "projection_base"
-                    ],
-                    "omit_if_missing": true
                   },
                   "git_credential_name": {
                     "$kind": "binding",
