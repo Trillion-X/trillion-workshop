@@ -287,6 +287,25 @@ async function landLines(input: FollowInput, copy: Copy, read: { path: string; t
   }
 }
 
+/** Each tool of a refused landing, landed alone and in order: planned and applied on the copy's main as the landing before
+ *  it left it, then landed through the copy's landing command; what each answers is kept in `result`. One tool a copy's
+ *  checks refuse never holds back another: only the refused tool is answered as refused. */
+async function landOneByOne(input: FollowInput, copy: Copy, tools: string[], state: string, scratch: string, result: FollowResult): Promise<void> {
+  const at = { state, repo: copy.repo, branch: copy.branch ?? 'main' };
+  for (const tool of tools) {
+    const done = await apply({ ...at, plan: await plan({ ...at, only: [tool] }) });
+    for (const one of done.conflicts) result.conflicts.push({ repo: copy.repo, ...one });
+    for (const one of done.refused) result.refused.push({ repo: copy.repo, tools: [one.tool], why: one.why, said: one.said });
+    for (const one of done.waiting) {
+      const offer: Offer = { repo: copy.repo, branch: one.branch, commit: one.commit, tools: one.tools, from: 'upstream' };
+      git(copy.checkout, ['fetch', '-q', 'origin', offer.commit]);
+      const end = await landTogether(input, copy, [offer], text(copy.checkout, ['rev-parse', `${offer.commit}^`]), scratch);
+      if ('landed' in end) result.landed.push({ ...offer, landed: end.landed });
+      else result.refused.push({ repo: copy.repo, tools: offer.tools, why: 'landing-refused', said: end.said, branch: offer.branch });
+    }
+  }
+}
+
 export async function follow(input: FollowInput): Promise<FollowResult> {
   if (!input?.landed || typeof input.landed.remote !== 'string' || !COMMIT.test(input.landed.commit ?? '')) throw new Error('landed names the remote and the full commit that landed.');
   if (!Array.isArray(input.copies) || !input.copies.every(copy => typeof copy?.repo === 'string' && typeof copy.checkout === 'string')) throw new Error('copies names each copy repository and its checkout.');
@@ -396,6 +415,14 @@ export async function follow(input: FollowInput): Promise<FollowResult> {
       ...(copy ? await landTogether(input, copy, offers, parent, scratch)
         : { said: `${offers[0].repo} is not among copies, so its branches wait for their own review.`, why: 'no-landing-owner' }) })));
     for (const end of ends) {
+      const copy = input.copies.find(one => remoteOf(one.repo) === remoteOf(end.offers[0].repo));
+      const tools = [...new Set(end.offers.flatMap(offer => offer.tools))].sort();
+      // One tool a copy's checks refuse never holds back the others: a refused landing of several source changes is
+      // landed again one tool at a time, each planned afresh on the main the one before it left.
+      if (!('landed' in end) && !('why' in end) && copy && tools.length > 1 && end.offers.every(offer => offer.from === 'upstream')) {
+        await landOneByOne(input, copy, tools, state, scratch, result);
+        continue;
+      }
       for (const offer of end.offers) {
         if ('landed' in end) result.landed.push({ ...offer, landed: end.landed });
         else result.refused.push({ repo: offer.repo, tools: offer.tools, why: 'why' in end ? end.why : 'landing-refused', said: end.said, branch: offer.branch });

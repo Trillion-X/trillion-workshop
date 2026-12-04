@@ -68,7 +68,7 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } fr
 import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, renamesOf, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { add, projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
-import { isCode, isRelative, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
+import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
 import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
@@ -993,8 +993,8 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
       if (raw && projected && !projected.equals(raw.bytes)) {
         if (fileDigest(projected) !== (published ? baseDigests[path] : line.projected_files![path])) { conflicts.push(path); continue; }
         if (local) {
-          const stripped = local.bytes.equals(projected) ? { ok: true as const, bytes: raw.bytes }
-            : mergeText(local.bytes, projected, raw.bytes, path);
+          const back = local.bytes.equals(projected) ? raw.bytes : inSourceWords(local.bytes, projected, raw.bytes);
+          const stripped = back ? { ok: true as const, bytes: back } : mergeText(local.bytes, projected, raw.bytes, path);
           if (!stripped.ok) { conflicts.push(path); continue; }
           const bytes = Buffer.from(stripped.bytes);
           if (!placedAs(path, bytes)!.equals(local.bytes)) { conflicts.push(path); continue; }
@@ -1019,6 +1019,34 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     if (!changes.size) return { state: 'unchanged' };
     return publishProposal(source.dir, repo, origin.path, parent, changes, proposalScratch);
   });
+}
+
+/** A copy's file in its source's words: each request the copy's words wrote (a specifier of `projected` other than the one
+ *  at the same place in `raw`) is spelled back as the source spells it, wherever the copy's file holds it. Null when the
+ *  requests of `projected` and `raw` do not pair one to one, or one written request stands for two source requests. The
+ *  caller checks that the answer, put in the copy's words again, is the copy's file, so an edit made beside a rewritten
+ *  request goes back whole, where a three-way strip of the rewrite would refuse it as overlapping. */
+function inSourceWords(local: Buffer, projected: Buffer, raw: Buffer): Buffer | null {
+  let written: string[];
+  let spelled: string[];
+  let held: Array<{ specifier: string; start: number; end: number }>;
+  try {
+    written = requestsIn(projected.toString('utf8')).map(request => request.specifier);
+    spelled = requestsIn(raw.toString('utf8')).map(request => request.specifier);
+    held = requestsIn(local.toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (written.length !== spelled.length) return null;
+  const back = new Map<string, string>();
+  for (const [at, specifier] of written.entries()) {
+    if (specifier === spelled[at]) continue;
+    if (back.has(specifier) && back.get(specifier) !== spelled[at]) return null;
+    back.set(specifier, spelled[at]);
+  }
+  const changes = held.filter(request => back.has(request.specifier))
+    .map(request => ({ start: request.start, end: request.end, specifier: back.get(request.specifier)! }));
+  return Buffer.from(replaceRequests(local.toString('utf8'), changes));
 }
 
 function publishProposal(dir: string, repo: string, folder: string, parent: string,

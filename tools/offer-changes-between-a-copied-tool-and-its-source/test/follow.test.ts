@@ -25,7 +25,8 @@ const manifest = JSON.stringify({ repository: 'https://example.test/workshop.git
   package: 'trillion-workshop', paths: ['tools/ui/show/controls.mjs'], test_paths: [] });
 
 /** The stand-in landing owner: lands each --edit PATH=COMMAND's output and each --remove on --repo's main, refusing a file main
- *  changed since --base (as land_paths does), and says `landed SHA`. */
+ *  changed since --base (as land_paths does), refusing a file named refused-by-checks (as a copy's push gates refuse what
+ *  they judge), and says `landed SHA`. */
 const LANDER = `
 const { execFileSync } = require('node:child_process');
 const { mkdirSync, rmSync, writeFileSync } = require('node:fs');
@@ -39,6 +40,9 @@ for (let at = 0; at < args.length; at += 1) {
 }
 const git = (...words) => execFileSync('git', ['-C', repo, ...words], { encoding: 'utf8' }).trim();
 git('fetch', '-q', 'origin', 'main'); git('checkout', '-q', '-B', 'main', 'origin/main');
+// The stand-in for a copy's checks: a file named refused-by-checks is refused, as a push gate refuses what it judges.
+const judged = edits.find(([path]) => path.includes('refused-by-checks'));
+if (judged) { console.error('checks refuse ' + judged[0]); process.exit(1); }
 for (const [path] of [...edits, ...removed.map(path => [path])]) {
   if (git('log', '--format=%H', base + '..origin/main', '--', path)) { console.error('land_paths: ' + path + ' changed on main since ' + base); process.exit(1); }
 }
@@ -142,6 +146,21 @@ test('one landing that changes two tools lands both copies together, with one re
   const lines = JSON.parse(git(workshop.bare, 'show', 'main:tools/where-each-tool-comes-from.json')).tools;
   assert.deepEqual([lines[name].copied_at_commit, lines[other].copied_at_commit], [landed, landed]);
   assert.equal(git(workshop.bare, 'show', `main:tools/${other}/${file}`), inCopy(raw).replace('"Open"', '"Go"').trim());
+});
+
+test('a tool the copy\'s checks refuse does not hold back another tool of the same landing', async () => {
+  const other = 'other-screen';
+  const { source, workshop, state, settings } = copies([name, other]);
+  const first = source.commit;
+  const landed = commitUpstream(source, { [path]: raw.replace('First owner', 'New owner'),
+    [`tools/${other}/show/refused-by-checks.mjs`]: 'export const refused = 1;\n' });
+  const done = await follow({ state, ...settings, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.landed.map(one => one.tools), [[name]], JSON.stringify(done));
+  assert.deepEqual(done.refused.map(one => [one.tools, one.why]), [[[other], 'landing-refused']], JSON.stringify(done));
+  assert.match(done.refused[0].said, /checks refuse tools\/other-screen\/show\/refused-by-checks\.mjs/u);
+  assert.equal(git(workshop.bare, 'show', `main:${path}`), inCopy(raw.replace('First owner', 'New owner')).trim());
+  const lines = JSON.parse(git(workshop.bare, 'show', 'main:tools/where-each-tool-comes-from.json')).tools;
+  assert.deepEqual([lines[name].copied_at_commit, lines[other].copied_at_commit], [landed, first]);
 });
 
 /** The stand-in Workshop's own program that makes a file from its tree: the tool files the landed commit holds, read through
