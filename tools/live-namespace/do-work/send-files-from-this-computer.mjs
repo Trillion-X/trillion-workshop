@@ -48,10 +48,10 @@ if (flags.reader !== undefined) throw new Error('--reader is not taken: this com
 for (const needed of ['program', 'state', 'list']) if (!flags[needed]) throw new Error('Give --' + needed);
 const words = vaultReader();
 if (!words) throw new Error('this computer keeps no run-sql settings file ' + settingsFile() + ', so it names no vault reader and nothing can be sent');
-const settingsFile = flags.settings ?? fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
-const fields = descriptorsOf(JSON.parse(await readFile(settingsFile, 'utf8')));
+const sendSettingsFile = flags.settings ?? fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
+const fields = descriptorsOf(JSON.parse(await readFile(sendSettingsFile, 'utf8')));
 const readers = fields.map(({ name }) => readOne(words, name, spawn));
-const args = ['send-files', '--state', flags.state, '--settings', settingsFile, '--list', flags.list];
+const args = ['send-files', '--state', flags.state, '--settings', sendSettingsFile, '--list', flags.list];
 if (flags['in-flight']) args.push('--in-flight', flags['in-flight']);
 if (flags.batch) args.push('--batch', flags.batch);
 if (flags.priority) args.push('--priority', flags.priority);
