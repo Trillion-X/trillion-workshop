@@ -927,7 +927,8 @@ test('task worker leaves a task that names nobody: no run starts and the task st
 
 test('a turn runs as the AI its chat row names, so it takes that AI\'s login; a row that names none is its own AI', () => {
   const turn = (ref, extra = {}) => ({ handoff_id: ref, task: true, state: 'open', status: 'To do', assignees: [], priority: 'medium', sent_at: NOW,
-    sent_by: 'person:someone', input: {}, description: 'hello', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
+    sent_by: 'person:someone', input: {}, asks: { submit: { type: 'object', required: ['reply'], properties: { reply: { type: 'string' } } } },
+    description: 'hello', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
   const base = { agents: [], settings: { ...settings, headroom: OPEN }, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: 'ai:t', computer: 'server', now: NOW };
   for (const row of settings.chats.filter(row => row.turn)) {
     const [job] = plan({ ...base, open: [turn(`${row.source_prefix}new`, { assignees: ['ai:t'] })] }).start;
@@ -940,7 +941,8 @@ test('a turn runs as the AI its chat row names, so it takes that AI\'s login; a 
 
 test('a named turn and unnamed work wait for their provider reset without consuming another execution', () => {
   const turn = {handoff_id: 'limited-turn', task: true, state: 'open', status: 'To do', assignees: ['ai:t'],
-    description: 'Continue the requested work.', source: {kind: 'chat', ref: 'codex:new'}, handed_at: NOW};
+    asks: {submit: {type: 'object', required: ['reply'], properties: {reply: {type: 'string'}}}},
+    description: 'Return the requested reply.', source: {kind: 'chat', ref: 'codex:new'}, handed_at: NOW};
   const until = '2026-10-01T10:00:00.000Z';
   const held = {...settings, use_ai: 'codex', resting: {codex: until}};
   const waiting = plan({...base, settings: held, agent_id: 'ai:t', open: [turn, job('h1')]});

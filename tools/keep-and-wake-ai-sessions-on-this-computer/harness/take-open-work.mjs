@@ -625,8 +625,8 @@ export function chatOf(settings, source_id) {
   return row ? { row, session: source_id.slice(row.source_prefix.length) } : null;
 }
 
-/** The chat a task is a turn of: its source ref when the source's kind is settings.turns.source_kind, else null. A turn's
- *  words go to that chat's AI as they are, and its reply is the task's result (finishTurn). */
+/** The chat a task is addressed to: its source ref when the source's kind is settings.turns.source_kind, else null.
+ *  This chooses the executor, not the task's completion contract. Only an explicit answer schema permits finishTurn. */
 export const turnOf = (settings, item) => (item?.task && settings.turns && item.source?.kind === settings.turns.source_kind
   && typeof item.source.ref === 'string' && item.source.ref ? item.source.ref : null);
 
@@ -662,8 +662,8 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
   if (!reply) return fill(settings.words.turn_empty, { log: logPath });
   const session = job.fresh ? (job.session || readOut(chat.row.turn.session, out)) : chat.session;
   const result = { reply, ...(session ? { in: `${chat.row.source_prefix}${session}` } : {}), to: String(job.agent_id).includes(':') ? job.agent_id : `${settings.tasks.ai_kind}:${job.agent_id}`, on: computer, ai: chat.row.id };
-  // The turn asked for the AI's reply; the evidence a finish checks is the reply itself, as the AI wrote it to its standard
-  // output on this computer. A turn that saved parts to check on their own is not finished here.
+  // A reply can be the answer only when the task explicitly declares its shape. The shared answer finisher checks
+  // that contract; an ordinary task's real outcome is never inferred from stdout or an old answer-present acceptance.
   if ((read?.obligations ?? []).length) return fill(settings.words.answer_refused, { why: 'a turn has no parts to check on their own' });
   return finishWithAnswer(call, settings, { job, read, answer: result, at,
     evidence: { ref: `${computer}:${outPath}`, observation: fill(settings.words.turn_evidence, { ai: chat.row.id, chars: reply.length }) } });
@@ -716,11 +716,14 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     const step = item.task && (String(item.handoff_id).startsWith(settings.tasks?.step_task_prefix ?? '\0')
       || settings.tasks?.execution_context?.sources?.includes(item.told_as?.source));
     const ownAnswerAcceptance = { outcome: requestedOutcome(item), target: { type: settings.tasks?.kind, id: item.handoff_id }, rules: [{ id: 'outcome', path: 'answer', required: true }] };
-    const original = item.task && !step && (Boolean(item.obligations?.length)
-      || Boolean(item.acceptance && !sameAcceptance(item.acceptance, ownAnswerAcceptance))
-      || Boolean((recovery || continuing?.worker_finishes) && !item.asks?.submit));
-    let turn = turnOf(settings, item);
-    if (!turn && original && (recovery || continuing)) {
+    // A chat source is an address. Without an explicit answer schema this is the original work, even on its first
+    // attempt, before it has saved obligations or acceptance. A presence-only acceptance from an older worker does
+    // not authorize that worker's reply fallback either.
+    const original = item.task && !step && (!item.asks?.submit || Boolean(item.obligations?.length)
+      || Boolean(item.acceptance && !sameAcceptance(item.acceptance, ownAnswerAcceptance)));
+    const addressedTurn = turnOf(settings, item);
+    let turn = addressedTurn;
+    if (!turn && original && (settings.tasks_store || recovery || continuing)) {
       const native = row => settings.chats.find(chat => (chat.ai ?? chat.id) === row.id
         && chat.turn?.task_context === true && Array.isArray(chat.turn.start));
       const capable = chosenAi(settings, now, row => runnable(row) && Boolean(native(row)));
@@ -733,7 +736,7 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     // DATA; takesUnassigned); otherwise it is left, so only the tasks that name this worker's own id are taken. A turn that
     // names nobody is taken where its chat is (the session's own computer is its address), or, for a new chat, by whichever
     // computer takes it first.
-    if (item.task && item.assignees.length === 0 && !turn && !recovery && !continuing && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
+    if (item.task && item.assignees.length === 0 && !addressedTurn && !recovery && !continuing && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
     const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !recovery && !continuing && !actedFor(settings, item, liveChats)
       : Boolean(item.to_agent) && sourceOwners.get(source_id) !== item.to_agent;
     if (named) { leave(item.task && actedFor(settings, item) ? 'its chat is still live' : 'handed to a named agent'); continue; }
@@ -1019,26 +1022,26 @@ export async function finishFromAnswer(call, settings, { job, read, logPath, at 
   const evidence = written?.evidence;
   if (!written || typeof written !== 'object' || Array.isArray(written) || typeof evidence !== 'string' || !evidence.trim()) return fill(words.answer_missing, { log: logPath });
   if (written.result === null || written.result === undefined) return fill(words.answer_refused, { why: evidence.trim().slice(0, 400) });
+  return finishWithAnswer(call, settings, { job, read, answer: written.result, evidence: { ref: file, observation: evidence.trim().slice(0, 2000) }, at });
+}
+
+/** Finishes only an explicitly shaped answer task, after checking that exact schema and all existing refusal rules.
+ *  The same check protects result-file delivery, chat replies and recovery before any answer/plan/finish mutation.
+ *  Evidence is {ref, observation}. → refusal words, or null when finished. */
+export async function finishWithAnswer(call, settings, { job, read, answer, evidence, at = new Date() }) {
+  const words = settings.words;
+  job.finish_pending = false;
+  if (taskHasStop(read)) return fill(words.answer_refused, { why: 'the original task is explicitly stopped' });
+  if ((read?.obligations ?? []).length) return fill(words.answer_refused, { why: 'the task names obligations that require their original consumer checks' });
   if (!read.asks?.submit) return fill(words.answer_refused, { why: 'the task names no submit shape to check the answer against' });
   // A refusal by the answer check names that check on the job, so a park it causes can be lifted by a newer check.
   const byCheck = why => { job.check_refused = ANSWER_CHECK; return fill(words.answer_refused, { why }); };
   const unchecked = cannotFinishHere(read);
   if (unchecked) return unchecked === uncheckable(read.asks.submit) ? byCheck(unchecked) : fill(words.answer_refused, { why: unchecked });
   let issue;
-  try { issue = answerIssue(written.result, read.asks.submit); }
+  try { issue = answerIssue(answer, read.asks.submit); }
   catch (error) { if (error instanceof UnsupportedSchema) return byCheck(error.message); throw error; }
   if (issue) return byCheck(issue);
-  return finishWithAnswer(call, settings, { job, read, answer: written.result, evidence: { ref: file, observation: evidence.trim().slice(0, 2000) }, at });
-}
-
-/** Finishes a taken task with `answer` as its answer and result: the answer is saved on the task, an acceptance that the
- *  answer is there is planned (unless the same one is already saved), and the finish carries the check with `evidence`
- *  ({ref, observation}). → refusal words, or null when finished. */
-export async function finishWithAnswer(call, settings, { job, read, answer, evidence, at = new Date() }) {
-  const words = settings.words;
-  job.finish_pending = false;
-  if (taskHasStop(read)) return fill(words.answer_refused, { why: 'the original task is explicitly stopped' });
-  if ((read?.obligations ?? []).length) return fill(words.answer_refused, { why: 'the task names obligations that require their original consumer checks' });
   const outcome = requestedOutcome(read);
   if (!outcome) return fill(words.answer_refused, { why: 'the task names no outcome to check against' });
   const target = { type: settings.tasks.kind, id: job.handoff_id };
@@ -1472,6 +1475,21 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
       if (call.tasks) {
         job.taken_at = taken.handoff.taken_at;
+        // The shared take may legitimately return a newer original than this pass planned. Never launch the old
+        // prompt/admission with its newer claim: keep the exact fence, return it through the existing owner route,
+        // and let a later pass plan the current outcome, obligations and acceptance. Formatting is not a revision.
+        if (job.worker_finishes && job.job_contract
+          && JSON.stringify(canonical(job.job_contract)) !== JSON.stringify(canonical(taskContract(taken.handoff, settings)))) {
+          const because = 'The original task contract changed between planning and its accepted claim; read and plan the current original before execution.';
+          records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ended_at: now().toISOString(),
+            refused: because, release_pending: true, finalization_pending: true });
+          const released = await releaseHeld(call, settings, job, because);
+          if (released) records.update(job.handoff_id, { released_at: now().toISOString(), release_pending: false, finalization_pending: false });
+          endLogin(auth, job, log, records);
+          log({ did: 'original changed before execution', handoff_id: job.handoff_id, released });
+          runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
+          continue;
+        }
         const earlierPrompt = job.prompt;
         job.prompt = fill(job.prompt, { taken_at: job.taken_at });
         // The planner had already filled the command. Bind the actual claim in both transports, not only job.prompt.
