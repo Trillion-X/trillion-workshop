@@ -52,7 +52,7 @@ def sql_ask(req, database):
         lines = reader.get('lines', False)
         if not isinstance(lines, bool):
             raise Refused('sql_reader.lines must be true or false')
-        return {'sql': argv, 'database': database, 'direct': True, 'lines': lines, 'write_sql': account}
+        return {'sql': argv, 'database': database, 'direct': True, 'lines': lines}
     if account:
         return {'sql': account, 'database': database}
     return None
@@ -68,7 +68,7 @@ def facts_of(req, plan=None):
     ask = sql_ask(req, f'{owner}_for_who_runs_it')
     if not ask:
         return None
-    key = (owner, tuple(ask['sql']), ask.get('direct'), ask.get('lines'), tuple(ask.get('write_sql') or ()))
+    key = (owner, tuple(ask['sql']), ask.get('direct'), ask.get('lines'))
     if key in FOUND:
         return FOUND[key]
     try:

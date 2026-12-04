@@ -55,17 +55,23 @@ class DirectMeasuredFacts(unittest.TestCase):
             self.assertEqual(measured_facts.run_sql(ask, 'select', [2]), [2])
             self.assertEqual(starts.read_text(), 'started\nstarted\n')
 
-    def test_keeping_facts_uses_the_existing_owner_command(self):
+    def test_keeping_facts_goes_through_the_direct_reader(self):
         item = {field: 'data' for field in measured_facts.COLUMNS}
-        ask = {'database': 'held_database', 'sql': ['direct-reader'], 'table': 'recording_facts',
-               'lines': True, 'direct': True, 'write_sql': ['account-command']}
+        ask = {'database': 'held_database', 'sql': ['direct-reader'], 'table': 'recording_facts', 'lines': True, 'direct': True}
         with patch.object(measured_facts, 'run_sql', return_value=[{'identity': 'data'}]) as called:
             self.assertEqual(measured_facts.write_rows(ask, [item]), 1)
-            self.assertEqual(called.call_args.args[0]['sql'], ['account-command'])
-            self.assertFalse(called.call_args.args[0]['direct'])
-            self.assertFalse(called.call_args.args[0]['lines'])
-        with self.assertRaisesRegex(RuntimeError, 'no existing owner write command'):
-            measured_facts.write_rows({**ask, 'write_sql': None}, [item])
+            self.assertEqual(called.call_args.args[0]['sql'], ['direct-reader'], 'the same reader that reads keeps')
+            self.assertTrue(called.call_args.args[0]['direct'])
+            self.assertTrue(called.call_args.args[0]['lines'])
+            self.assertTrue(called.call_args.args[1].startswith('insert into recording_facts'))
+        with tempfile.TemporaryDirectory() as folder:
+            script, starts = Path(folder) / 'reader.py', Path(folder) / 'starts'
+            script.write_text(READER)
+            real = {**ask, 'sql': [sys.executable, str(script), str(starts)]}
+            self.assertEqual(measured_facts.run_sql(real, 'select', [1]), [1])
+            self.assertEqual(measured_facts.write_rows(real, [item]), 1, 'a write is answered by the open reader')
+            self.assertEqual(measured_facts.run_sql(real, 'select', [2]), [2])
+            self.assertEqual(starts.read_text(), 'started\n', 'reads and the write share one reader')
 
 
 if __name__ == '__main__':

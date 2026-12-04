@@ -191,10 +191,8 @@ def write_rows(facts, rows):
     Answers how many were written."""
     if not facts or not rows:
         return 0
-    if facts.get("direct"):
-        if not facts.get("write_sql"):
-            raise RuntimeError("facts store: no existing owner write command was supplied")
-        facts = {**facts, "sql": facts["write_sql"], "direct": False, "lines": False}
+    # a direct reader keeps the rows too: the same held login, one open process, each insert committed whole. The engine road
+    # it replaced hung a cut build for 19 minutes on one write while the engine restarted (6:03-6:22 PM CST Dec 3 2026)
     written = 0
     for i in range(0, len(rows), CHUNK):
         got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
