@@ -68,7 +68,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, re
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { blake3 } from '@noble/hashes/blake3.js';
+import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const ORDINARY = text => typeof text === 'string' && text !== '' && !isAbsolute(text) &&
@@ -179,14 +179,14 @@ function whole(folder, commit) {
 
 /** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, in path order. */
 function lockIdentity(folder) {
-  const hash = blake3.create();
+  const chunks = [];
   for (const lock of lockFolders(folder)) {
     const path = lock ? `${lock}/package-lock.json` : 'package-lock.json';
     const bytes = readFileSync(join(folder, path));
-    hash.update(new TextEncoder().encode(`${path}\0${bytes.length}\0`));
-    hash.update(bytes);
+    chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
   }
-  return Buffer.from(hash.digest()).toString('hex');
+  // The content-identity owner's BLAKE3, without its `1f:` prefix: the install folders keep the names they had.
+  return makeHashCodeHexFromChunks(chunks).slice('1f:'.length);
 }
 
 /**
@@ -339,6 +339,33 @@ export function liveTrees(wf) {
 }
 
 /** Whether `folder` is a linked checkout of `repo` (its git folder is one of REPO's). */
+/**
+ * What running processes use, read once per move: every path a process holds (its working folder, its program and every
+ * file it has open: `lsof -nP -F n`, the same set `lsof +D` gives one folder at a time, without walking each tree) and
+ * every command line (`ps -axww -o args=`). Answers { paths, argv }, or { unknown: why } when either list cannot be read.
+ * Why (Dec 3 2026): a move keeps one `PLACE.was-*` checkout and removes the one before it, and long-lived services run
+ * from the place path (wake-sessions.mjs, send-files-from-this-computer.mjs); after a move they run from the .was folder,
+ * and the next move removed it under them. A folder in use is kept and the summary says by what.
+ */
+export function processesUse() {
+  const files = spawnSync('lsof', ['-nP', '-F', 'n'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 512 * 1024 * 1024 });
+  const lines = spawnSync('ps', ['-axww', '-o', 'args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+  // lsof exits 1 when it could not read some process it may not see; what it printed of the others still counts.
+  if (files.error || !String(files.stdout).includes('\nn/')) return { unknown: `lsof gave no list of open files: ${files.error?.message ?? String(files.stderr).trim().split('\n').pop()}` };
+  if (lines.error || lines.status !== 0) return { unknown: `ps gave no list of command lines: ${lines.error?.message ?? lines.status}` };
+  const paths = String(files.stdout).split('\n').filter(line => line.startsWith('n/')).map(line => line.slice(1));
+  return { paths, argv: String(lines.stdout).split('\n').filter(Boolean) };
+}
+
+/** Who uses FOLDER (by its path now and its real path): the paths and command lines that name it or anything inside it. */
+export function usersOf(folder, use) {
+  const names = [...new Set([folder, existsSync(folder) ? realpathSync(folder) : folder])];
+  const within = path => names.some(name => path === name || path.startsWith(name + sep));
+  const named = names.map(name => new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[/\\s"'])`));
+  return [...use.paths.filter(within).slice(0, 3).map(path => `open: ${path}`),
+    ...use.argv.filter(line => named.some(pattern => pattern.test(line))).slice(0, 3).map(line => `argv: ${line.slice(0, 200)}`)];
+}
+
 function checkoutOf(repo, folder) {
   try {
     return dirname(dirname(git(folder, ['rev-parse', '--absolute-git-dir']))) === realpathSync(repo);
@@ -396,7 +423,17 @@ export function move(options) {
   // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
+  const use = processesUse();
+  if (use.unknown) summary.trees_kept_because = use.unknown;
+  // A folder a running process uses stays, with what uses it; with no whole list of what processes use, nothing goes.
+  const free = folder => {
+    if (use.unknown) return false;
+    const users = usersOf(folder, use);
+    if (users.length) (summary.kept_in_use ??= []).push({ folder, users });
+    return users.length === 0;
+  };
   const removeCheckout = old => {
+    if (!free(old)) return;
     whole(old, git(old, ['rev-parse', 'HEAD']));
     writable(old, true);
     // The receipt names the generated folders this checkout owns.
@@ -407,7 +444,7 @@ export function move(options) {
   };
   if (kept.before) {
     const live = liveTrees(wf);
-    if (live.unknown) summary.trees_kept_because = live.unknown;
+    if (live.unknown) summary.trees_kept_because = [summary.trees_kept_because, live.unknown].filter(Boolean).join('; ');
     else {
       summary.live_run_trees = live;
       const stay = new Set([tree, folderOf(kept.before.place), ...live].filter(Boolean).map(real));
@@ -422,7 +459,7 @@ export function move(options) {
     .flatMap(folder => moduleLinks(folder).map(link => installOf(folder, link))).filter(Boolean));
   for (const name of readdirSync(installs)) {
     const home = join(installs, name);
-    if (name.startsWith('.') || linked.has(home)) continue;
+    if (name.startsWith('.') || linked.has(home) || !free(home)) continue;
     rmSync(home, { recursive: true, force: true });
     summary.removed.push(home);
   }

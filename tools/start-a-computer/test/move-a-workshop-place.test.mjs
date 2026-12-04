@@ -12,7 +12,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -312,6 +312,55 @@ test('a tree a live run reads stays until wf no longer names it; an unknown answ
     assert.ok(released.removed.includes(tree(one)) && !existsSync(tree(one)));
   } finally {
     delete process.env.LIVE_TREES;
+    done();
+  }
+});
+
+/** A process that stays until it is stopped: `sleep` in CWD (its working folder), or `tail -f` on FILE (an open file). */
+function stays({ cwd, file }) {
+  const child = file ? spawn('tail', ['-f', file], { stdio: 'ignore' }) : spawn('sleep', ['600'], { cwd, stdio: 'ignore' });
+  // lsof lists the process once it has started: wait until it names the folder or the file.
+  const target = realpathSync(file ?? cwd);
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (spawnSync('lsof', ['-nP', '-p', String(child.pid), '-F', 'n'], { encoding: 'utf8' }).stdout.includes(target)) break;
+    spawnSync('sleep', ['0.1']);
+  }
+  // Stopped: killed, and gone from every list of open files. This test is synchronous, so Node cannot reap the child and
+  // it stays a zombie (kill -0 still answers); a zombie holds no file, so lsof no longer names its folder or file.
+  return () => {
+    child.kill('SIGKILL');
+    for (let tries = 0; tries < 100; tries += 1) {
+      if (!spawnSync('lsof', ['-nP', '-p', String(child.pid), '-F', 'n'], { encoding: 'utf8' }).stdout.includes(target)) break;
+      spawnSync('sleep', ['0.1']);
+    }
+  };
+}
+
+test('a folder a running process uses stays, and goes once that process is gone', () => {
+  const { home, commits, moved, tree, done } = computer();
+  const stops = [];
+  try {
+    const [one, two, three] = commits;
+    const wf = join(home, 'wf');
+    writeFileSync(wf, '#!/bin/sh\nprintf "[]\\n"\n', { mode: 0o755 });
+    moved(one);
+    moved(two, { wf });
+    const was = join(home, `${PLACE}.was-${one.slice(0, 12)}`);
+    // A service that ran from the place now runs in the folder set aside, and another holds a file of tree one open.
+    stops.push(stays({ cwd: join(was, 'tools/say') }), stays({ file: join(tree(one), 'tools/say/says.txt') }));
+    const third = moved(three, { wf });
+    assert.ok(existsSync(was) && existsSync(tree(one)), 'nothing in use is removed');
+    assert.ok(!third.removed.includes(was) && !third.removed.includes(tree(one)));
+    const kept = Object.fromEntries((third.kept_in_use ?? []).map(entry => [entry.folder, entry.users.join(' ')]));
+    assert.match(kept[was] ?? '', /open: .*tools\/say/, 'the summary says what uses the folder set aside');
+    assert.match(kept[tree(one)] ?? '', /says\.txt/, 'and what holds the tree open');
+    for (const stop of stops.splice(0)) stop();
+    const fourth = moved(two, { wf });
+    assert.ok(fourth.removed.includes(was) && !existsSync(was), 'the folder goes once its process is gone');
+    assert.ok(fourth.removed.includes(tree(one)) && !existsSync(tree(one)));
+    assert.equal(fourth.kept_in_use, undefined);
+  } finally {
+    for (const stop of stops) stop();
     done();
   }
 });
