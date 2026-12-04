@@ -383,13 +383,31 @@
          "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: the publisher's macOS zip was read for Apple silicon only from where this row was written."
+         "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+         "archive": "zip",
+         "version": "2026.11.23",
+         "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+         "bytes": 54175412,
+         "executable": "yt-dlp_macos",
+         "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: the publisher's Linux build was not read and checked from where this row was written."
+         "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+         "archive": "zip",
+         "version": "2026.11.23",
+         "blake3": "be9412ea6e661cc0c1ba150e8e9491b07f379a5d83b67e7686cc24a573b3cb72",
+         "bytes": 41243981,
+         "executable": "yt-dlp_linux",
+         "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: the publisher's Linux build was not read and checked from where this row was written."
+         "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+         "archive": "zip",
+         "version": "2026.11.23",
+         "blake3": "23afb3c437eab3dce75a0933f46e1b504c1afbfd89bd530e3db4b92aa8fa5213",
+         "bytes": 40843663,
+         "executable": "yt-dlp_linux_aarch64",
+         "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
         }
        },
        "search": "yt-dlp",
