@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {
+      "id": "install-declared-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "pinned-tool-discovery-and-existing-routes",
+      "run": [
+        "node",
+        "--test",
+        "tools/use-your-tools-from-a-shell/test/command-pin-route.test.mjs",
+        "tools/use-your-tools-from-a-shell/test/command-call-sends-the-need.test.mjs",
+        "tools/use-your-tools-from-a-shell/test/command-follows-a-credential-to-its-computer.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}

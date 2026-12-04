@@ -23,7 +23,7 @@ const READ = ['run-an-engine-operation', 'wake:list', '{"kind":"due-time"}'];
 const SWITCH = ['switch-on-a-tool-wake', 'tool:x', 'daily'];
 
 /** A fake door that answers every call with what it was asked; every request body is kept. */
-const run = argv => {
+const run = (argv, { resultFor } = {}) => {
   const asked = [];
   const result = main([...argv, '--origin', 'http://127.0.0.1:8788'], {
     env: { EXAMPLE_KEY: KEY }, store: { read: () => KEY, where: 'test key' }, grants: noGrants, state: stateOf({ home: tempFolder(join(tmpdir(), 'example-pin-route-')) }),
@@ -31,7 +31,7 @@ const run = argv => {
       asked.push(init.body);
       const body = JSON.parse(init.body);
       if (body.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: body.id, result: { _meta: { [settings.engine.account_meta]: { account_id: 'acct' } }, serverInfo: {}, capabilities: { tools: {} } } });
-      return Response.json({ jsonrpc: '2.0', id: body.id, result: { structuredContent: { asked: body.params?.arguments }, content: [] } });
+      return Response.json({ jsonrpc: '2.0', id: body.id, result: resultFor?.(body.params?.arguments) ?? { structuredContent: { asked: body.params?.arguments }, content: [] } });
     },
     wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
   });
@@ -118,13 +118,44 @@ test('call TOOL JSON --pin A sends pins ["A"] with the tools:run call, as op doe
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].pins, ['mac-a']);
   assert.equal(runs[0].input.tool, 'tool:x');
+  const discoveries = envelopes(asked).filter(sent => sent.method === settings.engine.tools_list);
+  assert.deepEqual(discoveries.map(sent => [sent.input.tool, sent.pins]), [['tool:x', ['mac-a']]], 'discovery uses the same named computer as execution');
 
   const unpinned = run(['run-a-tool', 'tool:x', '{"text":"hi"}', '--request-key', 'k-call-2']);
   await unpinned.result;
   const plain = envelopes(unpinned.asked).filter(sent => sent.method === settings.engine.tools_run);
   assert.equal(plain[0].pins, undefined, 'a call with no --pin carries no pins');
+  assert.equal(envelopes(unpinned.asked).find(sent => sent.method === settings.engine.tools_list).pins, undefined, 'unpinned discovery stays unpinned');
 
   const refused = run(['run-a-tool', 'tool:x', '{}', '--pin', 'bad id']);
   await assert.rejects(refused.result, CommandError);
   assert.equal(refused.asked.length, 0, 'nothing was sent');
+});
+
+test('a copied tool is discovered on its selected computer before its declared need is used', async () => {
+  const tool = 'customer-copy/tool:merge-changes-from-branches';
+  const pins = ['mac-a', 'mac_b'];
+  const need = { local_doors: [{ name: 'owner-records', required: true }], capabilities: ['read-a-folder'] };
+  const { asked, result } = run(['run-a-tool', tool, '{"op":"history"}', '--pin', pins.join(',')], {
+    resultFor: args => {
+      if (args.method !== settings.engine.tools_list) return { structuredContent: { ran: true }, content: [] };
+      if (JSON.stringify(args.pins) !== JSON.stringify(pins)) return { isError: true, structuredContent: { code: 'tools_tool_unknown' }, content: [] };
+      return { structuredContent: { id: tool, run: { need } }, content: [] };
+    },
+  });
+  await result;
+  const sent = envelopes(asked);
+  assert.deepEqual(sent.map(row => [row.method, row.pins]), [[settings.engine.tools_list, pins], [settings.engine.tools_run, pins]]);
+  assert.equal(sent[1].input.tool, tool, 'the source-qualified key is unchanged');
+  assert.deepEqual(sent[1].need, need, 'the selected tool still supplies its complete declared need');
+});
+
+test('a refused discovery on the selected computer never runs the tool elsewhere', async () => {
+  const { asked, result } = run(['run-a-tool', 'customer-copy/tool:missing', '{}', '--pin', 'missing-mac'], {
+    resultFor: args => args.method === settings.engine.tools_list
+      ? { isError: true, structuredContent: { code: 'tools_tool_unknown' }, content: [] }
+      : { structuredContent: { ran: true }, content: [] },
+  });
+  await assert.rejects(result, error => error.code === 'tools_tool_unknown');
+  assert.deepEqual(envelopes(asked).map(row => [row.method, row.pins]), [[settings.engine.tools_list, ['missing-mac']]]);
 });
