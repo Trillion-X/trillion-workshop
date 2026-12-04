@@ -120,5 +120,27 @@ class RenderSide(unittest.TestCase):
         self.assertTrue(m.made_as_graded({"thing_owner": "acme"}, base, "9x16"))
 
 
+
+class CheckReadsAsRendered(unittest.TestCase):
+    def test_how_a_recording_is_read_is_the_compositors_own_answer(self):
+        self.assertEqual(grade_cells.read_as({"matrix": "bt709", "transfer": "s-log3"}), ["setparams=colorspace=bt709"])
+        self.assertEqual(grade_cells.read_as({}), [])
+
+    def test_the_check_reads_a_source_frame_through_the_cells_read_and_grade_in_render_order(self):
+        import side_by_side
+        asked = []
+        real = side_by_side.gray
+        side_by_side.gray = lambda argv, shape: (asked.append(argv), [None])[1]
+        try:
+            side_by_side.source_contact({"source": "s.mp4", "fps": 30, "contact_frame": 10, "crop": [100, 80, 4, 6], "mirror": True,
+                                         "read_as": ["setparams=colorspace=bt709"], "grade": "format=gbrp16le,lut3d=file=a.cube"}, [50, 40])
+            side_by_side.source_contact({"source": "s.mp4", "fps": 30, "contact_frame": 10, "crop": [100, 80, 4, 6]}, [50, 40])
+        finally:
+            side_by_side.gray = real
+        vf = [a[a.index("-vf") + 1] for a in asked]
+        self.assertEqual(vf[0], "select='eq(n\\,10)',setparams=colorspace=bt709,crop=100:80:4:6,scale=50:40:flags=lanczos,hflip,"
+                                "format=gbrp16le,lut3d=file=a.cube")
+        self.assertEqual(vf[1], "select='eq(n\\,10)',crop=100:80:4:6,scale=50:40:flags=lanczos")
+
 if __name__ == "__main__":
     unittest.main()

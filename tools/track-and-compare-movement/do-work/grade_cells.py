@@ -53,6 +53,19 @@ def picture_size(source):
     return int(w), int(h)
 
 
+def read_as(facts):
+    """the filters the compositor reads a recording's picture with before anything else (media-composition
+    recording-colour.mjs encodedAs, asked of that program), so a check reads its source exactly as the cell was read"""
+    program = os.path.join(HERE, "..", "..", "media-composition", "do-work", "recording-colour.mjs")
+    # the module and the facts go in the environment: a path in argv[1] makes the module run as its own command line
+    code = "import(process.env.READ_AS_MODULE).then(m => console.log(JSON.stringify(m.encodedAs(JSON.parse(process.env.READ_AS_FACTS)))))"
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True,
+                       env={**os.environ, "READ_AS_MODULE": os.path.abspath(program), "READ_AS_FACTS": json.dumps(facts or {})})
+    if r.returncode:
+        raise NotGraded(f"how the recording is read could not be asked of recording-colour.mjs: {r.stderr.strip()[-300:]}")
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 def cells_of(edl):
     """[(segment index, cell index, cell)] of every split cell that names a source"""
     return [(si, ci, c) for si, seg in enumerate((edl.get("spine") or {}).get("segments") or []) if seg.get("kind") == "split"
@@ -112,7 +125,7 @@ def grade(job, edl, identities, folder, option, size_of=picture_size, owner_code
             c["grade"] = made["grade"]
     report = {"graded": True, "option": option, "target_from": tone_why.get("colour"), "encodings": enc_why, "looks": look_why,
               "recordings": {key: {"identity": ids.get(key), "look": (looks.get(key) or {}).get("look"),
-                                   "grade": by_key.get(key, {}).get("grade"),
+                                   "grade": by_key.get(key, {}).get("grade"), "read_as": read_as(encodings.get(key)),
                                    **{k: (out.get("moves") or {}).get(key, {}).get(k) for k in ("measured", "move", "after")}}
                              for key in keys.values()}}
     with open(os.path.join(folder, "grade.json"), "w") as f:

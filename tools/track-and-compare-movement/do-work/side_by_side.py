@@ -139,8 +139,10 @@ def source_contact(side, cell):
     start = max(0.0, n / fps - SEEK_LEAD_S) if fps > 0 else 0.0
     if start > 0:
         n -= math.ceil(start * fps - 1e-6)
-    vf = f"select='eq(n\\,{n})',crop={cw}:{ch}:{cx}:{cy},scale={w}:{h}:flags=lanczos"
-    vf += ",hflip" if side.get("mirror") else ""
+    # read as the cell was rendered: how the recording's picture is encoded first (read_as), its grade last (render's grade
+    # stage); a check of a graded cell against its raw source frame measured 13.6 dB and refused a right clip (Dec 4 2026)
+    vf = ",".join([f"select='eq(n\\,{n})'", *(side.get("read_as") or []), f"crop={cw}:{ch}:{cx}:{cy}", f"scale={w}:{h}:flags=lanczos",
+                   *(["hflip"] if side.get("mirror") else []), *([side["grade"]] if side.get("grade") else [])])
     seek = ["-ss", f"{start:.6f}"] if start > 0 else []
     return gray(["ffmpeg", "-v", "error", *seek, "-i", side["source"], "-vf", vf, "-frames:v", "1", "-f", "rawvideo",
                  "-pix_fmt", "gray", "-"], (h, w))[0]

@@ -1539,14 +1539,19 @@ def check(job):
         t_contact = (contact.get("target") or {}).get("time", pair["target_peak"])
         before, after = t_contact - bottom_src["in"], bottom_src["out"] - t_contact
 
+        # the grade each recording's cells were rendered with (render's grade stage), so the check reads each source the same way
+        graded = {r.get("identity"): r for r in (((item.get("steps") or {}).get("grade") or {}).get("recordings") or {}).values()}
+
         def side(src, clip, peak, data_side, reading):
             fps = read(os.path.join(job["work"], f"{data_side}-index", "_work", f"{key(clip)}.kp.json"))["video"]["fps"]
+            seen = graded.get(clip.get("identity")) or {}
             c = src["crop"]
             inner = (src.get("fit") or {}).get("inner")
             return {"source": clip["path"], **({"source_identity": clip["identity"]} if job.get("_streams") else {}),
                     "fps": fps, "contact_frame": round(peak * fps), "crop": [c["w"], c["h"], c["x"], c["y"]],
                     **({"inner": [inner["w"], inner["h"], inner["x"], inner["y"]]} if inner else {}),
                     "mirror": src.get("flip") == "h", "stroke": job.get("movement"), **on_screen(clip, job, reading),
+                    **({"read_as": seen["read_as"]} if seen.get("read_as") else {}), **({"grade": seen["grade"]} if seen.get("grade") else {}),
                     "stroke_seen": f"{job.get('movement')}: the reference's labelled class, and the matcher admitted the pair (motion {pair.get('motion_dist')}, class check {pair.get('class_check')})"}
         width, height = item.get("size") or job.get("size", [1080, 1920])
         cell = [width, height // 2] if item.get("layout", job.get("layout", "v")) == "v" else [width // 2, height]
