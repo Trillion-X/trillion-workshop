@@ -53,15 +53,26 @@ const headers = model => {
 
 async function post(model, path, body) {
   const url = `${trimSlash(model.url)}${path}`;
-  let response;
-  try {
-    response = await fetch(url, { method: 'POST', headers: headers(model), body: JSON.stringify(body) });
-  } catch (error) {
-    throw new Error(`Could not reach the model at ${url} (${error.cause?.code ?? error.message}). Start the model server, or give another url.`);
+  // Every call has a time limit (model.timeout_ms, default 120 s) over the answer and its body, and a call that timed out or
+  // could not reach the model is asked once more; a door that never answers fails that one call, never the whole step
+  // (Dec 3 2026: cross-the-library sat 28 minutes at 0% CPU on four :8317 connections that never answered).
+  const limit = Number.isInteger(model.timeout_ms) && model.timeout_ms > 0 ? model.timeout_ms : 120_000;
+  let last;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response, text;
+    try {
+      response = await fetch(url, { method: 'POST', headers: headers(model), body: JSON.stringify(body), signal: AbortSignal.timeout(limit) });
+      text = await response.text();
+    } catch (error) {
+      last = error.name === 'TimeoutError' || error.name === 'AbortError'
+        ? new Error(`The model at ${url} did not answer in ${limit} ms.`)
+        : new Error(`Could not reach the model at ${url} (${error.cause?.code ?? error.message}). Start the model server, or give another url.`);
+      continue;
+    }
+    if (!response.ok) throw new Error(`The model at ${url} answered ${response.status}: ${text.slice(0, 300)}`);
+    return JSON.parse(text);
   }
-  const text = await response.text();
-  if (!response.ok) throw new Error(`The model at ${url} answered ${response.status}: ${text.slice(0, 300)}`);
-  return JSON.parse(text);
+  throw last;
 }
 
 export const fill = (form, slots) => form.replace(/\{(\w+)\}/g, (_, name) => slots[name] ?? 'none');
@@ -118,9 +129,17 @@ const said = value => (typeof value === 'string' ? value : JSON.stringify(value)
 // without that one answer (a judge that may leave a term undecided) tells it from a failure to reach the model.
 export class NotJson extends Error {}
 
-export function writer(writing) {
+// `fallback` (optional, the same call shape) is asked once when the direct door timed out or could not be reached: the person's
+// chooser of models (tool:ask-a-model) instead of a second try at the same door.
+export function writer(writing, fallback = null) {
   if (!writing?.url || !writing?.model) throw new Error('writing needs { url, model }: the chat model that writes the JSON.');
-  return async ({ system, examples = [], user, schema, name }) => {
+  return async (call) => {
+    try { return await direct(call); } catch (error) {
+      if (!fallback || error instanceof NotJson || !/did not answer|Could not reach/.test(error.message)) throw error;
+      return fallback(call);
+    }
+  };
+  async function direct({ system, examples = [], user, schema, name }) {
     const answer = await post(writing, '/chat/completions', {
       model: writing.model,
       temperature: 0,
@@ -141,5 +160,5 @@ export function writer(writing) {
     } catch {
       throw new NotJson(`${writing.model} answered text that is not JSON: ${text.slice(0, 300)}`);
     }
-  };
+  }
 }
