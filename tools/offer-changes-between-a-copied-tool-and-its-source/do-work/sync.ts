@@ -337,7 +337,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     // compares with workflows) does not pull a whole tree of tools into every copy that needs the root.
     const needs = line.projection ? [] : projectCopy({ ...fetched, files: fetched.files.filter(([path]) => !isTestFile(path)) }, own, copies).reached;
     const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
-    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
+    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null, fetched.imports);
     if (missing.length) {
       computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));
       continue;
@@ -382,7 +382,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
         for (const [path, raw, mode] of old.files) {
           if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: originalSource.path, at: line.at, root }, copies).bytes : raw;
+            projectModule(path, raw, { source: originalSource.path, at: line.at, root }, copies, old.imports).bytes : raw;
           if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
@@ -952,7 +952,8 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     }
     const carried = (path: string) => !published || (!published.made.has(path) && !published.list.source_only.includes(path.split('/')[0]));
     const basePaths = selected.filter(path => Object.hasOwn(baseDigests, path) && carried(path));
-    const original = basePaths.length ? fileMapOf(recordedSource.folder(origin.path, basePaths).files) : new Map<string, ProjectFile>();
+    const originalFolder = basePaths.length ? recordedSource.folder(origin.path, basePaths) : null;
+    const original = originalFolder ? fileMapOf(originalFolder.files) : new Map<string, ProjectFile>();
     const ref = `refs/heads/${branch}`;
     git(null, ['check-ref-format', ref]);
     const [parent, found] = git(null, ['ls-remote', '--exit-code', '--refs', '--', repo, ref]).split('\t');
@@ -972,7 +973,7 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
         return published.list.kinds.some(kind => path.endsWith(kind))
           ? Buffer.from(projectSourceFile(path, bytes.toString('utf8'), published.manifest, line.at, published.list, origin.path)) : null;
       }
-      return line.projected_files?.[path] ? projectModule(path, bytes, own, one.copies!).bytes : null;
+      return line.projected_files?.[path] ? projectModule(path, bytes, own, one.copies!, originalFolder?.imports).bytes : null;
     };
     for (const path of selected) {
       if (!carried(path) || unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {

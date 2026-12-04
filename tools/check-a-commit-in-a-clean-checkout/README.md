@@ -6,6 +6,8 @@ Why: on Nov 29 2026, before each push of the Ethos deploy branch, the candidate 
 
 ## What it does
 
+The repository may be an HTTPS address ending in `.git` or an absolute path to an existing local Git repository. Local paths may contain spaces, including the Mac's private temporary folders. The path is passed to Git as one argument; parent traversal, NUL and newline inputs are refused.
+
 | Part | How |
 |------|-----|
 | Clone | One bare repository in `clone_folder`, made there when the folder is empty (a folder that holds other files is refused). The commit is fetched from `repo` when the clone does not hold it. |
@@ -25,6 +27,8 @@ A refused input is answered as `refused: {said}`.
 ## Reach
 
 It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the person's own workflow row.
+
+It also declares `read-processes`. Native compiler admission guards inspect the running processes before admitting compilation. On the Mac, the sandbox has an explicit process-inspection denial that the general `use-this-computer-as-you` allowance does not override. The existing `read-processes` capability grants access to the kernel process information used by libproc and supported readers such as `pgrep`. It does not make the setuid `/bin/ps` executable inside the sandbox; admission guards must use the supported process reader. Their ownership, ancestry, process-birth and cleanup checks remain in force.
 
 ## Source and checks
 

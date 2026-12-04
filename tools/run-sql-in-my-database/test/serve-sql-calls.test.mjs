@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { capOf, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
+import { cancelling, capOf, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
 import { openClient } from '../do-work/run-sql.mjs';
 
 const PORT = 56000 + (process.pid % 900);
@@ -120,7 +120,7 @@ test('two runs at once never share a transaction: each holds its own connection 
   await session.stop();
 });
 
-test('fifty runs at once to one database use at most the login\'s own CONNECTION LIMIT of backends, and every one answers', async () => {
+test('fifty runs at once to one database use at most most_connections backends (below the login\'s own CONNECTION LIMIT), and every one answers', async () => {
   const session = startSession(CAPPED);
   let most = 0;
   let watching = true;
@@ -129,7 +129,7 @@ test('fifty runs at once to one database use at most the login\'s own CONNECTION
   watching = false;
   await watch;
   assert.deepEqual(replies.map(reply => reply.result.structuredContent?.rows?.[0]?.n), Array.from({ length: 50 }, (_, n) => n), 'every run answered, none refused');
-  assert.ok(most <= 4, `the login's limit is 4 and ${most} backends were open`);
+  assert.ok(most <= 2, `most_connections is 2 and ${most} backends were open`);
   assert.ok(most >= 1);
   await session.stop();
   await new Promise(done => setTimeout(done, 300));
@@ -139,7 +139,7 @@ test('fifty runs at once to one database use at most the login\'s own CONNECTION
 test('a kept connection idle past its close time is closed, so a quiet pool holds no backend', async () => {
   const kept = keptConnections(() => openClient(CAPPED), { idleCloseMs: 300 });
   const clients = await Promise.all([kept.take(), kept.take()]);
-  assert.equal(kept.cap(), 4, 'the login\'s limit and most_connections are both 4');
+  assert.equal(kept.cap(), 2, 'most_connections (2) is below the login\'s limit (4)');
   const givenBack = Date.now();
   for (const client of clients) kept.giveBack(client, false);
   assert.equal(kept.open(), 2, 'given back, they stay open while idle');
@@ -160,11 +160,11 @@ test('a kept connection idle past its close time is closed, so a quiet pool hold
 });
 
 test('the cap is most_connections, or the login\'s limit when that is smaller; requests past it wait in order', async () => {
-  assert.equal(TIME_LIMITS.most_connections, 4);
-  assert.equal(capOf(40), 4, 'a login allowed 40 still gets 4 here: other programs share its limit');
-  assert.equal(capOf(24), 4);
-  assert.equal(capOf(2), 2, 'a login allowed fewer gets its own limit');
-  assert.equal(capOf(-1), 4, 'a login with no limit gets most_connections');
+  assert.equal(TIME_LIMITS.most_connections, 2);
+  assert.equal(capOf(40), 2, 'a login allowed 40 still gets 2 here: other programs share its limit');
+  assert.equal(capOf(24), 2);
+  assert.equal(capOf(1), 1, 'a login allowed fewer gets its own limit');
+  assert.equal(capOf(-1), 2, 'a login with no limit gets most_connections');
   assert.equal(TIME_LIMITS.kept_idle_close_ms, 60000);
   let made = 0;
   const fake = () => ({ on() {}, end: async () => {}, made: ++made });
@@ -186,7 +186,7 @@ test('the cap is most_connections, or the login\'s limit when that is smaller; r
   await kept.closeAll();
 });
 
-test('a login allowed 40 connections still holds at most 4 here, read live from its role', async () => {
+test('a login allowed 40 connections still holds at most 2 here, read live from its role', async () => {
   const session = startSession(ROOMY);
   let most = 0;
   let watching = true;
@@ -195,7 +195,7 @@ test('a login allowed 40 connections still holds at most 4 here, read live from 
   watching = false;
   await watch;
   assert.deepEqual(replies.map(reply => reply.result.structuredContent?.rows?.[0]?.n), Array.from({ length: 50 }, (_, n) => n));
-  assert.ok(most <= 4, `most_connections is 4 and ${most} backends were open`);
+  assert.ok(most <= 2, `most_connections is 2 and ${most} backends were open`);
   await session.stop();
 });
 
@@ -234,7 +234,7 @@ test('a full login pauses all opening and the waiting requests are served after;
   const client = await long;
   assert.equal(tries, 3, 'one try after each pause, never one per waiting request');
   assert.ok(Date.now() - started >= 40 + 80, 'the second wait was doubled');
-  assert.equal(kept.cap(), 4);
+  assert.equal(kept.cap(), 2);
   kept.giveBack(client, false);
   await kept.closeAll();
 });
@@ -252,7 +252,7 @@ test('a connection the server ended is dropped and the next run opens a new one'
   await session.stop();
 });
 
-test('one session serves every database its calls hand it: one pool per connection, each at most 4 backends, every run answered', async () => {
+test('one session serves every database its calls hand it: one pool per connection, each at most 2 backends, every run answered', async () => {
   const session = startSession();
   const logins = [['capped_login', CAPPED], ['roomy_login', ROOMY], ['shared_login', SHARED]];
   const most = Object.fromEntries(logins.map(([login]) => [login, 0]));
@@ -271,7 +271,7 @@ test('one session serves every database its calls hand it: one pool per connecti
     assert.equal(reply.result.isError, false, JSON.stringify(reply));
     assert.deepEqual([reply.result.structuredContent.rows[0].n, reply.result.structuredContent.rows[0].who], [n, logins[n % 3][0]], 'each run on the login its call handed');
   });
-  for (const [login] of logins) assert.ok(most[login] >= 1 && most[login] <= 4, `${login} held ${most[login]} backends`);
+  for (const [login] of logins) assert.ok(most[login] >= 1 && most[login] <= 2, `${login} held ${most[login]} backends`);
   await session.stop();
 });
 
@@ -362,4 +362,52 @@ test('a warm run costs the statement, not a connect: measured on this computer',
   console.log(`kept run over stdin and stdout, local server: p50 ${p50.toFixed(2)} ms, max ${times.at(-1).toFixed(2)} ms`);
   assert.ok(p50 < 50, `a warm run took ${p50} ms at the median`);
   await session.stop();
+});
+
+test('a call the engine cancels is ended in the database at once: its statement stops and the next call still answers', async () => {
+  const session = startSession(ROOMY);
+  await session.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  // The engine numbers its calls itself; the session's own ask helper numbers from 1 after initialize (id 0).
+  const asked = Date.now();
+  const slow = session.run({ sql: 'SELECT pg_sleep(30)', statement_timeout_ms: 60000 });
+  let sleeping = 0;
+  while (sleeping === 0 && Date.now() - asked < 10_000) {
+    await new Promise(done => setTimeout(done, 50));
+    sleeping = await admin(async client => (await client.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = 'roomy_login' AND query LIKE 'SELECT pg_sleep(30)%' AND state = 'active'")).rows[0].n);
+  }
+  assert.equal(sleeping, 1, 'the statement runs');
+  session.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1, reason: 'the caller went away' } })}\n`);
+  const reply = await slow;
+  assert.equal(reply.result.isError, true);
+  assert.match(reply.result.content[0].text, /canceling statement due to user request/);
+  assert.ok(Date.now() - asked < 10_000, `the statement ended on the cancel, not after 30 s: ${Date.now() - asked} ms`);
+  const left = await admin(async client => (await client.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep(30)%' AND state = 'active'")).rows[0].n);
+  assert.equal(left, 0, 'nothing of it runs on');
+  const next = await session.run({ sql: 'SELECT 1 AS one' });
+  assert.equal(next.result.structuredContent.rows[0].one, 1);
+  await session.stop();
+});
+
+test('a statement past its time is ended by the server: pg_sleep(30) under a 2 s bound', async () => {
+  const session = startSession(ROOMY);
+  try {
+    const asked = Date.now();
+    // statement_timeout_ms less time-limits.json margin_ms (2000) is the bound the server holds: 2 s.
+    const reply = await session.run({ sql: 'SELECT pg_sleep(30)', statement_timeout_ms: 2000 + TIME_LIMITS.margin_ms });
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /statement timeout/);
+    assert.ok(Date.now() - asked < 8_000, `ended near its 2 s bound: ${Date.now() - asked} ms`);
+  } finally {
+    await session.stop();
+  }
+});
+
+test('a call cancelled while it waits for a connection never runs', async () => {
+  const calls = cancelling(async () => { throw new Error('no cancel connection is needed'); });
+  const watched = calls.watch(7, 'postgres://unused');
+  assert.equal(await calls.cancel(7), true);
+  assert.throws(() => watched.lentTo({ processID: 1 }), /cancelled before a connection came/);
+  watched.done();
+  assert.equal(calls.running(), 0);
+  assert.equal(await calls.cancel(8), false, 'a cancel of no running call changes nothing');
 });

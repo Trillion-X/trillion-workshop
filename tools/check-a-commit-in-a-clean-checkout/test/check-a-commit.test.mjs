@@ -13,8 +13,8 @@ import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Maker', GIT_AUTHOR_EMAIL: 'maker@example.com', GIT_COMMITTER_NAME: 'Maker', GIT_COMMITTER_EMAIL: 'maker@example.com' };
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-function project() {
-  const top = mkdtempSync(join(tmpdir(), 'check-a-commit-'));
+function project(prefix = 'check-a-commit-') {
+  const top = mkdtempSync(join(tmpdir(), prefix));
   const origin = join(top, 'origin.git'), work = join(top, 'work');
   execFileSync('git', ['init', '--bare', '--quiet', '-b', 'main', origin], { env });
   execFileSync('git', ['clone', '--quiet', origin, work], { env, stdio: 'ignore' });
@@ -36,6 +36,16 @@ test('each step runs in a clean checkout of exactly the commit, and what it leav
   assert.deepEqual(got.steps[0].last_lines, ['one']);
   assert.deepEqual(got.files.map(file => file.name), ['home-390.png']);
   assert.ok(got.out.includes(commit.slice(0, 12)));
+});
+
+test('a local repository in a folder with spaces is checked with its exact source bytes', async () => {
+  const p = project('check a commit ');
+  const commit = p.commit('source in a folder with spaces\n');
+  const got = await checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps: [
+    { id: 'read', run: node("process.stdout.write(require('fs').readFileSync('page.txt','utf8'))") },
+  ] });
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.deepEqual(got.steps[0].last_lines, ['source in a folder with spaces']);
 });
 
 test('read_back hands back the content of the files the caller names, null when one is not there', async () => {
@@ -86,6 +96,7 @@ test('refused inputs name the field, and nothing is fetched', async () => {
   const base = { repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps: [{ id: 'read', run: node('') }] };
   for (const [change, said] of [
     [{ commit: 'main' }, /commit was refused/], [{ repo: 'git@github.com:a/b.git' }, /repo was refused/], [{ clone_folder: 'clone' }, /clone_folder was refused/],
+    [{ repo: `${p.origin}/../outside` }, /repo was refused/], [{ repo: `${p.origin}\nextra` }, /repo was refused/], [{ repo: `${p.origin}\0` }, /repo was refused/],
     [{ steps: [] }, /steps was refused/], [{ steps: [{ id: 'a', run: [] }] }, /run is a list/], [{ steps: [{ id: 'a', run: ['x'] }, { id: 'a', run: ['x'] }] }, /its own id/],
     [{ steps: [{ id: 'a', run: ['x'], env: { lower: 'x' } }] }, /env maps/],
   ]) assert.match((await checkACommit({ ...base, ...change })).refused.said, said);

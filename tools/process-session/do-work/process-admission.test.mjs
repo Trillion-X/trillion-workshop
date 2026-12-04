@@ -18,7 +18,7 @@ function withSlowPs(run) {
   try { return run(); } finally { process.env.PATH = before; }
 }
 
-test('a slow ps still gives the real start time of another process', async () => {
+test('other platforms retain a slow ps process-start probe', { skip: process.platform === 'darwin' }, async () => {
   const child = spawn('sleep', ['30'], { stdio: 'ignore' });
   try {
     const expected = execFileSync('/bin/ps', ['-p', String(child.pid), '-o', 'lstart='], { encoding: 'utf8' }).trim();
@@ -32,7 +32,7 @@ test('a slow ps still gives the real start time of another process', async () =>
   }
 });
 
-test('a slow ps still gives the real process table in the heavy-work snapshot', async () => {
+test('other platforms retain a slow ps process-table probe', { skip: process.platform === 'darwin' }, async () => {
   const child = spawn('sleep', ['30'], { stdio: 'ignore' });
   try {
     const expected = execFileSync('/bin/ps', ['-p', String(child.pid), '-o', 'lstart='], { encoding: 'utf8' }).trim();

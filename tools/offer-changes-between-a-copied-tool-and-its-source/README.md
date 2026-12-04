@@ -182,6 +182,10 @@ repository with the checkout its landing owner lands in) and the landing command
    branch commit changed is landed as that commit's blob, made from the branch's parent, so the copy's own push gates review
    it (its tests, the engine's card check) and a file main changed meanwhile is refused, never overwritten.
 
+A tool the landing newly publishes (a folder added to a list of published tools that another copy's projection lines
+name) reaches that copy as a new record line, landed alone and holding no files; its files then come as the source's
+change, in the same run. A name the copy already uses for another folder is refused (`name-taken`).
+
 A copy may name files it makes from its own tree (`made`: each a `path` and the `run` words of the copy's own program). Its
 landing then carries each such file too, as the program prints it when run from an export of the commit the landing makes,
 with `--repo CHECKOUT --base PARENT --ref COMMIT` after its words. The Workshop names its package-files.json this way

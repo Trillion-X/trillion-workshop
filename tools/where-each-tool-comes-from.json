@@ -437,7 +437,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches",
-        "commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513"
+        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
       },
       "synced": true,
       "projection": {
@@ -447,11 +447,11 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches"
       },
-      "copied_at_commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513",
-      "copied_at_files_blake3": "673a70c24e8db46697d6d7c40f04c05e5b3a72c5b0b91a01359d26de5149fbdb",
+      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
+      "copied_at_files_blake3": "e705380a00467222b296a9c79c2be7e851a6973f6376ec8626cad99dd72c807d",
       "files": {
         "README.md": "a9e05bb63d457bf3c7d7aa59e9fe48f4a42ed62c0b1f3337122e4008b7eeb4f1",
-        "do-work/merge.ts": "0806fa8261c5b1cbf5c9b41c3927ae554cdbc1101f01780be68064251231ea34",
+        "do-work/merge.ts": "09df6898f9ac48a5a267f48e99aea069d95e276028d9fab293411d8c7283b3b4",
         "kits/merge-changes-from-branches.json": "5fba819780db07b604864e9259b964ef4b98bfc1b13c9a21b4e5cdde9e5142e4",
         "moved-from.json": "786974792e35eb46486ffdf585f82c4ecd7a1600c3f586e1b1eb9d967fac081b",
         "read-data/golden-cases.json": "2b15f22e06094e92c3766b8794d0722c7cd33a0e050d5dac5c9c01a8935d5396",
@@ -467,7 +467,7 @@
         "test/merge-base.test.ts": "87ae48af631a59dedaa26caacc4429c013412f3377c2bfd0c47607c96aa9fba9",
         "test/operations.test.ts": "473ff728c51dfbc29807f2a71853799bb81098f409da32a4d56beb70affcc0cb",
         "test/owner-database.sql": "a4d694cf0d0e8c73a313900edbe0ebbafb58c2468f79c4d66dd5e997617f7920",
-        "test/sql-reader.test.ts": "a4bfb360237ddf9418d87ac45ae8c2ed141865a2b0520fa1160c5b72b170d221",
+        "test/sql-reader.test.ts": "cee14a403c9b823e976eea39046efc120a1505008a2b779b663d10446da7c2fb",
         "test/ways.test.ts": "03403ae4186e47399f9f5ebf6cc8e51674914dd06e6b9546d8d98b417bd70e76",
         "what-this-tool-does-and-how-to-run-it.json": "b06fa374b6a8757bda29bc9dbe26e951c98fb7e944d5260dd3222053fb49d551"
       },
@@ -593,7 +593,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source",
-        "commit": "b65d54d964823aa1e688f6ca6d7bca65009afb9d"
+        "commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b"
       },
       "synced": true,
       "projection": {
@@ -603,11 +603,11 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source"
       },
-      "copied_at_commit": "b65d54d964823aa1e688f6ca6d7bca65009afb9d",
-      "copied_at_files_blake3": "3a642b8e88175472d5ebc50b6076d441705e910627685c8f6a73b358718530e0",
+      "copied_at_commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b",
+      "copied_at_files_blake3": "a0405aec49b2f47d7e7f553f1f8e08505e4c470455f27f7a9acd4e3020ea77e8",
       "files": {
-        "README.md": "052d7ea12a423adaa79192e0bce64a481819e6458e52c6929de9b2f084c0d4ae",
-        "do-work/follow.ts": "5330d3f132af1885a2b61f041e5eef8704dd01ac708b90f1da347d8ab3369ee1",
+        "README.md": "21777897e49b3b7240813191bd84891678b64fc5d9719e4fd15f9582ae00c4a1",
+        "do-work/follow.ts": "8a2e3dff4a8a6a00c7b32e974ec8d956d57da98e33362890ab49d7924a030e96",
         "do-work/sync.ts": "add8b334220ffb4fbbd38d532a537b5336a9a4959b16dcfa83b5fca70282903c",
         "kits/keep-tool-copies-in-step.json": "c449f56428ef563eb270b8075772fd2f24e387f556762b487431d7b0e638c54f",
         "kits/offer-changes-between-a-copied-tool-and-its-source.json": "1f41f1b10f3743c47f207bae3461876d07a72e1d0d7fd2348a580284436c9893",
@@ -620,7 +620,7 @@
         "test/classify.test.ts": "2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07",
         "test/closure-and-local-edit.test.ts": "cf498ad81252cae003578e676ed6169e086fd1d69aa478b94407835714e048fd",
         "test/fixtures.ts": "d17794f7bb7978ae501c30649a1839aae70e4c99159fbfc42fb6e33e7c6e5bf0",
-        "test/follow.test.ts": "9687e8bb8d6d9226d3ca4858963f2b1da37a794a5c1aafd5f31ecf632c9c3afd",
+        "test/follow.test.ts": "4490efbbd41028d51194ed644169f166bd3e0290fdd59a29a4059185fb20aab2",
         "test/git-access.test.ts": "dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
         "test/golden.test.ts": "861d549fa0abf431ae55334cab984a59c928895af2b6ca52bfc8ef3c44c0feb1",
         "test/project-layout.test.ts": "e61a1304e5f495bd5998d055f268ec0a10e097aa8a8b55b54017b6650fcb6980",
@@ -867,12 +867,46 @@
       "needs_tools": [],
       "executable_files": []
     },
+    "tell-when-a-wake-cannot-run-here": {
+      "at": "tools/tell-when-a-wake-cannot-run-here",
+      "from": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/tell-when-a-wake-cannot-run-here",
+        "commit": "f890d069def1f6cea5b0edbd4ea8656f4304abd9"
+      },
+      "synced": true,
+      "projection": {
+        "list": "tools/published-tools.json"
+      },
+      "source": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/tell-when-a-wake-cannot-run-here"
+      },
+      "copied_at_commit": "f890d069def1f6cea5b0edbd4ea8656f4304abd9",
+      "copied_at_files_blake3": "2a5e12fcbaf2bce6dbe6d20c6a2966ea6cb97ba31f3ab0ede45f278679fcabe5",
+      "files": {
+        "README.md": "e84c34fdd48a93a393b26fffa4543f0d16a8541082c5cb1fed79742fb9deafba",
+        "do-work/first-byte.mjs": "f69883f3401e3cb4857005766a70798dcf964ce2dd2004c1f0d5d4cbae6808bc",
+        "do-work/redact.mjs": "203875cd4d179f6219729c5fd0a35ef5fad23876ed89380d80b4964b1fc563f4",
+        "do-work/tell.mjs": "e70ab406905dd34a79ba809465e3527209f7ae0ffee010cb68d8223fefc6c576",
+        "kits/read-the-first-byte-of-a-share-link.json": "c5264af5adf1a33a3018f8f6007c62e2c0ad3f3e72ef87ecc8367e0e8e57db30",
+        "kits/tell-when-a-wake-cannot-run-here.json": "46b1b65237c38a70aebf3551e2d2607e07d85427ad2a5d1b0dee9c0858e4038c",
+        "part.json": "662691283ac3d879b332ac724c449a4a23ce5371febc7777542c2b1312d850f8",
+        "read-data/settings.json": "d09d663e11eb0be8e91f328c061045da32a2a3bba64987c00d0ff1bd34297b0f",
+        "test/made-up.mjs": "81ce166ddfc6aed8357e8035eec779b2b172d5827291f1ef8e782e24d4899c4a",
+        "test/share-route.test.mjs": "480821407e8d04e6d9801e8bdd25d45b4c54d18115e2e0b1d39ac0e9bbbd832e",
+        "test/tell.test.mjs": "e4a3411036d9d57fe4ad85b1040429c3d17b9a37a1e4080bb8794817bb025a2d",
+        "what-this-tool-does-and-how-to-run-it.json": "d14f7da50b9a71564be0975912910e9be5a7a9c88591e46f365483480da23420"
+      },
+      "needs_tools": [],
+      "executable_files": []
+    },
     "workflows": {
       "at": "tools/workflows",
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows",
-        "commit": "8b26742580903cdac4f8d843c9dce674bf426a45"
+        "commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b"
       },
       "synced": true,
       "projection": {
@@ -882,8 +916,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows"
       },
-      "copied_at_commit": "8b26742580903cdac4f8d843c9dce674bf426a45",
-      "copied_at_files_blake3": "5a9b9c814a19685447b956bfb764c545f5a9e928d3e7e006a9d69fe70bbdb3ce",
+      "copied_at_commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b",
+      "copied_at_files_blake3": "694e87d32d9260ba3eb3622f9bba910f43457d2cd8d91a0bcf847683fbe58121",
       "files": {
         "README.md": "8cf6921fb6c33adf9c55dba811f064b1cd85a5a05e9e5742801d2bc003a2daaa",
         "branches/fires-when.json": "1ad4b82e45e2315243db9989c900a09a7124015abdaf4c0d070b682a657b9a71",
@@ -2131,7 +2165,7 @@
         "recipes/write-short-email-copy-and-subject-lines-that-sell.json": "cfd77fa671fe5a4ab0052ea3a44d69b7cc681397abe6b3b36613ea2fcecea77e",
         "recipes/x-mode.json": "6fae4f7285a03636afdb350b05990262c34bf6bd4e3967c1621f9e429d6c6c80",
         "sql/consent-stack.sql": "20249be69bb6e5b7f4608d626ab672791f25a35e9001ca0b8c7d445f7aefa377",
-        "sql/kept-schema-carries-a-fill.sql": "e6e7c367cb27534cad131d3ef37694b6ec03d1f9d8c5c337f1fe6078cdea2bf0",
+        "sql/kept-schema-carries-a-fill.sql": "02ae19ea347563f4ec699ab335813ece8211445efd248c5373648268a2f514d7",
         "sql/piece-gate-tables.sql": "25d430ed80441212e4bf276b5b5dc46674d95f51cc476a6681a460ea1a95ec7d",
         "sql/piece-may-go-out.sql": "b84d6008b96eca1d34e37c298afdc63e5cd80471c6999874ab1d3bb3a255f80b",
         "sql/piece-reference-picks.sql": "cf8e8fbeef1311e1f1d11d92ce5c97775c0ab432961956fd762ae6db6a79610f",
@@ -2227,7 +2261,7 @@
         "use-case-catalog/apply-delta.sql": "13ea36ce62b49f46e22bb139fd126102994bae9a5777baa796b5ba5b7627943b",
         "use-case-catalog/do-work/render-public-catalog.mjs": "9da733f3e62d2a58b7254f1d723bbbc9a85d511d78b85c48876bd2a30e02c974",
         "use-case-catalog/test/render-public-catalog.test.mjs": "830b8dadc75d695bf500937f35c1729d7f1d11ac16ea4c9eac0da28d8fad868e",
-        "what-this-tool-does-and-how-to-run-it.json": "6fce875c958a4958e5b2f32032462f08cc39a5592189b914520c584be1eae963",
+        "what-this-tool-does-and-how-to-run-it.json": "e17954d68fdc19043dfe411cab49c079318776281229d5b72939066c64ad2497",
         "ask-rights.json": "5287f0a338dcf8005a93063c4742da69189150af51769012b2bfa17caca2c53d",
         "ask-words.json": "6d27c69c37c9d6938e285ca9834bdd8d95f0654d6adc1e070df3e24221fef22d",
         "run-end.json": "f29f447312067c8832fdd1f284d5be9965f062be74d20db24d3cc67c5e70c679"

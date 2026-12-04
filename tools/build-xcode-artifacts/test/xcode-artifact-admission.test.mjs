@@ -32,3 +32,4 @@ for (const forged of [false, true]) test(`Xcode refuses ${forged ? 'a forged env
       await rm(folder, { recursive: true, force: true });
     }
   });
+

@@ -270,13 +270,16 @@ export const handedValues = (meta, input = {}, started = { connection: '', roleC
 };
 
 /** One request, as a run of the tool: run on a kept connection of its own connection's pool, under its own time. A database
- * refusal keeps the connection (runSql rolled its transaction back); any other failure drops it. */
-export async function answerCall(pools, input, meta = {}, started = undefined) {
+ * refusal keeps the connection (runSql rolled its transaction back); any other failure drops it. `lentTo(client)` is told
+ * each connection the request takes, so a cancel can reach its statement (`cancelling`); it throws when the request was
+ * cancelled before its connection came, and then nothing of it runs. */
+export async function answerCall(pools, input, meta = {}, started = undefined, lentTo = () => {}) {
   let failed = false;
   const lent = async (connection, timeLimit) => {
     const kept = pools.of(connection);
     const client = await kept.take(timeLimit);
     try {
+      lentTo(client);
       await endStatementsBy(client, timeLimit);
     } catch (error) {
       kept.giveBack(client, true);
@@ -305,6 +308,48 @@ export async function answerCall(pools, input, meta = {}, started = undefined) {
 }
 
 const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
+
+/**
+ * The requests running now, by their MCP id, and the cancel of one (MCP `notifications/cancelled` {requestId}), which the
+ * engine sends when nothing waits for a call any more: its caller went away or its time ended (trillion-rust sessions.rs
+ * `Caller::cancel`). A request still waiting for a connection never runs; one whose statement runs has it cancelled by the
+ * server (pg_cancel_backend from a connection of its own, the same login: a login may cancel its own backends), so it
+ * answers the database's "canceling statement due to user request" and its transaction is rolled back. Why: Dec 4 2026,
+ * 2:27-2:42 AM CST on Elestio, four copies of one jsonb batch statement ran on about 885 s at about 370 MB each after
+ * their callers had gone, and the computer ran out of memory.
+ */
+export function cancelling(open = openClient) {
+  const running = new Map();
+  const watch = (id, connection) => {
+    const entry = { connection, client: undefined, cancelled: false };
+    running.set(id, entry);
+    return {
+      lentTo: client => {
+        if (entry.cancelled) throw new Error('the call was cancelled before a connection came for it: nothing of it ran.');
+        entry.client = client;
+      },
+      done: () => running.delete(id),
+    };
+  };
+  const cancel = async requestId => {
+    const entry = running.get(requestId);
+    if (!entry || entry.cancelled) return false;
+    entry.cancelled = true;
+    const pid = entry.client?.processID;
+    if (!pid || !entry.connection) return true;
+    let canceller;
+    try {
+      canceller = await open(entry.connection);
+      await runOne(canceller, 'SELECT pg_cancel_backend($1)', [pid]);
+    } catch {
+      // The statement still ends by its own time (endStatementsBy); a cancel that could not be sent changes nothing else.
+    } finally {
+      await canceller?.end().catch(() => {});
+    }
+    return true;
+  };
+  return { watch, cancel, running: () => running.size };
+}
 // The answer is the call's structuredContent, which the engine reads (served_runs.rs) and wf reads (run_here.rs); its text
 // says so in a line, so one answer is not sent twice and fits the message limit (Dec 3 2026, sql-big-replies: the whole answer
 // in both made a reply 2-3 times its rows).
@@ -315,6 +360,7 @@ const resultOf = answer => ({ content: [{ type: 'text', text: `${answer?.row_cou
  * answered as they finish, each under its own id. */
 async function serve() {
   const pools = connectionPools();
+  const calls = cancelling();
   const started = startedValues();
   if (started.connection) pools.of(started.connection).prime();
   let busy = 0;
@@ -334,6 +380,10 @@ async function serve() {
     if (!line.trim()) return;
     let message;
     try { message = JSON.parse(line); } catch { return; }
+    if (message?.method === 'notifications/cancelled') {
+      void calls.cancel(message.params?.requestId);
+      return;
+    }
     if (message?.id === undefined) return;
     const { id, method, params } = message;
     if (method === 'initialize') {
@@ -352,14 +402,15 @@ async function serve() {
     clearTimeout(idleTimer);
     const input = params.arguments ?? {};
     const meta = params._meta ?? {};
-    answerCall(pools, input, meta, started)
+    const watched = calls.watch(id, handedValues(meta, input, started).connection);
+    answerCall(pools, input, meta, started, watched.lentTo)
       .then(answer => send({ jsonrpc: '2.0', id, result: resultOf(answer) }))
       .catch(error => {
         // The call's own values are taken out of its words: this process keeps no list of them.
         const { connection, roleConnection, heldValue, ticket } = handedValues(meta, input, started);
         send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: sayWithout(error, connection, roleConnection, heldValue, ticket) }], isError: true } });
       })
-      .finally(() => { busy -= 1; waitIdle(); });
+      .finally(() => { watched.done(); busy -= 1; waitIdle(); });
   });
 }
 

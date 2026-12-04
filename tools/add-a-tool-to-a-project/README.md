@@ -92,8 +92,15 @@ A record line (keyed by the folder's name):
    as the relative path to that copy's `at`. Requests inside the tool, requests that leave every tool folder and words in
    comments stay. A copy whose file reaches a tool with no record line (in the record or in this add) is refused
    `import-reaches-no-copy`, naming `missing_tool`, and nothing is written: add that tool too, or take a pointer whose
-   `paths` leave the reaching files out. `files` keeps the source digests; each
-   rewritten file's digest is in `projected_files`, so a fresh copy is never reported as edited. The folders are written
+   `paths` leave the reaching files out. `files` keeps the source digests.
+
+   A source that is itself a copied project is read through its copy record at the same pinned commit. Its recorded
+   import names resolve to its actual copy folders before dependency discovery and rewriting, so a registry can use
+   this ordinary add tool and another customer can copy that registry's code into a different layout. External module
+   requests remain unchanged. The same mapping is used when synchronization brings a source change or offers an edit
+   back to that source.
+
+   A rewritten file's digest is in `projected_files`, so a fresh copy is never reported as edited. The folders are written
    to a staging folder beside the record, then moved to their `at` under the record's lock. The record is written by
    rename (compare-and-set on its BLAKE3).
 5. Each new folder's card `prepare` (a list of words: a program and its arguments) runs in the folder, needs first.
