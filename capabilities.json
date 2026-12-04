@@ -3024,6 +3024,20 @@
                 "why": "that sends to people; this sends one zero-token call to read a subscription's limits"
             }
         ]
+    },
+    {
+        "capability": "refuse a tool call that writes an AI's work onto disk outside a declared repository's source, its scratch or a list copy, naming the list that keeps it instead",
+        "owner": [
+            "tools/check-where-work-is-kept/"
+        ],
+        "entry": "tools/check-where-work-is-kept/do-work/check-where-work-is-kept.mjs",
+        "evidence": "the person's rule of Nov 5 2026: everything an AI keeps goes into their lists, never onto disk; the tool's port contract (tools/check-where-work-is-kept/ports/check-where-work-is-kept.json) records the search that found no older owner, and its table do-work/commands-that-write.json is the one list of where commands write",
+        "distinct_from": [
+            {
+                "job": "read which of the person's checks apply to an AI's tool call from their check lists, wherever the session runs, and run them",
+                "why": "that runs whichever checks a call matches; this is one of those checks, the one about where an AI's work is kept"
+            }
+        ]
     }
   ]
 }
