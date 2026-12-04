@@ -1,8 +1,8 @@
 import { linkSharedStyles } from '/pages/tool:screens/load-screen.mjs';
 import { readSavedLabels, startRecords } from '../../workspace-screens/web/src/workspace/records';
 import { remoteRecordsSource, setWorkspaceRecordsSource, type RecordsRead } from '../../workspace-screens/web/src/workspace/records-source';
-import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../workspace-screens/web/src/workspace/local-screen-answers';
-import looks from '../../workspace-screens/web/src/workspace/looks.json';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../ui/show/local-screen-answers/local-screen-answers';
+import looks from '../../choose-and-publish-screen-looks/src/workspace/looks.json';
 import { applyChosenScreenLook } from './apply-chosen-screen-look';
 
 const names = ['global.css', 'look-bridges.css', 'surfaces.css', 'fonts.css', 'dashboard.css', 'command-palette.css', 'split-arranger.css', 'notifications.css', 'composer.css'];

@@ -1,5 +1,10 @@
-import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import program from './native-screen-program.json';
+// tools/workspace-screens/show/owned-screen-links.ts
+//
+// The app's own screens open each other by their pages: a placeable-surface request for a screen the app shows alone
+// (native-screen-program.json) opens that screen's page. Home and Find install it from here.
+
+import { PLACEABLE_SURFACE_MIME } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
+import program from '../web/src/workspace/native-screen-program.json';
 
 const pages = new Map([
   ['/home', '/pages/tool:keep-goals-and-focus/index.html'],

@@ -18,7 +18,7 @@
 //      never loses it; the person is told it is kept (message-files.json `kept`), and `resend`/`cancel` there act on it.
 
 import type { ComposerDraft } from '../../../../ui/show/composer';
-import { momentName } from '../../../../record-audio/show/record-in-the-browser';
+import { momentName } from '../../../../ui/show/moment-name/moment-name';
 import { uploadFiles } from './upload';
 import { linkPreviewProps, readLink } from './read-link';
 import settings from './message-files.json';

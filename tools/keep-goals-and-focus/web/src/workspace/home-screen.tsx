@@ -68,7 +68,7 @@ import { sayHappened } from '../../../../ui/show/happened/happened';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { titleOf } from '../../../../shared-code/src/work-title.mjs';
-import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../../workspace-screens/web/src/workspace/local-screen-answers';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 type Summary = { case_id: string; goal: string; status: string; outcome_question: string | null; decision: string | null; created_at: string };
 type Waiting = { id: string; title: string; detail: string | null };
 type Pursuit = { id: string; title: string; now?: string; after?: string; why_it_matters?: string; needle_mover?: boolean; parents?: string[]; children?: string[] };

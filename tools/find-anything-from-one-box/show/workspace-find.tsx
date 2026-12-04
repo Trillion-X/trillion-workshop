@@ -55,7 +55,7 @@ import surfaces from '../../workspace-screens/web/src/workspace/screens.mjs';
 import settings from '../../workspace-screens/web/src/workspace/command-palette.json';
 import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';
 import { registerVerb } from '../../workspace-screens/web/src/workspace/keymap-runtime';
-import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from '../../workspace-screens/web/src/workspace/frecency';
+import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from './frecency';
 
 import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Source = { id: string; read: string; group?: string; blank: boolean; limit: number; typed_kinds?: string[]; ask?: Record<string, string> };

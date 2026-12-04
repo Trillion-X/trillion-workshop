@@ -15,7 +15,7 @@
 import React from 'react';
 import type { ComposerSnippets } from '../../../../ui/show/composer';
 import { postJson } from './api';
-import { hasLocalScreenAnswers, readLocalScreenAnswer } from './local-screen-answers';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 import { notify } from '../../../../ui/show/coss/notifications';
 
 const ROAD = '/work/api/posts/snippet';

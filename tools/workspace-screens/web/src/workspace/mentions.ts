@@ -19,7 +19,7 @@ import type { MentionCandidate, MentionKind } from '../../../../ui/show/mention-
 import type { RecordChipSetting } from '../../../../ui/show/record-chip';
 import { thingAddress } from './addresses.mjs';
 import { readJson } from './api';
-import { readLocalScreenAnswer } from './local-screen-answers';
+import { readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 import { mentionRowsReading, mentionsFrom } from '../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
 import { openAddress } from './open-screen';
 import surfaces from './screens.mjs';

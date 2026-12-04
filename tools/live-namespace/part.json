@@ -5,6 +5,7 @@
   "public": [
     "do-work/blake3.mjs",
     "do-work/content-chunks-browser.mjs",
+    "do-work/growing-file-problem.ts",
     "do-work/send-a-file-to-namespace-browser.mjs"
   ]
 }

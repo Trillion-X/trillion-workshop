@@ -1,3 +1,8 @@
+// tools/ui/show/local-screen-answers/local-screen-answers.ts
+//
+// The one road a screen opened in the app takes to read its account: the app's localScreenAnswer message
+// handler. Any tool's page imports it from here (the menu bar, Home, Find, Look and the screens they load).
+
 type Channel = { postMessage(request: { action: string; input: object }): Promise<unknown> };
 
 const replyChannel = () => (globalThis as typeof globalThis & {

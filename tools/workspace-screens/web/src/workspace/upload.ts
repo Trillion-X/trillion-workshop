@@ -25,7 +25,7 @@ import { loadChunking } from '../../../../live-namespace/do-work/content-chunks-
 import { PlanNeeded, files, postJson, readJson } from './api';
 import { putFile } from './files-door.mjs';
 import { needsPlanTitle } from '../plan-needs.mjs';
-import { SendProblem, type GrowingClient } from '../../../../record-audio/do-work/send-while-recording';
+import { SendProblem, sendProblemKind, type GrowingClient } from '../../../../live-namespace/do-work/growing-file-problem';
 import { readOrMakePreview } from '../../../../ui/show/media-preview';
 import { previewStore } from './made-previews';
 import documents from './documents-words.json';
@@ -35,7 +35,6 @@ import chunkingBytesAddress from '../../../../browse-and-upload-my-files/built-s
 
 import { partsProgress } from './upload-progress.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { sendProblemKind } from './send-problem-kind.mjs';
 // The chunker, compiled once for this page and shared by every upload and every identity worked out here.
 let chunker: ReturnType<typeof loadChunking> | null = null;
 let chunking: Promise<ReturnType<typeof loadChunking>> | null = null;

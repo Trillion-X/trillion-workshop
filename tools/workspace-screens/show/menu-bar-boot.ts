@@ -7,7 +7,7 @@ import { mountScreensTogether } from '/pages/tool:workspace-screens/built/screen
 import { installScreenRunner, mountScreen } from '../web/src/workspace/screen-runner';
 import { setPageDoor } from '../web/src/workspace/api';
 import { standForHost } from '../web/src/workspace/host-channel';
-import { readLocalScreenAnswer } from '../web/src/workspace/local-screen-answers';
+import { readLocalScreenAnswer } from '../../ui/show/local-screen-answers/local-screen-answers';
 import screens from '../web/src/workspace/native-screen-program.json';
 
 standForHost();

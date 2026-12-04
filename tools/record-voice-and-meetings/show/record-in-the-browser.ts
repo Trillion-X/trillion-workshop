@@ -53,6 +53,7 @@ import { screenMediaStream, isScreenCaptureAvailable } from '../../screen-record
 import { holdWhileRecording, runPreflight } from '../read-data/capture-preflight.mjs';
 import { endNativeSystemAudioTrack, listenToNativeSystemAudio, nativeStartMessage } from './native-system-audio-session.mjs';
 import { CodeLoadFailure, loadCode } from '../../ui/show/load-later/load-code';
+import { momentName } from '../../ui/show/moment-name/moment-name';
 
 export type CaptureType = { media_type: string; extension: string };
 export type CaptureSource = {
@@ -418,11 +419,8 @@ export function problemKind(error: unknown): string {
 /** What the person is told about `error` while recording from `source`. */
 export const problemWords = (error: unknown, source: CaptureSource) => (error instanceof RecordingProblem ? error.said : new RecordingProblem(problemKind(error), source, error).said);
 
-/** The moment a thing was made, as it goes into a file name: 2026-09-29 14.03.12. */
-export function momentName(at: Date) {
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}.${two(at.getMinutes())}.${two(at.getSeconds())}`;
-}
+/** The moment a thing was made, as it goes into a file name (tools/ui/show/moment-name). */
+export { momentName };
 
 /** The file ending for what the browser actually recorded, from the source's kinds; else the kind's own name. */
 export function extensionOf(source: CaptureSource, mediaType: string) {

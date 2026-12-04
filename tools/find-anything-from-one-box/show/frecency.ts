@@ -1,4 +1,4 @@
-// src/workspace/frecency.ts
+// tools/find-anything-from-one-box/show/frecency.ts
 //
 // PURPOSE
 //   Frecency for Find anything (src/workspace/command-palette.tsx): how much a result is used and how lately, kept as ONE
@@ -11,7 +11,7 @@
 //   2. Changing the half-life is a migration: every kept date is moved so each result keeps the weight it has now under
 //      the new half-life (rescale), never left to mean something different.
 //   3. The words typed that led to a pick are kept per address (bounded), so the same words find the pick again.
-//   4. Every number that varies (half-life, bounds, bonuses) is a row in command-palette.json `frecency`.
+//   4. Every number that varies (half-life, bounds, bonuses) is a row in tools/workspace-screens/web/src/workspace/command-palette.json `frecency`.
 //   5. The store is the device's: nothing here leaves it.
 export type FrecencyRules = { half_life_days: number; store_key: string; max_items: number; max_terms: number; bonus: number; term_bonus: number };
 export type Kept = { half_life_days: number; items: Record<string, { date: number; terms: string[] }> };

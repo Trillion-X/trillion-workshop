@@ -24,28 +24,11 @@
 
 import type { RecordingUpload, SentSpan } from '../../record-voice-and-meetings/do-work/recorded-file-store';
 import type { DeviceRecording } from '../../record-voice-and-meetings/do-work/recording-on-device';
+import { SendProblem, type SendProblemKind, type GrowingClient } from '../../live-namespace/do-work/growing-file-problem';
 
-/** How a request to the person's Files went wrong: send it `again` later, `restart` the upload from the device copy,
- *  or `refused` (say why and stop until the person asks again). */
-export type SendProblemKind = 'again' | 'restart' | 'refused';
-export class SendProblem extends Error {
-  readonly kind: SendProblemKind;
-  constructor(kind: SendProblemKind, message: string) { super(message); this.name = 'SendProblem'; this.kind = kind; }
-}
-
-/** The person's Files, as the sender needs them. Each call throws a SendProblem when it does not go through. */
-export type GrowingClient = {
-  /** Starts a file named `name` whose length is not known yet; answers its upload id. */
-  start: (input: { name: string; media_type: string; modified_at_ms: number }) => Promise<string>;
-  /** Adds span `piece` (numbered from 0) starting at byte `offset`. Sending the same span again changes nothing. */
-  piece: (upload: string, input: { piece: number; offset: number; bytes: Uint8Array }) => Promise<void>;
-  /** Finishes the file at `byte_length` bytes under `identity`; answers the identity it is kept under. */
-  finish: (upload: string, input: { identity: string; byte_length: number }) => Promise<string>;
-  /** Throws the upload away (its name goes, its room is given back). */
-  cancel: (upload: string) => Promise<void>;
-  /** The content identity of these bytes in order. */
-  identity: (pieces: Blob[]) => Promise<string>;
-};
+// How a Files request went wrong and the Files a sender needs have one owner, the Files client
+// (tools/live-namespace/do-work/growing-file-problem.ts); they are passed on here for the recorders that import them from this file.
+export { SendProblem, type SendProblemKind, type GrowingClient };
 
 /** What the screen shows about the sending. `sent` is the bytes the service acknowledged; `waiting` means the last try
  *  failed in passing and is being tried again; `problem` is a refusal in the service's words. */
