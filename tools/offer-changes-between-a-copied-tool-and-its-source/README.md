@@ -20,6 +20,17 @@ response to an event or on a configured schedule.
 | project (l) | the copy now | the tool's folder at the tip of the project's branch, in the run's own clone (a depth-1, blob-less fetch and a sparse checkout of only the record and each line's `at`) |
 | upstream (u) | the source now | the folder at the commit the registry's pointer names now (`paths` only, when the pointer names them), checked against the pointer's `files_blake3`; for a direct `{repo, path, commit}` line, the repository's HEAD |
 
+## Published copies (a line's `projection`)
+
+A source that publishes a tool through its own projection (Trillion X publishes its tools to the Workshop with
+`tools/published-tools.json` and `notice-when-something-shows-up/source-projection/workshop.mjs`) gives each copy a
+record line with `projection: {list}`: `list` is the source repository's list of published tools. For such a line the
+upstream version is the source folder at the source's HEAD written by that projection (`projectFolder`: the Workshop
+requests rewritten relative to the copy's place, source-only folders left behind, each `copies` file made), and the base
+is the same projection of the folder at `copied_at_commit`; the line's `files` are the projected files' digests. The
+algebra is then the same three-way comparison. A source whose list stops publishing the folder refuses the line
+(`fetch-refused`). The projection's code is this tool's own copy, so a run never executes code read from a source.
+
 ## The algebra (read-data/classify.ts)
 
 The merge compares the files as they belong in the project. Sync verifies the incoming source fingerprints, then writes
@@ -135,19 +146,18 @@ tool cannot reconcile, it reports a conflict without publishing a branch. A succ
 source commit and proposal branch under `sync/proposal/`. Repeating the same offer reuses that branch. The
 source owner can accept it and publish a new registry pin. Existing copy sync then offers that pin to subscribers.
 
-A published Workshop copy has its own Git receipt. Give `projection_base`, the exact commit on Workshop main whose
-`Projection-Tool` and `Projection-Source` trailers identify the kept projection. Use a separate reviewed draft branch.
-The tool verifies the projection against the original source bytes and verifies the selected files' starting bytes against
-the draft's common base with main. It then strips the same import rewrites the publisher applied. Generated aliases,
-changed projection bases, and conflicts are left for review. The selection still names the approved commit and files.
+A published copy (a record line naming `projection`) is offered back in its source's words: the tool reads the
+source's list of published tools and the tool's `workshop-imports.json` at the line's `copied_at_commit`, checks that
+projecting each selected source file gives the copy's recorded starting bytes, takes the projection's request rewrites
+out of the copy's edit, and merges what remains onto the source branch. A file the projection makes from another (an
+entry's `copies`), `workshop-imports.json` and a source-only folder have no source file of their own path and stay for
+review.
 
 The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
 A hosting-service change notification can start the same check. Its callers can also start it from a timer.
 
-When offering an edit to a generated Workshop copy, preserve the published copy
-commit as the base and use the exact reviewed draft commit as `project_commit`.
-The shared checkout can hold edits from several people; never build a source
-proposal from its whole working tree.
+The shared checkout can hold edits from several people; never build a source proposal from its whole working tree:
+name the exact committed `project_commit` and files.
 
 To offer approved edits on each check, set `share` in the workflow input. Each entry takes `tool`, `source_repo`,
 `source_branch` and exact tool-relative `paths`. Only changes to those files on the pinned project revision
@@ -155,9 +165,26 @@ can appear in a source review. The answer records source reviews separately in `
 
 A connected GitHub review can offer the same edit. A signed submitted approval must be from a configured reviewer,
 for an open draft branch in the same repository, and for its current head. The reviewer includes JSON in the review
-with `offer_back` containing `tool`, `projection_base` and exact tool-relative `paths`. The receiver keeps those fields
+with `offer_back` containing `tool` and exact tool-relative `paths`. The receiver keeps those fields
 alone from the review text. The receiving workflow supplies the authorized repository, reviewer IDs, copied tool, and
 source destination. A dismissal event, stale head, fork or ordinary review supplies no approved selection.
+
+## Keeping every copy in step after a landing (tool:keep-tool-copies-in-step)
+
+`do-work/follow.ts` (its own card record, `tool:keep-tool-copies-in-step`) is what `workflow:keep-tool-copies-in-step`
+runs on every landing in a repository that keeps tool copies. Given the landed remote and commit, the copies (each
+repository with the checkout its landing owner lands in) and the landing command:
+
+1. each other copy whose record lines take a folder the landing changed from the landed copy is planned and applied;
+2. each line of the landed copy whose folder the landing changed, and whose copy holds edits of its own, is proposed to
+   its source;
+3. every branch made is landed on its copy's main through the landing command (here `land_paths.py`): each file the
+   branch commit changed is landed as that commit's blob, made from the branch's parent, so the copy's own push gates review
+   it (its tests, the engine's card check) and a file main changed meanwhile is refused, never overwritten.
+
+A conflict makes no branch and lands nothing; it is answered with its diff, and the workflow raises it to the copy's owner
+as a finding. A landing that only advanced a record changes no tool folder and offers nothing, so each round trip ends.
+Which copies take which folders is each copy's own record, never a list kept here.
 
 ## Private Git repositories
 
@@ -200,7 +227,8 @@ and this tool refuses as a conflict. `test/golden.test.ts` holds every case to t
 
 | File | Purpose |
 |---|---|
-| `do-work/sync.ts` | `plan(input)`, `apply(input)`, the CLI |
+| `do-work/sync.ts` | `plan(input)`, `apply(input)`, `propose(input)`, the CLI |
+| `do-work/follow.ts` | `follow(input)`: tool:keep-tool-copies-in-step, one landing offered to every copy and landed |
 | `read-data/classify.ts` | `classifyFile`, `classifyTool`: the algebra, no I/O |
 | `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
 | `read-data/golden-cases.json` | the state table and land_paths' result for each case |
