@@ -42,6 +42,8 @@ A screen module exports `mount(element, props)`. The page gives it its row's inp
 
 ## Known limits
 
+- This page is the only build of a live site's members app. The per-tool compiler
+  (`tools/screens`) has no members entry yet, so a move of the workspace builders ports this page; it never deletes it.
 - The page's sidebar and screens are only as complete as the rows: a row whose screen the page does not carry opens the screen
   runner's empty state (`screen-runner.ts`), it is not hidden.
 - The course list opens its lesson by `lessons-and-learning-paths/course-lesson-screen-mount`; that package must be in `packages`.

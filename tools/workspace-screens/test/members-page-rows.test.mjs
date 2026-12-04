@@ -1,9 +1,16 @@
 // tools/workspace-screens/test/members-page-rows.test.mjs
 //
 // Members-page rows name screens and take only the host values they declare.
+// The build's registry (web/members-page/registry.mjs) finds each screen module under a package's web/ folder and refuses two
+// files that share a key.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { screenInputOf, screenKeyOf, startRowsOf, surfaceKeyOf, tourDefinitionsOf } from '../web/members-page/rows.mjs';
+import { screenModulesIn, screenModulesOf } from '../web/members-page/registry.mjs';
+
+const tools = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
 
 test('a screen module is keyed by its package and its file name, the key a row names', () => {
   assert.equal(screenKeyOf('lessons-and-learning-paths', 'web/course-lesson-screen-mount.tsx'), 'lessons-and-learning-paths/course-lesson-screen-mount');
@@ -13,6 +20,20 @@ test('a screen module is keyed by its package and its file name, the key a row n
 test('a sidebar row names its screen by its package_entry', () => {
   const row = { payload: { package_entry: { package_name: 'take-payments', entry_name: 'billing-screen-mount' } } };
   assert.equal(surfaceKeyOf(row), 'take-payments/billing-screen-mount');
+});
+
+test('the Workshop packages hold the screens the members site names, found under web/ wherever they sit', () => {
+  const keysOf = packageName => screenModulesIn(tools, packageName).map(module => module.key);
+  assert.ok(keysOf('lessons-and-learning-paths').includes('lessons-and-learning-paths/course-list-screen-mount'));
+  assert.ok(keysOf('lessons-and-learning-paths').includes('lessons-and-learning-paths/course-lesson-screen-mount'));
+  assert.ok(keysOf('take-payments').includes('take-payments/billing-screen-mount'));
+  assert.ok(keysOf('referral-codes-and-rewards').includes('referral-codes-and-rewards/invite-a-friend-screen-mount'));
+  assert.ok(keysOf('better-auth-official').includes('better-auth-official/account-screen-mount'));
+  assert.ok(keysOf('keep-lists-of-rows').includes('keep-lists-of-rows/lists-screen-mount'));
+});
+
+test('two screen modules that share a key are refused', () => {
+  assert.throws(() => screenModulesOf(tools, ['lessons-and-learning-paths', 'lessons-and-learning-paths']), /share the key/);
 });
 
 test('a row takes only the host values its host_input names, and nothing else reaches the screen', () => {
