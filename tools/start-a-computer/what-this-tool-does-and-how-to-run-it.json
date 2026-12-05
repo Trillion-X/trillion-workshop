@@ -1535,6 +1535,1931 @@
           "placement:your-computer"
         ]
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-computer-renderer",
+        "label": "Prepare a computer renderer",
+        "job": "Prepare the exact reviewed source that will render one computer release",
+        "description": "Runs directly under the original account owner, with no credential. Fetches only the fixed public Workshop repository and exact full commits. The renderer must be approved by the installed sealed owner source. Verifies real Git ancestry and creates a self-contained bundle. Native output keeping returns files.source_bundle.identity, which is the source_bundle and source_identity for the contained row owner. This neither adopts source nor contacts a computer.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
+          },
+          "required": [
+            "renderer_commit",
+            "baseline_commit"
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "renderer_commit",
+            "baseline_commit",
+            "source_identity",
+            "source_bytes",
+            "ancestry_verified"
+          ],
+          "properties": {
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "source_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ancestry_verified": {
+              "const": true
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/prepare-contained-source.mjs",
+            "/opt/start-a-computer/renderer.bundle"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            },
+            "git-remote-https": {
+              "search": "git-remote-https",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/libexec/git-core",
+                "/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core",
+                "/opt/homebrew/libexec/git-core",
+                "/usr/local/libexec/git-core",
+                "/usr/lib/git-core",
+                "/usr/libexec/git-core"
+              ]
+            }
+          },
+          "public_read": true,
+          "outputs": [
+            {
+              "name": "source_bundle",
+              "path": "/opt/start-a-computer/renderer.bundle",
+              "keep_in": "files",
+              "media_type": "application/x-git-bundle",
+              "max_bytes": 536870912
+            }
+          ]
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "renderer_commit": "cd412189c5a1a2720305752170beaf90f79e57fe",
+              "baseline_commit": "cd412189c5a1a2720305752170beaf90f79e57fe"
+            },
+            "stand_in_programs": {
+              "git": "for arg in \"$@\"; do\n case \"$arg\" in\n --is-shallow-repository) printf 'false\\n'; exit 0;;\n 'refs/heads/row-renderer^{commit}'|'refs/heads/row-baseline^{commit}') printf 'cd412189c5a1a2720305752170beaf90f79e57fe\\n'; exit 0;;\n esac\ndone\nwhile [ \"$#\" -gt 0 ]; do\n if [ \"$1\" = bundle ] && [ \"$2\" = create ]; then printf 'synthetic source bundle fixture\\n' > \"$3\"; exit 0; fi\n shift\ndone\nexit 0"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 1024
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:apply-a-computer-row",
+        "label": "Apply a computer row",
+        "job": "Inspect a running engine or apply one verified release while its computer row stays held",
+        "description": "Executes the existing canonical applyARow owner. plan validates exact compare-and-set edits and renderer ancestry without a hold, remote preflight, probe or writes. inspect reads current declared slot identities, resident executable bytes and public resource metadata without changing anything; use it for an already-deployed repair. apply requires one engine-slot scope, distinct source and executable pins, exact immutable artifact, canonical advisory hold, exact row CAS, pinned SSH, measured public probe and canonical receipts. The existing credentials stay in separate processes under unchanged host policies. It accepts no shell, SQL, replacement native caller context, whole-computer reconciliation or credential value. An uncertain outcome requires readback before another apply.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract",
+                "plan",
+                "inspect",
+                "apply"
+              ]
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "ssh_credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "host": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ssh_port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "admin_user": {
+                  "type": "string"
+                },
+                "host_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ssh_port",
+                "admin_user",
+                "host_key"
+              ]
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "artifact": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "artifact_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "computer": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                },
+                "workshop_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "scope": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "engine-slot"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "incumbent": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "unit": {
+                          "type": "string"
+                        },
+                        "pid": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "invocation": {
+                          "type": "string",
+                          "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "pid",
+                        "invocation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "incumbent"
+                  ]
+                },
+                "edits": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "at": {
+                        "type": "string"
+                      },
+                      "from": {},
+                      "to": {},
+                      "remove": {
+                        "const": true
+                      },
+                      "add": {}
+                    },
+                    "required": [
+                      "at"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "computer",
+                "workshop_commit",
+                "scope"
+              ]
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "anyOf": [
+            {
+              "properties": {
+                "operation": {
+                  "const": "contract"
+                }
+              }
+            },
+            {
+              "required": [
+                "credential_name",
+                "ssh_credential_name",
+                "host",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "request"
+              ]
+            }
+          ]
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "code"
+              ]
+            },
+            {
+              "required": [
+                "read_only",
+                "row_written",
+                "matches"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-row-owner.mjs"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              },
+              {
+                "packages": [
+                  "node_modules/pg"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-connection-string"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-pool"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-protocol"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-types"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-int8"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-array"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-bytea"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-date"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-interval"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "node_modules/xtend"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "node_modules/pgpass"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "node_modules/split2"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/split2"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            },
+            "node_modules/pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "node_modules/pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "node_modules/pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "node_modules/pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "node_modules/pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "node_modules/pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "node_modules/postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "node_modules/postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "node_modules/xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "node_modules/pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "node_modules/split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "credential_name",
+                "present": true
+              }
+            }
+          ],
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 4,
+            "rights": [],
+            "runs": [
+              "tool:run-a-held-engine-phase",
+              "tool:measure-an-engine-apply"
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 768,
+          "max_input_bytes": 536870912
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:run-a-held-engine-phase",
+        "label": "Run a held engine phase",
+        "job": "Carry out one fixed engine phase for the computer row owner",
+        "description": "Internal helper of tool:apply-a-computer-row. A bounded native calls session receives only the SSH credential and immutable materialized source/artifact files. It retains original native admission and accepts no replacement account context. It reconstructs its canonical request from raw row snapshots and their identities. Before every SSH command in prepare, preflight or apply, tool:verify-a-computer-row-hold confirms the actual canonical lock, fresh holder nonce, exact current row and site setting. Absolute deadlines survive restart, phase keys cannot be rebound and a replacement worker cannot apply without its own preparation and preflight. inspect is read-only. No command or script is input.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,96}$"
+            },
+            "session_deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "artifact": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "artifact_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "host": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "ssh_port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "admin_user": {
+                  "type": "string"
+                },
+                "host_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address",
+                "ssh_port",
+                "admin_user",
+                "host_key"
+              ]
+            },
+            "ssh_credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "computer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "holder_nonce": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "before_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "after_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "request_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "phase": {
+              "enum": [
+                "inspect",
+                "prepare",
+                "preflight",
+                "apply"
+              ]
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "request": {
+              "type": "object"
+            },
+            "snapshots": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "before",
+                "after",
+                "site_setting"
+              ],
+              "properties": {
+                "before": {
+                  "type": "object"
+                },
+                "after": {
+                  "type": "object"
+                },
+                "site_setting": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "inspected",
+                "changed",
+                "matches"
+              ]
+            },
+            {
+              "required": [
+                "incumbent",
+                "candidate"
+              ]
+            },
+            {
+              "required": [
+                "exit",
+                "receipt"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 780000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-ssh-worker.mjs",
+            {
+              "fill": {
+                "from": "input"
+              }
+            },
+            "/run/held/row-ssh-key"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "session": {
+            "calls": true,
+            "keep_open": false,
+            "runs": {
+              "call": "held-engine-phase",
+              "start_on": [
+                "operation",
+                "session_id",
+                "session_deadline_ms",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "artifact",
+                "artifact_identity",
+                "host",
+                "ssh_credential_name",
+                "credential_name",
+                "computer",
+                "holder_nonce",
+                "before_identity",
+                "after_identity",
+                "request_identity",
+                "snapshots"
+              ]
+            }
+          },
+          "records": {
+            "fd": 4,
+            "rights": [],
+            "runs": [
+              "tool:verify-a-computer-row-hold"
+            ]
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            },
+            "ssh": {
+              "search": "ssh",
+              "search_path": [
+                "/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin"
+              ]
+            },
+            "nc": {
+              "search": "nc",
+              "search_path": [
+                "/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "ssh_credential_name",
+              "mount_path": "/run/held/row-ssh-key",
+              "only_when": {
+                "input": "ssh_credential_name",
+                "present": true
+              }
+            }
+          ],
+          "request_file": {
+            "fields": [
+              "snapshots"
+            ]
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            },
+            "stdin": "{\"operation\":\"contract\"}\n"
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 768,
+          "max_input_bytes": 1073741824
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-an-engine-apply",
+        "label": "Measure an engine apply",
+        "job": "Measure every public resource-metadata response while one engine release is applied",
+        "description": "Internal no-secret helper of tool:apply-a-computer-row. Uses the exact approved canonical probe in one bounded native calls session. start returns only after clean completed real responses; stop returns that same process\u2019s actual totals. Its immutable lifetime of at most twelve minutes survives restart. Disconnect and deadline stop the probe. A replacement process refuses stop because it has no samples. Only one HTTPS protected-resource metadata URL and its same-origin /mcp resource are accepted.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,96}$"
+            },
+            "session_deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_bundle": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "format": "namespace-file"
+            },
+            "source_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "renderer_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "baseline_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "urls": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "expected_resource": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "start",
+                "stop"
+              ]
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "started",
+                "session_id",
+                "source_identity"
+              ]
+            },
+            {
+              "required": [
+                "sent",
+                "ok",
+                "failed",
+                "retried",
+                "slow",
+                "started",
+                "stopped"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 780000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/contained-probe.mjs",
+            {
+              "fill": {
+                "from": "input"
+              }
+            }
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "on-this-computer/gate-page-words.mjs",
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          },
+          "session": {
+            "calls": true,
+            "keep_open": false,
+            "runs": {
+              "call": "engine-probe-phase",
+              "start_on": [
+                "operation",
+                "session_id",
+                "session_deadline_ms",
+                "source_bundle",
+                "source_identity",
+                "renderer_commit",
+                "baseline_commit",
+                "urls",
+                "expected_resource"
+              ]
+            }
+          },
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "public_read": true
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            },
+            "stdin": "{\"operation\":\"contract\"}\n"
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 384,
+          "max_input_bytes": 536870912
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:verify-a-computer-row-hold",
+        "label": "Verify a computer row hold",
+        "job": "Verify the live canonical row hold immediately before one engine command",
+        "description": "Fixed read-only DB helper of tool:run-a-held-engine-phase. One fixed query must observe the canonical exclusive advisory lock, current holder nonce, exact current computer-row identity and optional exact site-setting identity. It neither takes nor extends a lock. Each proof must finish within its absolute deadline of at most ten seconds and is an observation, never a lease. No SQL, relation name, connection value, row contents or holder marker is returned. The canonical hold cannot fence arbitrary unrelated host writers.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "enum": [
+                "contract"
+              ]
+            },
+            "computer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "holder_nonce": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "row_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "site_identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "credential_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "deadline_ms": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "contract"
+              ]
+            },
+            {
+              "required": [
+                "held",
+                "row_matches",
+                "checked_at"
+              ]
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
+          "max_run_ms": 15000,
+          "may_reach": [],
+          "workdir": "/opt/start-a-computer",
+          "run": [
+            "node",
+            "/opt/start-a-computer/do-work/verify-contained-hold.mjs"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "start-a-computer",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/start-a-computer"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "packages": [
+                  "node_modules/pg"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-connection-string"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-pool"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-protocol"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-types"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "node_modules/pg-int8"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-array"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-bytea"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-date"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "node_modules/postgres-interval"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "node_modules/xtend"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "node_modules/pgpass"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "node_modules/split2"
+                ],
+                "paths": [
+                  "."
+                ],
+                "at": "/opt/node_modules/split2"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              }
+            ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            },
+            "node_modules/pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "node_modules/pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "node_modules/pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "node_modules/pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "node_modules/pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "node_modules/pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "node_modules/postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "node_modules/postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "node_modules/postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "node_modules/xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "node_modules/pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "node_modules/split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "credential_name",
+                "present": true
+              }
+            }
+          ],
+          "stdout": "json",
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 192
+        },
+        "maker": "maker:start-a-computer",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Contained execution of the existing canonical computer row owner. The canonical apply, lock and renderer remain unchanged. Tests and bounded transport documentation are in this folder."
+        }
+      }
     }
   ]
 }

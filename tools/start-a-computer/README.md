@@ -156,3 +156,11 @@ One run, one tree. A run reads one commit from start to end, never the place pat
 This is the existing canonical `start-a-computer` owner, recovered from its committed public origin implementation. Earlier product-filled DATA remains in that Git history; it is not a production default here. Recovery does not assert a new historical byte-copy baseline. The old `start-a-place` working files are outside this recovery's custody.
 
 `test/start-a-computer.test.mjs` covers provider ownership, pricing, the lease lifecycle and a complete start that builds its engine from source; `test/apply-what-a-computer-runs.test.mjs` the apply, its source builds and boot checks; the other files the renderer, the sign-in unit, the Workshop pin and the init rows, all with synthetic rows. The shell commands target GNU/Linux; the tests answer them with made-up computers. Run `node --test tools/start-a-computer/test/*.test.mjs`.
+
+## Contained engine release execution
+
+`tool:apply-a-computer-row` now exposes this same owner in separate contained authorities. `plan` validates the proposed row edits and renderer ancestry; `inspect` verifies an already-running engine and its public resource metadata without writing; `apply` uses the canonical row hold, exact row compare-and-set, immutable preparation, pinned SSH, canonical receipts and measured probe.
+
+The database connection, SSH key and public probe stay in separate processes under their existing host policies. Every SSH command in a mutating phase first proves the live canonical lock and protected row. Caller-supplied source bundles deliver only renderer revisions approved by the installed sealed owner source. They never approve executable code.
+
+See [Contained engine release execution](contained-deployment.md) for the exact source-delivery contract, inputs, credential boundaries, deadlines, refusal behavior and verification procedure. The canonical apply and hold modules are unchanged.

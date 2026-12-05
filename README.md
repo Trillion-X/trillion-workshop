@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1790 tools in 419 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1795 tools in 419 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -393,7 +393,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `social-posts` | `tool:approve-a-post`, `tool:check-a-connection`, `tool:check-a-post`, `tool:draft-a-post`, `tool:list-my-youtube-videos`, `tool:list-post-destinations`, `tool:list-posts-by-status`, `tool:publish-a-post-now`, `tool:read-a-thread-summary`, `tool:read-post-calendar`, `tool:read-youtube-comments`, `tool:see-how-each-post-did`, `tool:send-a-post`, `tool:set-a-post-to-go-at-its-time`, `tool:tag-the-links-in-words`, `tool:take-back-a-post`, `tool:use-a-snippet` |
 | `sort-youtube-watch-later-into-playlists` | `tool:make-youtube-playlists-from-a-sort-plan`, `tool:plan-sorting-youtube-watch-later-into-playlists`, `tool:read-my-youtube-watch-later-and-playlists` |
 | `space-members` | `tool:check-someone-is-in-a-space`, `tool:choose-the-name-i-show-in-a-space`, `tool:create-a-space`, `tool:hand-over-a-space`, `tool:join-a-space`, `tool:leave-a-space`, `tool:list-a-spaces-members`, `tool:list-a-spaces-posts`, `tool:list-my-spaces-and-events`, `tool:move-static-items-into-a-space`, `tool:post-in-a-space`, `tool:take-over-a-space` |
-| `start-a-computer` | `tool:check-a-sign-up`, `tool:give-back-a-computer`, `tool:read-a-computer`, `tool:read-a-computer-price`, `tool:rent-a-machine`, `tool:start-a-computer` |
+| `start-a-computer` | `tool:apply-a-computer-row`, `tool:check-a-sign-up`, `tool:give-back-a-computer`, `tool:measure-an-engine-apply`, `tool:prepare-a-computer-renderer`, `tool:read-a-computer`, `tool:read-a-computer-price`, `tool:rent-a-machine`, `tool:run-a-held-engine-phase`, `tool:start-a-computer`, `tool:verify-a-computer-row-hold` |
 | `start-a-site-in-a-container` | `tool:compare-site-starter-stages` |
 | `stream-an-answer-in-keyed-parts` | `tool:merge-a-streamed-answer` |
 | `stripe-account` | `tool:read-my-stripe-account` |
