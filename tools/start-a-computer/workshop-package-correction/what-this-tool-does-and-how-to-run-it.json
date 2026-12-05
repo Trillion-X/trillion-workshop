@@ -1,0 +1,217 @@
+{
+  "kind": "tool-cards",
+  "record_set": "workshop-package-correction-cards",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "id": "tool:prepare-the-reviewed-workshop-package-closures",
+        "label": "Prepare the reviewed Workshop package closures",
+        "job": "Prepare a separate immutable Workshop source with the reviewed native deployment package-map and descriptor corrections while retaining all existing source and runtime entries",
+        "description": "Prepare only: this never places source, deploys a program, starts an AI or reads a held value. It is fixed to the independently adopted deployment-tool parent and the three reviewed PR529 paths. The native package map is transformed by adding only five literal reviewed keys, with exact full before/after SHA-256 and Git-blob checks; every existing entry and canonical formatting is retained. No unrelated native map contents are embedded in this package. The descriptor and focused native-catalog regression use exact reviewed replacement bytes. Give the SHA-256 of the current workshop.json bytes, computer.use-git-in-a-folder.folder for that exact Workshop checkout, and computer.read-a-folder.folder for the native tool-places folder. Bundled real-Git preparer self-tests must pass before derivation. The tool then derives an independent clone in its kept state, retains original Git hooks and identity, checks all 33 named existing correction blobs, preserves unrelated source and declared runtime bytes/link targets, runs the fixed native-catalog and existing authority/planner regression files, and freezes the result. It returns the candidate path, commit, self-test and candidate-test receipts with placed:false. Adoption remains a separate owner tools:place operation after a fresh expected-entry read. Native capability is explicit for existing hooks, fixed Git fixtures and installed dependency links; no command, environment, patch, map key or held-key name comes from input.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_entry_sha256",
+            "computer"
+          ],
+          "properties": {
+            "expected_entry_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the exact current workshop.json bytes, independently read before this preparation."
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "use-git-in-a-folder",
+                "read-a-folder"
+              ],
+              "properties": {
+                "use-git-in-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/"
+                    }
+                  }
+                },
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "prepared",
+            "placed",
+            "source",
+            "commit",
+            "parent",
+            "changed_paths",
+            "checks",
+            "original_source_unchanged",
+            "preparer_checks"
+          ],
+          "properties": {
+            "prepared": {
+              "const": true
+            },
+            "placed": {
+              "const": false
+            },
+            "source": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "parent": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "changed_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "object"
+            },
+            "original_source_unchanged": {
+              "const": true
+            },
+            "preparer_checks": {
+              "type": "object"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "use-git-in-a-folder",
+            "read-a-folder",
+            "use-this-computer-as-you",
+            "read-processes"
+          ],
+          "max_run_ms": 900000,
+          "kept_folder": true,
+          "may_reach": [],
+          "workdir": "/opt/workshop-package-correction",
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workshop-package-correction/prepare-workshop-package-correction.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.use-git-in-a-folder.folder"
+              }
+            },
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            },
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workshop-package-correction",
+                "paths": [
+                  "prepare-workshop-package-correction.mjs",
+                  "package-closure-correction.json",
+                  "test/prepare-workshop-package-correction.test.mjs"
+                ],
+                "at": "/opt/workshop-package-correction"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
