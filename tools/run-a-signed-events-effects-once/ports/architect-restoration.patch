@@ -170,11 +170,6 @@
      }
    ],
    "forbidden_text_in_copied_files": [
-@@ -83,4 +95,3 @@
-     "target/debug"
-   ]
- }
--
 --- a/product-files-to-copy.x86_64-unknown-linux-musl.json
 +++ b/product-files-to-copy.x86_64-unknown-linux-musl.json
 @@ -16,7 +16,9 @@
@@ -209,8 +204,3 @@
      }
    ],
    "forbidden_text_in_copied_files": [
-@@ -76,4 +92,3 @@
-     "target/debug"
-   ]
- }
--

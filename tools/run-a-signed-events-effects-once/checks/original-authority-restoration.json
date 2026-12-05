@@ -13,6 +13,7 @@
         "--repository", "/Users/brianakhtar/dev/architect",
         "--commit", "f34437cda96f028e7ea1edee220f31e74b45a5d9",
         "--patch", "{checkout}/tools/run-a-signed-events-effects-once/ports/architect-restoration.patch",
+        "--work", "{checkout}/.proof/original-authority",
         "--out", "{out}/original-authority"
       ],
       "seconds": 1900
