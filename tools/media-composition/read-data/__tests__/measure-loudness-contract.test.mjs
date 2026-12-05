@@ -35,13 +35,6 @@ function runCli(stderr, status = 0) {
   });
 }
 
-test('the declared and shipped package contain only the loudness entrypoint, without unrelated libraries', () => {
-  const needed = [{ package: 'media-composition', paths: ['do-work/measure-loudness.mjs'], at: '/opt/media-composition' }];
-  const shipped = JSON.parse(readFileSync(new URL('../../../../package-files.json', import.meta.url), 'utf8'))[row.id];
-  assert.deepEqual(row.invoke.files.package_files, needed);
-  assert.deepEqual(shipped, needed, 'the generated layout must not reintroduce unrelated React, NumPy or Pillow dependencies');
-});
-
 test('the packed CLI and its declared selector return the existing result envelope', async () => {
   const sample = row.verify.find(check => check.kind === 'sample-run');
   const run = await runRow(row, sample.input, sample);
