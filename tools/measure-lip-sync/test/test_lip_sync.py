@@ -98,7 +98,7 @@ class Mfcc(unittest.TestCase):
         self.assertEqual(mfcc(np.ones(16000, dtype=np.int16) * 100).shape, (99, 13))
 
 
-EDIT = {'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph': {'narration': [
+EDIT = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph': {'narration': [
     {'artifact': 'a.wav', 'start': 0.0, 'in': 0.0, 'out': 3.0},
     {'artifact': 'plans/audio/C1_1.00_4.00.wav', 'start': 2.98, 'in': 0.11, 'out': 2.6, 'converted_voice': True},
     {'artifact': 'voice/line.wav', 'start': 8.0},
@@ -106,6 +106,24 @@ EDIT = {'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph'
 
 
 class Spans(unittest.TestCase):
+    def test_tail_window_uses_the_declared_30_fps_clock(self):
+        edit = {'encode': {'fps': '30/1'}, 'spine': {'segments': [{'frames': 1311}]}}
+        self.assertEqual(P.piece_seconds(edit), 43.7)
+        self.assertEqual(P.window({'start': 43.1, 'end': 43.6}, P.piece_seconds(edit)), (41.7, 43.7, True))
+
+    def test_fractional_and_integer_clock_forms_preserve_their_duration(self):
+        for rate, frames, seconds in [('30000/1001', 30000, 1001), ([24000, 1001], 24000, 1001), (25, 250, 10)]:
+            edit = {'encode': {'fps': rate}, 'spine': {'segments': [{'frames': frames}]}}
+            self.assertEqual(P.piece_seconds(edit), seconds)
+
+    def test_missing_or_invalid_cut_clock_never_guesses_a_frame_rate(self):
+        for rate in [None, 0, -30, '0/0', 'not-a-rate', True, [30, 0], [True, 1]]:
+            with self.assertRaisesRegex(L.Refusal, 'positive encode.fps'):
+                P.piece_seconds({'encode': {'fps': rate}, 'spine': {'segments': [{'frames': 30}]}})
+        for frames in [0, -1, 1.5, True]:
+            with self.assertRaisesRegex(L.Refusal, 'positive whole frame count'):
+                P.piece_seconds({'encode': {'fps': '30/1'}, 'spine': {'segments': [{'frames': frames}]}})
+
     def test_only_marked_placements_are_spans_and_the_name_is_never_read(self):
         spans = P.converted_spans(EDIT)
         self.assertEqual([(s['start'], round(s['end'], 2)) for s in spans], [(2.98, 5.47), (20.0, 24.0)])
@@ -134,7 +152,7 @@ class Spans(unittest.TestCase):
 
     def test_a_span_that_cannot_be_read_fails_by_name_and_the_others_are_still_measured(self):
         import json, tempfile
-        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': 1.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True},
             {'artifact': 'b.wav', 'start': 10.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True}]}}
         calls = []
@@ -163,7 +181,7 @@ class NoTalkingFace(unittest.TestCase):
 
     def run_with(self, answers):
         import json, tempfile
-        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': 1.0 + 5 * i, 'in': 0.0, 'out': 3.0, 'converted_voice': True} for i in range(len(answers))]}}
         queue = list(answers)
         real = (L.measure, L.load_model, L.detector)
@@ -199,7 +217,7 @@ class NotApplicable(unittest.TestCase):
 
     def run_piece(self, spans, rule=None, measure=None):
         import json, tempfile, os
-        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': [
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': [
             {'artifact': 'a.wav', 'start': s, 'in': 0.0, 'out': e - s, 'converted_voice': True, 'original': {'recording': self.REC, 'identity': self.REC, 'in': o}}
             for s, e, o in spans]}}
         calls = []
@@ -262,7 +280,7 @@ class EverySpan(unittest.TestCase):
 
     def run_edit(self, narration, measure, words=None):
         import json, tempfile, os
-        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': narration}}
+        edit = {'encode': {'fps': '24000/1001'}, 'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': narration}}
         real = (L.measure, L.load_model, L.detector)
         calls = []
         L.measure = lambda request, **_: calls.append(request['video']) or dict(measure)
