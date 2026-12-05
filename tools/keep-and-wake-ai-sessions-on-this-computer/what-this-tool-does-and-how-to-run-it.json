@@ -2007,6 +2007,13 @@
                   "harness/take-open-work-in-a-run.mjs"
                 ],
                 "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/mac-process-inspection.py"
+                ],
+                "at": "/opt/running-programs"
               }
             ]
           }
