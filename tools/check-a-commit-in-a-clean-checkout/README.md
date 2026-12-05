@@ -28,6 +28,8 @@ A refused input is answered as `refused: {said}`.
 
 It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the checked commit itself, never from the caller: a `steps` input is refused by name (Dec 3 2026: a program named in a tool's input would let a remote caller run any command as the person). Committing the steps file is the person's word on what runs; their grant of `use-this-computer-as-you` is the right to run it.
 
+The card declares `github.com` for its documented HTTPS Git fetch. HTTP access to other hosts remains denied, including package registries and model downloads; a committed step does not itself grant network access. An existing local repository needs no HTTP fetch. The engine's proxy and network checks stay in place. This corrects the previous empty `may_reach` list, which refused the intended GitHub fetch with `CONNECT tunnel failed, response 403` before any committed step could run.
+
 ## Source and checks
 
 `do-work/check-a-commit.mjs` uses Node's own `child_process` and the system git, with no package. `test/check-a-commit.test.mjs` checks a made-up project (a local bare repository). Its cases:
