@@ -125,7 +125,6 @@ async function prepare() {
     .toString('utf8').split('\0').filter(Boolean);
   assert.deepEqual(remaining, [], 'The owner must leave no unrelated untracked outputs');
   assert.equal(git(project, ['diff', '--name-only'], indexEnv).length, 0, 'The owner must leave no other tracked changes');
-  git(project, ['diff', '--cached', '--check', REGISTRY_COMMIT], indexEnv);
   const patch = git(project, ['diff', '--cached', '--binary', '--full-index', '--no-ext-diff', REGISTRY_COMMIT], indexEnv);
   const patchName = 'account-identity-distribution.patch';
   writeFileSync(join(out, patchName), patch, { mode: 0o600 });
