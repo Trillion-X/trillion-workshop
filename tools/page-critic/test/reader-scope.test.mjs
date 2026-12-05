@@ -118,3 +118,101 @@ test('an absent hover component is optional but a present trigger that never ope
   assert.deepEqual(broken.findings.map(one => one.state), ['did not open']);
   assert.deepEqual(broken.not_applicable, []);
 });
+
+
+// The fixtures below inspect the browser's readings only. They never stand in for a model's verdict or change a
+// copy law's known cases. The real price, paragraph, control and page context all remain available to those laws.
+const textUnitTrace = {
+  id: 'text-unit-trace', reads: lines, state: '{text}\u001f{before}\u001f{clipped}', says: '{text}',
+  fails_when: [{ value: 'words', op: 'lt', than: 0 }],
+  calibration: [{ values: { words: -1 }, expect: true }, { values: { words: 1 }, expect: false }],
+};
+async function textUnits(body, reads = {}) {
+  const report = await read(body, [{ ...textUnitTrace, reads: { ...lines, ...reads } }]);
+  assert.deepEqual(report.refused, []);
+  assert.deepEqual(report.not_read, []);
+  return report.verdicts.map(one => {
+    const [text, before, clipped] = one.state.split('\u001f');
+    return { text, before, clipped };
+  });
+}
+
+test('a price paragraph and its cadence span are one complete reading', { timeout: 120000 }, async () => {
+  assert.deepEqual(await textUnits('<article data-offer-card="backhand"><p>$249<span>/month</span></p></article>'), [
+    { text: '$249/month', before: '', clipped: 'false' },
+  ]);
+});
+
+test('a paragraph keeps emphasized words and its inline link once in their visible order', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p>You get all <em>30 lessons</em> of the two-handed backhand program. <a href="/lessons">Read the lessons.</a></p><p>Keep practising.</p>');
+  assert.deepEqual(units.map(one => one.text), [
+    'You get all 30 lessons of the two-handed backhand program. Read the lessons.', 'Keep practising.',
+  ]);
+  assert.equal(units[1].before, units[0].text);
+});
+
+test('equal labels on separate CTA nodes stay separate and keep the first CTA in context', { timeout: 120000 }, async () => {
+  const units = await textUnits('<article data-offer-card="coaching"><button>Upgrade my swing today</button><a href="/checkout"><span>Upgrade my swing today</span></a></article>');
+  assert.deepEqual(units.map(one => one.text), ['Upgrade my swing today', 'Upgrade my swing today']);
+  assert.equal(units[0].before, '');
+  assert.equal(units[1].before, 'Upgrade my swing today');
+});
+
+test('overlapping scopes do not read the same paragraph or its inline children twice', { timeout: 120000 }, async () => {
+  const units = await textUnits('<article><p>The <strong>first</strong> reading.</p><p>The second reading.</p></article>', {
+    scopes: ['main', 'main article', 'main p'],
+  });
+  assert.deepEqual(units.map(one => one.text), ['The first reading.', 'The second reading.']);
+  assert.equal(units[1].before, 'The first reading.');
+});
+
+test('global before still includes earlier sections with complete inline words in order', { timeout: 120000 }, async () => {
+  const units = await textUnits('<section><p>Every course, the community and the <em>coach</em>.</p></section><section><p>Join for $249 a month.</p><p>From $249 a month, cancel anytime.</p></section>');
+  assert.equal(units[1].before, 'Every course, the community and the coach.');
+  assert.equal(units[2].before, 'Every course, the community and the coach. Join for $249 a month.');
+  assert.equal(units[2].text, 'From $249 a month, cancel anytime.');
+});
+
+test('hidden inline labels are absent while visible words remain even with aria-hidden', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p>$249<span hidden> hidden attribute</span><span style="display:none"> hidden display</span><span style="visibility:hidden"> hidden visibility</span><span style="opacity:0"> hidden opacity</span><span style="position:absolute;width:1px;height:1px;overflow:hidden"> screen reader label</span><span aria-hidden="true">/month</span></p><p>Next line.</p>');
+  assert.deepEqual(units.map(one => one.text), ['$249/month', 'Next line.']);
+  assert.equal(units[1].before, '$249/month');
+});
+
+test('a paragraph made entirely of inline elements is still one reading', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p><strong>Every lesson</strong><span> in the program.</span></p>');
+  assert.deepEqual(units.map(one => one.text), ['Every lesson in the program.']);
+});
+
+test('coalescing a paragraph does not conceal an inline child that clips its words', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p>Read <span style="display:inline-block;width:10px;overflow:hidden;white-space:nowrap">the complete program</span>.</p>');
+  assert.equal(units.length, 1);
+  assert.equal(units[0].text, 'Read the complete program.');
+  assert.equal(units[0].clipped, 'true');
+});
+
+
+test('block-separated spans and line breaks keep rendered word boundaries inside one paragraph', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p><span style="display:block">First claim.</span><span style="display:block">Second claim.</span>Third<br>claim.</p><p>$249<span>/month</span></p>');
+  assert.deepEqual(units.map(one => one.text), ['First claim. Second claim. Third claim.', '$249/month']);
+  assert.equal(units[1].before, 'First claim. Second claim. Third claim.');
+});
+
+test('tag-based rule filters see the emitted paragraph and heading rather than their inline children', { timeout: 120000 }, async () => {
+  const rules = ['p', 'h1'].map(tag => ({
+    ...textUnitTrace, id: 'unit-tag-' + tag, reads: { ...lines, ask_only_when: { tag } },
+    state: '{tag}|{in_tag}|{text}',
+  }));
+  const report = await read('<p><strong>A paragraph entirely in one inline child.</strong></p><h1><span>A title entirely in one inline child.</span></h1>', rules);
+  assert.deepEqual(report.refused, []);
+  assert.deepEqual(report.not_read, []);
+  assert.deepEqual(report.verdicts.map(one => [one.rubric, one.state]), [
+    ['unit-tag-p', 'p|p|A paragraph entirely in one inline child.'],
+    ['unit-tag-h1', 'h1|h1|A title entirely in one inline child.'],
+  ]);
+});
+
+test('display contents keeps visible inline text without adding a separator or a second reading', { timeout: 120000 }, async () => {
+  const units = await textUnits('<p>$249<span style="display:contents"><span>/month</span></span></p>');
+  assert.deepEqual(units.map(one => one.text), ['$249/month']);
+});

@@ -380,29 +380,53 @@ const READERS = {
       // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
       const trail = [];
       const spoken = new Set();
+      // A paragraph's inline children format one reading. Copy only their shown text: an unseen label or a pending
+      // face must not become copy merely because its paragraph is shown. A visible aria-hidden span is still drawn copy.
+      const inlineWords = unit => {
+        const parts = [];
+        const visit = node => {
+          if (node.nodeType === 3) { parts.push(node.textContent); return; }
+          if (node.nodeType !== 1) return;
+          const look = getComputedStyle(node);
+          if (node !== unit && (look.display === 'none' || look.visibility === 'hidden' || Number(look.opacity) <= 0)) return;
+          // A shown line break has no width of its own; decide it before the box-size test for hidden labels.
+          if (node.tagName === 'BR') { parts.push('\\n'); return; }
+          if (node !== unit && look.display !== 'contents' && (!shown(node) || hiddenLabel(node))) return;
+          // innerText separates block children but not adjacent inline text (a price and its cadence). Preserve that
+          // rendered boundary when excluding hidden descendants; display:contents contributes its visible children.
+          const separate = node !== unit && look.display !== 'contents' && !/^(inline|ruby)/.test(look.display);
+          if (separate) parts.push('\\n');
+          for (const child of node.childNodes) visit(child);
+          if (separate) parts.push('\\n');
+        };
+        visit(unit);
+        return parts.join('').trim().replace(/\\s+/g, ' ');
+      };
       const lineValues = ${lineValues.toString()};
       for (const scope of inScopes(args.scopes)) for (const element of [scope, ...scope.querySelectorAll('*')]) {
         if (seen.has(element) || !shown(element)) continue;
         if (![...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
         seen.add(element);
         if (hiddenLabel(element)) continue;
-        const before = trail.slice(-args.before_words).join(' ');
-        trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
-        if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
-        // A heading, or a button drawn as one line of words, is read as one line, its whole words, however many inner blocks
-        // draw them (a headline with one highlighted word is one claim, not two); a button laid out as a card of several lines
-        // keeps its lines. in_tag names the heading or button, else the element's own tag.
-        const label = element.closest('button');
-        const whole = element.closest('h1, h2, h3, h4, h5, h6') ?? (label && !/\\n/.test((label.innerText || '').trim()) ? label : null);
+        // A heading, paragraph, or single-line control is one complete reading, however many inline children draw it.
+        // A multiline control laid out as a card keeps its lines. Identity is the DOM node, never the text: two separate
+        // CTAs with equal words remain two readings. The history stays global across sections and overlapping scopes.
+        const label = element.closest('button, a');
+        const whole = element.closest('h1, h2, h3, h4, h5, h6') ?? element.closest('p')
+          ?? (label && !/\\n/.test((label.innerText || '').trim()) ? label : null);
         if (whole && spoken.has(whole)) continue;
         if (whole) spoken.add(whole);
         const unit = whole ?? element;
-        const text = words(unit); if (!text) continue;
-        const style = getComputedStyle(element);
+        const text = whole ? inlineWords(unit) : words(unit); if (!text) continue;
+        const before = trail.slice(-args.before_words).join(' ');
+        const prior = whole ? text : [...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ');
+        trail.push(...prior.trim().split(/\\s+/).filter(Boolean));
+        if ((!args.include_headings && unit.closest(args.headings)) || (skip && unit.closest(skip)) || (args.skip_tags ?? []).includes(unit.tagName.toLowerCase())) continue;
+        const style = getComputedStyle(unit);
         const values = lineValues(text, args.joining_words);
         const clippedBox = box => { const look = getComputedStyle(box); return (look.overflow !== 'visible' || look.textOverflow === 'ellipsis' || look.webkitLineClamp !== 'none') && (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1); };
-        const cut = clippedBox(element) || (unit !== element && clippedBox(unit));
-        out.push({ ...values, tag: element.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
+        const cut = clippedBox(unit) || (whole && [...unit.querySelectorAll('*')].filter(shown).filter(node => !hiddenLabel(node)).some(clippedBox));
+        out.push({ ...values, tag: unit.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
           capitals: values.capitals || /^upper/.test(style.textTransform), clipped: cut });
         if (out.length >= args.most) break;
       }
