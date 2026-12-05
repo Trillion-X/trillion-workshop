@@ -4,6 +4,8 @@ Tasks, and the calendar task lists a person keeps. A task is one kind of work: a
 
 The task rows read no store. The caller reads the records a move needs and hands them in as `input.records`; each write a row makes comes back as `keep`, and the caller keeps it conditioned on the value it read. Of two callers that read the same waiting task, only the first write is kept.
 
+`tool:give-a-task` prepares a task. Its legacy `status: written` means the preparation succeeded; it is not a storage receipt. Every answer explicitly reports `effects: { saved: false, started: false }` for this pure tool, including a replay over a supplied existing task. Use the existing `runTaskMove` caller with the task owner's transport to apply `keep`, read the same task back from that owner, and then observe the taker's claim or new run before reporting execution. An absent or empty `keep` only means no new write was proposed from the input records; it does not independently prove that those records exist in the worker's store.
+
 ## Files
 
 | File | Purpose |
@@ -29,7 +31,7 @@ The task rows read no store. The caller reads the records a move needs and hands
 | Row | Input | Answer |
 |-----|-------|--------|
 | `tool:see-who-can-take-work` | `{ can?, live_only?, records }` | `{ who: [{ id, type, value, live, seen_at, busy }] }`: live first, then the stored `order` |
-| `tool:give-a-task` | `{ as, key?, title?, description?, outcome?, priority?, assignees?, source?, obligations?, acceptance?, records }` | `{ task_id, status: written \| already-there, task }` |
+| `tool:give-a-task` | `{ as, key?, title?, description?, outcome?, priority?, assignees?, source?, obligations?, acceptance?, records }` | `{ task_id, status: written \| already-there, task, effects: { saved: false, started: false }, keep? }`; preparation only |
 | `tool:see-tasks` | `{ id }` or `{ status?, sent_by?, taken_by?, assignee?, limit?, records }` | `{ tasks, more }`, newest first |
 | `tool:take-a-task` | `{ as, id?, only_mine?, records }` | `{ taken, tried, task_id?, reason?, task? }` |
 | `tool:change-a-task` | `{ as, id, action, ... }`; action is one of the rules' actions, `hand-on` and `remove` included | `{ task_id, moved, from, to, reason?, task }` |

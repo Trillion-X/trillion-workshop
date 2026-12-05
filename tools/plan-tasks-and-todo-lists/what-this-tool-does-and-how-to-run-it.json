@@ -1016,7 +1016,7 @@
         "id": "tool:give-a-task",
         "label": "Give a task to anyone: a person, an AI, another record, or whoever takes it first",
         "job": "Make a new task, waiting for the ones named to take it, or for anyone when none is named",
-        "description": "Writes one task, id record:calendar-task:<key>, with status To do, its title (title, else the first line of description), its description, its outcome (what done looks like), its priority (urgent, high, medium or low; medium when left out), sent_by (as: the record id of whoever gives it), sent_at, and assignees: the record ids of anyone who may take it. An empty or missing list means anyone may take it, and every assignee must be among the records handed in. source {kind, ref} keeps where it came from; obligations declare parts each checked on its own; acceptance saves the checks a finish must pass. key (or the run's request key) names the task: the write is conditioned on the task being absent, so the same key gives the task once; sending it again answers written with no write, and a different task under the same key answers already-there. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
+        "description": "Prepares one task for the caller to save; this tool saves nothing and starts no worker. The legacy status written describes preparation only. The answer effects.saved and effects.started are always false for this call. Apply keep through the task owner, read the same task back from that owner, and observe the worker claim or new run before reporting execution. Prepares the task, id record:calendar-task:<key>, with status To do, its title (title, else the first line of description), its description, its outcome (what done looks like), its priority (urgent, high, medium or low; medium when left out), sent_by (as: the record id of whoever gives it), sent_at, and assignees: the record ids of anyone who may take it. An empty or missing list means anyone may take it, and every assignee must be among the records handed in. source {kind, ref} keeps where it came from; obligations declare parts each checked on its own; acceptance saves the checks a finish must pass. key (or the run's request key) names the task: the write is conditioned on the task being absent, so the same key gives the task once; sending it again over a supplied matching record answers written with no proposed write, and a different task under the same key answers already-there. Supplied records and an empty keep are not independent storage observations. The caller hands in every record it reads as input.records; this tool reads no store and names no store method. Each write it makes comes back as keep, for the caller to keep in the person's own store.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -1204,7 +1204,8 @@
           "required": [
             "task_id",
             "status",
-            "task"
+            "task",
+            "effects"
           ],
           "properties": {
             "task_id": {
@@ -1215,7 +1216,8 @@
               "enum": [
                 "written",
                 "already-there"
-              ]
+              ],
+              "description": "Legacy preparation status; written is not evidence of a saved task or started worker. Read effects and keep."
             },
             "task": {
               "type": [
@@ -1226,6 +1228,26 @@
             "keep": {
               "type": "array",
               "description": "The writes the run made, for the caller to keep where the person keeps it: { id, type, value, expected } (value null removes). The run itself writes nothing."
+            },
+            "effects": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "saved",
+                "started"
+              ],
+              "properties": {
+                "saved": {
+                  "type": "boolean",
+                  "const": false,
+                  "description": "This pure tool made no storage write; the caller owns persistence and readback."
+                },
+                "started": {
+                  "type": "boolean",
+                  "const": false,
+                  "description": "This tool started no worker; a saved task still needs an observed claim or new run."
+                }
+              }
             }
           }
         },
