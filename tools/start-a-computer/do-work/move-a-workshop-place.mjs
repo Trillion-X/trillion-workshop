@@ -80,6 +80,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
+import { readProcessSnapshotSync, checkedSnapshot } from '../../running-programs/read-data/process-snapshot.mjs';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const ORDINARY = text => typeof text === 'string' && text !== '' && !isAbsolute(text) &&
@@ -359,19 +360,20 @@ export function liveTrees(wf) {
 /**
  * What running processes use, read once per move: every path a process holds (its working folder, its program and every
  * file it has open: `lsof -nP -F n`, the same set `lsof +D` gives one folder at a time, without walking each tree) and
- * every command line (`ps -axww -o args=`). Answers { paths, argv }, or { unknown: why } when either list cannot be read.
+ * every complete argv from the canonical process reader. Answers { paths, argv }, or { unknown: why } when either list cannot be read completely.
  * Why (Dec 3 2026): a move keeps one `PLACE.was-*` checkout and removes the one before it, and long-lived services run
  * from the place path (wake-sessions.mjs, send-files-from-this-computer.mjs); after a move they run from the .was folder,
  * and the next move removed it under them. A folder in use is kept and the summary says by what.
  */
-export function processesUse() {
-  const files = spawnSync('lsof', ['-nP', '-F', 'n'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 512 * 1024 * 1024 });
-  const lines = spawnSync('ps', ['-axww', '-o', 'args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
-  // lsof exits 1 when it could not read some process it may not see; what it printed of the others still counts.
-  if (files.error || !String(files.stdout).includes('\nn/')) return { unknown: `lsof gave no list of open files: ${files.error?.message ?? String(files.stderr).trim().split('\n').pop()}` };
-  if (lines.error || lines.status !== 0) return { unknown: `ps gave no list of command lines: ${lines.error?.message ?? lines.status}` };
+export function processesUse({exec=spawnSync,snapshot=readProcessSnapshotSync}={}) {
+  const files = exec('lsof', ['-nP', '-F', 'n'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 512 * 1024 * 1024 });
+  // A partial lsof result may prove use, but never proves that an old tree is free.
+  if (files.error || files.status!==0 || String(files.stderr??'').trim() || !String(files.stdout).includes('\nn/')) return { unknown: 'The complete list of open files could not be read; old trees are retained.' };
+  let listed;try {listed=checkedSnapshot(snapshot());}catch {return {unknown:'The process snapshot could not be read; old trees are retained.'};}
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs)||listed.programs.some(p=>!p.zombie&&!p.exited&&(p.command_complete!==true||!Array.isArray(p.argv))))
+    return {unknown:'The complete process arguments could not be read; old trees are retained.'};
   const paths = String(files.stdout).split('\n').filter(line => line.startsWith('n/')).map(line => line.slice(1));
-  return { paths, argv: String(lines.stdout).split('\n').filter(Boolean) };
+  return { paths, argv: listed.programs.filter(p=>!p.zombie&&!p.exited).flatMap(p=>p.argv) };
 }
 
 /** Who uses FOLDER (by its path now and its real path): the paths and command lines that name it or anything inside it. */
@@ -491,16 +493,35 @@ function switchesAfter(options, standing) {
 }
 
 /**
- * Other runs of this program for PIN on this computer, from command lines (`ps -axww -o pid=,args=`): a process whose program is
+ * Other runs of this program for PIN on this computer, from the complete canonical argv snapshot: a process whose program is
  * node and whose first argument is a move-a-workshop-place.mjs, with `--pin PIN`. A shell or a caller whose own command line
  * only names the program is not a mover. Answers [{ pid, target }], or throws when the process list cannot be read.
  */
-export function moversRunning(pin, listed = spawnSync('ps', ['-axww', '-o', 'pid=,args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })) {
-  if (listed.error || listed.status !== 0) throw refused(`ps gave no list of running programs, so another mover of this place cannot be ruled out: ${listed.error?.message ?? listed.status}`);
-  return String(listed.stdout).split('\n').map(line => line.trim().split(/\s+/)).filter(([pid, program, file, ...rest]) =>
-    Number(pid) !== process.pid && /^node(\.exe)?$/.test(program?.split('/').pop() ?? '') && file?.split('/').pop() === 'move-a-workshop-place.mjs' &&
-    rest.some((word, index) => word === '--pin' && rest[index + 1] === pin))
-    .map(([pid, , , ...rest]) => ({ pid: Number(pid), target: rest[rest.indexOf('--commit') + 1] ?? null }));
+export function moversRunning(pin, listed = readProcessSnapshotSync()) {
+  const uncertain=()=>{throw refused('A complete process snapshot is unavailable, so another mover of this place cannot be ruled out.');};
+  listed=checkedSnapshot(listed);
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain();
+  const node=program=>/^node(\.exe)?$/.test(String(program??'').replace(/ \(deleted\)$/,'').split('/').pop());
+  const movers=[];
+  for(const program of listed.programs) {
+    if(program.pid===process.pid||program.zombie===true||program.exited===true)continue;
+    if(program.command_complete!==true||!Array.isArray(program.argv)||!program.argv.length) {
+      // An executable path may rule out Node; a display name or clipped argv may not.
+      if(typeof program.executable!=='string'||!program.executable||node(program.executable)||node(program.name))uncertain();
+      continue;
+    }
+    const [binary,file,...rest]=program.argv;
+    if(!node(program.executable)&&!node(binary)&&!node(program.name))continue;
+    if(file?.split('/').pop()!=='move-a-workshop-place.mjs') {
+      // Unknown Node flag/loader forms that mention a mover are not proof of absence.
+      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain();
+      continue;
+    }
+    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain();
+    if(rest.some((word,index)=>word==='--pin'&&rest[index+1]===pin))
+      movers.push({pid:program.pid,target:rest[rest.indexOf('--commit')+1]??null});
+  }
+  return movers;
 }
 
 export function move(options) {

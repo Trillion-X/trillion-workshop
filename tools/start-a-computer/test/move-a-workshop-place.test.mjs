@@ -16,7 +16,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { liveTrees, moversRunning } from '../do-work/move-a-workshop-place.mjs';
+import { liveTrees, moversRunning, processesUse, usersOf } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
 const PROGRAM = fileURLToPath(new URL('../do-work/move-a-workshop-place.mjs', import.meta.url));
@@ -504,17 +504,40 @@ test('a second mover for the same pin is refused by name, whoever started either
 });
 
 test('only node running the mover program counts as a mover; a shell or caller naming it does not', () => {
-  const listed = stdout => ({ status: 0, stdout });
+  const listed = argv => ({list_complete:true,programs:argv.map(([pid,...words])=>({pid,name:words[0].split('/').pop(),executable:words[0],argv:words,command_complete:true}))});
   const pin = 'f596';
   const lines = [
-    `11 /bin/zsh -c node /p/move-a-workshop-place.mjs --pin ${pin} --commit ${'a'.repeat(40)}`,
-    `12 /opt/homebrew/bin/node /p/tools/start-a-computer/do-work/move-a-workshop-place.mjs --command engine-cli --pin ${pin} --commit ${'b'.repeat(40)}`,
-    `13 python3 -I move_places_after_a_landing.py {"pin":"${pin}"} node move-a-workshop-place.mjs --pin ${pin}`,
-    `14 node /p/move-a-workshop-place.mjs --pin ${pin}x --commit ${'c'.repeat(40)}`,
-    `${process.pid} node /p/move-a-workshop-place.mjs --pin ${pin} --commit ${'d'.repeat(40)}`,
-  ].join('\n');
+    [11,'/bin/zsh','-c',`node /p/move-a-workshop-place.mjs --pin ${pin} --commit ${'a'.repeat(40)}`],
+    [12,'/opt/homebrew/bin/node','/a folder/tools/start-a-computer/do-work/move-a-workshop-place.mjs','--command','engine cli','--pin',pin,'--commit','b'.repeat(40)],
+    [13,'python3','-I','move_places_after_a_landing.py',`{"pin":"${pin}"}`,'node','move-a-workshop-place.mjs','--pin',pin],
+    [14,'node','/p/move-a-workshop-place.mjs','--pin',pin+'x','--commit','c'.repeat(40)],
+    [process.pid,'node','/p/move-a-workshop-place.mjs','--pin',pin,'--commit','d'.repeat(40)],
+  ];
   assert.deepEqual(moversRunning(pin, listed(lines)), [{ pid: 12, target: 'b'.repeat(40) }]);
-  assert.throws(() => moversRunning(pin, { status: 1, stdout: '' }), /cannot be ruled out/);
+  assert.throws(() => moversRunning(pin, {list_complete:false,programs:[]}), /cannot be ruled out/);
+});
+
+test('mover guard refuses incomplete or unreadable possible Node owners',()=>{
+  const snapshot=p=>({list_complete:true,programs:[{pid:17,name:'node',executable:'/opt/node',argv:null,command_complete:false,...p}]});
+  for(const p of [{},{name:null,executable:null},{argv:['node','/p/move-a-workshop-place.mjs','--pin'],command_complete:false},
+    {argv:['node','/p/move-a-workshop-place.mjs','--pin'],command_complete:true},
+    {argv:['node','--import','/loader.mjs','/p/move-a-workshop-place.mjs','--pin','pin'],command_complete:true}])
+    assert.throws(()=>moversRunning('pin',snapshot(p)),/cannot be ruled out/);
+  assert.deepEqual(moversRunning('pin',snapshot({name:'system',executable:'/usr/sbin/system-service'})),[]);
+  assert.deepEqual(moversRunning('pin',snapshot({zombie:true})),[]);
+});
+
+test('incomplete process use evidence retains old trees and never invokes ps',()=>{
+  const program={pid:18,name:'node',executable:'/usr/bin/node',argv:['node','/old tree/tool.mjs'],command_complete:true};
+  const good={list_complete:true,programs:[program]};const calls=[];
+  const exec=(name,args)=>{calls.push([name,args]);return {status:0,stdout:'p18\nn/old tree/open.txt\n'};};
+  const use=processesUse({exec,snapshot:()=>good});
+  assert.equal(use.unknown,undefined);assert.deepEqual(use.argv,program.argv);
+  assert.equal(usersOf('/old tree',use).length,2);
+  for(const snapshot of [{list_complete:false,programs:[]},{...good,programs:[{...program,argv:null,command_complete:false}]}])
+    assert.match(processesUse({exec,snapshot:()=>snapshot}).unknown,/retained/);
+  assert.match(processesUse({exec:()=>({status:1,stdout:'p18\nn/some/readable/path\n'}),snapshot:()=>good}).unknown,/retained/);
+  assert.ok(calls.every(([name])=>name==='lsof'));
 });
 
 test('only a whole list of absolute tree paths from wf counts as an answer', () => {
@@ -558,4 +581,11 @@ test('the resolver refuses a place with no kept tree of its commit', () => {
   } finally {
     done();
   }
+});
+
+
+test('a kernel-confirmed absent process is excluded but a live unknown remains a possible mover',()=>{
+  const p={pid:123,name:null,executable:null,argv:null,command_complete:false,exited:true};
+  assert.deepEqual(moversRunning('pin',{list_complete:true,programs:[p]}),[]);
+  assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[{...p,exited:false}]}),/complete process snapshot/);
 });
