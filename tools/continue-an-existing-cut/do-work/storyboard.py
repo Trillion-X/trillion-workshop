@@ -47,6 +47,23 @@ def file_evidence(path):
     return {"path": str(path), "bytes": path.stat().st_size, "sha256": digest.hexdigest()}
 
 
+def snapshot_layout(files, evidence, out):
+    """Preserve exact pre-render choices before the cutter's build can rewrite its scratch layout."""
+    saved = {}
+    raw = {name: Path(path).read_bytes() for name, path in files.items()}
+    for name, content in raw.items():
+        if len(content) != evidence[name]['bytes'] or hashlib.sha256(content).hexdigest() != evidence[name]['sha256']:
+            refuse('The original layout changed before its storyboard snapshot could be saved.')
+    folder = Path(out) / 'layout'
+    folder.mkdir()
+    for name, content in raw.items():
+        path = folder / (name + '.json')
+        with path.open('xb') as stream:
+            stream.write(content)
+        saved[name] = {**file_evidence(path), 'original_path': str(files[name])}
+    return saved
+
+
 def source_identity(source):
     """Only reopen the Files identity of the expired local stream, never its URL."""
     if isinstance(source, str) and IDENTITY.fullmatch(source):
@@ -210,6 +227,7 @@ def run(job_path, out_path):
     renderer = graphics.Renderer(req['overlay_renderer'], rules)
     samples = choose_frames(views, spec, fps, total, times_of, renderer.time_fields)
     out.mkdir(parents=True)
+    snapshots = snapshot_layout(files, evidence, out)
     started = datetime.now(timezone.utc).isoformat()
     urls = streams.urls_for(req, [view['source'] for view in views])
     by_id = {view['clip']['id']: view['clip'] for view in views}
@@ -265,7 +283,7 @@ def run(job_path, out_path):
                 'input_pins': {key: job.get(key) for key in ('request', 'plan', 'supporting_json')},
                 'runtime': {'cutter_entrypoint': file_evidence(cutter / 'assemble.py'),
                             'storyboard_entrypoint': file_evidence(Path(__file__).resolve()), 'offline_models': job['runtime'].get('offline_models', False)},
-                'started_at': started, 'seconds': total / fps, 'fps': fps, 'original_layout': evidence, 'samples': samples,
+                'started_at': started, 'seconds': total / fps, 'fps': fps, 'original_layout': evidence, 'layout_snapshots': snapshots, 'samples': samples,
                 'graphic_events': spec.get('events') or [], 'sheets': sheets, 'files_bytes': streams.read_so_far(),
                 'meaning': 'Representative source frames use the saved cut grade and framing; the saved graphic events are drawn at their matching cut times. This is storyboard evidence, not final-render verification.'}
     for key, path in files.items():
@@ -277,6 +295,7 @@ def run(job_path, out_path):
     manifest_path.write_text(json.dumps(manifest, indent=2))
     items = [(path, 'intermediate') for path in sorted(out.rglob('*')) if path.is_file()
              and (path.suffix.lower() in ('.mp4', '.mov', '.m4v') or path == manifest_path or str(path) in sheets
+                  or str(path) in {value['path'] for value in snapshots.values()}
                   or re.fullmatch(r'frame-\d+\.jpg', path.name))]
     kept = keep_files(req, job['slug'], items, out, scratch)
     answer = {'slug': job['slug'], 'storyboard': str(manifest_path), 'before_full_render': True, 'seconds': total / fps,

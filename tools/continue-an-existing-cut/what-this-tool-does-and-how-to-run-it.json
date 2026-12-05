@@ -16,7 +16,7 @@
         "label": "Continue an existing cut from its preserved request",
         "status": "active",
         "job": "Inspect the work another session left, measure its existing timeline, or build that exact cut without restarting its workflow or changing its approved inputs",
-        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. prepare-runtime can reuse the original installed Node dependency tree in a corrected isolated cutter checkout after identical package manifests/locks, locked versions and resolver containment checks; it creates only a missing checkout-local node_modules symlink and never installs packages. Subsequent execution verifies that tree. timeline runs the existing cutter's timeline operation. lay-out prepares the existing cut layout without a final. storyboard samples the saved edit and graphics, makes contact sheets with original framing and grade, and keeps the storyboard through the original keeper before any final exists. Unsupported temporal previews refuse rather than approximate. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant.",
+        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. prepare-runtime can reuse the original installed Node dependency tree in a corrected isolated cutter checkout after identical package manifests/locks, locked versions and resolver containment checks; it creates only a missing checkout-local node_modules symlink and never installs packages. Subsequent execution verifies that tree. timeline runs the existing cutter's timeline operation. lay-out prepares the existing cut layout without a final. storyboard samples the saved edit and graphics, makes contact sheets with original framing and grade, and keeps the storyboard plus exact original layout JSON snapshots through the original keeper before any final exists. Unsupported temporal previews refuse rather than approximate. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -80,6 +80,75 @@
         "maker": "maker:continue-an-existing-cut",
         "provenance": {
           "source": "do-work/continue-cut.mjs; test/continue-cut.test.mjs exercises preserved identity, semantic drift, existing outputs, claims and process results on temporary fixtures"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::compare-a-built-cut-to-its-kept-storyboard",
+      "address": "package::continue-an-existing-cut::tool::compare-a-built-cut-to-its-kept-storyboard",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:compare-a-built-cut-to-its-kept-storyboard",
+        "label": "Compare a final cut layout with its kept storyboard",
+        "status": "active",
+        "job": "Verify whether the final build kept every picture, graphic and timeline choice recorded by its storyboard",
+        "description": "Reads the kept storyboard manifest and before/after maps of edit, timeline and spec JSON files. Before snapshots must match the storyboard original raw byte hashes. Only valid loopback Files stream URLs in source fields normalize to their existing 1f identities; all other JSON values, array order and types are compared. Keeps raw and canonical hashes, source normalizations and precise differences in a new report. Changed choices return layout_changed and exit nonzero; matching choices return matches_storyboard. This is read-only layout continuity evidence, not a visual, audio, rights or publishing approval. The existing continuation tool keeps the exact layout snapshots before its first render.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "storyboard",
+            "before",
+            "after",
+            "out"
+          ],
+          "properties": {
+            "storyboard": {
+              "type": "string",
+              "description": "Path to the kept existing-cut-storyboard/1 manifest."
+            },
+            "before": {
+              "type": "string",
+              "description": "JSON file containing exactly edit, timeline and spec absolute paths for the exact storyboard snapshots."
+            },
+            "after": {
+              "type": "string",
+              "description": "JSON file containing exactly edit, timeline and spec absolute paths from the final build."
+            },
+            "out": {
+              "type": "string",
+              "description": "New comparison report file; an existing file is never overwritten."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {protocol,ok,status,run,slug,storyboard,files,difference_count,meaning}; files retains before/after raw evidence, canonical hashes, source normalizations and precise differences. Invalid snapshots print error and exit nonzero. A changed layout writes its report and exits nonzero."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 tools/continue-an-existing-cut/do-work/compare-storyboard-layout.py --storyboard {storyboard} --before {before} --after {after} --out {out}",
+          "needs": [
+            "python 3.10 or later",
+            "the kept storyboard manifest, exact pre-build snapshots and final-build layout files"
+          ],
+          "say": "Run this after the final build. Keep the raw evidence and review every difference before applying storyboard approval to the final. This helper reads only the named files and writes only a new report."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/compare-storyboard-layout.py; test/test_storyboard_comparison.py covers exact snapshot bytes, source normalization and changed picture/graphic/timeline values"
         }
       }
     }

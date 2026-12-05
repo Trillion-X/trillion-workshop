@@ -116,6 +116,11 @@ class RenderTests(unittest.TestCase):
             self.assertTrue(result['before_full_render'])
             self.assertGreater(len(result['kept']), 4)
             self.assertTrue(all(storyboard.IDENTITY.fullmatch(row['identity']) for row in result['kept']))
+            manifest = json.loads(Path(result['storyboard']).read_text())
+            self.assertEqual(set(manifest['layout_snapshots']), {'edit', 'timeline', 'spec'})
+            for saved in manifest['layout_snapshots'].values():
+                self.assertEqual(Path(saved['path']).read_bytes(), before[Path(saved['original_path'])])
+                self.assertIn(saved['path'], {row['path'] for row in result['kept']})
             self.assertEqual({path: path.read_bytes() for path in before}, before)
             self.assertFalse((Path(req['folders']['seen']) / (plan['slug'] + '.mp4')).exists())
             first = Image.open(out / 'frame-001.jpg')
