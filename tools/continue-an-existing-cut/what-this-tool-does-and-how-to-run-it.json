@@ -1,0 +1,47 @@
+{
+  "kind": "tool-rows",
+  "record_set": "continue-an-existing-cut-tool-rows",
+  "what_this_is": "Continue a cut from the owner's immutable job settings while preserving its original request, plan, voice takes, checks, Files caller and workflow identity.",
+  "records": [
+    {
+      "id": "package::continue-an-existing-cut::tool::continue-an-existing-cut",
+      "address": "package::continue-an-existing-cut::tool::continue-an-existing-cut",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:continue-an-existing-cut",
+        "label": "Continue an existing cut from its preserved request",
+        "status": "active",
+        "job": "Inspect the work another session left, measure its existing timeline, or build that exact cut without restarting its workflow or changing its approved inputs",
+        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. timeline runs the existing cutter's timeline operation. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["job", "phase", "out"],
+          "properties": {
+            "job": {"type": "string", "description": "The immutable owner job JSON file; see README for its pins and original run identity."},
+            "phase": {"type": "string", "enum": ["inspect", "timeline", "lay-out", "build"]},
+            "out": {"type": "string", "description": "A new absolute folder for this check's phase evidence, outside the original run scratch."}
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {phase,status,ok,run,slug,request,plan,supporting_json,runtime,final,existing,report,process?,answer?,error?}. A refused or failed phase exits nonzero. Input validation failures print error and exit nonzero before any operation. Existing final metadata is evidence to review, never a claim that the workflow is finished."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": ["clone the Workshop repository (package.json repository.url)", "use the original cutter's installed Python, media programs, renderers and checks"],
+          "run": "node tools/continue-an-existing-cut/do-work/continue-cut.mjs --job {job} --phase {phase} --out {out}",
+          "needs": ["node 22 or later", "the installed Workshop tool assemble-a-plan-into-a-cut and the original cut's runtime", "the owner's reviewed job settings and preserved original files"],
+          "say": "Run inspect first. Review existing artifacts before deciding to build. Preserve the original request and made_by_run. Use timeline to measure the already saved plan; build only after review and only when no final exists. The resulting cut still needs the original workflow's remaining review and delivery steps. This handback adds no computer permission; use an already authorized native host or a committed source step through check-a-commit-in-a-clean-checkout."
+        },
+        "result_selector": "$.result",
+        "uses_tools": ["trillion-workshop/assemble-a-plan-into-a-cut", "trillion-workshop/check-a-commit-in-a-clean-checkout"],
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {"source": "do-work/continue-cut.mjs; test/continue-cut.test.mjs exercises preserved identity, semantic drift, existing outputs, claims and process results on temporary fixtures"}
+      }
+    }
+  ]
+}

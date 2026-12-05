@@ -1,0 +1,24 @@
+{
+  "drafted_from": "do-work/continue-cut.mjs, README.md and test/continue-cut.test.mjs",
+  "start_here": "Ask your AI to inspect the exact saved cut request from the interrupted session, preserve its run identity and voice takes, and continue its timeline or build only after checking the existing outputs.",
+  "lists": [],
+  "no_lists_because": "The owner keeps immutable job settings and the original request files; this tool writes phase evidence rather than a new list or workflow run.",
+  "workflows": [],
+  "tools": ["tool:continue-an-existing-cut", "tool:assemble-a-plan-into-a-cut", "tool:check-a-commit-in-a-clean-checkout"],
+  "instructions": [
+    "1. Recover the original request, selected plan, supporting JSON, voice takes and original made_by_run without rewriting them.",
+    "2. Keep owner job settings with canonical JSON SHA256 pins, that original run identity, the selected slug, and the existing installed runtime.",
+    "3. Commit a reviewed inspect step in the owner's repository or run it through an already authorized native host; inspect starts no subprocess.",
+    "4. Review the inventory and any existing final, then run timeline against the same job settings.",
+    "5. When a build is needed and no final already exists, run build; keep its phase result and logs, then continue the original workflow's remaining reviews and delivery."
+  ],
+  "worked_examples": [
+    {
+      "title": "Continue a fixture cut without changing its original run",
+      "ask": "Inspect the plan the previous session left and build it only if it has no final already.",
+      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:continue-an-existing-cut"}}},
+      "given": "The temporary fixture in test/continue-cut.test.mjs has original run original-run-12, recipe workflow:original, step edit, a pinned request and plan the-plan, an existing Python and a fixture cutter. inspect starts no subprocess; a prior final makes build refuse without changing its bytes.",
+      "hands_back": "With no prior final, build answers status built, ok true, the unchanged original run/recipe/step, final metadata, the process exit and complete log paths; it releases only its own claim. An existing final instead gives ok false with a review-the-existing-final refusal."
+    }
+  ]
+}
