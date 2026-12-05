@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {sendOne,openSource,routeOf,safeFailure} from '../do-work/send-files-through-the-files-tool.mjs';
+import {sendOne,openSource,routeOf,safeFailure,run,sendWindow,bytePacer,SMALL_FILE_BYTES} from '../do-work/send-files-through-the-files-tool.mjs';
 import {makeHashCodeHexFromBytes} from '../../content-identity/read-data/identity.mjs';
-import {keepInRawPieces,RAW_PIECES} from '../../records-door/read-data/raw-pieces.mjs';
+import {keepInRawPieces,callFilesWithRetry,RAW_PIECES} from '../../records-door/read-data/raw-pieces.mjs';
 
-function fixture(t) {
+function fixture(t,size=SMALL_FILE_BYTES+7) {
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'files-door-test-'));
   t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
   const root=path.join(base,'.git','scratch');fs.mkdirSync(root,{recursive:true});
-  const file=path.join(root,'frame.jpg'),bytes=Buffer.from([0,255,0,12,7,255,13]);fs.writeFileSync(file,bytes);
+  const file=path.join(root,'frame.jpg'),bytes=Buffer.alloc(size,0x97);fs.writeFileSync(file,bytes);
   return {base,root,file,bytes,item:{path:file,identity:makeHashCodeHexFromBytes(bytes),bytes:bytes.length}};
 }
 test('an expected identity mismatch makes no Files call',async t=>{
@@ -48,9 +48,94 @@ test('the advertised sender holds only its native folder and exact Files calls',
   assert.equal(row.invoke.key,undefined);assert.deepEqual(row.invoke.session,{});
   assert.equal(row.invoke.max_run_ms,3600000);
   assert.deepEqual(row.invoke.records.rights[0].operations,
-    ['bounds','find_file','name_held_file','write_file_start','write_file_piece','write_file_finish']);
+    ['bounds','find_file','name_held_file','write_file','write_file_start','write_file_piece','write_file_finish']);
   assert.deepEqual(row.input_schema.properties.items.items.required,['path']);
   assert.ok(row.input_schema.properties.path);assert.ok(row.input_schema.properties.computer);
+});
+test('tiny files use one set-once write with exact bytes and still require independent readback',async t=>{
+  const f=fixture(t,17);let held=false,writes=0;
+  const answer=await sendOne(f.item,f.root,{}, {call:async(_route,op,input,key)=>{
+    if(op==='find_file') {if(!held)throw {code:'namespace_not_found'};return {identity:f.item.identity,byte_length:f.bytes.length};}
+    assert.equal(op,'write_file');assert.equal(input.name_once,true);assert.match(key,/:whole$/);
+    assert.deepEqual(Buffer.from(input.content_base64,'base64'),f.bytes);writes++;held=true;
+    return {identity:f.item.identity,byte_length:f.bytes.length,name:input.name};
+  },keep:async()=>{throw new Error('no multipart for tiny bytes');}});
+  assert.equal(writes,1);assert.equal(answer.read_back,true);
+});
+test('the existing sender DATA bounds workers and buffers while sharing the raw byte pace',()=>{
+  const one=sendWindow(1),many=sendWindow(47);
+  assert.equal(one.workers,1);assert.equal(one.piece_bytes,32*1024*1024);assert.equal(one.bytes_per_second,3000000);
+  assert.equal(many.workers,12);assert.equal(many.piece_bytes,8*1024*1024);assert.equal(many.most_body_bytes,96*1024*1024);
+  assert.equal(many.bytes_per_second*many.workers,RAW_PIECES.most_bytes_per_second);
+  assert.throws(()=>sendWindow(1,{put_places:0,interactive_pieces_at_once:12,interactive_piece_bytes:8*1024*1024}));
+});
+test('concurrent files share one aggregate byte clock instead of resetting the pace per file',async()=>{
+  const waits=[],pace=bytePacer(1000,{now:()=>0,wait:async ms=>waits.push(ms)});
+  await Promise.all([pace(10),pace(20),pace(30)]);
+  assert.deepEqual(waits,[10,30]);
+});
+test('twelve multi-piece uploads pace before the network deadline and never spend socket-idle time waiting',async()=>{
+  let clock=0,finished=false;const timers=[],starts=[],signals=new WeakMap();
+  const wait=ms=>new Promise(resolve=>timers.push({at:clock+ms,resolve}));
+  const window=sendWindow(12),onePiece=window.piece_bytes;
+  const route=routeOf({url:'http://127.0.0.1:1/mcp',capability:'synthetic',files_resource:'tool:your-files'}, {
+    timeout:ms=>{const signal=new AbortController().signal;signals.set(signal,{at:clock,ms});return signal;},
+    fetchImpl:async(_url,options)=>{
+      const msg=JSON.parse(options.headers['x-call']?Buffer.from(options.headers['x-call'],'base64url').toString():options.body);
+      const call=msg.params.arguments.input.call,deadline=signals.get(options.signal);
+      // The 110-second deadline starts here, after the global byte-clock wait.
+      assert.equal(deadline.at,clock);assert.equal(deadline.ms,110000);
+      const began=clock;
+      if(call.name==='write_file_piece')starts.push({at:clock,id:call.arguments.upload_id,bytes:options.body.byteLength});
+      await wait(1000); // Active transfer progress completes well inside 30s.
+      assert.ok(Math.abs(clock-began-1000)<0.000001);
+      const answer=call.name==='write_file_start'?{next_offset:0}:call.name==='write_file_finish'?{state:'finished'}:{};
+      return {ok:true,status:200,headers:{get:()=> 'application/json'},text:async()=>JSON.stringify({result:{structuredContent:{result:{structuredContent:answer}}}})};
+    }
+  });
+  route.now=()=>clock;route.wait=wait;route.paceBytes=bytePacer(window.aggregate_bytes_per_second,{now:()=>clock,wait});
+  const all=Promise.all(Array.from({length:12},(_,i)=>keepInRawPieces(route,`/clip-${i}.mp4`,
+    {size:onePiece*2,readAt:(_offset,length)=>Buffer.alloc(length)},
+    {uploadId:String(i).padStart(32,'0'),pieceBytes:onePiece,bytesPerSecond:window.bytes_per_second}))).finally(()=>{finished=true;});
+  let turns=0;
+  while(!finished) {
+    await new Promise(done=>setImmediate(done));
+    if(timers.length) {
+      clock=Math.min(...timers.map(t=>t.at));
+      const ready=timers.filter(t=>t.at===clock);
+      for(const timer of ready){timers.splice(timers.indexOf(timer),1);timer.resolve();}
+    }
+    assert.ok(++turns<1000,'the virtual uploads must finish');
+  }
+  await all;assert.equal(starts.length,24);
+  const first=starts[0].at;let sent=0;
+  for(const event of starts) {
+    sent+=event.bytes;
+    assert.ok(sent<=onePiece+(event.at-first)*window.aggregate_bytes_per_second/1000+1);
+  }
+  const firstId=starts.filter(x=>x.id===starts[0].id);
+  assert.ok(firstId[1].at-firstId[0].at>30000,'the formerly concerning between-call wait is exercised');
+});
+test('the bounded worker pool emits only actual per-file confirmations and keeps result order',async()=>{
+  let active=0,peak=0;const seen=[];const items=Array.from({length:27},(_,i)=>({path:`/test/${i}`}));
+  const answer=await run({items,progress:true},'/test',{}, {progress:one=>seen.push(one),send:async(item,_root,_route,{window})=>{
+    active++;peak=Math.max(active,peak);assert.equal(window.workers,12);
+    await new Promise(done=>setTimeout(done,1));active--;
+    return {path:item.path,read_back:true};
+  }});
+  assert.equal(peak,12);assert.equal(answer.confirmed,27);assert.deepEqual(answer.answers.map(a=>a.path),items.map(a=>a.path));
+  assert.equal(seen.length,27);assert.equal(seen.at(-1).confirmed,27);
+});
+test('equal content is hashed at every path but its byte uploads are serialized and deduplicated',async t=>{
+  const f=fixture(t,23),copy=path.join(f.root,'copy.jpg');fs.writeFileSync(copy,f.bytes);
+  let held=false,writes=0;const turns=new Map();
+  const call=async(_route,op,input)=>{
+    if(op==='find_file'){if(!held)throw {code:'namespace_not_found'};return {identity:f.item.identity,byte_length:f.bytes.length};}
+    if(op==='write_file'){writes++;await new Promise(done=>setTimeout(done,5));held=true;}
+    return {identity:f.item.identity,byte_length:f.bytes.length,name:input.name};
+  };
+  const answers=await Promise.all([f.item,{...f.item,path:copy}].map(item=>sendOne(item,f.root,{}, {call,turns})));
+  assert.equal(writes,1);assert.equal(answers.filter(a=>a.held).length,1);assert.equal(turns.size,0);
 });
 test('an already held file is only named and independently read back',async t=>{
   const f=fixture(t);const ops=[];
@@ -100,4 +185,18 @@ test('raw-pieces refuses a missing source span and an impossible server offset w
   const bad=fakeRoute(()=>({next_offset:999}));
   await assert.rejects(keepInRawPieces(bad,'/file',{size:2,readAt:()=>Buffer.alloc(2)}),{code:'upload_offset_invalid'});
   assert.equal(finishes,0);
+});
+test('retryable metadata uses the same request key and a declared refusal is never retried',async()=>{
+  let calls=0,waits=0;const keys=[],paced=[];
+  const route={url:'http://127.0.0.1:1/mcp',capability:'synthetic',filesTool:'tool:your-files',wait:async()=>waits++,paceBytes:async n=>paced.push(n),fetchImpl:async(_url,options)=>{
+    const message=JSON.parse(options.body);keys.push(message.params.arguments.request_key);calls++;
+    if(calls===1)return {ok:false,status:503,headers:{get:()=>null}};
+    return {ok:true,status:200,headers:{get:()=> 'application/json'},text:async()=>JSON.stringify({result:{structuredContent:{result:{structuredContent:{ready:true}}}}})};
+  }};
+  assert.deepEqual(await callFilesWithRetry(route,'write_file',{name:'/small',content_base64:Buffer.from('abc').toString('base64')},'same-key'),{ready:true});
+  assert.deepEqual(keys,['same-key','same-key']);assert.equal(waits,1);
+  assert.deepEqual(paced,[3,3]);
+  calls=0;route.fetchImpl=async()=>{calls++;return {ok:false,status:401,headers:{get:()=>null}};};
+  await assert.rejects(callFilesWithRetry(route,'find_file',{},'refused'),{code:'capability_gone',outcome:'not_started'});
+  assert.equal(calls,1);
 });

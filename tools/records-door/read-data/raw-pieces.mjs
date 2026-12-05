@@ -67,6 +67,12 @@ export async function callFiles(route, name, input, key, body = null) {
     headers['x-call'] = Buffer.from(message).toString('base64url');
   }
   const retryable = (code, message) => Object.assign(new RawPieceError(code, message), { retry: true });
+  // A batch sender shares one byte clock across files and retries. Metadata
+  // calls carry no upload bytes. With no shared clock the existing per-upload
+  // pace below remains the behavior of this helper's other callers.
+  const sentBytes=body!==null?body.byteLength:
+    name==='write_file'&&typeof input.content_base64==='string'?Buffer.byteLength(input.content_base64,'base64'):0;
+  if(sentBytes>0&&route.paceBytes)await route.paceBytes(sentBytes);
   let response;
   try { response = await (route.fetchImpl ?? fetch)(route.url, { method: 'POST', headers, body: body ?? message }); }
   catch { throw retryable('transport_unavailable', 'The door could not be reached.'); }
@@ -104,6 +110,20 @@ function waitBefore(error, attempt) {
   const hinted = Number(error.retryAfter) * 1000;
   const base = Number.isFinite(hinted) && hinted > 0 ? hinted : RAW_PIECES.first_wait_ms * 2 ** attempt;
   return Math.min(base, MAX_WAIT_MS) * (0.5 + Math.random() / 2);
+}
+
+// Idempotent metadata and whole-file calls may recover a busy/unknown answer
+// under the SAME request key. A declared refusal is final. Piece writes use the
+// offset-aware recovery below instead, so a lost piece answer is never guessed.
+export async function callFilesWithRetry(route,name,input,key,body=null) {
+  const wait=route.wait??(ms=>new Promise(done=>setTimeout(done,ms)));
+  for(let attempt=0;;attempt++) {
+    try { return await callFiles(route,name,input,key,body); }
+    catch(error) {
+      if(!error?.retry || attempt+1>=RAW_PIECES.most_tries)throw error;
+      await wait(waitBefore(error,attempt));
+    }
+  }
 }
 
 export async function keepInRawPieces(route, name, source, { mediaType = 'application/octet-stream', uploadId = randomBytes(16).toString('hex'), pieceBytes = RAW_PIECES.piece_bytes, bytesPerSecond = RAW_PIECES.most_bytes_per_second ?? 0, nameOnce = false, expectedIdentity = null, beforeFinish = null } = {}) {

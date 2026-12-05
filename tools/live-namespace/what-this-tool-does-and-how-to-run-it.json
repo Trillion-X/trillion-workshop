@@ -1113,7 +1113,7 @@
         "id": "tool:send-verified-local-files-through-files",
         "label": "Save verified local files through Files",
         "job": "Keep granted local files through the existing Files write protocol and independently confirm their actual names, identities and lengths.",
-        "description": "Keeps one file or a bounded list through the existing Files tool's write protocol. Grant only the containing read-a-folder. Each opened regular file is hashed with BLAKE3 and checked against optional expected identity and bytes before any write; it must stay unchanged through finish and readback. A file already held sends no bytes. Names are set once, with the Files owner's collision rule, and every success has read_back:true after find_file confirms the exact identity and length at the actual returned name. The run holds no byte-store or database key and reaches no external host: its records door grants only the named Files operations. This is a managed session; tools:run returns its run, and tools:read follows that same run to its final {answers,confirmed} (or one-file answer). Recover the same run after a lost caller connection; do not start a duplicate batch. An unconfirmed outcome is unknown and is never a kept receipt. Ownership and workflow provenance are recorded separately by workflow:keep-a-thing. check_only asks only the Files bounds.",
+        "description": "Keeps one file or a bounded list through the existing Files tool's write protocol. Grant only the containing read-a-folder. Each opened regular file is hashed with BLAKE3 and checked against optional expected identity and bytes before any write; it must stay unchanged through finish and readback. A file already held sends no bytes. Names are set once, with the Files owner's collision rule, and every success has read_back:true after find_file confirms the exact identity and length at the actual returned name. The run holds no byte-store or database key and reaches no external host: its records door grants only the named Files operations. This is a managed session; tools:run returns its run, and tools:read follows that same run to its final {answers,confirmed} (or one-file answer). Recover the same run after a lost caller connection; do not start a duplicate batch. An unconfirmed outcome is unknown and is never a kept receipt. Ownership and workflow provenance are recorded separately by workflow:keep-a-thing. check_only asks only the Files bounds. Batch width and buffer budget follow the native sender DATA (currently up to12 files and96MiB of raw bodies); the existing raw-road byte pace is shared across workers. Equal identities are serialized after each source is independently hashed. Files at most40KiB use the existing whole-file call; larger files use raw pieces up to32MiB. progress:true emits per-file progress JSON lines followed by the final aggregate answer.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -1188,6 +1188,10 @@
             },
             "owner": {
               "type": "string"
+            },
+            "progress": {
+              "type": "boolean",
+              "description": "Print bounded per-file progress JSON lines before the final answer, so the same managed run can be observed without repeating writes."
             }
           },
           "oneOf": [
@@ -1250,6 +1254,7 @@
                   "bounds",
                   "find_file",
                   "name_held_file",
+                  "write_file",
                   "write_file_start",
                   "write_file_piece",
                   "write_file_finish"
@@ -1262,7 +1267,8 @@
               {
                 "package": "live-namespace",
                 "paths": [
-                  "do-work/send-files-through-the-files-tool.mjs"
+                  "do-work/send-files-through-the-files-tool.mjs",
+                  "on-a-computer/send-files-settings.json"
                 ],
                 "at": "/opt/tools/live-namespace"
               },

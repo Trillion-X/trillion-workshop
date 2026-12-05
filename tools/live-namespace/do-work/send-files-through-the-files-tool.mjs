@@ -17,10 +17,37 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {callFiles, keepInRawPieces, RawPieceError, RAW_PIECES} from '../../records-door/read-data/raw-pieces.mjs';
+import {callFilesWithRetry, keepInRawPieces, RawPieceError, RAW_PIECES} from '../../records-door/read-data/raw-pieces.mjs';
 
 const HASH_BYTES = 4 * 1024 * 1024;
-const SEND_CONCURRENCY = 2;
+// The existing native sender's DATA owns the object-send width and body budget.
+// This adapter uses those as a bounded application window, not as permission to
+// ignore a Files refusal. The raw road's aggregate byte pace is still shared.
+const SEND = JSON.parse(fs.readFileSync(new URL('../on-a-computer/send-files-settings.json',import.meta.url),'utf8')).send_files;
+// The existing whole-file helper uses 40 KiB to fit base64 plus its call inside
+// a 64 KiB door message. Larger files keep the raw piece road, never big base64.
+export const SMALL_FILE_BYTES=40*1024;
+
+export function sendWindow(count,settings=SEND,raw=RAW_PIECES) {
+  for(const value of [count,settings.put_places,settings.interactive_pieces_at_once,settings.interactive_piece_bytes,raw.piece_bytes])
+    if(!Number.isSafeInteger(value)||value<1)throw fail('original_input_refused');
+  if(settings.put_places>128||settings.interactive_pieces_at_once>128||!Number.isFinite(raw.most_bytes_per_second)||raw.most_bytes_per_second<0)
+    throw fail('original_input_refused');
+  const workers=Math.min(count,settings.put_places,settings.interactive_pieces_at_once);
+  const bodyBudget=settings.interactive_piece_bytes*settings.interactive_pieces_at_once;
+  const pieceBytes=Math.min(raw.piece_bytes,Math.floor(bodyBudget/workers));
+  return {workers,piece_bytes:pieceBytes,most_body_bytes:pieceBytes*workers,
+    aggregate_bytes_per_second:raw.most_bytes_per_second,bytes_per_second:raw.most_bytes_per_second/workers};
+}
+
+export function bytePacer(bytesPerSecond,{now=()=>performance.now(),wait=ms=>new Promise(done=>setTimeout(done,ms))}={}) {
+  let next=now();
+  return async bytes=>{
+    if(bytesPerSecond===0)return;
+    const at=now(),due=Math.max(at,next);next=due+bytes*1000/bytesPerSecond;
+    if(due>at)await wait(due-at);
+  };
+}
 const MEDIA = {'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp',
   '.mp4':'video/mp4','.mov':'video/quicktime','.m4v':'video/x-m4v','.wav':'audio/wav','.mp3':'audio/mpeg',
   '.m4a':'audio/mp4','.json':'application/json','.txt':'text/plain'};
@@ -37,7 +64,7 @@ export function safeFailure(error) {
     outcome:error?.outcome === 'not_started' ? 'not_started' : 'unknown', refused:'The file was not confirmed kept.'};
 }
 
-export function routeOf(descriptor) {
+export function routeOf(descriptor,{fetchImpl=fetch,timeout=ms=>AbortSignal.timeout(ms)}={}) {
   let url;
   try { url = new URL(descriptor?.url); } catch { throw fail('no_files'); }
   if (url.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(url.hostname) ||
@@ -45,7 +72,7 @@ export function routeOf(descriptor) {
       descriptor.files_resource !== 'tool:your-files') throw fail('no_files');
   return {url:descriptor.url,capability:descriptor.capability,filesTool:descriptor.files_resource,
     toolsAddress:descriptor.tools_resource ?? '@tools',
-    fetchImpl:(url,options) => fetch(url,{...options,signal:AbortSignal.timeout(110000)})};
+    fetchImpl:(url,options) => fetchImpl(url,{...options,signal:timeout(110000)})};
 }
 
 const same = (a,b) => ['dev','ino','size','mtimeNs','ctimeNs'].every(key => a[key] === b[key]);
@@ -87,34 +114,52 @@ function exactFile(value,identity,size) {
   return value;
 }
 
-export async function sendOne(item,root,route,{call=callFiles,keep=keepInRawPieces}={}) {
+async function identityTurn(identity,turns) {
+  if(!turns)return ()=>{};
+  const previous=turns.get(identity)??Promise.resolve();
+  let release;
+  const mine=new Promise(done=>{release=done;});
+  turns.set(identity,mine);
+  await previous;
+  return ()=>{if(turns.get(identity)===mine)turns.delete(identity);release();};
+}
+
+export async function sendOne(item,root,route,{call=callFilesWithRetry,keep=keepInRawPieces,
+  window=sendWindow(1),turns=null}={}) {
   const source=openSource(item,root);
-  let mayHaveWritten=false;
+  let mayHaveWritten=false,leave=()=>{};
   try {
     const {makeHashCodeHasher,makeHashCodeHexFromBytes}=await import('../../content-identity/read-data/identity.mjs');
     const hash=makeHashCodeHasher();
     for(let offset=0;offset<source.size;offset+=HASH_BYTES) hash.update(source.readAt(offset,Math.min(HASH_BYTES,source.size-offset)));
     const identity=hash.identity(); source.check();
     if(item.identity !== undefined && item.identity !== identity) throw fail('source_identity_mismatch');
+    // Hash every source first. Equal identities then share a turn: a second
+    // pathname is still checked, but never races the first byte upload. After
+    // an uncertain first result it asks Files what is actually held.
+    leave=await identityTurn(identity,turns);source.check();
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(source.modified));
     const askedName=`/${day}/${path.basename(source.path)}`;
-    let held=false, answer;
-    try { exactFile(await call(route,'find_file',{name_or_identity:identity},`sender:find:${randomUUID()}`),identity,source.size); held=true; }
+    let held=false, answer,existing;
+    try { existing=exactFile(await call(route,'find_file',{name_or_identity:identity},`sender:find:${randomUUID()}`),identity,source.size); held=true; }
     catch(error) { if(error?.code !== 'namespace_not_found') throw error; }
     if(held) {
       source.check();
-      mayHaveWritten=true;
-      answer=await call(route,'name_held_file',{identity,name:askedName,modified_at_ms:Math.trunc(source.modified)},`sender:name:${randomUUID()}`);
+      if(existing.names?.includes(askedName))answer={name:askedName};
+      else {
+        mayHaveWritten=true;
+        answer=await call(route,'name_held_file',{identity,name:askedName,modified_at_ms:Math.trunc(source.modified)},`sender:name:${randomUUID()}`);
+      }
     } else {
       const uploadId=makeHashCodeHexFromBytes(Buffer.from(`files-tool-sender/v1\0${identity}\0${askedName}`)).slice(3,35);
       mayHaveWritten=true;
-      answer=await keep(route,askedName,source,{uploadId,nameOnce:true,expectedIdentity:identity,
-        mediaType:MEDIA[path.extname(source.path).toLowerCase()] ?? 'application/octet-stream',
-        // Hashing's small local buffer is not an upload limit. The shared Files
-        // road already declares its32MiB raw-body bound; using that avoids an
-        // extra engine/rows round trip for every4MiB of a large rendered video.
-        pieceBytes:RAW_PIECES.piece_bytes,bytesPerSecond:RAW_PIECES.most_bytes_per_second/SEND_CONCURRENCY,
-        beforeFinish:source.check});
+      const mediaType=MEDIA[path.extname(source.path).toLowerCase()]??'application/octet-stream';
+      if(source.size<=SMALL_FILE_BYTES) {
+        const bytes=source.readAt(0,source.size);source.check();
+        answer=await call(route,'write_file',{name:askedName,name_once:true,
+          content_base64:bytes.toString('base64'),media_type:mediaType},`${uploadId}:whole`);
+      } else answer=await keep(route,askedName,source,{uploadId,nameOnce:true,expectedIdentity:identity,
+        mediaType,pieceBytes:window.piece_bytes,bytesPerSecond:window.bytes_per_second,beforeFinish:source.check});
       exactFile(answer,identity,source.size);
     }
     source.check();
@@ -129,25 +174,29 @@ export async function sendOne(item,root,route,{call=callFiles,keep=keepInRawPiec
     // later failed readback or source check into a claim that no write began.
     if(mayHaveWritten) throw new RawPieceError(error?.code,'The file was not confirmed kept.','unknown');
     throw error;
-  } finally { source.close(); }
+  } finally { leave();source.close(); }
 }
 
-export async function run(input,root,route) {
+export async function run(input,root,route,{send=sendOne,progress=()=>{}}={}) {
   if(input?.check_only === true) {
-    const bounds=await callFiles(route,'bounds',{},`sender:bounds:${randomUUID()}`);
-    return {ready:true,bounds:Object.fromEntries(Object.entries(bounds??{}).filter(([k,v]) => /^[a-z_]+$/.test(k) && typeof v==='number' && Number.isFinite(v)))};
+    const bounds=await callFilesWithRetry(route,'bounds',{},`sender:bounds:${randomUUID()}`);
+    return {ready:true,bounds:Object.fromEntries(Object.entries(bounds??{}).filter(([k,v]) => /^[a-z_]+$/.test(k) && typeof v==='number' && Number.isFinite(v))),window:sendWindow(256)};
   }
   const items=Array.isArray(input?.items)?input.items:input?.path?[input]:null;
   if(!items || !items.length || items.length>256) throw fail('original_input_refused');
+  const window=sendWindow(items.length),turns=new Map(),began=Date.now();
+  route={...route,paceBytes:bytePacer(window.aggregate_bytes_per_second)};
   const answers=new Array(items.length);
-  let next=0;
-  await Promise.all(Array.from({length:Math.min(SEND_CONCURRENCY,items.length)},async()=>{
+  let next=0,completed=0,confirmed=0;
+  await Promise.all(Array.from({length:window.workers},async()=>{
     for(;;){const index=next++;if(index>=items.length)return;
-      try{answers[index]=await sendOne(items[index],root,route);}
+      try{answers[index]=await send(items[index],root,route,{window,turns});}
       catch(error){answers[index]={path:items[index]?.path,...safeFailure(error)};}
+      completed++;if(answers[index].read_back===true)confirmed++;
+      if(input.progress===true)progress({completed,confirmed,total:items.length,elapsed_ms:Date.now()-began,last:answers[index]});
     }
   }));
-  return Array.isArray(input.items)?{answers,confirmed:answers.filter(a=>a.read_back===true).length}:answers[0];
+  return Array.isArray(input.items)?{answers,confirmed,window,elapsed_ms:Date.now()-began}:answers[0];
 }
 
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
@@ -155,7 +204,7 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   try {
     const input=JSON.parse(fs.readFileSync(0,'utf8'));
     const route=routeOf(JSON.parse(fs.readFileSync(3,'utf8')));
-    answer=await run(input,process.argv[2],route);
+    answer=await run(input,process.argv[2],route,{progress:value=>process.stdout.write(JSON.stringify({progress:value})+'\n')});
   } catch(error) { answer=safeFailure(error); }
   process.stdout.write(JSON.stringify(answer)+'\n');
 }

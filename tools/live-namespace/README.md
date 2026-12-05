@@ -40,13 +40,24 @@ for set-once naming, and `write_file_finish` checks the same whole identity.
 before the sender reports `read_back:true`. An identity already held sends no
 bytes. The actual Files name is retained; no media is overwritten or deleted.
 
-The two-file application window is a conservative sender choice, not a Files
-service limit. It divides the shared raw upload pace between those files.
-Uploads use the raw road's declared32MiB piece bound, while local hashing uses
-a smaller buffer. A batch pays several metadata calls per file, so a small byte
-count alone does not predict its duration. `tools:run` returns a managed run;
-follow that same run with `tools:read`. A caller timeout does not start another
-batch. A failed or unknown readback never becomes a successful receipt.
+The bounded application window reads the existing native sender DATA's object
+places, interactive width and piece budget. The current values permit twelve
+files and96MiB of raw request bodies in flight. One shared byte clock preserves
+the raw road's3,000,000 bytes/second pace across files and retry attempts; a
+single large file can use32MiB pieces, and a full twelve-file window uses8MiB
+pieces. Metadata latency can overlap without increasing the byte-rate budget.
+Equal content is independently hashed at every path, then serialized by identity
+so a second pathname checks the first upload's actual result instead of racing
+it. A tiny file (at most40KiB, the existing whole-file helper's JSON-message
+budget) uses one set-once `write_file` call and the same independent readback.
+
+A batch still pays metadata calls per file, so byte count alone does not predict
+duration. `tools:run` returns a managed run; follow that same run with `tools:read`.
+With `progress:true`, bounded per-file progress JSON lines precede the final
+aggregate answer. Progress counts only real confirmed results. A caller timeout
+does not start another batch. Busy or unknown metadata calls recover under the
+same request key with the raw road's bounded backoff. A declared refusal is
+final, and a failed or unknown readback never becomes a successful receipt.
 
 The sender confirms bytes only. The existing `workflow:keep-a-thing` records the
 actual owner, workflow provenance and acceptance state. Prekept bytes use their
