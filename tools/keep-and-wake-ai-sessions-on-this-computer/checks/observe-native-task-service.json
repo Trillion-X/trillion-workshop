@@ -1,0 +1,14 @@
+{
+  "what": "Read-only native service observation. The existing canonical process reader supplies matching service PIDs, available process start times and program/entrypoint paths. The committed observer hashes four fixed copied source files, reports their modification times and projects provider ids, the task-store held name and reset timestamps from fixed settings paths. O_NOFOLLOW protects each final file component; ancestor directories are not qualified as symlink-free. It reads no credential file, changes no owner or service, and does not claim that current file bytes are loaded module bytes. Read back {out}/native-task-service-observation.json.",
+  "steps": [
+    {
+      "id": "observe-native-task-service",
+      "run": [
+        "node",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/checks/observe-native-task-service.mjs",
+        "{out}/native-task-service-observation.json"
+      ],
+      "seconds": 90
+    }
+  ]
+}
