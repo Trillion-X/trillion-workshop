@@ -96,11 +96,15 @@ function signed(value, sign) {
 // A setting the place takes in a request of its own that the publisher does not carry (the place row's synthetic_disclosure.sent_in:
 // the address part of the request, and the path in its JSON body): the sender puts the value there as the request leaves, and a send
 // that never made that request says so rather than leave the place untold.
-export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path }, value, seen = { count: 0 }) {
+export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path, skip_when_body: skip = {} }, value, seen = { count: 0 }) {
   const matches = url => (urlIncludes !== undefined ? String(url).includes(urlIncludes) : URL.canParse(String(url)) && new URL(String(url)).pathname.endsWith(pathEnds));
   return async (url, init = {}) => {
     if ((init.method ?? 'GET') === 'POST' && matches(url) && typeof init.body === 'string') {
       const body = JSON.parse(init.body);
+      // A place can accept a setting on a parent container while rejecting it on
+      // its children. Keep excluded requests byte-for-byte and do not count them
+      // as evidence that the setting reached the actual published container.
+      if (Object.entries(skip).some(([key, values]) => values.includes(body[key]))) return send(url, init);
       let at = body;
       for (const key of path.slice(0, -1)) at = at[key] = object(at[key]) ? at[key] : {};
       at[path.at(-1)] = value;
