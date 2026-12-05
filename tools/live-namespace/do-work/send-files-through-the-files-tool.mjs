@@ -145,7 +145,13 @@ export async function sendOne(item,root,route,{call=callFilesWithRetry,keep=keep
     catch(error) { if(error?.code !== 'namespace_not_found') throw error; }
     if(held) {
       source.check();
-      if(existing.names?.includes(askedName))answer={name:askedName};
+      const names=existing.names??[];
+      if(!Array.isArray(names)||names.some(name=>typeof name!=='string'||!name.startsWith('/')))throw fail('namespace_not_read_back');
+      // A copied local pathname does not require another alias for bytes Files
+      // already names. Keep the existing actual name and verify it below. Only
+      // an unnamed held file needs the set-once naming repair.
+      const named=names.includes(askedName)?askedName:names[0];
+      if(named)answer={name:named};
       else {
         mayHaveWritten=true;
         answer=await call(route,'name_held_file',{identity,name:askedName,modified_at_ms:Math.trunc(source.modified)},`sender:name:${randomUUID()}`);

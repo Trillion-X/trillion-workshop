@@ -137,12 +137,49 @@ test('equal content is hashed at every path but its byte uploads are serialized 
   const answers=await Promise.all([f.item,{...f.item,path:copy}].map(item=>sendOne(item,f.root,{}, {call,turns})));
   assert.equal(writes,1);assert.equal(answers.filter(a=>a.held).length,1);assert.equal(turns.size,0);
 });
-test('an already held file is only named and independently read back',async t=>{
+test('an unnamed held file is named once and independently read back',async t=>{
   const f=fixture(t);const ops=[];
   const answer=await sendOne(f.item,f.root,{}, {call:async(_route,op)=>{
     ops.push(op);return op==='name_held_file'?{name:'/held/frame.jpg'}:{identity:f.item.identity,byte_length:f.bytes.length};
   },keep:async()=>{throw new Error('must not upload');}});
   assert.deepEqual(ops,['find_file','name_held_file','find_file']);assert.equal(answer.held,true);assert.equal(answer.sent_bytes,0);
+});
+
+test('an already named held file reuses its actual name without writing a scratch alias',async t=>{
+  const f=fixture(t,17),ops=[];
+  const name='/2026-12-02/original-voice.wav';
+  const answer=await sendOne(f.item,f.root,{}, {call:async(_route,op,input)=>{
+    ops.push({op,input});assert.equal(op,'find_file','existing named bytes need no mutation');
+    return {identity:f.item.identity,byte_length:f.bytes.length,names:[name]};
+  },keep:async()=>{throw new Error('existing bytes must not be uploaded');}});
+  assert.deepEqual(ops.map(x=>x.input.name_or_identity),[f.item.identity,name]);
+  assert.equal(answer.path,f.item.path);assert.equal(answer.name,name);
+  assert.equal(answer.held,true);assert.equal(answer.sent_bytes,0);assert.equal(answer.read_back,true);
+});
+
+test('reused names still require exact current identity and byte-length readback',async t=>{
+  const f=fixture(t,17);
+  for(const mismatch of [{identity:'1f:'+'0'.repeat(64),byte_length:f.bytes.length},
+    {identity:f.item.identity,byte_length:f.bytes.length+1}]) {
+    let calls=0;
+    await assert.rejects(sendOne(f.item,f.root,{}, {call:async(_route,op)=>{
+      assert.equal(op,'find_file');
+      return calls++===0?{identity:f.item.identity,byte_length:f.bytes.length,names:['/held/original.wav']}:mismatch;
+    }}),{code:'namespace_not_read_back',outcome:'not_started'});
+    assert.equal(calls,2);
+  }
+});
+
+test('malformed held-name evidence refuses before any alias write',async t=>{
+  const f=fixture(t,17);
+  for(const names of ['not-an-array',[null],['relative-name']]) {
+    let calls=0;
+    await assert.rejects(sendOne(f.item,f.root,{}, {call:async(_route,op)=>{
+      calls++;assert.equal(op,'find_file');
+      return {identity:f.item.identity,byte_length:f.bytes.length,names};
+    }}),{code:'namespace_not_read_back',outcome:'not_started'});
+    assert.equal(calls,1);
+  }
 });
 test('a changed file is refused before finish and a false readback is not a kept receipt',async t=>{
   const f=fixture(t);

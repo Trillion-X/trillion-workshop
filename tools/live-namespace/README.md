@@ -38,7 +38,10 @@ The source's inode, size and times must stay unchanged. `write_file_start` asks
 for set-once naming, and `write_file_finish` checks the same whole identity.
 `find_file` must independently return the actual name's exact identity and length
 before the sender reports `read_back:true`. An identity already held sends no
-bytes. The actual Files name is retained; no media is overwritten or deleted.
+bytes. If it already has a Files name, the sender reuses and reads back that
+actual name instead of adding an alias for a copied local pathname. Only an
+unnamed held file needs a set-once name. The receipt retains the input path and
+actual name separately; no media is overwritten or deleted.
 
 The bounded application window reads the existing native sender DATA's object
 places, interactive width and piece budget. The current values permit twelve
