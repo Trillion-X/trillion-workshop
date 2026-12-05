@@ -66,7 +66,8 @@ export function prepare(job) {
   if (job.version !== 1 || !SLUG.test(job.slug ?? '')) refuse('The job needs version 1 and one plan slug.');
   fields(job.run, ['run', 'recipe', 'step'], 'job.run');
   if (Object.values(job.run).length !== 3 || Object.values(job.run).some(value => typeof value !== 'string' || !value.trim())) refuse('The job needs its original run, recipe and step.');
-  fields(job.runtime, ['python', 'workshop', 'path_prefix', 'entrypoint_sha256'], 'job.runtime');
+  fields(job.runtime, ['python', 'workshop', 'path_prefix', 'entrypoint_sha256', 'offline_models'], 'job.runtime');
+  if (job.runtime.offline_models !== undefined && typeof job.runtime.offline_models !== 'boolean') refuse('runtime.offline_models must be a boolean.');
   const python = absolute(job.runtime.python, 'runtime.python');
   const workshop = absolute(job.runtime.workshop, 'runtime.workshop');
   if (!Array.isArray(job.runtime.path_prefix) || job.runtime.path_prefix.some(path => typeof path !== 'string' || path.includes(':'))) refuse('runtime.path_prefix must list program folders.');
@@ -113,7 +114,7 @@ export function prepare(job) {
   const evidence = {
     run: job.run, slug: job.slug, request: { path: request.path, json_sha256: request.json_sha256 },
     plan: { path: plan.path, json_sha256: plan.json_sha256 }, supporting_json: support.map(({ path, json_sha256 }) => ({ path, json_sha256 })),
-    runtime: { python, workshop, entrypoint, entrypoint_sha256 }, final: describe(final), lock: describe(lock),
+    runtime: { python, workshop, entrypoint, entrypoint_sha256, offline_models: job.runtime.offline_models === true }, final: describe(final), lock: describe(lock),
     existing: { work: inventory(join(folders.work, job.slug)), seen: inventory(folders.seen), specs: inventory(folders.specs), voice: inventory(absolute(req.voice?.folder, 'request.voice.folder')) }
   };
   return { job, request, plan, python, workshop, entrypoint, final, lock, evidence };
@@ -163,8 +164,9 @@ export function continueCut({ jobFile, phase, out }) {
       let ran;
       try {
         const path = [...new Set([...job.runtime.path_prefix, ...(process.env.PATH ?? '').split(':').filter(Boolean)])].join(':');
+        const offline = job.runtime.offline_models ? { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_DATASETS_OFFLINE: '1' } : {};
         ran = spawnSync(ready.python, ['-I', ready.entrypoint, phase, '--request', ready.request.path, job.slug], {
-          cwd: ready.workshop, env: { ...process.env, PATH: path }, stdio: ['ignore', stdout, stderr]
+          cwd: ready.workshop, env: { ...process.env, PATH: path, ...offline }, stdio: ['ignore', stdout, stderr]
         });
       } finally { closeSync(stdout); closeSync(stderr); }
       report.process = { exit: ran.status, signal: ran.signal, ...(ran.error ? { error: ran.error.message } : {}), stdout: stdoutPath, stderr: stderrPath };

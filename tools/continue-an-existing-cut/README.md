@@ -37,6 +37,8 @@ The job is JSON with exactly these fields:
 
 The exported `jsonDigest` function computes each pin from parsed JSON, recursively sorting object keys and preserving array order. Whitespace and final-newline differences therefore do not look like a creative change. The original files are never rewritten. Every `read_json` reference in the request and its supporting files must have a pin. `runtime.entrypoint_sha256` can additionally pin the installed cutter entrypoint observed by `inspect`; a later mismatch refuses before execution.
 
+When the original word timer's exact model is already cached, `runtime.offline_models: true` runs the phase with `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `HF_DATASETS_OFFLINE=1`. This prevents model libraries from trying a remote revalidation. It does not select a different engine or model, download weights, change the original request, or alter proxy settings. A missing local model still fails through the original timer. Inspect the exact cached snapshot before using this setting; the phase receipt records it.
+
 The request's `made_by_run` must equal `run`, its selected plan must be exactly `plans.folder/<slug>.json`, and its work/seen/specs folders must stay inside its original `scratch`. Both request layers must use existing voice takes. The program invokes only the fixed cutter entrypoint with `-I`, the chosen phase, the original request, and one slug. Its PATH begins with the owner's existing runtime folders and retains the host's remaining PATH.
 
 ## Invocation and evidence
