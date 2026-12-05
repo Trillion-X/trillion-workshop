@@ -1208,7 +1208,8 @@ def build(req, plan_file, make=True):
             line_ids = g.line_ids(style)
             caps += renderer.prefixed([e for e in ev if e.get('id') in line_ids], t_start, sid)
             if o:
-                credit_events = credits(devices, credited_windows[i], i, t_start)
+                credit_events = credits(devices, credited_windows[i], i, t_start,
+                                        clear_by=lay['seconds'] - fr - rules['layout_check']['end_margin_s'])
                 ev += credit_events
                 ov = max([ov] + [e['out'] + e['fade_s'] for e in credit_events])
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
@@ -1505,12 +1506,13 @@ def picture_credit_windows(over, clips, fr):
     return windows
 
 
-def credits(devices, windows, i, cut_at=0.0):
+def credits(devices, windows, i, cut_at=0.0, *, clear_by=None):
     """the on-screen credit of each span over which a voiced line plays that names one (credit: its words), drawn from the devices'
     credit event over that span's seconds (third-party footage shown under a grant that asks for a credit). A credit is seen only
     over its own clip: the renderer keeps an event fading for fade_s after its out, so out is the clip's end less the fade (its
     fade_s written on the event, the renderer's 0.2 when the device names none), and the voiced line's tail never carries it into
-    the next clip"""
+    the next clip. clear_by, in cut seconds, also reserves the cut's clear last frame and its configured end margin: a credit
+    fading until the cut's duration is still visible on its last frame, one frame earlier."""
     out, at = [], 0.0
     for k, (o, secs) in enumerate(windows):
         if o.get('credit'):
@@ -1518,10 +1520,16 @@ def credits(devices, windows, i, cut_at=0.0):
                 raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
             e = graphics.with_why(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}),
                                   devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why'))
-            fade = min(float(e.get('fade_s', CREDIT_FADE_S)), secs / 2)
-            e['fade_s'] = round(fade, 3)
             # The renderer moves each event to the cut clock at millisecond precision. Round the fade end down on that clock.
-            cut_end = math.floor((cut_at + at + secs) * 1000 + 1e-7) / 1000
+            end = cut_at + at + secs
+            if clear_by is not None:
+                end = min(end, clear_by)
+            cut_end = math.floor(end * 1000 + 1e-7) / 1000
+            available = cut_end - cut_at - at
+            if available <= 0:
+                raise Refused(f'segment {i}: the credited picture has no time before the cut\'s clear final frame; extend the picture tail')
+            fade = min(float(e.get('fade_s', CREDIT_FADE_S)), available / 2)
+            e['fade_s'] = round(fade, 3)
             e['out'] = round(max(e['at'], cut_end - cut_at - e['fade_s']), 6)
             out.append(e)
         at += secs

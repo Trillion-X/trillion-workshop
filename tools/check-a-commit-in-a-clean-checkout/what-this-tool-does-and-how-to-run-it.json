@@ -21,7 +21,7 @@
           "properties": {
             "repo": {
               "type": "string",
-              "description": "The repository's https address, ending in .git, fetched with your own git login."
+              "description": "A GitHub https repository address ending in .git, fetched with your own git login, or an absolute existing local Git repository. This card's HTTP egress is limited to github.com and registry.npmjs.org; the npm registry allowance lets committed dependency-install steps such as npm ci obtain packages that are not already cached."
             },
             "commit": {
               "type": "string",
@@ -178,7 +178,10 @@
           ],
           "max_run_ms": 3600000,
           "workdir": "/opt/check-a-commit-in-a-clean-checkout",
-          "may_reach": [],
+          "may_reach": [
+            "github.com",
+            "registry.npmjs.org"
+          ],
           "stdout": "json",
           "run": [
             "node",

@@ -274,6 +274,23 @@
         },
         "invoke": {
           "kind": "container",
+          "by_input": {
+            "input": "op",
+            "variants": {
+              "record": { "programs": { "git": null } },
+              "branch": { "programs": { "git": null } },
+              "move": { "programs": { "git": null } },
+              "hold": { "programs": { "git": null } },
+              "release": { "programs": { "git": null } },
+              "merge": {},
+              "resolve": {},
+              "undo": { "programs": { "git": null } },
+              "diff": { "programs": { "git": null } },
+              "history": { "programs": { "git": null } },
+              "fetch": { "programs": { "git": null } },
+              "offer": { "programs": { "git": null } }
+            }
+          },
           "programs": {
             "node": {
               "fetch": {

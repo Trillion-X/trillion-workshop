@@ -166,12 +166,54 @@ test('layout uses the existing cutter layout operation and claims derived work w
   assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
 });
 
+test('a storyboard refuses any existing final before its sampling program can start', t => {
+  const f = fixture(t);
+  const final = join(f.req.folders.seen, 'the-plan.mp4');
+  writeFileSync(final, 'existing final bytes');
+  const result = f.run('storyboard');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /final already exists/);
+  assert.equal(readFileSync(final, 'utf8'), 'existing final bytes');
+  assert.equal(existsSync(join(f.folder, 'reports/storyboard/storyboard-artifacts')), false);
+});
+
+test('runtime preparation is bounded and later execution verifies it before starting the cutter', t => {
+  const f = fixture(t);
+  const source = join(f.folder, 'held-workshop');
+  const dependency = join(source, 'node_modules/fixture-hash');
+  mkdirSync(dependency, { recursive: true });
+  for (const root of [source, f.job.runtime.workshop]) {
+    writeFileSync(join(root, 'package.json'), '{"name":"fixture-workshop"}');
+    writeFileSync(join(root, 'package-lock.json'), '{"lockfileVersion":3,"packages":{"node_modules/fixture-hash":{"version":"1.0.0"}}}');
+  }
+  writeFileSync(join(dependency, 'package.json'), '{"name":"fixture-hash","version":"1.0.0","main":"index.js"}');
+  writeFileSync(join(dependency, 'index.js'), 'throw new Error("must not be executed");');
+  f.job.runtime.node_dependencies = { source_workshop: source, specifiers: ['fixture-hash'] };
+  f.saveJob();
+  const before = readFileSync(f.job.request.path);
+  const missing = f.run('lay-out');
+  assert.equal(missing.ok, false);
+  assert.match(missing.error, /run prepare-runtime/);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+  const ready = f.run('prepare-runtime');
+  assert.equal(ready.status, 'runtime_prepared');
+  assert.equal(ready.runtime.node_dependencies.linked, true);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+  assert.equal(f.run('timeline').ok, true);
+  assert.deepEqual(readFileSync(f.job.request.path), before);
+  writeFileSync(join(f.job.runtime.workshop, 'package-lock.json'), '{}');
+  const refused = f.run('build');
+  assert.match(refused.error, /different package-lock.json/);
+  assert.equal(refused.final.exists, false);
+  assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
+});
+
 test('the registered continuation phases and required input stay bounded', () => {
   const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)));
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'timeline', 'lay-out', 'build']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'timeline', 'lay-out', 'storyboard', 'build']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
 });

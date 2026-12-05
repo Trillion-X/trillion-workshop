@@ -4,19 +4,34 @@
   "lists": [],
   "no_lists_because": "The owner keeps immutable job settings and the original request files; this tool writes phase evidence rather than a new list or workflow run.",
   "workflows": [],
-  "tools": ["tool:continue-an-existing-cut", "tool:assemble-a-plan-into-a-cut", "tool:check-a-commit-in-a-clean-checkout"],
+  "tools": [
+    "tool:continue-an-existing-cut",
+    "tool:assemble-a-plan-into-a-cut",
+    "tool:check-a-commit-in-a-clean-checkout",
+    "tool:make-a-contact-sheet-of-pictures-or-video-frames"
+  ],
   "instructions": [
     "1. Recover the original request, selected plan, supporting JSON, voice takes and original made_by_run without rewriting them.",
     "2. Keep owner job settings with canonical JSON SHA256 pins, that original run identity, the selected slug, and the existing installed runtime.",
     "3. Commit a reviewed inspect step in the owner's repository or run it through an already authorized native host; inspect starts no subprocess.",
-    "4. Review the inventory and any existing final, then run timeline against the same job settings.",
-    "5. When a build is needed and no final already exists, run build; keep its phase result and logs, then continue the original workflow's remaining reviews and delivery."
+    "4. Review the inventory and any existing final, then run timeline against the same job settings. When using a corrected isolated cutter checkout, declare the original held Node dependency tree and required imports in the owner job and prepend prepare-runtime to execution checks; mismatched manifests, locked versions or foreign dependency trees refuse.",
+    "5. Run lay-out and then storyboard when a kept storyboard is required before the full render. The storyboard samples the actual saved pictures and every graphics event, preserves the original grade and framing, and requires a Files identity for every kept artifact. Review the sheets and evidence.",
+    "6. When a build is needed and no final already exists, run build; keep its phase result and logs, then continue the original workflow's remaining reviews and delivery."
   ],
   "worked_examples": [
     {
       "title": "Continue a fixture cut without changing its original run",
       "ask": "Inspect the plan the previous session left and build it only if it has no final already.",
-      "mcp": {"server": "{cli}", "tool": "do_one_thing_in_my_account", "input": {"method": "tools:list", "input": {"tool": "tool:continue-an-existing-cut"}}},
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:continue-an-existing-cut"
+          }
+        }
+      },
       "given": "The temporary fixture in test/continue-cut.test.mjs has original run original-run-12, recipe workflow:original, step edit, a pinned request and plan the-plan, an existing Python and a fixture cutter. inspect starts no subprocess; a prior final makes build refuse without changing its bytes.",
       "hands_back": "With no prior final, build answers status built, ok true, the unchanged original run/recipe/step, final metadata, the process exit and complete log paths; it releases only its own claim. An existing final instead gives ok false with a review-the-existing-final refusal."
     }

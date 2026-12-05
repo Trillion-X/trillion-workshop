@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1786 tools in 418 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1787 tools in 418 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -116,7 +116,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `connect-a-service-and-seal-its-key` | `tool:check-the-x-connection`, `tool:connect-an-account-by-signing-in-to-the-service`, `tool:keep-a-facebook-pages-token`, `tool:list-every-connection`, `tool:list-the-facebook-pages-a-sign-in-reaches`, `tool:trade-a-facebook-sign-in-code-for-its-short-token`, `tool:trade-a-gmail-sign-in-code-for-its-tokens`, `tool:trade-a-short-facebook-token-for-a-long-one`, `tool:trade-a-short-instagram-token-for-a-long-one`, `tool:trade-a-short-threads-token-for-a-long-one`, `tool:trade-a-threads-sign-in-code-for-its-short-token`, `tool:trade-a-tool-servers-sign-in-code-for-its-tokens`, `tool:trade-a-youtube-sign-in-code-for-its-tokens`, `tool:trade-an-instagram-sign-in-code-for-its-short-token`, `tool:trade-an-x-sign-in-code-for-its-tokens` |
 | `connected-drives` | `tool:get-a-drive-icon`, `tool:list-a-drive-folder`, `tool:list-connected-drives`, `tool:list-the-media-files-on-a-drive`, `tool:name-what-holds-a-drive`, `tool:read-a-camera-card-index`, `tool:see-what-is-on-a-drive` |
 | `connections` | `tool:find-the-account-of-a-service`, `tool:list-connections` |
-| `continue-an-existing-cut` | `tool:continue-an-existing-cut` |
+| `continue-an-existing-cut` | `tool:compare-a-built-cut-to-its-kept-storyboard`, `tool:continue-an-existing-cut` |
 | `conversations` | `tool:count-my-ai-conversations-per-app`, `tool:import-conversation-exports-from-my-files`, `tool:import-my-conversations-from-a-source`, `tool:keep-what-i-said-to-an-ai`, `tool:list-the-conversation-sources-on-this-computer`, `tool:list-the-kinds-of-conversation-export-i-can-read`, `tool:read-an-export-of-my-conversations`, `tool:resume-importing-my-conversations`, `tool:show-how-far-my-conversation-import-is` |
 | `coordination-sessions` | `tool:plan-an-event`, `tool:run-a-session-step`, `tool:work-a-session-catalog` |
 | `copy-a-file-into-a-storage-place` | `tool:copy-a-file-into-a-storage-place` |
