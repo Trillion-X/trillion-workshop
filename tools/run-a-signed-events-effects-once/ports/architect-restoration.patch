@@ -1,0 +1,216 @@
+--- /dev/null
++++ b/crates/check-license-online/checks/signed-authority-restoration.json
+@@ -0,0 +1,30 @@
++{
++  "steps": [
++    {
++      "id": "genuine-authority-routes",
++      "run": [
++        "cargo",
++        "test",
++        "--locked",
++        "-p",
++        "check-license-online",
++        "--test",
++        "signed_event_effect_routes_test"
++      ],
++      "seconds": 900
++    },
++    {
++      "id": "original-core-signing-helper",
++      "run": [
++        "cargo",
++        "test",
++        "--locked",
++        "-p",
++        "check-license-online",
++        "--lib",
++        "signed_event_admission"
++      ],
++      "seconds": 900
++    }
++  ]
++}
+--- a/crates/check-license-online/tests/signed_event_effect_routes_test.rs
++++ b/crates/check-license-online/tests/signed_event_effect_routes_test.rs
+@@ -273,6 +273,97 @@
+     .await
+     .unwrap();
+     assert!(listed.effects.is_empty());
++}
++
++#[tokio::test]
++async fn signed_event_idempotency_conflict_is_rejected_before_another_append() {
++    let state = test_state(rule_graph());
++    let first = signed_purchase_event("event-idem-a", "buyer-a", "plan-a");
++    let mut conflict_payload = signed_purchase_event("event-idem-b", "buyer-a", "plan-b").payload;
++    conflict_payload.idempotency_key = first.payload.idempotency_key.clone();
++    let conflict = sign_event_payload(&conflict_payload, "operator", &private_key_hex()).unwrap();
++    admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![first],
++    })).await.unwrap();
++
++    let (_, Json(error)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![conflict],
++    })).await.unwrap_err();
++    assert!(error.error.message.contains("IDEMPOTENCY_CONFLICT"));
++    let kept = state.signed_event_effect_store.load_signed_events().unwrap();
++    assert_eq!(kept.len(), 1);
++    assert_eq!(kept[0].payload.event_id, "event-idem-a");
++}
++
++#[tokio::test]
++async fn signed_event_supersession_replaces_effects_without_retracting_history() {
++    let state = test_state(rule_graph());
++    let original = signed_purchase_event("event-before", "buyer-a", "plan-before");
++    admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![original.clone()],
++    })).await.unwrap();
++    let mut replacement_payload = signed_purchase_event("event-after", "buyer-a", "plan-after").payload;
++    replacement_payload.supersedes = vec!["event-before".to_string()];
++    let replacement = sign_event_payload(&replacement_payload, "operator", &private_key_hex()).unwrap();
++    let (_, Json(answer)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![replacement],
++    })).await.unwrap();
++
++    assert_eq!(answer.evaluation.superseded_events.get("event-before").map(String::as_str), Some("event-after"));
++    assert_eq!(answer.evaluation.effects.len(), 1);
++    assert_eq!(answer.evaluation.effects[0].object.as_deref(), Some("plan-after"));
++    assert_eq!(state.signed_event_effect_store.load_signed_events().unwrap().len(), 2);
++
++    let (_, Json(replayed)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![original],
++    })).await.unwrap();
++    assert!(replayed.receipts.is_empty());
++    assert_eq!(replayed.evaluation.effects.len(), 1);
++    assert_eq!(replayed.evaluation.effects[0].object.as_deref(), Some("plan-after"));
++}
++
++#[tokio::test]
++async fn one_signed_event_projects_each_fact_without_duplicating_the_event() {
++    let mut graph = rule_graph();
++    graph.emit[0].effects[0].effect_id.push(ValueSource::Field {
++        value_ref: ValueRef { alias: "purchase".to_string(), field: FactField::Object },
++    });
++    let state = test_state(graph);
++    let mut payload = signed_purchase_event("event-many", "buyer-a", "plan-a").payload;
++    payload.facts.push(EventFact {
++        fact_id: "event-many:second".to_string(),
++        subject: "buyer-a".to_string(),
++        relation: "purchase".to_string(),
++        object: "plan-b".to_string(),
++        attributes: BTreeMap::new(),
++    });
++    let event = sign_event_payload(&payload, "operator", &private_key_hex()).unwrap();
++    let (_, Json(answer)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![event.clone()],
++    })).await.unwrap();
++    assert_eq!(answer.receipts.len(), 1);
++    assert_eq!(answer.evaluation.effects.len(), 2);
++    assert_ne!(answer.evaluation.effects[0].effect_id, answer.evaluation.effects[1].effect_id);
++    assert_eq!(state.signed_event_effect_store.load_signed_events().unwrap().len(), 1);
++
++    let (_, Json(replayed)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![event],
++    })).await.unwrap();
++    assert!(replayed.receipts.is_empty());
++    assert_eq!(replayed.evaluation.effects.len(), 2);
++}
++
++#[tokio::test]
++async fn a_mixed_valid_and_invalid_batch_appends_nothing() {
++    let state = test_state(rule_graph());
++    let valid = signed_purchase_event("event-valid", "buyer-a", "plan-a");
++    let mut invalid = signed_purchase_event("event-invalid", "buyer-a", "plan-b");
++    invalid.payload.facts[0].object = "changed-after-signing".to_string();
++    let (_, Json(error)) = admit_signed_events(State(state.clone()), Json(SignedEventAdmissionRequest {
++        events: vec![valid, invalid],
++    })).await.unwrap_err();
++    assert!(error.error.message.contains("EVENT_SIGNATURE_INVALID"));
++    assert!(state.signed_event_effect_store.load_signed_events().unwrap().is_empty());
+ }
+ 
+ #[tokio::test]
+--- a/product-files-to-copy.macos.json
++++ b/product-files-to-copy.macos.json
+@@ -16,7 +16,9 @@
+         "--bin",
+         "write-protected-runtime-local-device-identity",
+         "--bin",
+-        "publish_signed_event_effect_state"
++        "publish_signed_event_effect_state",
++        "--bin",
++        "admit-signed-event-effects"
+       ],
+       "working_directory": "{files_to_copy_directory}",
+       "environment": {
+@@ -28,7 +30,7 @@
+       "program": "sh",
+       "args": [
+         "-c",
+-        "set -eu\nID=\"$BITFIELD_MACOS_SIGNING_IDENTITY\"\n[ -n \"$ID\" ] || exit 0\nfor b in check-license-online write-protected-runtime-permission-files write-protected-runtime-local-device-identity publish_signed_event_effect_state; do\n  codesign --force --sign \"$ID\" --options runtime --timestamp \"target/bitfield-engine-build-output/release/$b\"\ndone\n"
++        "set -eu\nID=\"$BITFIELD_MACOS_SIGNING_IDENTITY\"\n[ -n \"$ID\" ] || exit 0\nfor b in check-license-online write-protected-runtime-permission-files write-protected-runtime-local-device-identity publish_signed_event_effect_state admit-signed-event-effects; do\n  codesign --force --sign \"$ID\" --options runtime --timestamp \"target/bitfield-engine-build-output/release/$b\"\ndone\n"
+       ],
+       "working_directory": "{files_to_copy_directory}"
+     }
+@@ -73,6 +75,16 @@
+           "hex": "cffaedfe"
+         }
+       ]
++    },
++    {
++      "source_path": "target/bitfield-engine-build-output/release/admit-signed-event-effects",
++      "output_relative_path": "bitfield-engine/bin/admit-signed-event-effects",
++      "required_byte_ranges": [
++        {
++          "offset": 0,
++          "hex": "cffaedfe"
++        }
++      ]
+     }
+   ],
+   "forbidden_text_in_copied_files": [
+@@ -83,4 +95,3 @@
+     "target/debug"
+   ]
+ }
+-
+--- a/product-files-to-copy.x86_64-unknown-linux-musl.json
++++ b/product-files-to-copy.x86_64-unknown-linux-musl.json
+@@ -16,7 +16,9 @@
+         "--bin",
+         "write-protected-runtime-local-device-identity",
+         "--bin",
+-        "publish_signed_event_effect_state"
++        "publish_signed_event_effect_state",
++        "--bin",
++        "admit-signed-event-effects"
+       ],
+       "working_directory": "{files_to_copy_directory}",
+       "environment": {
+@@ -66,6 +68,20 @@
+           "hex": "3e00"
+         }
+       ]
++    },
++    {
++      "source_path": "target/x86_64-unknown-linux-musl/release/admit-signed-event-effects",
++      "output_relative_path": "bitfield-engine/bin/admit-signed-event-effects",
++      "required_byte_ranges": [
++        {
++          "offset": 0,
++          "hex": "7f454c46"
++        },
++        {
++          "offset": 18,
++          "hex": "3e00"
++        }
++      ]
+     }
+   ],
+   "forbidden_text_in_copied_files": [
+@@ -76,4 +92,3 @@
+     "target/debug"
+   ]
+ }
+-

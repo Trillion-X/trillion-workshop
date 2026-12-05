@@ -1,5 +1,7 @@
 {
   "public": [
-    "do-work/signed-event-effects-targets.js"
+    "do-work/signed-event-effects-targets.js",
+    "do-work/signed-event-authority.mjs",
+    "do-work/original-event-signer.mjs"
   ]
 }
