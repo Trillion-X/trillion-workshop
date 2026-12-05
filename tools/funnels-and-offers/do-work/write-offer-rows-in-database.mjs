@@ -19,7 +19,10 @@ export async function writeOfferRowsInDatabase(input, {
       // Validation in writeOfferRows runs before its first read. An invalid request never reads an unmounted descriptor.
       connection ??= readConnection();
       try {
-        return { result: await run({ connection, input: request, cause, usedMs: performance.now() - started }) };
+        // PostgreSQL's timeout is whole milliseconds; round elapsed time up so the remaining budget never grows.
+        const result = await run({ connection, input: request, cause, usedMs: Math.ceil(performance.now() - started) });
+        // The original writer's reader contract names transaction answers `statements`; the SQL owner returns them as rows.
+        return { result: Array.isArray(request.statements) ? { statements: result.rows } : result };
       } catch (error) {
         return { error: sayWithout(error, connection) };
       }
