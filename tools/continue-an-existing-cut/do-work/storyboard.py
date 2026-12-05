@@ -165,16 +165,25 @@ def verify_sampled_frames(path, expected, out):
     return {'decoded_frames': int(streams[0]['nb_read_frames']), 'width': streams[0]['width'], 'height': streams[0]['height']}
 
 
+def keep_rows(items):
+    return [{'path': str(Path(path).resolve()), 'role': role,
+             'facts': {'purpose': 'storyboard', 'made_before_full_render': True}} for path, role in items]
+
+
+def write_keep_list(rows, out):
+    listing = out / 'keep-list.jsonl'
+    listing.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    return listing
+
+
 def keep_files(req, slug, items, out, scratch):
     """Use the original keeper and require an identity for each named file."""
     from fill import fill
     made_by = scratch.made_by_run(req)
-    rows = [{'path': str(Path(path).resolve()), 'role': role,
-             'facts': {'purpose': 'storyboard', 'made_before_full_render': True}} for path, role in items]
+    rows = keep_rows(items)
     answers = {}
     if req['keep'].get('many_argv'):
-        listing = out / 'keep-list.jsonl'
-        listing.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        listing = write_keep_list(rows, out)
         argv = [str(value) for value in fill(req['keep']['many_argv'], {'list': str(listing), 'slug': slug, **made_by})]
         ran = subprocess.run(argv, capture_output=True, text=True)
         (out / 'keep.stdout.log').write_text(ran.stdout)
@@ -201,7 +210,20 @@ def keep_files(req, slug, items, out, scratch):
     return [{**row, 'identity': answers[row['path']]} for row in rows]
 
 
-def run(job_path, out_path):
+def finish_storyboard(req, slug, items, out, scratch, answer, render_only=False):
+    if render_only:
+        listing = write_keep_list(keep_rows(items), out)
+        pending = {**answer, 'rendered': True, 'kept': False, 'approved': False,
+                   'keep_list': str(listing), 'next_phase': 'keep-storyboard'}
+        (out / 'rendered-storyboard.json').write_text(json.dumps(pending, indent=2))
+        return pending
+    kept = keep_files(req, slug, items, out, scratch)
+    answer = {**answer, 'kept': kept, 'kept_at': datetime.now(timezone.utc).isoformat()}
+    (out / 'kept-storyboard.json').write_text(json.dumps(answer, indent=2))
+    return answer
+
+
+def run(job_path, out_path, render_only=False):
     job = read_json(job_path)
     checkpoint = None
     if job.get('checkpoint'):
@@ -324,19 +346,17 @@ def run(job_path, out_path):
         # Only the compiler's declared, byte-verified inputs are captured, never an arbitrary JSON folder.
         checkpoint_files = compiled_checkpoint.checkpoint_inputs(job)
         items += [(pin['path'], 'intermediate') for pin in checkpoint_files]
-    kept = keep_files(req, job['slug'], items, out, scratch)
     answer = {'slug': job['slug'], 'storyboard': str(manifest_path), 'before_full_render': True, 'seconds': total / fps,
-              'samples': len(samples), 'sheets': sheets, 'kept': kept, 'kept_at': datetime.now(timezone.utc).isoformat(),
+              'samples': len(samples), 'sheets': sheets,
               'original_layout': evidence}
-    (out / 'kept-storyboard.json').write_text(json.dumps(answer, indent=2))
-    return answer
+    return finish_storyboard(req, job['slug'], items, out, scratch, answer, render_only)
 
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv) != 5 or sys.argv[1] != '--job' or sys.argv[3] != '--out':
-            refuse('Usage: storyboard.py --job <reviewed owner job> --out <new storyboard folder>')
-        print(json.dumps({'result': run(sys.argv[2], sys.argv[4])}))
+        if len(sys.argv) not in (5, 6) or sys.argv[1] != '--job' or sys.argv[3] != '--out' or (len(sys.argv) == 6 and sys.argv[5] != '--render-only'):
+            refuse('Usage: storyboard.py --job <reviewed owner job> --out <new storyboard folder> [--render-only]')
+        print(json.dumps({'result': run(sys.argv[2], sys.argv[4], render_only=len(sys.argv) == 6)}))
     except Exception as error:
         print(json.dumps({'error': str(error)}))
         sys.exit(1)

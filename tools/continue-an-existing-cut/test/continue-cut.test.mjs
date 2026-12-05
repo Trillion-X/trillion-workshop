@@ -244,7 +244,7 @@ test('the registered continuation phases and required input stay bounded', () =>
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'keep-checkpoint']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'keep-checkpoint']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
 });
@@ -258,5 +258,16 @@ test('a compiled checkpoint cannot accidentally restart source planning or relay
   f.saveJob();
   for (const phase of ['timeline', 'lay-out', 'build', 'resume-quality']) assert.throws(() => f.run(phase), /must not replan or relayout/);
   assert.throws(() => f.run('keep-checkpoint'), /exact existing render receipt/);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+});
+
+test('sample-only storyboard refuses an existing final before starting any helper', t => {
+  const f = fixture(t);
+  const final = join(f.req.folders.seen, 'the-plan.mp4');
+  writeFileSync(final, 'existing final');
+  const result = f.run('storyboard-samples');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /final already exists/);
+  assert.equal(readFileSync(final, 'utf8'), 'existing final');
   assert.equal(existsSync(join(f.scratch, 'called.json')), false);
 });
