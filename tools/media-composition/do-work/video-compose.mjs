@@ -806,7 +806,12 @@ function baseInputArgs(durationArgs) {
 
 /** One frame held for `seconds`: a clip's `still` and a split's `still` are this one fragment. */
 function holdFirstFrame(seconds) {
-  return `trim=end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${seconds}`;
+  // A single source frame may end before one cut frame, and split/blur fits can
+  // lose its rate. Clone a declared number of pictures, then put them on the
+  // cut clock before downstream effects; a pre-hold fps filter can drop a
+  // 120 fps source's only frame when the cut is 30 fps.
+  const copies = Math.ceil(seconds * fpsNum);
+  return `trim=end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=${copies},setpts=N/((${FPS})*TB),fps=${FPS}`;
 }
 
 /** clip — normalize a whole (or trimmed) file to canonical params, applying the
@@ -1928,7 +1933,10 @@ function buildClip(segment) {
   }
   // #89 Loop / boomerang: repeat the built clip N times (odd copies reversed when boomerang).
   const loopCount = Number.isInteger(segment.loop_count) && segment.loop_count > 1 ? segment.loop_count : 1;
-  (loopCount > 1 ? ff : ffLater)([...ffArgs, ...(frameCount ? ['-frames:v', String(frameCount)] : []), ...V, ...A, out], `clip ${segment.id}`);
+  // A multi-branch fit can lose the output-rate metadata of a one-frame hold.
+  // The encoder then writes a zero-duration packet (or no packet) despite exit 0.
+  // State the already declared cut rate; the held source time and pixels stay unchanged.
+  (loopCount > 1 ? ff : ffLater)([...ffArgs, ...(still ? ['-r', FPS] : []), ...(frameCount ? ['-frames:v', String(frameCount)] : []), ...V, ...A, out], `clip ${segment.id}`);
   push(loopCount > 1 ? buildClipLoop(out, loopCount, segment.loop_boomerang === true) : out);
 }
 
