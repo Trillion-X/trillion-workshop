@@ -26,7 +26,7 @@
         "id": "tool:list-a-stores-file-versions",
         "label": "List the file versions under a prefix of an S3-compatible store",
         "job": "List the files under a prefix of a storage bucket I keep the key of, each with its file id, size and upload time, such as the id a download by file id takes",
-        "description": "Lists the file versions under one prefix of an S3-compatible store the person keeps in their vault (Backblaze B2, Cloudflare R2, any store that speaks S3 ListObjectVersions). `store` names the store's values in the person's vault: <store>-key-id, <store>-secret, <store>-endpoint (an https root), <store>-bucket and <store>-region, such as downloads-store; they reach this run on private pipes, only for the account's owner, and each goes only to the hosts the vault keeps for it, so the only host reached is the store's own. Answers { name, file_id, size, uploaded_at } for each version (a delete marker is left out), a page of at most 1000, and where the next page starts. On Backblaze B2 the file id is the one a download by file id takes, so a release can pin it. It only reads; it never answers a key value or a signature. A refused key means the store's key in the vault is not current.",
+        "description": "Lists the file versions under one prefix of an S3-compatible store the person keeps in their vault (Backblaze B2, Cloudflare R2, any store that speaks S3 ListObjectVersions). `store` names the store's values in the person's vault: <store>-key-id, <store>-secret, <store>-endpoint (an https root), <store>-bucket and <store>-region, such as downloads-store; they reach this run on private pipes, only for the account's owner, and each goes only to the hosts the vault keeps for it, so the only host reached is the store's own. Answers { name, file_id, size, uploaded_at } for each version (a delete marker is left out), a page of at most 1000, and where the next page starts. On Backblaze B2 the file id is the one a download by file id takes, so a release can pin it. It only reads; it never answers a key value or a signature. A refused key means the store's key in the vault is not current. Optional verify.expected switches to a current-object availability projection using ListObjectsV2, not historical versions: give a UTF-8-key-sorted manifest of {key, bytes}. It compares bounded pages internally and returns only counts, manifest indexes and numeric length discrepancies, without store labels, prefixes, object keys, bucket values, provider cursors or raw service errors. A missing index is reported only when an ordered page passes it or the listing ends. Resume an incomplete result with the same manifest and verify.start_index = next_index. checked_from/checked_to delimit only this call's verified range; complete means that range reached the end, not that earlier ranges were verified. This does not hash stored object bytes or make listing pages an atomic snapshot.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -56,69 +56,253 @@
             "version_id_marker": {
               "type": "string",
               "description": "For the next page: next_version_id_marker from the page before"
+            },
+            "verify": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expected"
+              ],
+              "description": "Read-only current-object proof with no provider keys or cursors in the result. Cannot be combined with version markers.",
+              "properties": {
+                "expected": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20000,
+                  "description": "Unique keys in strictly increasing UTF-8 byte order, all under prefix, with expected byte lengths. At most 2 MiB of key text and a safe-integer total length.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "bytes"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  }
+                },
+                "start_index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "First unverified index in the same expected manifest, normally the prior result's next_index. Must be below expected.length."
+                },
+                "max_pages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "description": "Most ListObjectsV2 pages in this call; default 16, each bounded by max_keys and an overall four-minute wall budget."
+                }
+              }
             }
           }
         },
         "output_schema": {
-          "type": "object",
-          "required": [
-            "store",
-            "prefix",
-            "versions",
-            "truncated"
-          ],
-          "properties": {
-            "store": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "prefix": {
-              "type": "string"
-            },
-            "versions": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "name",
-                  "file_id",
-                  "size",
-                  "uploaded_at"
-                ],
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "file_id": {
-                    "type": "string"
-                  },
-                  "size": {
-                    "type": "integer"
-                  },
-                  "uploaded_at": {
-                    "type": "string"
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "store",
+                "prefix",
+                "versions",
+                "truncated"
+              ],
+              "properties": {
+                "store": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "file_id",
+                      "size",
+                      "uploaded_at"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "file_id": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "uploaded_at": {
+                        "type": "string"
+                      }
+                    }
                   }
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "next_key_marker": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next_version_id_marker": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             },
-            "truncated": {
-              "type": "boolean"
-            },
-            "next_key_marker": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "next_version_id_marker": {
-              "type": [
-                "string",
-                "null"
-              ]
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "manifest_objects",
+                "checked_from",
+                "checked_to",
+                "checked_objects",
+                "matched_objects",
+                "matched_bytes",
+                "missing_objects",
+                "length_mismatches",
+                "pages_read",
+                "listed_objects",
+                "mode",
+                "missing_indexes",
+                "mismatches",
+                "complete",
+                "stop",
+                "progress_made",
+                "next_index"
+              ],
+              "properties": {
+                "manifest_objects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "checked_from": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "checked_to": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "checked_objects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "matched_objects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "matched_bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "missing_objects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "length_mismatches": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "pages_read": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "listed_objects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "mode": {
+                  "const": "expected_objects"
+                },
+                "missing_indexes": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "mismatches": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "index",
+                      "expected_bytes",
+                      "actual_bytes"
+                    ],
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "expected_bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "actual_bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "stop": {
+                  "enum": [
+                    "complete",
+                    "page_limit",
+                    "time_limit"
+                  ]
+                },
+                "progress_made": {
+                  "type": "boolean"
+                },
+                "next_index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
             }
-          }
+          ]
         },
         "invoke": {
           "kind": "container",
@@ -194,9 +378,76 @@
               "held_suffix": "-region",
               "fd": 7
             }
-          ]
+          ],
+          "max_run_ms": 300000
         },
-        "result_selector": "$"
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "store": "example-store",
+              "prefix": "release/"
+            },
+            "held": {
+              "example-store-key-id": "SYNTHETICKEYID",
+              "example-store-secret": "synthetic-secret-value",
+              "example-store-endpoint": "https://objects.example.test",
+              "example-store-bucket": "sample-bucket",
+              "example-store-region": "example-region-1"
+            },
+            "replies": [
+              {
+                "request": {
+                  "method": "GET",
+                  "url": "https://objects.example.test/sample-bucket"
+                },
+                "status": 200,
+                "body": "<ListVersionsResult><IsTruncated>false</IsTruncated><Version><Key>release/app.bin</Key><VersionId>synthetic-version</VersionId><Size>7</Size><LastModified>2026-12-05T00:00:00Z</LastModified></Version></ListVersionsResult>",
+                "headers": {
+                  "content-type": "application/xml"
+                }
+              }
+            ],
+            "shape_read_at": "2026-12-05"
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "store": "example-store",
+              "prefix": "sample-bucket/chunks/",
+              "verify": {
+                "expected": [
+                  {
+                    "key": "sample-bucket/chunks/a",
+                    "bytes": 7
+                  }
+                ]
+              }
+            },
+            "held": {
+              "example-store-key-id": "SYNTHETICKEYID",
+              "example-store-secret": "synthetic-secret-value",
+              "example-store-endpoint": "https://objects.example.test",
+              "example-store-bucket": "sample-bucket",
+              "example-store-region": "example-region-1"
+            },
+            "replies": [
+              {
+                "request": {
+                  "method": "GET",
+                  "url": "https://objects.example.test/sample-bucket"
+                },
+                "status": 200,
+                "body": "<ListBucketResult><EncodingType>url</EncodingType><KeyCount>1</KeyCount><IsTruncated>false</IsTruncated><Contents><Key>sample-bucket%2Fchunks%2Fa</Key><Size>7</Size></Contents></ListBucketResult>",
+                "headers": {
+                  "content-type": "application/xml"
+                }
+              }
+            ],
+            "shape_read_at": "2026-12-05"
+          }
+        ]
       }
     }
   ]

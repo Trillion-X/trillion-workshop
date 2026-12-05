@@ -167,7 +167,9 @@ const inputName = (path, input) => {
   return name;
 };
 const heldValue = (item, held, input) => {
-  const name = item.secret_name_from_input ? inputName(item.secret_name_from_input, input) : item.secret_name ?? item.vault_key ?? item.field_id ?? 'held';
+  const name = item.secret_name_from_input
+    ? inputName(item.secret_name_from_input, input) + (item.held_suffix ?? '')
+    : item.secret_name ?? item.vault_key ?? item.field_id ?? 'held';
   const given = held[name];
   if (given === undefined) return egress.canary_value.replace('{name}', name);
   return typeof given === 'string' ? given : JSON.stringify(given, madeUpKey);

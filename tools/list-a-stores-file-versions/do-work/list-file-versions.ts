@@ -9,6 +9,10 @@
 //   Backblaze's own API (Dec 4 2026, Files 0.1.27 and 0.1.28); this tool is that step, opened the way the put and remove tools
 //   open the store.
 //
+//   Optional stdin verify chooses verify-stored-objects.ts instead: current-object ListObjectsV2 pages
+//   are compared inside the same authorized run, and only counts, caller manifest indexes and numeric
+//   length discrepancies leave it. This avoids echoing provider names; the output filter is unchanged.
+//
 // NON-NEGOTIABLE INVARIANTS
 //   1. It only reads: one signed GET of the bucket's versions, never a write or a removal.
 //   2. The store is named by the input's `store`; its five vault values (`<store>-key-id`, `-secret`, `-endpoint`, `-bucket`,
@@ -22,6 +26,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { endpointOrigin, signRequest } from '../../read-objects-in-an-s3-store/do-work/read-objects.mjs';
+import { verifyStoredObjects } from './verify-stored-objects.ts';
 
 export const MOST_VERSIONS = 1000;
 const MOUNT = { keyId: 3, secret: 4, endpoint: 5, bucket: 6, region: 7 };
@@ -84,7 +89,9 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   try {
     const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
     const store = { keyId: read(MOUNT.keyId), secret: read(MOUNT.secret), endpoint: read(MOUNT.endpoint), bucket: read(MOUNT.bucket), region: read(MOUNT.region) };
-    console.log(JSON.stringify(await listFileVersions(input, { store })));
+    console.log(JSON.stringify(input.verify === undefined
+      ? await listFileVersions(input, { store })
+      : await verifyStoredObjects(input, { store })));
   } catch (error) {
     console.error((error as Error).message);
     process.exitCode = 1;

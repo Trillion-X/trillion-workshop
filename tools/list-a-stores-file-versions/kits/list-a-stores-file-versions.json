@@ -11,7 +11,10 @@
     "1. Keep the store's five values in your vault under one name: <store>-key-id, <store>-secret, <store>-endpoint (an https root), <store>-bucket and <store>-region, each reaching only the store's host. The key never appears in a request.",
     "2. Your AI calls do_one_thing_in_my_account with method tools:run, tool tool:list-a-stores-file-versions and input {store, prefix}.",
     "3. Read the answer: each version's name, file_id, size and uploaded_at. If truncated is true, ask again with key_marker and version_id_marker from the answer.",
-    "4. On Backblaze B2 a file_id is the id a download by file id takes (https://<download host>/b2api/v3/b2_download_file_by_id?fileId=ID), so a release can pin a file by it. A refused key (401 or 403) means a current key for that store belongs in the vault."
+    "4. On Backblaze B2 a file_id is the id a download by file id takes (https://<download host>/b2api/v3/b2_download_file_by_id?fileId=ID), so a release can pin a file by it. A refused key (401 or 403) means a current key for that store belongs in the vault.",
+    "5. To check current availability without returning provider names, keep unique {key, bytes} entries sorted by UTF-8 key bytes. Call the same tool with {store, prefix, verify:{expected:manifest}}. This uses current ListObjectsV2, not historical versions.",
+    "6. Keep each checked_from/checked_to range and its counts. Resolve missing_indexes and mismatches against your own manifest. If complete is false, repeat with the identical manifest and verify.start_index = next_index. A nonzero start_index does not prove earlier indexes; unchecked indexes are never missing.",
+    "7. Combine gap-free ranges and require zero missing objects and length mismatches before claiming current key/length coverage. This does not prove every object's content hash, make pages an atomic snapshot or authorize deletion."
   ],
   "worked_examples": [
     {
@@ -32,6 +35,37 @@
         }
       },
       "hands_back": "{\"store\":\"downloads-store\",\"prefix\":\"live-namespace/0.1.28-pool-cap/\",\"versions\":[{\"name\":\"live-namespace/0.1.28-pool-cap/blake3.txt\",\"file_id\":\"4_z...\",\"size\":235,\"uploaded_at\":\"2026-12-04T07:48:21.000Z\"}],\"truncated\":false,\"next_key_marker\":null,\"next_version_id_marker\":null}"
+    },
+    {
+      "title": "Check two expected objects without returning their provider names",
+      "ask": "Check that the two objects in my manifest are currently stored with their expected lengths.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:list-a-stores-file-versions",
+            "input": {
+              "store": "example-store",
+              "prefix": "archive/chunks/",
+              "verify": {
+                "expected": [
+                  {
+                    "key": "archive/chunks/a",
+                    "bytes": 7
+                  },
+                  {
+                    "key": "archive/chunks/b",
+                    "bytes": 11
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "hands_back": "A mode expected_objects result with checked_from 0, checked_to 2, matched_objects 2, matched_bytes 18, missing_objects 0, length_mismatches 0, complete true and next_index null. It contains no store label, prefix, key, bucket or provider cursor."
     }
   ]
 }
