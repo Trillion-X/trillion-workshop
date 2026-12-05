@@ -7,11 +7,12 @@ import { spawnSync } from 'node:child_process';
 import { continueCut, jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 
 const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
-const fakeCutter = `import json, pathlib, sys
+const fakeCutter = `import json, os, pathlib, sys
 request = pathlib.Path(sys.argv[sys.argv.index('--request') + 1])
 req = json.loads(request.read_text())
 phase, slug = sys.argv[1], sys.argv[-1]
 pathlib.Path(req['scratch'], 'called.json').write_text(json.dumps({'phase': phase, 'slug': slug, 'request': str(request), 'run': req['made_by_run']}))
+pathlib.Path(req['scratch'], 'model-environment.json').write_text(json.dumps({key: os.environ.get(key) for key in ['HF_HUB_OFFLINE', 'TRANSFORMERS_OFFLINE', 'HF_DATASETS_OFFLINE']}))
 if req.get('fixture_error'):
  print(json.dumps({'error': 'existing cutter refused this take'}))
  sys.exit(1)
@@ -94,6 +95,22 @@ test('timeline calls only the installed cutter with the original request and ret
   assert.deepEqual(called, { phase: 'timeline', slug: 'the-plan', request: f.job.request.path, run: f.job.run });
   assert.match(readFileSync(result.process.stdout, 'utf8'), /a progress line/);
   assert.equal(result.final.exists, false);
+});
+
+test('an explicit offline model policy disables model-network lookups without changing the original request', t => {
+  const f = fixture(t);
+  const before = readFileSync(f.job.request.path);
+  f.job.runtime.offline_models = true;
+  f.saveJob();
+  const result = f.run('timeline');
+  assert.equal(result.ok, true);
+  assert.equal(result.runtime.offline_models, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.scratch, 'model-environment.json'))), {
+    HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_DATASETS_OFFLINE: '1'
+  });
+  assert.deepEqual(readFileSync(f.job.request.path), before);
+  f.job.runtime.offline_models = 'true';
+  assert.throws(() => prepare(f.job), /offline_models must be a boolean/);
 });
 
 test('build refuses an existing final without invoking the cutter or changing it', t => {
