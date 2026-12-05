@@ -2,7 +2,7 @@
 //
 // A signed-in app asks for a one-use web link (POST /web-link) and the browser that opens it (GET /web-link/open) is signed in as the same
 // person, once. A used, expired or made-up link goes to the sign-in page and signs nobody in; the address it goes to is checked when the link
-// is made. These are the assertions of old trillion-rust src/account/sign_in/sessions.rs (web_link_... test, 2b8b821a4 lines 454-482) and
+// is made. These are the assertions of the previous engine’s src/account/sign_in/sessions.rs (web_link_... test, 2b8b821a4 lines 454-482) and
 // routes.rs (a_web_link_opened_on_the_sign_in_page..., 2107-2125), in the Better Auth tool's own shape.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';

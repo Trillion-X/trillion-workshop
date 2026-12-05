@@ -1,6 +1,6 @@
 // tools/better-auth-official/test/safe-next.test.mjs
 //
-// The return path after sign-in stays on this origin. These are the assertions old trillion-rust src/account/sign_in/routes.rs made for
+// The return path after sign-in stays on this origin. These are the assertions the previous engine’s src/account/sign_in/routes.rs made for
 // `safe_next` (2b8b821a4, tests next_paths_stay_on_this_origin and a_base_path_is_kept_on_the_default_next), so the port keeps every one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
