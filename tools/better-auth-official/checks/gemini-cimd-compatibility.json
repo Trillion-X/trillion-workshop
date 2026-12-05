@@ -3,16 +3,22 @@
     {
       "id": "install-owned-auth-dependencies",
       "run": [
-        "/usr/bin/env", "npm", "ci",
-        "--prefix", "{checkout}/tools/better-auth-official",
-        "--ignore-scripts", "--no-audit", "--no-fund"
+        "/usr/bin/env",
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { spawnSync } from 'node:child_process';\nconst cwd = process.argv[1];\nconst version = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL' });\nconsole.log(JSON.stringify({ node: process.version, npm: version.stdout?.trim(), package_directory: cwd }));\nif (version.status !== 0) { console.error(version.error?.code ?? 'npm-version-failed'); process.exit(1); }\nconst result = spawnSync('npm', ['ci', '--workspaces=false', '--ignore-scripts', '--no-audit', '--no-fund', '--fetch-retries=0'], { cwd, encoding: 'utf8', timeout: 240000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });\nif (result.stdout) process.stdout.write(result.stdout);\nif (result.stderr) process.stderr.write(result.stderr);\nconsole.log(JSON.stringify({ install_exit: result.status, signal: result.signal, error_code: result.error?.code ?? null }));\nprocess.exit(result.status ?? (result.error?.code === 'ETIMEDOUT' ? 124 : 1));",
+        "{checkout}/tools/better-auth-official"
       ],
       "seconds": 300
     },
     {
       "id": "focused-auth-compatibility",
       "run": [
-        "/usr/bin/env", "node", "--test", "--test-timeout=45000",
+        "/usr/bin/env",
+        "node",
+        "--test",
+        "--test-timeout=45000",
         "{checkout}/tools/better-auth-official/test/cimd-options.test.mjs",
         "{checkout}/tools/better-auth-official/test/cimd-cross-origin-keys.test.mjs",
         "{checkout}/tools/better-auth-official/test/check-cimd-client.test.mjs",
@@ -27,7 +33,10 @@
     {
       "id": "postgres-auth-regressions",
       "run": [
-        "/usr/bin/env", "node", "--test", "--test-timeout=180000",
+        "/usr/bin/env",
+        "node",
+        "--test",
+        "--test-timeout=180000",
         "{checkout}/tools/better-auth-official/test/cimd-connect.test.mjs",
         "{checkout}/tools/better-auth-official/test/connect-flow.test.mjs",
         "{checkout}/tools/better-auth-official/test/consent-grants.test.mjs",
