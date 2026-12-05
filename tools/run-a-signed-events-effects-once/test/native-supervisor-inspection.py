@@ -13,6 +13,7 @@ child and cleanup observation is a separate bounded JSON line, so the source
 checker's per-line receipt ceiling cannot hide later observations.
 """
 import hashlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -34,11 +35,11 @@ REPORT_INVALID = False
 
 def emit_record(stage, **fields):
     global REPORT_INVALID
-    row = {'schema': 'native-inspector-v2', 'stage': stage, **fields}
+    row = {'schema': 'native-inspector-v3', 'stage': stage, **fields}
     wire = json.dumps(row, separators=(',', ':'), sort_keys=True)
     if len(wire.encode('utf-8')) >= 350:
         REPORT_INVALID = True
-        wire = json.dumps({'schema': 'native-inspector-v2', 'stage': 'report',
+        wire = json.dumps({'schema': 'native-inspector-v3', 'stage': 'report',
                            'refused': 'record-exceeded-349-bytes'}, separators=(',', ':'))
     print(wire, flush=True)
 
@@ -50,7 +51,7 @@ def compact_observation(value):
              'started_nonempty': 'started', 'parent_matches': 'parent_match',
              'group_is_child_pid': 'group_match', 'within_owner_two_second_bound': 'within_2s',
              'elapsed_ms': 'ms', 'error_class': 'error_class', 'errno': 'errno',
-             'reader_error': 'reader_error'}
+             'reader_error': 'reader_error', 'kernel': 'kernel'}
     return {short: value[name] for name, short in names.items() if value.get(name) is not None}
 
 
@@ -62,6 +63,34 @@ def failed(error):
     if str(error) in ALLOWED_MESSAGES:
         value['reader_error'] = str(error)
     return value
+
+
+def kernel_call_observation(inspector, pid):
+    """Expose only the return count/errno hidden by the original reader.
+
+    This is a second read of self or the same unreaped direct child, using
+    exactly the owner's library, flavor, struct and signature. It supplies no
+    identity, admission or alternative success path. Nothing is patched into
+    the registered inspector; its original observation still decides success.
+    """
+    ffi = inspector.ctypes
+    expected = ffi.sizeof(inspector.ProcBsdInfo)
+    try:
+        library = ffi.CDLL('/usr/lib/libproc.dylib', use_errno=True)
+        call = library.proc_pidinfo
+        call.argtypes = [ffi.c_int, ffi.c_int, ffi.c_uint64, ffi.c_void_p, ffi.c_int]
+        call.restype = ffi.c_int
+        info = inspector.ProcBsdInfo()
+        # The saved ctypes errno is reset for this single observation only.
+        # Preserve the result immediately; no later libc call can replace it.
+        ffi.set_errno(0)
+        copied = call(pid, inspector.PROC_PIDTBSDINFO, 0, ffi.byref(info), expected)
+        error = ffi.get_errno()
+        return {'rc': copied, 'expect': expected, 'errno': error,
+                'name': errno.errorcode.get(error, 'NONE' if error == 0 else 'UNKNOWN'),
+                'pid_match': info.pbi_pid == pid if copied == expected else None}
+    except Exception as error:
+        return {'expect': expected, 'exception': type(error).__name__[:32]}
 
 
 def observation(inspector, pid, expected_parent=None):
@@ -119,9 +148,14 @@ def main():
         inspector.__file__ = str(INSPECTOR)
         exec(compile(source, str(INSPECTOR), 'exec'), inspector.__dict__)
         report['inspector_imported'] = True
-        emit_record('source', imported=True)
+        emit_record('source', imported=True, bsdinfo_size=inspector.ctypes.sizeof(inspector.ProcBsdInfo),
+                    pid_offset=inspector.ProcBsdInfo.pbi_pid.offset,
+                    birth_offset=inspector.ProcBsdInfo.pbi_start_tvsec.offset,
+                    pointer_bytes=inspector.ctypes.sizeof(inspector.ctypes.c_void_p),
+                    flavor=inspector.PROC_PIDTBSDINFO)
         phase = 'self-inspection'
         report['self'] = observation(inspector, os.getpid())
+        report['self']['kernel'] = kernel_call_observation(inspector, os.getpid())
         emit_record('self', **compact_observation(report['self']))
         if report['self'].get('read') != 'complete':
             return code
@@ -145,6 +179,8 @@ def main():
                 'exited_before_probe': exited,
                 **({'read': 'not-attempted-after-child-exit'} if exited else
                    observation(inspector, child.pid, os.getpid()))})
+            if not exited:
+                report['child_observations'][-1]['kernel'] = kernel_call_observation(inspector, child.pid)
             emit_record('child', n=index, delay_s=delay, exited_before_probe=exited,
                         **compact_observation(report['child_observations'][-1]))
             if exited:
