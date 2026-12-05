@@ -54,12 +54,39 @@
               },
               "description": "plan only these tool folders"
             },
+            "together": {
+              "type": "boolean",
+              "description": "Plan only: explicitly review at least two existing copies named in only as one atomic update. The plan checks their complete merged dependency tree and apply reproduces its review_commit before publishing one group branch. Any unresolved member blocks the whole group."
+            },
             "add_dependencies": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
               "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-              "description": "Plan the given missing registry copies and exactly one existing tool in only as one reviewed update."
+              "description": "Plan the given missing copies and exactly one existing tool in only as one reviewed update. Without dependency_sources, read the existing copy's registry; with it, use each exact direct source."
+            },
+            "dependency_sources": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+              "description": "Plan only: optional direct pinned sources keyed by exactly the add_dependencies names. The genuine add owner creates the copies and records inside the private clone. Plan retains this map under dependencies.sources for exact replay on apply.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["repo", "path", "commit"],
+                "properties": {
+                  "repo": { "type": "string", "minLength": 1, "description": "A reachable repository address with no embedded HTTPS credentials, never a local path." },
+                  "path": { "type": "string", "minLength": 1, "description": "The source folder inside that repository, or . for its root." },
+                  "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                  "paths": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "minLength": 1 },
+                    "description": "Optional exact files inside the source folder; unselected files are neither copied nor synchronized."
+                  }
+                }
+              }
             },
             "take_upstream": {
               "type": "object",
@@ -136,7 +163,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "plan answers record_blake3, because? and tools (name -> {state, files, upstream_commit, renames?, why?, said?, closure?}); apply answers forked, conflicts, unchanged, project_only, waiting, gap?, skipped and refused.",
+          "description": "plan answers record_blake3, because? and tools (name -> {state, files, upstream_commit, renames?, why?, said?, closure?}); an explicit together group also records together and its verified review_commit when all members can settle. apply answers forked, conflicts, unchanged, project_only, waiting, gap?, skipped and refused.",
           "properties": {
             "state": { "enum": ["unchanged", "refused", "conflict", "proposed"] },
             "repo": { "type": "string" },
@@ -147,6 +174,12 @@
             "created": { "type": "boolean" },
             "said": { "type": "string" },
             "project_tip": { "type": "string", "description": "The exact Git revision used for the plan." },
+            "together": { "const": true, "description": "The explicitly selected existing copies form one indivisible review group." },
+            "review_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "The exact complete group commit prepared privately by plan, absent while any member is unresolved. Apply must reproduce it before publication."
+            },
             "dependencies": {
               "type": "object",
               "description": "The proposed dependency copy receipts, or the refusal from staging them."

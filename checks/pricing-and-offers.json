@@ -35,9 +35,7 @@
         "tools/add-a-tool-to-a-project/test/local-clone.test.ts",
         "tools/add-a-tool-to-a-project/test/selected-dependency.test.ts",
         "tools/add-a-tool-to-a-project/test/import-name-safety.test.ts",
-        "tools/offer-changes-between-a-copied-tool-and-its-source/test/add-dependency.test.ts",
-        "tools/offer-changes-between-a-copied-tool-and-its-source/test/project-layout.test.ts",
-        "tools/offer-changes-between-a-copied-tool-and-its-source/test/git-access.test.ts"
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/*.test.ts"
       ],
       "seconds": 300
     },

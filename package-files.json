@@ -36075,6 +36075,22 @@
     "numpy"
    ],
    "at": "/opt/check-a-rendered-video/do-work"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
   }
  ],
  "tool:measure-a-reference-video": [],
@@ -64996,6 +65012,48 @@
   }
  ],
  "tool:send-to-a-webhook": [],
+ "tool:send-verified-local-files-through-files": [
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/send-files-through-the-files-tool.mjs",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/tools/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/tools/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/tools/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:serve-the-task-pages": [
   {
    "package": "see-what-is-being-worked-on",
