@@ -115,7 +115,7 @@ export function lineValues(text, joiningWords) {
   const words = String(text).trim().replace(/\s+/g, ' ');
   const count = words ? words.split(' ').length : 0;
   return {
-    text: words.slice(0, 200),
+    text: words,
     words: count,
     sentence: /[.!?]["'”)]?$/.test(words) && count >= 4,
     capitals: words === words.toUpperCase() && /[A-Z]/.test(words) && count > 1,

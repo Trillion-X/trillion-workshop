@@ -63,6 +63,9 @@ const IN_PAGE = String.raw`
   const box = element => { const b = element.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width), top: Math.round(b.top + scrollY), height: Math.round(b.height), middle_x: Math.round(b.left + b.width / 2), middle_y: Math.round(b.top + b.height / 2) }; };
   const firstShown = selectors => { for (const selector of selectors) for (const element of document.querySelectorAll(selector)) if (shown(element)) return element; return null; };
   const allShown = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))].filter(shown);
+  // A disabled control is shown information, not an available pointer target. Native :disabled includes a disabled
+  // fieldset (and its first-legend exception); aria-disabled and inert can belong to the control's containing region.
+  const pressable = element => !element.matches(':disabled') && !element.closest('[aria-disabled="true"], [inert]');
   // Words drawn in a box of a pixel or two are for screen readers only (a visually hidden label), not shown copy, so
   // the shown words of an element leave out every such descendant (a plan line's "Included:" said to a screen reader).
   const hiddenLabel = element => { const b = element.getBoundingClientRect(); return b.width <= 2 || b.height <= 2; };
@@ -106,7 +109,7 @@ async function controlHitAreas(page, reads) {
   const readings = [], notRead = [];
   try {
     const listed = await page.send('Runtime.evaluate', { objectGroup: group, returnByValue: false,
-      expression: inPage("return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline');", reads) });
+      expression: inPage("return allShown(args.controls).filter(pressable).filter(control => getComputedStyle(control).display !== 'inline');", reads) });
     if (listed.exceptionDetails) throw new Error(listed.exceptionDetails.text);
     const { result: properties } = await page.send('Runtime.getProperties', { objectId: listed.result.objectId, ownProperties: true });
     for (const property of properties.filter(one => /^\d+$/.test(one.name))) {
@@ -318,7 +321,7 @@ const READERS = {
   async controls(page, reads) {
     if (reads.minimum_hit_size !== undefined) return controlHitAreas(page, reads);
     // A link set inside a sentence (display inline) is exempt from the size rule (WCAG 2.5.8, its inline exception).
-    const read = await evaluate(page, inPage(`return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline').map(control => { const at = box(control); return { text: (words(control) || control.getAttribute('aria-label') || '').slice(0, 40), width: at.width, height: at.height, smaller: Math.min(at.width, at.height) }; });`, reads));
+    const read = await evaluate(page, inPage(`return allShown(args.controls).filter(pressable).filter(control => getComputedStyle(control).display !== 'inline').map(control => { const at = box(control); return { text: (words(control) || control.getAttribute('aria-label') || '').slice(0, 40), width: at.width, height: at.height, smaller: Math.min(at.width, at.height) }; });`, reads));
     if (!read.length) return { readings: [], why: 'no shown control the selectors name' };
     return { readings: read.map(control => ({ values: control, where: control.text })) };
   },

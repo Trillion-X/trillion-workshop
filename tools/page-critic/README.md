@@ -33,11 +33,19 @@ The result retains `rendered_labels` for readable as well as too-small labels. I
 
 ## Control hit areas
 
+A control that is unavailable through native disabled state (including disabled fieldsets), `aria-disabled="true"` on itself or its containing region, or an inert region is not a pressable target. Both the visible-box and hit-area readers leave it unjudged. The same control is measured when it becomes enabled; no minimum or failure comparison changes.
+
 A caller can set `reads.minimum_hit_size` on a `controls` rule when the question concerns the area that receives a pointer, including an enabled `::before` or `::after` expansion. The value is the owner's positive finite minimum in CSS pixels. The existing visible-box reader remains the default when that value is absent.
 
 The optional reader uses Chromium's actual pseudo-element geometry and hit observations. It records an observed minimum square only when the requested CSS-pixel grid and boundary points all target the same control. An insufficient possible region can establish a small target. Clipped, overlapping, nonrectangular or unsupported geometry that does not yield a witness stays in `not_read`; failed samples do not prove that no acceptable target exists. Visible dimensions are retained separately. This measurement is not a continuous-geometry proof or a future-state guarantee.
 
 The owner supplies its existing `fails_when` comparison, calibration cases, selectors and widths. For example, an owner whose minimum is 24 uses `reads.minimum_hit_size: 24` and its existing `smaller < 24` comparison. The reader does not introduce a global minimum or declare a rule qualified without its calibration.
+
+## Complete text and applicable components
+
+`lineValues` retains the complete normalized line. The writer and rendered-page judge receive the same words, including a material clause beyond character 200. A rule's declared word scope still selects the lines it is about; the model owner refuses content exceeding its declared reading capacity rather than trimming it into a different claim.
+
+Applicability belongs to rule DATA. `none_means_not_applicable` can describe an absent optional accent or hover trigger; a present trigger that never opens still produces its failed reading. `applies_when_present` names the component context, while its reading selectors name the required child: a pictured article without its body stays `not_read`. A prose rule can leave out the product-name heading through its existing `skip_inside` selectors without exempting the same words in prose or every heading. `test/reader-scope.test.mjs` exercises those distinctions against real rendered fixtures without changing any production rule's gold examples or thresholds.
 
 ## Frame, reduced-motion and page-order rules
 
