@@ -873,6 +873,15 @@ def pictures(p, lay, reader, work, rules):
             t = last_picture_second(prev, fr)
             hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
             hold['id'] = seg_id(i) + 'p'
+            # A breath continues the picture just shown. A voiced line's over, or the last part of a split span, can have
+            # no entry in spans: searching that recording again can borrow another shot's crop and colour instead.
+            # Keep the exact preceding moving shot (or the measured shot its still already follows) through framing,
+            # upscaled-source substitution and shot matching.
+            previous_match = prev.get('shot_match') or {}
+            if previous_match.get('group'):
+                hold['shot_match'] = {'like': prev['id']}
+            elif previous_match.get('like'):
+                hold['shot_match'] = {'like': previous_match['like']}
             clips.append(hold)
         n = lay['frames'][i]
         if piece[i] == 'card':
