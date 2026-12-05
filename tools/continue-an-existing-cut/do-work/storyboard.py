@@ -24,7 +24,7 @@ LIMIT = 32 * 1024 * 1024
 IDENTITY = re.compile(r"1f:[0-9a-f]{64}")
 STILL_KEYS = frozenset(("id", "kind", "source", "in", "out", "frames", "muted", "still",
     "reframe", "crop", "crop_rect", "grade", "grade_encoding", "grade_lut_ref", "shot_match",
-    "framing", "sharpen", "transfer", "gamut", "matrix", "range", "bits", "why"))
+    "framing", "sharpen", "transfer", "gamut", "matrix", "matrix_from", "range", "bits", "why"))
 
 
 def refuse(message):

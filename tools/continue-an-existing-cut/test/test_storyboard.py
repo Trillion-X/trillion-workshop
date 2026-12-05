@@ -41,6 +41,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_one_frame_keeps_grade_crop_and_same_reframe_clock(self):
         clip = {'id': '00', 'kind': 'clip', 'source': ID, 'in': 12, 'out': 14, 'frames': 60,
+                'matrix': 'bt709', 'matrix_from': 'default: the stream says no matrix and has 1920 lines (HD is Rec.709)',
                 'grade': 'lut3d=file=look.cube', 'crop_rect': {'x': .2, 'y': 0, 'w': .6, 'h': 1},
                 'reframe': {'track': [{'t': 0, 'cx': .2}, {'t': 2, 'cx': .8}]}, 'sharpen': .1}
         before = copy.deepcopy(clip)
@@ -49,6 +50,8 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(frame['still'], {'at': 13})
         self.assertEqual(frame['grade'], clip['grade'])
         self.assertEqual(frame['crop_rect'], clip['crop_rect'])
+        self.assertEqual(frame['matrix_from'], clip['matrix_from'])
+        self.assertEqual(storyboard.windows({'spine': {'segments': [clip]}}, {'segments': [{}]}, 30)[1], 60)
         self.assertEqual([p['t'] for p in frame['reframe']['track']], [-1, 1])
         self.assertEqual(clip, before)
 
