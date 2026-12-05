@@ -30,6 +30,7 @@ type Verify = { expected: Expected[]; start_index?: number; max_pages?: number }
 type Input = { store?: string; prefix: string; max_keys?: number; verify: Verify; key_marker?: string; version_id_marker?: string };
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 type ObjectSize = { key: string; size: number };
+type Options = { store: Store; fetchImpl?: Fetch; nowMs?: () => number };
 
 export class InventoryRefused extends Error {
   constructor(code: string, message: string) { super(code + ': ' + message); this.name = 'InventoryRefused'; }
@@ -147,9 +148,9 @@ async function pageText(response: Response) {
   catch { throw invalidPage(); }
 }
 
-export async function verifyStoredObjects(input: Input, {
+async function checkStoredObjects(input: Input, {
   store, fetchImpl = fetch as Fetch, nowMs = Date.now,
-}: { store: Store; fetchImpl?: Fetch; nowMs?: () => number }) {
+}: Options) {
   const { expected, start, pages, most } = checkedInput(input);
   const origin = checkedOrigin(store);
   const started = nowMs();
@@ -225,4 +226,14 @@ export async function verifyStoredObjects(input: Input, {
     complete, stop, progress_made: index > start,
     next_index: complete ? null : index,
   };
+}
+
+// The CLI prints a thrown error's message. Keep every unexpected implementation/transport error
+// behind this verification-only boundary as well: even cancellation can carry untrusted words.
+export async function verifyStoredObjects(input: Input, options: Options) {
+  try { return await checkStoredObjects(input, options); }
+  catch (error) {
+    if (error instanceof InventoryRefused) throw error;
+    throw new InventoryRefused('inventory_internal', 'The inventory proof could not be completed. Retry the unverified part of the manifest.');
+  }
 }

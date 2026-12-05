@@ -14,7 +14,8 @@
 //   length discrepancies leave it. This avoids echoing provider names; the output filter is unchanged.
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. It only reads: one signed GET of the bucket's versions, never a write or a removal.
+//   1. It only reads: one signed ListObjectVersions GET normally, or bounded ListObjectsV2 GETs for verify.
+//      Neither mode sends HEAD requests, writes or removals.
 //   2. The store is named by the input's `store`; its five vault values (`<store>-key-id`, `-secret`, `-endpoint`, `-bucket`,
 //      `-region`) are mounted by the engine on descriptors 3 to 7 of this one process and never in its input. The request goes
 //      to the store's own endpoint only (the read tool's `endpointOrigin`), signed by the read tool's `signRequest`.

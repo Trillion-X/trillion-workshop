@@ -200,6 +200,20 @@ test('malformed, unsorted, out-of-prefix or unencoded provider pages cannot prod
   for (const body of bodies) await assert.rejects(verifyStoredObjects(request([['a', 1], ['z', 2]]), { store: STORE, fetchImpl: async () => new Response(body) }), /inventory_response/);
 });
 
+test('an unexpected body-cancellation error is replaced with fixed words at the verification boundary', async () => {
+  const raw = 'untrusted-cancellation-' + STORE.secret + '-' + STORE.endpoint;
+  const body = new ReadableStream({ cancel() { throw new Error(raw); } });
+  await assert.rejects(verifyStoredObjects(request([['a', 1]]), {
+    store: STORE, fetchImpl: async () => new Response(body, { status: 403 }),
+  }), error => {
+    assert.match(String(error), /inventory_internal/);
+    assert.equal(String(error).includes(raw), false);
+    assert.equal(String(error).includes(STORE.secret), false);
+    assert.equal(String(error).includes(STORE.endpoint), false);
+    return true;
+  });
+});
+
 test('a repeated provider cursor is refused without returning it', async () => {
   let page = 0;
   const cursor = 'private-repeating-provider-cursor';
