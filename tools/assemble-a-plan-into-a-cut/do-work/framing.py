@@ -34,6 +34,7 @@ What a picked layout becomes in the edit (media-composition video-compose):
                                       framing.fill, e.g. a blurred copy of itself); it cannot slide
 Each framed clip carries framing {layout, zoom, why} and work/framing.json keeps every clip's choice and every candidate.
 """
+import copy
 import json
 import os
 import subprocess
@@ -223,7 +224,7 @@ def shown_box(box, window, frame):
     return [round((box[0] - x) * s + ox, 1), round((box[1] - y) * s + oy, 1), round((box[2] - x) * s + ox, 1), round((box[3] - y) * s + oy, 1)]
 
 
-def judge_detail(c, candidate, shot_frames, size, frame, rules, detail):
+def judge_detail(c, candidate, shot_frames, size, frame, rules, detail, sharpen_only=None):
     """(passes, sharpen, record) of one candidate drawn as the edit would draw it: samples frames with a box, the window at each
     (a sliding one where it is then), measured on the person's region; tried again with detail.sharpen when it is under the floor"""
     known = [f for f in shot_frames if f.get('box')]
@@ -231,7 +232,8 @@ def judge_detail(c, candidate, shot_frames, size, frame, rules, detail):
     picks = [known[round(k * (len(known) - 1) / max(1, n - 1))] for k in range(min(n, len(known)))]
     scaler = (rules.get('encode') or {}).get('scaler')
     band = float(detail.get('band_from', 0.6))
-    tries = [0.0] + ([float(detail['sharpen'])] if detail.get('sharpen') else [])
+    tries = ([float(sharpen_only)] if sharpen_only is not None else
+             [0.0] + ([float(detail['sharpen'])] if detail.get('sharpen') else []))
     record = {'samples': [], 'tries': []}
     for sharpen in tries:
         values = []
@@ -291,12 +293,106 @@ def why_not(candidates):
     return '; '.join(f"{c['layout']}: {c.get('why') or str(c.get('out_of_view_frames')) + ' frames out of view'}" for c in candidates)
 
 
+def choose_recording(members, request, rule, rules, ident, up, made, limits):
+    """One constant geometry and quality choice for every requested window of one recording.
+
+    Movement is the union of the already measured windows. Detail is still
+    checked on every window's own source times and grade. Baked upscales are
+    adopted only as a complete set under that exact common crop/settings key;
+    a late fact for one window cannot change only that window's composition.
+    """
+    started = time.monotonic()
+    frame = rules['frame']
+    size = members[0][1]
+    if any(one[1] != size for one in members):
+        raise Refused('One recording has inconsistent source dimensions; it cannot share a framing choice.')
+    constant = {**request, 'layouts': [{key: value for key, value in layout.items() if key != 'pan_max_per_s'}
+                                      for layout in request['layouts'] if layout.get('sizing') != 'follow']}
+    shot = {'id': members[0][0]['id'], 'frames': [value for _, _, _, measured in members for value in measured['frames']]}
+    _, candidates = ftm.pick(shot, size, constant)
+    missing = [c['id'] for c, _, _, measured in members if not any(value.get('box') for value in measured['frames'])]
+    for layout in request['layouts']:
+        if layout.get('sizing') == 'follow':
+            candidates.append({'layout': layout['name'], 'fits': False, 'why': 'recording scope requires one constant window'})
+    if missing:
+        for candidate in candidates:
+            candidate.update(fits=False, why='no movement measured for recording spans: ' + ', '.join(missing))
+    chosen, common_sharpen, asks = {}, 0.0, []
+    for candidate in candidates:
+        if not renderable(candidate, frame) or candidate.get('pan'):
+            continue
+        detail = rule.get('detail')
+        records, passed = {}, True
+        if detail:
+            attempts = [0.0] + ([float(detail['sharpen'])] if detail.get('sharpen') else [])
+            for sharpen in attempts:
+                records, passed = {}, True
+                for c, _, window, measured in members:
+                    # A standalone held frame has its own measured source window.
+                    # Matched holds inherit the selected moving shot later.
+                    moving = c if 'in' in c else {**c, 'in': window[0], 'out': window[1]}
+                    ok, _, record = judge_detail(moving, candidate, measured['frames'], size, frame, rules, detail,
+                                                 sharpen_only=sharpen)
+                    records[c['id']] = record
+                    passed &= ok
+                if passed:
+                    common_sharpen = sharpen
+                    break
+            candidate['detail'] = {'scope': 'recording', 'by_clip': copy.deepcopy(records)}
+        if passed:
+            chosen = {c['id']: {**copy.deepcopy(candidate), **({'detail': records[c['id']]} if detail else {})}
+                      for c, _, _, _ in members}
+            break
+        failures = [cid for cid, record in records.items() if not record['tries'][-1]['passes']]
+        candidate['why'] = 'the common crop is below the quality floor in: ' + ', '.join(failures)
+        if not up or not fills(candidate['window'], frame) or any('in' not in c or not ident.get(c['source']) for c, _, _, _ in members):
+            continue
+        values, results, all_kept = {}, {}, True
+        for c, _, _, _ in members:
+            sample = {**candidate, 'detail': records[c['id']]}
+            asked = upscale_window(c, sample, size, frame, rules, ident)
+            value = made.get(asked['identity'], asked['part'])
+            record = {'part': asked['part'], 'settings': up['settings'], 'state': 'asked: not made yet'}
+            if value is None:
+                asks.append(asked)
+                all_kept = False
+            else:
+                ok, why = picture_detail.judged(value.get('samples') or [], limits)
+                expected_frames = max(1, int(round((asked['out'] - asked['in']) * asked['fps'])))
+                complete = (value.get('size') == [frame['width'], frame['height']]
+                            and value.get('frames') == expected_frames
+                            and abs(float(value.get('fps', 0)) - asked['fps']) <= .0001
+                            and abs(float(value.get('seconds', 0)) - (asked['out'] - asked['in'])) <= 1 / asked['fps'])
+                if not complete:
+                    ok, why = False, 'the kept window does not prove the full expected size, rate and frame count'
+                record.update(state='kept', identity=value.get('identity'), passes=ok, why=why, samples=value.get('samples'))
+                values[c['id']] = value
+                all_kept &= ok
+            results[c['id']] = record
+        candidate['upscale'] = {'scope': 'recording', 'all_windows_kept_and_passed': all_kept, 'by_clip': results}
+        if all_kept:
+            chosen = {c['id']: {**copy.deepcopy(candidate), 'detail': records[c['id']],
+                                'upscale': results[c['id']], 'upscaled': values[c['id']]}
+                      for c, _, _, _ in members}
+            common_sharpen = 0.0
+            break
+        candidate['why'] += '; the exact common crop has no complete passing upscale set'
+    seconds = round(time.monotonic() - started, 2)
+    # The geometry and all candidate verdicts are shared, while each adopted
+    # upscale and sampled-detail receipt still belongs to its actual window.
+    return {c['id']: (chosen.get(c['id']), common_sharpen, copy.deepcopy(candidates), seconds if index == 0 else 0.0, [])
+            for index, (c, _, _, _) in enumerate(members)}, asks
+
+
 def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_facts):
     """(clips, decisions, sizes): each clip of a source whose shape is not the frame's placed by the request's framing rule; decisions
     (also work/framing.json) say for each what was picked and why. Without the rule: the clips as they are and no decisions."""
     rule = rules.get('framing')
     if not rule:
         return clips, None, {}
+    scope = rule.get('scope', 'window')
+    if scope not in ('window', 'recording'):
+        raise Refused(f'{p.slug}: framing.scope must be window or recording')
     reader = {k: v for k, v in {**(rule.get('detector') or {}), **(req.get('movement_reader') or {})}.items()
               if not k.startswith('why')}
     missing = [k for k in READER_KEYS if k not in reader]
@@ -314,6 +410,21 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     sizes = {s: probe(s) for s in sorted({c['source'] for c in clips if c.get('source')})}
     wide = lambda c: c.get('source') and abs((sizes[c['source']]['width'] / sizes[c['source']]['height'])
                                               / (frame['width'] / frame['height']) - 1) > SAME_SHAPE
+    recording_of = lambda c: ident.get(c.get('source')) or c.get('source')
+    if scope == 'recording':
+        source_shapes = {}
+        for c in clips:
+            if not c.get('source'):
+                continue
+            shape = (sizes[c['source']]['width'], sizes[c['source']]['height'])
+            previous = source_shapes.setdefault(recording_of(c), shape)
+            if shape != previous:
+                raise Refused('One recording has inconsistent source dimensions; it cannot share a framing choice.')
+        # A fallback must be the same complete source picture too, never an old
+        # crop or a per-window reframe that happened to enter this pass.
+        fill = fit_of(rules)
+        clips = [{**{key: value for key, value in c.items() if key not in ('crop_rect', 'reframe', 'sharpen')},
+                  'reframe': dict(fill)} if wide(c) else c for c in clips]
     step = 1.0 / float(reader['sample_fps'])
     by_id = {c['id']: c for c in clips}
 
@@ -321,7 +432,8 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
         if 'in' in c:
             return (float(c['in']), float(c['out']))
         like = (c.get('shot_match') or {}).get('like')
-        if like and like in by_id and 'in' in by_id[like]:
+        if (like and like in by_id and 'in' in by_id[like]
+                and (scope != 'recording' or recording_of(c) == recording_of(by_id[like]))):
             return None
         at = float(c['still']['at'])
         return (at, at + step)
@@ -390,31 +502,66 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     # request, the movement reader and its model, the upscaler's settings, the build's rules and the code in the fingerprint.
     # A choice that asked the upscaler or took its picture is not kept: it changes when the upscaled window is made.
     moving = [c for c in clips if wide(c) and window_of(c) is not None]
-    choices = Kept(facts_of(req), 'framing_choice', {'rule': rule, 'frame': frame, 'request': request, 'reader': {k: reader[k] for k in READER_KEYS}, 'model': model_identity,
-                                                     'upscaler': up['settings'] if up else None, 'rules': rules, 'code': code_of_choice()},
-                   [ident.get(c['source']) for c in moving])
     choice_of, kept_ids = {}, set()
+    if scope == 'recording':
+        choices = Kept(facts_of(req), 'framing_recording_choice',
+                       {'rule': rule, 'frame': frame, 'request': request, 'reader': {k: reader[k] for k in READER_KEYS},
+                        'model': model_identity, 'upscaler': up['settings'] if up else None, 'rules': rules, 'code': code_of_choice()},
+                       [ident.get(c['source']) for c in moving])
+        groups = {}
+        for c in moving:
+            size = (sizes[c['source']]['width'], sizes[c['source']]['height'])
+            w = window_of(c)
+            shot = {'id': c['id'], 'frames': frames.get((c['source'], part_of(w[0], w[1] - w[0]))) or []}
+            groups.setdefault(recording_of(c), []).append((c, size, w, shot))
+        for recording, members in groups.items():
+            key = Kept.short([{'id': c['id'], 'window': w, 'grade': c.get('grade'), 'reframe': c.get('reframe'),
+                               'in': c.get('in'), 'size': list(size)} for c, size, w, _ in members])
+            identity = ident.get(members[0][0]['source'])
+            got = choices.get(identity, key)
+            if got is not None:
+                for c, _, _, _ in members:
+                    item = got[c['id']]
+                    choice_of[c['id']] = (item['chosen'], item['sharpen'], item['candidates'], 0.0, [])
+                    kept_ids.add(c['id'])
+                continue
+            selected, asks = choose_recording(members, request, rule, rules, ident, up, made, limits)
+            choice_of.update(selected)
+            seen_asks = {(one['identity'], one['part']) for one in wanted}
+            for asked in asks:
+                if (asked['identity'], asked['part']) not in seen_asks:
+                    wanted.append(asked)
+                    seen_asks.add((asked['identity'], asked['part']))
+            if not any('upscale' in candidate for value in selected.values() for candidate in value[2]):
+                choices.put(identity, key, {cid: {'chosen': value[0], 'sharpen': value[1], 'candidates': value[2]}
+                                            for cid, value in selected.items()})
+        choices.keep()
+    else:
+        choices = Kept(facts_of(req), 'framing_choice', {'rule': rule, 'frame': frame, 'request': request, 'reader': {k: reader[k] for k in READER_KEYS}, 'model': model_identity,
+                                                         'upscaler': up['settings'] if up else None, 'rules': rules, 'code': code_of_choice()},
+                       [ident.get(c['source']) for c in moving])
+        choice_of, kept_ids = {}, set()
 
-    def choice_part(c, size, w):
-        return part_of(w[0], w[1] - w[0]) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe'), 'in': c.get('in'), 'size': list(size)})
-    todo = []
-    for c in moving:
-        size = (sizes[c['source']]['width'], sizes[c['source']]['height'])
-        w = window_of(c)
-        got = choices.get(ident.get(c['source']), choice_part(c, size, w))
-        if got is not None:
-            choice_of[c['id']] = (got['chosen'], got['sharpen'], got['candidates'], 0.0, [])
-            kept_ids.add(c['id'])
-        else:
-            todo.append((c, size, w, {'id': c['id'], 'frames': frames.get((c['source'], part_of(w[0], w[1] - w[0]))) or []}))
-    with ThreadPoolExecutor(max_workers=CHOICES_AT_ONCE) as pool:
-        for (c, size, w, _), done in zip(todo, pool.map(lambda job: choose(*job), todo)):
-            choice_of[c['id']] = done
-            chosen, sharpen, candidates, _, asks = done
-            wanted.extend(asks)
-            if not any('upscale' in x for x in candidates):
-                choices.put(ident.get(c['source']), choice_part(c, size, w), {'chosen': chosen, 'sharpen': sharpen, 'candidates': candidates})
-    choices.keep()
+        def choice_part(c, size, w):
+            return part_of(w[0], w[1] - w[0]) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe'), 'in': c.get('in'), 'size': list(size)})
+        todo = []
+        for c in moving:
+            size = (sizes[c['source']]['width'], sizes[c['source']]['height'])
+            w = window_of(c)
+            got = choices.get(ident.get(c['source']), choice_part(c, size, w))
+            if got is not None:
+                choice_of[c['id']] = (got['chosen'], got['sharpen'], got['candidates'], 0.0, [])
+                kept_ids.add(c['id'])
+            else:
+                todo.append((c, size, w, {'id': c['id'], 'frames': frames.get((c['source'], part_of(w[0], w[1] - w[0]))) or []}))
+        with ThreadPoolExecutor(max_workers=CHOICES_AT_ONCE) as pool:
+            for (c, size, w, _), done in zip(todo, pool.map(lambda job: choose(*job), todo)):
+                choice_of[c['id']] = done
+                chosen, sharpen, candidates, _, asks = done
+                wanted.extend(asks)
+                if not any('upscale' in x for x in candidates):
+                    choices.put(ident.get(c['source']), choice_part(c, size, w), {'chosen': chosen, 'sharpen': sharpen, 'candidates': candidates})
+        choices.keep()
     decisions, placed_of, picked_of = [], {}, {}
     # the moving clips first, so a held frame shown before its span finds that span's choice
     for c in sorted(clips, key=lambda c: window_of(c) is None if wide(c) else False):
@@ -467,6 +614,14 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             reason = 'no movement measured' if not shot['frames'] else why_not([x for x in candidates])
             placed_of[c['id']] = {**c, 'framing': {'layout': None, 'why': reason}}
             decisions.append({**row, 'layout': None, 'zoom': None, 'why': f'fitted with bars: {reason}'})
+    if scope == 'recording':
+        for c in clips:
+            if not wide(c):
+                continue
+            placed_clip = placed_of[c['id']]
+            placed_clip['framing'] = {**(placed_clip.get('framing') or {}), 'scope': 'recording', 'recording': recording_of(c)}
+        for decision in decisions:
+            decision.update(scope='recording', recording=recording_of(by_id[decision['id']]))
     out = [placed_of.get(c['id'], c) for c in clips]
     made_ids = sorted({c['source'].split(':', 1)[1] for c in out if str(c.get('source', '')).startswith('upscaled:')})
     if made_ids:
