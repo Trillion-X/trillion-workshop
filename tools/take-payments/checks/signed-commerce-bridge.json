@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "native-commerce-owner-boundary",
+      "run": [
+        "node",
+        "--test",
+        "tools/take-payments/test/signed-checkout.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
