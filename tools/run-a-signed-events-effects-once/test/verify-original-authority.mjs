@@ -1,7 +1,7 @@
 // Run only the original service's fixture tests in an isolated, pinned checkout.
 // This never reads a production signing seed or contacts the deployed authority.
 import { spawnSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 
 const args = Object.fromEntries(Array.from({ length: (process.argv.length - 2) / 2 }, (_, index) => [
@@ -17,12 +17,17 @@ const checkout = join(args.work, 'source');
 const target = join(args.work, 'target');
 const receipt = { repository: args.repository, commit: args.commit, work: args.work, checkout, target, patch: args.patch, steps: [], ok: false };
 const receiptPath = join(args.out, 'verification.json');
+// The inherited sccache compiler wrapper creates a Unix-domain reply socket in
+// TMPDIR. A deeply nested clean-checkout path exceeds macOS SUN_LEN before rustc
+// can run. Keep this run's temporary socket directory short; retain the original
+// RUSTC_WRAPPER, byte-budget check and heavy-work admission unchanged.
+const compilerTemp = await mkdtemp('/tmp/ethos-authority-');
 // Keep the proof receipt bounded; source and build products remain in --work.
 const outputTail = value => (value ?? '').slice(-16 * 1024);
 
 function run(id, program, argv, cwd, seconds = 900) {
   const result = spawnSync(program, argv, { cwd, encoding: 'utf8', timeout: seconds * 1000, maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, CARGO_TARGET_DIR: target } });
+    env: { ...process.env, CARGO_TARGET_DIR: target, TMPDIR: compilerTemp } });
   const step = { id, program, argv, status: result.status, signal: result.signal,
     stdout: outputTail(result.stdout), stderr: outputTail(result.stderr),
     stdout_bytes: Buffer.byteLength(result.stdout ?? ''), stderr_bytes: Buffer.byteLength(result.stderr ?? ''), error: result.error?.message };
@@ -46,5 +51,6 @@ try {
   process.exitCode = 1;
 } finally {
   await writeFile(receiptPath, JSON.stringify(receipt, null, 2));
+  await rm(compilerTemp, { recursive: true, force: true });
   process.stdout.write(JSON.stringify({ ok: receipt.ok, receipt: receiptPath, steps: receipt.steps.map(({ id, status }) => ({ id, status })), error: receipt.error }) + '\n');
 }
