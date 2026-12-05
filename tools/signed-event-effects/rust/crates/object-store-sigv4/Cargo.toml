@@ -1,0 +1,18 @@
+[package]
+name = "object-store-sigv4"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+hex = { workspace = true }
+hmac = { workspace = true }
+object-store = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# hash-crate-direct-dep: AWS SigV4 signs with HMAC-SHA256 and sends x-amz-content-sha256. AWS
+# defines that wire format; we do not own it and cannot rotate it.
+sha2 = { workspace = true }
