@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -36,9 +38,9 @@ async function receiver(answer, use) {
   }
 }
 
-async function run(descriptor, args = ['--door']) {
+async function run(descriptor, args = ['--door'], environment = {}) {
   const child = spawn(process.execPath, [program, ...args], {
-    env: { ...process.env, TOOL_CALL_COMMAND: '' },
+    env: { ...process.env, ...environment, TOOL_CALL_COMMAND: '' },
     stdio: ['pipe', 'pipe', 'pipe', descriptor === undefined ? 'ignore' : 'pipe'],
   });
   let stdout = ''; let stderr = '';
@@ -76,6 +78,26 @@ test('the real merge CLI reads through its generic handed door and unwraps the S
     assert.equal(operation.input.input.database, 'owner_for_who_runs_it');
     assert.match(operation.request_key, /^merge:/);
   });
+});
+
+test('history reaches only its handed SQL door when no Git executable is available', async () => {
+  const withoutPrograms = mkdtempSync(join(tmpdir(), 'merge-history-no-programs-'));
+  try {
+    await receiver(() => ({ body: { result: { isError: false, structuredContent: {
+      tool: 'tool:run-sql-in-my-database', exit_code: 0, replayed: false,
+      result: { rows: [{ ref: 'main', sequence: 16, change: 'moved', head: 'fixture-head' }] },
+    } } } }), async (descriptor, requests) => {
+      const result = await run(descriptor, ['--door'], { PATH: withoutPrograms });
+      assert.equal(result.status, 0, JSON.stringify(result));
+      assert.equal(result.answer.status, 'done');
+      assert.deepEqual(result.answer.history, [{ ref: 'main', sequence: 16, change: 'moved', head: 'fixture-head' }]);
+      assert.equal(requests.length, 1);
+      const call = requests[0].body.params.arguments.input;
+      assert.equal(call.tool, 'tool:run-sql-in-my-database');
+      assert.match(call.input.sql, /^select /);
+      assert.doesNotMatch(call.input.sql, /\b(?:insert|update|delete|call)\b/i);
+    });
+  } finally { rmSync(withoutPrograms, { recursive: true, force: true }); }
 });
 
 test('a failed nested SQL run remains refused', async () => {
