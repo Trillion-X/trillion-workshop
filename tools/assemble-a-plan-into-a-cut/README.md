@@ -8,6 +8,8 @@ The tool holds only the mechanism. What a format is made of, every look, every g
 
 Before a clip can use the sound-only still fallback, ffprobe must read it successfully; a failed probe refuses the cut even if ffprobe printed partial stream data.
 
+`run` keeps every selected plan's result in its last JSON line and exits nonzero if a plan is refused, stopped by its checks, or has no renderable format (`all_made: false`). An empty selection is refused before any voice generation. `check-plans`, also offered by the tool row, runs the selected plans' checks without generating voice or rendering; a stopped check gives a nonzero exit. A receiving workflow must preserve those outcomes before it advances.
+
 ## The request
 
 One JSON file (`--request <file>`, paths in it relative to that file) or JSON on standard input (paths relative to its `relative_to`).
@@ -123,7 +125,7 @@ A build's result holds `took_s`, the seconds of each stage (lay_out, layout_chec
 
 ## Dependencies
 
-**Depends on:** `tools/media-composition` beside it in this Workshop (the renderer, on node 22 or later); Python 3.10+, numpy, soundfile, Pillow, blake3, ffmpeg and ffprobe; the person's overlay renderer, face reader and check commands; mlx-audio for the bundled Kokoro speaker.
+**Depends on:** `tools/media-composition` beside it in this Workshop (the renderer, on node 22 or later); Python 3.10+, numpy, soundfile, Pillow, blake3, ffmpeg, ffprobe and b3sum; the person's overlay renderer, face reader and check commands; mlx-audio for the bundled Kokoro speaker.
 
 **Depended on by:** films whose request names it; checks such as tool:check-a-rendered-video read the spec, overlay and timeline it writes, and its plan check imports `read-data/spans.py`.
 

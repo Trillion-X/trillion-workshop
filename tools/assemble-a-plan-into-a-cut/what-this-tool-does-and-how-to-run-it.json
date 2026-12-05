@@ -199,17 +199,17 @@
      "type": "object",
      "properties": {
       "input": {"type": "string", "description": "The request file (JSON) on the person's computer, put where {input} is in the command: pieces (the piece table), plans {folder, skip} or plan_file, clips {words_folder}, looks, grades, voice {folder, word_timer, say}, face_reader {argv}, overlay_renderer, devices, checks, plan_checks, advisory_stops, folders {work, seen, specs, holds_log}, refs, rules. README: The request."},
-      "step": {"type": "string", "enum": ["check-layout", "timeline", "lay-out", "build", "run"], "description": "Put where {step} is in the command."},
+      "step": {"type": "string", "enum": ["check-layout", "timeline", "lay-out", "build", "check-plans", "run"], "description": "Put where {step} is in the command."},
       "slug": {"type": "string", "description": "The plan to cut, by its file name in plans.folder, put where {slug} is (run takes any number, or none for every plan)."}
      },
      "required": ["input", "step"]
     },
-    "output_schema": {"type": "object", "description": "The last line printed: {\"result\": ...} or {\"error\": what is wrong and what to change}. build gives {slug, cut, seconds, seconds_made, timeline, spec, edit (the media-composition edit it rendered), holds, crossfades, graphics, checks: [{id, passed, advisory, exit, fail_lines, report}]} or for slides {slug, pdf, slides, aspect}; timeline gives {slug, seconds, timeline, crossfades, compared?}; run gives {voice_lines, plans: [{slug, status, ...}], all_made}."},
+    "output_schema": {"type": "object", "description": "The last line printed: {\"result\": ...} or {\"error\": what is wrong and what to change}. build gives {slug, cut, seconds, seconds_made, timeline, spec, edit (the media-composition edit it rendered), holds, crossfades, graphics, checks: [{id, passed, advisory, exit, fail_lines, report}]} or for slides {slug, pdf, slides, aspect}; timeline gives {slug, seconds, timeline, crossfades, compared?}; check-plans gives {plans: [{slug, allowed, plan_checks}], all_allowed}; run gives {voice_lines, plans: [{slug, status, ...}], all_made}. A stopped check-plans or incomplete run exits nonzero while preserving its result."},
     "invoke": {
      "kind": "on-your-computer",
-     "get_it": ["clone the Workshop repository (package.json repository.url)", "python3 -m pip install -U numpy soundfile pillow blake3", "brew install ffmpeg node"],
+     "get_it": ["clone the Workshop repository (package.json repository.url)", "python3 -m pip install -U numpy soundfile pillow blake3", "brew install ffmpeg node b3sum"],
      "run": "python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py {step} --request {input} {slug}",
-     "needs": ["python", "ffmpeg", "node 22 or later and the Workshop tool media-composition (tools/media-composition, render-an-edit.mjs), which renders the cut", "an overlay renderer command (overlay_renderer)", "a face reader command (face_reader) when the plan cuts recordings", "the check commands the person requires before a cut is shown, for example tool:check-a-rendered-video"],
+     "needs": ["python", "ffmpeg", "b3sum", "node 22 or later and the Workshop tool media-composition (tools/media-composition, render-an-edit.mjs), which renders the cut", "an overlay renderer command (overlay_renderer)", "a face reader command (face_reader) when the plan cuts recordings", "the check commands the person requires before a cut is shown, for example tool:check-a-rendered-video"],
      "say": "This runs on the person's own computer, from the root of the Workshop checkout. Build the request from the person's own records (their piece table, looks, device templates, renderer and checks; README: The request) and write it to a file; run `timeline` first to show what goes where and how long, then `build` for one plan or `run` for all. Read the last line: tell the person where the cut is and how long it is, each check and whether it passed, and each held frame that is not open-eyed. When a check failed, the cut is still in the work folder: say which check and its lines, and change nothing they chose (their look, their graphics) to make a check pass; the check's owner fixes a false failure."
     },
     "result_selector": "$.result",
@@ -1272,9 +1272,9 @@
     "output_schema": {"type": "object", "description": "{\"result\": {\"reel\", \"seconds\", \"films\": [{\"start\", \"clock\", \"label\", \"seconds\"}], \"missing\"}}"},
     "invoke": {
      "kind": "on-your-computer",
-     "get_it": ["clone the Workshop repository (package.json repository.url)", "brew install ffmpeg node"],
+     "get_it": ["clone the Workshop repository (package.json repository.url)", "brew install ffmpeg node b3sum"],
      "run": "python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py string-together --request {input}",
-     "needs": ["python", "ffmpeg", "node 22 or later and the Workshop tool media-composition (tools/media-composition, render-an-edit.mjs), which renders the reel"],
+     "needs": ["python", "ffmpeg", "b3sum", "node 22 or later and the Workshop tool media-composition (tools/media-composition, render-an-edit.mjs), which renders the reel"],
      "say": "Give the person the reel and the start time of each cut in it, and name any cut that was missing."
     },
     "result_selector": "$.result",
