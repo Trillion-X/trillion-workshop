@@ -117,11 +117,20 @@ function inventory(folder) {
 
 /** Validate every continuity condition before a subprocess or build lock can have an effect. */
 export function prepare(job) {
-  fields(job, ['version', 'run', 'slug', 'request', 'plan', 'supporting_json', 'runtime', 'storyboard', 'quality', 'checkpoint', 'sample_recovery'], 'job');
+  fields(job, ['version', 'run', 'slug', 'request', 'plan', 'supporting_json', 'runtime', 'storyboard', 'quality', 'checkpoint', 'sample_recovery', 'runtime_revision'], 'job');
   storyboardSettings(job.storyboard);
   qualitySettings(job.quality);
   checkpointSettings(job.checkpoint);
   sampleRecoverySettings(job.sample_recovery);
+  if (job.runtime_revision !== undefined) {
+    if (!job.checkpoint) refuse('A runtime source revision requires an existing compiled checkpoint.');
+    fields(job.runtime_revision, ['path', 'bytes', 'sha256'], 'job.runtime_revision');
+    absolute(job.runtime_revision.path, 'job.runtime_revision.path');
+    const bytes = readFileSync(job.runtime_revision.path);
+    if (!Number.isSafeInteger(job.runtime_revision.bytes) || job.runtime_revision.bytes < 1 || bytes.length > RESULT_BYTES
+        || bytes.length !== job.runtime_revision.bytes || !HASH.test(job.runtime_revision.sha256 ?? '')
+        || sha256(bytes) !== job.runtime_revision.sha256) refuse('The reviewed runtime source-revision receipt changed.');
+  }
   if (job.version !== 1 || !SLUG.test(job.slug ?? '')) refuse('The job needs version 1 and one plan slug.');
   fields(job.run, ['run', 'recipe', 'step'], 'job.run');
   if (Object.values(job.run).length !== 3 || Object.values(job.run).some(value => typeof value !== 'string' || !value.trim())) refuse('The job needs its original run, recipe and step.');

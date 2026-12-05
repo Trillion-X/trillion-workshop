@@ -2,6 +2,7 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import types
 import unittest
@@ -204,6 +205,7 @@ class CheckpointTests(unittest.TestCase):
         self.assertFalse((root / "seen/piece.mp4").exists())
 
     def test_keep_only_retry_preserves_render_and_keeps_its_receipt(self):
+        self.job["runtime"]["workshop"] = str(self.home / "unused-runtime")
         prepared = self.prepare()
         job = prepared["job"]
         root = Path(self.settings["revision_root"])
@@ -216,7 +218,6 @@ class CheckpointTests(unittest.TestCase):
                    "files": [c.evidence(video)], "result": {"slug": "piece", "requires_original_downstream_checks": True},
                    "receipt_file": str(receipt_path)}
         receipt_path.write_bytes(c.encoded(receipt))
-        job["runtime"]["workshop"] = str(self.home / "unused-runtime")
         calls = []
         def keeper(req, slug, items, out, scratch):
             calls.append(items)
@@ -235,6 +236,104 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual((root / "seen/piece.mp4").read_bytes(), b"the producer's already rendered exact video")
         self.assertIn((str(receipt_path), "intermediate"), calls[1])
         self.assertTrue(result["requires_original_downstream_checks"])
+
+    def runtime_successor(self):
+        """Use two real commits, then bind their source delta to an actual prepared checkpoint."""
+        old, new = self.home / "old-runtime", self.home / "new-runtime"
+        old.mkdir()
+        def git(root, *args):
+            ran = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True)
+            return ran.stdout.strip()
+        git(old, "init", "--quiet")
+        git(old, "config", "user.name", "Continuation fixture")
+        git(old, "config", "user.email", "continuation-fixture@example.invalid")
+        relative = "tools/composition/do-work/renderer.mjs"
+        source = old / relative
+        source.parent.mkdir(parents=True)
+        source.write_text("export const fixed = false;\n")
+        git(old, "add", ".")
+        git(old, "commit", "--quiet", "-m", "Original fixture renderer")
+        base = git(old, "rev-parse", "HEAD")
+        subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(old), str(new)], check=True)
+        git(new, "config", "user.name", "Continuation fixture")
+        git(new, "config", "user.email", "continuation-fixture@example.invalid")
+        (new / relative).write_text("export const fixed = true;\n")
+        git(new, "add", relative)
+        git(new, "commit", "--quiet", "-m", "Reviewed fixture correction")
+        commit = git(new, "rev-parse", "HEAD")
+        self.job["runtime"] = {"workshop": str(old), "python": "/fixture/python", "path_prefix": ["/fixture/bin"]}
+        prepared = self.prepare()
+        job = copy.deepcopy(prepared["job"])
+        job["runtime"]["workshop"] = str(new)
+        root = Path(self.settings["revision_root"])
+        receipt = {"protocol": "minimal-cut-runtime-source/1", "phase": "verify", "base_commit": base, "commit": commit,
+                   "original_runtime": prepared["job"]["runtime"], "runtime": copy.deepcopy(job["runtime"]),
+                   "no_other_production_changes": True, "sources_timing_and_filters_unchanged": True,
+                   "checkpoint": job["checkpoint"]["manifest"], "captured_job": c.evidence(root / "continuation-job.json"),
+                   "captured_inputs": prepared["capture"], "edit": c.evidence(root / "work/piece/edit.json"),
+                   "frames": prepared["frames"], "all_repository_changes": [relative],
+                   "production_changes": [{"path": relative, "before": c.evidence(old / relative), "after": c.evidence(new / relative)}]}
+        receipt_path = self.home / "reviewed-runtime.json"
+        receipt_path.write_bytes(c.encoded(receipt))
+        job["runtime_revision"] = c.evidence(receipt_path)
+        return job, receipt, receipt_path, git
+
+    def test_reviewed_runtime_successor_preserves_all_captured_inputs(self):
+        job, receipt, _, _ = self.runtime_successor()
+        c.verify_job(job)
+        inputs = c.checkpoint_inputs(job)
+        self.assertEqual(inputs[:-3], receipt["captured_inputs"])
+        self.assertEqual(inputs[-3:], [job["runtime_revision"], *[receipt["production_changes"][0][key] for key in ("before", "after")]])
+        self.assertEqual(json.loads(Path(receipt["captured_job"]["path"]).read_text())["runtime"], receipt["original_runtime"])
+
+    def test_changed_runtime_without_receipt_refuses(self):
+        job, _, _, _ = self.runtime_successor()
+        job.pop("runtime_revision")
+        with self.assertRaisesRegex(ValueError, "reviewed source-revision receipt"):
+            c.verify_job(job)
+
+    def test_runtime_receipt_cannot_change_environment_or_cut_clock(self):
+        job, receipt, path, _ = self.runtime_successor()
+        for mutation, message in (("python", "interpreter or environment"), ("frames", "preserved cut clock")):
+            changed, candidate = copy.deepcopy(receipt), copy.deepcopy(job)
+            if mutation == "python":
+                changed["runtime"]["python"] = candidate["runtime"]["python"] = "/other/python"
+            else:
+                changed["frames"] += 1
+            path.write_bytes(c.encoded(changed))
+            candidate["runtime_revision"] = c.evidence(path)
+            with self.assertRaisesRegex(ValueError, message):
+                c.verify_job(candidate)
+
+    def test_runtime_source_drift_refuses_before_render(self):
+        job, receipt, _, _ = self.runtime_successor()
+        Path(receipt["production_changes"][0]["after"]["path"]).write_text("unreviewed source\n")
+        with self.assertRaisesRegex(ValueError, "uncommitted source"):
+            c.verify_job(job)
+
+    def test_runtime_hidden_index_flag_cannot_hide_changed_source(self):
+        job, receipt, _, git = self.runtime_successor()
+        root = Path(job["runtime"]["workshop"])
+        change = receipt["production_changes"][0]
+        git(root, "update-index", "--assume-unchanged", change["path"])
+        Path(change["after"]["path"]).write_text("hidden source drift\n")
+        self.assertEqual(git(root, "diff", "--name-only", "HEAD", "--"), "")
+        with self.assertRaisesRegex(ValueError, "Git index flags"):
+            c.verify_job(job)
+
+    def test_runtime_receipt_cannot_hide_another_production_change(self):
+        job, receipt, path, git = self.runtime_successor()
+        root = Path(job["runtime"]["workshop"])
+        other = root / "tools/composition/do-work/other.mjs"
+        other.write_text("unreviewed renderer input\n")
+        git(root, "add", str(other))
+        git(root, "commit", "--quiet", "-m", "Undeclared fixture change")
+        receipt["commit"] = git(root, "rev-parse", "HEAD")
+        receipt["all_repository_changes"].append(str(other.relative_to(root)))
+        path.write_bytes(c.encoded(receipt))
+        job["runtime_revision"] = c.evidence(path)
+        with self.assertRaisesRegex(ValueError, "undeclared production-source"):
+            c.verify_job(job)
 
     def test_storyboard_keep_accepts_only_exact_declared_external_inputs(self):
         result = self.prepare()

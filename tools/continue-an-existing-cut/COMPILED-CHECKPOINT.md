@@ -74,3 +74,14 @@ It reads no source stream and rerenders no completed piece. Normal overlays,
 contact sheets and the existing keeper then consume those verified pictures.
 The recovery manifest and result, including the small original producer proofs,
 are kept with the storyboard. Original failed outputs remain unchanged.
+
+If a renderer defect requires a source correction after capture, `runtime_revision`
+must pin a reviewed `minimal-cut-runtime-source/1` verification receipt. The
+receipt binds the original and successor Git commits, the exact production-source
+delta, every captured input, and the unchanged edit and frame count. The successor
+may select another Workshop checkout; the interpreter, dependency policy and
+environment stay fixed. A missing receipt, dirty source, undeclared production
+change or different captured byte refuses before rendering. The original captured
+job remains unchanged. The final keeper includes this receipt, both versions of
+each changed production file, and the actual execution job alongside the original
+captured inputs, so another continuation can reconstruct the source decision.
