@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -244,7 +244,7 @@ test('the registered continuation phases and required input stay bounded', () =>
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'keep-checkpoint']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'render-checkpoint', 'keep-checkpoint']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
 });
@@ -270,6 +270,38 @@ test('sample-only storyboard refuses an existing final before starting any helpe
   assert.match(result.error, /final already exists/);
   assert.equal(readFileSync(final, 'utf8'), 'existing final');
   assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+});
+
+test('render-only checkpoint passes its explicit flag and never reports kept or final completion', t => {
+  for (const claimedKept of [false, true]) {
+    const f = fixture(t);
+    const manifest = join(f.scratch, 'checkpoint-lineage.json');
+    const bytes = Buffer.from('{"protocol":"fixture"}');
+    writeFileSync(manifest, bytes);
+    f.job.checkpoint = { manifest: { path: manifest, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } };
+    const interpreter = join(f.folder, 'fixture-interpreter');
+    writeFileSync(interpreter, `#!${python}\nimport json, pathlib, sys
+assert sys.argv[-1] == '--render-only'
+job = json.loads(pathlib.Path(sys.argv[sys.argv.index('--job') + 1]).read_text())
+req = json.loads(pathlib.Path(job['request']['path']).read_text())
+out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1]); out.mkdir(parents=True)
+unfinished = pathlib.Path(req['folders']['work'], job['slug'], job['slug'] + '.mp4')
+unfinished.parent.mkdir(parents=True, exist_ok=True); unfinished.write_bytes(b'already rendered fixture')
+final = str(pathlib.Path(req['folders']['seen'], job['slug'] + '.mp4'))
+receipt = out / 'render-receipt.json'
+receipt.write_text(json.dumps({'protocol':'compiled-cut-render/1','slug':job['slug'],'run':job['run'],
+ 'checkpoint':job['checkpoint']['manifest'],'unfinished':str(unfinished),'final':final,'wholeness':{'whole':True}}))
+print(json.dumps({'result':{'slug':job['slug'],'rendered':True,'kept':${claimedKept ? 'True' : 'False'},'approved':False,
+ 'unfinished':str(unfinished),'render_receipt':str(receipt),'next_phase':'keep-checkpoint'}}))
+`);
+    chmodSync(interpreter, 0o700);
+    f.job.runtime.python = interpreter; f.saveJob();
+    const result = f.run('render-checkpoint');
+    assert.equal(result.ok, !claimedKept);
+    assert.equal(result.status, claimedKept ? 'failed' : 'checkpoint_rendered_not_kept');
+    assert.equal(result.final.exists, false);
+    assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
+  }
 });
 
 test('sample recovery accepts only a bounded unchanged raw manifest pin', t => {
