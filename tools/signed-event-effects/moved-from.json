@@ -17,8 +17,9 @@
       "source_path": "Cargo.lock",
       "source_identity": "1f:bc60a6e591ccc6ab81b369b207ce93d0961add03fb84b3a610cea64a61780b85",
       "source_bytes": 134313,
-      "identity": "1f:bc60a6e591ccc6ab81b369b207ce93d0961add03fb84b3a610cea64a61780b85",
-      "bytes": 134313
+      "identity": "1f:fc872ac7d0db073637eacc336b05a56b62fa5ef20510c9f33152d1f8223701da",
+      "bytes": 82731,
+      "change": "Ordinary original Docker/Cargo --workspace resolution committed at a292365: adds7missing ICU packages, prunes203unused broad-workspace entries, changes no retained version/checksum."
     },
     {
       "path": "rust/Cargo.toml",
@@ -328,8 +329,9 @@
       "source_path": "crates/check-license-online/src/signed_event_admission.rs",
       "source_identity": "1f:5df0559ae64fb18bebae59e56cf68ce6ee5d595fe85d3c0e9445916c322ec230",
       "source_bytes": 4190,
-      "identity": "1f:5df0559ae64fb18bebae59e56cf68ce6ee5d595fe85d3c0e9445916c322ec230",
-      "bytes": 4190
+      "identity": "1f:c666cbe1495a3619b908f1b87ad97e407558e8c310539bd9a445b60f000f54ec",
+      "bytes": 4626,
+      "change": "Adds a caller-bound HTTP-client variant while retaining the original signing, wire protocol and response parsing; native commerce enforces no redirects."
     },
     {
       "path": "rust/crates/check-license-online/src/signed_event_effect_state.rs",

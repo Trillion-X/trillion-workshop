@@ -89,11 +89,42 @@
     "custody": "Exactly one explicitly bound original seed file or named existing key-injector field; no key created, imported or exposed by this source change."
   },
   "deployment_gates": [
-    "Conservatively resolve exact ICU addition and review the resulting lockfile.",
     "Run locked original outer/nested Rust tests, native commerce integration and all49access parity cases.",
-    "Observe and compare production-image ICU/locale behavior.",
     "Verify native loader compatibility in actual site runtime image.",
     "Recover and bind original signer/publisher/object-store custody and migrate retained event/account state through original owners."
   ],
-  "activated": false
+  "activated": false,
+  "resolved_lock": {
+    "commit": "a292365101bc325bda0320ae76c8f3436bed919e",
+    "sha256": "5b2adaffe678b863659aeff5a2e775062c2e2340c275b7ac5015f981b3c89c9f",
+    "bytes": 82731,
+    "added_packages": 7,
+    "unused_removed": 203,
+    "retained_version_or_checksum_changes": 0
+  },
+  "review_corrections": [
+    "Bound no-redirect HTTP client also sends the signed POST.",
+    "Every nonempty personal material.constants set requires explicit contract review and is refused before bundle mutation.",
+    "Material offer/option/attempt must agree with the authenticated quote; mandatory provider provenance and episode fields precede signing.",
+    "Quote-owned commercial fields are normalized from the reservation, mutable completion provenance is omitted, and PI aliases normalized, preserving the canonical payment event across checkout enrichment.",
+    "Single-offer recurring terms are read from the existing actual checkout/subscription owner, even when an invoice already supplied an aggregate amount.",
+    "Guest single-item terminal events resolve one verified original buyer and paid episode; arbitrary invoice order cannot change cancellation material."
+  ],
+  "production_collation_observation": {
+    "image": "ethos-site:check-df4c6713dd63",
+    "image_id": "sha256:305bbc3e5cf8a1acda6d970713b80707f34d33636d90c6fd7b3635acca1b8226",
+    "node": "v22.23.5",
+    "icu": "78.3",
+    "collator": {
+      "locale": "en-US",
+      "usage": "sort",
+      "sensitivity": "variant",
+      "ignorePunctuation": false,
+      "collation": "default",
+      "numeric": false,
+      "caseFirst": "false"
+    },
+    "evidence": "cart-implementation-20261205/cart-native-df4c6713dd63-result.json read.runtime",
+    "matches_local_icu_and_options": true
+  }
 }

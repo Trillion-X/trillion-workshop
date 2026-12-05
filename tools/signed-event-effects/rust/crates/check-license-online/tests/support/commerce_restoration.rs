@@ -97,6 +97,9 @@ fn unreviewed_personal_rule_refuses_without_changing_bundle() {
     rules["effect_rules"][0]["material"]["constants"] = json!({"amount_due_today_cents":"1"});
     assert!(merge_payment_policy(&mut bundle, &rules, "commerce").is_err());
     assert_eq!(serde_json::to_value(&bundle).unwrap(), before);
+    rules["effect_rules"][0]["material"]["constants"] = json!({"customer":{"email":"private@example.test"}});
+    assert!(merge_payment_policy(&mut bundle, &rules, "commerce").is_err());
+    assert_eq!(serde_json::to_value(&bundle).unwrap(), before);
 }
 
 #[tokio::test]
@@ -172,6 +175,14 @@ async fn changed_item_terms_subject_or_effect_proof_refuse_before_payment_admiss
     event.facts[0].attributes.insert("amount_due_today_cents".into(), json!("1"));
     assert!(commerce_contract::payment_payload(&event, &receipt, &accepted.evaluation.effects,
         &fixture_identity(), "commerce").unwrap_err().to_string().contains("quote_changed"));
+    let mut different_offer = payment("evt-paid", "payment.confirmed", true);
+    different_offer.facts[0].attributes.insert("offer_id".into(), json!("offer:unquoted-premium"));
+    assert!(commerce_contract::payment_payload(&different_offer, &receipt, &accepted.evaluation.effects,
+        &fixture_identity(), "commerce").unwrap_err().to_string().contains("quote_changed"));
+    let mut different_attempt = payment("evt-paid", "payment.confirmed", true);
+    different_attempt.facts[0].attributes.insert("checkout_attempt_id".into(), json!("different-attempt"));
+    assert!(commerce_contract::payment_payload(&different_attempt, &receipt, &accepted.evaluation.effects,
+        &fixture_identity(), "commerce").unwrap_err().to_string().contains("quote_changed"));
     let mut wrong = fixture_identity();
     wrong.account_id = format!("bitfield-account-{}", "d".repeat(64));
     assert!(commerce_contract::payment_payload(&payment("evt-paid", "payment.confirmed", true), &receipt,
@@ -202,7 +213,7 @@ async fn rust_client_uses_actual_original_http_admission_and_effect_read() {
     wrong_event_identity.policy_hash = format!("1f:{}", "f".repeat(64));
     assert!(client.authenticate_reservation(&wrong_event_identity).await.unwrap_err().to_string().contains("quote_changed"));
     client.admit_verified_payment(&AdmitPayment { event:payment("evt-http", "payment.confirmed", true),
-        receipt:receipt.clone(), identity:fixture_identity() }).await.unwrap();
+        receipt:receipt.clone(), identity:fixture_identity(), related_payments:vec![] }).await.unwrap();
     let effects = client.read_effects(&fixture_identity()).await.unwrap().effects;
     assert_eq!(effects.len(), 2);
     assert!(effects.iter().all(|effect| effect.subject.as_deref() == Some(fixture_identity().account_id.as_str())));
@@ -222,12 +233,114 @@ async fn rust_client_uses_actual_original_http_admission_and_effect_read() {
     let held = client.held_access(&fixture_identity(), access.clone()).await.unwrap();
     assert_eq!(held["held_access_refs"], json!(["access:forehand", "access:lesson"]));
     client.admit_verified_payment(&AdmitPayment { event:payment("evt-http-ended", "subscription.ended", false),
-        receipt:receipt.clone(), identity:fixture_identity() }).await.unwrap();
+        receipt:receipt.clone(), identity:fixture_identity(), related_payments:vec![] }).await.unwrap();
     let held = client.held_access(&fixture_identity(), access.clone()).await.unwrap();
     assert_eq!(held["held_access_refs"], json!(["access:lesson"]));
     client.admit_verified_payment(&AdmitPayment { event:payment("evt-http-refund", "payment.refunded", true),
-        receipt, identity:fixture_identity() }).await.unwrap();
+        receipt, identity:fixture_identity(), related_payments:vec![] }).await.unwrap();
     let held = client.held_access(&fixture_identity(), access).await.unwrap();
     assert_eq!(held["held_access_refs"], json!([]));
     server.abort();
+}
+
+#[tokio::test]
+async fn private_native_admission_does_not_forward_a_signed_post_after_redirect() {
+    use axum::{routing::post, Router, response::Redirect};
+    use std::{io::Write, sync::atomic::{AtomicUsize, Ordering}};
+    let forwarded = Arc::new(AtomicUsize::new(0));
+    let counter = forwarded.clone();
+    let app = Router::new().route("/signed-events", post(|| async { Redirect::temporary("/unexpected") }))
+        .route("/unexpected", post(move || { let counter = counter.clone(); async move {
+            counter.fetch_add(1, Ordering::SeqCst); "unexpected"
+        } }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap(); });
+    let mut key = tempfile::NamedTempFile::new().unwrap();
+    key.write_all(private_key_hex().as_bytes()).unwrap();
+    let client = CommerceClient::new(CommerceClientConfig { authority_url:format!("http://{addr}"),
+        signer_id:"operator".into(), namespace:"commerce".into(), credential:SigningCredential::File(key.path().into()), timeout_ms:5000 }).unwrap();
+    assert!(client.reserve_order(&order()).await.unwrap_err().to_string().contains("status=307"));
+    assert_eq!(forwarded.load(Ordering::SeqCst), 0);
+    server.abort();
+}
+
+#[tokio::test]
+async fn invoice_first_checkout_enrichment_keeps_one_immutable_native_payment() {
+    let state = commerce_state();
+    let mut input = order();
+    for line in &mut input.order.lines { line.quote.unit_count = Some(1); }
+    let quote = commerce_contract::quote_payload(&input, "commerce").unwrap();
+    let (_, Json(reserved)) = admit_signed_events(State(state.clone()),
+        Json(sign_admission_request(&quote, "operator", &private_key_hex()).unwrap())).await.unwrap();
+    let receipt = commerce_contract::quote_receipt(&quote, &reserved.evaluation).unwrap();
+    let mut invoice = payment("same-canonical-payment", "payment.confirmed", true);
+    for fact in &mut invoice.facts { fact.attributes.insert("provider_object_ref".into(), json!("pi_original")); }
+    let first = commerce_contract::payment_payload(&invoice, &receipt, &reserved.evaluation.effects,
+        &fixture_identity(), "commerce").unwrap();
+    let (_, Json(admitted)) = admit_signed_events(State(state.clone()),
+        Json(sign_admission_request(&first, "operator", &private_key_hex()).unwrap())).await.unwrap();
+    commerce_contract::verify_payment_projection(&first, &admitted.evaluation).unwrap();
+    let mut enriched = invoice;
+    for fact in &mut enriched.facts {
+        fact.attributes.insert("completion_ref".into(), json!("cs_arrived_later"));
+        fact.attributes.insert("payment_intent_ref".into(), json!("pi_original"));
+        fact.attributes.insert("billing_mode".into(), json!("fixed"));
+        fact.attributes.insert("unit_count".into(), json!(1));
+        fact.attributes.insert("validated_amount_cents".into(), fact.attributes["amount_due_today_cents"].clone());
+    }
+    let second = commerce_contract::payment_payload(&enriched, &receipt, &reserved.evaluation.effects,
+        &fixture_identity(), "commerce").unwrap();
+    assert_eq!(first, second);
+    let (_, Json(retry)) = admit_signed_events(State(state.clone()),
+        Json(sign_admission_request(&second, "operator", &private_key_hex()).unwrap())).await.unwrap();
+    assert!(retry.receipts.is_empty());
+    assert_eq!(state.signed_event_effect_store.load_signed_events().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn single_guest_terminal_events_bind_the_sole_quote_to_the_verified_paid_episode() {
+    let state = commerce_state();
+    let mut input = order();
+    input.order.lines.truncate(1);
+    let quote = commerce_contract::quote_payload(&input, "commerce").unwrap();
+    let (_, Json(reserved)) = admit_signed_events(State(state.clone()),
+        Json(sign_admission_request(&quote, "operator", &private_key_hex()).unwrap())).await.unwrap();
+    let receipt = commerce_contract::quote_receipt(&quote, &reserved.evaluation).unwrap();
+    let mut paid = payment("single-paid", "payment.confirmed", false);
+    paid.facts[0].attributes.remove("order_episode_ref");
+    paid.facts[0].attributes.insert("provider_object_ref".into(), json!("pi_single"));
+    paid.facts[0].attributes.insert("payment_intent_ref".into(), json!("pi_single"));
+    let payload = commerce_contract::payment_payload(&paid, &receipt, &reserved.evaluation.effects,
+        &fixture_identity(), "commerce").unwrap();
+    admit_signed_events(State(state.clone()), Json(sign_admission_request(&payload, "operator", &private_key_hex()).unwrap())).await.unwrap();
+    for (id, relation, attributes) in [
+        ("single-ended", "subscription.ended", json!({"provider_event_id":"evt_end","provider_object_ref":"subscription-1","subscription_id":"subscription-1"})),
+        ("single-refunded", "payment.refunded", json!({"provider_event_id":"evt_refund","provider_object_ref":"ch_single","payment_intent_ref":"pi_single","amount_due_today_cents":"25900","currency":"usd","full_reversal":true})),
+    ] {
+        let event = VerifiedPaymentEvent { event_id:id.into(), occurred_at:"2027-01-06T12:00:00Z".parse().unwrap(),
+            no_item_effect:None, facts:vec![EventFact { fact_id:id.into(), relation:relation.into(), subject:"".into(), object:"".into(),
+                attributes:serde_json::from_value(attributes).unwrap() }] };
+        assert!(commerce_contract::payment_payload(&event, &receipt, &reserved.evaluation.effects,
+            &fixture_identity(), "commerce").is_err());
+        let payload = commerce_contract::payment_payload_with_related(&event, &receipt, &reserved.evaluation.effects,
+            &fixture_identity(), "commerce", &[paid.clone()]).unwrap();
+        assert_eq!(payload.facts[0].object, "offer:forehand");
+        assert_eq!(payload.facts[0].attributes["price_option_id"], json!("monthly"));
+        assert_eq!(payload.facts[0].attributes["subscription_id"], json!("subscription-1"));
+        if relation == "subscription.ended" {
+            let mut older_invoice = paid.clone();
+            older_invoice.event_id = "older-invoice".into();
+            older_invoice.facts[0].attributes.insert("provider_object_ref".into(), json!("pi_older"));
+            older_invoice.facts[0].attributes.insert("payment_intent_ref".into(), json!("pi_older"));
+            for related in [vec![paid.clone(), older_invoice.clone()], vec![older_invoice, paid.clone()]] {
+                assert_eq!(payload, commerce_contract::payment_payload_with_related(&event, &receipt,
+                    &reserved.evaluation.effects, &fixture_identity(), "commerce", &related).unwrap());
+            }
+            assert_eq!(payload.facts[0].attributes["payment_intent_ref"], serde_json::Value::Null);
+        }
+        let (_, Json(admitted)) = admit_signed_events(State(state.clone()),
+            Json(sign_admission_request(&payload, "operator", &private_key_hex()).unwrap())).await.unwrap();
+        commerce_contract::verify_payment_projection(&payload, &admitted.evaluation).unwrap();
+    }
 }

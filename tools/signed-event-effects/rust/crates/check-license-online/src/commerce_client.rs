@@ -11,7 +11,7 @@ use url::Url;
 
 use crate::commerce_contract::{self, EstablishedIdentity, QuoteReceipt, ReserveOrder, VerifiedPaymentEvent};
 use crate::commerce_access::{AccessInput, held_access_from_effects};
-use crate::signed_event_admission::{admit_signed_events, sign_admission_request};
+use crate::signed_event_admission::{admit_signed_events_with_client, sign_admission_request};
 
 #[derive(Debug, Clone)]
 pub struct CommerceClientConfig {
@@ -67,6 +67,7 @@ pub struct AdmitPayment {
     pub event: VerifiedPaymentEvent,
     pub receipt: QuoteReceipt,
     pub identity: EstablishedIdentity,
+    #[serde(default)] pub related_payments: Vec<VerifiedPaymentEvent>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,7 +109,7 @@ impl CommerceClient {
         // The seed is never returned, placed in argv, or logged.
         let seed = self.config.credential.read()?;
         let request = sign_admission_request(payload, &self.config.signer_id, seed.trim())?;
-        let response = admit_signed_events(self.authority.as_str(), &request, self.config.timeout_ms).await?;
+        let response = admit_signed_events_with_client(self.authority.as_str(), &request, &self.http).await?;
         let answer: AdmissionAnswer = serde_json::from_value(response.response)
             .context("read the original authority's admission evaluation")?;
         Ok(answer.evaluation)
@@ -159,8 +160,8 @@ impl CommerceClient {
 
     pub async fn admit_verified_payment(&self, input: &AdmitPayment) -> Result<Evaluation> {
         let reservation = self.authenticate_reservation(&input.receipt).await?;
-        let payload = commerce_contract::payment_payload(&input.event, &input.receipt,
-            &reservation.effects, &input.identity, &self.config.namespace)?;
+        let payload = commerce_contract::payment_payload_with_related(&input.event, &input.receipt,
+            &reservation.effects, &input.identity, &self.config.namespace, &input.related_payments)?;
         let evaluation = self.admit(&payload).await?;
         commerce_contract::verify_payment_projection(&payload, &evaluation)?;
         Ok(evaluation)

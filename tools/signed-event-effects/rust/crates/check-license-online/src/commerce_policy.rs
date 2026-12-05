@@ -74,13 +74,10 @@ fn payment_rule(row: &Value) -> Result<EffectRule> {
             });
         }
     }
-    let mut material = material("payment", PAYMENT_FIELDS);
+    let material = material("payment", PAYMENT_FIELDS);
     if let Some(constants) = material_data.get("constants") {
-        for (key, value) in constants.as_object().ok_or_else(|| anyhow!("payment rule constants must be an object"))? {
-            if PAYMENT_FIELDS.contains(&key.as_str()) {
-                bail!("payment rule {id} would replace a verified payment field with a constant");
-            }
-            material.insert(key.clone(), literal(value.clone()));
+        if !constants.as_object().ok_or_else(|| anyhow!("payment rule constants must be an object"))?.is_empty() {
+            bail!("payment rule {id} has custom constants outside the reviewed public material contract");
         }
     }
     let prefix = row.get("effect_id_prefix").and_then(Value::as_str).unwrap_or(kind);

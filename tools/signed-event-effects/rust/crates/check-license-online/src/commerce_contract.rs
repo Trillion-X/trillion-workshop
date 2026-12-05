@@ -19,7 +19,7 @@ pub const QUOTE_FIELDS: &[&str] = &[
     "order_recurring_amount_cents", "email_proof_hash",
 ];
 pub const PAYMENT_FIELDS: &[&str] = &[
-    "commerce_contract", "provider_event_id", "provider_object_ref", "completion_ref", "subscription_id",
+    "commerce_contract", "provider_event_id", "provider_object_ref", "subscription_id",
     "payment_intent_ref", "offer_id", "price_option_id", "amount_due_today_cents", "recurring_amount_cents",
     "validated_amount_cents", "currency", "payment_status", "cadence", "payment_mode", "billing_mode",
     "checkout_attempt_id", "quantity", "unit_count", "installment_count", "full_reversal",
@@ -139,6 +139,13 @@ fn attr_text<'a>(attributes: &'a BTreeMap<String, Value>, key: &str) -> Result<&
 }
 fn value_text(value: Option<&Value>) -> Option<String> {
     match value { Some(Value::String(value)) => Some(value.clone()), Some(Value::Number(value)) => Some(value.to_string()), _ => None }
+}
+fn optional_text(attributes: &BTreeMap<String, Value>, key: &str) -> Option<String> {
+    attributes.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(str::to_owned)
+}
+fn provider_refs(attributes: &BTreeMap<String, Value>) -> BTreeSet<String> {
+    ["subscription_id", "payment_intent_ref", "provider_object_ref", "completion_ref"]
+        .iter().filter_map(|key| optional_text(attributes, key)).collect()
 }
 fn changed(message: &str) -> anyhow::Error { anyhow!("quote_changed: {message}") }
 pub fn reservation_id(attempt: &str) -> String { format!("quote-reserved-{attempt}") }
@@ -270,6 +277,14 @@ pub fn authenticate_reservation<'a>(receipt: &QuoteReceipt, effects: &'a [Effect
 
 pub fn payment_payload(event: &VerifiedPaymentEvent, receipt: &QuoteReceipt, quote_effects: &[EffectRecord],
     identity: &EstablishedIdentity, namespace: &str) -> Result<EventPayload> {
+    payment_payload_with_related(event, receipt, quote_effects, identity, namespace, &[])
+}
+
+/// Related events come from the existing verified payment keeper. They only
+/// complete a terminal single-item event's original episode; they cannot create
+/// a quote, choose a different buyer, or introduce another catalog.
+pub fn payment_payload_with_related(event: &VerifiedPaymentEvent, receipt: &QuoteReceipt, quote_effects: &[EffectRecord],
+    identity: &EstablishedIdentity, namespace: &str, related: &[VerifiedPaymentEvent]) -> Result<EventPayload> {
     validate_identity(identity)?;
     nonempty(&event.event_id, "verified payment event")?;
     nonempty(namespace, "namespace")?;
@@ -285,14 +300,75 @@ pub fn payment_payload(event: &VerifiedPaymentEvent, receipt: &QuoteReceipt, quo
     let reserved = authenticate_reservation(receipt, quote_effects)?;
     let mut seen = BTreeSet::new();
     let mut facts = Vec::new();
-    for fact in &event.facts {
-        if !seen.insert(&fact.fact_id) { bail!("the verified payment repeats an item fact"); }
+    for source_fact in &event.facts {
+        let mut resolved_fact = source_fact.clone();
+        if ["subscription.ended", "payment.refunded"].contains(&source_fact.relation.as_str())
+            && optional_text(&source_fact.attributes, "order_episode_ref").is_none() {
+            if reserved.len() != 1 { bail!("a terminal event needs the verified owner's item-level order facts"); }
+            let quote = reserved[0];
+            let offer = quote.object.as_deref().ok_or_else(|| changed("the quote has no item"))?;
+            let option = quote.material.get("price_option_id").and_then(Value::as_str).ok_or_else(|| changed("the quote has no option"))?;
+            if !source_fact.object.is_empty() && source_fact.object != offer
+                || optional_text(&source_fact.attributes, "offer_id").map(|value| value != offer).unwrap_or(false)
+                || optional_text(&source_fact.attributes, "price_option_id").map(|value| value != option).unwrap_or(false) {
+                return Err(changed("the terminal event conflicts with its sole authenticated quote item"));
+            }
+            let refs = provider_refs(&source_fact.attributes);
+            let refund_pi = if source_fact.relation == "payment.refunded" {
+                optional_text(&source_fact.attributes, "payment_intent_ref")
+            } else { None };
+            let candidates = related.iter().flat_map(|event| event.facts.iter())
+                .filter(|paid| ["payment.confirmed", "subscription.renewed"].contains(&paid.relation.as_str())
+                    && paid.object == offer && optional_text(&paid.attributes, "price_option_id").as_deref() == Some(option)
+                    && refund_pi.as_ref().map(|pi| optional_text(&paid.attributes, "payment_intent_ref").as_ref() == Some(pi)
+                        || optional_text(&paid.attributes, "provider_object_ref").as_ref() == Some(pi)).unwrap_or(true)
+                    && !refs.is_disjoint(&provider_refs(&paid.attributes))).collect::<Vec<_>>();
+            let episodes = candidates.iter().filter_map(|paid| {
+                optional_text(&paid.attributes, "subscription_id")
+                    .or_else(|| optional_text(&paid.attributes, "payment_intent_ref"))
+                    .or_else(|| optional_text(&paid.attributes, "provider_object_ref"))
+            }).collect::<BTreeSet<_>>();
+            if episodes.len() != 1 { bail!("the terminal event needs one matching verified paid episode"); }
+            let paid = candidates.first().ok_or_else(|| anyhow!("the terminal event has no verified paid item"))?;
+            resolved_fact.object = offer.into();
+            resolved_fact.attributes.insert("offer_id".into(), json!(offer));
+            resolved_fact.attributes.insert("price_option_id".into(), json!(option));
+            // A cancellation belongs to the subscription, not whichever paid
+            // invoice happened to be read first. Later catch-up must not change
+            // its immutable signed payload by selecting another invoice's PI.
+            let keys: &[&str] = if source_fact.relation == "subscription.ended" { &["subscription_id"] }
+                else { &["subscription_id", "payment_intent_ref"] };
+            for &key in keys {
+                if let Some(value) = optional_text(&paid.attributes, key) {
+                    if optional_text(&source_fact.attributes, key).map(|given| given != value).unwrap_or(false) {
+                        bail!("the terminal event conflicts with its verified paid episode");
+                    }
+                    resolved_fact.attributes.insert(key.into(), json!(value));
+                }
+            }
+            if source_fact.relation == "subscription.ended" && optional_text(&resolved_fact.attributes, "subscription_id").is_none() {
+                bail!("the cancellation's verified paid item does not name its subscription");
+            }
+        }
+        let fact = &resolved_fact;
+        if !seen.insert(fact.fact_id.clone()) { bail!("the verified payment repeats an item fact"); }
+        if attr_text(&fact.attributes, "offer_id")? != fact.object {
+            return Err(changed("the payment's material offer differs from its quoted item"));
+        }
+        if let Some(attempt) = fact.attributes.get("checkout_attempt_id").filter(|value| !value.is_null()) {
+            if attempt.as_str() != Some(receipt.attempt_id.as_str()) {
+                return Err(changed("the payment names a different checkout attempt"));
+            }
+        }
+        attr_text(&fact.attributes, "provider_event_id")?;
         let option = attr_text(&fact.attributes, "price_option_id")?;
         let quotes = reserved.iter().filter(|quote| quote.object.as_deref() == Some(fact.object.as_str())
             && quote.material.get("price_option_id").and_then(Value::as_str) == Some(option)).collect::<Vec<_>>();
         if quotes.len() != 1 { return Err(changed("a provider item is outside the admitted quote")); }
         let quote = quotes[0];
-        if fact.relation == "payment.confirmed" || fact.relation == "subscription.renewed" {
+        let paid = fact.relation == "payment.confirmed" || fact.relation == "subscription.renewed";
+        let provider_ref = attr_text(&fact.attributes, "provider_object_ref")?;
+        if paid {
             let initial_field = if fact.relation == "subscription.renewed" { "recurring_amount_cents" } else { "amount_due_today_cents" };
             for (provider, expected) in [("amount_due_today_cents", initial_field),
                 ("recurring_amount_cents", "recurring_amount_cents"), ("currency", "currency")] {
@@ -300,8 +376,36 @@ pub fn payment_payload(event: &VerifiedPaymentEvent, receipt: &QuoteReceipt, quo
                     return Err(changed("the verified provider terms differ from the admitted quote"));
                 }
             }
+            if money(attr_text(&quote.material, "recurring_amount_cents")?)? > 0 {
+                attr_text(&fact.attributes, "subscription_id")?;
+            }
         }
         let mut attributes = fact.attributes.clone();
+        // These terms are owned by the authenticated server quote. Optional
+        // webhook enrichment must not change an already admitted payment.
+        for key in ["offer_id", "price_option_id", "recurring_amount_cents", "validated_amount_cents", "cadence",
+            "payment_mode", "billing_mode", "quantity", "unit_count", "installment_count"] {
+            if ["quantity", "unit_count", "installment_count"].contains(&key) {
+                if let Some(given) = fact.attributes.get(key).filter(|value| !value.is_null()) {
+                    if value_text(Some(given)) != value_text(quote.material.get(key)) {
+                        return Err(changed("a verified item quantity or schedule differs from the quote"));
+                    }
+                }
+            }
+            attributes.insert(key.into(), quote.material.get(key).cloned().unwrap_or(Value::Null));
+        }
+        attributes.insert("checkout_attempt_id".into(), json!(receipt.attempt_id));
+        if provider_ref.starts_with("pi_") {
+            if optional_text(&fact.attributes, "payment_intent_ref").map(|given| given != provider_ref).unwrap_or(false) {
+                bail!("the verified payment references disagree");
+            }
+            attributes.insert("payment_intent_ref".into(), json!(provider_ref));
+        }
+        if paid {
+            let amount = if fact.relation == "subscription.renewed" { "recurring_amount_cents" } else { "amount_due_today_cents" };
+            attributes.insert("amount_due_today_cents".into(), quote.material[amount].clone());
+            attributes.insert("currency".into(), quote.material["currency"].clone());
+        }
         for (key, value) in [
             ("commerce_contract", json!(COMMERCE_CONTRACT)), ("account_subject", json!(identity.account_id)),
             ("email_proof_hash", json!(identity.email_proof_hash)), ("event_id", json!(event.event_id)),

@@ -38,6 +38,21 @@ pub async fn admit_signed_events(
     request: &SignedEventAdmissionRequest,
     timeout_ms: u64,
 ) -> Result<SignedEventAdmissionHttpResponse> {
+    let timeout_ms = timeout_ms.max(1);
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_millis(timeout_ms))
+        .build()
+        .context("build signed event admission HTTP client")?;
+    admit_signed_events_with_client(authority_base_url, request, &client).await
+}
+
+/// Preserve the original admission wire contract while allowing an already
+/// bound caller to enforce its origin/redirect/timeout policy on the POST too.
+pub async fn admit_signed_events_with_client(
+    authority_base_url: &str,
+    request: &SignedEventAdmissionRequest,
+    client: &reqwest::Client,
+) -> Result<SignedEventAdmissionHttpResponse> {
     let authority_base_url = authority_base_url.trim().trim_end_matches('/');
     if authority_base_url.is_empty() {
         bail!("authority url is required");
@@ -45,11 +60,6 @@ pub async fn admit_signed_events(
     if request.events.is_empty() {
         bail!("at least one signed event is required");
     }
-    let timeout_ms = timeout_ms.max(1);
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(timeout_ms))
-        .build()
-        .context("build signed event admission HTTP client")?;
     let response = client
         .post(format!("{authority_base_url}/signed-events"))
         .json(request)
