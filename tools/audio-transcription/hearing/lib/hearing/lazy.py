@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import platform as plat
-from .common import ShowtimeError, cache_lock, debug, home, human_size, info, paths, skill_dir
+from .common import ShowtimeError, cache_lock, debug, home, human_size, info, models_read_only, paths, skill_dir
 
 # engine -> model name -> component ids (fnmatch-style "*" matches any model of that engine).
 # The first transcription with that engine/model fetches these (in order).
@@ -160,6 +160,8 @@ def ensure_item(item_id: str, feature: str, allow_download: bool = True) -> Path
         raise ShowtimeError("%s is not available for %s" % (item_id, key))
     nbytes = su.item_size(it, key)
     label = it.get("description", item_id).split(" (")[0]
+    if models_read_only():
+        raise missing_error(item_id, label, nbytes, feature, cause="the granted model folder is read-only; this model must already be installed")
     seeds = su.Seeds([d for d in os.environ.get("SHOWTIME_SEED_DIRS", "").split(os.pathsep) if d])
     if not allow_download or offline():
         # a seed folder, a shared cache copy or a SHOWTIME_MODEL_MIRROR folder still counts when offline
@@ -211,7 +213,9 @@ def pip_ready(cid: str, man: Optional[Dict[str, Any]] = None) -> bool:
     if spec is None:
         return False
     mod = spec["import"]
-    if _in_venv():
+    # A confined hearing run already uses its explicitly granted Python. Its private SHOWTIME_HOME holds caches only,
+    # not another environment; check this interpreter instead of looking for a nonexistent run-home/venv.
+    if models_read_only() or _in_venv():
         importlib.invalidate_caches()
         return importlib.util.find_spec(mod) is not None
     vpy = _venv_python()
@@ -237,7 +241,7 @@ def ensure_pip(cid: str, feature: str, allow_download: bool = True) -> None:
         return
     nbytes = pip_bytes(spec)
     label = spec.get("description", cid)
-    if not allow_download:
+    if not allow_download or models_read_only():
         raise missing_error(cid, label, nbytes, feature)
     uv = os.environ.get("SHOWTIME_UV") or plat.find_tool("uv")
     if offline() and (not uv or not _venv_python().exists()):
@@ -282,7 +286,7 @@ def ensure_extra(name: str, feature: str) -> None:
     from .common import extra_info
     ex = extra_info(name)
     size = ex.get("download_bytes") or int(((manifest().get("extras") or {}).get(name) or {}).get("approx_bytes") or 0)
-    if offline():
+    if offline() or models_read_only():
         raise missing_error(name, ex.get("description", name).split(" (")[0], size, feature)
     _say("fetching %s (about %s) for %s (one time)" % (name, human_size(size) if size else "?", feature))
     base = getattr(sys, "_base_executable", None) or sys.executable

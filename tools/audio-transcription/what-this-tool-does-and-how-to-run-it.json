@@ -1939,14 +1939,15 @@
         "status": "active",
         "id": "tool:transcribe-file",
         "listed_on": "2026-11-20T11:00:00Z",
-        "label": "Transcribe an audio or video file (MLX Whisper, on this computer)",
+        "label": "Transcribe an audio or video file with a local model",
         "job": "Transcribe an audio or video file in this person's files into timed words, for captions, search and picking a stretch by what is said",
-        "description": "Hears one recording from the person's files (`file`, its name or identity) on this computer with the MLX Whisper model, and answers its text, timed segments and every word with its own start and end in seconds. The copy heard is removed once heard; the person's file is never changed. It keeps nothing: tool:keep-transcript keeps the answer beside the recording through the record writer. Needs the computer run to start the granted Python (`program`) with mlx_whisper and the model in the Hugging Face cache.",
+        "description": "Hears one recording from the person's Files (`file`, its content identity) on this computer with the MLX Whisper seam, and answers its text, timed segments and every word with its own start and end in seconds. The engine places only that file in the run's own folder in large raw spans before the process starts; the read-only copy goes with the run's folder. Resolve a recording's name with find_file before calling. It keeps nothing: tool:keep-transcript keeps the answer beside the recording through the record writer. Needs the computer run to start the granted Python (`program`) with its transcription environment and model cache. The optional model names an already installed model; omitting it preserves the Whisper-small default. The existing computer.start-a-program.models grant is passed explicitly to Python. The hearing library and its model/filler metadata are packed with the tool. Models are read-only, and caches and temporary audio stay in this run; missing engines or models are refused without first-use installation.",
         "input_schema": {
           "type": "object",
           "required": [
             "file",
-            "program"
+            "program",
+            "computer"
           ],
           "additionalProperties": false,
           "properties": {
@@ -1954,8 +1955,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 400,
-              "description": "The recording's name or identity in the person's files",
-              "x-free-text-because": "A file name in the person's files."
+              "description": "The recording's content identity in Files (1f: or 12: and 64 lowercase hex digits). Resolve a name with find_file first; the engine places the recording in this run's folder.",
+              "x-free-text-because": "A content identity in the person's Files.",
+              "format": "namespace-file",
+              "pattern": "^(?:1f|12):[0-9a-f]{64}$"
             },
             "program": {
               "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
@@ -2001,7 +2004,8 @@
                     "models": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 400
+                      "maxLength": 400,
+                      "description": "The existing model root granted read-only to this run: the hearing models folder (containing sherpa/ and whisper/) or the Hugging Face cache root (containing hub/) for MLX. Cache and transcript writes stay in the run folder."
                     }
                   }
                 }
@@ -2011,6 +2015,28 @@
               "type": "string",
               "maxLength": 12,
               "description": "The language spoken, when known (for example en)"
+            },
+            "model": {
+              "type": "string",
+              "enum": [
+                "mlx-community/whisper-small-mlx",
+                "auto",
+                "parakeet",
+                "parakeet-v2",
+                "parakeet-v3",
+                "turbo",
+                "large-v3-turbo",
+                "large-v3",
+                "medium",
+                "medium.en",
+                "small",
+                "small.en",
+                "base",
+                "base.en",
+                "tiny.en"
+              ],
+              "default": "mlx-community/whisper-small-mlx",
+              "description": "An explicit model already present in the granted model folder. The hearing environment supports auto (Parakeet by default) and the named hearing models; the MLX environment uses the default Hugging Face repo. Nothing is installed or downloaded by this run."
             }
           }
         },
@@ -2106,7 +2132,12 @@
                 "package": "audio-transcription",
                 "paths": [
                   "do-work",
-                  "read-data"
+                  "read-data",
+                  "hearing/lib",
+                  "hearing/setup/manifest.json",
+                  "hearing/setup/fillers.json",
+                  "hearing/setup/setup.py",
+                  "hearing/LICENSE"
                 ],
                 "at": "/opt/audio-transcription"
               },
@@ -2142,18 +2173,8 @@
                 "at": "/opt/node_modules/@noble/hashes"
               }
             ]
-          },
-          "result_selector": "$.result"
-        },
-        "stored": [
-          {
-            "files": "/",
-            "operations": [
-              "find_file",
-              "read_file"
-            ]
           }
-        ],
+        },
         "needs": {
           "expected_seconds": 60,
           "network_egress": false,
@@ -2167,7 +2188,15 @@
         "maker": "maker:audio-transcription",
         "provenance": {
           "source": "tools/audio-transcription/read-data/transcribe-a-file.mjs (replaces the account-action tool:transcribe-file of keep-and-wake-ai-sessions records/workshop-account-tool-records.json:222)"
-        }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS computer with an owner-authorized Files identity, the explicitly granted transcription Python and environment, an available model cache, and enough disk for the engine's read-only staged recording; verify actual nonempty timed words after staging.",
+            "proved_on": null
+          }
+        ]
       }
     },
     {

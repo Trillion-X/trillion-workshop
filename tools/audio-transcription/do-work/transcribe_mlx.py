@@ -10,13 +10,78 @@
 # Writes { full_text, language, engine, segments: [{ start, end, text, words: [{ word, start, end }] }] } and prints
 # { "result": {...} } as its last line. A recording it cannot hear stops with the engine's own message on stderr.
 import argparse
+from contextlib import contextmanager
 import json
 import os
+from pathlib import Path
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import whisper_here  # noqa: E402
+
+
+@contextmanager
+def scoped_models(models_dir, work_dir):
+    """Read the granted models; write hearing caches only beneath this run's own working folder.
+
+    The hearing library already resolves models below SHOWTIME_HOME/models. A link in a fresh run home preserves that
+    layout without making the granted folder writable. These settings affect only this Python invocation, and are restored
+    for in-process callers. Read-only mode also refuses first-use installs from local seeds, not just network downloads.
+    """
+    if not models_dir and not work_dir:
+        yield None
+        return
+    if not models_dir or not work_dir:
+        raise ValueError('Give --models-dir and --work-dir together.')
+    models = Path(models_dir).resolve(strict=True)
+    work = Path(work_dir).resolve(strict=True)
+    if not models.is_dir() or not work.is_dir():
+        raise ValueError('The granted models and run working folder must be existing directories.')
+    with tempfile.TemporaryDirectory(prefix='hearing-', dir=work) as tmp:
+        home = Path(tmp)
+        (home / 'models').symlink_to(models, target_is_directory=True)
+        values = {
+            'SHOWTIME_HOME': str(home),
+            'SHOWTIME_OFFLINE': '1',
+            'SHOWTIME_READONLY_MODELS': '1',
+            'SHOWTIME_AUTO_INSTALL': '0',
+            'HF_HUB_OFFLINE': '1',
+            'HF_HOME': str(home / 'hf'),
+            'HF_HUB_CACHE': str(models / 'hub'),
+            'XDG_CACHE_HOME': str(home / 'cache'),
+        }
+        previous = {key: os.environ.get(key) for key in values}
+        previous_tmp = tempfile.tempdir
+        try:
+            os.environ.update(values)
+            tempfile.tempdir = str(home)
+            yield models
+        finally:
+            tempfile.tempdir = previous_tmp
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
+def scoped_model_path(model, models):
+    """Resolve an MLX snapshot without download; hearing uses its granted model tree directly."""
+    if models is None:
+        return model
+    kind = whisper_here.engine()
+    if kind == 'hearing':
+        return model
+    if kind == 'mlx':
+        from huggingface_hub import snapshot_download
+        if model in ('auto', 'parakeet', 'parakeet-v2', 'parakeet-v3'):
+            model = 'mlx-community/whisper-large-v3-turbo'
+        elif '/' not in model:
+            raise ValueError('For the MLX environment give its supported Hugging Face model repo, or auto.')
+        return snapshot_download(repo_id=model, cache_dir=str(models / 'hub'), local_files_only=True)
+    raise ValueError('A scoped model folder needs the hearing or MLX environment; no other model cache is read.')
 
 
 def finite(value):
@@ -41,8 +106,16 @@ def main(argv=None):
     t.add_argument("--audio", required=True)
     t.add_argument("--out", required=True)
     t.add_argument("--model-path", required=True)
+    t.add_argument("--models-dir")
+    t.add_argument("--work-dir")
+    t.add_argument("--language")
     args = parser.parse_args(argv)
-    answer = shape(whisper_here.transcribe(args.audio, path_or_hf_repo=args.model_path, word_timestamps=True))
+    with scoped_models(args.models_dir, args.work_dir) as models:
+        model = scoped_model_path(args.model_path, models)
+        options = {"word_timestamps": True}
+        if args.language:
+            options["language"] = args.language
+        answer = shape(whisper_here.transcribe(args.audio, path_or_hf_repo=model, **options))
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(answer, handle, ensure_ascii=False)
     print(json.dumps({"result": {"engine": answer["engine"], "segments": len(answer["segments"])}}))
