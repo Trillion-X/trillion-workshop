@@ -1,0 +1,25 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-dependencies",
+      "run": ["npm", "ci", "--no-audit", "--no-fund"],
+      "seconds": 300
+    },
+    {
+      "id": "whole-line-word-tests",
+      "run": ["node", "--test", "tools/page-critic/test/judge-words.test.mjs"],
+      "seconds": 120
+    },
+    {
+      "id": "unchanged-model-capacity-refusal",
+      "run": ["node", "--test", "--test-name-pattern=content larger than the classifier", "tools/ask-a-small-model-for-a-verdict/test/ask-for-a-verdict.test.mjs"],
+      "seconds": 120
+    },
+    {
+      "id": "rendered-reader-scope-tests",
+      "run": ["node", "--test", "--test-concurrency=1", "tools/page-critic/test/reader-scope.test.mjs"],
+      "env": {"PAGE_CRITIC_TEST_PORT": "3106"},
+      "seconds": 300
+    }
+  ]
+}
