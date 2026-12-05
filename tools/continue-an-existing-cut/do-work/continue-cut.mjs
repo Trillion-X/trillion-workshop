@@ -94,6 +94,16 @@ function checkpointSettings(value) {
   }
 }
 
+function sampleRecoverySettings(pin) {
+  if (pin === undefined) return;
+  fields(pin, ['path', 'bytes', 'sha256'], 'job.sample_recovery');
+  absolute(pin.path, 'job.sample_recovery.path');
+  if (!HASH.test(pin.sha256 ?? '') || !Number.isSafeInteger(pin.bytes) || pin.bytes < 1 || pin.bytes > RESULT_BYTES)
+    refuse('job.sample_recovery needs its bounded reviewed manifest byte count and raw SHA256.');
+  const bytes = readFileSync(pin.path);
+  if (bytes.length !== pin.bytes || sha256(bytes) !== pin.sha256) refuse('The reviewed sample recovery manifest changed.');
+}
+
 const inside = (folder, path) => path === folder || (!relative(folder, path).startsWith('..') && !isAbsolute(relative(folder, path)));
 const describe = path => existsSync(path) ? { path, exists: true, bytes: statSync(path).size, modified_at: statSync(path).mtime.toISOString(), directory: statSync(path).isDirectory() } : { path, exists: false };
 
@@ -107,10 +117,11 @@ function inventory(folder) {
 
 /** Validate every continuity condition before a subprocess or build lock can have an effect. */
 export function prepare(job) {
-  fields(job, ['version', 'run', 'slug', 'request', 'plan', 'supporting_json', 'runtime', 'storyboard', 'quality', 'checkpoint'], 'job');
+  fields(job, ['version', 'run', 'slug', 'request', 'plan', 'supporting_json', 'runtime', 'storyboard', 'quality', 'checkpoint', 'sample_recovery'], 'job');
   storyboardSettings(job.storyboard);
   qualitySettings(job.quality);
   checkpointSettings(job.checkpoint);
+  sampleRecoverySettings(job.sample_recovery);
   if (job.version !== 1 || !SLUG.test(job.slug ?? '')) refuse('The job needs version 1 and one plan slug.');
   fields(job.run, ['run', 'recipe', 'step'], 'job.run');
   if (Object.values(job.run).length !== 3 || Object.values(job.run).some(value => typeof value !== 'string' || !value.trim())) refuse('The job needs its original run, recipe and step.');

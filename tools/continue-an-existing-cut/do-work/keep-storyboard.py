@@ -208,6 +208,15 @@ def run(job_path, out_path):
     if not same(rows, reviewed_rows):
         refuse('The original keep list differs from the reviewed artifact paths, roles or facts.')
     required = {str(manifest_path), *sheets, *(sample['picture'] for sample in samples), *(value['path'] for value in snapshots.values())}
+    recovered = manifest.get('sample_recovery')
+    if recovered:
+        if set(recovered) != {'sample-recovery.json', 'sample-recovery-receipt.json'}:
+            refuse('Recovered storyboard evidence needs its exact manifest and stream-copy receipt.')
+        for name, pin in recovered.items():
+            path = confined(root, pin['path'])
+            if path != root / name or file_evidence(path) != pin:
+                refuse('Recovered storyboard evidence changed before its keep.')
+            required.add(str(path))
     required.update(checkpoint_files)
     # The original phase keeps every generated video, including its composition
     # intermediaries. Refuse an unreviewed new video instead of silently omitting it.

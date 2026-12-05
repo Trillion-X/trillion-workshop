@@ -271,3 +271,18 @@ test('sample-only storyboard refuses an existing final before starting any helpe
   assert.equal(readFileSync(final, 'utf8'), 'existing final');
   assert.equal(existsSync(join(f.scratch, 'called.json')), false);
 });
+
+test('sample recovery accepts only a bounded unchanged raw manifest pin', t => {
+  const f = fixture(t);
+  const path = join(f.folder, 'recovery.json');
+  const content = '{"protocol":"existing-storyboard-sample-recovery/1"}';
+  writeFileSync(path, content);
+  f.job.sample_recovery = { path, bytes: Buffer.byteLength(content), sha256: createHash('sha256').update(content).digest('hex') };
+  assert.equal(prepare(f.job).job.sample_recovery.path, path);
+  f.job.sample_recovery.argv = ['unreviewed'];
+  assert.throws(() => prepare(f.job), /unsupported fields/);
+  delete f.job.sample_recovery.argv;
+  writeFileSync(path, content + ' ');
+  assert.throws(() => prepare(f.job), /recovery manifest changed/);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+});

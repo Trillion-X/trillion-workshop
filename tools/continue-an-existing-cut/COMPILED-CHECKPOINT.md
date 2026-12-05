@@ -62,3 +62,15 @@ destination. It never renders again to retry file metadata. An existing final,
 changed artifact, changed checkpoint or competing continuation claim refuses.
 
 If another declared-input preservation pass is still active, `storyboard-samples` renders the same sampled pictures and graphics and writes the normal manifest and keep-list without starting a keeper. Its result explicitly records `kept: false` and `approved: false`. After that preservation finishes, pin the resulting manifest, sample edit, keep list and every artifact identity in a new owner job, then run `keep-storyboard` on those exact bytes. The final build still requires a real kept-storyboard receipt and visual review.
+
+If sampling finished some pieces before a decoded-frame failure, `sample_recovery`
+may pin a reviewed `existing-storyboard-sample-recovery/1` manifest. It binds the
+unchanged original job, sample edit, all layout snapshots and every retained
+piece/renderer sidecar. Each replacement must carry a successful, pinned still
+diagnostic proving the exact original sample, source timestamp and encode settings.
+The sampler copies the selected existing bytes into a new evidence folder, joins
+only their video streams, and verifies the decoded pixel sequence and frame count.
+It reads no source stream and rerenders no completed piece. Normal overlays,
+contact sheets and the existing keeper then consume those verified pictures.
+The recovery manifest and result, including the small original producer proofs,
+are kept with the storyboard. Original failed outputs remain unchanged.
