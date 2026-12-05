@@ -104,6 +104,16 @@ class UpscaleAWindow(unittest.TestCase):
         self.assertIn('invented edges', said[0]['why'])
         self.assertEqual(len(self.kept), 1, 'a made clip is kept whatever it measures')
 
+    def test_a_short_source_cannot_be_recorded_as_a_complete_window(self):
+        window = {'identity': '1f:wide', 'part': '1.500+1.000/short', 'in': 1.5, 'out': 2.5, 'fps': 10,
+                  'crop': 'crop=202:360:219:0', 'size': [202, 360], 'samples': []}
+        settings = {'scale': 2, 'encode': ['-c:v', 'libx264', '-crf', '12'], 'scaler': 'lanczos'}
+        with self.assertRaisesRegex(RuntimeError, 'was not complete'):
+            self.step.draw(Twice(), 'cpu', torch.float32, self.video, window, settings,
+                           {'width': 216, 'height': 384}, self.tmp / 'partial.mp4')
+        self.assertEqual(self.kept, [])
+        self.assertEqual(self.rows, [])
+
 
 if __name__ == '__main__':
     unittest.main()

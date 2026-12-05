@@ -49,9 +49,11 @@ from kept_facts import Kept, facts_of, part_of
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'frame-the-whole-movement-in-view' / 'do-work'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'check-a-rendered-video' / 'do-work'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'track-and-compare-movement' / 'do-work'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'media-composition' / 'do-work'))
 import files_road  # noqa: E402
 import frame_the_movement as ftm  # noqa: E402
 import picture_detail  # noqa: E402
+import upscale_worker  # noqa: E402
 
 # The fit every clip is laid out with before the rules are read: with_fit replaces it with the rules' fit (rules.framing.fill from the
 # format's row, else cut-rules.json fit), so no colour of bars is chosen in code.
@@ -207,13 +209,10 @@ def ask_upscales(wanted, up, rule, req, work):
            'device': up.get('device'), 'detail': {k: v for k, v in {**rule['detail'], **up['limits']}.items() if k != 'upscale'},
            'facts': facts_of(req), 'files_stream': req.get('files_stream'), 'work': str(work / 'upscaled')}
     path = work / 'upscale-wanted.json'
-    path.write_text(json.dumps(ask, indent=1))
     if up.get('start') != 'background':
+        path.write_text(json.dumps(ask, indent=1))
         return path, None
-    log = open(work / 'upscale.log', 'ab')
-    with open(path, 'rb') as stdin:
-        started = subprocess.Popen([sys.executable, str(UPSCALER)], stdin=stdin, stdout=log, stderr=log, start_new_session=True)
-    return path, started.pid
+    return path, upscale_worker.start_background(ask, path, work / 'upscale.log', UPSCALER)
 
 
 def shown_box(box, window, frame):
