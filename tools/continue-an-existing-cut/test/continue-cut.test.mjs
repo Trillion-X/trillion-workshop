@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { continueCut, jsonDigest, prepare } from '../do-work/continue-cut.mjs';
+
+const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+const fakeCutter = `import json, pathlib, sys
+request = pathlib.Path(sys.argv[sys.argv.index('--request') + 1])
+req = json.loads(request.read_text())
+phase, slug = sys.argv[1], sys.argv[-1]
+pathlib.Path(req['scratch'], 'called.json').write_text(json.dumps({'phase': phase, 'slug': slug, 'request': str(request), 'run': req['made_by_run']}))
+if req.get('fixture_error'):
+ print(json.dumps({'error': 'existing cutter refused this take'}))
+ sys.exit(1)
+answer = {'slug': slug, 'seconds': 3.0, 'timeline': []}
+if phase == 'build':
+ out = pathlib.Path(req['folders']['seen'], slug + '.mp4')
+ out.write_bytes(b'fixture cut')
+ answer.update({'cut': str(out), 'seconds_made': 3.0, 'checks': [{'id': 'fixture', 'passed': True}]})
+print('a progress line')
+print(json.dumps({'result': answer}))
+`;
+
+function fixture(t) {
+  const folder = mkdtempSync(join(tmpdir(), 'continue-cut-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const scratch = join(folder, 'original-run');
+  const workshop = join(folder, 'workshop');
+  const file = join(workshop, 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, fakeCutter);
+  for (const name of ['plans', 'voice', 'work', 'seen', 'specs']) mkdirSync(join(scratch, name), { recursive: true });
+  const run = { run: 'original-run-12', recipe: 'workflow:original', step: 'edit' };
+  const req = { made_by_run: run, scratch, plans: { folder: join(scratch, 'plans') }, voice: { folder: join(scratch, 'voice') },
+    folders: Object.fromEntries(['work', 'seen', 'specs'].map(name => [name, join(scratch, name)])), extends: { read_json: join(scratch, 'devices.json') } };
+  const plan = { slug: 'the-plan', segments: [{ kind: 'teach', text: 'Keep these words.' }] };
+  const devices = { voice: { word_timer: { argv: ['existing-timer'] } }, rules: { room_after_s: 0.15 } };
+  const save = (path, value) => { writeFileSync(path, JSON.stringify(value)); return { path, json_sha256: jsonDigest(value) }; };
+  const job = { version: 1, run, slug: plan.slug, request: save(join(scratch, 'request.json'), req),
+    plan: save(join(scratch, 'plans/the-plan.json'), plan), supporting_json: [save(join(scratch, 'devices.json'), devices)],
+    runtime: { python, workshop, path_prefix: [] } };
+  const jobFile = join(folder, 'job.json');
+  const saveJob = () => writeFileSync(jobFile, JSON.stringify(job));
+  saveJob();
+  return { folder, scratch, req, plan, job, jobFile, saveJob, save, run: phase => continueCut({ jobFile, phase, out: join(folder, 'reports', phase) }) };
+}
+
+test('inspect checks original identity and inventories artifacts without starting the cutter', t => {
+  const f = fixture(t);
+  writeFileSync(join(f.req.folders.seen, 'the-plan.mp4'), 'already made');
+  const result = f.run('inspect');
+  assert.equal(result.status, 'inspected');
+  assert.equal(result.final.exists, true);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+  assert.deepEqual(result.run, f.job.run);
+  assert.equal(JSON.parse(readFileSync(result.report)).ok, true);
+});
+
+test('canonical pins tolerate JSON formatting and refuse changed creative content before effects', t => {
+  const f = fixture(t);
+  writeFileSync(f.job.plan.path, `${JSON.stringify(f.plan, null, 2)}\n`);
+  assert.equal(prepare(f.job).plan.value.slug, 'the-plan');
+  writeFileSync(f.job.plan.path, JSON.stringify({ ...f.plan, segments: [{ text: 'New unapproved words' }] }));
+  assert.throws(() => f.run('timeline'), /plan changed/);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+});
+
+test('a different original run and an unpinned extension are refused', t => {
+  const f = fixture(t);
+  f.job.run = { ...f.job.run, run: 'replacement-run' };
+  assert.throws(() => prepare(f.job), /different run/);
+  f.job.run = f.req.made_by_run;
+  f.job.supporting_json = [];
+  assert.throws(() => prepare(f.job), /unpinned JSON/);
+});
+
+test('latent voice generation and caller command fields are refused', t => {
+  const f = fixture(t);
+  f.job.request = f.save(f.job.request.path, { ...f.req, voice: { ...f.req.voice, say: { argv: ['new-voice'] } } });
+  assert.throws(() => prepare(f.job), /existing voice takes/);
+  assert.throws(() => prepare({ ...f.job, command: 'anything' }), /unsupported fields: command/);
+  assert.throws(() => prepare({ ...f.job, runtime: { ...f.job.runtime, argv: ['anything'] } }), /unsupported fields: argv/);
+});
+
+test('timeline calls only the installed cutter with the original request and retains its result and logs', t => {
+  const f = fixture(t);
+  const result = f.run('timeline');
+  assert.equal(result.status, 'timeline_measured');
+  assert.equal(result.answer.result.seconds, 3);
+  const called = JSON.parse(readFileSync(join(f.scratch, 'called.json')));
+  assert.deepEqual(called, { phase: 'timeline', slug: 'the-plan', request: f.job.request.path, run: f.job.run });
+  assert.match(readFileSync(result.process.stdout, 'utf8'), /a progress line/);
+  assert.equal(result.final.exists, false);
+});
+
+test('build refuses an existing final without invoking the cutter or changing it', t => {
+  const f = fixture(t);
+  const final = join(f.req.folders.seen, 'the-plan.mp4');
+  writeFileSync(final, 'already made');
+  const result = f.run('build');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /final already exists/);
+  assert.equal(readFileSync(final, 'utf8'), 'already made');
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
+});
+
+test('a successful build keeps the original run and request and releases its own claim', t => {
+  const f = fixture(t);
+  const before = readFileSync(f.job.request.path, 'utf8');
+  const result = f.run('build');
+  assert.equal(result.status, 'built');
+  assert.equal(result.ok, true);
+  assert.equal(result.final.exists, true);
+  assert.equal(readFileSync(f.job.request.path, 'utf8'), before);
+  assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
+});
+
+test('an existing claim is retained and a cutter refusal remains a failed phase', t => {
+  const f = fixture(t);
+  const lock = join(f.scratch, '.continue-the-plan.lock.json');
+  writeFileSync(lock, '{"token":"somebody-else"}');
+  assert.match(f.run('timeline').error, /already holds/);
+  assert.equal(readFileSync(lock, 'utf8'), '{"token":"somebody-else"}');
+  rmSync(lock);
+  f.job.request = f.save(f.job.request.path, { ...f.req, fixture_error: true });
+  f.saveJob();
+  const result = f.run('build');
+  assert.equal(result.ok, false);
+  assert.equal(result.process.exit, 1);
+  assert.match(result.answer.error, /refused this take/);
+  assert.equal(existsSync(lock), false);
+});
+
+test('a changed installed entrypoint is refused when the owner pinned its observed source', t => {
+  const f = fixture(t);
+  f.job.runtime.entrypoint_sha256 = '0'.repeat(64);
+  assert.throws(() => prepare(f.job), /entrypoint changed/);
+});
+
+test('layout uses the existing cutter layout operation and claims derived work without making a final', t => {
+  const f = fixture(t);
+  const result = f.run('lay-out');
+  assert.equal(result.status, 'laid_out');
+  assert.equal(result.final.exists, false);
+  assert.equal(JSON.parse(readFileSync(join(f.scratch, 'called.json'))).phase, 'lay-out');
+  assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
+});
+
+test('the registered continuation phases and required input stay bounded', () => {
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)));
+  const row = card.records[0].payload;
+  assert.equal(row.id, 'tool:continue-an-existing-cut');
+  assert.equal(row.invoke.kind, 'on-your-computer');
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'timeline', 'lay-out', 'build']);
+  assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
+  assert.equal(row.input_schema.additionalProperties, false);
+});
