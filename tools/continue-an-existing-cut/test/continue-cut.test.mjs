@@ -166,12 +166,23 @@ test('layout uses the existing cutter layout operation and claims derived work w
   assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
 });
 
+test('a storyboard refuses any existing final before its sampling program can start', t => {
+  const f = fixture(t);
+  const final = join(f.req.folders.seen, 'the-plan.mp4');
+  writeFileSync(final, 'existing final bytes');
+  const result = f.run('storyboard');
+  assert.equal(result.ok, false);
+  assert.match(result.error, /final already exists/);
+  assert.equal(readFileSync(final, 'utf8'), 'existing final bytes');
+  assert.equal(existsSync(join(f.folder, 'reports/storyboard/storyboard-artifacts')), false);
+});
+
 test('the registered continuation phases and required input stay bounded', () => {
   const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)));
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'timeline', 'lay-out', 'build']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'timeline', 'lay-out', 'storyboard', 'build']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
 });
