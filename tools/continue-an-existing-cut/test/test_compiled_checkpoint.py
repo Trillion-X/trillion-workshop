@@ -206,6 +206,18 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(proof["removed_optional_sound"], [])
         self.assertTrue(proof["all_other_fields_preserved"])
 
+    def test_saved_actual_edit_refuses_a_different_road_even_for_the_same_identity(self):
+        planned, bound = self.actual_edit_fixture()
+        path = self.out / "render-edit.json"
+        path.write_bytes(c.encoded(bound))
+        self.assertEqual(c.saved_renderer_edit(path, bound), bound)
+        changed = copy.deepcopy(bound)
+        changed["spine"]["segments"][0]["source"] = "http://127.0.0.1:9876/other-road/" + RAW
+        self.assertEqual(c.durable_actual_edit(planned, changed, [], [])[0], planned)
+        path.write_bytes(c.encoded(changed))
+        with self.assertRaisesRegex(ValueError, "exact input sent to media.render"):
+            c.saved_renderer_edit(path, bound)
+
     def test_actual_edit_records_only_the_genuinely_omitted_optional_sound(self):
         planned, rendered = self.actual_edit_fixture()
         original = copy.deepcopy(planned)

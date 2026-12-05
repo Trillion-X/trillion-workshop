@@ -619,6 +619,13 @@ def bind_streams(edit, req, streams):
     return out
 
 
+def saved_renderer_edit(path, bound):
+    rendered = json.loads(raw(path))
+    if rendered != bound:
+        refuse("The saved renderer EDL differs from the exact input sent to media.render")
+    return rendered
+
+
 def durable_actual_edit(planned, rendered, optional_sound, absent_sound):
     """Describe the edit actually rendered without retaining temporary Files roads."""
     absent = set(absent_sound)
@@ -800,7 +807,7 @@ def render_checkpoint(job, out):
         refuse("An original local render check failed; inspect its saved result")
     verify_job(job)
     # Preserve the exact played-audio graph after rendering, without changing the renderer input or the captured plan.
-    actual, actual_proof = durable_actual_edit(edit, json.loads(raw(out / "render-edit.json")),
+    actual, actual_proof = durable_actual_edit(edit, saved_renderer_edit(out / "render-edit.json", bound),
                                                manifest["optional_generated_sound"], absent_sound)
     actual_path = work / "edit.json"
     if actual_proof["removed_optional_sound"]:
