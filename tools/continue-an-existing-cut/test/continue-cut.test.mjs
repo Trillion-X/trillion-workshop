@@ -139,3 +139,22 @@ test('a changed installed entrypoint is refused when the owner pinned its observ
   f.job.runtime.entrypoint_sha256 = '0'.repeat(64);
   assert.throws(() => prepare(f.job), /entrypoint changed/);
 });
+
+test('layout uses the existing cutter layout operation and claims derived work without making a final', t => {
+  const f = fixture(t);
+  const result = f.run('lay-out');
+  assert.equal(result.status, 'laid_out');
+  assert.equal(result.final.exists, false);
+  assert.equal(JSON.parse(readFileSync(join(f.scratch, 'called.json'))).phase, 'lay-out');
+  assert.equal(existsSync(join(f.scratch, '.continue-the-plan.lock.json')), false);
+});
+
+test('the registered continuation phases and required input stay bounded', () => {
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)));
+  const row = card.records[0].payload;
+  assert.equal(row.id, 'tool:continue-an-existing-cut');
+  assert.equal(row.invoke.kind, 'on-your-computer');
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'timeline', 'lay-out', 'build']);
+  assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
+  assert.equal(row.input_schema.additionalProperties, false);
+});
