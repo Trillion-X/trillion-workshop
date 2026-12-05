@@ -15,12 +15,13 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
 
 const props = {
   id: 'o1', name: 'Plan', cta: { label: 'Checkout' }, action: '/buy',
+  highlight: { badge: 'Most popular' }, savingPlacement: 'top-right',
   plans: {
     label: 'How you pay',
     options: [
-      { id: 'monthly', label: 'Monthly', price: '$99', cadence: '/month', cta: { label: 'Checkout · {price}/month' }, hiddenFields: { offerId: 'o1', priceOptionId: 'o1:monthly', amountCents: '9900' },
+      { id: 'monthly', label: 'Monthly', price: '$99', cadence: '/month', saving: 'Save 59%', cta: { label: 'Checkout · {price}/month' }, hiddenFields: { offerId: 'o1', priceOptionId: 'o1:monthly', amountCents: '9900' },
         more: { toggle: 'Pay more?', field: 'amountCents', options: [{ cents: 9900, label: '$99' }, { cents: 19800, label: '$198' }] } },
-      { id: 'lifetime', label: 'Lifetime', price: '$999', cadence: 'once', cta: { label: 'Checkout · $999 once' }, hiddenFields: { offerId: 'o1', priceOptionId: 'o1:lifetime' } },
+      { id: 'lifetime', label: 'Lifetime', price: '$999', cadence: 'once', saving: 'Save 58%', cta: { label: 'Checkout · $999 once' }, hiddenFields: { offerId: 'o1', priceOptionId: 'o1:lifetime' } },
     ],
   },
 };
@@ -56,15 +57,20 @@ test('choosing a plan changes what the card shows and posts', async () => {
     };
     // Monthly, with a larger amount picked, then Lifetime: the lifetime post carries no amount.
     let page = await open();
+    seen.monthlySaving = await page.locator('[data-pricing-saving]').textContent();
+    seen.savingPlacement = await page.locator('[data-pricing-saving]').getAttribute('data-pricing-saving-placement');
     await page.getByRole('button', { name: 'Pay more?' }).click();
     await page.getByRole('button', { name: '$198' }).click();
     seen.monthlyCta = await page.getByRole('button', { name: /^Checkout/ }).first().textContent();
     await page.getByRole('radio', { name: 'Lifetime' }).click();
     await page.getByRole('radio', { name: 'Monthly' }).click();
     seen.backCta = await page.getByRole('button', { name: /^Checkout/ }).first().textContent();
+    seen.backSaving = await page.locator('[data-pricing-saving]').textContent();
     await page.getByRole('radio', { name: 'Lifetime' }).click();
     seen.lifetimeChecked = await page.getByRole('radio', { name: 'Lifetime' }).getAttribute('aria-checked');
     seen.lifetimeCta = await page.getByRole('button', { name: /^Checkout/ }).first().textContent();
+    seen.lifetimeSaving = await page.locator('[data-pricing-saving]').textContent();
+    seen.highlight = await page.locator('[data-pricing-badge]').textContent();
     seen.moreGone = await page.getByRole('button', { name: 'Pay more?' }).count();
     await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: /^Checkout/ }).first().click()]);
     await page.close();
@@ -79,9 +85,14 @@ test('choosing a plan changes what the card shows and posts', async () => {
     server.close();
   }
   assert.equal(seen.monthlyCta, 'Checkout · $198/month');
+  assert.equal(seen.monthlySaving, 'Save 59%');
+  assert.equal(seen.savingPlacement, 'top-right');
   assert.equal(seen.backCta, 'Checkout · $99/month');
+  assert.equal(seen.backSaving, 'Save 59%');
   assert.equal(seen.lifetimeChecked, 'true');
   assert.equal(seen.lifetimeCta, 'Checkout · $999 once');
+  assert.equal(seen.lifetimeSaving, 'Save 58%');
+  assert.equal(seen.highlight, 'Most popular');
   assert.equal(seen.moreGone, 0);
   assert.equal(posts.length, 2);
   assert.deepEqual(posts[0], { offerId: 'o1', priceOptionId: 'o1:lifetime' });

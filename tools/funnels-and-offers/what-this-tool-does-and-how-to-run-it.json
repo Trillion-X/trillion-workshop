@@ -13,7 +13,7 @@
    "payload": {
     "kind": "tool-row-source",
     "id": "source:funnel-and-offer-tools",
-    "label": "Funnels and offers: walk a funnel, read its definition, measure its stages, draft one",
+    "label": "Funnels and offers: walk a funnel, read its definition, measure its stages, draft one and write offer rows",
     "list": {
      "records": {
       "package": "funnels-and-offers",

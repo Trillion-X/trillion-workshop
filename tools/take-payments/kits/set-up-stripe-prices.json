@@ -1,0 +1,51 @@
+{
+  "drafted_from": "tool:set-up-stripe-prices's own row (its words, input schema and sample run), test/set-up-stripe-prices.test.mjs, and what its sample run answered here",
+  "start_here": "Say to your AI: \"Make Stripe hold a price for every priced option of my offers and tell me the ids to keep\", with {\"seller_connection\":\"service_connection:stripe:sample\",\"owner\":\"sample-shop\",\"offers\":[{\"kind\":\"commercial-offer\",\"id\":\"offer:bread-box\",\"label\":\"Bread box\",\"price_options\":[{\"id\":\"price:box:monthly\",\"label\":\"Monthly\",\"amount_cents\":1200,\"currency\":\"usd\",\"payment_timing\":\"subscription\",\"interval\":\"month\"}]}]}. It runs tool:set-up-stripe-prices without apply, so nothing is made, and answers {\"prices\":[{\"offer_id\":\"offer:bread-box\",\"price_option_id\":\"price:box:monthly\",\"amount_cents\":1200,\"interval\":\"month\",\"held\":false}]}.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours and keeps nothing: it takes the offer rows in its request and answers the Stripe ids for you to keep on each option with tool:write-offer-rows.",
+  "workflows": [
+    "workflow:make-the-offer-payment-links-and-read-them-back"
+  ],
+  "tools": [
+    "tool:set-up-stripe-prices",
+    "tool:put-stripe-ids-on-offer-rows",
+    "tool:write-offer-rows"
+  ],
+  "instructions": [
+    "1. Read your offers from your store (for example the offers table of your pursuit database) and give them as offers, with owner, the name that marks the Stripe objects as yours.",
+    "2. Run it first without apply: each option answers held true with its provider_price_ref, or held false when a price would be made.",
+    "3. Run it again with apply true to make the missing prices. Use a test-mode key (secret_name naming a held sk_test key) to try it without touching live Stripe.",
+    "4. Give the answered prices to tool:put-stripe-ids-on-offer-rows and write the rows it answers with tool:write-offer-rows, so checkout charges that Stripe price."
+  ],
+  "worked_examples": [
+    {
+      "title": "See which Stripe prices my offers already have",
+      "ask": "Make Stripe hold a price for every priced option of my offers and tell me the ids to keep",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:set-up-stripe-prices",
+            "input": {
+              "seller_connection": "service_connection:stripe:sample",
+              "owner": "sample-shop",
+              "offers": [
+                {
+                  "kind": "commercial-offer",
+                  "id": "offer:bread-box",
+                  "label": "Bread box",
+                  "price_options": [
+                    { "id": "price:box:monthly", "label": "Monthly", "amount_cents": 1200, "currency": "usd", "payment_timing": "subscription", "interval": "month" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "hands_back": "{\"prices\":[{\"offer_id\":\"offer:bread-box\",\"price_option_id\":\"price:box:monthly\",\"amount_cents\":1200,\"interval\":\"month\",\"held\":false}]}"
+    }
+  ]
+}
