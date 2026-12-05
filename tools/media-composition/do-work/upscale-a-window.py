@@ -40,6 +40,7 @@ sys.path[:0] = [str(HERE), str(TOOLS / 'track-and-compare-movement' / 'do-work')
 import files_road  # noqa: E402
 import measured_facts  # noqa: E402
 import picture_detail  # noqa: E402
+import upscale_worker  # noqa: E402
 
 FACT = 'upscaled_window'
 
@@ -122,8 +123,9 @@ def draw(net, device, dtype, source, w, settings, frame, out):
         dec.stdout.close()
         dec.wait()
         enc.wait()
-    if enc.returncode or k == 0:
-        raise RuntimeError(f'the clip of {w["identity"]} {w["part"]} was not made ({k} of {n} frames; encoder exit {enc.returncode})')
+    if enc.returncode or dec.returncode or k != n:
+        raise RuntimeError(f'the clip of {w["identity"]} {w["part"]} was not complete '
+                           f'({k} of {n} frames; decoder exit {dec.returncode}; encoder exit {enc.returncode})')
     return k, kept, {key: round(v, 1) for key, v in took.items()}
 
 
@@ -153,8 +155,7 @@ def judge(made, kept, w, frame, detail):
     return ok, why, samples
 
 
-def main():
-    req = json.load(sys.stdin)
+def make_windows(req, lease):
     work = Path(req['work'])
     work.mkdir(parents=True, exist_ok=True)
     shell = (req.get('files_stream') or {}).get('shell')
@@ -173,9 +174,9 @@ def main():
         net, device, dtype = model_of(settings, shell, req.get('device'))
         urls = streams.urls_for(req, sorted({w['identity'] for w in todo}))
         call = [shell, 'run-an-engine-operation'] if shell else None
-        for i, w in enumerate(todo):
+        for w in todo:
             t0 = time.time()
-            out = work / f"upscaled-{w['identity'][3:11]}-{i:02d}.mp4"
+            out = lease.output(w, fp)
             frames_made, kept, took = draw(net, device, dtype, urls[w['identity']], w, settings, frame, out)
             ok, why, samples = judge(out, kept, w, frame, detail)
             original = f"upscaled-{w['identity'][3:11]}-{float(w['in']):.3f}-{float(w['out']):.3f}.mp4"
@@ -194,6 +195,12 @@ def main():
                 measured_facts.write_rows(facts, made_rows[-1:])
     print(json.dumps({'result': {'made': len(said), 'already_kept': len(windows) - len(todo), 'windows': said}}))
     return 0
+
+
+def main():
+    req = json.load(sys.stdin)
+    with upscale_worker.own_worker(req) as lease:
+        return make_windows(req, lease)
 
 
 if __name__ == '__main__':
