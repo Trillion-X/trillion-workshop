@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {CORRECTION,correctedDefinition,hash,applyCorrection} from '../do-work/correct-checks-read-bindings.mjs';
+import {CORRECTION,correctedDefinition,hash,applyCorrection,sourceCompareParam} from '../do-work/correct-checks-read-bindings.mjs';
 
 function fixture() {
   const step={id:'checks#gather',kind:'ask',config:{name:'python3',files_read:{prefix:'checks',cap_bytes:170000000},
@@ -56,4 +56,11 @@ test('canonical apply refuses missing owner metadata or a missing recipe before 
   await assert.rejects(()=>applyCorrection({database:'db',by:''},{sqlRows:()=>{throw Error('unexpected IO');}}),/actor_required/);
   let calls=0;await assert.rejects(()=>applyCorrection({database:'db',by:'actor'},{sqlRows:()=>{calls++;return[];}}),/recipe_missing/);
   assert.equal(calls,1);
+});
+
+test('CAS preserves the difference between SQL NULL, JSON null and metadata',()=>{
+  assert.equal(sourceCompareParam({source:null,source_is_sql_null:true}),null);
+  assert.equal(sourceCompareParam({source:null,source_is_sql_null:false}),'null');
+  assert.equal(sourceCompareParam({source:{by:'owner'},source_is_sql_null:false}),'{"by":"owner"}');
+  assert.throws(()=>sourceCompareParam({source:null}),/source_null_state_missing/);
 });

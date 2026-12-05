@@ -11,6 +11,11 @@ const same=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
 export const hash=value=>createHash('sha256').update(JSON.stringify(ordered(value))).digest('hex');
 export const CORRECTION=JSON.parse(fs.readFileSync(new URL('../corrections/checks-reuse-declared-files-read.json',import.meta.url),'utf8'));
 
+export function sourceCompareParam(row) {
+  if(typeof row.source_is_sql_null!=='boolean')throw new Error('source_null_state_missing');
+  return row.source_is_sql_null?null:JSON.stringify(row.source);
+}
+
 export function correctedDefinition(before,rule=CORRECTION) {
   const definition=structuredClone(before);
   if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
@@ -41,7 +46,7 @@ export async function applyCorrection({database,by},{sqlRows}={}) {
   if(typeof database!=='string'||!database||typeof by!=='string'||!by)throw new Error('database_and_actor_required');
   sqlRows??=(await import('../read-data/workflow-rows.mjs')).sqlRows;
   const rows=(sql,params)=>sqlRows(sql,params,{setting:{database,command:'trillion',tries:4}});
-  const found=rows('select recipe,definition,source from public.workflow_recipes where recipe=$1',[CORRECTION.recipe]);
+  const found=rows('select recipe,definition,source,source is null as source_is_sql_null from public.workflow_recipes where recipe=$1',[CORRECTION.recipe]);
   if(found.length!==1)throw new Error('original_recipe_missing');
   const before=found[0],fixed=correctedDefinition(before.definition);
   if(!fixed.changed)return {recipe:CORRECTION.recipe,changed:false,definition_sha256:hash(fixed.definition)};
@@ -49,7 +54,7 @@ export async function applyCorrection({database,by},{sqlRows}={}) {
     source_path:'tools/workflows/corrections/checks-reuse-declared-files-read.json',
     why:CORRECTION.why,original_definition_sha256:hash(before.definition)}};
   const wrote=rows('update public.workflow_recipes set definition=$1::jsonb,source=$2::jsonb where recipe=$3 and definition=$4::jsonb and source is not distinct from $5::jsonb returning recipe',
-    [JSON.stringify(fixed.definition),JSON.stringify(source),CORRECTION.recipe,JSON.stringify(before.definition),JSON.stringify(before.source)]);
+    [JSON.stringify(fixed.definition),JSON.stringify(source),CORRECTION.recipe,JSON.stringify(before.definition),sourceCompareParam(before)]);
   if(wrote.length!==1)throw new Error('original_recipe_changed');
   const read=rows('select recipe,definition,source from public.workflow_recipes where recipe=$1',[CORRECTION.recipe]);
   if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].source,source))throw new Error('recipe_readback_differs');
