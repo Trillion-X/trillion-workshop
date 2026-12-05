@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { dependencySettings, prepareNodeDependencies } from './prepare-dependencies.mjs';
 
 const CUTTER = 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py';
-const PHASES = new Set(['inspect', 'prepare-runtime', 'timeline', 'lay-out', 'storyboard', 'build']);
+const PHASES = new Set(['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'build']);
 const HASH = /^[a-f0-9]{64}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const RESULT_BYTES = 8 * 1024 * 1024;
@@ -140,7 +140,7 @@ function lastAnswer(path) {
 
 /** Each phase leaves its exact continuity evidence and result in the check's new output folder. */
 export function continueCut({ jobFile, phase, out }) {
-  if (!PHASES.has(phase)) refuse('phase must be inspect, prepare-runtime, timeline, lay-out, storyboard or build.');
+  if (!PHASES.has(phase)) refuse('phase must be inspect, prepare-runtime, inspect-streams, timeline, lay-out, storyboard or build.');
   const job = JSON.parse(readFileSync(jobFile, 'utf8'));
   let ready = prepare(job);
   out = absolute(out, 'out');
@@ -174,8 +174,9 @@ export function continueCut({ jobFile, phase, out }) {
       try {
         const path = [...new Set([...job.runtime.path_prefix, ...(process.env.PATH ?? '').split(':').filter(Boolean)])].join(':');
         const offline = job.runtime.offline_models ? { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_DATASETS_OFFLINE: '1' } : {};
-        const args = phase === 'storyboard'
-          ? ['-I', join(dirname(fileURLToPath(import.meta.url)), 'storyboard.py'), '--job', resolve(jobFile), '--out', join(out, 'storyboard-artifacts')]
+        const helper = { storyboard: 'storyboard.py', 'inspect-streams': 'inspect-streams.py' }[phase];
+        const args = helper
+          ? ['-I', join(dirname(fileURLToPath(import.meta.url)), helper), '--job', resolve(jobFile), '--out', join(out, `${phase}-artifacts`)]
           : ['-I', ready.entrypoint, phase, '--request', ready.request.path, job.slug];
         ran = spawnSync(ready.python, args, {
           cwd: ready.workshop, env: { ...process.env, PATH: path, ...offline }, stdio: ['ignore', stdout, stderr]
@@ -197,7 +198,7 @@ export function continueCut({ jobFile, phase, out }) {
           && result.kept.some(file => file.path === result.storyboard)
           && Array.isArray(result.sheets) && result.sheets.length > 0 && result.sheets.every(path => result.kept.some(file => file.path === path));
       }
-      report.status = report.ok ? ({ build: 'built', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', timeline: 'timeline_measured' }[phase]) : 'failed';
+      report.status = report.ok ? ({ build: 'built', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', timeline: 'timeline_measured', 'inspect-streams': 'stream_evidence_collected' }[phase]) : 'failed';
       // The immutable request is the continuity boundary. Detect drift even if another writer raced the command.
       prepare(job);
       if (job.runtime.node_dependencies) prepareNodeDependencies(job.runtime);
@@ -220,7 +221,7 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|timeline|lay-out|storyboard|build --out <new check output folder>');
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|build --out <new check output folder>');
     const result = continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;
