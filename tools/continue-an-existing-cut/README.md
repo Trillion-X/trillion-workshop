@@ -23,7 +23,19 @@ Run `inspect` first and review any existing final before deciding whether anothe
 
 The phase requires a static clip pipeline, optional source-frame holds and optional reframe tracks. It refuses transitions, speed changes, motion blur and unrecognized picture operations because a single-frame approximation would misrepresent them. It records the original edit/timeline/specification hashes and checks them again before keeping. A sample is representative storyboard evidence; it is not verification of the final encoded cut or of motion between samples.
 
-The `storyboard-artifacts` subfolder of this phase's new output holds sheets, individual frames, a JSON manifest with the sample times, source identities, original wording, graphic coverage and look/framing fields, and a keep receipt. The original keeper keeps every generated video intermediary, the sheets, individual storyboard frames and manifest as `intermediate`, with storyboard facts when its batch protocol is available. Every file must return a Files identity before the phase passes. The original scratch and saved layout are read only except for the shared continuation claim; the phase never generates voice takes or renders the full cut. Its Files identities and `kept_at` are evidence for the original workflow's storyboard requirement.
+The `storyboard-artifacts` subfolder of this phase's new output holds sheets, individual frames, a JSON manifest with the sample times, source identities, original wording, graphic coverage and look/framing fields, and a keep receipt. Its `layout` folder preserves the exact original edit, timeline and graphic-specification bytes because a later build can rewrite those scratch files. The original keeper keeps every generated video intermediary, the three layout snapshots, the sheets, individual storyboard frames and manifest as `intermediate`, with storyboard facts when its batch protocol is available. Every file must return a Files identity before the phase passes. The original scratch and saved layout are read only except for the shared continuation claim; the phase never generates voice takes or renders the full cut. Its Files identities and `kept_at` are evidence for the original workflow's storyboard requirement.
+
+### Compare the final build with its kept storyboard
+
+`tool:compare-a-built-cut-to-its-kept-storyboard` runs the adjacent read-only `compare-storyboard-layout.py` helper. It first verifies that the before files are the exact raw bytes recorded by the storyboard manifest. It then compares every JSON choice in the edit, timeline and graphics specification, preserving array order and JSON types. Only valid local Files stream URLs in fields named `source` become their existing `1f` identity, so a fresh stream port or session path does not count as a creative change. Text containing a URL, other fields, remote URLs, and URLs with a query or credentials are never normalized.
+
+The before and after maps are JSON objects containing exactly `edit`, `timeline`, and `spec`, each an absolute path to its respective file. The native command can omit `--before` to use the manifest's saved `layout_snapshots`; give the before map when those snapshots have been retrieved to another computer.
+
+```sh
+python3 tools/continue-an-existing-cut/do-work/compare-storyboard-layout.py --storyboard /review/storyboard.json --before /review/before-files.json --after /review/final-files.json --out /review/layout-comparison.json
+```
+
+The new report retains the raw hashes and canonical hashes, every normalized source address, and precise JSON-pointer differences (up to 200 per file, with the total count). Changed choices return `ok: false`, `status: layout_changed`, and a nonzero exit; they require review before storyboard approval can be applied to the final build. Matching layouts return `matches_storyboard`. This result does not claim visual, audio, rights or publication approval. No input is modified and an existing report is never overwritten.
 
 ## Job settings
 
