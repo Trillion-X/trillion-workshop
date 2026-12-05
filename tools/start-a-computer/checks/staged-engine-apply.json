@@ -1,0 +1,48 @@
+{
+  "what": "Verify the canonical computer-row owner's opt-in immutable engine preparation, row-hold effect boundary, guarded standby promotion and receipt-based rollback. These checks use temporary files and synthetic rows, slots and database sessions. They never read a live target binding, contact a deployment server, mutate a production row or start a service. Actual GNU/Linux shell publication cases run on Linux and explicitly skip on other native platforms; parent/child state and lease tests run on both Linux and macOS. Deployment still requires independent current target ABI/dependency evidence and the canonical owner apply. The disposable checkout installs its committed root lockfile with lifecycle scripts disabled before imports; each test step keeps complete stdout and stderr for readback.",
+  "steps": [
+    {
+      "id": "install-workshop-lockfile",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { spawnSync } from 'node:child_process';\nimport { closeSync, fstatSync, openSync, readSync } from 'node:fs';\nconst [cwd, log] = process.argv.slice(1);\nconst fd = openSync(log, 'w+', 0o600);\nlet result;\ntry {\n  result = spawnSync('npm', ['ci', '--workspaces=false', '--ignore-scripts', '--no-audit', '--no-fund', '--fetch-retries=0'], { cwd, stdio: ['ignore', fd, fd], timeout: 240000, killSignal: 'SIGKILL' });\n  const bytes = fstatSync(fd).size, tail = Buffer.alloc(Math.min(bytes, 16384));\n  readSync(fd, tail, 0, tail.length, bytes - tail.length); process.stdout.write(tail);\n} finally { closeSync(fd); }\nconsole.log(JSON.stringify({ log_file: log, install_exit: result.status, signal: result.signal, error_code: result.error?.code ?? null }));\nprocess.exit(result.status ?? 1);",
+        "{checkout}",
+        "{out}/dependency-install.log"
+      ],
+      "seconds": 270
+    },
+    {
+      "id": "staged-engine-owner-regressions",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "{checkout}/tools/better-auth-official/checks/run-tests-with-log.mjs",
+        "{out}/staged-engine-owner-regressions.log",
+        "105000",
+        "45000",
+        "{checkout}/tools/start-a-computer/test/apply-a-computer-row.test.mjs",
+        "{checkout}/tools/start-a-computer/test/hold-a-computer-row.test.mjs",
+        "{checkout}/tools/start-a-computer/test/place-a-prebuilt-program.test.mjs",
+        "{checkout}/tools/start-a-computer/test/stage-a-prebuilt-program.test.mjs",
+        "{checkout}/tools/start-a-computer/test/stage-and-apply-an-engine.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "resident-engine-scope-regressions",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { spawnSync } from 'node:child_process';\nimport { closeSync, fstatSync, openSync, readSync } from 'node:fs';\nconst [log, file] = process.argv.slice(1);\nconst fd = openSync(log, 'w+', 0o600);\nlet result;\ntry {\n  result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-timeout=45000', '--test-name-pattern=one pinned engine scope|an engine release keeps', file], { stdio: ['ignore', fd, fd], timeout: 75000, killSignal: 'SIGKILL' });\n  const bytes = fstatSync(fd).size, tail = Buffer.alloc(Math.min(bytes, 32768));\n  readSync(fd, tail, 0, tail.length, bytes - tail.length); process.stdout.write(tail);\n} finally { closeSync(fd); }\nconsole.log(JSON.stringify({ log_file: log, test_exit: result.status, signal: result.signal, error_code: result.error?.code ?? null }));\nprocess.exit(result.status ?? 1);",
+        "{out}/resident-engine-scope-regressions.log",
+        "{checkout}/tools/start-a-computer/test/apply-what-a-computer-runs.test.mjs"
+      ],
+      "seconds": 90
+    }
+  ]
+}

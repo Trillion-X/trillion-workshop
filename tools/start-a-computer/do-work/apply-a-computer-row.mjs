@@ -50,7 +50,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
-import { engineScopeForEdit, engineScopeSiteFile, readEngineScope, ROW_ENGINE_SCOPE_PROTOCOL } from './start-a-computer.mjs';
+import { engineScopeForEdit, engineScopeSiteFile, readEngineScope, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
@@ -347,18 +347,19 @@ export function checkRequest(request) {
  * null when either commit is not known even after one fetch), `sleep(ms)`, `now()`, and `holdRow(name)` (do-work/hold-a-computer-row.mjs:
  * the row held from before it is read until after its last write-back, or a refusal naming who holds it; a dry run takes none).
  */
-export async function applyARow(rawRequest, { dryRun = false, plan = false }, deps) {
+export async function applyARow(rawRequest, { dryRun = false, plan = false, stagePrebuilt = false }, deps) {
   const request = checkRequest(rawRequest);
+  if (stagePrebuilt && (dryRun || plan || !request.scope || typeof deps.holdRow !== 'function')) throw refused('--stage-prebuilt requires a real engine-slot apply with its row hold.');
   if (plan && request.scope) throw refused('--plan is for an ordinary apply: an engine scope has its own preflight.');
   // A plan holds no row and writes none: the edited row is rendered and the computer's apply steps run reading only.
   if (plan) return applyHeld(request, { plan }, deps, null);
   if (dryRun || !deps.holdRow) return applyHeld(request, { dryRun }, deps, null);
   const hold = await deps.holdRow(request.computer);
-  try { return await applyHeld(request, { dryRun }, deps, hold); } finally { await hold.release(); }
+  try { return await applyHeld(request, { dryRun, stagePrebuilt }, deps, hold); } finally { await hold.release(); }
 }
 
 /** The run of one request, with the row held (`hold`, null for a dry run, which writes nothing). */
-async function applyHeld(request, { dryRun, plan }, deps, hold) {
+async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
   const { computer, siteSetting, rowVersion } = await deps.store.read(request.computer);
   const { row, changes } = applyEdits(computer, request.edits);
   refuseDerivedActs(row);
@@ -388,14 +389,19 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
     writeFileSync(join(rowFolder, siteFile), `${siteSetting}\n`);
   }
   await deps.archive(request.workshop_commit, tree);
-  const renderer = await deps.checkApplyProtocol(tree, scope);
+  const renderer = await deps.checkApplyProtocol(tree, scope, { stagePrebuilt });
+  if (stagePrebuilt && (renderer.ROW_ENGINE_PREBUILT_PROTOCOL !== ROW_ENGINE_PREBUILT_PROTOCOL || typeof renderer.prepareScopedEngine !== 'function' || typeof hold?.beginEffects !== 'function')) {
+    throw refused('the selected owner and renderer do not support held prebuilt preparation; no changes were made.');
+  }
   const applyRequest = join(log, 'request.json');
-  writeFileSync(applyRequest, `${JSON.stringify({
+  const childRequest = {
     machine: { address: row.address },
     ssh: { known_hosts: placed(machine.ssh.known_hosts), identity_file: placed(machine.ssh.identity_file) },
     computer_row_file: join(rowFolder, 'computer.json'),
     ...(scope ? { scope } : machine.pages_folder && { pages_folder: placed(machine.pages_folder) }),
-  }, null, 1)}\n`);
+  };
+  const writeRequest = () => writeFileSync(applyRequest, `${JSON.stringify(childRequest, null, 1)}\n`);
+  writeRequest();
 
   if (plan) {
     if (typeof renderer.computerRowPlan !== 'function') throw refused('the selected Workshop commit cannot plan an apply.');
@@ -403,6 +409,8 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
     if (report.exit !== 0 || !isObject(report.receipt)) throw new Error(`the plan did not finish (exit ${report.exit}); logs are in ${log}.`);
     return { code: report.receipt.refused ? 1 : 0, summary: { plan: true, computer: row.name, workshop_check: workshopCheck, changes, ...report.receipt, log_folder: log } };
   }
+  const preparation = stagePrebuilt ? await renderer.prepareScopedEngine(renderer.readRequest(applyRequest)) : undefined;
+  if (preparation) { childRequest.prebuilt_preparation = preparation; writeRequest(); }
   const preflight = scope ? await renderer.checkScopedEngine(renderer.readRequest(applyRequest)) : undefined;
   const hosts = hostsOf(row).slice(0, deps.targets.probe?.max_urls ?? 6);
   const urls = engineProbe ? [engineProbe.url] : hosts.length ? hosts.map(host => `https://${host}/`) : [`https://${row.address}/`];
@@ -418,10 +426,11 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
   const started = deps.now();
   const probe = await deps.startProbe({ tree, urls, log: join(log, 'probe-requests.jsonl'), deadlineMs: deps.targets.probe?.startup_deadline_ms, ...(everyMs && { everyMs }), ...(engineProbe && { expectedResource: engineProbe.expectedResource }) });
   if (typeof probe?.stop !== 'function') throw refused('the apply probe did not confirm startup; no row was written.');
-  let written = false, applyStarted = false, put, code, ended, probed, putBack, failure, probeFailure, engineProof, refusal;
+  let written = false, rowWriteAttempted = false, applyStarted = false, put, code, ended, probed, putBack, failure, probeFailure, engineProof, refusal, childReport, holdLoss;
   const problems = [];
   try {
-    await hold?.check();
+    if (stagePrebuilt) await hold.beginEffects();
+    else await hold?.check();
     // A retaken hold can hide a write during the gap, even when the same values were written back.
     if (hold?.retaken?.length) {
       const { computer: currentComputer, rowVersion: currentVersion } = await deps.store.read(row.name);
@@ -430,11 +439,18 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
         throw refused(`the ${row.name} row changed while the hold was lost (${gaps}); nothing was written or applied. Read it again and redo the edit.`);
       }
     }
+    if (stagePrebuilt && !isDeepStrictEqual(preflight, await renderer.checkScopedEngine(renderer.readRequest(applyRequest)))) {
+      throw refused('the scoped preparation changed before the row compare-and-set; nothing was written or applied.');
+    }
+    if (stagePrebuilt) await hold.check();
+    rowWriteAttempted = changed;
     written = changed && (await deps.store.write(row.name, row)).read_back_equal === true;
     if (changed && !written) throw new Error('the database did not read back what was written; no apply was run.');
     if (request.links) put = setLinks(placed(request.links.folder), Object.fromEntries(Object.entries(request.links.set).map(([name, target]) => [name, placed(target)])));
+    if (stagePrebuilt) await hold.check();
     applyStarted = true;
     const report = await deps.runApply({ tree, requestFile: applyRequest, held, out: join(log, 'apply.out'), err: join(log, 'apply.err') });
+    childReport = report;
     const verified = confirmedApplyExit(report);
     if (scope) {
       if (verified === 0) {
@@ -443,23 +459,35 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
         if (engineProof?.unit !== scope.unit || !isDeepStrictEqual(engineProof.incumbent, preflight.incumbent) ||
             candidate?.unit !== preflight.candidate.unit || candidate.commit !== preflight.candidate.commit || candidate.blake3 !== preflight.candidate.blake3 ||
             !Number.isSafeInteger(candidate.pid) || candidate.pid < 1 || !/^(?!0{32}$)[0-9a-f]{32}$/.test(candidate.invocation) ||
-            report.receipt.written.length || report.receipt.restarted.length) throw new Error('the scoped apply did not return its exact engine readback.');
+            report.receipt.written.length || report.receipt.restarted.length ||
+            (stagePrebuilt && !isDeepStrictEqual(engineProof.prebuilt_preparation, preparation))) throw new Error('the scoped apply did not return its exact engine readback.');
       } else if (verified === 1 || verified === 2) {
-        const stopped = report.receipt.slot_not_switched;
-        if (stopped.incumbent !== preflight.incumbent.unit || stopped.candidate !== preflight.candidate.unit) throw new Error('the scoped refusal does not identify the preflight slots.');
+        if (report.receipt.apply_not_started === true) {
+          if (stagePrebuilt && !isDeepStrictEqual(report.receipt.prebuilt_retained, preparation)) throw new Error('the staged pre-start refusal does not prove the captured incumbent and retained standby selection.');
+        } else {
+          const stopped = report.receipt.slot_not_switched;
+          if (stopped?.incumbent !== preflight.incumbent.unit || stopped?.candidate !== preflight.candidate.unit ||
+              (stagePrebuilt && !isDeepStrictEqual(stopped.prebuilt_restored, preparation))) throw new Error('the scoped refusal does not prove the preflight slots and restored standby selection.');
+        }
       } else if (verified !== SWITCH_UNCONFIRMED) throw new Error('the scoped apply returned an unrelated result.');
     }
     code = verified;
+    if (stagePrebuilt) await hold.check();
     if ((code === 1 || code === 2) && (report.receipt.apply_not_started === true || report.receipt.put_back === true)) {
       refusal = { apply_error: report.receipt.error, ...(report.receipt.apply_not_started === true ? { apply_not_started: true } : { rolled_back: report.receipt.rolled_back }) };
     }
   } catch (error) {
     failure = error;
     if (error?.apply_not_started === true) applyStarted = false;
-    if (applyStarted && code === undefined) problems.push(`The apply outcome is unknown; the row and links were not put back. Read back the machine before retrying; logs are in ${log}.`);
+    holdLoss = stagePrebuilt && (hold.effectsLost || (error.row_hold_lost_after_effects && error.hold_loss));
+    if (holdLoss && written) problems.push(`The row hold was lost after effects began; the row and links were retained for readback, without reacquisition or replay. Logs are in ${log}.`);
+    else if (applyStarted && code === undefined) problems.push(`The apply outcome is unknown; the row and links were not put back. Read back the machine before retrying; logs are in ${log}.`);
   } finally {
     ended = deps.now();
-    if (!applyStarted || code === 1 || code === 2) {
+    if (stagePrebuilt) {
+      try { await hold.check(); } catch (error) { holdLoss = hold.effectsLost || error.hold_loss; failure ??= error; }
+    }
+    if (!holdLoss && (!applyStarted || code === 1 || code === 2)) {
       try { put?.(); } catch (error) { problems.push(`Links were not all put back: ${error.message}`); }
       if (written) {
         try {
@@ -477,12 +505,19 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
         probeFailure = 'The engine probe window was not clean: every dispatched request must report matching resource metadata, without a failure or retry.';
       }
     } catch (error) { probeFailure = [probeFailure, error.message].filter(Boolean).join(' '); }
+    if (stagePrebuilt) {
+      try { await hold.check(); } catch (error) { holdLoss = hold.effectsLost || error.hold_loss; failure ??= error; }
+    }
   }
+  if (holdLoss && written && !problems.some(problem => problem.startsWith('The row hold'))) problems.push(`The row hold was lost after effects began; read back the retained row and any child result before retrying. Logs are in ${log}.`);
+  if (stagePrebuilt && rowWriteAttempted && !written) problems.push(`The row write was not confirmed; no apply was launched. Read back the row before retrying; logs are in ${log}.`);
   if (failure || problems.length) {
-    if (!problems.length) throw failure;
+    if (!problems.length) throw Object.assign(failure, { ...(!written && !applyStarted && { apply_not_started: true }) });
     throw Object.assign(new Error([failure?.message, ...problems].filter(Boolean).join(' '), { cause: failure }), {
       exit: failure?.exit ?? (code || 1),
-      ...(applyStarted && code === undefined && { apply_outcome: 'unknown_needs_readback', child_exit: failure?.child_exit, log_folder: log }),
+      ...(holdLoss && written ? { apply_outcome: 'row_hold_lost_after_effects', row_hold_loss: holdLoss, row_written: written, row_put_back: putBack?.row_put_back, child_exit: childReport?.exit, child_receipt: childReport?.receipt, log_folder: log }
+        : stagePrebuilt && rowWriteAttempted && !written ? { apply_outcome: 'row_write_unconfirmed', apply_not_started: true, log_folder: log }
+          : applyStarted && code === undefined && { apply_outcome: 'unknown_needs_readback', child_exit: failure?.child_exit, log_folder: log }),
     });
   }
   const { failures, slow_requests, ...totals } = completeProbeSummary(probed) ? probed : {};
@@ -499,6 +534,7 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
       ...(elsewhere.length && { names_answering_elsewhere: elsewhere }),
       ...(probeFailure && { probe_outcome: 'evidence_unconfirmed', probe_error: probeFailure }),
       ...(scope && { unit: scope.unit, renderer: request.workshop_commit, last_whole_render: row.runs.rendered_from_workshop, engine_scope: engineProof }),
+      ...(preparation && { prebuilt_preparation: preparation }),
       probe: { urls, ...totals },
       log_folder: log,
     },
@@ -619,13 +655,16 @@ export const runFolder = name => realpathSync(mkdtempSync(join(tmpdir(), `row-${
 const computerEntry = tree => join(tree, 'tools/start-a-computer/do-work/start-a-computer.mjs');
 
 /** Importing the pinned module verifies its declaration. The apply child is started only after the row CAS. */
-export async function checkApplyProtocol(tree, scope) {
+export async function checkApplyProtocol(tree, scope, { stagePrebuilt = false } = {}) {
   const entry = computerEntry(tree);
   if (!existsSync(entry)) throw refused('the selected Workshop commit has no computer apply program.');
   const owner = await import(pathToFileURL(entry).href);
   if (owner.ROW_APPLY_RESULT_PROTOCOL !== APPLY_PROTOCOL) throw refused('the selected Workshop commit cannot report the required computer apply result; no changes were made.');
   if (scope && (owner.ROW_ENGINE_SCOPE_PROTOCOL !== ROW_ENGINE_SCOPE_PROTOCOL || typeof owner.checkScopedEngine !== 'function' || typeof owner.readRequest !== 'function')) {
     throw refused('the selected Workshop commit does not support the requested engine scope; no changes were made.');
+  }
+  if (stagePrebuilt && (owner.ROW_ENGINE_PREBUILT_PROTOCOL !== ROW_ENGINE_PREBUILT_PROTOCOL || typeof owner.prepareScopedEngine !== 'function')) {
+    throw refused('the selected Workshop commit cannot prepare immutable engine bytes; no changes were made.');
   }
   return owner;
 }
@@ -764,11 +803,11 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
 });
 
 if (startedAsThisProgram()) {
-  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), make = args.includes('--make');
+  const args = process.argv.slice(2), dryRun = args.includes('--dry-run'), plan = args.includes('--plan'), make = args.includes('--make'), stagePrebuilt = args.includes('--stage-prebuilt');
   const flagAt = args.indexOf('--targets'), targetsFile = flagAt < 0 ? undefined : args[flagAt + 1];
-  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--make', '--targets'].includes(arg) && index !== flagAt + 1);
+  const [file, extra] = args.filter((arg, index) => !['--dry-run', '--plan', '--make', '--stage-prebuilt', '--targets'].includes(arg) && index !== flagAt + 1);
   try {
-    if (!file || extra || !targetsFile || [dryRun, plan, make].filter(Boolean).length > 1) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --make] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
+    if (!file || extra || !targetsFile || [dryRun, plan, make].filter(Boolean).length > 1 || (stagePrebuilt && (dryRun || plan || make))) throw refused('usage: apply-a-computer-row.mjs [--dry-run | --plan | --make | --stage-prebuilt] --targets FILE REQUEST_FILE (the database connection string on descriptor 3)');
     const connection = await pipe(3);
     if (!connection) throw refused('the database connection string arrives on descriptor 3; none did.');
     const defaults = JSON.parse(readFileSync(join(here, '../read-data/apply-a-computer-row.json'), 'utf8'));
@@ -784,12 +823,12 @@ if (startedAsThisProgram()) {
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
       process.exit(0);
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan }, realDeps({ store: sqlRowStore(sql), targets, workshop, connection }));
+    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, connection }));
     process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
     process.exitCode = code;
   } catch (error) {
-    const { apply_outcome, child_exit, log_folder } = error;
-    if (apply_outcome) process.stdout.write(`${JSON.stringify({ apply_outcome, child_exit, log_folder })}\n`);
+    const { apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started } = error;
+    if (apply_outcome || apply_not_started) process.stdout.write(`${JSON.stringify({ apply_outcome, child_exit, child_receipt, log_folder, row_hold_loss, row_written, row_put_back, apply_not_started })}\n`);
     process.stderr.write(`${error.message}\n`);
     process.exitCode = error.exit ?? 1;
   }

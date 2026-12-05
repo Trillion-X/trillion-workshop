@@ -97,16 +97,22 @@ export function heldWords(name, holding) {
  * Hold the row `name` for one apply, or refuse at once. `connect()` answers a connected pg client of its own session (one
  * client per session, never shared with other statements); `holder` is { by, pid, host, log_folder? }; `now()` is ms; the hold
  * beats every `beatMs` on `timers` (setInterval and clearInterval; the global ones unless a test hands its own).
- * Answers { holder, retaken, check(), release() }: check() refuses when the row cannot be held again before it is written;
+ * Answers { holder, retaken, check(), beginEffects(), effectsLost, release() }: check() refuses when the row cannot be held again before it is written;
  * `retaken` lists each loss the hold came back from ({ lost_at, cause, retaken_at }); release() ends it.
+ * A caller that opts into beginEffects() first waits for any current beat/retake, then freezes reacquisition. A later loss
+ * is uncertain evidence, never a new lease authorizing a rollback. This is not a fence against uncoordinated host writers.
  */
 export async function holdComputerRow(name, { connect, holder, now = () => Date.now(), beatMs = BEAT_MS, timers = globalThis }) {
   const words = { ...holder, since: new Date(now()).toISOString() };
   const at = () => new Date(now()).toISOString();
   const mark = client => client.query(`select ${client.escapeLiteral(MARK + JSON.stringify(words))} as holding`);
-  let session = null, lost = null, taken = null, busy = null;
+  let session = null, lost = null, taken = null, busy = null, effects = false, released = false;
   const retaken = [];
-  const lose = error => { if (!lost) lost = { error, at: at() }; };
+  const lose = error => { if (!released && !lost) lost = { error, at: at() }; };
+  const effectsLost = () => effects && lost ? { lost_at: lost.at, cause: lost.error.message } : null;
+  const uncertain = () => Object.assign(refused(`the hold on the ${name} row was lost after its effect phase began; preserve the row and read back the machine before another apply.`), {
+    row_hold_lost_after_effects: true, hold_loss: effectsLost(),
+  });
 
   // The row taken on a new session, after ending this hold's own earlier session (`earlier`, a process id) if that still holds it.
   const take = async earlier => {
@@ -133,6 +139,7 @@ export async function holdComputerRow(name, { connect, holder, now = () => Date.
   };
   // After a loss: the row on a new session, or `taken` when another apply has it; a database still out of reach stays lost.
   const retake = async () => {
+    if (effects) return;
     const gone = session;
     try { session = await take(gone.pid); } catch (error) {
       if (error.row_held) taken = error;
@@ -146,16 +153,23 @@ export async function holdComputerRow(name, { connect, holder, now = () => Date.
   session = await take(null);
   // The beat: one at a time, the words again, or after a loss the row taken back.
   const beat = timers.setInterval(() => {
-    if (busy || taken) return;
+    if (busy || taken || (effects && lost)) return;
     busy = (lost ? retake() : answered(session.client, mark(session.client)).catch(lose)).finally(() => { busy = null; });
   }, beatMs);
   beat.unref?.();
   return {
     holder: words,
     retaken,
+    get effectsLost() { return effectsLost(); },
+    async beginEffects() {
+      await busy;
+      effects = true;
+      await this.check();
+    },
     async check() {
       await busy;
       for (let tries = 0; ; tries++) {
+        if (effects && (lost || taken)) throw uncertain();
         if (!lost && !taken) {
           try {
             const { client } = session;
@@ -164,6 +178,7 @@ export async function holdComputerRow(name, { connect, holder, now = () => Date.
             await answered(client, mark(client));
             return;
           } catch (error) {
+            if (effects) { lose(error); throw uncertain(); }
             if (error.row_held || tries) throw error;
             lose(error);
           }
@@ -178,6 +193,7 @@ export async function holdComputerRow(name, { connect, holder, now = () => Date.
     async release() {
       timers.clearInterval(beat);
       await busy;
+      released = true;
       const { client } = session;
       if (!lost) await answered(client, client.query('select pg_advisory_unlock(hashtext($1), hashtext($2))', [LOCK_CLASS, name])).catch(() => {});
       await answered(client, client.end()).catch(() => {});
