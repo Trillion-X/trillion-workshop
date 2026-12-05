@@ -1,0 +1,47 @@
+{
+  "drafted_from": "The native workflow host context CLI, its real read-only fixtures, and this adapter sample. The host remains the only owner of the native run format.",
+  "start_here": "Ask your AI to continue an existing workflow from its original stopped step, and give it the original run folder on the computer that holds it.",
+  "lists": [],
+  "no_lists_because": "This reader observes the original native folder and returns evidence. It creates no list, summary store, task, or workflow run.",
+  "workflows": [],
+  "tools": [
+    "tool:read-an-original-workflow-context"
+  ],
+  "instructions": [
+    "Grant read-a-folder for the exact original run folder on the computer that holds it. The installed workflow host must support the context command.",
+    "Call tool:read-an-original-workflow-context with {} to see the original starter, waiting instructions, failed/skipped/stale state, task links and actual accepted-answer metadata.",
+    "Request explicit answers by their exact step names. If metadata has another page, merge its answers.next fields into the next request; a changed snapshot must be read again from its first page.",
+    "Keep the original run and starter. Verify the current authenticated account with its normal whoami command, register the actual successor AI, and use the canonical task tool for an explicitly delegated take.",
+    "Do the remaining work requested by the actual waiting ask. After checking the result, use the separately authorized original host answer command under the successor actor. This read-only adapter never grants that write authority."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read a paused original edit and its accepted script",
+      "ask": "Continue the existing sample edit from its paused step without repeating the accepted script.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-an-original-workflow-context",
+            "input": {
+              "answers": [
+                "script"
+              ],
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/absolute/path/to/original-run"
+                }
+              }
+            }
+          }
+        }
+      },
+      "workflow": "workflow:sample-original",
+      "step": "edit",
+      "given": "The original native run folder is granted for reading and holds an accepted script.",
+      "hands_back": "The sample returns status \"paused\", the waiting \"edit\" ask, starter \"ai:sample-original\", and the actual script value {\"text\":\"Already accepted sample words\"}. The original failed branch remains visible."
+    }
+  ]
+}
