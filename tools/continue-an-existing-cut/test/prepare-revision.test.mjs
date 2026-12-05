@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { deriveRevision, prepareRevision } from '../do-work/prepare-revision.mjs';
@@ -98,7 +98,7 @@ test('preparation never replaces an existing revision or follows a symlink outsi
   symlinkSync(foreign, join(f.scratch, 'revisions'));
   assert.throws(f.run, /revisions folder leaves/);
   assert.equal(existsSync(join(foreign, 'corrected')), false);
-  rmSync(join(f.scratch, 'revisions'));
+  unlinkSync(join(f.scratch, 'revisions'));
   f.run();
   assert.throws(f.run, /receipt already exists/);
 });
