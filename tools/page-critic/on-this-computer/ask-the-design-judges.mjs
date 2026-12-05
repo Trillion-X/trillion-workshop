@@ -360,7 +360,9 @@ const READERS = {
   // Every shown piece of words inside the scopes: its text, its tag and the heading or button it is drawn in (in_tag), how many words, whether it is a whole sentence, whether it
   // sits right above or below a heading (a label line), whether its own box cuts it off, and whether it ends in an
   // ellipsis or opens with a joining word. reads: { scopes: [selectors], skip_inside: [selectors], headings: selector,
-  // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most }
+  // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most.
+  // Optional subject_roots add a separate complete history per matching container; optional context_headings and
+  // context_paragraphs add the literal adjacent heading and paragraphs. Neither changes the global before or removes a line. }
   async 'text-lines'(page, reads) {
     const read = await evaluate(page, inPage(`
       const skip = args.skip_inside.join(', ');
@@ -380,6 +382,10 @@ const READERS = {
       // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
       const trail = [];
       const spoken = new Set();
+      // Optional subject context is separate from the page-wide history. It never excludes a reading.
+      const subjectTrails = new Map();
+      const subjectSelector = (args.subject_roots ?? []).join(', ');
+      const subjects = subjectSelector ? [...document.querySelectorAll(subjectSelector)] : [];
       // A paragraph's inline children format one reading. Copy only their shown text: an unseen label or a pending
       // face must not become copy merely because its paragraph is shown. A visible aria-hidden span is still drawn copy.
       const inlineWords = unit => {
@@ -402,6 +408,26 @@ const READERS = {
         visit(unit);
         return parts.join('').trim().replace(/\\s+/g, ' ');
       };
+      const contextShown = element => shown(element) && !hiddenLabel(element);
+      // Literal adjacent structure, only when a rule asks for it. It does not decide whether the author sounds doubtful.
+      const adjacentContext = unit => {
+        const empty = { context_heading: '', context_after: '', context_complete: false };
+        if (!args.context_headings) return empty;
+        let heading = unit.matches(args.context_headings) ? unit : null;
+        if (!heading && unit.matches('h1, h2, h3, h4, h5, h6')) return empty;
+        if (!heading) for (let before = unit.previousElementSibling; before; before = before.previousElementSibling) {
+          if (before.matches('h1, h2, h3, h4, h5, h6')) { if (before.matches(args.context_headings) && contextShown(before)) heading = before; break; }
+        }
+        if (!heading) return empty;
+        const after = []; let complete = true;
+        for (let next = heading.nextElementSibling; next; next = next.nextElementSibling) {
+          if (next.matches('h1, h2, h3, h4, h5, h6')) break;
+          if (!contextShown(next)) continue;
+          if (!next.matches(args.context_paragraphs ?? 'p')) { complete = false; continue; }
+          const text = inlineWords(next); if (text) after.push(text);
+        }
+        return { context_heading: inlineWords(heading), context_after: after.join('\\n'), context_complete: complete && after.length > 0 };
+      };
       const lineValues = ${lineValues.toString()};
       for (const scope of inScopes(args.scopes)) for (const element of [scope, ...scope.querySelectorAll('*')]) {
         if (seen.has(element) || !shown(element)) continue;
@@ -419,14 +445,25 @@ const READERS = {
         const unit = whole ?? element;
         const text = whole ? inlineWords(unit) : words(unit); if (!text) continue;
         const before = trail.slice(-args.before_words).join(' ');
+        const subject = subjectSelector ? unit.closest(subjectSelector) : null;
+        const subjectTrail = subject ? (subjectTrails.get(subject) ?? []) : null;
+        const subjectTitle = subject ? [...subject.querySelectorAll('h1, h2, h3, h4, h5, h6, strong')].find(title => contextShown(title) && title.closest(subjectSelector) === subject) : null;
+        const subjectValues = {
+          subject_number: subject ? subjects.indexOf(subject) + 1 : 0,
+          subject_heading: subjectTitle ? inlineWords(subjectTitle) : subject ? subject.tagName.toLowerCase() : 'page',
+          // An identified card keeps its complete earlier text. Existing capacity refusal handles oversized model input.
+          subject_before: subjectTrail ? subjectTrail.join(' ') : before,
+        };
         const prior = whole ? text : [...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ');
-        trail.push(...prior.trim().split(/\\s+/).filter(Boolean));
+        const priorWords = prior.trim().split(/\\s+/).filter(Boolean);
+        trail.push(...priorWords);
+        if (subject) { subjectTrail.push(...priorWords); subjectTrails.set(subject, subjectTrail); }
         if ((!args.include_headings && unit.closest(args.headings)) || (skip && unit.closest(skip)) || (args.skip_tags ?? []).includes(unit.tagName.toLowerCase())) continue;
         const style = getComputedStyle(unit);
         const values = lineValues(text, args.joining_words);
         const clippedBox = box => { const look = getComputedStyle(box); return (look.overflow !== 'visible' || look.textOverflow === 'ellipsis' || look.webkitLineClamp !== 'none') && (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1); };
         const cut = clippedBox(unit) || (whole && [...unit.querySelectorAll('*')].filter(shown).filter(node => !hiddenLabel(node)).some(clippedBox));
-        out.push({ ...values, tag: unit.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
+        out.push({ ...values, ...subjectValues, ...adjacentContext(unit), tag: unit.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
           capitals: values.capitals || /^upper/.test(style.textTransform), clipped: cut });
         if (out.length >= args.most) break;
       }
@@ -787,3 +824,4 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     process.exitCode = 1;
   }
 }
+
