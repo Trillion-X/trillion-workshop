@@ -1,6 +1,6 @@
 // Continue one existing cut from an owner's committed job file. The job is data: it pins the original request,
 // plan and supporting JSON, the original run identity, and the installed cutter environment. It contains no
-// command or argv field. A remote caller selects only inspect, timeline, lay-out or build in a reviewed source step.
+// command or argv field. A remote caller selects a declared continuation phase in a reviewed source step.
 //
 // This does not answer or restart a workflow, generate voice takes, change the request, or overwrite a final cut.
 // `build` uses the existing cutter's build operation and its checks, keeper, Files caller and made_by_run unchanged.
@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const CUTTER = 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py';
-const PHASES = new Set(['inspect', 'timeline', 'lay-out', 'build']);
+const PHASES = new Set(['inspect', 'timeline', 'lay-out', 'storyboard', 'build']);
 const HASH = /^[a-f0-9]{64}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const RESULT_BYTES = 8 * 1024 * 1024;
@@ -137,7 +137,7 @@ function lastAnswer(path) {
 
 /** Each phase leaves its exact continuity evidence and result in the check's new output folder. */
 export function continueCut({ jobFile, phase, out }) {
-  if (!PHASES.has(phase)) refuse('phase must be inspect, timeline, lay-out or build.');
+  if (!PHASES.has(phase)) refuse('phase must be inspect, timeline, lay-out, storyboard or build.');
   const job = JSON.parse(readFileSync(jobFile, 'utf8'));
   let ready = prepare(job);
   out = absolute(out, 'out');
@@ -149,7 +149,7 @@ export function continueCut({ jobFile, phase, out }) {
   try {
     if (phase !== 'inspect') {
       if (existsSync(ready.lock)) refuse(`A continuation already holds ${ready.lock}; inspect its owner before another pass.`);
-      if (phase === 'build' || phase === 'lay-out') {
+      if (['build', 'lay-out', 'storyboard'].includes(phase)) {
         if (existsSync(ready.final)) refuse(`The final already exists: ${ready.final}. Review it before deciding whether another build is needed.`);
         token = randomUUID();
         writeFileSync(ready.lock, JSON.stringify({ token, pid: process.pid, run: job.run, job_sha256: jsonDigest(job), started_at: report.checked_at }), { flag: 'wx' });
@@ -165,7 +165,10 @@ export function continueCut({ jobFile, phase, out }) {
       try {
         const path = [...new Set([...job.runtime.path_prefix, ...(process.env.PATH ?? '').split(':').filter(Boolean)])].join(':');
         const offline = job.runtime.offline_models ? { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_DATASETS_OFFLINE: '1' } : {};
-        ran = spawnSync(ready.python, ['-I', ready.entrypoint, phase, '--request', ready.request.path, job.slug], {
+        const args = phase === 'storyboard'
+          ? ['-I', join(dirname(fileURLToPath(import.meta.url)), 'storyboard.py'), '--job', resolve(jobFile), '--out', join(out, 'storyboard-artifacts')]
+          : ['-I', ready.entrypoint, phase, '--request', ready.request.path, job.slug];
+        ran = spawnSync(ready.python, args, {
           cwd: ready.workshop, env: { ...process.env, PATH: path, ...offline }, stdio: ['ignore', stdout, stderr]
         });
       } finally { closeSync(stdout); closeSync(stderr); }
@@ -178,7 +181,14 @@ export function continueCut({ jobFile, phase, out }) {
         report.ok = result.slug === job.slug && result.cut === ready.final && existsSync(ready.final)
           && statSync(ready.final).size > 0 && (result.checks ?? []).every(check => check.passed === true || (check.advisory === true && !ready.request.value.advisory_stops));
       }
-      report.status = report.ok ? ({ build: 'built', 'lay-out': 'laid_out', timeline: 'timeline_measured' }[phase]) : 'failed';
+      if (report.ok && phase === 'storyboard') {
+        const result = answered.result;
+        report.ok = result.slug === job.slug && result.before_full_render === true && !existsSync(ready.final)
+          && Array.isArray(result.kept) && result.kept.length > 0 && result.kept.every(file => /^1f:[a-f0-9]{64}$/.test(file.identity ?? ''))
+          && result.kept.some(file => file.path === result.storyboard)
+          && Array.isArray(result.sheets) && result.sheets.length > 0 && result.sheets.every(path => result.kept.some(file => file.path === path));
+      }
+      report.status = report.ok ? ({ build: 'built', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', timeline: 'timeline_measured' }[phase]) : 'failed';
       // The immutable request is the continuity boundary. Detect drift even if another writer raced the command.
       prepare(job);
       report.final = describe(ready.final);
@@ -200,7 +210,7 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|timeline|lay-out|build --out <new check output folder>');
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|timeline|lay-out|storyboard|build --out <new check output folder>');
     const result = continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;
