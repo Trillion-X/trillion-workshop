@@ -1,0 +1,16 @@
+{
+  "what": "Verify the existing task-settings owner's settings-only mode and original startup contracts using synthetic settings in disposable folders. The checks cover the actual no-start entry, stale digests, shared writer locking, competing writers, malformed requests and kept files, symbolic links, retained task state and readback. They do not read real settings, call an AI, claim a task, start a worker, change a computer row or change provider choice.",
+  "steps": [
+    {
+      "id": "verify-settings-only-and-startup-contracts",
+      "run": [
+        "node",
+        "--test",
+        "--test-timeout=30000",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/settings-only.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-in-a-run.test.mjs"
+      ],
+      "seconds": 90
+    }
+  ]
+}
