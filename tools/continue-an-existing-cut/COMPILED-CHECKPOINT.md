@@ -1,0 +1,62 @@
+# Continue a completed compiled cut
+
+Use this route when a real completed layout already contains the accepted cut
+clock, spoken words, graphics and audio, and repeating the planner would lose
+that progress or depend on a retired source input. It is a continuation of the
+same workflow run, not a new workflow and not a replacement word transcription.
+
+The owner commits settings containing `source_job` (the ordinary immutable
+continuation job), a new `revision_root` below that run's `revisions` directory,
+the accepted `framing_rule`, exact raw byte/SHA256 pins for `layout` (`edit`,
+`timeline`, `words`, `spec`, `framing`), and `dependencies` covering exactly every
+local audio/LUT file referenced by the edit. `missing_inputs` records historical
+source-word pins that are now absent; no substituted content is accepted.
+
+`full_fit_recordings` names an original recording and an existing `anchor_clip`.
+The compiler accepts a common full-picture fit only if the anchor's measured
+extent is too large for every allowed crop. Raw numeric LUT grids and colour
+encodings must agree before the common treatment is applied. An upscaled window
+can return to its original recording only when both the saved framing and the
+narration's picture metadata corroborate the exact source range. The cut frame
+count and source-time meaning do not change.
+
+`picture_replacements` names an existing source `key`, its `from` and accepted
+`to` identities, and its `why`. It affects picture segments only. Existing audio
+underbeds retain their original identity. Every hold inherits its actual previous
+picture's treatment; its held source time and frame count remain fixed. Other
+temporal or arbitrary edit operations are refused.
+
+Run the committed entrypoint:
+
+```sh
+node tools/continue-an-existing-cut/do-work/prepare-compiled-checkpoint.mjs \
+  --settings /absolute/owner-settings.json --out /absolute/new-evidence-folder
+```
+
+Preparation validates all pins before writing, verifies the inputs again after
+copying, and creates an append-only revision with a normal `continuation-job.json`,
+`checkpoint-lineage.json`, the derived edit, byte-identical timeline/cut words/spec,
+and verified copies of all declared JSON/audio/LUT inputs. It creates no final
+video. The original files and missing-input recovery contract remain unchanged.
+
+Use the normal continuation `inspect`, `prepare-runtime` and `storyboard` phases
+with that generated job. The storyboard keeps its exact captured dependencies as
+well as its actual rendered frames, sheets and layout snapshots. Its keep-only
+recovery can read external files only from that exact checkpoint manifest.
+
+After reviewing the corrected storyboard, add its verified `kept-storyboard.json`
+raw pin (`path`, `bytes`, `sha256`) as `checkpoint.storyboard` in the owner's job.
+Run `build-checkpoint`. It verifies the storyboard covers the same edit, timeline
+and graphics; reads fresh geometry; applies the original person/layout checks;
+renders the frozen graphics and audio with the established media renderer; runs
+the original wholeness/local check gates; and keeps the deliverable and declared
+inputs with the existing keeper. It does not call the planner, voice generator,
+word timer or background quality planner. Source-word loss stays explicit in the
+lineage. The original downstream review and publishing workflow still applies.
+
+A full render writes `render-receipt.json` before keeping. If keeping fails, pin
+that exact receipt as `checkpoint.render_receipt` and run `keep-checkpoint` with a
+new phase output folder. This verifies and keeps the same existing rendered bytes,
+including the receipt itself, then moves the deliverable to its original declared
+destination. It never renders again to retry file metadata. An existing final,
+changed artifact, changed checkpoint or competing continuation claim refuses.
