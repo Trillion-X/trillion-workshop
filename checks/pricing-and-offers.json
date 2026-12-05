@@ -23,6 +23,31 @@
       "seconds": 300
     },
     {
+      "id": "page-word-test-install",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/run-sql-in-my-database",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "page-word-owner",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/page-critic/test/gate-page-words.test.mjs",
+        "tools/page-critic/test/keep-page-words.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "tool-copy-owner",
       "run": [
         "node",
