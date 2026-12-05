@@ -3,6 +3,12 @@
 Three-way merge of anything kept as a map of unit path to BLAKE3 identity: the base, one side and another side.
 This folder is the one owner of that algebra. Other tools import it by relative path and never copy it.
 
+The native card chooses its declared programs by `op` before admission. The database operations, including history,
+unit diff and recording a version, need the pinned Node runtime and their existing SQL door. They do not need Git to
+be installed. Merge and resolve retain the Git declaration for the line-merge owner; its missing or refused program
+still refuses before the operation starts. The operation selects only a declared variant, never a caller-supplied
+program or broader execution authority.
+
 ## Files
 
 | File | Purpose |
