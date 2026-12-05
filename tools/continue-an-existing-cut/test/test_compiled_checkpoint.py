@@ -416,6 +416,18 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checkpoint dependency changed"):
             keep.artifact_evidence(pin, storyboard_root, {external["path"]: changed})
 
+    def test_final_inputs_include_the_exact_prior_storyboard_producer_receipt(self):
+        prepared = self.prepare()
+        job = prepared["job"]
+        original = c.checkpoint_inputs(job)
+        receipt = self.out / "kept-storyboard.json"
+        receipt.write_bytes(c.encoded({"protocol": "existing-cut-storyboard-keep/1", "run": job["run"], "kept": []}))
+        job["checkpoint"]["storyboard"] = c.evidence(receipt)
+        self.assertEqual(c.checkpoint_inputs(job), [*original, c.evidence(receipt)])
+        receipt.write_bytes(b'{"changed":true}\n')
+        with self.assertRaisesRegex(ValueError, "Pinned input changed"):
+            c.checkpoint_inputs(job)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -598,7 +598,11 @@ def checkpoint_inputs(job):
     expected["checkpoint"] = {"manifest": job["checkpoint"]["manifest"]}
     if captured != expected:
         refuse("The captured continuation job differs from its current immutable input binding")
-    return [*manifest["files"], job["checkpoint"]["manifest"], evidence(path), *runtime_revision_inputs(job, manifest)]
+    storyboard_receipt = job["checkpoint"].get("storyboard")
+    if storyboard_receipt:
+        pinned(storyboard_receipt)
+    return [*manifest["files"], job["checkpoint"]["manifest"], evidence(path), *runtime_revision_inputs(job, manifest),
+            *([storyboard_receipt] if storyboard_receipt else [])]
 
 
 def bind_streams(edit, req, streams):

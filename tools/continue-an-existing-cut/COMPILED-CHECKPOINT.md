@@ -53,6 +53,8 @@ the original wholeness/local check gates; and keeps the deliverable and declared
 inputs with the existing keeper. It does not call the planner, voice generator,
 word timer or background quality planner. Source-word loss stays explicit in the
 lineage. The original downstream review and publishing workflow still applies.
+The exact preceding `kept-storyboard.json` producer receipt is a pinned declared
+input to the final keeper as well, so its own after-keep evidence remains durable.
 
 A full render writes `render-receipt.json` before keeping. If keeping fails, pin
 that exact receipt as `checkpoint.render_receipt` and run `keep-checkpoint` with a
