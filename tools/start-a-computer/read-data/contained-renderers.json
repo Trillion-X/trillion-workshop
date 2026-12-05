@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/Trillion-X/trillion-workshop.git",
+  "reviewed_renderer_commits": [
+    "cd412189c5a1a2720305752170beaf90f79e57fe"
+  ],
+  "purpose": "Executable renderer revisions admitted by this installed and engine-sealed owner source. A caller's Git bundle transports one of these revisions; it never approves code. Add a revision only through a reviewed owner source change."
+}

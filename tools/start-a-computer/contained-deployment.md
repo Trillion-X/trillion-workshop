@@ -1,0 +1,98 @@
+# Contained engine release execution
+
+`tool:apply-a-computer-row` exposes the existing computer-row owner as a contained operation. Its `plan`, `inspect` and `apply` operations have different evidence:
+
+| Operation | Evidence | Effects |
+| --- | --- | --- |
+| `plan` | Current row, exact edit preconditions, engine scope and actual renderer ancestry | None; it does not take a hold, render files, perform SSH preflight or start a probe |
+| `inspect` | Current declared slots, running process identity, resident executable bytes, public resource metadata, unchanged row and site setting across observation | None |
+| `apply` | Canonical advisory hold, immutable prebuilt preparation, two preflights, row CAS, canonical engine result and a measured public probe window | The exact engine release admitted by the canonical owner |
+| `contract` | Installed operation description | None; no credential or Files input is needed |
+
+Use `inspect` to verify a repair that is already deployed. It never stages executable bytes, changes a row or switches a slot. A stale expected incumbent can produce `matches:false` with the actual slot observations; inspect again with the observed identity after checking that the row remains current.
+
+## One owner, separate credentials
+
+The database coordinator mounts only the existing database connection on descriptor 3. It invokes the unchanged `applyARow`, `sqlRowStore` and `holdComputerRow` functions. The canonical hold stays on a PostgreSQL session owned by that one process, so ending the process releases the lock. It is not placed in a separately kept RPC session.
+
+The fixed SSH worker mounts only the existing SSH key. It independently reconstructs the renderer request from the raw protected rows and their site setting, using the canonical `engineScopeForEdit` and `readRequest`. It does not accept a command, SQL statement, script, program path, account context or credential value. It uses `administrationArguments`: pinned known_hosts, a single held identity, no agent, no password, strict host-key checking and the native CONNECT proxy.
+
+Before **every SSH command in prepare, preflight and apply**, the worker calls the fixed DB-only `tool:verify-a-computer-row-hold`. That separate process must freshly observe the actual exclusive canonical advisory lock, its unpredictable holder nonce, the exact current computer-row identity and the exact site-setting identity. Before the row CAS it expects the original row; during apply it expects the edited row. Each observation has its own request key and a deadline of at most ten seconds. It observes a lock; it does not grant a lease, take a second lock, or fence arbitrary writers outside the existing owner.
+
+The public probe mounts no credential. It executes the canonical `probe-while-applying.mjs` through the native public-read proxy. Startup requires an actual completed clean response. Stop returns the same process's measured totals. A replacement process refuses to report a predecessor's samples.
+
+The database and SSH host policies are unchanged. They do not need any common host. No process receives both secret values.
+
+## Source and executable delivery
+
+First run `tool:prepare-a-computer-renderer` directly under the normal original-owner admission, with two full commits:
+
+```json
+{
+  "renderer_commit": "cd412189c5a1a2720305752170beaf90f79e57fe",
+  "baseline_commit": "<the current row's full runs.rendered_from_workshop commit>"
+}
+```
+
+The fixed no-secret preparer fetches only the public Workshop repository. It fetches complete history, verifies the exact refs and actual Git ancestry, rejects shallow history, and creates a self-contained Git bundle. Native `invoke.outputs` keeps the file and returns `files.source_bundle.identity`. Its BLAKE3 must equal the preparer's `source_identity`.
+
+The bundle is delivery evidence, not code approval. `read-data/contained-renderers.json`, part of the installed engine-sealed owner source, names the executable renderer revisions allowed to run. Every authority checks that allowlist before unpacking or importing code. A caller cannot approve another revision by constructing a Git bundle, supplying another digest or changing a request field. A new executable renderer requires a reviewed owner-source change.
+
+Use the returned immutable identity in **both** `source_bundle` and `source_identity`. The coordinator gets a native private read-only file through its `namespace-file` schema. Each worker/probe session independently gets its own file. Each process recomputes BLAKE3, verifies Git objects and full bundle prerequisites in an empty repository, verifies exact commit refs and proves actual ancestry without network access. No process forwards its local file path to another authority.
+
+For `apply`, provide `artifact` and `artifact_identity` as the same immutable Files identity. The coordinator passes that identity without materializing executable bytes. Only the SSH worker materializes and verifies the artifact, then puts it in the canonical prebuilt store under the exact BLAKE3 name. The edited row must name those exact bytes.
+
+Each source bundle and executable is limited to 512 MiB. Source preparation has a fifteen-minute native limit. A large or incomplete repository is refused; no shallow or guessed ancestry is substituted. Only source preparation needs `git-remote-https`. Other authorities use offline Git builtins. The fixed program declarations select an installed Git implementation and its HTTPS companion, plus the installed SSH/nc binaries where needed. Availability must be checked on the chosen executor; these declarations do not claim universal pinned binary portability.
+
+## Inspect input
+
+Read the current infrastructure row and its actual incumbent identity first. Use the existing credential **names**, the public pinned SSH host key, the source bundle receipt, and the exact row baseline:
+
+```json
+{
+  "operation": "inspect",
+  "credential_name": "example-row-connection",
+  "ssh_credential_name": "example-ssh-key",
+  "host": {
+    "ssh_port": 22,
+    "admin_user": "root",
+    "host_key": "ssh-ed25519 <the observed pinned public host key>"
+  },
+  "source_bundle": "1f:<the returned source bundle identity>",
+  "source_identity": "1f:<the same source bundle identity>",
+  "renderer_commit": "cd412189c5a1a2720305752170beaf90f79e57fe",
+  "baseline_commit": "<the current whole-render commit>",
+  "request": {
+    "computer": "example-box",
+    "workshop_commit": "cd412189c5a1a2720305752170beaf90f79e57fe",
+    "edits": [],
+    "scope": {
+      "kind": "engine-slot",
+      "unit": "example-engine.service",
+      "incumbent": {
+        "unit": "example-engine-a.service",
+        "pid": 123,
+        "invocation": "<the actual 32-hex systemd invocation ID>"
+      }
+    }
+  }
+}
+```
+
+The placeholders are not runnable values. The computer address comes only from the actual row; the request cannot redirect it. For a new authorized release, `apply` uses the canonical request's exact `from`/`to` edits for the selected unit's source commit and prebuilt BLAKE3. It accepts no changes to unrelated fields or the whole-render pin.
+
+## Native session transport and lifetimes
+
+SSH and probe helpers use the deployed native bounded calls-session mechanism, `keep_open:false`. The native session starter retains the original account/actor admission; the adapter never constructs or replaces that context. This permits original-owner namespace-file placement at startup without granting general Files rights to the DB coordinator.
+
+All immutable source, host, snapshot and identity fields participate in `session.runs.start_on`. The worker's raw row snapshots and site setting use the native `request_file` mechanism, so they are not placed in one operating-system argv string. The later phase call is bound to the original immutable snapshot object. Nested phase inputs larger than 950,000 JSON bytes are refused before launch, under the deployed native wire bound.
+
+An absolute twelve-minute deadline is generated once by the coordinator and survives session/process restart. Native process limits and application cleanup both bound helper lifetime. Phase calls are serialized and remembered by immutable call ID; rebinding a call ID is refused and a failed or uncertain phase is not executed again under that same ID. A worker must retain the exact preparation receipt it generated before preflight/apply. A replacement worker cannot continue an old apply without its own required state. Unknown outcomes preserve the canonical readback requirement.
+
+## Verification and adoption
+
+The tests exercise real Git bundles and immutable-byte failures, canonical dry-run/apply/rollback ordering, unknown outcome preservation, fixed live-lock queries, row/site binding, phase replay, stale deadlines, probe cancellation, and the declared process package layouts. Descriptor contract samples mount no credentials. Their synthetic source-preparation Git stand-in tests process output selection only; the separate real-Git tests verify bundle and ancestry behavior.
+
+Native acceptance proceeds through the five `contract`/sample-capable rows as appropriate, an actual standalone source preparation, `plan` for proposed edits, and `inspect` of the already-running engine. It does not require applying the completed release again. Source registration remains with the existing source owner and its exact expected-current checks; this adapter neither places source nor changes native account permissions.
+
+The canonical apply and hold bytes are checked against their reviewed Git blobs in the tests. Installation on an older approved Workshop copy must compare the runtime closure and transplant only the exact required reviewed files. It must preserve unrelated newer local source and dependencies.

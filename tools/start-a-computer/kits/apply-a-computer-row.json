@@ -1,0 +1,39 @@
+{
+  "drafted_from": "Canonical owner and contained adapter tests; examples are synthetic and never target a live computer.",
+  "start_here": "Say to your AI: \"Inspect example-box through its canonical computer row and report its current slot and public metadata without applying a release.\"",
+  "lists": [],
+  "no_lists_because": "This tool uses the existing infrastructure computer table and immutable Files bytes; it does not create or migrate a person\u2019s list.",
+  "workflows": [],
+  "tools": [
+    "tool:apply-a-computer-row",
+    "tool:run-a-held-engine-phase",
+    "tool:measure-an-engine-apply"
+  ],
+  "instructions": [
+    "1. Read the installed tool contract, current computer row, reviewed renderer pin and existing credential names. Never put a credential value in a request.",
+    "2. Prepare the exact renderer bundle under the original owner and retain its immutable Files identity. Use inspect for an already-deployed service; plan validates proposed row edits only.",
+    "3. For an authorized new release, invoke only the canonical owner with exact compare-and-set edits and the immutable artifact. It holds the row, invokes its fixed separate authorities and returns measured receipts. Read back any uncertain outcome before another apply."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the bounded helper contract",
+      "ask": "Show this helper\u2019s permitted operation and bound.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:apply-a-computer-row",
+            "input": {
+              "operation": "contract"
+            }
+          }
+        }
+      },
+      "given": "Synthetic descriptor sample. Where Git is replaced, its made-up output proves the process selector; independent tests exercise real Git bundles and live acceptance verifies native Files delivery.",
+      "hands_back": "The sample returns {\"contract\":true} with bounded permitted operations."
+    }
+  ]
+}
