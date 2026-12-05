@@ -39,7 +39,13 @@ export async function hashContent(input, folder) {
 
 if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
   try {
-    const input = JSON.parse(await text(process.stdin));
+    const request = JSON.parse(await text(process.stdin));
+    // The native invoker forwards its computer transport envelope in stdin.
+    // It is metadata, never a folder grant: only the separately bound argv
+    // folder below authorizes a path read. Keep all other input keys strict.
+    const input = request && typeof request === 'object' && !Array.isArray(request)
+      ? Object.fromEntries(Object.entries(request).filter(([key]) => key !== 'computer'))
+      : request;
     console.log(JSON.stringify({ result: await hashContent(input, process.argv[2]) }));
   } catch (error) {
     console.log(JSON.stringify({ error: error.message }));

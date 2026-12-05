@@ -48,6 +48,43 @@ test('real JSON CLI returns result and nonzero JSON error', () => {
   assert.equal(good.status,0); assert.equal(JSON.parse(good.stdout).result.blake3,abc);
   for (const input of ['{','{}']) {const bad = run(input); assert.equal(bad.status,2); assert.ok(JSON.parse(bad.stdout).error);}
 });
+test('native CLI accepts transport metadata but reads only the separately granted folder', async () => {
+  const root = await mkdtemp(path.join(tmpdir(),'blake3-granted-'));
+  const outside = await mkdtemp(path.join(tmpdir(),'blake3-ungranted-'));
+  await writeFile(path.join(root,'input'),'abc');
+  await writeFile(path.join(outside,'input'),'outside');
+  await symlink(outside,path.join(root,'escape'));
+  const computer = {'read-a-folder':{folder:outside}};
+  const run = (input, folder) => spawnSync(process.execPath,
+    [path.join(tool,'do-work/hash-content.mjs'), ...(folder ? [folder] : [])],
+    {input:JSON.stringify(input),encoding:'utf8'});
+  const good = run({path:'input',computer},root);
+  assert.equal(good.status,0,good.stdout);
+  assert.equal(JSON.parse(good.stdout).result.blake3,abc);
+  for (const [input,folder,why] of [
+    [{path:'input',computer},undefined,/granted Files folder/],
+    [{path:'escape/input',computer},root,/inside/],
+    [{path:'../input',computer},root,/inside/],
+    [{path:'input',computer,extra:true},root,/exactly one/],
+  ]) {
+    const refused = run(input,folder);
+    assert.equal(refused.status,2);
+    assert.match(JSON.parse(refused.stdout).error,why);
+  }
+});
+test('transport handling leaves the hash function and exactly-one-input contract strict', async () => {
+  await assert.rejects(hashContent({text:'abc',computer:{}}),/exactly one/);
+  const run = input => spawnSync(process.execPath,[path.join(tool,'do-work/hash-content.mjs')],
+    {input:JSON.stringify(input),encoding:'utf8'});
+  const good = run({text:'abc',computer:{'read-a-folder':{folder:'/not-a-grant'}}});
+  assert.equal(good.status,0);
+  assert.equal(JSON.parse(good.stdout).result.blake3,abc);
+  for (const input of [{computer:{}},{text:'abc',path:'input',computer:{}},{text:'abc',computer:{},unknown:true}]) {
+    const refused = run(input);
+    assert.equal(refused.status,2);
+    assert.match(JSON.parse(refused.stdout).error,/exactly one/);
+  }
+});
 test('descriptor package mounts run without checkout imports', async () => {
   const descriptor = JSON.parse(await readFile(path.join(tool,'what-this-tool-does-and-how-to-run-it.json'),'utf8')).records[0].payload;
   const root = await mkdtemp(path.join(tmpdir(),'blake3-package-'));
@@ -62,6 +99,6 @@ test('descriptor package mounts run without checkout imports', async () => {
   }
   const folder = path.join(root,'files'); await mkdir(folder); await writeFile(path.join(folder,'input'),'abc');
   const cli = path.join(root,descriptor.invoke.run[1]);
-  const result = spawnSync(process.execPath,[cli,folder],{input:'{"path":"input"}',encoding:'utf8'});
+  const result = spawnSync(process.execPath,[cli,folder],{input:JSON.stringify({path:'input',computer:{'read-a-folder':{folder}}}),encoding:'utf8'});
   assert.equal(result.status,0,result.stderr); assert.equal(JSON.parse(result.stdout).result.blake3,abc);
 });
