@@ -1,6 +1,6 @@
 {
   "drafted_from": "tool:import-my-conversations-from-a-source row, read-data/chat-import.mjs, read-data/ai-conversations-list.json and test/import-conversations.test.mjs; the answer was observed by running importConversationsFrom over the test's Claude.ai export against the test's fake records door",
-  "start_here": "Say to your AI: \"Bring my Claude.ai chat export from Downloads/claude-data into my records, one row per conversation and every message.\" It runs the import for the claude-ai-export source and tells you how many conversations and messages were kept.",
+  "start_here": "Say to your AI: \"Bring my Claude.ai chat export from Downloads/claude-data into my records, one row per conversation and every message.\" It runs the import for the claude-ai-export source and tells you how many conversations and messages were kept. Also give computer.read-a-folder.folder, for example /path/to/chosen-folder, as the real folder on the selected computer.",
   "lists": [
     {
       "list": "list:ai-conversations",
@@ -178,6 +178,7 @@
   ],
   "instructions": [
     "1. Save your chat app's export in a folder you grant the run (for example Downloads/claude-data/conversations.json), and keep list:ai-conversations (or pour the two example rows into your own chat list, see pour).",
+    "Choose the real absolute path of the one folder to read and give it in computer.read-a-folder.folder. The native owner admits this target only under the person's current permission.",
     "2. Ask tool:list-the-conversation-sources-on-this-computer which source id fits the export, then run tool:import-my-conversations-from-a-source with that source (claude-ai-export here); add time_box_seconds for a very large export.",
     "3. Read the answer: conversations_kept and messages_added say what is new; more: true means it stopped at its time box so run it again and it continues from its cursor rows; running it again over a finished file adds nothing.",
     "4. Open list:ai-conversations: each conversation has a row; your labels, people, pursuits and follow-ups stay when you import again."
@@ -194,12 +195,17 @@
           "input": {
             "tool": "tool:import-my-conversations-from-a-source",
             "input": {
-              "source": "claude-ai-export"
+              "source": "claude-ai-export",
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/path/to/chosen-folder"
+                }
+              }
             }
           }
         }
       },
-      "given": "From tools/conversations/test/import-conversations.test.mjs (the made-up bakery home): the granted folder holds Downloads/claude-data/conversations.json with two chats, \"Sourdough schedule\" and \"Oven spring\", two messages each. I ran importConversationsFrom over it against the test's fake door, so the values below are observed.",
+      "given": "The input {\"source\":\"claude-ai-export\",\"computer\":{\"read-a-folder\":{\"folder\":\"/path/to/chosen-folder\"}}}. Replace /path/to/chosen-folder with the real folder on the selected computer.",
       "hands_back": "{\"source\":\"claude-ai-export\",\"app\":\"Claude\",\"files_found\":1,\"files_done\":1,\"files_skipped\":0,\"conversations_kept\":2,\"messages_added\":4,\"messages_already_kept\":0,\"attachments_kept\":0,\"attachments_not_kept\":0,\"attachments_too_large\":0,\"rows_let_go\":0,\"conversations_refused\":[],\"attachments_refused\":[],\"files\":[{\"file\":\"Downloads/claude-data/conversations.json\",\"done\":true}],\"done\":true,\"more\":false}. The list row record:ai-conversation:cl-1 holds {title: \"Sourdough schedule\", app: \"Claude\", conversation_id: \"Claude:cl-1\", messages: 2, started: \"2025-01-02T10:00:00.000Z\", last: \"2025-01-02T10:00:05.000Z\", original_file: \"Downloads/claude-data/conversations.json\"}."
     }
   ],

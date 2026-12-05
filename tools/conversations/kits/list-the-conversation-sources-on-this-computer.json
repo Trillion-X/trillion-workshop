@@ -1,6 +1,6 @@
 {
   "drafted_from": "tool:list-the-conversation-sources-on-this-computer's own row (its words, input schema, sample runs and steps) and what its sample runs answered here; read it before relying on it",
-  "start_here": "Say to your AI: \"Find every app's conversations on this computer (AI chat exports, Google Takeout activity, and the sessions local AI apps keep) and say how many files of each there are\", with {}. It runs tool:list-the-conversation-sources-on-this-computer and answers {\"sources\":[{\"source\":\"chatgpt-export\",\"label\":\"ChatGPT account export\",\"app\":\"ChatGPT\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"claude-ai-export\",\"label\":\"Claude.ai account export\",\"app\":\"Claude\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"grok-export\",\"label\":\"Grok account export\",\"app\":\"Grok\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0 ...",
+  "start_here": "Say to your AI: \"Find the conversation exports and local AI sessions inside the folder I choose, and say how many files of each kind are there.\" Give the real absolute folder path in computer.read-a-folder.folder. The tool returns source names, counts and matching paths inside the admitted folder.",
   "lists": [],
   "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps no row.",
   "workflows": [],
@@ -8,13 +8,13 @@
     "tool:list-the-conversation-sources-on-this-computer"
   ],
   "instructions": [
-    "1. Say to your AI: \"Find every app's conversations on this computer (AI chat exports, Google Takeout activity, and the sessions local AI apps keep) and say how many files of each there are\", and give it nothing more: every input is optional.",
-    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:list-the-conversation-sources-on-this-computer and its input (the worked example shows one).",
-    "3. Read what comes back: Runs on the person's computer over the folder they granted it to read (their home folder), and reads only inside it."
+    "1. Choose the folder to inspect and give its real absolute path in computer.read-a-folder.folder. This target is required; sources_file and other reader options are optional. The native owner admits the target under your current permission.",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:list-the-conversation-sources-on-this-computer and the input shown in the worked example, replacing the placeholder folder.",
+    "3. Read the sources returned. Each source reports how many matching files and bytes were found inside that folder. The tool reads no folder outside the admitted target."
   ],
   "worked_examples": [
     {
-      "title": "List the conversation sources on this computer on its own sample",
+      "title": "List conversation sources inside a chosen folder",
       "ask": "Find every app's conversations on this computer (AI chat exports, Google Takeout activity, and the sessions local AI apps keep) and say how many files of each there are",
       "mcp": {
         "server": "{cli}",
@@ -23,12 +23,18 @@
           "method": "tools:run",
           "input": {
             "tool": "tool:list-the-conversation-sources-on-this-computer",
-            "input": {}
+            "input": {
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/path/to/chosen-folder"
+                }
+              }
+            }
           }
         }
       },
-      "given": "The input {}.",
-      "hands_back": "It answered {\"sources\":[{\"source\":\"chatgpt-export\",\"label\":\"ChatGPT account export\",\"app\":\"ChatGPT\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"claude-ai-export\",\"label\":\"Claude.ai account export\",\"app\":\"Claude\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"grok-export\",\"label\":\"Grok account export\",\"app\":\"Grok\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"gemini-apps-activity\",\"label\":\"Gemini Apps activity (Google Takeout)\",\"app\":\"Gemini\",\"kind\":\"account-export\",\"files\":0,\"bytes\":0,\"found\":[]},{\"source\":\"google-assistant-activity\",\"label\":\"Google Assistant activity (Google Takeout)\",\"app\":\"Google Assistant\",\"kind\":\"account-export\" ...."
+      "given": "The input {\"computer\":{\"read-a-folder\":{\"folder\":\"/path/to/chosen-folder\"}}}. Replace /path/to/chosen-folder with the real folder on the selected computer.",
+      "hands_back": "The answer contains a sources list. Each source has its id, label, app, kind, matching file count, byte count and found paths. The actual counts depend on the chosen folder; zero matches for one source does not mean the app has no conversations elsewhere."
     }
   ]
 }

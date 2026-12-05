@@ -4,6 +4,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import Ajv from 'ajv';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,9 +14,15 @@ const folder = resolve(import.meta.dirname, '..');
 const rows = JSON.parse(readFileSync(resolve(folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8')).records.map(record => record.payload);
 const row = id => rows.find(item => item.id === id);
 const skip = spawnSync('python3', ['--version']).status === 0 ? false : 'needs python3';
+const ajv = new Ajv({ strict: false, allowUnionTypes: true });
 
 // The command a row runs: its argv with /opt/conversations laid on this folder and the folder grant filled.
 function run(item, granted, input) {
+  if (granted && input) input = { ...input, computer: { 'read-a-folder': { folder: granted } } };
+  if (input) {
+    const accepts = ajv.compile(item.input_schema);
+    assert.equal(accepts(input), true, `${item.id}: ${JSON.stringify(accepts.errors)}`);
+  }
   const argv = item.invoke.run.map(part => (typeof part === 'string' ? part.replace('/opt/conversations', folder) : granted));
   const ran = spawnSync(argv[0], ['-B', ...argv.slice(1)], { input: input === undefined ? '' : JSON.stringify(input), encoding: 'utf8' });
   return { status: ran.status, answer: JSON.parse(ran.stdout.trim().split('\n').at(-1)) };
@@ -49,7 +56,29 @@ test('the read row runs on the person\'s computer over a granted folder, reaches
   assert.deepEqual(own, { package: 'conversations', paths: ['read-data'], at: '/opt/conversations' });
   assert.deepEqual(imported.map(entry => entry.package), ['keep-and-wake-ai-sessions-on-this-computer',
     'content-identity', 'take-pictures-out-of-a-zip-archive', 'decide-with-a-method', 'browse-and-upload-my-files', 'set-up-my-account']);
-  assert.deepEqual(item.input_schema.required, ['file']);
+  assert.deepEqual(item.input_schema.required, ['file', 'computer']);
+});
+
+test('every folder reader admits its declared target through its input schema and refuses missing or wider targets', () => {
+  const readers = rows.filter(item => item.invoke?.capabilities?.includes('read-a-folder'));
+  assert.equal(readers.length, 4);
+  for (const item of readers) {
+    const accepts = ajv.compile(item.input_schema);
+    const sample = structuredClone(item.verify.find(check => check.kind === 'sample-run').input);
+    sample.computer = { 'read-a-folder': { folder: '/chosen/export-folder' } };
+    assert.equal(accepts(sample), true, `${item.id}: ${JSON.stringify(accepts.errors)}`);
+    const { computer, ...missing } = sample;
+    assert.equal(accepts(missing), false, `${item.id} must name the folder it asks to read`);
+    for (const target of [
+      {}, { 'read-a-folder': {} }, { 'read-a-folder': { folder: '' } },
+      { 'read-a-folder': { folder: 'relative/folder' } },
+      { 'read-a-folder': { folder: '/chosen/export-folder', writable: true } },
+      { 'read-a-folder': { folder: '/chosen/export-folder' }, 'write-a-folder': { folder: '/elsewhere' } },
+      { 'read-a-folder': [{ folder: '/chosen/export-folder' }, { folder: '/elsewhere' }] },
+    ]) {
+      assert.equal(accepts({ ...sample, computer: target }), false, `${item.id} accepted ${JSON.stringify(target)}`);
+    }
+  }
 });
 
 test('the read row\'s command answers an export as threads, atoms and conversations for the owner that keeps messages', { skip }, t => {
