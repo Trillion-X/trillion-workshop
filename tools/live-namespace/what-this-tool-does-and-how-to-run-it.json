@@ -7,7 +7,7 @@
   },
   "kind": "package-set-records",
   "record_set": "live-namespace-tool-rows",
-  "what_this_is": "The Workshop rows for the person's files in tools/live-namespace: tool:your-files (the bytes, holding the byte store's key) and tool:your-files-names (the names, holding the database login), each a session the engine keeps open and reaches by calls through its one door; and tool:send-a-local-file-to-files, a computer row that keeps one file of the computer it runs on (send-files --one), holding the byte store's key and reaching the rows through tool:your-files-names.",
+  "what_this_is": "The Workshop rows for the person's files in tools/live-namespace: tool:your-files (the bytes, holding the byte store's key) and tool:your-files-names (the names, holding the database login), each a session the engine keeps open and reaches by calls through its one door; and tool:send-a-local-file-to-files, a computer row that keeps one file of the computer it runs on (send-files --one), holding the byte store's key and reaching the rows through tool:your-files-names. A managed read-a-folder sender keeps verified local batches through those existing Files calls, without mounting their keys itself.",
   "records": [
     {
       "payload": {
@@ -1104,6 +1104,263 @@
         ],
         "provenance": {
           "source": "written beside tool:your-files in tools/live-namespace (src/serve/send_files.rs `one`), over the same byte store and rows"
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:send-verified-local-files-through-files",
+        "label": "Save verified local files through Files",
+        "job": "Keep granted local files through the existing Files write protocol and independently confirm their actual names, identities and lengths.",
+        "description": "Keeps one file or a bounded list through the existing Files tool's write protocol. Grant only the containing read-a-folder. Each opened regular file is hashed with BLAKE3 and checked against optional expected identity and bytes before any write; it must stay unchanged through finish and readback. A file already held sends no bytes. Names are set once, with the Files owner's collision rule, and every success has read_back:true after find_file confirms the exact identity and length at the actual returned name. The run holds no byte-store or database key and reaches no external host: its records door grants only the named Files operations. This is a managed session; tools:run returns its run, and tools:read follows that same run to its final {answers,confirmed} (or one-file answer). Recover the same run after a lost caller connection; do not start a duplicate batch. An unconfirmed outcome is unknown and is never a kept receipt. Ownership and workflow provenance are recorded separately by workflow:keep-a-thing. check_only asks only the Files bounds. Batch width and buffer budget follow the native sender DATA (currently up to12 files and96MiB of raw bodies); the existing raw-road byte pace is shared across workers. Equal identities are serialized after each source is independently hashed. Files at most40KiB use the existing whole-file call; larger files use raw pieces up to32MiB. progress:true emits per-file progress JSON lines followed by the final aggregate answer.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computer"
+          ],
+          "properties": {
+            "check_only": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^/"
+                  },
+                  "identity": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "owner": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "computer": {
+              "type": "object",
+              "required": [
+                "read-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "pattern": "^/"
+                    }
+                  }
+                }
+              }
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "owner": {
+              "type": "string"
+            },
+            "progress": {
+              "type": "boolean",
+              "description": "Print bounded per-file progress JSON lines before the final answer, so the same managed run can be observed without repeating writes."
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "items"
+              ]
+            },
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "check_only"
+              ],
+              "properties": {
+                "check_only": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder"
+          ],
+          "max_run_ms": 3600000,
+          "session": {},
+          "workdir": "/opt/tools/live-namespace",
+          "run": [
+            "node",
+            "/opt/tools/live-namespace/do-work/send-files-through-the-files-tool.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "stdout": "json",
+          "may_reach": [],
+          "records": {
+            "fd": 3,
+            "rights": [
+              {
+                "at": "@tools",
+                "call": "tool:your-files",
+                "right": "files",
+                "id": "/",
+                "operations": [
+                  "bounds",
+                  "find_file",
+                  "name_held_file",
+                  "write_file",
+                  "write_file_start",
+                  "write_file_piece",
+                  "write_file_finish"
+                ]
+              }
+            ]
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "live-namespace",
+                "paths": [
+                  "do-work/send-files-through-the-files-tool.mjs",
+                  "on-a-computer/send-files-settings.json"
+                ],
+                "at": "/opt/tools/live-namespace"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/tools/records-door"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/tools/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          },
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            }
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
+          }
+        },
+        "maker": "maker:live-namespace",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "tools/live-namespace/do-work/send-files-through-the-files-tool.mjs through records-door/read-data/raw-pieces.mjs; the canonical Files programs retain their existing secrets and write authority."
         }
       }
     }

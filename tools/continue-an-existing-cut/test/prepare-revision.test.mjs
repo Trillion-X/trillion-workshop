@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { deriveRevision, prepareRevision } from '../do-work/prepare-revision.mjs';
-import { jsonDigest } from '../do-work/continue-cut.mjs';
+import { deriveRevision, planCompanions, prepareRevision, revisionCompanions } from '../do-work/prepare-revision.mjs';
+import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 
 function fixture(t) {
   const folder = mkdtempSync(join(tmpdir(), 'preserved-cut-revision-'));
@@ -118,4 +118,108 @@ test('every existing layout input requires its distinct raw pin and recovery job
   assert.throws(f.run, /Every existing edit/);
   assert.equal(existsSync(f.derived.root), false);
   assert.throws(() => deriveRevision({ ...f.job, storyboard: {} }, f.request, f.plan, f.settings), /old storyboard/);
+});
+
+function gradedFixture(t) {
+  const f = fixture(t), folder = join(f.request.plans.folder, f.job.slug);
+  mkdirSync(join(folder, 'audio'), { recursive: true });
+  f.request.grades = { file: 'grades.json', as_is: 'as-is' };
+  const grades = { spans: { 'main_12.20_16.65': { treatment: 'level only', audio: 'audio/main_12.20_16.65.wav', audio_from: 12.05 } } };
+  writeFileSync(join(folder, 'grades.json'), JSON.stringify(grades));
+  writeFileSync(join(folder, 'audio/main_12.20_16.65.wav'), Buffer.from([82, 73, 70, 70, 0, 255, 128, 17]));
+  f.job.request = f.save(f.job.request.path, f.request);
+  Object.assign(f.derived, deriveRevision(f.job, f.request, f.plan, f.settings));
+  f.settings.plan_companions = planCompanions(prepare(f.job)).files;
+  f.saveOwner();
+  return { ...f, companionFolder: folder };
+}
+
+function oldPreparedFixture(t) {
+  const f = gradedFixture(t);
+  f.run();
+  rmSync(join(f.derived.request.plans.folder, f.job.slug), { recursive: true });
+  const path = join(f.derived.root, 'revision-lineage.json'), value = JSON.parse(readFileSync(path));
+  delete value.revision.companions;
+  for (const key of ['originals_before', 'originals_after']) value[key].files = value[key].files.filter(pin => !pin.path.startsWith(f.companionFolder + '/'));
+  writeFileSync(path, JSON.stringify(value));
+  f.settings.revision_lineage_sha256 = createHash('sha256').update(readFileSync(path)).digest('hex');
+  f.saveOwner();
+  return { ...f, lineagePath: path, repair: () => revisionCompanions({ settingsFile: f.settingsFile, out: join(f.folder, 'repair-receipts'), repair: true }) };
+}
+
+test('new revisions preserve the complete pinned grade manifest and exact graded audio bytes', t => {
+  const f = gradedFixture(t), result = f.run();
+  assert.equal(result.revision.companions.files.length, 2);
+  for (const pin of f.settings.plan_companions) assert.deepEqual(readFileSync(join(f.derived.request.plans.folder, f.job.slug, pin.path)), readFileSync(join(f.companionFolder, pin.path)));
+  assert.deepEqual(result.originals_before, result.originals_after);
+  assert.equal(result.originals_before.files.length, 13);
+});
+
+test('inspection observes companion raw pins without creating a revision or running audio processing', t => {
+  const f = gradedFixture(t);
+  delete f.settings.plan_companions; f.saveOwner();
+  const result = revisionCompanions({ settingsFile: f.settingsFile, out: join(f.folder, 'inspection') });
+  assert.equal(result.status, 'companions_inspected');
+  assert.equal(result.copied, null);
+  assert.equal(result.source.files.length, 2);
+  assert.equal(existsSync(f.derived.root), false);
+  assert.throws(f.run, /reviewed raw hash pins/);
+  assert.equal(existsSync(f.derived.root), false);
+});
+
+test('missing graded audio, changed bytes, and unlisted extra companions refuse before preparation', t => {
+  const f = gradedFixture(t), path = join(f.companionFolder, 'audio/main_12.20_16.65.wav');
+  const original = readFileSync(path);
+  unlinkSync(path);
+  assert.throws(f.run, /already graded audio is missing/);
+  writeFileSync(path, Buffer.from('changed'));
+  assert.throws(f.run, /reviewed raw hash pins/);
+  writeFileSync(path, original);
+  writeFileSync(join(f.companionFolder, 'new.json'), '{}');
+  assert.throws(f.run, /reviewed raw hash pins/);
+  assert.equal(existsSync(f.derived.root), false);
+});
+
+test('companions reject symlink traversal, escaping audio paths, and stale grades of a replaced recording', t => {
+  const f = gradedFixture(t), audio = join(f.companionFolder, 'audio/main_12.20_16.65.wav');
+  unlinkSync(audio); symlinkSync(join(f.scratch, 'voice/existing.wav'), audio);
+  assert.throws(f.run, /symlink/); unlinkSync(audio); writeFileSync(audio, 'restored');
+  const grades = JSON.parse(readFileSync(join(f.companionFolder, 'grades.json')));
+  grades.spans['main_12.20_16.65'].audio = '../../voice/existing.wav';
+  writeFileSync(join(f.companionFolder, 'grades.json'), JSON.stringify(grades));
+  assert.throws(f.run, /plain relative path/);
+  grades.spans['main_12.20_16.65'].audio = 'audio/main_12.20_16.65.wav';
+  writeFileSync(join(f.companionFolder, 'grades.json'), JSON.stringify(grades));
+  f.settings.plan_companions = planCompanions(prepare(f.job)).files;
+  f.settings.sources.push({ key: 'main', from: f.plan.sources.main, to: '1f:' + 'e'.repeat(64) });
+  Object.assign(f.derived, deriveRevision(f.job, f.request, f.plan, f.settings)); f.saveOwner();
+  assert.throws(f.run, /replaced recording has graded companion audio/);
+});
+
+test('repair appends only the missing reviewed companions, preserving existing revision and old keeper evidence', t => {
+  const f = oldPreparedFixture(t), before = readFileSync(f.lineagePath);
+  const oldLock = join(f.scratch, '.continue-the-plan.lock.json');
+  writeFileSync(oldLock, '{"old":"keeper"}');
+  const result = f.repair();
+  assert.equal(result.status, 'companions_repaired');
+  assert.deepEqual(result.revision_before, result.revision_after);
+  assert.deepEqual(result.originals_before, result.originals_after);
+  assert.deepEqual(readFileSync(f.lineagePath), before);
+  assert.equal(readFileSync(oldLock, 'utf8'), '{"old":"keeper"}');
+  assert.equal(existsSync(join(f.derived.root, '.continue-the-plan.lock.json')), false);
+  assert.equal(existsSync(join(f.derived.root, 'revision-companions.json')), true);
+  assert.throws(f.repair, /receipt already exists/);
+});
+
+test('repair refuses stale lineage, changed historical original bytes, and active revision claims', t => {
+  const f = oldPreparedFixture(t), original = readFileSync(f.lineagePath);
+  writeFileSync(f.lineagePath, Buffer.concat([original, Buffer.from('\n')]));
+  assert.throws(f.repair, /lineage raw SHA256/);
+  writeFileSync(f.lineagePath, original);
+  writeFileSync(join(f.scratch, 'voice/existing.wav'), 'changed voice bytes');
+  assert.throws(f.repair, /historical original input changed/);
+  writeFileSync(join(f.scratch, 'voice/existing.wav'), 'exact recorded take');
+  writeFileSync(join(f.derived.root, '.continue-the-plan.lock.json'), '{"active":true}');
+  assert.throws(f.repair, /active revision claim/);
+  assert.equal(existsSync(join(f.derived.request.plans.folder, f.job.slug)), false);
 });

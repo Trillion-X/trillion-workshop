@@ -1,0 +1,24 @@
+{
+  "drafted_from": "tool:send-verified-local-files-through-files and its managed native sender",
+  "draft": true,
+  "start_here": "Ask your AI to save an existing file or a list of files from a granted drive or scratch folder, and return the verified Files names and identities.",
+  "lists": [],
+  "no_lists_because": "This tool saves the named local bytes through the existing Files APIs. Ownership is recorded by the existing keeper workflow.",
+  "workflows": ["workflow:keep-a-thing"],
+  "tools": ["tool:send-verified-local-files-through-files", "tool:your-files"],
+  "instructions": [
+    "Give each absolute local path and grant its containing folder with computer.read-a-folder.folder. Optional expected identity and bytes are checked before writing.",
+    "The call returns a managed run. Follow that same run with tools:read; a lost caller connection does not mean the sender stopped.",
+    "Accept only answers with read_back:true and the expected identity and length. The returned name is Files' actual set-once name. An unknown or refused result is not a successful save.",
+    "For a project or workflow, record the real Files identity/name with workflow:keep-a-thing and its actual owner and provenance. Do not substitute byte storage for that ownership record."
+  ],
+  "worked_examples": [{
+    "title": "Save a bounded existing batch",
+    "ask": "Save the two existing images from this Field Card folder and give me their actual Files names.",
+    "mcp": {"server":"{cli}","tool":"do_one_thing_in_my_account","input":{"method":"tools:run","input":{
+      "tool":"tool:send-verified-local-files-through-files","input":{"items":[{"path":"/Volumes/Field Card/one.jpg"},{"path":"/Volumes/Field Card/two.jpg"}],"computer":{"read-a-folder":{"folder":"/Volumes/Field Card"}}}
+    }}},
+    "given": "Illustrative paths; no saved result is claimed for these example files.",
+    "hands_back": "A run to follow with tools:read, followed by a final answers list. Each confirmed answer names path, identity, bytes, name, held, read_back and sent_bytes."
+  }]
+}

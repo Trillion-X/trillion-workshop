@@ -170,13 +170,14 @@
         "label": "Prepare a corrected revision of the same cut",
         "status": "active",
         "job": "Prepare one reviewed correction beside preserved original inputs and layout without restarting the workflow or interrupting an existing keep",
-        "description": "Reads owner-committed source and target continuation jobs and narrowly declared source-identity or recording-scope changes. Creates only a new revisions child containing the derived request, accepted plan and lineage; redirects scratch/plans/work/seen/specs while preserving original run, slug, voice, word timings, look, devices, keeper, checks and Files caller. Requires exact raw pins for every existing edit, timeline and specification and records all original input bytes before and after. Refuses unexpected target changes, stale sources, existing revisions, symlink escapes and original input drift. Starts no subprocess, renderer, voice generation or workflow. An existing original keeper claim is retained. A prepared revision is not a rendered or approved cut.",
+        "description": "Reads owner-committed source and target continuation jobs and narrowly declared source-identity or recording-scope changes. Creates only a new revisions child containing the derived request, accepted plan and lineage; redirects scratch/plans/work/seen/specs while preserving original run, slug, voice, word timings, look, devices, keeper, checks and Files caller. Requires exact raw pins for every existing edit, timeline and specification and records all original input bytes before and after. Refuses unexpected target changes, stale sources, existing revisions, symlink escapes and original input drift. Starts no subprocess, renderer, voice generation or workflow. An existing original keeper claim is retained. A prepared revision is not a rendered or approved cut. Existing per-plan companions, including the grade manifest and every graded audio file, require reviewed relative-path, byte-count and raw SHA256 pins and are copied byte-for-byte. inspect-companions only inventories these existing inputs. repair-companions appends an absent pinned bundle to an existing prepared revision after checking its exact lineage, historical inputs and idle state; it never replaces a bundle or rewrites existing request, plan or lineage.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
           "required": [
             "settings",
-            "out"
+            "out",
+            "phase"
           ],
           "properties": {
             "settings": {
@@ -186,19 +187,28 @@
             "out": {
               "type": "string",
               "description": "New absolute preparation receipt folder outside the original run scratch."
+            },
+            "phase": {
+              "type": "string",
+              "enum": [
+                "prepare",
+                "inspect-companions",
+                "repair-companions"
+              ],
+              "description": "Prepare a new revision, observe existing companions, or append an absent reviewed bundle to an idle existing revision."
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "result {protocol,status,ok,run,slug,source_job,revision_job,settings,helper,revision,changes,originals_before,originals_after,original_inputs_unchanged,same_workflow_run,rendered:false,approved:false,runtime,report}. Invalid or stale inputs refuse before revision creation."
+          "description": "result {protocol,status,ok,run,slug,source_job,revision_job,settings,helper,revision,changes,originals_before,originals_after,original_inputs_unchanged,same_workflow_run,rendered:false,approved:false,runtime,report}. Invalid or stale inputs refuse before revision creation. Companion phases return preserved-cut-companions/1 with raw source/copied pins and before/after preservation evidence. An inspected or repaired bundle is not rendered or approved."
         },
         "invoke": {
           "kind": "on-your-computer",
           "get_it": [
             "clone the Workshop repository (package.json repository.url)"
           ],
-          "run": "node tools/continue-an-existing-cut/do-work/prepare-revision.mjs --settings {settings} --out {out}",
+          "run": "node tools/continue-an-existing-cut/do-work/prepare-revision.mjs --settings {settings} --out {out} --phase {phase}",
           "needs": [
             "node 22 or later",
             "the owner-reviewed jobs, original assets and exact existing-layout hashes"
@@ -216,7 +226,7 @@
         ],
         "maker": "maker:continue-an-existing-cut",
         "provenance": {
-          "source": "do-work/prepare-revision.mjs; test/prepare-revision.test.mjs proves exact same-run derivation, old claim/input preservation and stale/escaping/unreviewed change refusals"
+          "source": "do-work/prepare-revision.mjs; test/prepare-revision.test.mjs proves exact same-run derivation, old claim/input preservation and stale/escaping/unreviewed change refusals; companion fixtures cover exact binary reuse, missing/stale/escaping dependencies and append-only recovery of a previously prepared revision"
         }
       }
     }
