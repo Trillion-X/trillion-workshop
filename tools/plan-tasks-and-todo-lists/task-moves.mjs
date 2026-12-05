@@ -176,7 +176,8 @@ const assigned = task => (Array.isArray(task.assignees) ? task.assignees : []);
 export function taskHasStop(task) {
   const stop = task?.user_stop;
   return stop === true || Boolean(stop && typeof stop === 'object'
-    && (stop.requested === true || stop.no_automatic_resume === true)) || Boolean(task?.continuation?.cancelled);
+    && (stop.requested === true || stop.no_automatic_resume === true
+      || stop.resume_only_on_new_explicit_user_instruction === true)) || Boolean(task?.continuation?.cancelled);
 }
 
 // The actor a call says it acts for (`acting_for`, a record id), or null when it names none.
