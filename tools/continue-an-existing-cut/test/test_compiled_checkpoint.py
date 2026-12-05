@@ -189,6 +189,65 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing-input evidence"):
             self.prepare()
 
+    def actual_edit_fixture(self):
+        self.prepare()
+        path = Path(self.settings["revision_root"]) / "work/piece/edit.json"
+        planned = json.loads(path.read_text())
+        stream = types.SimpleNamespace(urls_for=lambda req, ids: {key: "http://127.0.0.1:4321/new-road/" + key for key in ids})
+        return planned, c.bind_streams(planned, self.req, stream)
+
+    def test_actual_edit_reopens_only_proven_sources_and_preserves_audio_suffix(self):
+        planned, rendered = self.actual_edit_fixture()
+        before = copy.deepcopy(rendered)
+        actual, proof = c.durable_actual_edit(planned, rendered, [], [])
+        self.assertEqual(actual, planned)
+        self.assertEqual(rendered, before)
+        self.assertEqual(actual["audio_graph"]["narration"][2]["artifact"], RAW + "/audio")
+        self.assertEqual(proof["removed_optional_sound"], [])
+        self.assertTrue(proof["all_other_fields_preserved"])
+
+    def test_saved_actual_edit_refuses_a_different_road_even_for_the_same_identity(self):
+        planned, bound = self.actual_edit_fixture()
+        path = self.out / "render-edit.json"
+        path.write_bytes(c.encoded(bound))
+        self.assertEqual(c.saved_renderer_edit(path, bound), bound)
+        changed = copy.deepcopy(bound)
+        changed["spine"]["segments"][0]["source"] = "http://127.0.0.1:9876/other-road/" + RAW
+        self.assertEqual(c.durable_actual_edit(planned, changed, [], [])[0], planned)
+        path.write_bytes(c.encoded(changed))
+        with self.assertRaisesRegex(ValueError, "exact input sent to media.render"):
+            c.saved_renderer_edit(path, bound)
+
+    def test_actual_edit_records_only_the_genuinely_omitted_optional_sound(self):
+        planned, rendered = self.actual_edit_fixture()
+        original = copy.deepcopy(planned)
+        omitted = rendered["audio_graph"]["narration"].pop()
+        actual, proof = c.durable_actual_edit(planned, rendered, [omitted["artifact"]], [omitted["artifact"]])
+        self.assertEqual(proof["removed_optional_sound"], [{"index": 3, "placement": omitted}])
+        self.assertEqual(actual["audio_graph"]["narration"], planned["audio_graph"]["narration"][:-1])
+        self.assertEqual(actual["spine"], planned["spine"])
+        self.assertEqual(planned, original)
+        with self.assertRaisesRegex(ValueError, "outside the declared"):
+            c.durable_actual_edit(planned, rendered, [], [omitted["artifact"]])
+
+    def test_actual_edit_refuses_audio_clock_treatment_or_source_drift(self):
+        planned, rendered = self.actual_edit_fixture()
+        cases = [(["encode", "fps"], "24/1"), (["spine", "segments", 0, "frames"], 31),
+                 (["spine", "segments", 0, "grade"], ""),
+                 (["spine", "segments", 0, "source"], "http://127.0.0.1:4321/new-road/" + OLD),
+                 (["audio_graph", "narration", 0, "start"], .2),
+                 (["audio_graph", "narration", 0, "audio_filters"], "volume=1"),
+                 (["audio_graph", "narration", 2, "artifact"], "http://127.0.0.1:4321/new-road/" + RAW)]
+        for path, value in cases:
+            with self.subTest(path=path):
+                changed = copy.deepcopy(rendered)
+                parent = changed
+                for key in path[:-1]:
+                    parent = parent[key]
+                parent[path[-1]] = value
+                with self.assertRaisesRegex(ValueError, "changed more than"):
+                    c.durable_actual_edit(planned, changed, [], [])
+
     def test_keep_only_refuses_changed_render_before_any_renderer_or_keeper(self):
         result = self.prepare()
         job = result["job"]
