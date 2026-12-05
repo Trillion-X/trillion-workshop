@@ -3251,6 +3251,218 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:apply-a-computer-row": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "administer-a-rented-host",
+   "paths": [
+    "do-work/administration-arguments.mjs"
+   ],
+   "at": "/opt/administer-a-rented-host"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "move-the-public-door",
+   "paths": [
+    "do-work/portable-dns-cutover.mjs"
+   ],
+   "at": "/opt/move-the-public-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs",
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "page-critic",
+   "paths": [
+    "on-this-computer/gate-page-words.mjs",
+    "do-work/gate-page-words.mjs",
+    "do-work/judge-words.mjs",
+    "read-data/page-words.json"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "reach-a-computer-with-no-open-incoming-port",
+   "paths": [
+    "do-work/carry-a-computer.mjs",
+    "read-data"
+   ],
+   "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "screen-look",
+   "paths": [
+    "do-work/check-one-look.mjs",
+    "one-look-rules.json"
+   ],
+   "at": "/opt/screen-look"
+  },
+  {
+   "packages": [
+    "node_modules/pg"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "node_modules/pg-connection-string"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "node_modules/pg-pool"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "node_modules/pg-protocol"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "node_modules/pg-types"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "node_modules/pg-int8"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-array"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-bytea"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-date"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-interval"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "node_modules/xtend"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "node_modules/pgpass"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "node_modules/split2"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/split2"
+  }
+ ],
  "tool:apply-a-pair-state-message": [
   {
    "package": "media-composition",
@@ -36485,6 +36697,101 @@
    "at": "/opt/track-and-compare-movement/do-work"
   }
  ],
+ "tool:measure-an-engine-apply": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "administer-a-rented-host",
+   "paths": [
+    "do-work/administration-arguments.mjs"
+   ],
+   "at": "/opt/administer-a-rented-host"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "move-the-public-door",
+   "paths": [
+    "do-work/portable-dns-cutover.mjs"
+   ],
+   "at": "/opt/move-the-public-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs",
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "page-critic",
+   "paths": [
+    "on-this-computer/gate-page-words.mjs",
+    "do-work/gate-page-words.mjs",
+    "do-work/judge-words.mjs",
+    "read-data/page-words.json"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "reach-a-computer-with-no-open-incoming-port",
+   "paths": [
+    "do-work/carry-a-computer.mjs",
+    "read-data"
+   ],
+   "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "screen-look",
+   "paths": [
+    "do-work/check-one-look.mjs",
+    "one-look-rules.json"
+   ],
+   "at": "/opt/screen-look"
+  }
+ ],
  "tool:measure-first-frame": [
   {
    "package": "measure-first-frame",
@@ -43564,6 +43871,39 @@
  ],
  "tool:predict-viewer-response-to-a-video": [],
  "tool:premix-a-motion-films-soundtrack": [],
+ "tool:prepare-a-computer-renderer": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:prepare-a-match-pick-record": [
   {
    "package": "match-picks",
@@ -59772,6 +60112,101 @@
    "at": "/opt/keep-secrets-out-of-answers"
   }
  ],
+ "tool:run-a-held-engine-phase": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "administer-a-rented-host",
+   "paths": [
+    "do-work/administration-arguments.mjs"
+   ],
+   "at": "/opt/administer-a-rented-host"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "move-the-public-door",
+   "paths": [
+    "do-work/portable-dns-cutover.mjs"
+   ],
+   "at": "/opt/move-the-public-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs",
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "page-critic",
+   "paths": [
+    "on-this-computer/gate-page-words.mjs",
+    "do-work/gate-page-words.mjs",
+    "do-work/judge-words.mjs",
+    "read-data/page-words.json"
+   ],
+   "at": "/opt/page-critic"
+  },
+  {
+   "package": "reach-a-computer-with-no-open-incoming-port",
+   "paths": [
+    "do-work/carry-a-computer.mjs",
+    "read-data"
+   ],
+   "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "screen-look",
+   "paths": [
+    "do-work/check-one-look.mjs",
+    "one-look-rules.json"
+   ],
+   "at": "/opt/screen-look"
+  }
+ ],
  "tool:run-a-poker-table": [
   {
    "package": "poker",
@@ -72983,6 +73418,163 @@
   }
  ],
  "tool:use-your-tools-from-a-shell": [],
+ "tool:verify-a-computer-row-hold": [
+  {
+   "package": "start-a-computer",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "packages": [
+    "node_modules/pg"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "node_modules/pg-connection-string"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "node_modules/pg-pool"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "node_modules/pg-protocol"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "node_modules/pg-types"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "node_modules/pg-int8"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-array"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-bytea"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-date"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "node_modules/postgres-interval"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "node_modules/xtend"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "node_modules/pgpass"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "node_modules/split2"
+   ],
+   "paths": [
+    "."
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  }
+ ],
  "tool:verify-waiting-on-me-completion": [
   {
    "package": "what-is-waiting-on-me",
