@@ -51,9 +51,9 @@ async function prepare() {
   assert.equal(git(checkout, ['hash-object', '--no-filters', cli]).toString('utf8').trim(), CLI_BLOB,
     'The original public add CLI must match the reviewed cd41 owner');
 
-  // Keep the Git working tree outside checker artifacts, which are enumerated and returned.
+  // Keep the Git working tree outside checker artifacts and its managed checkouts directory.
   // The original CLI confines both the project and its optional source clone to this grant.
-  const grant = dirname(checkout);
+  const grant = dirname(dirname(checkout));
   const workspace = mkdtempSync(join(grant, 'account-identity-distribution-'));
   assert(!(workspace === out || workspace.startsWith(`${out}${sep}`)), 'Working tree must stay outside artifacts');
   const project = join(workspace, 'registry');
