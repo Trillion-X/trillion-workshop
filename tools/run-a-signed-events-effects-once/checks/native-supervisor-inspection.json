@@ -2,7 +2,7 @@
   "steps": [
     {
       "id": "native-supervisor-inspector-metadata",
-      "run": ["python3", "-I", "-B", "{checkout}/tools/run-a-signed-events-effects-once/test/native-supervisor-inspection.py"],
+      "run": ["/usr/bin/python3", "-I", "-S", "-B", "{checkout}/tools/run-a-signed-events-effects-once/test/native-supervisor-inspection.py"],
       "seconds": 45
     }
   ]
