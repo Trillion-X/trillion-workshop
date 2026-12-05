@@ -298,7 +298,29 @@
             "read_on": "2026-12-03"
           }
         }
-      ]
+      ],
+      "synthetic_disclosure": {
+        "setting": "is_ai_generated",
+        "value": true,
+        "the_sender_sets_it": true,
+        "source": {
+          "kind": "hand-typed",
+          "from": "https://developers.facebook.com/documentation/instagram-platform/content-publishing#ai-content and https://developers.facebook.com/documentation/instagram-platform/changelog (June 22, 2026): is_ai_generated=true on media containers for both login variants; carousel children must omit it. The sender injects the field into the actual outgoing container JSON.",
+          "read_on": "2026-12-04"
+        },
+        "sent_in": {
+          "path_ends_with": "/media",
+          "body_path": [
+            "is_ai_generated"
+          ],
+          "skip_when_body": {
+            "is_carousel_item": [
+              true,
+              "true"
+            ]
+          }
+        }
+      }
     },
     {
       "id": "post-place:facebook",
@@ -404,6 +426,28 @@
           "kind": "hand-typed",
           "from": "@opencoredev/social-sdk dist/platforms/instagram.js (auth.flavor facebook-login) and developers.facebook.com/documentation/instagram-platform/content-publishing",
           "read_on": "2026-10-05"
+        }
+      },
+      "synthetic_disclosure": {
+        "setting": "is_ai_generated",
+        "value": true,
+        "the_sender_sets_it": true,
+        "source": {
+          "kind": "hand-typed",
+          "from": "https://developers.facebook.com/documentation/instagram-platform/content-publishing#ai-content and https://developers.facebook.com/documentation/instagram-platform/changelog (June 22, 2026): is_ai_generated=true on media containers for both login variants; carousel children must omit it. The sender injects the field into the actual outgoing container JSON.",
+          "read_on": "2026-12-04"
+        },
+        "sent_in": {
+          "path_ends_with": "/media",
+          "body_path": [
+            "is_ai_generated"
+          ],
+          "skip_when_body": {
+            "is_carousel_item": [
+              true,
+              "true"
+            ]
+          }
         }
       }
     },
