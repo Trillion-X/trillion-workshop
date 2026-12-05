@@ -248,6 +248,55 @@ class CheckpointTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "changed more than"):
                     c.durable_actual_edit(planned, changed, [], [])
 
+    def test_render_only_stops_at_receipt_then_keeps_exact_bytes_without_rendering(self):
+        self.job["runtime"]["workshop"] = str(self.home / "unused-runtime")
+        job = self.prepare()["job"]
+        root = Path(self.settings["revision_root"])
+        video = root / "work/piece/piece.mp4"
+        video.write_bytes(b"already rendered exact video at the completion boundary")
+        before = video.read_bytes()
+        receipt_path = self.home / "render-receipt.json"
+        receipt = {"protocol": "compiled-cut-render/1", "run": job["run"], "slug": "piece",
+                   "checkpoint": job["checkpoint"]["manifest"], "unfinished": str(video),
+                   "final": str(root / "seen/piece.mp4"), "wholeness": {"whole": True}, "checks": [],
+                   "files": [c.evidence(video)], "result": {"slug": "piece", "requires_original_downstream_checks": True},
+                   "receipt_file": str(receipt_path)}
+        with patch.object(c, "keep_checkpoint", side_effect=AssertionError("render-only must not start a keeper")):
+            stopped = c.finish_render(job, self.home / "render", receipt, render_only=True)
+        self.assertTrue(stopped["rendered"])
+        self.assertIs(stopped["kept"], False)
+        self.assertIs(stopped["approved"], False)
+        self.assertEqual(stopped["next_phase"], "keep-checkpoint")
+        self.assertNotIn("cut", stopped)
+        self.assertEqual(json.loads(receipt_path.read_text()), receipt)
+        self.assertEqual(video.read_bytes(), before)
+        self.assertFalse((root / "seen/piece.mp4").exists())
+        job["checkpoint"]["render_receipt"] = c.evidence(receipt_path)
+        calls = []
+        def keeper(req, slug, items, out, scratch):
+            calls.append(items)
+            return [{"path": path, "role": role, "identity": RAW} for path, role in items]
+        modules = {"assemble": types.SimpleNamespace(read_request=lambda argv: (self.req, None)),
+                   "media": types.SimpleNamespace(probe_dur=lambda path: 3.1),
+                   "scratch": types.SimpleNamespace(), "storyboard": types.SimpleNamespace(keep_files=keeper)}
+        with patch.dict("sys.modules", modules):
+            kept = c.keep_checkpoint(job, self.home / "later-keep")
+        self.assertFalse(kept["rerendered"])
+        self.assertEqual((root / "seen/piece.mp4").read_bytes(), before)
+        self.assertEqual(calls, [[(str(video), "deliverable"), (str(receipt_path), "intermediate")]])
+        self.assertTrue(kept["requires_original_downstream_checks"])
+
+    def test_default_render_completion_still_calls_keeper_after_saving_receipt(self):
+        receipt_path = self.home / "default-render-receipt.json"
+        receipt = {"receipt_file": str(receipt_path), "result": {"slug": "piece"}}
+        def keeper(job, out, actual):
+            self.assertEqual(json.loads(receipt_path.read_text()), receipt)
+            self.assertIs(actual, receipt)
+            return {"actual_existing_keeper": True}
+        with patch.object(c, "keep_checkpoint", side_effect=keeper) as called:
+            self.assertEqual(c.finish_render(self.job, self.out, receipt), {"actual_existing_keeper": True})
+        called.assert_called_once_with(self.job, self.out, receipt)
+
     def test_keep_only_refuses_changed_render_before_any_renderer_or_keeper(self):
         result = self.prepare()
         job = result["job"]
