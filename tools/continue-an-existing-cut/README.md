@@ -14,9 +14,11 @@ The owner's job settings belong in the owner's repository or store. The Workshop
 | `timeline` | Run the existing installed cutter's `timeline` against that exact request and slug; retain its complete logs and structured answer. |
 | `lay-out` | Claim this continuation and run the existing cutter's `lay-out` to prepare its edit, graphics, specifications and stills without encoding a final. This changes derived work files and must follow the inventory review. |
 | `storyboard` | Read the saved edit, graphics specification and timeline; sample every picture span and every graphic, create contact sheets with the original grade and framing, and keep them through the original keeper before any final exists. This does not lay the cut out again. |
+| `keep-storyboard` | Verify and keep the exact already rendered storyboard after its original keep failed. Recheck pinned files, saved layout/sample choices and decoded pictures; keep original bytes with a separate receipt, without rendering again or granting approval. |
+| `resume-quality` | Preserve the pinned original wanted-window request, derive only its verified Files caller/run, and resume missing kept quality windows through the pinned worker and its lease. This leaves the edit and layout unchanged; a started worker is not completed quality. |
 | `build` | Refuse any existing final, claim this continuation exclusively, recheck the inputs, then run the installed cutter's single-plan `build`. Its own checks, Files release and keeper remain in force. |
 
-Run `inspect` first and review any existing final before deciding whether another build is necessary. `lay-out`, `storyboard` and `build` refuse an existing final and share the exclusive continuation claim. The cutter's layout phase can replace its own derived edit, graphics and stills, so inspect the work inventory first. Run `storyboard` on a successful layout when the original workflow requires a kept storyboard, then review its sheets. A claim left by a terminated process remains visible: inspect its recorded owner and the actual process before releasing it. This tool never steals a claim.
+Run `inspect` first and review any existing final before deciding whether another build is necessary. `lay-out`, `storyboard`, `keep-storyboard`, `resume-quality` and `build` refuse an existing final and share the exclusive continuation claim. The cutter's layout phase can replace its own derived edit, graphics and stills, so inspect the work inventory first. Run `storyboard` on a successful layout when the original workflow requires a kept storyboard, then review its sheets. A claim left by a terminated process remains visible: inspect its recorded owner and the actual process before releasing it. This tool never steals a claim.
 
 ### Stream failure evidence
 
@@ -32,6 +34,20 @@ The phase requires a static clip pipeline, optional source-frame holds and optio
 
 The `storyboard-artifacts` subfolder of this phase's new output holds sheets, individual frames, a JSON manifest with the sample times, source identities, original wording, graphic coverage and look/framing fields, and a keep receipt. Its `layout` folder preserves the exact original edit, timeline and graphic-specification bytes because a later build can rewrite those scratch files. The original keeper keeps every generated video intermediary, the three layout snapshots, the sheets, individual storyboard frames and manifest as `intermediate`, with storyboard facts when its batch protocol is available. Every file must return a Files identity before the phase passes. The original scratch and saved layout are read only except for the shared continuation claim; the phase never generates voice takes or renders the full cut. Its Files identities and `kept_at` are evidence for the original workflow's storyboard requirement.
 
+### Resume an interrupted storyboard keep
+
+Use `keep-storyboard` when the picture sampling and contact sheets already exist but their keeper failed. The optional owner `storyboard` field pins `manifest`, `keep_list` and `sample_edit` as `{ "path": "/absolute/file", "sha256": "<raw byte SHA256>" }`, names the original `storyboard_entrypoint_sha256`, and lists every reviewed `artifacts` entry as `{ "path": "/absolute/file", "identity": "1f:<BLAKE3>", "bytes": 123 }`. Obtain these identities and sizes from the actual files before committing the continuation; do not guess them or use a prior output filename as proof.
+
+The helper verifies the original input and cutter/source pins, all three exact layout snapshots, the current layout, every sample time and Files source, all picture/grade/framing choices, graphic coverage, the saved sample EDL, the exact keep list, and every intended artifact's BLAKE3 identity and byte count. It independently decodes the existing sampled video with FFprobe and requires the reviewed picture count and dimensions. Every individual picture and sheet must be a readable image. The keep list must include precisely the reviewed manifest, snapshots, pictures, sheets and every generated video in that artifact tree. A new video, changed byte, path escape, changed layout, missing pin or existing final refuses before keeping.
+
+The original keeper then receives those same files and roles. Each returned Files identity must equal the actual reviewed bytes. Inputs and artifacts are checked again before a new `kept-storyboard.json` receipt can pass. New probes, keep logs and receipts stay in the new phase output; original files are not rewritten. The receipt preserves the rendering actor/time, records the current keeping actor/time, and explicitly returns `rerendered: false` and `approved: false`. It preserves defects as evidence and never substitutes a successful save for visual, audio, rights or publication review. This phase needs the existing `b3sum`, FFprobe and Pillow runtime.
+
+### Resume existing quality windows
+
+The optional owner `quality` settings contain `wanted: { "path": "/original/work/cut/upscale-wanted.json", "sha256": "<raw SHA256>" }` plus the reviewed `entrypoint_sha256` of `tools/media-composition/do-work/upscale-a-window.py` and `worker_sha256` of its adjacent `upscale_worker.py`. `resume-quality` verifies these sources and the original cut/request pins, refuses a live lease or legacy worker PID, preserves the wanted bytes, and records the matching already kept facts. It creates a new derived ask in the phase output; the only allowed change is copying the current request's already released, original-run-bound `files_stream.options.caller` and `run`. Original model, window keys, samples, framing, settings, detail thresholds and fact settings remain identical.
+
+The fixed worker's `start_background` owns the real lease and persistent temporary folder. Its existing fact lookup skips completed windows; the helper does not rerender the cut or rewrite edit/timeline/specification files. The new receipt records exact original/derived hashes, pending window keys, existing facts, PID, lease and log path. `quality_started` is a launch receipt, not evidence that the asynchronous quality work finished or passed. Inspect its actual kept rows and quality verdicts before adopting any new source. A changed creative framing requirement can make these windows unnecessary; review that requirement before starting expensive work.
+
 ### Compare the final build with its kept storyboard
 
 `tool:compare-a-built-cut-to-its-kept-storyboard` runs the adjacent read-only `compare-storyboard-layout.py` helper. It first verifies that the before files are the exact raw bytes recorded by the storyboard manifest. It then compares every JSON choice in the edit, timeline and graphics specification, preserving array order and JSON types. Only valid local Files stream URLs in fields named `source` become their existing `1f` identity, so a fresh stream port or session path does not count as a creative change. Text containing a URL, other fields, remote URLs, and URLs with a query or credentials are never normalized.
@@ -46,7 +62,7 @@ The new report retains the raw hashes and canonical hashes, every normalized sou
 
 ## Job settings
 
-The job is JSON with exactly these fields:
+The required job fields are shown below; the optional `storyboard` and `quality` settings above are the only additional top-level fields:
 
 ```json
 {
