@@ -8,7 +8,7 @@
     "tool:string-my-cuts-into-one-reel"
   ],
   "instructions": [
-    "1. Clone the Workshop checkout and run brew install ffmpeg node; the reel is rendered by tools/media-composition.",
+    "1. Clone the Workshop checkout and run brew install ffmpeg node b3sum; the reel is rendered by tools/media-composition.",
     "2. Write reel.json: films [{file, label, card_text}], card {seconds, size, wrap_chars, line_step, colour, text_colour, border_px, noise_amplitude}, work, out, index.",
     "3. Say \"String my cuts into one reel\"; the AI runs python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py string-together --request reel.json.",
     "4. Read reel, seconds, each film's start and clock, and missing (a listed file that does not exist is named and left out); the index file lists the same starts."

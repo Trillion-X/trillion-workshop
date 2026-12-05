@@ -1,6 +1,6 @@
 // Runs the cutter's own tests (test/run_tests.py: made-up recordings drawn by ffmpeg, a stand-in renderer, face reader,
 // checker and speaker) and checks its rows name the script that exists and run on the person's computer.
-// Needs python3 with numpy, soundfile, Pillow and blake3, and ffmpeg; without them the run test skips and says why.
+// Needs python3 with numpy, soundfile, Pillow and blake3, and ffmpeg, ffprobe and b3sum; without them the run test skips and says why.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const here = join(folder, 'test');
 const rows = JSON.parse(readFileSync(join(folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8')).records.map(record => record.payload);
 const python = (...argv) => spawnSync('python3', argv, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const environment = JSON.parse(python(join(here, 'check_environment.py')).stdout.trim().split('\n').pop());
-const skip = environment.ok ? false : `needs python3 with numpy, soundfile, Pillow and blake3, and ffmpeg (${environment.reason}); run the row's get_it commands`;
+const skip = environment.ok ? false : `needs python3 with numpy, soundfile, Pillow and blake3, and ffmpeg, ffprobe and b3sum (${environment.reason}); run the row's get_it commands`;
 
 test('every row runs the one script on the person\'s computer', () => {
   assert.deepEqual(rows.map(row => row.id), ['tool:assemble-a-plan-into-a-cut', 'tool:voice-the-lines-of-my-plans', 'tool:regroup-a-plans-segments',
@@ -25,6 +25,7 @@ test('every row runs the one script on the person\'s computer', () => {
     assert.equal(row.licence_class, 'licence:maker-own');
   }
   assert.ok(existsSync(join(folder, 'do-work', 'assemble.py')));
+  assert.ok(rows.find(row => row.id === 'tool:assemble-a-plan-into-a-cut').input_schema.properties.step.enum.includes('check-plans'));
 });
 
 test('a cut and a reel are rendered by the Workshop tool media-composition, which the rows name', () => {

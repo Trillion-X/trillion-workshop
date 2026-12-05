@@ -22,6 +22,7 @@ steps
                    trim_line_end_tics.py)
 
 The last line printed is {"result": ...} or {"error": "<what is wrong and what to change>"}.
+run exits non-zero when any selected plan was not made; its result still names every plan and why it stopped or was skipped.
 """
 import json
 import sys
@@ -74,6 +75,8 @@ def plan_checks(req, plan_file, work):
 
 def run(req, slugs):
     files = plan_files(req, slugs)
+    if not files:
+        raise Refused('no plan with segments was selected for run')
     voiced = voice.voice_lines(req, files) if (req.get('voice') or {}).get('say') else None
     done = []
     formats = set(req['pieces']['formats'])
@@ -92,7 +95,7 @@ def run(req, slugs):
             done.append({'slug': f.stem, 'status': 'slides' if 'pdf' in made else 'built', 'plan_checks': checked, **made})
         except Refused as e:
             done.append({'slug': f.stem, 'status': 'refused', 'why': str(e), 'plan_checks': checked})
-    return {'voice_lines': voiced, 'plans': done, 'all_made': all(d['status'] in ('built', 'slides', 'format not renderable') for d in done)}
+    return {'voice_lines': voiced, 'plans': done, 'all_made': all(d['status'] in ('built', 'slides') for d in done)}
 
 
 def check_plans(req, slugs):
@@ -165,6 +168,8 @@ if __name__ == '__main__':
         result = main(sys.argv[1:])
         print(json.dumps({'result': result}))
         if sys.argv[1] == 'check-plans' and not result['all_allowed']:
+            sys.exit(1)
+        if sys.argv[1] == 'run' and not result['all_made']:
             sys.exit(1)
     except Refused as e:
         print(json.dumps({'error': str(e)}))

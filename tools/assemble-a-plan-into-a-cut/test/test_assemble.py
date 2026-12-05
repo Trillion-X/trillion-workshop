@@ -246,6 +246,55 @@ class CommandChecks(unittest.TestCase):
         self.assertEqual((checked['process_exit'], checked['exit'], checked['passed']), (0, 1, False))
         self.assertEqual(output['result']['plans'][0]['slug'], 'second')
 
+    def test_run_cli_cannot_report_success_when_no_plan_was_selected(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')}}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('no plan with segments was selected for run', output['error'])
+
+    def test_run_cli_preserves_the_failed_check_and_exits_nonzero(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'made-up'}, 'segments': [{'kind': 'note'}]}))
+        row = self.row({'response': {'result': {'exit': 73}}}, advisory_exit_codes=[73])
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}, 'plan_checks': [row], 'advisory_stops': True}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        (plan,) = output['result']['plans']
+        self.assertEqual(plan['status'], 'plan check stopped it')
+        self.assertEqual(plan['plan_checks'][0]['exit'], 73)
+
+    def test_run_cli_keeps_a_build_refusal_and_exits_nonzero(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'made-up'}, 'segments': [{'kind': 'note'}]}))
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}, 'owner': 'made_up', 'scratch': str(self.work)}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        (plan,) = output['result']['plans']
+        self.assertEqual(plan['status'], 'refused')
+        self.assertTrue(plan['why'])
+
+    def test_run_cli_cannot_call_an_unrenderable_plan_made(self):
+        plans_folder = self.work / 'plans'
+        plans_folder.mkdir()
+        (plans_folder / 'selected.json').write_text(json.dumps({
+            'slug': 'selected', 'format': {'option': 'unknown'}, 'segments': [{'kind': 'note'}]}))
+        req = {'plans': {'folder': str(plans_folder)}, 'folders': {'work': str(self.work / 'work')},
+               'pieces': {'formats': {'made-up': {}}}}
+        code, output = run_tool('run', req)
+        self.assertNotEqual(code, 0, output)
+        self.assertFalse(output['result']['all_made'])
+        self.assertEqual(output['result']['plans'][0]['status'], 'format not renderable')
+
 
 class Times(unittest.TestCase):
     def test_every_time_at_any_depth_moves_and_nothing_else_does(self):
@@ -1021,11 +1070,12 @@ class World(unittest.TestCase):
         drawn = [spec['events'][0] for _, spec in g.slide_specs({**deck, 'basis': 'taken, withdrawn'}, rows, ('4:5 400x500', 400, 500))]
         self.assertEqual([(e['text'], e['cover']) for e in drawn], [('First made-up page.', False), ('Second made-up page.', False)])
 
-    def test_5_run_checks_each_plan_first_and_skips_formats_with_no_row(self):
+    def test_5_run_checks_each_plan_first_and_reports_formats_with_no_row(self):
         req = self.fresh('run')
         req['plan_checks'] = [{'id': 'plan-look', 'argv': [PY, str(FIX / 'fake_checker.py'), '2', 'unsure', {'fill': 'plan_file'}], 'advisory_exit_codes': [2]}]
         code, out = run_tool('run', req, 'deck-fixture', 'other-fixture')
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out['result']['all_made'])
         status = {p['slug']: p['status'] for p in out['result']['plans']}
         self.assertEqual(status, {'deck-fixture': 'slides', 'other-fixture': 'format not renderable'})
         code, out = run_tool('run', {**req, 'advisory_stops': True}, 'deck-fixture')
