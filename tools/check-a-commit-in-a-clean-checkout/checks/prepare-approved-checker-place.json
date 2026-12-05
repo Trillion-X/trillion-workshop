@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {
+      "id": "prepare-the-approved-original-checker-package",
+      "run": ["node", "{checkout}/tools/check-a-commit-in-a-clean-checkout/test/prepare-approved-checker-place.mjs", "{checkout}", "{out}"],
+      "seconds": 300
+    }
+  ]
+}
