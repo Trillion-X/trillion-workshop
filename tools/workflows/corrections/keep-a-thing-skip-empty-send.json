@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "recipe": "workflow:keep-a-thing",
+  "why": "Match the optional sender's existing no-op before launching a native program. The input already supplies Files identity/name when path is absent; all ownership, acceptance and version checks remain downstream.",
+  "sender_step_sha256": "ecb7f07741ed632006425b80c8e2846f97639ddc6a65d2d6d067fa2ffe8b0876",
+  "original_edge": {
+    "config": {
+      "$kind": "binding",
+      "select": {
+        "from": "input",
+        "path": "output.rows.0.known"
+      }
+    },
+    "from": "agency",
+    "kind": "on_result",
+    "to": "send"
+  },
+  "guard": {
+    "id": "send-choice",
+    "kind": "return",
+    "config": {
+      "value": {
+        "needed": {
+          "$kind": "binding",
+          "select": {
+            "from": "literal",
+            "value": null
+          },
+          "transform": [
+            {
+              "op": "op:core.coalesce",
+              "args": {
+                "values": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "path"
+                    }
+                  },
+                  ""
+                ]
+              }
+            },
+            {
+              "op": "op:core.in_list",
+              "args": {
+                "values": [
+                  "",
+                  "null"
+                ]
+              }
+            },
+            {
+              "op": "op:core.not"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "edges": [
+    {
+      "from": "send-choice",
+      "to": "send",
+      "kind": "on_result",
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.needed"
+        }
+      }
+    },
+    {
+      "from": "send-choice",
+      "to": "keep",
+      "kind": "on_result",
+      "config": {
+        "$kind": "binding",
+        "select": {
+          "from": "input",
+          "path": "output.needed"
+        },
+        "transform": [
+          {
+            "op": "op:core.not"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -56,7 +56,7 @@ function answerOf(text, contentType) {
 
 // One call of the Files tool: JSON when `body` is null, else the body raw with the call in X-Call. Answers the tool's own
 // structuredContent; throws RawPieceError, `retry: true` when the outcome is unknown or the door was busy.
-async function callFiles(route, name, input, key, body = null) {
+export async function callFiles(route, name, input, key, body = null) {
   const message = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'do_one_thing_in_my_account',
     arguments: { address: route.toolsAddress ?? WORKSHOP_TOOLS, method: 'tools:run', request_key: key,
       input: { tool: route.filesTool, call: { name, arguments: input } } } } });
@@ -106,12 +106,20 @@ function waitBefore(error, attempt) {
   return Math.min(base, MAX_WAIT_MS) * (0.5 + Math.random() / 2);
 }
 
-export async function keepInRawPieces(route, name, source, { mediaType = 'application/octet-stream', uploadId = randomBytes(16).toString('hex'), pieceBytes = RAW_PIECES.piece_bytes, bytesPerSecond = RAW_PIECES.most_bytes_per_second ?? 0 } = {}) {
+export async function keepInRawPieces(route, name, source, { mediaType = 'application/octet-stream', uploadId = randomBytes(16).toString('hex'), pieceBytes = RAW_PIECES.piece_bytes, bytesPerSecond = RAW_PIECES.most_bytes_per_second ?? 0, nameOnce = false, expectedIdentity = null, beforeFinish = null } = {}) {
   if (typeof route?.url !== 'string' || typeof route.capability !== 'string' || typeof route.filesTool !== 'string' || !route.filesTool) {
     throw new RawPieceError('no_files', 'This run was not handed a files right.', 'not_started');
   }
   const wait = route.wait ?? (ms => new Promise(done => setTimeout(done, ms)));
-  const start = () => callFiles(route, 'write_file_start', { upload_id: uploadId, name, byte_length: source.size, media_type: mediaType ?? 'application/octet-stream' }, `${uploadId}:start:${randomUUID()}`);
+  if (!Number.isSafeInteger(source.size) || source.size < 0 || !Number.isSafeInteger(pieceBytes) || pieceBytes < 1 || pieceBytes > RAW_PIECES.piece_bytes) {
+    throw new RawPieceError('source_shape_invalid', 'The source length or piece size is invalid.', 'not_started');
+  }
+  if (expectedIdentity !== null && !/^1f:[0-9a-f]{64}$/.test(expectedIdentity)) throw new RawPieceError('source_shape_invalid', 'The expected content identity is invalid.', 'not_started');
+  const start = () => callFiles(route, 'write_file_start', { upload_id: uploadId, name, byte_length: source.size, media_type: mediaType ?? 'application/octet-stream', ...(nameOnce ? {name_once:true} : {}) }, `${uploadId}:start:${randomUUID()}`);
+  const checkedOffset = value => {
+    if (!Number.isSafeInteger(value) || value < 0 || value > source.size) throw new RawPieceError('upload_offset_invalid', 'The upload answered an invalid offset.');
+    return value;
+  };
   // A call that may be sent again is sent again with the same key after a growing wait; past most_tries it fails.
   let tries = 0;
   const again = async error => {
@@ -124,7 +132,7 @@ export async function keepInRawPieces(route, name, source, { mediaType = 'applic
       const started = await start();
       // The same file kept again under its own id: the upload is already finished, and its start answers the finish.
       if (started?.state === 'finished') return started;
-      offset = started?.next_offset ?? 0;
+      offset = checkedOffset(started?.next_offset ?? 0);
       break;
     } catch (error) { await again(error); }
   }
@@ -137,6 +145,7 @@ export async function keepInRawPieces(route, name, source, { mediaType = 'applic
     if (due > 0) await wait(due);
     const length = Math.min(pieceBytes, source.size - offset);
     const body = Buffer.from(await source.readAt(offset, length));
+    if (body.length !== length) throw new RawPieceError('source_changed', 'The source did not supply the complete requested piece.', 'not_started');
     try {
       await callFiles(route, 'write_file_piece', { upload_id: uploadId, name, offset }, `${uploadId}:piece:${offset}:${randomUUID()}`, body);
       offset += body.length;
@@ -146,12 +155,16 @@ export async function keepInRawPieces(route, name, source, { mediaType = 'applic
       await again(error);
       // Where to go on is the upload's own answer, never a guess about the piece that failed.
       for (;;) {
-        try { offset = (await start())?.next_offset ?? offset; break; } catch (startError) { await again(startError); }
+        try { offset = checkedOffset((await start())?.next_offset ?? offset); break; } catch (startError) { await again(startError); }
       }
     }
   }
+  // A native file sender can prove its opened file is still the same before a
+  // name is committed. The Files owner independently checks expectedIdentity
+  // against all uploaded bytes; a changed source cannot acquire that name.
+  if (beforeFinish) await beforeFinish();
   for (;;) {
-    try { return await callFiles(route, 'write_file_finish', { upload_id: uploadId, name }, `${uploadId}:finish`); }
+    try { return await callFiles(route, 'write_file_finish', { upload_id: uploadId, name, ...(expectedIdentity ? {identity:expectedIdentity} : {}) }, `${uploadId}:finish`); }
     catch (error) { await again(error); }
   }
 }

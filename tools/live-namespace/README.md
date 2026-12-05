@@ -24,6 +24,35 @@ device's folder) reaches the files through the engine's one door; plus the brows
     cd tools/live-namespace
     live-namespace mcp --state ~/namespace-state [--settings FILE] [--computer JSON]
 
+### Saving existing native files through the Files tool
+
+`tool:send-verified-local-files-through-files` is a managed native sender for one
+file or a list of up to256 files. Its only native authority is the granted
+`read-a-folder`; its records descriptor lists the exact existing Files calls it
+may make. It mounts no byte-store or database key and has no external host grant.
+The canonical Files processes retain those responsibilities.
+
+Each regular file remains open while it is hashed, uploaded and read back. An
+optional expected BLAKE3 identity and length are checked before any Files write.
+The source's inode, size and times must stay unchanged. `write_file_start` asks
+for set-once naming, and `write_file_finish` checks the same whole identity.
+`find_file` must independently return the actual name's exact identity and length
+before the sender reports `read_back:true`. An identity already held sends no
+bytes. The actual Files name is retained; no media is overwritten or deleted.
+
+The two-file application window is a conservative sender choice, not a Files
+service limit. It divides the shared raw upload pace between those files.
+Uploads use the raw road's declared32MiB piece bound, while local hashing uses
+a smaller buffer. A batch pays several metadata calls per file, so a small byte
+count alone does not predict its duration. `tools:run` returns a managed run;
+follow that same run with `tools:read`. A caller timeout does not start another
+batch. A failed or unknown readback never becomes a successful receipt.
+
+The sender confirms bytes only. The existing `workflow:keep-a-thing` records the
+actual owner, workflow provenance and acceptance state. Prekept bytes use their
+real identity and name with no local path; the optional send guard is retained
+in `tools/workflows/corrections/keep-a-thing-skip-empty-send.json`.
+
 ## Where the names are kept
 
 The names index is rows in the person's own SQL database, behind one small trait (`src/store`, `Rows`): read a row, read rows by id,
@@ -184,3 +213,4 @@ in parent-folder and name order.
 **Depends on:** `content-crypto/` (BLAKE3 identities, vendored here from trillion-rust `crates/content-crypto` at 26c296c134bf, receipted in `moved-from.json`), rusqlite (bundled SQLite), postgres and tokio-postgres-rustls (the person's Postgres), axum, tokio, reqwest and rustls (the HTTP client), serde, ring, hmac and sha2.
 
 **Depended on by:** `tools/live-namespace/do-work` files are imported by Trillion-X/trillion-apps (`part.json`); `tool:your-files` runs the program; tools/files-on-every-device calls `tool:your-files`.
+
