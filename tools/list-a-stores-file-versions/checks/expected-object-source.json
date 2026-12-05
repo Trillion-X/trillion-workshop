@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "test-inventory-source-projection",
+      "run": ["node", "--test", "tools/list-a-stores-file-versions/test/build-expected-object-inventory-source.test.mjs"],
+      "seconds": 180
+    },
+    {
+      "id": "build-inventory-source-projection",
+      "run": ["node", "tools/list-a-stores-file-versions/build-expected-object-inventory-source.mjs", "--checkout", "{checkout}", "--out", "{out}/source", "--packaging-commit", "{commit}"],
+      "seconds": 300
+    }
+  ]
+}
