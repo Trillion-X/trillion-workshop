@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { continueCut, jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 
 const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
@@ -243,7 +244,19 @@ test('the registered continuation phases and required input stay bounded', () =>
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'keep-storyboard', 'resume-quality', 'build']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'keep-checkpoint']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
+});
+
+test('a compiled checkpoint cannot accidentally restart source planning or relayout', t => {
+  const f = fixture(t);
+  const manifest = join(f.scratch, 'checkpoint-lineage.json');
+  const content = Buffer.from('{"protocol":"fixture"}');
+  writeFileSync(manifest, content);
+  f.job.checkpoint = { manifest: { path: manifest, bytes: content.length, sha256: createHash('sha256').update(content).digest('hex') } };
+  f.saveJob();
+  for (const phase of ['timeline', 'lay-out', 'build', 'resume-quality']) assert.throws(() => f.run(phase), /must not replan or relayout/);
+  assert.throws(() => f.run('keep-checkpoint'), /exact existing render receipt/);
+  assert.equal(existsSync(join(f.scratch, 'called.json')), false);
 });

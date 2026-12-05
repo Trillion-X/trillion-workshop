@@ -16,7 +16,7 @@
         "label": "Continue an existing cut from its preserved request",
         "status": "active",
         "job": "Inspect the work another session left, measure its existing timeline, or build that exact cut without restarting its workflow or changing its approved inputs",
-        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. prepare-runtime can reuse the original installed Node dependency tree in a corrected isolated cutter checkout after identical package manifests/locks, locked versions and resolver containment checks; it creates only a missing checkout-local node_modules symlink and never installs packages. Subsequent execution verifies that tree. inspect-streams captures original caller and per-source status plus at most a 64 KiB head and tail range for each saved picture identity, without retries, rendering or releasing a budget. It preserves refusal bodies and incomplete byte counts; successful evidence collection does not mean the ranges or media passed. timeline runs the existing cutter's timeline operation. lay-out prepares the existing cut layout without a final. storyboard samples the saved edit and graphics, makes contact sheets with original framing and grade, and keeps the storyboard plus exact original layout JSON snapshots through the original keeper before any final exists. Unsupported temporal previews refuse rather than approximate. keep-storyboard resumes only a failed keep of already rendered storyboard evidence: it requires the exact manifest, keep-list, sample-edit and all artifact identity/byte pins, validates saved layout and sample coverage, rechecks decoded frame count, and verifies returned keeper identities against those exact bytes. It never rerenders or approves the storyboard; changed files or layout refuse. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant. resume-quality pins the saved wanted-window file and tested worker sources, preserves the original bytes, changes only the already verified Files caller/run in a new derived ask, and starts the fixed background upscaler under its existing lease. Kept-fact reuse skips completed windows. It refuses live workers and leaves the edit/layout unchanged; quality_started is not completion or approval.",
+        "description": "Reads the owner's committed job settings: canonical JSON SHA256 pins for the original request, plan and every supporting JSON file, its run/recipe/step and slug, and its installed Workshop and Python environment. inspect starts no subprocess and inventories existing work, voice takes and final output. prepare-runtime can reuse the original installed Node dependency tree in a corrected isolated cutter checkout after identical package manifests/locks, locked versions and resolver containment checks; it creates only a missing checkout-local node_modules symlink and never installs packages. Subsequent execution verifies that tree. inspect-streams captures original caller and per-source status plus at most a 64 KiB head and tail range for each saved picture identity, without retries, rendering or releasing a budget. It preserves refusal bodies and incomplete byte counts; successful evidence collection does not mean the ranges or media passed. timeline runs the existing cutter's timeline operation. lay-out prepares the existing cut layout without a final. storyboard samples the saved edit and graphics, makes contact sheets with original framing and grade, and keeps the storyboard plus exact original layout JSON snapshots through the original keeper before any final exists. Unsupported temporal previews refuse rather than approximate. keep-storyboard resumes only a failed keep of already rendered storyboard evidence: it requires the exact manifest, keep-list, sample-edit and all artifact identity/byte pins, validates saved layout and sample coverage, rechecks decoded frame count, and verifies returned keeper identities against those exact bytes. It never rerenders or approves the storyboard; changed files or layout refuse. build runs only the existing cutter's single-plan build, with its checks and keeper unchanged; it refuses an existing final, new voice generation, stale inputs or a competing continuation claim. Every phase writes continuity evidence and its result to a separate new check output folder; timeline/build retain complete stdout/stderr logs. The job contains no command or argv field. It runs on the person's computer; a reviewed step committed in the owner's repository can execute a copy with provenance through tool:check-a-commit-in-a-clean-checkout and that tool's explicit use-this-computer-as-you grant. resume-quality pins the saved wanted-window file and tested worker sources, preserves the original bytes, changes only the already verified Files caller/run in a new derived ask, and starts the fixed background upscaler under its existing lease. Kept-fact reuse skips completed windows. It refuses live workers and leaves the edit/layout unchanged; quality_started is not completion or approval. A compiled-checkpoint job captures exact completed edit/timeline/word/spec files and declared audio/LUT dependencies in an append-only child of the same run. Such jobs cannot call timeline, lay-out or ordinary build. build-checkpoint requires a verified kept storyboard matching the exact captured layout; it renders the frozen graphics and audio through the existing media renderer and keeper, with fresh geometry, person/layout checks and original local completion checks. A producer-written render receipt precedes keeping. keep-checkpoint resumes only those pinned rendered bytes after a keep failure, without rendering again. Neither phase claims the original downstream workflow checks passed.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -41,7 +41,9 @@
                 "storyboard",
                 "keep-storyboard",
                 "resume-quality",
-                "build"
+                "build",
+                "build-checkpoint",
+                "keep-checkpoint"
               ]
             },
             "out": {
@@ -227,6 +229,72 @@
         "maker": "maker:continue-an-existing-cut",
         "provenance": {
           "source": "do-work/prepare-revision.mjs; test/prepare-revision.test.mjs proves exact same-run derivation, old claim/input preservation and stale/escaping/unreviewed change refusals; companion fixtures cover exact binary reuse, missing/stale/escaping dependencies and append-only recovery of a previously prepared revision"
+        }
+      }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::prepare-a-compiled-cut-checkpoint",
+      "address": "package::continue-an-existing-cut::tool::prepare-a-compiled-cut-checkpoint",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-compiled-cut-checkpoint",
+        "label": "Continue from a completed cut checkpoint",
+        "status": "active",
+        "job": "Capture a completed cut layout and its declared inputs, preserving all speech and timing while applying reviewed bounded picture corrections",
+        "description": "Validates the original immutable continuation job and raw hashes for edit, timeline, compiled cut words, graphics spec, framing evidence and exactly the local audio/LUT dependencies referenced by the edit. Creates one new revision child of the same run, captures every declared input with verified hashes, preserves the compiled timing/audio/graphics and records missing historical source inputs honestly. Supported corrections are a recording-wide full fit proved by an existing measured extent that exceeds every allowed crop, exact prior-picture hold treatment, and an accepted plan-source replacement applied only to pictures. A baked upscale can return to its original window only when saved framing and narration metadata corroborate that exact range. Raw colour filters and encodings must be equivalent before a common treatment is applied. Existing files, changed pins, escaped paths, unsupported temporal edits, incomplete dependencies and new voice generation refuse. Preparation invokes no renderer, model, source word timer, keeper or workflow restart. It emits a normal continuation job for storyboard, build-checkpoint and keep-checkpoint.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "settings",
+            "out"
+          ],
+          "properties": {
+            "settings": {
+              "type": "string",
+              "description": "Committed owner settings with the original job, exact input pins and approved picture corrections; see COMPILED-CHECKPOINT.md."
+            },
+            "out": {
+              "type": "string",
+              "description": "New absolute external evidence folder."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {ok,settings_sha256,process,result:{status,job,job_file,manifest,capture,changes,missing_inputs,original_inputs_unchanged,render_started}}. The captured manifest names the missing source dependency without treating it as recovered or as a valid source relayout."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "use the original cutter runtime and owner-reviewed settings"
+          ],
+          "run": "node tools/continue-an-existing-cut/do-work/prepare-compiled-checkpoint.mjs --settings {settings} --out {out}",
+          "needs": [
+            "node 22 or later",
+            "the original installed Python/cutter runtime",
+            "the saved compiled edit and exact declared dependencies"
+          ],
+          "say": "Review the copied dependency and correction manifest. Keep and review the corrected storyboard before build-checkpoint. All original downstream checks and delivery steps remain required. Execute through an already authorized native host or a source-pinned check-a-commit-in-a-clean-checkout step."
+        },
+        "result_selector": "$.result",
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/check-a-commit-in-a-clean-checkout",
+          "trillion-workshop/media-composition"
+        ],
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/prepare-compiled-checkpoint.mjs; do-work/compiled_checkpoint.py; test/test_compiled_checkpoint.py covers timing/audio preservation, source mapping, dependency drift, path containment and keep-only refusal"
         }
       }
     }

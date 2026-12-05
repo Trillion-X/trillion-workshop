@@ -203,6 +203,11 @@ def keep_files(req, slug, items, out, scratch):
 
 def run(job_path, out_path):
     job = read_json(job_path)
+    checkpoint = None
+    if job.get('checkpoint'):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import compiled_checkpoint
+        checkpoint = compiled_checkpoint.verify_job(job)
     workshop = Path(job['runtime']['workshop'])
     cutter = workshop / 'tools/assemble-a-plan-into-a-cut/do-work'
     sys.path.insert(0, str(cutter))
@@ -315,6 +320,10 @@ def run(job_path, out_path):
              and (path.suffix.lower() in ('.mp4', '.mov', '.m4v') or path == manifest_path or str(path) in sheets
                   or str(path) in {value['path'] for value in snapshots.values()}
                   or re.fullmatch(r'frame-\d+\.jpg', path.name))]
+    if checkpoint:
+        # Only the compiler's declared, byte-verified inputs are captured, never an arbitrary JSON folder.
+        checkpoint_files = compiled_checkpoint.checkpoint_inputs(job)
+        items += [(pin['path'], 'intermediate') for pin in checkpoint_files]
     kept = keep_files(req, job['slug'], items, out, scratch)
     answer = {'slug': job['slug'], 'storyboard': str(manifest_path), 'before_full_render': True, 'seconds': total / fps,
               'samples': len(samples), 'sheets': sheets, 'kept': kept, 'kept_at': datetime.now(timezone.utc).isoformat(),

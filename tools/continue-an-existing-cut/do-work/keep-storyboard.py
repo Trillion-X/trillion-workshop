@@ -48,8 +48,14 @@ def confined(root, value):
     return path
 
 
-def artifact_evidence(pin, root):
-    path = confined(root, pin['path'])
+def artifact_evidence(pin, root, checkpoint_files=None):
+    declared = (checkpoint_files or {}).get(pin['path'])
+    if declared:
+        path = Path(pin['path'])
+        if file_evidence(path) != declared:
+            refuse('A declared checkpoint dependency changed before storyboard keep recovery.')
+    else:
+        path = confined(root, pin['path'])
     before = file_evidence(path)
     if before['bytes'] != pin['bytes']:
         refuse(f'Reviewed storyboard artifact byte count changed: {path}')
@@ -77,6 +83,10 @@ def input_evidence(job):
 
 def run(job_path, out_path):
     job = read_json(job_path)
+    checkpoint_files = {}
+    if job.get('checkpoint'):
+        import compiled_checkpoint
+        checkpoint_files = {pin['path']: pin for pin in compiled_checkpoint.checkpoint_inputs(job)}
     pins = job.get('storyboard') or {}
     if not all(key in pins for key in ('manifest', 'keep_list', 'sample_edit', 'storyboard_entrypoint_sha256', 'artifacts')):
         refuse('Keep-only recovery requires the reviewed manifest, keep list, sample edit, source and all artifact pins.')
@@ -132,6 +142,8 @@ def run(job_path, out_path):
         for key in raw:
             if raw_pin(pins[key]) != raw[key]:
                 refuse('The reviewed storyboard inputs changed during recovery.')
+        if checkpoint_files and {pin['path']: pin for pin in compiled_checkpoint.checkpoint_inputs(job)} != checkpoint_files:
+            refuse('The declared checkpoint inputs changed during storyboard keep recovery.')
 
     inputs_before = input_evidence(job)
     unchanged()
@@ -196,6 +208,7 @@ def run(job_path, out_path):
     if not same(rows, reviewed_rows):
         refuse('The original keep list differs from the reviewed artifact paths, roles or facts.')
     required = {str(manifest_path), *sheets, *(sample['picture'] for sample in samples), *(value['path'] for value in snapshots.values())}
+    required.update(checkpoint_files)
     # The original phase keeps every generated video, including its composition
     # intermediaries. Refuse an unreviewed new video instead of silently omitting it.
     scanned = 0
@@ -206,7 +219,7 @@ def run(job_path, out_path):
         required.update(str(Path(folder) / name) for name in files if Path(name).suffix.lower() in ('.mp4', '.mov', '.m4v'))
     if required != set(pin_paths) or str(root / 'sampled-frames.mp4') not in required:
         refuse('The keep list must cover exactly the manifest, frames, sheets, snapshots and every existing generated video.')
-    artifacts_before = [artifact_evidence(pin, root) for pin in pins['artifacts']]
+    artifacts_before = [artifact_evidence(pin, root, checkpoint_files) for pin in pins['artifacts']]
     out.mkdir(parents=True)
     decoded = storyboard.verify_sampled_frames(root / 'sampled-frames.mp4', len(samples), out)
     if not same(decoded, manifest.get('decoded_samples')) or (decoded['width'], decoded['height']) != (expected['encode']['width'], expected['encode']['height']):
@@ -218,7 +231,7 @@ def run(job_path, out_path):
         if min(size) < 1 or (path not in sheets and size != (decoded['width'], decoded['height'])):
             refuse('An existing storyboard image has a different or empty canvas.')
     unchanged()
-    if [artifact_evidence(pin, root) for pin in pins['artifacts']] != artifacts_before:
+    if [artifact_evidence(pin, root, checkpoint_files) for pin in pins['artifacts']] != artifacts_before:
         refuse('A reviewed storyboard artifact changed before its keep.')
     started = {'protocol': 'existing-cut-storyboard-keep/1', 'run': job['run'], 'slug': job['slug'],
                'started_at': datetime.now(timezone.utc).isoformat(), 'actor': os.environ.get('WF_ACTOR'),
@@ -231,7 +244,7 @@ def run(job_path, out_path):
     if len(kept) != len(rows) or any(expected_ids.get(row['path']) != row['identity'] for row in kept):
         refuse('The keeper returned an identity different from the exact reviewed storyboard bytes.')
     unchanged()
-    if [artifact_evidence(pin, root) for pin in pins['artifacts']] != artifacts_before:
+    if [artifact_evidence(pin, root, checkpoint_files) for pin in pins['artifacts']] != artifacts_before:
         refuse('A reviewed storyboard artifact changed during its keep; no continuity success is recorded.')
     answer = {**started, 'storyboard': str(manifest_path), 'before_full_render': True, 'seconds': manifest['seconds'],
               'samples': len(samples), 'sheets': sheets, 'kept': kept, 'kept_at': datetime.now(timezone.utc).isoformat(),
