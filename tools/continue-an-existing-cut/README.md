@@ -9,6 +9,7 @@ The owner's job settings belong in the owner's repository or store. The Workshop
 | Phase | Work |
 | --- | --- |
 | `inspect` | Verify original identity and pinned JSON; inventory work, specifications, voice takes, competing claims and the expected final. No subprocess starts. |
+| `prepare-runtime` | Verify the isolated cutter checkout has exactly the original installation's package manifest and lock, then reuse its held Node dependencies through a checkout-only symlink. No package code, installer or subprocess runs. |
 | `timeline` | Run the existing installed cutter's `timeline` against that exact request and slug; retain its complete logs and structured answer. |
 | `lay-out` | Claim this continuation and run the existing cutter's `lay-out` to prepare its edit, graphics, specifications and stills without encoding a final. This changes derived work files and must follow the inventory review. |
 | `storyboard` | Read the saved edit, graphics specification and timeline; sample every picture span and every graphic, create contact sheets with the original grade and framing, and keep them through the original keeper before any final exists. This does not lay the cut out again. |
@@ -48,6 +49,8 @@ The exported `jsonDigest` function computes each pin from parsed JSON, recursive
 
 When the original word timer's exact model is already cached, `runtime.offline_models: true` runs the phase with `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `HF_DATASETS_OFFLINE=1`. This prevents model libraries from trying a remote revalidation. It does not select a different engine or model, download weights, change the original request, or alter proxy settings. A missing local model still fails through the original timer. Inspect the exact cached snapshot before using this setting; the phase receipt records it.
 
+For a corrected cutter in an isolated source checkout, optional `runtime.node_dependencies` is `{ "source_workshop": "/owner/original-installation", "specifiers": ["@noble/hashes/blake3.js", "@noble/hashes/utils.js"] }`. These are imports the owner has checked the original tool needs. Run `prepare-runtime` as a committed step before layout, storyboard or build. It requires byte-identical `package.json` and `package-lock.json`, verifies each installed package's name and locked version, and resolves every named import inside that held package. A missing target `node_modules` becomes a symlink to the original tree's physical location; an existing entry must already be that exact symlink. It never replaces contents, downloads dependencies or changes either package file. The receipt records manifest hashes, versions, resolved entry hashes and symlink readback. Every later execution phase verifies the same tree before and after the cutter runs, preventing accidental fallback to dependencies from a parent project.
+
 The request's `made_by_run` must equal `run`, its selected plan must be exactly `plans.folder/<slug>.json`, and its work/seen/specs folders must stay inside its original `scratch`. Both request layers must use existing voice takes. The program invokes only the fixed cutter entrypoint with `-I`, the chosen phase, the original request, and one slug. Its PATH begins with the owner's existing runtime folders and retains the host's remaining PATH.
 
 ## Invocation and evidence
@@ -62,4 +65,4 @@ A successful build is a rendered cut, not the completion of the owner's workflow
 
 ## Checks
 
-Run `node --test tools/continue-an-existing-cut/test/continue-cut.test.mjs`. The tests use temporary original-run folders and a small Python fixture; they never read real assets. They prove that changed inputs and identity fail before effects, an existing final is preserved, claims cannot be stolen, canonical formatting does not break continuity, and actual subprocess results and logs survive both success and failure.
+Run `node --test tools/continue-an-existing-cut/test/*.test.mjs`. The tests use temporary original-run folders and a small Python fixture; they never read real assets. They prove that changed inputs and identity fail before effects, an existing final is preserved, claims cannot be stolen, canonical formatting does not break continuity, and actual subprocess results and logs survive both success and failure. Dependency fixtures cover matching-tree readback, missing and mismatched packages, ancestor fallback, foreign target contents and physical path preservation without executing package code.

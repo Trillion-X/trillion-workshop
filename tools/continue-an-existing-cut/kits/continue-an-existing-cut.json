@@ -14,7 +14,7 @@
     "1. Recover the original request, selected plan, supporting JSON, voice takes and original made_by_run without rewriting them.",
     "2. Keep owner job settings with canonical JSON SHA256 pins, that original run identity, the selected slug, and the existing installed runtime.",
     "3. Commit a reviewed inspect step in the owner's repository or run it through an already authorized native host; inspect starts no subprocess.",
-    "4. Review the inventory and any existing final, then run timeline against the same job settings.",
+    "4. Review the inventory and any existing final, then run timeline against the same job settings. When using a corrected isolated cutter checkout, declare the original held Node dependency tree and required imports in the owner job and prepend prepare-runtime to execution checks; mismatched manifests, locked versions or foreign dependency trees refuse.",
     "5. Run lay-out and then storyboard when a kept storyboard is required before the full render. The storyboard samples the actual saved pictures and every graphics event, preserves the original grade and framing, and requires a Files identity for every kept artifact. Review the sheets and evidence.",
     "6. When a build is needed and no final already exists, run build; keep its phase result and logs, then continue the original workflow's remaining reviews and delivery."
   ],
