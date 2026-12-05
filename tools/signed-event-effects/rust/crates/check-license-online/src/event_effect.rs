@@ -24,4 +24,8 @@ pub struct EffectQuery {
 #[derive(Debug, Clone, Serialize)]
 pub struct EffectQueryResponse {
     pub effects: Vec<EffectRecord>,
+    /// Identities only for the source events of the returned effects. This lets
+    /// a private commerce client authenticate the provider-kept event receipt
+    /// without exposing accepted raw event payloads or another account's state.
+    pub event_hashes: std::collections::BTreeMap<String, String>,
 }

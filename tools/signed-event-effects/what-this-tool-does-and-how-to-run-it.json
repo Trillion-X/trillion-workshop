@@ -101,6 +101,56 @@
           "source": "Original Rust check-license-online source, Architect f34437cda96f028e7ea1edee220f31e74b45a5d9; complete build closure relocated here."
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "id": "tool:merge-payment-rules-into-an-existing-account-bundle",
+        "label": "Prepare the original account policy for current payments",
+        "job": "Add my current canonical payment rules to my existing signed-effects account bundle without replacing its authorities or old rules",
+        "description": "Runs the native additive policy compiler. It reads the retained account bundle and the existing paid-access effect-rule rows, validates all additions, and writes unsigned authoring data. The original publisher still has to prove and sign the actual bundle and observed facts before deployment.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "arguments"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "Original Rust CLI flags and non-secret file paths. Never put seed or credential values in this list."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "Build this pinned Workshop source with tools/signed-event-effects/do-work/build-native.sh"
+          ],
+          "run": "tools/signed-event-effects/built/native/merge_payment_policy_into_account_bundle {arguments}",
+          "needs": [
+            "the native programs built from this pinned Workshop source",
+            "the retained original account bundle and current canonical payment-rule rows"
+          ],
+          "say": "Supply --account-bundle, --payment-rules, --namespace and --out as non-secret paths or text. This prepares unsigned data and does not publish or activate it."
+        },
+        "provenance": {
+          "source": "Commerce integration in the same canonical Rust owner, using the original additive bundle pattern and current canonical paid-access rule DATA; does not change the original signer authorities."
+        }
+      }
     }
   ]
 }

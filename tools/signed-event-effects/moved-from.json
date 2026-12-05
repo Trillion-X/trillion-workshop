@@ -57,8 +57,11 @@
       "source_path": "crates/check-license-online/Cargo.toml",
       "source_identity": "1f:8f4975aad2896edefedf90de4a1a0afcd955ca1a15f182de47a382ee5ac211ed",
       "source_bytes": 2000,
-      "identity": "1f:8f4975aad2896edefedf90de4a1a0afcd955ca1a15f182de47a382ee5ac211ed",
-      "bytes": 2000
+      "identity": "1f:ba7a48900750f92ab65d92256af961fdc9d9b84e2f5bb254223decb4b71aca8f",
+      "bytes": 2386,
+      "baseline_workshop_identity": "1f:8f4975aad2896edefedf90de4a1a0afcd955ca1a15f182de47a382ee5ac211ed",
+      "baseline_workshop_bytes": 2000,
+      "change": "Registers the private signed-commerce binary and exact ICU collator dependencies required by the faithful native access consumer."
     },
     {
       "path": "rust/crates/check-license-online/deploy/docker-playbook.md",
@@ -113,9 +116,11 @@
       "source_path": "crates/check-license-online/Dockerfile",
       "source_identity": "1f:26b549e57ae230763a6099aa7878847443b5e06a8054ca1f47faa4387300c46d",
       "source_bytes": 2109,
-      "identity": "1f:69f4f8b6b0088700a872f6277738193fe5bbc69b3b4d85b1021f52ce805999e8",
-      "bytes": 2508,
-      "change": "Uses the original Docker build and runtime. Requires the existing lockfile, adds a Linux release-profile verification stage for both workspaces, and includes the original generated entitlement test assets."
+      "identity": "1f:f806ae9afb5f8cb48bcaa85f145f87945927d861791232160077cb18c06fc662",
+      "bytes": 2974,
+      "change": "Uses the original Docker build and runtime. Requires the existing lockfile, adds a Linux release-profile verification stage for both workspaces, and includes the original generated entitlement test assets. Adds a separate conservative lock-resolution/export stage, preserves locked production builds and Linux tests, and includes the private native commerce program in the runtime image.",
+      "baseline_workshop_identity": "1f:69f4f8b6b0088700a872f6277738193fe5bbc69b3b4d85b1021f52ce805999e8",
+      "baseline_workshop_bytes": 2508
     },
     {
       "path": "rust/crates/check-license-online/README.md",
@@ -218,8 +223,11 @@
       "source_path": "crates/check-license-online/src/event_effect.rs",
       "source_identity": "1f:6d47e0e96a22dc7587d50690e679c03a05cfa4bdce9bd0f62424d20e937c1674",
       "source_bytes": 694,
-      "identity": "1f:6d47e0e96a22dc7587d50690e679c03a05cfa4bdce9bd0f62424d20e937c1674",
-      "bytes": 694
+      "identity": "1f:f20416e7c7a0132a822d223ec7bad8bfabab220245314de43abcd174f29ea941",
+      "bytes": 1001,
+      "baseline_workshop_identity": "1f:6d47e0e96a22dc7587d50690e679c03a05cfa4bdce9bd0f62424d20e937c1674",
+      "baseline_workshop_bytes": 694,
+      "change": "Adds only selected source-event identities to the existing effect response so the private client can authenticate both receipt hashes."
     },
     {
       "path": "rust/crates/check-license-online/src/gate_event.rs",
@@ -234,8 +242,11 @@
       "source_path": "crates/check-license-online/src/handler.rs",
       "source_identity": "1f:25445d3d1094487d70dfb3ac1dee9d91c50f089f5de2b25e321069845e61a530",
       "source_bytes": 49752,
-      "identity": "1f:25445d3d1094487d70dfb3ac1dee9d91c50f089f5de2b25e321069845e61a530",
-      "bytes": 49752
+      "identity": "1f:917fde005fe8ad4e2032c4444c86c8fc822c4c4aeeb7244fafa433a1c6e7ca38",
+      "bytes": 50003,
+      "baseline_workshop_identity": "1f:25445d3d1094487d70dfb3ac1dee9d91c50f089f5de2b25e321069845e61a530",
+      "baseline_workshop_bytes": 49752,
+      "change": "Derives the effect response event identities from the existing original evaluation, scoped to selected effects."
     },
     {
       "path": "rust/crates/check-license-online/src/issuer_v2_trial_bundle.rs",
@@ -250,8 +261,11 @@
       "source_path": "crates/check-license-online/src/lib.rs",
       "source_identity": "1f:fb2412383d6d60d0503631f6b6a6892c8f53996c440e4adaf9482577d214d82f",
       "source_bytes": 432,
-      "identity": "1f:fb2412383d6d60d0503631f6b6a6892c8f53996c440e4adaf9482577d214d82f",
-      "bytes": 432
+      "identity": "1f:5808c5b12f8dd606383085269e6dedb4e7dcb2d2fc32e5fe5427ca32a30eb41b",
+      "bytes": 535,
+      "baseline_workshop_identity": "1f:fb2412383d6d60d0503631f6b6a6892c8f53996c440e4adaf9482577d214d82f",
+      "baseline_workshop_bytes": 432,
+      "change": "Registers native commerce contract, policy compiler, authority client and access fold in the same original crate."
     },
     {
       "path": "rust/crates/check-license-online/src/main.rs",
@@ -418,9 +432,11 @@
       "source_path": "crates/check-license-online/tests/signed_event_effect_routes_test.rs",
       "source_identity": "1f:a4a42fbeccab42ed0057cf856affa512881a95864897d708ce8209a1b32cc7d1",
       "source_bytes": 35364,
-      "identity": "1f:344d81e931f10913c5903a14d148a20cb2d088f79760d92b8aa03a47779e6967",
-      "bytes": 40029,
-      "change": "Adds four previously reviewed genuine admission/idempotency/supersession/refusal tests; production code is unchanged."
+      "identity": "1f:63c6687cd778dcf445e23eb8dbfe4a731c70a95c9f09f434336b25029eb49f35",
+      "bytes": 40100,
+      "change": "Adds four previously reviewed genuine admission/idempotency/supersession/refusal tests; production code is unchanged. Retains prior original admission checks and includes the commerce tests using the actual original handler.",
+      "baseline_workshop_identity": "1f:344d81e931f10913c5903a14d148a20cb2d088f79760d92b8aa03a47779e6967",
+      "baseline_workshop_bytes": 40029
     },
     {
       "path": "rust/crates/check-license-online/tests/trial_grant_reference_test.rs",
@@ -1262,5 +1278,9 @@
       "identity": "1f:d93ff4dbd6f38b694d1c94d143a2d82f7c5670b33c780436e87b9d25f622f74b",
       "bytes": 22718
     }
-  ]
+  ],
+  "commerce_extension": {
+    "baseline_workshop_commit": "6a1898260725de10c91ec5d19595c3c12c26b5ea",
+    "description": "Separately reviewed native commerce integration; original source identities remain explicit and are not relabeled as unchanged."
+  }
 }

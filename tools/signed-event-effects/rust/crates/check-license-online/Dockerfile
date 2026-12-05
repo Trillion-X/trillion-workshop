@@ -1,5 +1,5 @@
 # Stage 1: Builder
-FROM rust:1.93.1-bookworm AS builder
+FROM rust:1.93.1-bookworm AS source
 
 WORKDIR /build
 
@@ -23,7 +23,15 @@ COPY crates/object-store/ crates/object-store/
 COPY crates/object-store-sigv4/ crates/object-store-sigv4/
 COPY crates/check-license-online/ crates/check-license-online/
 
-# Build release binary
+# Resolve only a reviewed manifest addition while preserving existing versions.
+# This is a separate developer step; production still builds the committed lock.
+FROM source AS commerce-lock-refresh
+RUN cargo update --workspace
+FROM scratch AS commerce-lockfile
+COPY --from=commerce-lock-refresh /build/Cargo.lock /Cargo.lock
+
+# Build release binary from the committed lockfile.
+FROM source AS builder
 RUN cargo build --locked --release -p check-license-online --bins
 
 # Verify the full original workspace and original nested core on the Linux
@@ -45,6 +53,7 @@ RUN groupadd -r check-license-online && useradd -r -g check-license-online -d /d
 
 # Copy binary from builder
 COPY --from=builder /build/target/release/check-license-online /usr/local/bin/check-license-online
+COPY --from=builder /build/target/release/signed-commerce /usr/local/bin/signed-commerce
 
 # Create data directory for signed deal and permission files
 RUN mkdir -p /data && chown check-license-online:check-license-online /data

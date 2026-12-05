@@ -15,3 +15,8 @@ pub mod reattestation;
 pub mod revocation;
 pub mod signed_event_admission;
 pub mod signed_event_effect_state;
+
+pub mod commerce_contract;
+pub mod commerce_policy;
+pub mod commerce_client;
+pub mod commerce_access;

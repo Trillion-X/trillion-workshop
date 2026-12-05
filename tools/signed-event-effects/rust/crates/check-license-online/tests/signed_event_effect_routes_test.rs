@@ -38,6 +38,9 @@ use signed_event_effects::{
 };
 use tokio::sync::RwLock;
 
+#[path = "support/commerce_restoration.rs"]
+mod commerce_restoration;
+
 #[tokio::test]
 async fn signed_events_admit_and_project_effects() {
     let state = test_state(rule_graph());

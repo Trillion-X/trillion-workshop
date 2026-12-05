@@ -17,6 +17,10 @@ path = "src/bin/write_protected_runtime_local_device_identity.rs"
 name = "admit-signed-event-effects"
 path = "src/bin/admit_signed_event_effects.rs"
 
+[[bin]]
+name = "signed-commerce"
+path = "src/bin/signed_commerce.rs"
+
 [dependencies]
 axum = { workspace = true }
 aes-gcm = { workspace = true }
@@ -51,6 +55,10 @@ fs2 = "0.4"
 entitlement = { path = "../../crates/entitlement" }
 signed-event-effects = { workspace = true }
 urlencoding = "2"
+# Faithful native replacement of the previous consumer's ICU localeCompare.
+# The original lock already pins the ICU 2.2 family; keep this addition exact.
+icu_collator = { version = "=2.2.1", default-features = false, features = ["compiled_data"] }
+icu_locale_core = { version = "=2.2.0", default-features = false }
 
 [dev-dependencies]
 criterion = { workspace = true }

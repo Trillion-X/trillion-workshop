@@ -31,8 +31,10 @@ try {
     '--tag', tag + ':verified', '--file', dockerfile, context]);
   receipt.verified_image = run('verified-image', ['docker', 'image', 'inspect', tag + ':verified', '--format', '{{.Id}}'], 30);
   run('linux-production-image', ['docker', 'build', '--platform', 'linux/amd64', '--progress=plain', '--target', 'runtime',
-    '--tag', tag + ':runtime', '--file', dockerfile, context]);
+    '--tag', tag + ':runtime', '--file', dockerfile, context], 600);
   receipt.runtime_image = run('runtime-image', ['docker', 'image', 'inspect', tag + ':runtime', '--format', '{{.Id}}'], 30);
+  run('native-commerce-loader', ['docker', 'run', '--rm', '--network', 'none', '--entrypoint',
+    '/usr/local/bin/signed-commerce', tag + ':runtime', '--help'], 30);
   receipt.ok = true;
 } catch (error) {
   receipt.error = error.message;

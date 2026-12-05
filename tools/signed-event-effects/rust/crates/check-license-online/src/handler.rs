@@ -380,8 +380,10 @@ async fn list_effects_inner(
         .effects
         .into_iter()
         .filter(|effect| effect_matches_query(effect, &query))
-        .collect();
-    Ok(EffectQueryResponse { effects })
+        .collect::<Vec<_>>();
+    let sources = effects.iter().flat_map(|effect| effect.source_event_ids.iter().cloned()).collect::<BTreeSet<_>>();
+    let event_hashes = evaluation.event_hashes.into_iter().filter(|(id, _)| sources.contains(id)).collect();
+    Ok(EffectQueryResponse { effects, event_hashes })
 }
 
 async fn issue_protected_runtime_permission_inner(

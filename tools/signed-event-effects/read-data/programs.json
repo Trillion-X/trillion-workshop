@@ -12,7 +12,9 @@
     "merge_trial_rule_into_account_bundle",
     "emit_issuer_v2_trial_bundle",
     "write-protected-runtime-local-device-identity",
-    "write-protected-runtime-permission-files"
+    "write-protected-runtime-permission-files",
+    "signed-commerce",
+    "merge_payment_policy_into_account_bundle"
   ],
   "source_layout": "original minimal outer workspace plus original nested signed-event-effects workspace"
 }
