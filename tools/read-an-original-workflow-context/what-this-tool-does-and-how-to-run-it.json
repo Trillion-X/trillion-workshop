@@ -1,0 +1,274 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:read-an-original-workflow-context",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:read-an-original-workflow-context",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 3,
+          "network_egress": false
+        },
+        "label": "Read the original workflow for a seamless handoff",
+        "job": "Read where an existing workflow stopped, what it asks next, and the actual answers already accepted so another authorized AI can continue the same work",
+        "description": "Read the exact native workflow folder granted for reading. Returns its original logical run identity, pinned workflow, starter, state (including waiting asks, failed, skipped and stale branches), task links, correction history, and BLAKE3 identities of evidence files. Actual accepted-answer metadata is paged; request explicit answer step names to include their values. Copy answers.next into the next request to keep the same snapshot. Legacy answers are read without migration. This calls only the existing workflow host context reader: it writes no file or database row, starts no workflow, answers no step, and grants no takeover authority. Verify the current account and register and canonically claim delegated work with their existing identity/task tools before separately answering the original paused step under the successor actor. It requires an installed workflow host supporting native-workflow-context/1. Each observation scans the complete answer log but loads values one at a time. Individual records/notes are bounded at 32 MiB, selected values at 4 MiB, and a reply at 8 MiB; larger evidence is refused explicitly and can be read through the paged file reader.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "answers": {
+              "type": "array",
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "description": "Exact accepted step names whose current values to return; completion flags never supply an answer."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000,
+              "description": "Accepted-answer metadata rows per page; 200 by default."
+            },
+            "after": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Previous page answers.next.after; also pass its expected_snapshot."
+            },
+            "expected_snapshot": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$",
+              "description": "Require the exact previously observed native evidence snapshot; changes refuse before returning a mixed page."
+            },
+            "sections": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "input",
+                  "state",
+                  "task_links",
+                  "corrections"
+                ]
+              },
+              "description": "Full native sections to include, all by default. Omitted sections still have their exact source-file identities."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "protocol",
+            "read_only",
+            "run",
+            "folder",
+            "workflow",
+            "snapshot",
+            "files",
+            "original",
+            "answers"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "native-workflow-context/1"
+            },
+            "read_only": {
+              "const": true
+            },
+            "run": {
+              "type": "string"
+            },
+            "folder": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "snapshot": {
+              "type": "string"
+            },
+            "files": {
+              "type": "object"
+            },
+            "original": {
+              "type": "object"
+            },
+            "successor_actor": {
+              "type": "null"
+            },
+            "answers": {
+              "type": "object",
+              "required": [
+                "source",
+                "rows",
+                "next",
+                "selected"
+              ],
+              "properties": {
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rows": {
+                  "type": "array"
+                },
+                "next": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "selected": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder"
+          ],
+          "may_reach": [],
+          "stdout": "json",
+          "max_run_ms": 120000,
+          "programs": {
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "wf",
+            "context",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            },
+            "-"
+          ],
+          "stdin": {
+            "answers": {
+              "fill": {
+                "from": "input",
+                "field": "answers"
+              }
+            },
+            "after": {
+              "fill": {
+                "from": "input",
+                "field": "after"
+              }
+            },
+            "expected_snapshot": {
+              "fill": {
+                "from": "input",
+                "field": "expected_snapshot"
+              }
+            },
+            "limit": {
+              "fill": {
+                "from": "input",
+                "field": "limit"
+              }
+            },
+            "sections": {
+              "fill": {
+                "from": "input",
+                "field": "sections"
+              }
+            }
+          }
+        },
+        "provenance": {
+          "source": "The native workflow format and reader belong to Trillion-X/trillion-x, tools/workflow-host. This Workshop row only invokes its installed read-only context command."
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "answers": [
+                "script"
+              ]
+            },
+            "files": [
+              {
+                "grant": "read-a-folder",
+                "path": "definition.json",
+                "text": "{\"id\": \"workflow:sample-original\", \"steps\": []}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "input.json",
+                "text": "{\"brief\": \"Continue the original sample work\"}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "last.json",
+                "text": "{\"run\": \"{grant:read-a-folder}\", \"status\": \"paused\", \"steps\": {\"script\": \"completed\", \"edit\": \"paused\", \"old-branch\": \"failed\"}, \"waiting\": [{\"step\": \"edit\", \"for\": \"anyone\", \"asks\": {\"do\": \"Finish the same sample cut\"}}], \"failed\": [{\"step\": \"old-branch\", \"error\": \"retained sample failure\"}]}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "answers.jsonl",
+                "text": "{\"step\": \"script\", \"answer\": {\"text\": \"Already accepted sample words\"}}\n"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "started_by.json",
+                "text": "\"sample-original-session\""
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "starter.json",
+                "text": "\"ai:sample-original\""
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "answered_by.json",
+                "text": "{\"script\": \"sample-original-session\"}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "answered_at.json",
+                "text": "{\"script\": \"2026-12-01T12:00:00Z\"}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

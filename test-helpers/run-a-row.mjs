@@ -74,8 +74,10 @@ function fill(template, sources) {
   if (template === null || typeof template !== 'object') return template;
   if (template.fill) {
     if (template.fill.fetch) throw new Unfillable('it fetches an input file, which this runner does not');
+    if (!Object.hasOwn(sources,template.fill.from)) throw new Unfillable(`this runner has no fill source ${template.fill.from}`);
     const value = at(sources[template.fill.from], template.fill.field);
-    if (value === undefined) throw new Unfillable(`the sample has no ${template.fill.from}.${template.fill.field ?? ''}`);
+    // Native Filler::fill returns None for a missing fact; the enclosing object
+    // omits that field. This matters for adapters projecting optional input.
     return value;
   }
   if ('const' in template && Object.keys(template).length === 1) return template.const;
