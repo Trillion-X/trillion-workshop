@@ -24,6 +24,7 @@ import glob
 import json
 import os
 import sys
+from fractions import Fraction
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lip_sync as L  # noqa: E402
@@ -78,7 +79,27 @@ def mouth_window(span, start, end):
 
 
 def piece_seconds(edit):
-    return sum(s['frames'] for s in edit['spine']['segments']) / 24000 * 1001 if edit.get('spine') else None
+    """The rendered edit's own clock bounds widened lip-sync windows."""
+    if not edit.get('spine'):
+        return None
+    value = (edit.get('encode') or {}).get('fps')
+    try:
+        if isinstance(value, list):
+            if len(value) != 2 or any(isinstance(n, bool) or not isinstance(n, int) for n in value):
+                raise ValueError()
+            fps = Fraction(*value)
+        else:
+            if isinstance(value, bool) or value is None:
+                raise ValueError()
+            fps = Fraction(str(value))
+        if fps <= 0:
+            raise ValueError()
+    except (ValueError, TypeError, ZeroDivisionError):
+        raise L.Refusal('the edit needs its positive encode.fps to bound lip-sync windows') from None
+    frames = [s.get('frames') for s in edit['spine']['segments']]
+    if not frames or any(isinstance(n, bool) or not isinstance(n, int) or n <= 0 for n in frames):
+        raise L.Refusal('every picture segment needs its positive whole frame count')
+    return float(Fraction(sum(frames), 1) / fps)
 
 
 def window(span, total):
@@ -181,9 +202,9 @@ def judge_against_original(request, span, window_, stream, answer, app, model, d
 
 def measure_spans(request, spans, stream, edit):
     result = {'converted_spans': sum(1 for x in spans if x['converted']), 'own_voice_spans': sum(1 for x in spans if not x['converted']), 'spans': [], 'failed': []}
+    total = piece_seconds(edit)
     device = L.device_for()
     model, app = L.load_model(device), L.detector()
-    total = piece_seconds(edit)
     words = kept_words(request)
     least_speech = request['rule'].get('min_speech_s', 0.5)
     for i, span in enumerate(spans):
