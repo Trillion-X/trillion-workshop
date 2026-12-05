@@ -182,6 +182,11 @@
             "github.com",
             "registry.npmjs.org"
           ],
+          "private_targets": [
+            { "host": "127.0.0.1", "port": 3106 },
+            { "host": "127.0.0.1", "port": 11434 },
+            { "host": "127.0.0.1", "port": 8099 }
+          ],
           "stdout": "json",
           "run": [
             "node",
