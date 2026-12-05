@@ -1,6 +1,6 @@
 {
   "drafted_from": "tool:read-an-export-of-my-conversations's own row (its words, input schema, sample runs and steps) and what its sample runs answered here; read it before relying on it",
-  "start_here": "Say to your AI: \"Read an export of the person's conversations (a chat app's saved messages, a mailbox page or email file, the Messages database, an AI assistant's logs or a captured web chat) from a folder they chose, and give each conversation's messages in order, ready to be kept as the person's messages\", with {\"file\":\"saved/orders.json\"}. It runs tool:read-an-export-of-my-conversations and answers {\"source\":\"slack-messages\",\"source_ref\":\"source:slack-messages\",\"mode\":\"all\",\"threads\":[{\"thread_ref\":\"thread:source:slack-messages:C1\",\"session_id\":\"C1\",\"source_ref\":\"source:slack-messages\",\"native_ref\":\"/granted-skTAYd/saved/orders.json\",\"presentation\":{\"mark_ref\":null,\"title\":\"bakery-orders\",\"subtitle\":\"Two loaves please\",\"at\":\"2023-11-14T22:14:20.000200Z\"},\"atom_count\":2 ...",
+  "start_here": "Say to your AI: \"Read an export of the person's conversations (a chat app's saved messages, a mailbox page or email file, the Messages database, an AI assistant's logs or a captured web chat) from a folder they chose, and give each conversation's messages in order, ready to be kept as the person's messages\", with {\"file\":\"saved/orders.json\"}. It runs tool:read-an-export-of-my-conversations and answers {\"source\":\"slack-messages\",\"source_ref\":\"source:slack-messages\",\"mode\":\"all\",\"threads\":[{\"thread_ref\":\"thread:source:slack-messages:C1\",\"session_id\":\"C1\",\"source_ref\":\"source:slack-messages\",\"native_ref\":\"/granted-skTAYd/saved/orders.json\",\"presentation\":{\"mark_ref\":null,\"title\":\"bakery-orders\",\"subtitle\":\"Two loaves please\",\"at\":\"2023-11-14T22:14:20.000200Z\"},\"atom_count\":2 ... Also give computer.read-a-folder.folder, for example /path/to/chosen-folder, as the real folder on the selected computer.",
   "lists": [],
   "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps no row.",
   "workflows": [],
@@ -10,6 +10,7 @@
   ],
   "instructions": [
     "1. Say to your AI: \"Read an export of the person's conversations (a chat app's saved messages, a mailbox page or email file, the Messages database, an AI assistant's logs or a captured web chat) from a folder they chose, and give each conversation's messages in order, ready to be kept as the person's messages\", and give it file (The export, a path inside the granted folder).",
+    "Choose the real absolute path of the one folder to read and give it in computer.read-a-folder.folder. The native owner admits this target only under the person's current permission.",
     "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:read-an-export-of-my-conversations and its input (the worked example shows one).",
     "3. Read what comes back: Runs on the person's computer over the folder they granted it to read, and reads only inside it."
   ],
@@ -25,12 +26,17 @@
           "input": {
             "tool": "tool:read-an-export-of-my-conversations",
             "input": {
-              "file": "saved/orders.json"
+              "file": "saved/orders.json",
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/path/to/chosen-folder"
+                }
+              }
             }
           }
         }
       },
-      "given": "The input {\"file\":\"saved/orders.json\"}.",
+      "given": "The input {\"file\":\"saved/orders.json\",\"computer\":{\"read-a-folder\":{\"folder\":\"/path/to/chosen-folder\"}}}. Replace /path/to/chosen-folder with the real folder on the selected computer.",
       "hands_back": "It answered {\"source\":\"slack-messages\",\"source_ref\":\"source:slack-messages\",\"mode\":\"all\",\"threads\":[{\"thread_ref\":\"thread:source:slack-messages:C1\",\"session_id\":\"C1\",\"source_ref\":\"source:slack-messages\",\"native_ref\":\"/granted-skTAYd/saved/orders.json\",\"presentation\":{\"mark_ref\":null,\"title\":\"bakery-orders\",\"subtitle\":\"Two loaves please\",\"at\":\"2023-11-14T22:14:20.000200Z\"},\"atom_count\":2,\"started_at\":\"2023-11-14T22:13:20.000100Z\",\"last_activity_at\":\"2023-11-14T22:14:20.000200Z\"}],\"atoms\":[{\"atom_ref\":\"atom:1f:27d1127e00a958098f5a8eae5b176fdac335409a23ec0a5d6f2544175a9e78d4\",\"thread_ref\":\"thread:source:slack-messages:C1\",\"kind\":\"utterance\",\"speaker_ref\":\"speaker:source:slack-messages:me\" ...."
     }
   ]

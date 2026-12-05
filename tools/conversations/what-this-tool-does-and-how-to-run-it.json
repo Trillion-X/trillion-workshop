@@ -652,11 +652,12 @@
         },
         "label": "Read an export of my conversations",
         "job": "Read an export of the person's conversations (a chat app's saved messages, a mailbox page or email file, the Messages database, an AI assistant's logs or a captured web chat) from a folder they chose, and give each conversation's messages in order, ready to be kept as the person's messages",
-        "description": "Runs on the person's computer over the folder they granted it to read, and reads only inside it. Give file (a path inside the folder). source names the kind of export (tool:list-the-kinds-of-conversation-export-i-can-read gives them); left out, the file is matched to a kind by what it looks like and a file two kinds could read is refused with their names. sources_file is a file in the folder holding the person's own kinds ({ sources: [row] }): a kind is a row of field names, so a new export is a new row, not new code. descriptor holds the run's own choices: mailbox_address (which address is the person's, for mail), expected_provider (for a captured web chat), source_ref (what to call this source), app (the name the conversations are kept under). mode all (the default) returns the whole export a page of atoms at a time (limit, cursor); threads returns the list of threads, newest first; page returns one thread's newest messages first from before_cursor, for a very large single log (session_id, limit). Returns threads and atoms (the canonical contract: each atom has a stable atom_ref that does not change when its words are edited), conversations ({ conversation_id, title, app, messages: [{ id, speaker, text, at }] }, speaker person, ai or the name the source showed, only what was said, a time only where the source gave one) in the shape the owner that keeps messages takes a chat read off its page, rejections (one structured entry for each thing the export could not give), next_cursor where there is more. Keeps nothing: hand conversations to the owner that keeps messages.",
+        "description": "Runs on the person's computer over the folder they granted it to read, and reads only inside it. Give file (a path inside the folder). source names the kind of export (tool:list-the-kinds-of-conversation-export-i-can-read gives them); left out, the file is matched to a kind by what it looks like and a file two kinds could read is refused with their names. sources_file is a file in the folder holding the person's own kinds ({ sources: [row] }): a kind is a row of field names, so a new export is a new row, not new code. descriptor holds the run's own choices: mailbox_address (which address is the person's, for mail), expected_provider (for a captured web chat), source_ref (what to call this source), app (the name the conversations are kept under). mode all (the default) returns the whole export a page of atoms at a time (limit, cursor); threads returns the list of threads, newest first; page returns one thread's newest messages first from before_cursor, for a very large single log (session_id, limit). Returns threads and atoms (the canonical contract: each atom has a stable atom_ref that does not change when its words are edited), conversations ({ conversation_id, title, app, messages: [{ id, speaker, text, at }] }, speaker person, ai or the name the source showed, only what was said, a time only where the source gave one) in the shape the owner that keeps messages takes a chat read off its page, rejections (one structured entry for each thing the export could not give), next_cursor where there is more. Keeps nothing: hand conversations to the owner that keeps messages. Give computer.read-a-folder.folder as the real absolute path of the one folder to read; this target is checked by the native owner and does not grant authority itself.",
         "input_schema": {
           "type": "object",
           "required": [
-            "file"
+            "file",
+            "computer"
           ],
           "additionalProperties": false,
           "properties": {
@@ -725,6 +726,31 @@
                 "string"
               ],
               "description": "mode page: the next_cursor of the page after this one"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder"
+              ],
+              "description": "The folder this run asks the computer to admit for reading. The native owner checks current authority; naming a folder does not grant access.",
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/",
+                      "description": "The real absolute path of the one folder this run reads. The export and any source table must be inside it."
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1465,7 +1491,12 @@
           {
             "kind": "sample-run",
             "input": {
-              "file": "saved/orders.json"
+              "file": "saved/orders.json",
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              }
             },
             "files": [
               {
@@ -1996,7 +2027,7 @@
         },
         "label": "List the conversation sources on this computer",
         "job": "Find every app's conversations on this computer (AI chat exports, Google Takeout activity, and the sessions local AI apps keep) and say how many files of each there are",
-        "description": "Runs on the person's computer over the folder they granted it to read (their home folder), and reads only inside it. For each kind of source (read-data/conversation-sources-on-this-computer.json: ChatGPT, Claude.ai and Grok account exports, Google Takeout activity for Gemini Apps, Assistant and AI Mode, and the sessions of Claude Code, Codex, Gemini CLI and Hermes) it answers how many files are here, their bytes and the first of them. more_places adds folders to look for exports in. Keeps nothing and reaches no records.",
+        "description": "Runs on the person's computer over the folder they granted it to read (their home folder), and reads only inside it. For each kind of source (read-data/conversation-sources-on-this-computer.json: ChatGPT, Claude.ai and Grok account exports, Google Takeout activity for Gemini Apps, Assistant and AI Mode, and the sessions of Claude Code, Codex, Gemini CLI and Hermes) it answers how many files are here, their bytes and the first of them. more_places adds folders to look for exports in. Keeps nothing and reaches no records. Give computer.read-a-folder.folder as the real absolute path of the one folder to read; this target is checked by the native owner and does not grant authority itself.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -2029,8 +2060,36 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 500
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder"
+              ],
+              "description": "The folder this run asks the computer to admit for reading. The native owner checks current authority; naming a folder does not grant access.",
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/",
+                      "description": "The real absolute path of the one folder this run reads. The export and any source table must be inside it."
+                    }
+                  }
+                }
+              }
             }
-          }
+          },
+          "required": [
+            "computer"
+          ]
         },
         "output_schema": {
           "type": "object",
@@ -2235,7 +2294,13 @@
         "verify": [
           {
             "kind": "sample-run",
-            "input": {},
+            "input": {
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              }
+            },
             "output_selector": "$",
             "contains": "codex-sessions"
           }
@@ -2438,11 +2503,12 @@
         },
         "label": "Import my conversations from one source",
         "job": "Bring every conversation of one app (an AI chat export, Google Takeout activity, or a local AI app's sessions) from this computer into my records completely, one row per conversation and every message, continuing where an earlier run stopped",
-        "description": "Runs on the person's computer over the folder they granted (their home folder). source is one id tool:list-the-conversation-sources-on-this-computer gives; files, when given, names the files (paths in the folder) instead of looking for them. Each conversation is kept as the person's messages (record message, with its source key, so bringing it in again adds nothing twice) and one row of their AI conversations list (record:ai-conversation: title, app, conversation, started, last, messages, models, original_file; labels, people, pursuits and follow-ups they set are never touched). Writes are handed back as keep, in batches, for the caller to write where the person keeps them. Each file has a cursor row (conversation-import-cursor) that moves only past what was kept, so a run that stops, or reaches time_box_seconds, answers more: true and the next run goes on from there; a file already done and unchanged is skipped. Files the messages carried are handed back as keep (file and base64) for the caller to write into the person's files under /messages: an export's file (ChatGPT's file-XXXX, Grok's asset) found beside the export as /messages/<app>/<name>, an image pasted into a session as /messages/<conversation>/<message>-<n>; a file the caller already holds with the same bytes is not written again, and a file not found beside the export is counted (attachments_not_kept), never an error.",
+        "description": "Runs on the person's computer over the folder they granted (their home folder). source is one id tool:list-the-conversation-sources-on-this-computer gives; files, when given, names the files (paths in the folder) instead of looking for them. Each conversation is kept as the person's messages (record message, with its source key, so bringing it in again adds nothing twice) and one row of their AI conversations list (record:ai-conversation: title, app, conversation, started, last, messages, models, original_file; labels, people, pursuits and follow-ups they set are never touched). Writes are handed back as keep, in batches, for the caller to write where the person keeps them. Each file has a cursor row (conversation-import-cursor) that moves only past what was kept, so a run that stops, or reaches time_box_seconds, answers more: true and the next run goes on from there; a file already done and unchanged is skipped. Files the messages carried are handed back as keep (file and base64) for the caller to write into the person's files under /messages: an export's file (ChatGPT's file-XXXX, Grok's asset) found beside the export as /messages/<app>/<name>, an image pasted into a session as /messages/<conversation>/<message>-<n>; a file the caller already holds with the same bytes is not written again, and a file not found beside the export is counted (attachments_not_kept), never an error. Give computer.read-a-folder.folder as the real absolute path of the one folder to read; this target is checked by the native owner and does not grant authority itself.",
         "input_schema": {
           "type": "object",
           "required": [
-            "source"
+            "source",
+            "computer"
           ],
           "additionalProperties": false,
           "properties": {
@@ -2519,6 +2585,31 @@
             "stored": {
               "type": "object",
               "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and handed in: records: [{id, type, value}] of message, message-source-key, message-resend-key, message-content-key, setting (the row setting:hybrid-clock-state), list (the row list:ai-conversations), record:ai-conversation, conversation-import-cursor; files: {name: text or {base64}} under /messages, as this row's `stored` lists. Anything the run needs and is not given is answered as needs (records, lists, files) and nothing is written: the caller reads those from its store and runs again until needs is empty. The answer carries keep: the records and files this run wrote, to be written where the person keeps them."
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder"
+              ],
+              "description": "The folder this run asks the computer to admit for reading. The native owner checks current authority; naming a folder does not grant access.",
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/",
+                      "description": "The real absolute path of the one folder this run reads. The export and any source table must be inside it."
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -2766,7 +2857,12 @@
             "kind": "sample-run",
             "input": {
               "source": "hermes-sessions",
-              "time_box_seconds": 30
+              "time_box_seconds": 30,
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              }
             },
             "output_selector": "$",
             "contains": "hermes-sessions"
@@ -3001,7 +3097,7 @@
         },
         "label": "Resume importing all my conversations",
         "job": "Bring in every conversation from every app found on this computer, continuing each source from where its last run stopped, until all of them are in my records",
-        "description": "Runs on the person's computer over the folder they granted (their home folder). Every source tool:list-the-conversation-sources-on-this-computer finds here (or the ones sources names) is imported in turn the way tool:import-my-conversations-from-a-source imports one, each file from its cursor row. A run stops at time_box_seconds and answers more: true; run it again until more is false.",
+        "description": "Runs on the person's computer over the folder they granted (their home folder). Every source tool:list-the-conversation-sources-on-this-computer finds here (or the ones sources names) is imported in turn the way tool:import-my-conversations-from-a-source imports one, each file from its cursor row. A run stops at time_box_seconds and answers more: true; run it again until more is false. Give computer.read-a-folder.folder as the real absolute path of the one folder to read; this target is checked by the native owner and does not grant authority itself.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -3066,8 +3162,36 @@
             "stored": {
               "type": "object",
               "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and handed in: records: [{id, type, value}] of message, message-source-key, message-resend-key, message-content-key, setting (the row setting:hybrid-clock-state), list (the row list:ai-conversations), record:ai-conversation, conversation-import-cursor; files: {name: text or {base64}} under /messages, as this row's `stored` lists. Anything the run needs and is not given is answered as needs (records, lists, files) and nothing is written: the caller reads those from its store and runs again until needs is empty. The answer carries keep: the records and files this run wrote, to be written where the person keeps them."
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder"
+              ],
+              "description": "The folder this run asks the computer to admit for reading. The native owner checks current authority; naming a folder does not grant access.",
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^/",
+                      "description": "The real absolute path of the one folder this run reads. The export and any source table must be inside it."
+                    }
+                  }
+                }
+              }
             }
-          }
+          },
+          "required": [
+            "computer"
+          ]
         },
         "output_schema": {
           "type": "object",
@@ -3295,7 +3419,12 @@
           {
             "kind": "sample-run",
             "input": {
-              "time_box_seconds": 30
+              "time_box_seconds": 30,
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              }
             },
             "output_selector": "$",
             "contains": "more"

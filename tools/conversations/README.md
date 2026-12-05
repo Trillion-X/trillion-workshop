@@ -24,6 +24,13 @@ calls.
 
 ## How a run reaches the person's records
 
+The four tools that read a computer folder require `computer.read-a-folder.folder` in their input, as the real
+absolute path of the one folder to read. For example, a read takes
+`{ "file": "saved/orders.json", "computer": { "read-a-folder": { "folder": "/path/to/chosen-folder" } } }`.
+The export, any source table and any attachments must remain inside the admitted folder. The target names the
+requested scope; the native owner still checks the caller's current authority before granting it. Merely finding
+the tool in a catalogue, or naming a folder in input, does not grant access to that computer.
+
 A run holds no store and reaches none. The person's rows are handed in as `input.stored` (`records`, `queries`, `files`),
 read by the caller from the store the person keeps them in (`read-data/rows-in-hand.mjs`, `rowsInHand`). What the run writes
 comes back as `keep`: each record `{ id, type, value, expected }` (value null removes it) and each file `{ file, identity,

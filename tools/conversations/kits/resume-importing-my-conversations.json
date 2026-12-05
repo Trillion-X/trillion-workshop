@@ -1,6 +1,6 @@
 {
   "drafted_from": "tool:resume-importing-my-conversations row, read-data/chat-import.mjs (resumeConversationImports), read-data/ai-conversations-list.json and test/import-conversations.test.mjs; the answer was observed by running resumeConversationImports over a Hermes session shaped like the test's against the test's fake records door",
-  "start_here": "Say to your AI: \"Resume bringing in all my AI conversations from this computer, and keep going until nothing is left.\" It runs the resume tool, reads whether more is true and runs it again until more is false.",
+  "start_here": "Say to your AI: \"Resume bringing in all my AI conversations from this computer, and keep going until nothing is left.\" It runs the resume tool, reads whether more is true and runs it again until more is false. Also give computer.read-a-folder.folder, for example /path/to/chosen-folder, as the real folder on the selected computer.",
   "lists": [
     {
       "list": "list:ai-conversations",
@@ -178,6 +178,7 @@
   ],
   "instructions": [
     "1. Keep list:ai-conversations, or pour the two example rows into your own chat list (see pour); grant the run your home folder.",
+    "Choose the real absolute path of the one folder to read and give it in computer.read-a-folder.folder. The native owner admits this target only under the person's current permission.",
     "2. Run tool:resume-importing-my-conversations with {} (every source found here) or with sources and time_box_seconds to limit it.",
     "3. If the answer has more: true, run it again with the same input: each file continues from its cursor row and finished, unchanged files are skipped. Stop when more is false.",
     "4. Run tool:show-how-far-my-conversation-import-is to see each source's files and messages, and read list:ai-conversations for the conversations."
@@ -197,12 +198,17 @@
               "sources": [
                 "hermes-sessions"
               ],
-              "time_box_seconds": 30
+              "time_box_seconds": 30,
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/path/to/chosen-folder"
+                }
+              }
             }
           }
         }
       },
-      "given": "From tools/conversations/test/import-conversations.test.mjs (the made-up bakery home): the granted folder holds .hermes/sessions/session_20261004.json with 2 messages (\"Remind me to order flour.\" and \"I will remind you on Friday.\"). I ran resumeConversationImports over it against the test's fake door, so the values below are observed.",
+      "given": "The input {\"sources\":[\"hermes-sessions\"],\"time_box_seconds\":30,\"computer\":{\"read-a-folder\":{\"folder\":\"/path/to/chosen-folder\"}}}. Replace /path/to/chosen-folder with the real folder on the selected computer.",
       "hands_back": "{\"sources\":[{\"source\":\"hermes-sessions\",\"app\":\"Hermes\",\"files_found\":1,\"files_done\":1,\"files_skipped\":0,\"conversations_kept\":1,\"messages_added\":2,\"messages_already_kept\":0,\"attachments_kept\":0,\"attachments_not_kept\":0,\"attachments_too_large\":0,\"rows_let_go\":0,\"conversations_refused\":[],\"attachments_refused\":[],\"done\":true}],\"more\":false}. Run again, the same file answers files_skipped: 1 and messages_added: 0."
     }
   ],
