@@ -587,8 +587,38 @@ def box_of(e, model):
 
 
 def bars_where_fill_fits(geometry, framing, timeline, max_scale=None):
-    """(count, detail): the clips shown with bars whose own measured movement a frame-shaped window would have held"""
+    """(count, detail): bars for which the declared window/recording scope has a passing crop."""
     W, H = geometry['frame']['width'], geometry['frame']['height']
+    scope = (framing.get('rule') or {}).get('scope', 'window')
+    if scope not in ('window', 'recording'):
+        raise Refused('bars_where_fill_fits needs the cutter\'s declared window or recording framing scope')
+    groups = {}
+    if scope == 'recording':
+        for row in framing['clips']:
+            if row.get('scope') != scope or not row.get('recording'):
+                raise Refused('recording framing evidence must name the original recording on every span and hold')
+            if 'candidates' in row:
+                groups.setdefault(row['recording'], []).append(row)
+        for recording, rows in groups.items():
+            first = rows[0].get('candidates') or []
+            if any(row.get('candidates', []) != first for row in rows) or any(candidate.get('pan') for candidate in first):
+                raise Refused('recording framing evidence must contain the same constant candidate choices for every used span')
+
+    def quality_passes(candidate, row):
+        detail = candidate.get('detail')
+        if not detail:
+            return True
+        if scope == 'window':
+            return any(trial.get('passes') for trial in detail.get('tries', []))
+        members = {member['id'] for member in groups[row['recording']]}
+        measured = detail.get('by_clip') or {}
+        if detail.get('scope') != 'recording' or set(measured) != members:
+            raise Refused('a recording crop\'s quality evidence must cover every used span')
+        passing = [set(trial.get('sharpen', 0.0) for trial in record.get('tries', []) if trial.get('passes'))
+                   for record in measured.values()]
+        shared = set.intersection(*passing) if passing else set()
+        return any(trial.get('passes') and trial.get('sharpen', 0.0) in shared for trial in detail.get('tries', []))
+
     shown = {r['id']: r for r in geometry['clips']}
     start, t = {}, 0.0
     for seg in timeline:
@@ -603,8 +633,9 @@ def bars_where_fill_fits(geometry, framing, timeline, max_scale=None):
         # a crop that held the whole movement, within max_scale, and (when the cutter measured it) looked sharp enough; a
         # frame-shaped one first, since it shows no bars at all
         fits = [c for c in row.get('candidates', []) if c.get('window') and c.get('out_of_view_frames') == 0
+                and (scope != 'recording' or c.get('fits') is True)
                 and (max_scale is None or (c.get('zoom') or 0) <= max_scale + 1e-9)
-                and (not c.get('detail') or any(t.get('passes') for t in c['detail'].get('tries', [])))]
+                and quality_passes(c, row)]
         fill = sorted(fits, key=lambda c: abs((c['window'][2] / c['window'][3]) / (W / H) - 1) > 0.01)
         if not fill or not row.get('frames_measured'):
             continue
@@ -612,8 +643,8 @@ def bars_where_fill_fits(geometry, framing, timeline, max_scale=None):
         at = start.get(seg, (None, None))
         found.append({'id': row['id'], 'start_s': at[0], 'end_s': at[1], 'source': row.get('source'), 'source_start_s': row.get('start_s'),
                       'source_end_s': row.get('end_s'), 'shown': g['output'], 'fill_layout': fill[0]['layout'], 'fill_zoom': fill[0].get('zoom')})
-    return len(found), {'clips': found, 'max_scale': max_scale, 'frame': [W, H],
-                        'why': 'a wide recording in a tall piece is cropped to fill whenever the whole body and the whole swing stay in the crop'}
+    return len(found), {'clips': found, 'max_scale': max_scale, 'frame': [W, H], 'scope': scope,
+                        'why': 'a wide recording in a tall piece is cropped when the whole body, whole swing and quality fit the crop within its declared framing scope'}
 
 
 def overlay_masks(events, boxes, t, width, height):
