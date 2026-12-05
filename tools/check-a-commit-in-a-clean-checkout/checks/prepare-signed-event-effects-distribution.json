@@ -1,0 +1,43 @@
+{
+  "steps": [
+    {
+      "id": "prepare-original-content-identity-runtime",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "{checkout}/tools/content-identity",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "prepare-original-import-parser-runtime",
+      "run": [
+        "npm",
+        "install",
+        "--prefix",
+        "{checkout}/tools/move-code-between-trees",
+        "--no-save",
+        "--package-lock=false",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        "@babel/parser@7.28.5"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "prepare-registry-signed-event-effects-through-original-add-owner",
+      "run": [
+        "node",
+        "{checkout}/tools/check-a-commit-in-a-clean-checkout/test/prepare-signed-event-effects-distribution.mjs",
+        "{checkout}",
+        "{out}"
+      ],
+      "seconds": 420
+    }
+  ]
+}
