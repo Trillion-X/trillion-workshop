@@ -36,6 +36,29 @@ test('a plan\'s own saving replaces the card\'s, and a plan with none draws no l
   assert.doesNotMatch(second, /data-pricing-saving/);
 });
 
+test('the optional corner saving appears once above the name and keeps the separate highlight badge', async () => {
+  const html = await renderAView(card, cardOf('all', 'Everything', { highlight: { badge: words.badge }, saving, savingPlacement: 'top-right' }));
+  assert.match(html, /data-pricing-badge[^>]*>Most popular</);
+  assert.match(html, /data-pricing-saving-placement="top-right"[^>]*>Save 59%</);
+  assert.equal((html.match(/\bdata-pricing-saving(?:=|\s|>)/g) ?? []).length, 1);
+  assert.ok(html.indexOf('Save 59%') < html.indexOf('Everything'));
+
+  const ordinary = await renderAView(card, cardOf('all', 'Everything', { saving }));
+  assert.match(ordinary, /data-pricing-saving-placement="price"[^>]*>Save 59%</);
+  assert.ok(ordinary.indexOf('$249') < ordinary.indexOf('Save 59%'));
+
+  const withoutSaving = await renderAView(card, cardOf('all', 'Everything', { savingPlacement: 'top-right' }));
+  assert.doesNotMatch(withoutSaving, /data-pricing-saving/);
+});
+
+test('one plan supplies its price and checkout fields without a choice that has no alternative', async () => {
+  const plans = { label: 'Price', options: [{ id: 'm', label: 'Monthly', price: '$999', cadence: '/month', hiddenFields: { priceOptionId: 'all:m' } }] };
+  const html = await renderAView(card, cardOf('all', 'Everything', { plans, action: '/buy' }));
+  assert.match(html, /\$999/);
+  assert.match(html, /name="priceOptionId" value="all:m"/);
+  assert.doesNotMatch(html, /role="radio(?:group)?"/);
+});
+
 test('a compact card sets its type smaller than a full one and fills its cell', async () => {
   const full = await renderAView(card, cardOf('a', 'Forehand', { framed: true }));
   const compact = await renderAView(card, cardOf('a', 'Forehand', { framed: true, compact: true }));

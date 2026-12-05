@@ -20,6 +20,7 @@
 //      (the shared SegmentedControl), one choice per price. The chosen plan's price, cadence, note, button words, posted
 //      fields and `more` are the card's while it is chosen; the card's own are used when there are no plans. Changing the
 //      plan clears an amount picked for the plan before.
+//      One available plan is used directly, without a choice that has no alternative.
 //   3. A feature's pictures are the shared ShowcaseStrip's; a feature with none draws its line alone.
 //   4. Built from shared parts (Text, Container, Button, SegmentedControl, ShowcaseStrip); no raw HTML, no inline styling beyond the
 //      card's own type and surface (card-type.ts).
@@ -27,6 +28,8 @@
 //      card's, or a plan's own) is one line under the price. Both are the page's words, filled in by the page from its words row and
 //      from `tools/funnels-and-offers/read-data/bundle-savings.mjs`; nothing is worded or computed here. `compact` sets the card for a
 //      row of five (PricingRow): smaller type, the full width of its cell.
+//      `savingPlacement: 'top-right'` moves that same saving into a shared Badge above the name; the default keeps its line
+//      under the price. A plan change updates the saving in either placement, and no saving draws neither a line nor a badge.
 //
 // DESIGN SOURCES (pull-ui-components-from-design-sources order)
 //   21st.dev: component 25362 "Pricing Plan Card" (highlighted ring, "Most Popular" badge), 26141 "Pricing Card" (Popular badge on
@@ -38,13 +41,15 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
+import { Badge } from '../badge/Badge.tsx';
 import { Button } from '../button/Button.tsx';
 import { Input } from '../coss/ui/input.tsx';
 import { Container } from '../container/index.ts';
 import { Form } from '../form/Form.tsx';
 import { SegmentedControl } from '../segmented-control/SegmentedControl.tsx';
 import { stampAttempt, withAttemptFields, type PricingAttempt } from './attempt.ts';
-import { ShowcaseStrip, Text, Words } from '../marketing-page/MarketingPagePrimitives.tsx';
+import { ShowcaseStrip, Text } from '../marketing-page/MarketingPagePrimitives.tsx';
+import { Words } from '../marketing-page/Words.tsx';
 import { CARD_BADGE, CARD_CADENCE, CARD_CADENCE_COMPACT, CARD_FEATURE, CARD_FEATURE_COMPACT, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NAME_COMPACT, CARD_NOTE, CARD_NOTE_COMPACT, CARD_PRICE, CARD_PRICE_COMPACT, CARD_SAVING, cardSurface, centsOf } from './card-type.ts';
 
 export type PricingFeature = {
@@ -103,6 +108,8 @@ export type PricingCardProps = {
   compact?: boolean;
   /** What the card's price saves, as the page's words row has it filled in (such as "Save 59%"); none draws no line. A plan's own `saving` replaces it. */
   saving?: string;
+  /** Where the saving appears: a line under the price by default, or a badge at the top right above the name. */
+  savingPlacement?: 'price' | 'top-right';
   /** The fields the post carries its attempt in (see PricingAttempt); none when the page that receives the post asks for none. */
   attempt?: PricingAttempt;
   /** The amounts a buyer may pay instead of the price shown (see invariant 1). */
@@ -147,7 +154,7 @@ function Cta({ cta, onCheckout, pending, posts }: Pick<PricingCardProps, 'cta' |
 }
 
 export function View(props: PricingCardProps) {
-  const { id, name, amounts, features = [], onCheckout, action, pending, error, footnote, attempt, framed, plans, highlight, compact, repeatCta = features.length > 2 } = props;
+  const { id, name, amounts, features = [], onCheckout, action, pending, error, footnote, attempt, framed, plans, highlight, compact, savingPlacement = 'price', repeatCta = features.length > 2 } = props;
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ cents: number; label: string } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
@@ -167,8 +174,13 @@ export function View(props: PricingCardProps) {
   const body = (
     <>
       <Text as="div" className={CARD_HEAD}>
+        {saving && savingPlacement === 'top-right' ? (
+          <Container layout="horizontal" justifyContent="end" width="full">
+            <Badge variant="success" size="lg" weight="bold" className="px-3 py-2" data-pricing-saving data-pricing-saving-placement="top-right" aria-live="polite">{saving}</Badge>
+          </Container>
+        ) : null}
         <Text as="h3" style={compact ? CARD_NAME_COMPACT : CARD_NAME}><Words text={name} /></Text>
-        {plans && plan ? (
+        {plans && plan && plans.options.length > 1 ? (
           <SegmentedControl ariaLabel={plans.label} value={plan.id} onValueChange={choosePlan} className="justify-self-start" items={plans.options.map(option => ({ id: option.id, label: option.label }))} />
         ) : null}
         {price ? (
@@ -177,7 +189,7 @@ export function View(props: PricingCardProps) {
             {cadence ? <Text as="span" style={compact ? CARD_CADENCE_COMPACT : CARD_CADENCE}>{cadence}</Text> : null}
           </Text>
         ) : null}
-        {saving ? <Text as="p" style={CARD_SAVING} data-pricing-saving>{saving}</Text> : null}
+        {saving && savingPlacement === 'price' ? <Text as="p" style={CARD_SAVING} data-pricing-saving data-pricing-saving-placement="price" aria-live="polite">{saving}</Text> : null}
       </Text>
       {note ? <Text as="p" style={compact ? CARD_NOTE_COMPACT : CARD_NOTE}><Words text={note} /></Text> : null}
       {amounts ?? null}

@@ -10,12 +10,19 @@ The owner's job settings belong in the owner's repository or store. The Workshop
 | --- | --- |
 | `inspect` | Verify original identity and pinned JSON; inventory work, specifications, voice takes, competing claims and the expected final. No subprocess starts. |
 | `prepare-runtime` | Verify the isolated cutter checkout has exactly the original installation's package manifest and lock, then reuse its held Node dependencies through a checkout-only symlink. No package code, installer or subprocess runs. |
+| `inspect-streams` | Read the original caller and per-source stream status, then at most a 64 KiB head and tail range for each saved picture identity. No retry, decoder, release, render or keep occurs. |
 | `timeline` | Run the existing installed cutter's `timeline` against that exact request and slug; retain its complete logs and structured answer. |
 | `lay-out` | Claim this continuation and run the existing cutter's `lay-out` to prepare its edit, graphics, specifications and stills without encoding a final. This changes derived work files and must follow the inventory review. |
 | `storyboard` | Read the saved edit, graphics specification and timeline; sample every picture span and every graphic, create contact sheets with the original grade and framing, and keep them through the original keeper before any final exists. This does not lay the cut out again. |
 | `build` | Refuse any existing final, claim this continuation exclusively, recheck the inputs, then run the installed cutter's single-plan `build`. Its own checks, Files release and keeper remain in force. |
 
 Run `inspect` first and review any existing final before deciding whether another build is necessary. `lay-out`, `storyboard` and `build` refuse an existing final and share the exclusive continuation claim. The cutter's layout phase can replace its own derived edit, graphics and stills, so inspect the work inventory first. Run `storyboard` on a successful layout when the original workflow requires a kept storyboard, then review its sheets. A claim left by a terminated process remains visible: inspect its recorded owner and the actual process before releasing it. This tool never steals a claim.
+
+### Stream failure evidence
+
+Use `inspect-streams` after an actual Files read failure, with the same pinned owner job. It reads source identities only from the saved edit, reopens them through the original request and caller, and captures global and per-record status before and after. Each of at most 32 identities receives one exact 64 KiB head range and, only when that response is valid, one exact tail range. It retains HTTP status, selected headers, refusal bodies, byte counts, hashes and a short hexadecimal prefix, without saving the source media. No retry or FFmpeg read-ahead obscures the failing request. The cumulative diagnostic media request bound is four MiB; a normal three-source cut asks at most 384 KiB.
+
+The new output contains `observations.jsonl` as evidence arrives and `stream-evidence.json` after completion. The phase status `stream_evidence_collected` reports collection, while `ranges_valid` separately reports whether every asked range matched its exact content range and byte count. Neither proves decoding or approves a render. Budget, ownership and transport refusals remain intact; the helper never changes a label, release, proxy, source file or saved layout.
 
 ### Storyboard evidence
 

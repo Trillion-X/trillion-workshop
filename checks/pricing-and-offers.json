@@ -1,0 +1,106 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "offer-owner",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/funnels-and-offers/test/*.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "tool-copy-owner",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/add-a-tool-to-a-project/test/record-place-git-access.test.ts",
+        "tools/add-a-tool-to-a-project/test/record-changed.test.ts",
+        "tools/add-a-tool-to-a-project/test/local-clone.test.ts",
+        "tools/add-a-tool-to-a-project/test/selected-dependency.test.ts",
+        "tools/add-a-tool-to-a-project/test/import-name-safety.test.ts",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/add-dependency.test.ts",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/project-layout.test.ts",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/git-access.test.ts"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "stripe-product-words",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/take-payments/test/ensure-offer-payment-links.test.mjs",
+        "tools/take-payments/test/set-up-stripe-prices.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "pricing",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/ui/test/pricing-row.test.ts",
+        "tools/ui/test/pricing-card-plans.test.mjs",
+        "tools/ui/test/hero.test.ts"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "writer-row",
+      "run": [
+        "node",
+        "--test",
+        "--test-force-exit",
+        "test/every-process-row-selector.test.mjs"
+      ],
+      "env": {
+        "WORKSHOP_UNIT_FOLDER": "tools/funnels-and-offers"
+      },
+      "seconds": 300
+    },
+    {
+      "id": "catalogue",
+      "run": [
+        "node",
+        "--test",
+        "--test-force-exit",
+        "test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "patch-format",
+      "run": [
+        "git",
+        "diff",
+        "--check",
+        "HEAD^",
+        "HEAD"
+      ],
+      "seconds": 30
+    }
+  ]
+}

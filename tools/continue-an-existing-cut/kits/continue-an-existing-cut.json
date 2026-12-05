@@ -16,6 +16,7 @@
     "3. Commit a reviewed inspect step in the owner's repository or run it through an already authorized native host; inspect starts no subprocess.",
     "4. Review the inventory and any existing final, then run timeline against the same job settings. When using a corrected isolated cutter checkout, declare the original held Node dependency tree and required imports in the owner job and prepend prepare-runtime to execution checks; mismatched manifests, locked versions or foreign dependency trees refuse.",
     "5. Run lay-out and then storyboard when a kept storyboard is required before the full render. The storyboard samples the actual saved pictures and every graphics event, preserves the original grade and framing, and requires a Files identity for every kept artifact. Review the sheets and evidence.",
+    "When an actual Files render fails, use inspect-streams on the same owner job before retrying. It records live status and bounded exact-range responses under the original caller, without changing its release, identity or inputs. Read ranges_valid and the response details; evidence collected is not media approval.",
     "6. When a build is needed and no final already exists, run build; keep its phase result and logs, then continue the original workflow's remaining reviews and delivery."
   ],
   "worked_examples": [
