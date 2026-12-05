@@ -1941,7 +1941,7 @@
         "listed_on": "2026-11-20T11:00:00Z",
         "label": "Transcribe an audio or video file (MLX Whisper, on this computer)",
         "job": "Transcribe an audio or video file in this person's files into timed words, for captions, search and picking a stretch by what is said",
-        "description": "Hears one recording from the person's files (`file`, its name or identity) on this computer with the MLX Whisper model, and answers its text, timed segments and every word with its own start and end in seconds. The copy heard is removed once heard; the person's file is never changed. It keeps nothing: tool:keep-transcript keeps the answer beside the recording through the record writer. Needs the computer run to start the granted Python (`program`) with mlx_whisper and the model in the Hugging Face cache.",
+        "description": "Hears one recording from the person's Files (`file`, its content identity) on this computer with the MLX Whisper seam, and answers its text, timed segments and every word with its own start and end in seconds. The engine places only that file in the run's own folder in large raw spans before the process starts; the read-only copy goes with the run's folder. Resolve a recording's name with find_file before calling. It keeps nothing: tool:keep-transcript keeps the answer beside the recording through the record writer. Needs the computer run to start the granted Python (`program`) with its transcription environment and model cache.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -1954,8 +1954,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 400,
-              "description": "The recording's name or identity in the person's files",
-              "x-free-text-because": "A file name in the person's files."
+              "description": "The recording's content identity in Files (1f: or 12: and 64 lowercase hex digits). Resolve a name with find_file first; the engine places the recording in this run's folder.",
+              "x-free-text-because": "A content identity in the person's Files.",
+              "format": "namespace-file",
+              "pattern": "^(?:1f|12):[0-9a-f]{64}$"
             },
             "program": {
               "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
@@ -2142,18 +2144,8 @@
                 "at": "/opt/node_modules/@noble/hashes"
               }
             ]
-          },
-          "result_selector": "$.result"
-        },
-        "stored": [
-          {
-            "files": "/",
-            "operations": [
-              "find_file",
-              "read_file"
-            ]
           }
-        ],
+        },
         "needs": {
           "expected_seconds": 60,
           "network_egress": false,
@@ -2167,7 +2159,15 @@
         "maker": "maker:audio-transcription",
         "provenance": {
           "source": "tools/audio-transcription/read-data/transcribe-a-file.mjs (replaces the account-action tool:transcribe-file of keep-and-wake-ai-sessions records/workshop-account-tool-records.json:222)"
-        }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS computer with an owner-authorized Files identity, the explicitly granted transcription Python and environment, an available model cache, and enough disk for the engine's read-only staged recording; verify actual nonempty timed words after staging.",
+            "proved_on": null
+          }
+        ]
       }
     },
     {

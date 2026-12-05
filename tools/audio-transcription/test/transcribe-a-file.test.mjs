@@ -1,7 +1,9 @@
 // tools/audio-transcription/test/transcribe-a-file.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { keepTranscript } from '../read-data/keep-transcript.mjs';
 import { MODEL_REPO, transcribeAFile, transcriptOfHeard } from '../read-data/transcribe-a-file.mjs';
 
@@ -79,12 +81,21 @@ test('the tool row requires the granted program, so a run cannot start without o
   assert.ok(row.input_schema.properties.program);
   assert.deepEqual(Object.keys(row.input_schema.properties.computer.properties['start-a-program'].properties).sort(), ['environment', 'models', 'program', 'program_kind']);
   assert.doesNotMatch(JSON.stringify(row.invoke), /python3/);
+  assert.equal(row.result_selector, '$.result', 'the function runner prints { result }; selection belongs on the row');
+  assert.equal(row.invoke.result_selector, undefined);
 });
 
-test('the tool row declares the stored reads its run needs; tool:hear-a-recording only writes and is handed its file', () => {
+test('both native hearing rows use staged Files identities; transcription has no separate Files read right', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
   const payload = id => rows.find(record => record.payload.id === id).payload;
-  assert.deepEqual(payload('tool:transcribe-file').stored, [{ files: '/', operations: ['find_file', 'read_file'] }]);
+  const transcribe = payload('tool:transcribe-file');
+  assert.equal(transcribe.input_schema.properties.file.format, 'namespace-file');
+  const identity = new RegExp(transcribe.input_schema.properties.file.pattern);
+  assert.ok(identity.test(IDENTITY));
+  assert.ok(identity.test(`12:${'cd'.repeat(32)}`));
+  assert.ok(!identity.test('/Recordings/clip.m4a'), 'a name is resolved before the tool call');
+  assert.ok(!identity.test('/Volumes/card/clip.m4a'), 'a caller cannot substitute a local source path');
+  assert.ok(!transcribe.stored?.length, 'a find_file read right would make the engine skip staging');
   // A row whose files right only writes (its transcript, under /transcripts/) still is handed the file its namespace-file input
   // names, placed in its run's folder by the engine in large raw spans (trillion-rust input_files.rs `reads_itself` counts only
   // a right that finds or reads), so it reads no file through the door.
@@ -101,4 +112,55 @@ test('the tool row sets its run deadline, so a 512 MB recording is not cut off b
   assert.ok(invoke.max_run_ms >= 665000, `max_run_ms ${invoke.max_run_ms} is below the read time`);
   assert.ok(invoke.max_run_ms <= 50400000, 'max_run_ms is above the ceiling');
   assert.equal(max_input_bytes ?? 536870912, 536870912);
+});
+
+test('a staged recording is heard in place, with the explicit Python and unchanged word times, without JSON file reads', async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'transcribe-staged-'));
+  const at = path.join(folder, 'input-files', 'ab'.repeat(32));
+  mkdirSync(at, { recursive: true });
+  const placed = path.join(at, 'recording.MP4');
+  writeFileSync(placed, '');
+  truncateSync(placed, 268583224); // A sparse camera-sized input; the adapter must not read it into memory.
+  chmodSync(placed, 0o444);
+  let hostReads = 0;
+  const host = { readWholeFile: async () => { hostReads++; throw new Error('the staged input must not be downloaded again'); } };
+  const words = [{ word: 'hello', start: 0.12, end: 0.54 }, { word: 'there', start: 0.63, end: 0.95 }];
+  try {
+    const answer = await transcribeAFile({ file: placed, language: 'en', program: '/granted/audio/bin/python' }, host, {
+      hear: async (file, options) => {
+        assert.equal(file, placed);
+        assert.equal(options.python, '/granted/audio/bin/python');
+        assert.equal(options.language, 'en');
+        assert.equal(statSync(file).size, 268583224);
+        return { text: 'hello there', segments: [{ start: 0.12, end: 0.95, text: 'hello there', words }], language: 'en', produced_by: 'test-engine' };
+      },
+    });
+    assert.equal(hostReads, 0);
+    assert.equal(answer.heard_whole, true);
+    assert.deepEqual(answer.segments[0].words, words);
+    assert.equal(answer.produced_by, 'test-engine');
+    assert.ok(existsSync(placed), 'the engine owns the staged file and its cleanup');
+    assert.equal(statSync(placed).mode & 0o222, 0, 'the adapter leaves its input read-only');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('an identity that was not staged fails before a host download or inference starts', async () => {
+  let reads = 0;
+  let heard = 0;
+  await assert.rejects(transcribeAFile({ file: IDENTITY, program: '/granted/audio/bin/python' }, {
+    readWholeFile: async () => { reads++; throw new Error('unexpected download'); },
+  }, { hear: async () => { heard++; return {}; } }), error => error.code === 'recording_not_placed' && /raw spans/.test(error.message));
+  assert.equal(reads, 0);
+  assert.equal(heard, 0);
+});
+
+test('the kit resolves a name to an identity and puts the explicit program inside the tool input', () => {
+  const kit = JSON.parse(readFileSync(new URL('../kits/transcribe-file.json', import.meta.url), 'utf8'));
+  const request = kit.worked_examples[0].mcp.input.input;
+  assert.ok(kit.tools.includes('tool:your-files'));
+  assert.match(request.input.file, /^(?:1f|12):[0-9a-f]{64}$/);
+  assert.equal(request.input.program, request.input.computer['start-a-program'].program);
+  assert.equal(request.program, undefined);
 });

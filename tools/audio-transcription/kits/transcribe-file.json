@@ -5,12 +5,13 @@
   "no_lists_because": "It keeps nothing: the recording comes from the person's files and the transcript comes back in the answer (tool:keep-transcript keeps it when asked).",
   "workflows": [],
   "tools": [
+    "tool:your-files",
     "tool:transcribe-file",
     "tool:keep-transcript"
   ],
   "instructions": [
-    "1. Give the recording's name or identity in the person's files, the language when known, and the granted Python with mlx_whisper (program).",
-    "2. Call tool:transcribe-file with them; it hears the recording on this computer with the MLX Whisper model.",
+    "1. Find the recording in Files and take its content identity from find_file. Give that identity, the language when known, and the explicitly granted transcription Python (program).",
+    "2. Call tool:transcribe-file with them. Its namespace-file input makes the engine place only that recording in the run's folder in large raw spans, then the granted Python hears the local copy.",
     "3. Read the answer: text is the whole transcript, segments hold each passage's start and end, and each word has its own start and end in seconds."
   ],
   "worked_examples": [
@@ -25,14 +26,23 @@
           "input": {
             "tool": "tool:transcribe-file",
             "input": {
-              "file": "clip.m4a",
-              "language": "en"
-            },
-            "program": "/granted/python3"
-          }
+              "file": "1f:abababababababababababababababababababababababababababababababab",
+              "program": "/granted/audio/bin/python",
+              "language": "en",
+              "computer": {
+                "start-a-program": {
+                  "program_kind": "voice-model",
+                  "program": "/granted/audio/bin/python",
+                  "environment": "/granted/audio",
+                  "models": "/granted/models"
+                }
+              }
+            }
+          },
+          "request_key": "transcribe-recording-example"
         }
       },
-      "given": "A recording named clip.m4a in the person's files, spoken in English.",
+      "given": "find_file resolved clip.m4a to the made-up Files identity 1f:abababababababababababababababababababababababababababababababab. The person granted the transcription Python, its environment and its model cache.",
       "hands_back": "text, segments with their words, language en, heard_whole true, produced_by mlx_whisper. Nothing is written; the person's file is unchanged."
     }
   ]

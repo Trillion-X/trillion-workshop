@@ -8,9 +8,11 @@
 //
 // Non-negotiable invariants
 //   1. A word or segment without finite times is dropped, never given guessed times.
-//   2. The person's file is never changed; hearARecording copies its bytes into a folder that is removed once heard.
+//   2. The person's file is never changed; the engine places a read-only copy in this run's folder and owns its cleanup.
 //   3. The model is the one named here (MODEL_REPO), not an input: the answer says which engine heard it.
 //   4. Refuses without `file`, in words; nothing is heard on a guess.
+//   5. A tool call names one Files identity at its namespace-file input. An identity left unplaced is refused before a
+//      host read: silently falling back to JSON pages can spend the whole run downloading without hearing anything.
 
 import { execFile } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
@@ -63,7 +65,8 @@ export async function hearWithMlx(file, { language = '', python } = {}) {
 
 /**
  * tool:transcribe-file: { file, program, language? } -> { text, segments: [{ start, end, text, words }], language, heard_whole, produced_by }.
- * `file` is the recording's name or identity in the person's files, read by the run's host. `program` is the path of the
+ * The tool row takes a recording's Files identity and the engine replaces it with its read-only staged path. Internal
+ * callers may still use a host-backed name; that compatibility is not the tool's public input. `program` is the path of the
  * Python with mlx_whisper that the person granted to this run (computer.start-a-program, program_kind voice-model); it is
  * never a default, so a run without a grant is refused in words.
  */
@@ -73,6 +76,9 @@ export async function transcribeAFile(input, host, { hear = hearWithMlx } = {}) 
   }
   if (!String(input?.program ?? '').trim()) {
     throw Object.assign(new Error('Give `program`: the Python with mlx_whisper that the person granted to this run.'), { status: 400 });
+  }
+  if (/^(?:1f|12):[0-9a-f]{64}$/.test(String(input.file))) {
+    throw Object.assign(new Error('The recording was not placed in this run. Call this tool with its namespace-file input through the engine so it reads the file in raw spans before transcription.'), { code: 'recording_not_placed' });
   }
   return hearARecording({ file: input.file, model_path: MODEL_REPO, language: input.language ?? '' }, host, {
     hear: (file, _hearing) => hear(file, { language: input.language ?? '', python: input.program }),
