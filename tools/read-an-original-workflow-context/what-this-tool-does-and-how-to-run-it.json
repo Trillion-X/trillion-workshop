@@ -181,8 +181,35 @@
             "-"
           ],
           "stdin": {
-            "fill": {
-              "from": "input"
+            "answers": {
+              "fill": {
+                "from": "input",
+                "field": "answers"
+              }
+            },
+            "after": {
+              "fill": {
+                "from": "input",
+                "field": "after"
+              }
+            },
+            "expected_snapshot": {
+              "fill": {
+                "from": "input",
+                "field": "expected_snapshot"
+              }
+            },
+            "limit": {
+              "fill": {
+                "from": "input",
+                "field": "limit"
+              }
+            },
+            "sections": {
+              "fill": {
+                "from": "input",
+                "field": "sections"
+              }
             }
           }
         },

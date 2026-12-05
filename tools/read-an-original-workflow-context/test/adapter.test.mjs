@@ -20,8 +20,20 @@ test('the granted original folder reaches the real native reader and returns its
   assert.equal(ran.calls.length,0,'no account/database/engine request is made');
 });
 
-test('caller command text cannot replace the fixed context operation',async()=>{
-  const sample=row.verify[0];const ran=await runRow(row,{...sample.input,command:'start another workflow'},sample);
-  assert.equal(ran.cannot,undefined,ran.cannot);assert.notEqual(ran.code,0);
-  assert.match(ran.stderr,/unknown field.*command/);assert.equal(ran.calls.length,0);
+test('the grant envelope and foreign command fields never reach native reader options',async()=>{
+  const sample=row.verify[0];const ran=await runRow(row,{...sample.input,
+    computer:{'read-a-folder':{folder:'/not-the-admitted-folder'}},command:'start another workflow'},sample);
+  assert.equal(ran.cannot,undefined,ran.cannot);assert.equal(ran.code,0,ran.stderr);
+  const result=select(ran.last,row.result_selector);
+  assert.equal(result.read_only,true);assert.equal(result.state.waiting[0].step,'edit');
+  assert.deepEqual(result.answers.selected.script.answer,{text:'Already accepted sample words'});
+  assert.equal(ran.calls.length,0);
+});
+
+test('omitted reader options retain native defaults without manufacturing null values',async()=>{
+  const sample=row.verify[0];const ran=await runRow(row,{},sample);
+  assert.equal(ran.cannot,undefined,ran.cannot);assert.equal(ran.code,0,ran.stderr);
+  const result=select(ran.last,row.result_selector);
+  assert.equal(result.state.waiting[0].step,'edit');assert.equal(result.answers.rows.length,1);
+  assert.deepEqual(result.answers.selected,{});assert.equal(ran.calls.length,0);
 });
