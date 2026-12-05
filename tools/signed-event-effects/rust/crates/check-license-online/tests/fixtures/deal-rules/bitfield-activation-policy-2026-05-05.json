@@ -1,0 +1,229 @@
+{
+  "policy_id": "bitfield-activation-policy-2026-05-05",
+  "policy_hash": "1f:a53b7f6a31ae4c85cfd94ac6147ef03f141b2c8dd0509f3c3e4db2fd5c0adfc0",
+  "version": "2026-05-05",
+  "meter_units": {
+    "units": [
+      {
+        "unit_id": "activated_device_month",
+        "display_name": "Activated device month",
+        "trusted_event_source": "check_license_online.accepted_activation_events",
+        "resource_id": "bitfield.runtime.activation",
+        "quantity": {
+          "value": "1"
+        },
+        "event_id_scope": "accepted-activation-events",
+        "precision": 0,
+        "projections": [
+          {
+            "projection_id": "activated_device_month",
+            "metric_id": "activated_device_month",
+            "source_id": "check_license_online.accepted_activation_events",
+            "operator": {
+              "operator": "active_set_dimension",
+              "dimension_id": "device_id"
+            }
+          }
+        ]
+      },
+      {
+        "unit_id": "artifact_fetch",
+        "display_name": "Artifact fetch",
+        "trusted_event_source": "check_license_online.artifact_fetch",
+        "resource_id": "bitfield.runtime.artifact",
+        "quantity": {
+          "value": "1"
+        },
+        "event_id_scope": "artifact-fetch",
+        "precision": 0
+      },
+      {
+        "unit_id": "install_count",
+        "display_name": "Install count",
+        "trusted_event_source": "runtime_kit.install",
+        "precision": 0
+      },
+      {
+        "unit_id": "runtime_launch",
+        "display_name": "Runtime launch",
+        "trusted_event_source": "runtime_kit.launch",
+        "precision": 0
+      },
+      {
+        "unit_id": "sync_operation",
+        "display_name": "Sync operation",
+        "trusted_event_source": "runtime_kit.sync_operation",
+        "precision": 0
+      },
+      {
+        "unit_id": "runtime_job",
+        "display_name": "Runtime job",
+        "trusted_event_source": "runtime_kit.runtime_job",
+        "precision": 0
+      },
+      {
+        "unit_id": "seat_membership",
+        "display_name": "Seat membership",
+        "trusted_event_source": "signed_agreement.seat_membership",
+        "precision": 0
+      },
+      {
+        "unit_id": "custom_event",
+        "display_name": "Custom event",
+        "trusted_event_source": "signed_event_source.custom",
+        "precision": 0
+      },
+      {
+        "unit_id": "signup_started",
+        "display_name": "Signup started",
+        "trusted_event_source": "account_portal.signup_started",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_signup",
+        "display_name": "Account signup",
+        "trusted_event_source": "account_portal.account_signup",
+        "precision": 0
+      },
+      {
+        "unit_id": "paid_conversion",
+        "display_name": "Paid conversion",
+        "trusted_event_source": "payment_boundary.paid_conversion",
+        "precision": 0
+      },
+      {
+        "unit_id": "quote_reserved",
+        "display_name": "Quote reserved",
+        "trusted_event_source": "check_license_online.quote_reserved",
+        "precision": 0
+      },
+      {
+        "unit_id": "referral_code_created",
+        "display_name": "Referral code created",
+        "trusted_event_source": "account_portal.referral_code_created",
+        "precision": 0
+      },
+      {
+        "unit_id": "referral_signup",
+        "display_name": "Referral signup",
+        "trusted_event_source": "account_portal.referral_signup",
+        "precision": 0
+      },
+      {
+        "unit_id": "referral_paid_conversion",
+        "display_name": "Referral paid conversion",
+        "trusted_event_source": "payment_boundary.referral_paid_conversion",
+        "precision": 0
+      },
+      {
+        "unit_id": "referral_reward_credit",
+        "display_name": "Referral reward credit",
+        "trusted_event_source": "check_license_online.referral_reward_credit",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_plan_change",
+        "display_name": "Account plan change",
+        "trusted_event_source": "account_portal.account_plan_change",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_pause",
+        "display_name": "Account pause",
+        "trusted_event_source": "account_portal.account_pause",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_resume",
+        "display_name": "Account resume",
+        "trusted_event_source": "account_portal.account_resume",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_cancel",
+        "display_name": "Account cancel",
+        "trusted_event_source": "account_portal.account_cancel",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_deletion_request",
+        "display_name": "Account deletion request",
+        "trusted_event_source": "account_portal.account_deletion_request",
+        "precision": 0
+      },
+      {
+        "unit_id": "account_deletion_cancel",
+        "display_name": "Account deletion cancel",
+        "trusted_event_source": "account_portal.account_deletion_cancel",
+        "precision": 0
+      }
+    ]
+  },
+  "trusted_action_signers": [],
+  "contracts": [
+    {
+      "contract_id": "personal-runtime",
+      "display_name": "Personal Runtime",
+      "primitives": [
+        {
+          "kind": "commitment",
+          "effect_id": "personal-monthly",
+          "amount": {
+            "currency": "USD",
+            "minor_units": 2500
+          },
+          "schedule": {
+            "operator": "period",
+            "arguments": {
+              "unit": "month",
+              "quantity": 1
+            }
+          }
+        },
+        {
+          "kind": "grant_access",
+          "effect_id": "personal-activation-grant",
+          "resource_id": "bitfield.runtime.activation",
+          "meter_unit_id": "activated_device_month",
+          "projection_id": "activated_device_month",
+          "included_quantity": {
+            "value": "5"
+          },
+          "constraints": []
+        }
+      ]
+    },
+    {
+      "contract_id": "builder-runtime",
+      "display_name": "Builder Runtime",
+      "primitives": [
+        {
+          "kind": "commitment",
+          "effect_id": "builder-monthly",
+          "amount": {
+            "currency": "USD",
+            "minor_units": 10000
+          },
+          "schedule": {
+            "operator": "period",
+            "arguments": {
+              "unit": "month",
+              "quantity": 1
+            }
+          }
+        },
+        {
+          "kind": "grant_access",
+          "effect_id": "builder-activation-grant",
+          "resource_id": "bitfield.runtime.activation",
+          "meter_unit_id": "activated_device_month",
+          "projection_id": "activated_device_month",
+          "included_quantity": {
+            "value": "100"
+          },
+          "constraints": []
+        }
+      ]
+    }
+  ]
+}

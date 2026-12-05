@@ -1,0 +1,81 @@
+{
+  "contract": "entitlement.activation_license_state_codes",
+  "states": [
+    {
+      "variant": "Valid",
+      "code": "valid"
+    },
+    {
+      "variant": "LeaseMissing",
+      "code": "LEASE_MISSING"
+    },
+    {
+      "variant": "LeaseSignatureMissing",
+      "code": "LEASE_SIGNATURE_MISSING"
+    },
+    {
+      "variant": "ManifestMissing",
+      "code": "LEASE_MANIFEST_MISSING"
+    },
+    {
+      "variant": "ManifestSignatureMissing",
+      "code": "LEASE_MANIFEST_SIGNATURE_MISSING"
+    },
+    {
+      "variant": "PublisherKeyMissing",
+      "code": "LEASE_PUBLISHER_KEY_MISSING"
+    },
+    {
+      "variant": "DeviceKeyMissing",
+      "code": "LEASE_DEVICE_KEY_MISSING"
+    },
+    {
+      "variant": "Expired",
+      "code": "LEASE_EXPIRED"
+    },
+    {
+      "variant": "OriginNotAllowed",
+      "code": "LEASE_ORIGIN_NOT_ALLOWED"
+    },
+    {
+      "variant": "EnvironmentUnauthorized",
+      "code": "LEASE_ENVIRONMENT_UNAUTHORIZED"
+    },
+    {
+      "variant": "BundleUnauthorized",
+      "code": "LEASE_BUNDLE_UNAUTHORIZED"
+    },
+    {
+      "variant": "ClockTamperingDetected",
+      "code": "LEASE_CLOCK_TAMPERING_DETECTED"
+    },
+    {
+      "variant": "ManifestBindingMismatch",
+      "code": "LEASE_MANIFEST_BINDING_MISMATCH"
+    },
+    {
+      "variant": "DeviceBindingMismatch",
+      "code": "LEASE_DEVICE_BINDING_MISMATCH"
+    },
+    {
+      "variant": "RevocationEpochStale",
+      "code": "LEASE_REVOCATION_EPOCH_STALE"
+    },
+    {
+      "variant": "LeaseInvalidFormat",
+      "code": "LEASE_INVALID_FORMAT"
+    },
+    {
+      "variant": "LeaseSignatureInvalid",
+      "code": "LEASE_SIGNATURE_INVALID"
+    },
+    {
+      "variant": "ManifestSignatureInvalid",
+      "code": "LEASE_MANIFEST_SIGNATURE_INVALID"
+    },
+    {
+      "variant": "ResourceConstraintInvalid",
+      "code": "GRANT_RESOURCE_CONSTRAINT_INVALID"
+    }
+  ]
+}

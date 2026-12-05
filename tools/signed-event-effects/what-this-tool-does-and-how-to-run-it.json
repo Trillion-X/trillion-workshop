@@ -1,0 +1,106 @@
+{
+  "kind": "tool-rows",
+  "record_set": "signed-event-effects-tool-rows",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "id": "tool:admit-signed-event-effects",
+        "label": "Admit an event through the original Rust authority",
+        "job": "Sign one event payload with my held signing key and admit it through the original Rust signed-effects authority",
+        "description": "Runs the original Rust admission client. The payload and signing seed are files; the seed value is never an argument or an answer. A successful result is the authority admission response, not a supplied or simulated verifier reply.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "arguments"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "Original Rust CLI flags and non-secret file paths. Never put seed or credential values in this list."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "Build this pinned Workshop source with tools/signed-event-effects/do-work/build-native.sh"
+          ],
+          "run": "tools/signed-event-effects/built/native/admit-signed-event-effects {arguments}",
+          "needs": [
+            "the native programs built from this pinned Workshop source",
+            "the existing signer seed file and authority binding"
+          ],
+          "say": "Use the original Rust CLI contract. Keep seed and object-store credential values inside their held files. Report only its non-secret receipt."
+        },
+        "provenance": {
+          "source": "Original Rust check-license-online source, Architect f34437cda96f028e7ea1edee220f31e74b45a5d9; complete build closure relocated here."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "id": "tool:publish-signed-event-effect-state",
+        "label": "Publish the original signed lifecycle state",
+        "job": "Verify, sign and publish my existing lifecycle bundle and observed fact set through the original Rust publisher",
+        "description": "Runs the original Rust lifecycle-state publisher, including its dry-run proof mode. The signing seed and object-store settings arrive as files. It refuses an unsatisfied lifecycle projection and does not create readiness facts.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "arguments"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "Original Rust CLI flags and non-secret file paths. Never put seed or credential values in this list."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "Build this pinned Workshop source with tools/signed-event-effects/do-work/build-native.sh"
+          ],
+          "run": "tools/signed-event-effects/built/native/publish_signed_event_effect_state {arguments}",
+          "needs": [
+            "the native programs built from this pinned Workshop source",
+            "the existing publisher seed, public key, object-store settings and observed fact set"
+          ],
+          "say": "Use the original Rust CLI contract. Keep seed and object-store credential values inside their held files. Report only its non-secret receipt."
+        },
+        "provenance": {
+          "source": "Original Rust check-license-online source, Architect f34437cda96f028e7ea1edee220f31e74b45a5d9; complete build closure relocated here."
+        }
+      }
+    }
+  ]
+}

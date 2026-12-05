@@ -1,0 +1,18 @@
+{
+  "owner": "tools/signed-event-effects",
+  "language": "rust",
+  "manifest": "rust/Cargo.toml",
+  "package": "check-license-online",
+  "build": "do-work/build-native.sh",
+  "output": "built/native",
+  "programs": [
+    "check-license-online",
+    "admit-signed-event-effects",
+    "publish_signed_event_effect_state",
+    "merge_trial_rule_into_account_bundle",
+    "emit_issuer_v2_trial_bundle",
+    "write-protected-runtime-local-device-identity",
+    "write-protected-runtime-permission-files"
+  ],
+  "source_layout": "original minimal outer workspace plus original nested signed-event-effects workspace"
+}

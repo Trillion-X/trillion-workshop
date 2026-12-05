@@ -1,0 +1,18 @@
+{
+  "steps": [
+    {
+      "id": "original-rust-linux-build-and-tests",
+      "run": [
+        "node",
+        "{checkout}/tools/signed-event-effects/checks/verify-linux.mjs",
+        "--root",
+        "{checkout}",
+        "--commit",
+        "{commit}",
+        "--out",
+        "{out}/original-rust-linux"
+      ],
+      "seconds": 5500
+    }
+  ]
+}

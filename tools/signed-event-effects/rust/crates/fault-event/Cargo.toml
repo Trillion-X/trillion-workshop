@@ -1,0 +1,12 @@
+[package]
+name = "fault-event"
+version = "0.1.0"
+edition = "2021"
+description = "Cross-injector fault event primitive — one shape every fault injector emits, one stream every oracle consumes."
+
+[lib]
+name = "fault_event"
+path = "src/lib.rs"
+
+[dependencies]
+# Zero dependencies — pure leaf crate, Physics-layer primitive.

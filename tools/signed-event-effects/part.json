@@ -1,0 +1,10 @@
+{
+  "exports": {
+    "source": "rust/Cargo.toml",
+    "programs": "read-data/programs.json"
+  },
+  "public": [
+    "rust/Cargo.toml",
+    "read-data/programs.json"
+  ]
+}
