@@ -213,7 +213,9 @@ def pip_ready(cid: str, man: Optional[Dict[str, Any]] = None) -> bool:
     if spec is None:
         return False
     mod = spec["import"]
-    if _in_venv():
+    # A confined hearing run already uses its explicitly granted Python. Its private SHOWTIME_HOME holds caches only,
+    # not another environment; check this interpreter instead of looking for a nonexistent run-home/venv.
+    if models_read_only() or _in_venv():
         importlib.invalidate_caches()
         return importlib.util.find_spec(mod) is not None
     vpy = _venv_python()

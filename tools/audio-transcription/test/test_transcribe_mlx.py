@@ -108,6 +108,23 @@ class ScopedModels(unittest.TestCase):
             self.assertEqual(transcribe_mlx.scoped_model_path("mlx-community/whisper-small-mlx", Path("/granted")),
                              "/granted/hub/snapshots/existing")
         snapshot.assert_called_once_with(repo_id="mlx-community/whisper-small-mlx", cache_dir="/granted/hub", local_files_only=True)
+        snapshot.reset_mock()
+        with mock.patch.object(transcribe_mlx.whisper_here, "engine", return_value="mlx", create=True), \
+             mock.patch.dict(sys.modules, {"huggingface_hub": types.SimpleNamespace(snapshot_download=snapshot)}):
+            transcribe_mlx.scoped_model_path("auto", Path("/granted"))
+        snapshot.assert_called_once_with(repo_id="mlx-community/whisper-large-v3-turbo", cache_dir="/granted/hub", local_files_only=True)
+
+    def test_an_installed_dependency_uses_the_granted_current_python_without_a_run_home_venv(self):
+        manifest = {"lazy_pip": {"test-engine": {"description": "An engine", "import": "json"}}}
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {"SHOWTIME_READONLY_MODELS": "1", "SHOWTIME_HOME": tmp}), \
+             mock.patch.object(lazy, "manifest", return_value=manifest), mock.patch.object(lazy, "_in_venv", return_value=False), \
+             mock.patch.object(lazy.plat, "find_tool") as find, mock.patch.object(lazy.subprocess, "run") as run:
+            self.assertFalse((Path(tmp) / "venv").exists())
+            self.assertTrue(lazy.pip_ready("test-engine"))
+            lazy.ensure_pip("test-engine", "transcription")
+        find.assert_not_called()
+        run.assert_not_called()
 
     def test_read_only_models_refuse_local_seed_installs_before_any_write(self):
         setup = mock.Mock()
