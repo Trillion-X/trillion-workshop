@@ -11,9 +11,10 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { dependencySettings, prepareNodeDependencies } from './prepare-dependencies.mjs';
 
 const CUTTER = 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py';
-const PHASES = new Set(['inspect', 'timeline', 'lay-out', 'storyboard', 'build']);
+const PHASES = new Set(['inspect', 'prepare-runtime', 'timeline', 'lay-out', 'storyboard', 'build']);
 const HASH = /^[a-f0-9]{64}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const RESULT_BYTES = 8 * 1024 * 1024;
@@ -66,8 +67,9 @@ export function prepare(job) {
   if (job.version !== 1 || !SLUG.test(job.slug ?? '')) refuse('The job needs version 1 and one plan slug.');
   fields(job.run, ['run', 'recipe', 'step'], 'job.run');
   if (Object.values(job.run).length !== 3 || Object.values(job.run).some(value => typeof value !== 'string' || !value.trim())) refuse('The job needs its original run, recipe and step.');
-  fields(job.runtime, ['python', 'workshop', 'path_prefix', 'entrypoint_sha256', 'offline_models'], 'job.runtime');
+  fields(job.runtime, ['python', 'workshop', 'path_prefix', 'entrypoint_sha256', 'offline_models', 'node_dependencies'], 'job.runtime');
   if (job.runtime.offline_models !== undefined && typeof job.runtime.offline_models !== 'boolean') refuse('runtime.offline_models must be a boolean.');
+  const nodeDependencies = dependencySettings(job.runtime);
   const python = absolute(job.runtime.python, 'runtime.python');
   const workshop = absolute(job.runtime.workshop, 'runtime.workshop');
   if (!Array.isArray(job.runtime.path_prefix) || job.runtime.path_prefix.some(path => typeof path !== 'string' || path.includes(':'))) refuse('runtime.path_prefix must list program folders.');
@@ -114,7 +116,8 @@ export function prepare(job) {
   const evidence = {
     run: job.run, slug: job.slug, request: { path: request.path, json_sha256: request.json_sha256 },
     plan: { path: plan.path, json_sha256: plan.json_sha256 }, supporting_json: support.map(({ path, json_sha256 }) => ({ path, json_sha256 })),
-    runtime: { python, workshop, entrypoint, entrypoint_sha256, offline_models: job.runtime.offline_models === true }, final: describe(final), lock: describe(lock),
+    runtime: { python, workshop, entrypoint, entrypoint_sha256, offline_models: job.runtime.offline_models === true,
+      ...(nodeDependencies ? { node_dependencies: nodeDependencies } : {}) }, final: describe(final), lock: describe(lock),
     existing: { work: inventory(join(folders.work, job.slug)), seen: inventory(folders.seen), specs: inventory(folders.specs), voice: inventory(absolute(req.voice?.folder, 'request.voice.folder')) }
   };
   return { job, request, plan, python, workshop, entrypoint, final, lock, evidence };
@@ -137,7 +140,7 @@ function lastAnswer(path) {
 
 /** Each phase leaves its exact continuity evidence and result in the check's new output folder. */
 export function continueCut({ jobFile, phase, out }) {
-  if (!PHASES.has(phase)) refuse('phase must be inspect, timeline, lay-out, storyboard or build.');
+  if (!PHASES.has(phase)) refuse('phase must be inspect, prepare-runtime, timeline, lay-out, storyboard or build.');
   const job = JSON.parse(readFileSync(jobFile, 'utf8'));
   let ready = prepare(job);
   out = absolute(out, 'out');
@@ -147,7 +150,12 @@ export function continueCut({ jobFile, phase, out }) {
   const reportFile = join(out, `${phase}.json`);
   let token;
   try {
-    if (phase !== 'inspect') {
+    if (phase === 'prepare-runtime') {
+      if (existsSync(ready.lock)) refuse(`A continuation already holds ${ready.lock}; inspect its owner before preparing its runtime.`);
+      report.runtime.node_dependencies = prepareNodeDependencies(job.runtime, { linkIfMissing: true });
+      prepare(job);
+      report.status = 'runtime_prepared';
+    } else if (phase !== 'inspect') {
       if (existsSync(ready.lock)) refuse(`A continuation already holds ${ready.lock}; inspect its owner before another pass.`);
       if (['build', 'lay-out', 'storyboard'].includes(phase)) {
         if (existsSync(ready.final)) refuse(`The final already exists: ${ready.final}. Review it before deciding whether another build is needed.`);
@@ -156,6 +164,7 @@ export function continueCut({ jobFile, phase, out }) {
         ready = prepare(job);
         if (existsSync(ready.final)) refuse('A final appeared before this build acquired its claim.');
       }
+      if (job.runtime.node_dependencies) report.runtime.node_dependencies = prepareNodeDependencies(job.runtime);
       writeFileSync(join(out, `${phase}-started.json`), `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
       const stdoutPath = join(out, `${phase}.stdout.log`);
       const stderrPath = join(out, `${phase}.stderr.log`);
@@ -191,6 +200,7 @@ export function continueCut({ jobFile, phase, out }) {
       report.status = report.ok ? ({ build: 'built', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', timeline: 'timeline_measured' }[phase]) : 'failed';
       // The immutable request is the continuity boundary. Detect drift even if another writer raced the command.
       prepare(job);
+      if (job.runtime.node_dependencies) prepareNodeDependencies(job.runtime);
       report.final = describe(ready.final);
     }
   } catch (error) {
@@ -210,7 +220,7 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|timeline|lay-out|storyboard|build --out <new check output folder>');
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|timeline|lay-out|storyboard|build --out <new check output folder>');
     const result = continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;
