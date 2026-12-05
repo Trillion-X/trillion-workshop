@@ -61,6 +61,18 @@ including the receipt itself, then moves the deliverable to its original declare
 destination. It never renders again to retry file metadata. An existing final,
 changed artifact, changed checkpoint or competing continuation claim refuses.
 
+The successful producer preserves three distinct edit representations. `edit` is
+the immutable captured plan; `render_edit` is the exact input passed to the media
+renderer, including its temporary Files roads. After rendering, `actual_edit`
+normalizes only those proven roads back to their Files identity and `/audio`
+suffix, with every timing, source, grade and audio field checked against the plan.
+If the graphics renderer genuinely omitted an optional sound, only that declared
+placement is absent from a new durable actual edit. Otherwise `actual_edit`
+references the unchanged captured edit. `actual_edit_evidence` pins all three
+representations and records exact removed placements; the existing keeper keeps
+the new evidence and any new edit before they are handed downstream. This does
+not rerender or modify a video to make its metadata agree.
+
 If another declared-input preservation pass is still active, `storyboard-samples` renders the same sampled pictures and graphics and writes the normal manifest and keep-list without starting a keeper. Its result explicitly records `kept: false` and `approved: false`. After that preservation finishes, pin the resulting manifest, sample edit, keep list and every artifact identity in a new owner job, then run `keep-storyboard` on those exact bytes. The final build still requires a real kept-storyboard receipt and visual review.
 
 If sampling finished some pieces before a decoded-frame failure, `sample_recovery`

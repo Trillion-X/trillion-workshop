@@ -619,6 +619,33 @@ def bind_streams(edit, req, streams):
     return out
 
 
+def durable_actual_edit(planned, rendered, optional_sound, absent_sound):
+    """Describe the edit actually rendered without retaining temporary Files roads."""
+    absent = set(absent_sound)
+    if len(absent) != len(absent_sound) or not absent.issubset(set(optional_sound)):
+        refuse("Actual edit omits a sound outside the declared optional graphics outputs")
+    expected, actual = copy.deepcopy(planned), copy.deepcopy(rendered)
+    rows = expected["audio_graph"]["narration"]
+    removed = [{"index": i, "placement": row} for i, row in enumerate(rows) if row["artifact"] in absent]
+    if {r["placement"]["artifact"] for r in removed} != absent:
+        refuse("An omitted optional sound is not a placement in the captured edit")
+    expected["audio_graph"]["narration"] = [row for row in rows if row["artifact"] not in absent]
+    bindings = []
+    for i, clip in enumerate(actual["spine"]["segments"]):
+        identity, suffix = file_source(clip["source"])
+        clip["source"] = identity + suffix
+        bindings.append({"path": ["spine", "segments", i, "source"], "identity": identity, "suffix": suffix})
+    for i, row in enumerate(actual["audio_graph"]["narration"]):
+        if not row["artifact"].startswith("/"):
+            identity, suffix = file_source(row["artifact"])
+            row["artifact"] = identity + suffix
+            bindings.append({"path": ["audio_graph", "narration", i, "artifact"], "identity": identity, "suffix": suffix})
+    if actual != expected:
+        refuse("The actual renderer edit changed more than Files roads or its explicitly absent optional sound")
+    return actual, {"protocol": "durable-actual-cut-edit/1", "stream_bindings": bindings,
+                    "removed_optional_sound": removed, "all_other_fields_preserved": True}
+
+
 def checkpoint_layout_check(bound, req, plan, rules, manifest, spec, renderer, geometry, work):
     """Use the existing person reader and dry checker on the corrected actual picture geometry."""
     from concurrent.futures import ThreadPoolExecutor
@@ -772,17 +799,30 @@ def render_checkpoint(job, out):
     if any(not check["passed"] for check in checks):
         refuse("An original local render check failed; inspect its saved result")
     verify_job(job)
+    # Preserve the exact played-audio graph after rendering, without changing the renderer input or the captured plan.
+    actual, actual_proof = durable_actual_edit(edit, json.loads(raw(out / "render-edit.json")),
+                                               manifest["optional_generated_sound"], absent_sound)
+    actual_path = work / "edit.json"
+    if actual_proof["removed_optional_sound"]:
+        actual_path = out / "actual-edit.json"
+        write_new(actual_path, encoded(actual))
+    actual_proof.update({"planned_edit": evidence(work / "edit.json"), "render_edit": evidence(out / "render-edit.json"),
+                         "actual_edit": evidence(actual_path)})
+    write_new(out / "actual-edit-evidence.json", encoded(actual_proof))
     # The keeper receives a bounded, declared set of captured inputs and produced artifacts.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import storyboard
     items = [(p["path"], "intermediate") for p in checkpoint_inputs(job)]
     items += [(str(out / "execution-job.json"), "intermediate"), (str(out / "render-edit.json"), "intermediate"),
-              (str(out / "geometry.json"), "intermediate")]
+              (str(out / "geometry.json"), "intermediate"), (str(out / "actual-edit-evidence.json"), "intermediate")]
+    if actual_path != work / "edit.json":
+        items.append((str(actual_path), "intermediate"))
     items += [(str(p), "intermediate") for p in sorted(work.rglob("*")) if p.is_file() and p.suffix.lower() in scratch.VIDEO and p != unfinished]
     items += [(str(unfinished), "deliverable")]
     items += [(str(out / "layout-check.json"), "intermediate")]
     result = {"slug": job["slug"], "seconds": manifest["seconds"],
               "edit": str(work / "edit.json"), "render_edit": str(out / "render-edit.json"), "geometry": str(out / "geometry.json"),
+              "actual_edit": str(actual_path), "actual_edit_evidence": str(out / "actual-edit-evidence.json"),
               "timeline": str(work / "timeline.json"), "words": str(work / "words.json"), "spec": values["spec"],
               "framing": str(work / "framing.json"), "wholeness": whole, "checks": checks, "layout_check": [layout],
               "files_bytes": streams.read_so_far(), "absent_optional_graphics_sound": absent_sound,
