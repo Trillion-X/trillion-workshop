@@ -749,6 +749,7 @@ def render_checkpoint(job, out):
     drawn = {**spec, "id": ident, "still_bg": "none", "events": [{k: v for k, v in e.items() if k != "follows_speech"} for e in spec.get("events", [])]}
     bound = bind_streams(edit, req, streams)
     geometry = clip_geometry.geometry(bound, rules["frame"])
+    geometry["framing"] = json.loads(raw(work / "framing.json"))
     layout = checkpoint_layout_check(bound, req, plan, rules, manifest, spec, renderer, geometry, work)
     write_new(out / "layout-check.json", encoded(layout))
     write_new(out / "geometry.json", encoded(geometry))

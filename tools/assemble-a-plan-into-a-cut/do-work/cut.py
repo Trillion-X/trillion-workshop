@@ -1261,7 +1261,10 @@ def build(req, plan_file, make=True):
             'master_loudnorm': ln['I'], 'master_true_peak_dbfs': ln['TP'], 'master_loudness_range': ln['LRA'], 'master_loudnorm_linear': True}
     # what each clip's picture is and how far it is scaled (check R20: scale cap and source bitrate floor), beside the edit
     try:
-        (work / 'geometry.json').write_text(json.dumps(clip_geometry.geometry(edit, rules['frame']), indent=1))
+        geometry = clip_geometry.geometry(edit, rules['frame'])
+        if framed is not None:
+            geometry['framing'] = json.loads((work / 'framing.json').read_text())
+        (work / 'geometry.json').write_text(json.dumps(geometry, indent=1))
     except RuntimeError as e:
         raise Refused(f"{p.slug}: the picture of a clip's source could not be read for its geometry: {e}")
     took('geometry')
