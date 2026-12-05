@@ -3352,6 +3352,9 @@
       "result": {
        "type": "object",
        "required": [
+        "integrated_lufs",
+        "lra_lu",
+        "true_peak_dbfs",
         "ok",
         "reasons"
        ],
@@ -3360,19 +3363,25 @@
          "type": [
           "number",
           "null"
-         ]
+         ],
+         "description": "Measured LUFS; null only when FFmpeg explicitly reports -inf."
         },
         "true_peak_dbfs": {
          "type": [
           "number",
           "null"
-         ]
+         ],
+         "description": "Measured peak in dBFS; null only when FFmpeg explicitly reports -inf. Missing measurements are errors."
         },
         "ok": {
          "type": "boolean"
         },
         "reasons": {
          "type": "array"
+        },
+        "lra_lu": {
+         "type": "number",
+         "description": "Measured loudness range in LU, including a valid zero."
         }
        }
       }
@@ -3510,8 +3519,18 @@
       "output_selector": "$.result.integrated_lufs",
       "at_least": -120,
       "at_most": 10
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "1f:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "printf '%s\\n' '[Parsed_ebur128_0 @ sample] Summary:' '' '  Integrated loudness:' '    I: -14.0 LUFS' '  Loudness range:' '    LRA: 0.0 LU' '  True peak:' '    Peak: -3.0 dBFS' >&2"
+      }
      }
-    ]
+    ],
+    "result_selector": "$"
    }
   },
   {

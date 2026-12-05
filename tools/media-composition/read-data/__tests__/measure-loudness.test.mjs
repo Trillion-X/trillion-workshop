@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { measureLoudness, measureLoudnessAsync, loudnessGate, checkPublishLoudness } from '../../do-work/measure-loudness.mjs';
 
-let work, loud, quiet, atTarget;
+let work, loud, quiet, atTarget, silence;
 function ffmpeg(args) { execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' }); }
 
 before(() => {
@@ -26,6 +26,7 @@ before(() => {
   loud = join(work, 'loud.m4a'); ffmpeg(['-f', 'lavfi', '-i', 'sine=frequency=300:d=3', '-c:a', 'aac', loud]);
   quiet = join(work, 'quiet.m4a'); ffmpeg(['-i', loud, '-af', 'volume=-20dB', '-c:a', 'aac', quiet]);   // exactly -20 dB down
   atTarget = join(work, 'target.m4a'); ffmpeg(['-i', loud, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', atTarget]); // normalized to -14 LUFS
+  silence = join(work, 'silence.wav'); ffmpeg(['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '1', silence]);
 });
 
 test('a -20 dB attenuation lowers measured LUFS and true peak by ~20 (exact ground truth, L155)', () => {
@@ -54,4 +55,13 @@ test('the non-blocking measurement reads the same summary as the blocking one, a
   const blocking = measureLoudness(loud), async_ = await measureLoudnessAsync(loud);
   assert.deepEqual(async_, blocking);
   await assert.rejects(measureLoudnessAsync(join(work, 'missing.m4a')));
+  assert.throws(() => measureLoudness(join(work, 'missing.m4a')), /ffmpeg exited/);
+});
+
+test('real FFmpeg reports a nonfinite peak for generated digital silence without inventing a zero peak', async () => {
+  const measured = measureLoudness(silence);
+  assert.equal(measured.true_peak_dbfs, null);
+  assert.equal(measured.lra_lu, 0);
+  assert.ok(measured.integrated_lufs === null || measured.integrated_lufs <= -70);
+  assert.deepEqual(await measureLoudnessAsync(silence), measured);
 });
