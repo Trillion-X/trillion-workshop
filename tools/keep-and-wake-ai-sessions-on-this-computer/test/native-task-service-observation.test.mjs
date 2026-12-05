@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,8 +104,9 @@ test('the committed native step runs the fixed observer and creates one private 
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const root = fileURLToPath(new URL('../../../', import.meta.url));
   const declaration = JSON.parse(readFileSync(new URL('../checks/observe-native-task-service.json', import.meta.url), 'utf8'));
-  assert.equal(declaration.steps.length, 1);
-  const step = declaration.steps[0];
+  assert.equal(declaration.steps.length, 2);
+  assert.deepEqual(declaration.steps[0].run, ['node', '--test', 'tools/keep-and-wake-ai-sessions-on-this-computer/test/native-task-service-observation.test.mjs']);
+  const step = declaration.steps[1];
   const args = step.run.slice(1).map(word => word.replaceAll('{out}', folder));
   const run = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 15000 });
   assert.equal(run.status, 0, run.stderr);
@@ -113,4 +114,104 @@ test('the committed native step runs the fixed observer and creates one private 
   assert.equal(JSON.parse(readFileSync(output, 'utf8')).schema, 'native-task-service-observation/v1');
   assert.equal(statSync(output).mode & 0o777, 0o600);
   assert.doesNotMatch(run.stdout, /PRIVATE_|credential_value|account_key/);
+});
+
+test('Claude settings project route origins and hook hashes without credentials or raw commands', t => {
+  const f = fixture(t);
+  const project = join(f.personHome, 'dev');
+  const explicit = join(f.personHome, '.trillion/claude-proxy-settings.json');
+  const command = 'node /private/PRIVATE_HOOK --key PRIVATE_COMMAND_KEY';
+  writeJson(f.row, { chosen_ai: 'codex', working_folder: project, ais: [{ id: 'claude',
+    env: { ANTHROPIC_BASE_URL: 'http://user:PRIVATE_PROVIDER_PASSWORD@127.0.0.1:8123/PRIVATE_PROVIDER_PATH?key=PRIVATE_QUERY',
+      ANTHROPIC_API_KEY: 'PRIVATE_PROVIDER_KEY', ENABLE_TOOL_SEARCH: 'true' } }] });
+  writeJson(f.local, { claude_settings_file: explicit });
+  writeJson(join(f.personHome, '.claude/settings.json'), { env: {
+    ANTHROPIC_BASE_URL: 'https://user:PRIVATE_PASSWORD@proxy.example.test/PRIVATE_PATH?key=PRIVATE_QUERY#PRIVATE_FRAGMENT',
+    ANTHROPIC_AUTH_TOKEN: 'PRIVATE_TOKEN', ENABLE_TOOL_SEARCH: true }, apiKeyHelper: 'echo PRIVATE_HELPER',
+    hooks: { PreToolUse: [{ matcher: 'PRIVATE_MATCHER', hooks: [{ type: 'command', command }] }] } });
+  writeJson(join(project, '.claude/settings.json'), { env: { ENABLE_TOOL_SEARCH: 'false' }, disableAllHooks: false });
+  writeJson(join(project, '.claude/settings.local.json'), { env: { ANTHROPIC_API_KEY: 'PRIVATE_LOCAL_KEY' } });
+  writeJson(explicit, { env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:8082/v1' }, apiKeyHelper: 'PRIVATE_HELPER' });
+  const before = [f.row, f.local, explicit].map(file => readFileSync(file, 'utf8'));
+  const result = observeNativeTaskService(f.options);
+  const route = result.services[0].settings.claude_route;
+  assert.equal(route.availability_tested, false);
+  assert.equal(route.process_environment_observed, false);
+  assert.equal(route.effective_route_proved, false);
+  assert.equal(route.explicit_settings_configured, true);
+  assert.equal(route.working_folder_status, 'inside-home');
+  assert.equal(route.provider_rows[0].env.anthropic_base_url.origin, 'http://127.0.0.1:8123');
+  const files = Object.fromEntries(route.files.map(file => [file.role, file]));
+  assert.equal(files.user.env.anthropic_base_url.origin, 'https://proxy.example.test');
+  assert.equal(files.user.env.enable_tool_search, 'true');
+  assert.equal(files.user.api_key_helper_present, true);
+  assert.deepEqual(files.user.hooks.events[0].command_sha256, [createHash('sha256').update(command).digest('hex')]);
+  assert.equal(files['project-local'].status, 'read');
+  assert.equal(files.project.env.enable_tool_search, 'false');
+  assert.equal(files.explicit.env.anthropic_base_url.origin, 'http://127.0.0.1:8082');
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|\/private\/|user:|apiKeyHelper/);
+  assert.deepEqual([f.row, f.local, explicit].map(file => readFileSync(file, 'utf8')), before);
+});
+
+test('an explicit settings file cannot escape the home or name a credential file', t => {
+  const f = fixture(t);
+  const outside = mkdtempSync(join(tmpdir(), 'outside-claude-route-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const outsideSettings = join(outside, 'settings.json');
+  writeJson(outsideSettings, { env: { ANTHROPIC_BASE_URL: 'https://private.example.test' } });
+  for (const [file, expected] of [[outsideSettings, 'outside-home-refused'],
+    ['relative/settings.json', 'relative-path-refused'],
+    [join(f.personHome, '.claude/.credentials.json'), 'non-settings-path-refused'],
+    [join(f.personHome, '.codex/auth.json'), 'non-settings-path-refused'],
+    [join(f.personHome, '.trillion/vault.json'), 'non-settings-path-refused'],
+    [join(f.personHome, 'settings.txt'), 'non-settings-path-refused']]) {
+    writeJson(f.local, { claude_settings_file: file });
+    const route = observeNativeTaskService(f.options).services[0].settings.claude_route;
+    assert.equal(route.files.find(one => one.role === 'explicit').status, expected);
+    assert.doesNotMatch(JSON.stringify(route), /private\.example|credentials\.json|auth\.json|vault\.json/);
+  }
+  const linked = join(f.personHome, 'linked');
+  symlinkSync(outside, linked, 'dir');
+  writeJson(f.local, { claude_settings_file: join(linked, 'settings.json') });
+  assert.equal(observeNativeTaskService(f.options).services[0].settings.claude_route.files.at(-1).status, 'outside-home-refused');
+  const leaf = join(f.personHome, 'settings.json');
+  symlinkSync(outsideSettings, leaf);
+  writeJson(f.local, { claude_settings_file: leaf });
+  assert.equal(observeNativeTaskService(f.options).services[0].settings.claude_route.files.at(-1).status, 'unreadable');
+});
+
+test('fixed project settings also refuse outside-home working folders and ancestor symlinks', t => {
+  const f = fixture(t);
+  const outside = mkdtempSync(join(tmpdir(), 'outside-project-route-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  writeJson(join(outside, '.claude/settings.json'), { env: { ANTHROPIC_BASE_URL: 'https://private.example.test' } });
+  writeJson(f.row, { working_folder: outside });
+  let route = observeNativeTaskService(f.options).services[0].settings.claude_route;
+  assert.equal(route.working_folder_status, 'outside-or-invalid');
+  assert.deepEqual(route.files.map(file => file.role), ['user']);
+  const project = join(f.personHome, 'dev');
+  symlinkSync(outside, project, 'dir');
+  writeJson(f.row, { working_folder: project });
+  route = observeNativeTaskService(f.options).services[0].settings.claude_route;
+  assert.equal(route.files.find(file => file.role === 'project').status, 'outside-home-refused');
+  assert.doesNotMatch(JSON.stringify(route), /private\.example/);
+});
+
+test('invalid and oversized Claude settings never become defaults or expose their contents', t => {
+  const f = fixture(t);
+  const user = join(f.personHome, '.claude/settings.json');
+  writeJson(user, { env: { ANTHROPIC_BASE_URL: 'file:///PRIVATE_PATH', ENABLE_TOOL_SEARCH: 'PRIVATE_FLAG' },
+    hooks: 'PRIVATE_HOOK', disableAllHooks: 'PRIVATE_FLAG' });
+  let file = observeNativeTaskService(f.options).services[0].settings.claude_route.files[0];
+  assert.equal(file.env.anthropic_base_url.status, 'unsupported-scheme');
+  assert.equal(file.env.anthropic_base_url.origin, null);
+  assert.equal(file.env.enable_tool_search, 'other');
+  assert.equal(file.hooks.status, 'invalid');
+  assert.doesNotMatch(JSON.stringify(file), /PRIVATE_/);
+  writeFileSync(user, '{"secret":"PRIVATE_JSON",');
+  file = observeNativeTaskService(f.options).services[0].settings.claude_route.files[0];
+  assert.deepEqual(file, { role: 'user', status: 'invalid-json' });
+  writeFileSync(user, 'PRIVATE_BIG'.repeat(200000));
+  file = observeNativeTaskService(f.options).services[0].settings.claude_route.files[0];
+  assert.deepEqual(file, { role: 'user', status: 'over-byte-bound' });
 });

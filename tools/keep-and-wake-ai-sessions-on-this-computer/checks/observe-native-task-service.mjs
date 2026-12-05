@@ -2,13 +2,14 @@
 // The canonical process reader supplies argv, never environment. Only a live direct Node wake-sessions entry is
 // reported, with its program and entrypoint; further arguments are counted, never returned. Installed source is
 // hashed, never imported. The three fixed settings files supply only provider ids, the task-store held NAME and
-// reset timestamps. No credential file, Keychain, vault, task store, worker start or service control is accessed.
+// reset timestamps. Claude settings supply route origins, feature flags and hook hashes only, never credential values
+// or commands. No credential file, Keychain, vault, task store, worker start or service control is accessed.
 // O_NOFOLLOW rejects a symlink at the final file component; ancestor directories are not qualified as symlink-free.
 // These are current observations, not proof of loaded module bytes or permission to replace a task/process owner.
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProcessSnapshotSync } from '../../running-programs/read-data/process-snapshot.mjs';
 
@@ -63,10 +64,94 @@ const resetAt = value => {
 const loginNames = auth => Array.isArray(auth?.claude_token_names) ? auth.claude_token_names
   : Array.isArray(auth?.codex_logins) ? auth.codex_logins : typeof auth?.codex_login === 'string' ? [auth.codex_login] : [];
 
+const within = (parent, child) => {
+  const part = relative(parent, child);
+  return part === '' || !isAbsolute(part) && part !== '..' && !part.startsWith(`..${sep}`);
+};
+const flag = value => value == null ? 'unset' : value === true || value === 'true' ? 'true'
+  : value === false || value === 'false' ? 'false' : 'other';
+const originOf = value => {
+  if (value == null) return { status: 'unset', origin: null };
+  if (typeof value !== 'string' || value.length > 4096) return { status: 'invalid', origin: null };
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol)
+      ? { status: 'configured', origin: url.origin } : { status: 'unsupported-scheme', origin: null };
+  } catch { return { status: 'invalid', origin: null }; }
+};
+
+function envProjection(value) {
+  const env = plain(value) ? value : {};
+  const keys = Object.keys(env).filter(key => /^[A-Z_][A-Z0-9_]{0,79}$/.test(key)).sort();
+  return { keys: keys.slice(0, 128), keys_truncated: keys.length > 128,
+    anthropic_base_url: originOf(env.ANTHROPIC_BASE_URL), enable_tool_search: flag(env.ENABLE_TOOL_SEARCH) };
+}
+
+function hookProjection(value) {
+  if (value == null) return { status: 'unset', events: [] };
+  if (!plain(value)) return { status: 'invalid', events: [] };
+  const entries = Object.entries(value);
+  const events = entries.filter(([name]) => /^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(name)).slice(0, 32)
+    .map(([event, groups]) => {
+      const hooks = Array.isArray(groups) ? groups.slice(0, 128).flatMap(group => Array.isArray(group?.hooks) ? group.hooks.slice(0, 128) : []) : [];
+      const commands = hooks.filter(hook => hook?.type === 'command' && typeof hook.command === 'string');
+      return { event, configured_groups: Array.isArray(groups) ? groups.length : null,
+        command_count: commands.length, command_sha256: commands.slice(0, 128)
+          .map(hook => createHash('sha256').update(hook.command).digest('hex')),
+        truncated: Array.isArray(groups) && (groups.length > 128 || groups.some(group => Array.isArray(group?.hooks) && group.hooks.length > 128)) || commands.length > 128 };
+    });
+  return { status: 'configured', events, events_truncated: entries.length > events.length };
+}
+
+// Explicit configuration is data, not permission to inspect arbitrary files. Stay inside the person's physical
+// home, accept JSON settings only, refuse credential-looking paths and symlink leaves, and retain the 2 MiB bound.
+function boundedSettingsPath(value, personHome) {
+  if (typeof value !== 'string' || !value || value.length > 4096 || /[\0\r\n]/.test(value)) return { status: 'invalid-path' };
+  const expanded = value === '~' ? personHome : value.startsWith('~/') ? join(personHome, value.slice(2)) : value;
+  if (!isAbsolute(expanded)) return { status: 'relative-path-refused' };
+  const file = resolve(expanded);
+  if (!within(resolve(personHome), file)) return { status: 'outside-home-refused' };
+  if (!file.endsWith('.json') || /(?:^|[/\\._-])(?:auth|credentials?|tokens?|secrets?|vault|keychain|logins?)(?:[/\\._-]|$)/i.test(relative(personHome, file)))
+    return { status: 'non-settings-path-refused' };
+  try {
+    if (!within(realpathSync(personHome), realpathSync(dirname(file)))) return { status: 'outside-home-refused' };
+  } catch (error) { return { status: error.code === 'ENOENT' ? 'missing' : 'unreadable' }; }
+  return { status: 'bounded', file };
+}
+
+function claudeSettingsFile(role, file, personHome) {
+  const bounded = boundedSettingsPath(file, personHome);
+  if (bounded.status !== 'bounded') return { role, status: bounded.status };
+  const read = jsonOf(bounded.file);
+  if (read.status !== 'read') return { role, status: read.status };
+  return { role, status: 'read', env: envProjection(read.value.env),
+    api_key_helper_present: typeof read.value.apiKeyHelper === 'string' && Boolean(read.value.apiKeyHelper.trim()),
+    hooks: hookProjection(read.value.hooks), disable_all_hooks: flag(read.value.disableAllHooks) };
+}
+
+function claudeRouteAt(configured, kept, personHome) {
+  const files = [claudeSettingsFile('user', join(personHome, '.claude/settings.json'), personHome)];
+  const working = configured.working_folder;
+  const expanded = working === '~' ? personHome : typeof working === 'string' && working.startsWith('~/') ? join(personHome, working.slice(2)) : working;
+  const workingBounded = typeof expanded === 'string' && isAbsolute(expanded) && within(resolve(personHome), resolve(expanded));
+  if (workingBounded) {
+    files.push(claudeSettingsFile('project', join(expanded, '.claude/settings.json'), personHome));
+    files.push(claudeSettingsFile('project-local', join(expanded, '.claude/settings.local.json'), personHome));
+  }
+  if (kept.claude_settings_file != null) files.push(claudeSettingsFile('explicit', kept.claude_settings_file, personHome));
+  const providers = Array.isArray(configured.ais) ? configured.ais.filter(row => row?.id === 'claude') : [];
+  return { scope: 'declared-settings-only', process_environment_observed: false, availability_tested: false,
+    effective_route_proved: false, working_folder_status: workingBounded ? 'inside-home' : working == null ? 'unset' : 'outside-or-invalid',
+    explicit_settings_configured: kept.claude_settings_file != null,
+    provider_rows: providers.slice(0, 8).map(row => ({ env: envProjection(row.env),
+      work_mcp: row.work_mcp == null ? 'absent' : 'configured' })),
+    provider_rows_truncated: providers.length > 8, files };
+}
+
 function settingsAt(harness, personHome) {
   const shared = jsonOf(join(harness, 'take-open-work.json'));
   const helper = jsonOf(join(harness, 'wake-sessions.json'));
-  // A changed layout needs its own reviewed observation. Never follow a settings-supplied credential/file path.
+  // A changed worker layout needs its own reviewed observation. Claude settings have a separate bounded reader.
   if (shared.status !== 'read' || helper.status !== 'read'
     || shared.value.state_folder !== '~/.trillion/take-open-work'
     || helper.value.folder !== '~/.trillion/wake-sessions' || helper.value.settings_file !== 'settings.json'
@@ -89,6 +174,7 @@ function settingsAt(harness, personHome) {
     status: [row, local, resting].every(read => ['read', 'missing'].includes(read.status)) && !invalid.length ? 'read' : 'incomplete',
     files: { computer: row.status, local: local.status, resting: resting.status },
     chosen_ai: chosen, then_ai: then, tasks_store_credential_name: store,
+    claude_route: claudeRouteAt(configured, kept, personHome),
     ...(invalid.length ? { invalid_fields: invalid } : {}),
     // Report the saved timestamps, without inferring availability or exposing pooled login names/reason text.
     resting: Object.fromEntries(PROVIDERS.map(id => {

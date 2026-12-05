@@ -1,6 +1,15 @@
 {
-  "what": "Read-only native service observation. The existing canonical process reader supplies matching service PIDs, available process start times and program/entrypoint paths. The committed observer hashes four fixed copied source files, reports their modification times and projects provider ids, the task-store held name and reset timestamps from fixed settings paths. O_NOFOLLOW protects each final file component; ancestor directories are not qualified as symlink-free. It reads no credential file, changes no owner or service, and does not claim that current file bytes are loaded module bytes. Read back {out}/native-task-service-observation.json.",
+  "what": "Read-only native service observation after focused fixture validation. The existing canonical process reader supplies matching service PIDs, available process start times and program/entrypoint paths. The committed observer hashes four fixed copied source files and projects provider ids, the task-store held name and reset timestamps. Claude route observations project origins, flags and hook hashes from fixed home/project settings and one explicitly configured bounded JSON settings file; no credential values or raw commands are returned. Claude paths are checked against the physical home and O_NOFOLLOW protects final file components; this is not a race-free path admission or proof of the effective process environment. It changes no owner or service, launches no AI and does not claim current source bytes are loaded module bytes or a provider is available. Read back {out}/native-task-service-observation.json.",
   "steps": [
+    {
+      "id": "validate-native-task-service-observer",
+      "run": [
+        "node",
+        "--test",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/native-task-service-observation.test.mjs"
+      ],
+      "seconds": 90
+    },
     {
       "id": "observe-native-task-service",
       "run": [
