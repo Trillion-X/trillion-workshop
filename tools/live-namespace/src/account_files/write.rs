@@ -1037,6 +1037,12 @@ impl AccountFiles {
     }
 
     pub(super) fn ensure_name_version(&self, upload: &Value, name: &str) -> Answer<()> {
+        // A set-once upload reserves no name while bytes arrive. Another upload
+        // can take the asked name before this one resumes; finish chooses the
+        // free or identity-suffixed name and checks its version separately.
+        if upload.get("name_once") == Some(&Value::Bool(true)) {
+            return Ok(());
+        }
         self.ensure_name_version_for_identity(upload, name, "")
     }
 
@@ -1928,6 +1934,90 @@ mod growing_tests {
         assert_eq!(whole(&mut files, "{\"run\":1}")["name"], "/2026-12-02/digest.json", "the same bytes again hold their name");
         let both = json!({"upload_id":"44444444444444444444444444444444","name":name,"byte_length":1,"name_once":true,"expected_version":0});
         assert!(files.call("write_file_start", &both).unwrap().is_err(), "a name set once names no version");
+    }
+
+    #[test]
+    fn name_once_uploads_resume_and_keep_their_bytes_when_another_upload_takes_the_asked_name() {
+        for known_length in [true, false] {
+            let (mut files, _) = growing_files();
+            let name = "/2026-12-05/framing.json";
+            let upload = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            let other = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+            let content = b"second recording framing";
+            let declared = known_length.then_some(content.len() as u64);
+            files.write_file_start_named(upload, name, declared, "text/plain", None, Naming::Once).unwrap();
+            files.write_file_piece(upload, name, 0, &content[..7]).unwrap();
+            // Both uploads are open before either one chooses the shared name.
+            files.write_file_start_named(other, name, Some(5), "text/plain", None, Naming::Once).unwrap();
+            files.write_file_piece(other, name, 0, b"first").unwrap();
+            assert_eq!(files.write_file_finish(other, name).unwrap()["name"], name);
+
+            let resumed = files.write_file_start_named(upload, name, declared, "text/plain", None, Naming::Once).unwrap();
+            assert_eq!(resumed["next_offset"], 7, "the original upload resumes its exact accepted offset");
+            let replay = files.write_file_piece(upload, name, 0, &content[..7]).unwrap();
+            assert_eq!(replay["already_received"], true);
+            assert_eq!(replay["next_offset"], 7);
+            if !known_length {
+                let provisional = files.call("read_file", &json!({"name_or_identity":name,"upload_id":upload,"offset":0,"length":7})).unwrap().unwrap();
+                assert_eq!(provisional["content"], "second ", "the explicit open upload still reads its own bytes");
+            }
+            assert!(files.write_file_piece(upload, name, 0, b"changed").is_err());
+            files.write_file_piece(upload, name, 7, &content[7..]).unwrap();
+            let identity = Multihash::blake3(content).to_code_hex();
+            let finished = files.write_file_finish(upload, name).unwrap();
+            let chosen = super::super::name_with_identity(name, &identity);
+            assert_eq!(finished["name"], chosen);
+            assert_eq!(finished["identity"], identity);
+            assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "first");
+            assert_eq!(files.read_file(&chosen, 0, None).unwrap()["content"], String::from_utf8_lossy(content).as_ref());
+            assert_eq!(files.write_file_start_named(upload, name, declared, "text/plain", None, Naming::Once).unwrap()["name"], chosen);
+            assert_eq!(files.write_file_finish(upload, name).unwrap()["name"], chosen);
+        }
+    }
+
+    #[test]
+    fn name_once_finish_still_refuses_when_both_candidate_names_hold_other_bytes() {
+        let (mut files, _) = growing_files();
+        let name = "/2026-12-05/notes.txt";
+        let upload = "cccccccccccccccccccccccccccccccc";
+        let content = b"new note";
+        files.write_file_start_named(upload, name, Some(content.len() as u64), "text/plain", None, Naming::Once).unwrap();
+        files.write_file_piece(upload, name, 0, content).unwrap();
+        let identity = Multihash::blake3(content).to_code_hex();
+        let suffix = super::super::name_with_identity(name, &identity);
+        for (target, text) in [(name, "existing original"), (suffix.as_str(), "existing suffix")] {
+            files.call("write_file", &json!({"name":target,"text":text,"name_once":true})).unwrap().unwrap();
+        }
+        assert!(files.write_file_finish(upload, name).is_err());
+        assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "existing original");
+        assert_eq!(files.read_file(&suffix, 0, None).unwrap()["content"], "existing suffix");
+        assert_eq!(files.get(UPLOADS, upload).unwrap().unwrap().value["status"], "open");
+    }
+
+    #[test]
+    fn ordinary_uploads_keep_the_original_name_version_checks_after_an_interleaved_write() {
+        for complete in [false, true] {
+            let (mut files, _) = growing_files();
+            let name = "/fixed-name.txt";
+            files.call("write_file", &json!({"name":name,"text":"original"})).unwrap().unwrap();
+            let version = files.held(&names_scope(parent(name)), name).unwrap().0;
+            let upload = "dddddddddddddddddddddddddddddddd";
+            let content = b"replacement";
+            let accepted = if complete { content.len() } else { 4 };
+            files.write_file_start_named(upload, name, Some(content.len() as u64), "text/plain", None, Naming::At(Some(version))).unwrap();
+            files.write_file_piece(upload, name, 0, &content[..accepted]).unwrap();
+            files.call("write_file", &json!({"name":name,"text":"another writer","expected_version":version})).unwrap().unwrap();
+            assert!(files.write_file_start_named(upload, name, Some(content.len() as u64), "text/plain", None, Naming::At(Some(version))).is_err());
+            assert!(files.write_file_piece(upload, name, 0, &content[..accepted]).is_err());
+            if complete {
+                assert!(files.write_file_finish(upload, name).is_err());
+            } else {
+                assert!(files.write_file_piece(upload, name, accepted as u64, &content[accepted..]).is_err());
+            }
+            assert_eq!(files.get(UPLOADS, upload).unwrap().unwrap().value["next_offset"], accepted);
+            assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "another writer");
+            assert!(files.write_file_start_named("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", name, Some(1), "text/plain", None, Naming::At(Some(version))).is_err());
+        }
     }
 
     /// Take a row away as a lost write would: the store no longer holds it.
