@@ -408,6 +408,10 @@ class Renderer:
         idf = self.row['id_fields']
         out = []
         for e in events:
+            if isinstance(e.get('times'), list) and isinstance(e.get('ends'), list):
+                clock = shifted({'times': [0.0], 'ends': [0.0]}, 1.0, self.time_fields)
+                if clock != {'times': [1.0], 'ends': [1.0]}:
+                    raise Refused('overlay_renderer.time_fields must move word times and ends together; add both to its lists so caption groups use the cut clock')
             e = shifted(e, at, self.time_fields)
             if idf['id'] in e:
                 e[idf['id']] = f"{owner}-{e[idf['id']]}"
