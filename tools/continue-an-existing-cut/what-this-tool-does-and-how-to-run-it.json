@@ -156,6 +156,69 @@
           "source": "do-work/compare-storyboard-layout.py; test/test_storyboard_comparison.py covers exact snapshot bytes, source normalization and changed picture/graphic/timeline values"
         }
       }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::prepare-a-corrected-cut-revision",
+      "address": "package::continue-an-existing-cut::tool::prepare-a-corrected-cut-revision",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:prepare-a-corrected-cut-revision",
+        "label": "Prepare a corrected revision of the same cut",
+        "status": "active",
+        "job": "Prepare one reviewed correction beside preserved original inputs and layout without restarting the workflow or interrupting an existing keep",
+        "description": "Reads owner-committed source and target continuation jobs and narrowly declared source-identity or recording-scope changes. Creates only a new revisions child containing the derived request, accepted plan and lineage; redirects scratch/plans/work/seen/specs while preserving original run, slug, voice, word timings, look, devices, keeper, checks and Files caller. Requires exact raw pins for every existing edit, timeline and specification and records all original input bytes before and after. Refuses unexpected target changes, stale sources, existing revisions, symlink escapes and original input drift. Starts no subprocess, renderer, voice generation or workflow. An existing original keeper claim is retained. A prepared revision is not a rendered or approved cut.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "settings",
+            "out"
+          ],
+          "properties": {
+            "settings": {
+              "type": "string",
+              "description": "Committed owner revision settings beside its two pinned continuation job JSON files."
+            },
+            "out": {
+              "type": "string",
+              "description": "New absolute preparation receipt folder outside the original run scratch."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {protocol,status,ok,run,slug,source_job,revision_job,settings,helper,revision,changes,originals_before,originals_after,original_inputs_unchanged,same_workflow_run,rendered:false,approved:false,runtime,report}. Invalid or stale inputs refuse before revision creation."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "node tools/continue-an-existing-cut/do-work/prepare-revision.mjs --settings {settings} --out {out}",
+          "needs": [
+            "node 22 or later",
+            "the owner-reviewed jobs, original assets and exact existing-layout hashes"
+          ],
+          "say": "Review the declared correction first. Preserve the old request and artifacts for any in-flight keeper, then inspect the new job and prepare its pinned runtime before layout. This creates no workflow run and grants no new access."
+        },
+        "result_selector": "$.result",
+        "uses_tools": [
+          "trillion-workshop/continue-an-existing-cut",
+          "trillion-workshop/check-a-commit-in-a-clean-checkout"
+        ],
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/prepare-revision.mjs; test/prepare-revision.test.mjs proves exact same-run derivation, old claim/input preservation and stale/escaping/unreviewed change refusals"
+        }
+      }
     }
   ]
 }
