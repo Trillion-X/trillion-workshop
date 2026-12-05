@@ -177,6 +177,36 @@ test('a storyboard refuses any existing final before its sampling program can st
   assert.equal(existsSync(join(f.folder, 'reports/storyboard/storyboard-artifacts')), false);
 });
 
+test('keep-only storyboard recovery requires bounded exact file pins and rejects executable fields', t => {
+  const f = fixture(t);
+  assert.throws(() => f.run('keep-storyboard'), /requires reviewed storyboard file pins/);
+  const raw = path => ({ path: join(f.folder, path), sha256: 'a'.repeat(64) });
+  f.job.storyboard = { manifest: raw('storyboard.json'), keep_list: raw('keep-list.jsonl'), sample_edit: raw('sample-edit.json'),
+    storyboard_entrypoint_sha256: 'b'.repeat(64), artifacts: [{ path: join(f.folder, 'frame-001.jpg'), identity: '1f:' + 'c'.repeat(64), bytes: 123 }] };
+  assert.equal(prepare(f.job).job.storyboard.artifacts.length, 1);
+  f.job.storyboard.argv = ['anything'];
+  assert.throws(() => prepare(f.job), /unsupported fields: argv/);
+  delete f.job.storyboard.argv;
+  f.job.storyboard.artifacts.push(f.job.storyboard.artifacts[0]);
+  assert.throws(() => prepare(f.job), /own path/);
+  f.job.storyboard.artifacts.pop();
+  f.job.storyboard.artifacts[0].bytes = 0;
+  assert.throws(() => prepare(f.job), /positive byte count/);
+});
+
+test('quality resume requires the reviewed wanted file and worker source hashes', t => {
+  const f = fixture(t);
+  assert.throws(() => f.run('resume-quality'), /requires the reviewed wanted file/);
+  f.job.quality = { wanted: { path: join(f.scratch, 'work/the-plan/upscale-wanted.json'), sha256: 'a'.repeat(64) },
+    entrypoint_sha256: 'b'.repeat(64), worker_sha256: 'c'.repeat(64) };
+  assert.equal(prepare(f.job).job.quality.worker_sha256, 'c'.repeat(64));
+  f.job.quality.command = 'anything';
+  assert.throws(() => prepare(f.job), /unsupported fields: command/);
+  delete f.job.quality.command;
+  f.job.quality.worker_sha256 = 'unpinned';
+  assert.throws(() => prepare(f.job), /reviewed raw SHA256/);
+});
+
 test('runtime preparation is bounded and later execution verifies it before starting the cutter', t => {
   const f = fixture(t);
   const source = join(f.folder, 'held-workshop');
@@ -213,7 +243,7 @@ test('the registered continuation phases and required input stay bounded', () =>
   const row = card.records[0].payload;
   assert.equal(row.id, 'tool:continue-an-existing-cut');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'build']);
+  assert.deepEqual(row.input_schema.properties.phase.enum, ['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'keep-storyboard', 'resume-quality', 'build']);
   assert.deepEqual(row.input_schema.required, ['job', 'phase', 'out']);
   assert.equal(row.input_schema.additionalProperties, false);
 });

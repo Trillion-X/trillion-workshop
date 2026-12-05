@@ -1,5 +1,6 @@
 """Coverage/refusal checks and one real FFmpeg/Files-stream storyboard fixture."""
 import copy
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -91,6 +93,15 @@ class RenderTests(unittest.TestCase):
             world = make_world(root / 'original')
             req = request(world)
             req['voice'].pop('say')
+            # A batch keeper fixture returns the real BLAKE3 content identities,
+            # so recovery must verify bytes rather than accept an arbitrary 1f.
+            keeper = root / 'keeper.py'
+            keeper.write_text("import json, subprocess, sys\nfrom pathlib import Path\n"
+                              "for line in Path(sys.argv[1]).read_text().splitlines():\n"
+                              " row=json.loads(line)\n"
+                              " digest=subprocess.check_output(['b3sum','--',row['path']],text=True).split()[0]\n"
+                              " print(json.dumps({**row,'identity':'1f:'+digest,'kept':True}))\n")
+            req['keep']['many_argv'] = [sys.executable, str(keeper), {'fill': 'list'}]
             run = {'run': 'original-fixture', 'recipe': 'workflow:original', 'step': 'edit'}
             req['made_by_run'] = run
             plan = {'slug': 'story-fixture', 'format': {'option': 'chain', 'medium': 'film'},
@@ -119,7 +130,9 @@ class RenderTests(unittest.TestCase):
             plan_path.write_text(json.dumps(plan))
             req_path = world['root'] / 'request.json'
             req_path.write_text(json.dumps(req))
-            job = {'runtime': {'workshop': str(WORKSHOP)}, 'request': {'path': str(req_path)}, 'plan': {'path': str(plan_path)}, 'run': run, 'slug': plan['slug']}
+            job = {'runtime': {'workshop': str(WORKSHOP), 'entrypoint_sha256': hashlib.sha256((WORKSHOP / 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py').read_bytes()).hexdigest()},
+                   'request': {'path': str(req_path), 'json_sha256': 'a' * 64}, 'plan': {'path': str(plan_path), 'json_sha256': 'b' * 64},
+                   'supporting_json': [], 'run': run, 'slug': plan['slug']}
             job_path = root / 'job.json'
             job_path.write_text(json.dumps(job))
             before = {path: path.read_bytes() for path in [*paths, req_path, plan_path]}
@@ -144,6 +157,69 @@ class RenderTests(unittest.TestCase):
             self.assertGreater(min(first.getpixel((40, 40))), 245, 'the original renderer\'s opaque caption must appear on the source frame')
             pixel = first.getpixel((300, 170))
             self.assertLessEqual(max(pixel) - min(pixel), 6, 'the original desaturation must survive the YUV and JPEG quantization')
+
+            recovery_spec = importlib.util.spec_from_file_location('keep_storyboard', PROGRAM.with_name('keep-storyboard.py'))
+            recovery = importlib.util.module_from_spec(recovery_spec)
+            recovery_spec.loader.exec_module(recovery)
+            pin = lambda path: {'path': str(path), 'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+            job['storyboard'] = {'manifest': pin(out / 'storyboard.json'), 'keep_list': pin(out / 'keep-list.jsonl'),
+                'sample_edit': pin(out / 'sample-edit.json'), 'storyboard_entrypoint_sha256': manifest['runtime']['storyboard_entrypoint']['sha256'],
+                'artifacts': [{'path': row['path'], 'identity': row['identity'], 'bytes': Path(row['path']).stat().st_size} for row in result['kept']]}
+            job_path.write_text(json.dumps(job))
+            original_artifacts = {path: path.read_bytes() for path in out.rglob('*') if path.is_file()}
+            sys.path.insert(0, str(WORKSHOP / 'tools/assemble-a-plan-into-a-cut/do-work'))
+            import assemble
+            import media
+            import streams
+            with patch.object(media, 'render', side_effect=AssertionError('keep-only rendered media')), \
+                 patch.object(streams, 'urls_for', side_effect=AssertionError('keep-only reopened source media')):
+                recovered = recovery.run(job_path, root / 'recovered-keeps')
+            self.assertFalse(recovered['rerendered'])
+            self.assertFalse(recovered['approved'])
+            self.assertEqual(recovered['kept'], result['kept'])
+            self.assertEqual(recovered['decoded_samples'], manifest['decoded_samples'])
+            self.assertEqual({path: path.read_bytes() for path in original_artifacts}, original_artifacts)
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+
+            with self.subTest('changed original layout refuses before keeper'):
+                paths[0].write_text('{}')
+                with patch.object(recovery.storyboard, 'keep_files', side_effect=AssertionError('unexpected keep')):
+                    with self.assertRaisesRegex(ValueError, 'original saved layout changed'):
+                        recovery.run(job_path, root / 'changed-layout')
+                paths[0].write_bytes(before[paths[0]])
+            with self.subTest('changed existing picture refuses before keeper'):
+                picture = Path(result['kept'][0]['path'])
+                picture.write_bytes(original_artifacts[picture] + b'changed')
+                with patch.object(recovery.storyboard, 'keep_files', side_effect=AssertionError('unexpected keep')):
+                    with self.assertRaisesRegex(ValueError, 'byte count changed'):
+                        recovery.run(job_path, root / 'changed-picture')
+                picture.write_bytes(original_artifacts[picture])
+            with self.subTest('manifest edits refuse at raw pin'):
+                (out / 'storyboard.json').write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'Reviewed storyboard file changed'):
+                    recovery.run(job_path, root / 'changed-manifest')
+                (out / 'storyboard.json').write_bytes(original_artifacts[out / 'storyboard.json'])
+            with self.subTest('a syntactically valid but wrong keeper identity is not success'):
+                wrong = copy.deepcopy(result['kept'])
+                wrong[0]['identity'] = '1f:' + '0' * 64
+                with patch.object(recovery.storyboard, 'keep_files', return_value=wrong):
+                    with self.assertRaisesRegex(ValueError, 'identity different'):
+                        recovery.run(job_path, root / 'wrong-kept-identity')
+                self.assertFalse((root / 'wrong-kept-identity/kept-storyboard.json').exists())
+            with self.subTest('an extra file cannot enter the reviewed keep list'):
+                outside = root / 'unrelated.txt'
+                outside.write_text('unrelated')
+                modified = copy.deepcopy(job)
+                modified['storyboard']['artifacts'].append({'path': str(outside), 'identity': '1f:' + '0' * 64, 'bytes': 9})
+                listing = out / 'keep-list.jsonl'
+                with listing.open('a') as stream:
+                    stream.write(json.dumps({'path': str(outside), 'role': 'intermediate', 'facts': {'purpose': 'storyboard', 'made_before_full_render': True}}) + '\n')
+                modified['storyboard']['keep_list'] = pin(listing)
+                job_path.write_text(json.dumps(modified))
+                with patch.object(recovery.storyboard, 'keep_files', side_effect=AssertionError('unexpected keep')):
+                    with self.assertRaisesRegex(ValueError, 'keep list must cover exactly'):
+                        recovery.run(job_path, root / 'unrelated-keep')
+                listing.write_bytes(original_artifacts[listing])
 
 
 if __name__ == '__main__':
