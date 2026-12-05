@@ -398,6 +398,15 @@ class Stream(unittest.TestCase):
             with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs')}):
                 pass
 
+    def test_the_explicit_run_binding_reaches_the_stream_unchanged(self):
+        from unittest.mock import patch
+        ident = '1f:' + 'ab' * 32
+        with patch.dict(os.environ, {'WF_RUN': 'different-inherited-run'}):
+            with L.files_stream([ident], {'runner': self.RUNNER, 'caller': 'lane', 'read_cap_bytes': 170000000,
+                                         'run': '1796400558-45470421690000'}) as stream:
+                self.assertEqual(stream['base'], 'http://127.0.0.1:1/test-1-lane-170000000-run-1796400558-45470421690000/')
+            self.assertEqual(os.environ['WF_RUN'], 'different-inherited-run')
+
     def test_a_stream_that_gives_no_address_is_refused(self):
         with self.assertRaises(L.Refusal):
             with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs'), 'caller': 'lane'}):

@@ -272,7 +272,7 @@ def source_of(spec, stream):
 def files_stream(identities, options=None):
     """The Files stream (live-namespace files-stream.mjs, the placed Workshop's copy: the stream refuses any other) started for these
     identities with a read budget, as {base, read_bytes()}; ended when the block ends. options: caller, read_cap_bytes (default 150 MB),
-    waitSeconds, runner (a test's stand-in)."""
+    run (the exact released workflow binding), waitSeconds, runner (a test's stand-in)."""
     options = options or {}
     # a label is a lead's to release: a caller that names none is refused, never given one of this tool's own
     if not options.get('caller'):
@@ -285,7 +285,8 @@ def files_stream(identities, options=None):
     try:
         process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options['caller'],
                                         'read_cap_bytes': int(options.get('read_cap_bytes', 150_000_000)),
-                                        'waitSeconds': options.get('waitSeconds', 120)}) + '\n')
+                                        'waitSeconds': options.get('waitSeconds', 120),
+                                        **({'run': options['run']} if options.get('run') else {})}) + '\n')
         process.stdin.flush()
         if not select.select([process.stdout], [], [], 90)[0]:
             raise Refusal('the Files stream did not start in 90 s')
