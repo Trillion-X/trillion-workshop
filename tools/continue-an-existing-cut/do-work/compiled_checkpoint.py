@@ -523,6 +523,7 @@ def checkpoint_inputs(job):
     captured = json.loads(raw(path))
     expected = copy.deepcopy(job)
     expected.pop("storyboard", None)
+    expected.pop("sample_recovery", None)
     expected["checkpoint"] = {"manifest": job["checkpoint"]["manifest"]}
     if captured != expected:
         refuse("The captured continuation job differs from its current immutable input binding")

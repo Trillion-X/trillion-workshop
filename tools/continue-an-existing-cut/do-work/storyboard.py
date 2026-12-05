@@ -272,14 +272,24 @@ def run(job_path, out_path, render_only=False):
     out.mkdir(parents=True)
     snapshots = snapshot_layout(files, evidence, out)
     started = datetime.now(timezone.utc).isoformat()
-    urls = streams.urls_for(req, [view['source'] for view in views])
+    # Recovery reuses already encoded, pinned pictures and never reopens media.
+    urls = ({view['source']: view['source'] for view in views} if job.get('sample_recovery')
+            else streams.urls_for(req, [view['source'] for view in views]))
     by_id = {view['clip']['id']: view['clip'] for view in views}
     frames_edit = {'encode': cut.encode_of(rules, crf=0, preset='ultrafast'),
                    'spine': {'segments': [one_frame(by_id[sample['clip_id']], sample, urls[sample['source']]) for sample in samples]}}
     (out / 'sample-edit.json').write_text(json.dumps(frames_edit, indent=2))
-    media.render(frames_edit, out / 'sampled-frames.mp4', out / 'pieces')
+    recovered = None
+    if job.get('sample_recovery'):
+        import importlib.util
+        recovery_spec = importlib.util.spec_from_file_location('recover_samples', Path(__file__).with_name('recover-samples.py'))
+        recovery = importlib.util.module_from_spec(recovery_spec)
+        recovery_spec.loader.exec_module(recovery)
+        recovered = recovery.recover(job['sample_recovery'], job, frames_edit, evidence, out)
+    else:
+        media.render(frames_edit, out / 'sampled-frames.mp4', out / 'pieces')
     decoded = verify_sampled_frames(out / 'sampled-frames.mp4', len(samples), out)
-    media.run(['-i', str(out / 'sampled-frames.mp4'), str(out / 'source-%03d.png')])
+    media.run(['-i', str(out / 'sampled-frames.mp4'), '-fps_mode', 'passthrough', str(out / 'source-%03d.png')])
     # The saved cut spec carries reasoning and speech evidence. The renderer takes
     # exactly the same event fields the full build hands it, plus a transparent BG.
     style = req.get('style') or req['devices']['voiced_line']['default_style']
@@ -331,6 +341,8 @@ def run(job_path, out_path, render_only=False):
                 'original_layout': evidence, 'layout_snapshots': snapshots, 'samples': samples,
                 'graphic_events': spec.get('events') or [], 'sheets': sheets, 'files_bytes': streams.read_so_far(),
                 'meaning': 'Representative source frames use the saved cut grade and framing; the saved graphic events are drawn at their matching cut times. This is storyboard evidence, not final-render verification.'}
+    if recovered:
+        manifest['sample_recovery'] = {name: file_evidence(out / name) for name in ('sample-recovery.json', 'sample-recovery-receipt.json')}
     for key, path in files.items():
         if file_evidence(path) != evidence[key]:
             refuse('The original saved layout changed during sampling; keep no claim that these samples represent it.')
@@ -342,6 +354,8 @@ def run(job_path, out_path, render_only=False):
              and (path.suffix.lower() in ('.mp4', '.mov', '.m4v') or path == manifest_path or str(path) in sheets
                   or str(path) in {value['path'] for value in snapshots.values()}
                   or re.fullmatch(r'frame-\d+\.jpg', path.name))]
+    if recovered:
+        items += [(pin['path'], 'intermediate') for pin in manifest['sample_recovery'].values()]
     if checkpoint:
         # Only the compiler's declared, byte-verified inputs are captured, never an arbitrary JSON folder.
         checkpoint_files = compiled_checkpoint.checkpoint_inputs(job)
