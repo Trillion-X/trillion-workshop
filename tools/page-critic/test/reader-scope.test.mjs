@@ -216,3 +216,182 @@ test('display contents keeps visible inline text without adding a separator or a
   const units = await textUnits('<p>$249<span style="display:contents"><span>/month</span></span></p>');
   assert.deepEqual(units.map(one => one.text), ['$249/month']);
 });
+
+
+// These optional contexts expose browser evidence only. The copy laws and their original model calibration cases
+// are unchanged; retaining a genuine repeated claim or doubtful sentence here is not a model verdict about it.
+const contextFields = ['text', 'before', 'subject_number', 'subject_heading', 'subject_before',
+  'context_heading', 'context_after', 'context_complete'];
+const subjectReads = { subject_roots: ['[data-offer-card]', '[data-library-entry]'] };
+const adjacentReads = { context_headings: 'h1, h2, h3, h4, h5, h6', context_paragraphs: 'p' };
+async function readerContexts(body, reads = {}) {
+  const report = await read(body, [{ ...textUnitTrace, id: 'reader-context-trace', reads: { ...lines, ...reads },
+    state: contextFields.map(name => '{' + name + '}').join('\u001f') }]);
+  assert.deepEqual(report.refused, []);
+  assert.deepEqual(report.not_read, []);
+  return report.verdicts.map(one => Object.fromEntries(one.state.split('\u001f').map((value, index) => [contextFields[index], value])));
+}
+
+test('separate real offer containers keep equal prices and their own subject while global history crosses cards', { timeout: 120000 }, async () => {
+  const units = await readerContexts('<article data-offer-card="backhand"><div><h3><span>Two-Handed Backhand Mastery</span></h3><p>$249<span>/month</span></p></div></article><article data-offer-card="serve"><div><h3>Serve Mastery Program</h3><p>$249<span>/month</span></p></div></article>', subjectReads);
+  const prices = units.filter(one => one.text === '$249/month');
+  assert.equal(prices.length, 2);
+  assert.deepEqual(prices.map(one => [one.subject_number, one.subject_heading, one.subject_before]), [
+    ['1', 'Two-Handed Backhand Mastery', 'Two-Handed Backhand Mastery'],
+    ['2', 'Serve Mastery Program', 'Serve Mastery Program'],
+  ]);
+  assert.equal(prices[1].before, 'Two-Handed Backhand Mastery $249/month Serve Mastery Program');
+});
+
+test('the original same-card lesson duplicate remains a separate line with its entire prior claim', { timeout: 120000 }, async () => {
+  const summary = 'You get all 30 lessons of the two-handed backhand program.';
+  const duplicate = 'All 30 lessons of the two-handed backhand program';
+  const units = await readerContexts('<article data-offer-card="backhand"><h3>Two-Handed Backhand Mastery</h3><p>' + summary + '</p><ul><li><p>' + duplicate + '</p></li></ul></article>', subjectReads);
+  assert.deepEqual(units.map(one => one.text), ['Two-Handed Backhand Mastery', summary, duplicate]);
+  assert.equal(units[2].subject_before, 'Two-Handed Backhand Mastery ' + summary);
+  assert.equal(units[2].before, units[2].subject_before);
+});
+
+test('repeated price clauses and equal CTA nodes inside one subject keep all original bad-case evidence', { timeout: 120000 }, async () => {
+  const summary = 'Every course, the community and the coach. $249 a month, cancel any time.';
+  const cta = 'Join for $249 a month';
+  const under = 'From $249 a month, cancel anytime.';
+  const units = await readerContexts('<article data-offer-card="plan"><p>' + summary + '</p><button>' + cta + '</button><p>' + under + '</p><a href="/checkout">' + cta + '</a></article>', subjectReads);
+  assert.deepEqual(units.map(one => one.text), [summary, cta, under, cta]);
+  assert.equal(units[1].subject_before, summary);
+  assert.equal(units[2].subject_before, summary + ' ' + cta);
+  assert.equal(units[3].subject_before, summary + ' ' + cta + ' ' + under);
+});
+
+test('an original cancellation-detail good case keeps its full new information beside the prior CTA', { timeout: 120000 }, async () => {
+  const detail = 'Cancel in two clicks from your account page, and keep access until the month ends.';
+  const units = await readerContexts('<article data-offer-card="plan"><button>Join for $249 a month</button><p>' + detail + '</p></article>', subjectReads);
+  assert.equal(units[1].text, detail);
+  assert.equal(units[1].subject_before, 'Join for $249 a month');
+});
+
+test('the real multiline library button structure keeps each title and equal metadata in its own entry', { timeout: 120000 }, async () => {
+  // Library.tsx uses a grid button with an itemCopy span; the canonical screen look gives its strong and span display:block.
+  const style = '<style>.libraryList .libraryItem{display:grid;grid-template-columns:88px minmax(0,1fr);width:600px;height:auto;white-space:normal}.itemCopy strong,.itemCopy span{display:block;white-space:normal}</style>';
+  const entry = (id, title) => '<button class="libraryItem" data-library-entry="' + id + '"><span style="width:88px;height:40px"></span><span class="itemCopy"><strong>' + title + '</strong><span>First Principles of Tennis · 1 minute</span></span></button>';
+  const units = await readerContexts(style + '<div class="libraryList">' + entry('first', 'The First Axiom - The Court') + entry('second', 'The Second Axiom - The Ball') + '</div>', subjectReads);
+  assert.deepEqual(units.map(one => one.text), ['The First Axiom - The Court', 'First Principles of Tennis · 1 minute', 'The Second Axiom - The Ball', 'First Principles of Tennis · 1 minute']);
+  const metadata = units.filter(one => one.text === 'First Principles of Tennis · 1 minute');
+  assert.deepEqual(metadata.map(one => [one.subject_number, one.subject_heading, one.subject_before]), [
+    ['1', 'The First Axiom - The Court', 'The First Axiom - The Court'],
+    ['2', 'The Second Axiom - The Ball', 'The Second Axiom - The Ball'],
+  ]);
+  assert.equal(metadata[1].before, 'The First Axiom - The Court First Principles of Tennis · 1 minute The Second Axiom - The Ball');
+});
+
+test('a subject keeps its complete earlier text while global before retains the original sixty-word bound', { timeout: 120000 }, async () => {
+  const prior = Array.from({ length: 80 }, (_, index) => 'word' + index).join(' ');
+  const units = await readerContexts('<article data-offer-card="plan"><h3>Plan</h3><p>' + prior + '</p><p>Next line.</p></article>', subjectReads);
+  assert.equal(units[2].subject_before, 'Plan ' + prior);
+  assert.equal(units[2].before, prior.split(' ').slice(-60).join(' '));
+  assert.ok(units[2].subject_before.length > units[2].before.length);
+});
+
+test('an unmatched line falls back to unchanged global context and the first coaching price invents no prior price', { timeout: 120000 }, async () => {
+  const units = await readerContexts('<p>Earlier page words.</p><article data-offer-card="coaching"><h3>Private Coaching With Jibran</h3><p>$999/month</p></article><p>Next page words.</p>', subjectReads);
+  assert.equal(units[2].subject_before, 'Private Coaching With Jibran');
+  assert.ok(!units[2].subject_before.includes('$999'));
+  assert.equal(units[3].subject_number, '0');
+  assert.equal(units[3].subject_heading, 'page');
+  assert.equal(units[3].subject_before, units[3].before);
+  assert.equal(units[3].before, 'Earlier page words. Private Coaching With Jibran $999/month');
+});
+
+test('subject metadata and history use visible words rather than hidden titles or accessibility-only labels', { timeout: 120000 }, async () => {
+  const units = await readerContexts('<article data-offer-card="named"><h3 hidden>Hidden heading</h3><h3 style="position:absolute;width:1px;height:1px;overflow:hidden">Hidden label</h3><h3>Visible <span hidden>secret</span>plan</h3><p hidden>Hidden claim.</p><p>$249<span aria-hidden="true">/month</span></p></article><article data-offer-card="unnamed" aria-label="Unseen identifier"><p>Visible note.</p></article>', subjectReads);
+  assert.deepEqual(units.map(one => one.text), ['Visible plan', '$249/month', 'Visible note.']);
+  assert.equal(units[1].subject_heading, 'Visible plan');
+  assert.equal(units[1].subject_before, 'Visible plan');
+  assert.equal(units[2].subject_heading, 'article');
+  assert.ok(!JSON.stringify(units).includes('Hidden'));
+  assert.ok(!JSON.stringify(units).includes('Unseen identifier'));
+});
+
+test('literal question context contains every adjacent paragraph and stops at the next actual heading', { timeout: 120000 }, async () => {
+  const question = 'Is hip-shoulder separation the real coil?';
+  const first = 'Yes, the one with separation is the coil.';
+  const second = 'The reason has to do with where the power of the stroke comes from.';
+  const units = await readerContexts('<h3><span>' + question + '</span></h3><p>' + first + '</p><p>' + second + '</p><h3>Next question?</h3><p>Next answer.</p>', adjacentReads);
+  assert.deepEqual(units.map(one => one.text), [question, first, second, 'Next question?', 'Next answer.']);
+  for (const unit of units.slice(0, 3)) {
+    assert.equal(unit.context_heading, question);
+    assert.equal(unit.context_after, first + '\n' + second);
+    assert.equal(unit.context_complete, 'true');
+  }
+  assert.equal(units[3].context_after, 'Next answer.');
+  assert.equal(units[4].context_heading, 'Next question?');
+});
+
+test('a complete instructional answer keeps its progression beyond character 200 in both reading and context', { timeout: 120000 }, async () => {
+  const question = 'Why does the two-handed backhand feel harder to learn than the forehand?';
+  const answer = 'Two hands make it a little harder, and I feel that too. Start at level zero next to the net and raise the difficulty one level at a time, adding one piece of the stroke at a time, instead of learning it all at the baseline.';
+  assert.ok(answer.length > 200);
+  const units = await readerContexts('<h3>' + question + '</h3><p>' + answer + '</p>', adjacentReads);
+  assert.deepEqual(units.map(one => one.text), [question, answer]);
+  assert.equal(units[0].context_after, answer);
+  assert.equal(units[1].context_after, answer);
+  assert.equal(units[1].context_complete, 'true');
+});
+
+test('literal adjacent context never exempts an original doubtful-narrator gold in a paragraph or heading', { timeout: 120000 }, async () => {
+  const doubtful = 'This approach has not been tested; it might someday help some students.';
+  const units = await readerContexts('<h3>What will I learn?</h3><p>' + doubtful + '</p><h3>' + doubtful + '</h3><p>Read the next paragraph.</p>', adjacentReads);
+  assert.equal(units.filter(one => one.text === doubtful).length, 2);
+  assert.equal(units[1].context_heading, 'What will I learn?');
+  assert.equal(units[1].context_after, doubtful);
+  assert.equal(units[2].context_heading, doubtful);
+  assert.equal(units[2].context_after, 'Read the next paragraph.');
+  assert.equal(units[1].context_complete, 'true');
+  assert.equal(units[2].context_complete, 'true');
+});
+
+test('adjacent context leaves hidden paragraphs and inline labels out while keeping visible aria-hidden words', { timeout: 120000 }, async () => {
+  const units = await readerContexts('<h3>A question?</h3><p hidden>Hidden attribute.</p><p style="display:none">Hidden display.</p><p style="visibility:hidden">Hidden visibility.</p><p style="opacity:0">Hidden opacity.</p><p style="position:absolute;width:1px;height:1px;overflow:hidden">Hidden label.</p><p>The <span hidden>secret</span><em>visible answer</em><span aria-hidden="true"> remains.</span></p>', adjacentReads);
+  assert.deepEqual(units.map(one => one.text), ['A question?', 'The visible answer remains.']);
+  for (const unit of units) {
+    assert.equal(unit.context_after, 'The visible answer remains.');
+    assert.equal(unit.context_complete, 'true');
+  }
+  assert.ok(!JSON.stringify(units).includes('Hidden'));
+  assert.ok(!JSON.stringify(units).includes('secret'));
+});
+
+test('visible nonparagraph continuations make adjacent context incomplete without hiding their readings', { timeout: 120000 }, async () => {
+  const units = await readerContexts('<h3>A question?</h3><p>First answer paragraph.</p><div>A visible continuation outside a paragraph.</div><p>Last answer paragraph.</p><h3>Next question?</h3><p>Next answer.</p>', adjacentReads);
+  assert.deepEqual(units.map(one => one.text), ['A question?', 'First answer paragraph.', 'A visible continuation outside a paragraph.', 'Last answer paragraph.', 'Next question?', 'Next answer.']);
+  for (const unit of units.slice(0, 4)) {
+    assert.equal(unit.context_after, 'First answer paragraph.\nLast answer paragraph.');
+    assert.equal(unit.context_complete, 'false');
+  }
+  assert.equal(units[4].context_complete, 'true');
+});
+
+test('a missing heading or missing answer stays incomplete without inventing a question or answer', { timeout: 120000 }, async () => {
+  const neutral = 'At the end you see whether the program fits you now and what to do next.';
+  const units = await readerContexts('<p>' + neutral + '</p><h3>A question with no answer?</h3>', adjacentReads);
+  assert.equal(units[0].text, neutral);
+  assert.equal(units[0].context_heading, '');
+  assert.equal(units[0].context_after, '');
+  assert.equal(units[0].context_complete, 'false');
+  assert.equal(units[1].context_heading, 'A question with no answer?');
+  assert.equal(units[1].context_after, '');
+  assert.equal(units[1].context_complete, 'false');
+});
+
+test('adjacent context is opt-in and an unselected heading still ends the preceding context', { timeout: 120000 }, async () => {
+  const body = '<h3>Selected question?</h3><p>Selected answer.</p><h2>A different section</h2><p>A separate paragraph.</p>';
+  const plain = await readerContexts(body);
+  assert.ok(plain.every(one => one.context_heading === '' && one.context_after === '' && one.context_complete === 'false'));
+  const chosen = await readerContexts(body, { ...adjacentReads, context_headings: 'h3' });
+  assert.equal(chosen[0].context_after, 'Selected answer.');
+  assert.equal(chosen[2].context_heading, '');
+  assert.equal(chosen[3].context_heading, '');
+  assert.equal(chosen[3].context_complete, 'false');
+  assert.deepEqual(chosen.map(one => one.text), plain.map(one => one.text));
+  assert.deepEqual(chosen.map(one => one.before), plain.map(one => one.before));
+});
