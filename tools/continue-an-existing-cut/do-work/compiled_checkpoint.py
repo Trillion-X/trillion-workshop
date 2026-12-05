@@ -14,6 +14,7 @@ import math
 import os
 import re
 import shutil
+import subprocess
 import sys
 from fractions import Fraction
 from datetime import datetime, timezone
@@ -512,7 +513,75 @@ def verify_job(job):
         pinned(file)
     if manifest.get("audio_preserved") is not True or manifest.get("graphics_preserved") is not True:
         refuse("The checkpoint does not preserve its compiled audio and graphics")
+    runtime_revision_inputs(job, manifest)
     return manifest
+
+
+def runtime_revision_inputs(job, manifest):
+    """An explicit minimal-source receipt may change the runtime, never captured editorial data."""
+    req = json_pin(job["request"])
+    captured_path = Path(req["scratch"]) / "continuation-job.json"
+    captured = json.loads(raw(captured_path))
+    revision = job.get("runtime_revision")
+    if not revision:
+        if captured.get("runtime") != job.get("runtime"):
+            refuse("A different compiled-checkpoint runtime requires its reviewed source-revision receipt")
+        return []
+    receipt = json.loads(pinned(revision))
+    if (receipt.get("protocol") != "minimal-cut-runtime-source/1" or receipt.get("phase") != "verify"
+            or receipt.get("no_other_production_changes") is not True
+            or receipt.get("sources_timing_and_filters_unchanged") is not True
+            or receipt.get("original_runtime") != captured.get("runtime") or receipt.get("runtime") != job.get("runtime")
+            or receipt.get("checkpoint") != job["checkpoint"]["manifest"]
+            or receipt.get("captured_job") != evidence(captured_path)
+            or receipt.get("captured_inputs") != [*manifest["files"], job["checkpoint"]["manifest"], evidence(captured_path)]):
+        refuse("The runtime revision does not preserve this exact captured checkpoint and original runtime")
+    old, new = receipt["original_runtime"], receipt["runtime"]
+    if {k: v for k, v in old.items() if k != "workshop"} != {k: v for k, v in new.items() if k != "workshop"}:
+        refuse("A source revision may only select a reviewed Workshop successor, not change its interpreter or environment")
+    old_root, new_root = absolute(old["workshop"]), absolute(new["workshop"])
+    if old_root.resolve() == new_root.resolve():
+        refuse("A runtime revision must preserve its original source in a distinct checkout")
+    def git(root, args):
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            refuse("Could not verify the reviewed runtime's immutable Git source")
+        return result.stdout.strip()
+    for root, commit in ((old_root, receipt.get("base_commit")), (new_root, receipt.get("commit"))):
+        if not re.fullmatch("[0-9a-f]{40}", str(commit)) or git(root, ["rev-parse", "HEAD"]) != commit:
+            refuse("A runtime checkout no longer names its reviewed commit")
+        flags = git(root, ["ls-files", "-v"]).splitlines()
+        if len(flags) > 200000 or any(not line.startswith("H ") for line in flags):
+            refuse("A reviewed runtime has hidden or unsupported Git index flags")
+        if git(root, ["diff", "--name-only", "HEAD", "--"]):
+            refuse("A reviewed runtime checkout has uncommitted source changes")
+    changed = git(new_root, ["diff", "--name-only", receipt["base_commit"], receipt["commit"]]).splitlines()
+    if sorted(changed) != sorted(receipt.get("all_repository_changes", [])):
+        refuse("The runtime's actual changed source set differs from its reviewed receipt")
+    changes = receipt.get("production_changes")
+    if not isinstance(changes, list) or not 1 <= len(changes) <= 64:
+        refuse("A runtime revision must declare its bounded production-source changes")
+    inputs, declared = [revision], set()
+    for change in changes:
+        fields(change, ("path", "before", "after"), "runtime source change")
+        relative = Path(change.get("path", ""))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts or str(relative) in declared:
+            refuse("Runtime source changes need distinct repository-relative paths")
+        declared.add(str(relative))
+        for root, key in ((old_root, "before"), (new_root, "after")):
+            pin = change[key]
+            path = root / relative
+            if pin["path"] != str(path) or not path.resolve().is_relative_to(root.resolve()):
+                refuse("A runtime source pin leaves its reviewed checkout")
+            pinned(pin)
+            inputs.append(pin)
+    if not declared.issubset(changed) or any(not (path.startswith("checks/") or "/test/" in path or "/tests/" in path) for path in set(changed) - declared):
+        refuse("The revision contains an undeclared production-source change")
+    edit_path = Path(req["folders"]["work"]) / job["slug"] / "edit.json"
+    edit = json.loads(raw(edit_path))
+    if receipt.get("edit") != evidence(edit_path) or receipt.get("frames") != sum(clip["frames"] for clip in edit["spine"]["segments"]):
+        refuse("The runtime receipt does not bind the exact preserved cut clock and edit")
+    return inputs
 
 
 def checkpoint_inputs(job):
@@ -524,10 +593,12 @@ def checkpoint_inputs(job):
     expected = copy.deepcopy(job)
     expected.pop("storyboard", None)
     expected.pop("sample_recovery", None)
+    expected.pop("runtime_revision", None)
+    expected["runtime"] = captured["runtime"]
     expected["checkpoint"] = {"manifest": job["checkpoint"]["manifest"]}
     if captured != expected:
         refuse("The captured continuation job differs from its current immutable input binding")
-    return [*manifest["files"], job["checkpoint"]["manifest"], evidence(path)]
+    return [*manifest["files"], job["checkpoint"]["manifest"], evidence(path), *runtime_revision_inputs(job, manifest)]
 
 
 def bind_streams(edit, req, streams):
@@ -669,6 +740,7 @@ def render_checkpoint(job, out):
             refuse("The kept storyboard does not cover the compiled layout being rendered")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
+    write_new(out / "execution-job.json", encoded(job))
     edit = json.loads(raw(work / "edit.json"))
     spec = json.loads(raw(Path(req["folders"]["specs"]) / (job["slug"] + ".json")))
     renderer = graphics.Renderer(req["overlay_renderer"], rules)
@@ -702,9 +774,8 @@ def render_checkpoint(job, out):
     # The keeper receives a bounded, declared set of captured inputs and produced artifacts.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import storyboard
-    items = [(p["path"], "intermediate") for p in manifest["files"]]
-    items += [(str(Path(req["scratch"]) / "continuation-job.json"), "intermediate"),
-              (job["checkpoint"]["manifest"]["path"], "intermediate"), (str(out / "render-edit.json"), "intermediate"),
+    items = [(p["path"], "intermediate") for p in checkpoint_inputs(job)]
+    items += [(str(out / "execution-job.json"), "intermediate"), (str(out / "render-edit.json"), "intermediate"),
               (str(out / "geometry.json"), "intermediate")]
     items += [(str(p), "intermediate") for p in sorted(work.rglob("*")) if p.is_file() and p.suffix.lower() in scratch.VIDEO and p != unfinished]
     items += [(str(unfinished), "deliverable")]
@@ -715,6 +786,8 @@ def render_checkpoint(job, out):
               "framing": str(work / "framing.json"), "wholeness": whole, "checks": checks, "layout_check": [layout],
               "files_bytes": streams.read_so_far(), "absent_optional_graphics_sound": absent_sound,
               "compiled_checkpoint": job["checkpoint"]["manifest"], "requires_original_downstream_checks": True}
+    if job.get("runtime_revision"):
+        result["runtime_revision"] = job["runtime_revision"]
     receipt_path = out / "render-receipt.json"
     receipt = {"protocol": "compiled-cut-render/1", "run": job["run"], "slug": job["slug"],
                "checkpoint": job["checkpoint"]["manifest"], "unfinished": str(unfinished), "final": str(final),
