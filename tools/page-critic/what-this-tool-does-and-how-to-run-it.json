@@ -729,17 +729,17 @@
     "listed_on": "2026-12-03T12:00:00Z",
     "status": "active",
     "job": "Write the words a site's page shows into the site's own database, only when they keep the owner's grade rules",
-    "description": "Writes one row of page words (values: column to words) into one table of a site's own database (database), the row named by key, as one upsert, and only when every value passes the site's measured word rules. The site's row in the account's rules store (store; its site_page_sets row for site) names the site's database and the databases whose grade_rule rows judge its words; a later database's rule replaces an earlier one with the same id. A value that breaks a rule is refused: the answer is kept false with says, one sentence for each finding, wrote null, and nothing is written. A rule that needs the rendered page or a model is left for the rendered-page judge (left_for_the_page), never passed as kept; a rule that gets its own known cases wrong refuses the write. It holds two connections only, database and store (each held as its name followed by -connection): a site whose row names any other database is refused by that name, and no word is written. This is the one road for a caller with no database login to put words on a page; the SQL tool's remote door refuses raw writes to declared page-word tables and names this tool.",
+    "description": "Writes one row of page words (values: column to words) into one table of a site's own database (database), the row named by key, as one upsert, and only when every value passes the site's measured word rules. Instead of values, patch changes one existing JSON text leaf only while its exact expected old text still matches; the same gate judges the replacement and PostgreSQL preserves every other leaf. A missing, stale, nontext or ambiguous target is refused without a write. The site's row in the account's rules store (store; its site_page_sets row for site) names the site's database and the databases whose grade_rule rows judge its words; a later database's rule replaces an earlier one with the same id. A value that breaks a rule is refused: the answer is kept false with says, one sentence for each finding, wrote null, and nothing is written. A rule that needs the rendered page or a model is left for the rendered-page judge (left_for_the_page), never passed as kept; a rule that gets its own known cases wrong refuses the write. It holds two connections only, database and store (each held as its name followed by -connection): a site whose row names any other database is refused by that name, and no word is written. This is the one road for a caller with no database login to put words on a page; the SQL tool's remote door refuses raw writes to declared page-word tables and names this tool.",
     "input_schema": {
      "type": "object",
      "additionalProperties": false,
+     "oneOf": [{"required": ["values"]}, {"required": ["patch"]}],
      "required": [
       "store",
       "database",
       "site",
       "table",
-      "key",
-      "values"
+      "key"
      ],
      "properties": {
       "store": {
@@ -771,6 +771,18 @@
        "type": "object",
        "minProperties": 1,
        "description": "The columns to write, { column: words }. Every value is judged."
+      },
+      "patch": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": ["column", "path", "expected", "value"],
+       "description": "Instead of values, replace exactly one existing JSON text leaf. The same word gate judges value in its path's context. The row must be unique and the leaf must still equal expected; absent, stale, nontext or ambiguous targets are refused without a write. Other fields and leaves stay as they are. The final rendered-page rules still apply.",
+       "properties": {
+        "column": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+        "path": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "Exact JSON keys and array indices from the column to the existing text leaf."},
+        "expected": {"type": "string", "description": "The exact existing text, read fresh before this request."},
+        "value": {"type": "string", "description": "The replacement text. It is judged before any write."}
+       }
       }
      }
     },
