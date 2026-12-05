@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "test-source-projection",
+      "run": ["node", "--test", "tools/audio-transcription/test/build-staged-transcription-source.test.mjs"],
+      "seconds": 180
+    },
+    {
+      "id": "build-source-projection",
+      "run": ["node", "tools/audio-transcription/build-staged-transcription-source.mjs", "--checkout", "{checkout}", "--out", "{out}/source", "--packaging-commit", "{commit}"],
+      "seconds": 300
+    }
+  ]
+}
