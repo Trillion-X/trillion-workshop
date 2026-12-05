@@ -325,6 +325,7 @@ def choose_recording(members, request, rule, rules, ident, up, made, limits):
         records, passed = {}, True
         if detail:
             attempts = [0.0] + ([float(detail['sharpen'])] if detail.get('sharpen') else [])
+            shared_trials = []
             for sharpen in attempts:
                 records, passed = {}, True
                 for c, _, window, measured in members:
@@ -335,10 +336,12 @@ def choose_recording(members, request, rule, rules, ident, up, made, limits):
                                                  sharpen_only=sharpen)
                     records[c['id']] = record
                     passed &= ok
+                shared_trials.append({'sharpen': sharpen, 'passes': passed,
+                                      'failed_clips': [cid for cid, record in records.items() if not record['tries'][-1]['passes']]})
                 if passed:
                     common_sharpen = sharpen
                     break
-            candidate['detail'] = {'scope': 'recording', 'by_clip': copy.deepcopy(records)}
+            candidate['detail'] = {'scope': 'recording', 'by_clip': copy.deepcopy(records), 'tries': shared_trials}
         if passed:
             chosen = {c['id']: {**copy.deepcopy(candidate), **({'detail': records[c['id']]} if detail else {})}
                       for c, _, _, _ in members}
