@@ -12,6 +12,7 @@ import { passkey } from '@better-auth/passkey';
 import { apiKey } from '@better-auth/api-key';
 import { mcp } from '@better-auth/mcp';
 import { cimd } from '@better-auth/cimd';
+import { cimdOptions } from './cimd-options.mjs';
 import { emailHook } from './send-email.mjs';
 import { table as pageTable } from './pages.mjs';
 import { cookieOptions } from './cookie-options.mjs';
@@ -256,7 +257,7 @@ const connected = () => ({
 // A web link: a signed-in app asks for a one-use link that opens the browser signed in as the same person (POST /web-link {next}, answered
 // {link, expires_in}). Opening it (GET /web-link/open?code=) takes the code, starts a session and goes to `next`; a used, expired or made-up
 // link goes to the sign-in page. The code is kept only as its BLAKE3 hash, and `next` is checked when the link is made (safe_next).
-// Ported from old trillion-rust src/account/sign_in/sessions.rs web_link and open_web_link (2b8b821a4, lines 174-206).
+// Ported from the previous engine’s src/account/sign_in/sessions.rs web_link and open_web_link (2b8b821a4, lines 174-206).
 const webLinkKey = code => `web-link:${bytesToHex(blake3(new TextEncoder().encode(code)))}`;
 const webLink = () => ({
   id: 'web-link',
@@ -424,7 +425,7 @@ export const auth = betterAuth({
         ...(settings.teams && user?.id ? await teamClaim(settings.teams, teamIds, user.id) : {}),
       }),
     }),
-    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+    cimd(cimdOptions(settings, fetchClientMetadataResource)),
     deviceAuthorization({ verificationUri: settings.device.verification_uri }),
     bearer(),
     // Admins are the user ids settings.json names (the plugin's adminUserIds), never an id in code; with none named nobody is, and anyone else is refused.

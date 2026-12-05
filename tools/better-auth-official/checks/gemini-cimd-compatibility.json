@@ -1,0 +1,39 @@
+{
+  "steps": [
+    {
+      "id": "install-owned-auth-dependencies",
+      "run": [
+        "/usr/bin/env", "npm", "ci",
+        "--prefix", "{checkout}/tools/better-auth-official",
+        "--ignore-scripts", "--no-audit", "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "focused-auth-compatibility",
+      "run": [
+        "/usr/bin/env", "node", "--test", "--test-timeout=45000",
+        "{checkout}/tools/better-auth-official/test/cimd-options.test.mjs",
+        "{checkout}/tools/better-auth-official/test/cimd-cross-origin-keys.test.mjs",
+        "{checkout}/tools/better-auth-official/test/check-cimd-client.test.mjs",
+        "{checkout}/tools/better-auth-official/test/oauth-client-documents.test.mjs",
+        "{checkout}/tools/better-auth-official/test/attached-origins.test.mjs",
+        "{checkout}/tools/better-auth-official/test/settings-laid.test.mjs",
+        "{checkout}/tools/better-auth-official/test/cookie-options.test.mjs",
+        "{checkout}/tools/better-auth-official/test/site-blind.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "postgres-auth-regressions",
+      "run": [
+        "/usr/bin/env", "node", "--test", "--test-timeout=180000",
+        "{checkout}/tools/better-auth-official/test/cimd-connect.test.mjs",
+        "{checkout}/tools/better-auth-official/test/connect-flow.test.mjs",
+        "{checkout}/tools/better-auth-official/test/consent-grants.test.mjs",
+        "{checkout}/tools/better-auth-official/test/session-binding.test.mjs"
+      ],
+      "seconds": 600
+    }
+  ]
+}
