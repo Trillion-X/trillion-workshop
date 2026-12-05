@@ -223,8 +223,10 @@ pub trait EngineFile: Send + Sync {
     ///   the range holds nothing the caller needs.
     fn reserve_hole(&self, start: u64, len: u64) -> Result<(), StorageError>;
 
-    /// First byte at or after `start` that is a hole, or the file length when
-    /// the rest is allocated. Backends without sparse extent discovery report
+    /// First filesystem-reported hole at or after `start`, or the file length
+    /// when none is reported. A reported hole may be an allocated but unwritten
+    /// extent, so this is not a physical-allocation measurement. Reserving such
+    /// a range again is safe. Backends without sparse extent discovery report
     /// the file length, which makes a caller treat everything as allocated.
     fn next_hole_offset(&self, start: u64) -> Result<u64, StorageError> {
         let _ = start;

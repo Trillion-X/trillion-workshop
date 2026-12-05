@@ -1065,8 +1065,29 @@ mod tests {
             after - before < 4 * step,
             "only the named range is backed, not the file: {before} -> {after}"
         );
+        // Linux may report allocated, unwritten extents as SEEK_HOLE holes.
+        // Reservation promises disk backing, not initialized data extents.
+        // Check its zero-byte meaning, then exercise the mapped write that
+        // reservation exists to protect before probing the resulting data.
+        {
+            let mut reserved = file.mmap_rw(step, step as usize).unwrap();
+            assert!(reserved.as_slice().iter().all(|byte| *byte == 0));
+            reserved.as_mut_slice().fill(0x5a);
+            reserved.flush_range(0, step as usize).unwrap();
+        }
+        file.sync_all().unwrap();
+        // Drop every mapping before this probe: Darwin can report holes as
+        // data while a mapping exists.
         assert_eq!(file.next_hole_offset(step).unwrap(), 2 * step);
         assert_eq!(file.next_hole_offset(length).unwrap(), length);
+        assert_eq!(file.len().unwrap(), length);
+        let read_back = file.mmap_ro(0, (3 * step) as usize).unwrap();
+        let bytes = read_back.as_slice();
+        assert!(bytes[..step as usize].iter().all(|byte| *byte == 0));
+        assert!(bytes[step as usize..(2 * step) as usize]
+            .iter()
+            .all(|byte| *byte == 0x5a));
+        assert!(bytes[(2 * step) as usize..].iter().all(|byte| *byte == 0));
     }
 
     #[test]

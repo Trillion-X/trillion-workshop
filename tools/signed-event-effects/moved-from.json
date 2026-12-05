@@ -485,16 +485,22 @@
       "source_path": "crates/engine-io/src/lib.rs",
       "source_identity": "1f:b39bdee4363d61f4c8b671faf600344ef87c93354389fcffd9796a133c14bd83",
       "source_bytes": 26732,
-      "identity": "1f:b39bdee4363d61f4c8b671faf600344ef87c93354389fcffd9796a133c14bd83",
-      "bytes": 26732
+      "identity": "1f:27a6a52d0f787e8f548ecfe1943304989245fce46b57cb5a44f695939a6f6f87",
+      "bytes": 26894,
+      "baseline_workshop_identity": "1f:b39bdee4363d61f4c8b671faf600344ef87c93354389fcffd9796a133c14bd83",
+      "baseline_workshop_bytes": 26732,
+      "change": "Documentation only: clarify that filesystem-reported holes may include allocated unwritten extents; no trait signature or runtime code changes."
     },
     {
       "path": "rust/crates/engine-io/src/real.rs",
       "source_path": "crates/engine-io/src/real.rs",
       "source_identity": "1f:20d0aab2a1b1b1651584e421cde9a50f3b6560aa8d156259941281145ea04151",
       "source_bytes": 46193,
-      "identity": "1f:20d0aab2a1b1b1651584e421cde9a50f3b6560aa8d156259941281145ea04151",
-      "bytes": 46193
+      "identity": "1f:c64f3348dbc110d2db76f9d595b475781ba59dd8f1e3466537a90ab33713d7d5",
+      "bytes": 47353,
+      "baseline_workshop_identity": "1f:20d0aab2a1b1b1651584e421cde9a50f3b6560aa8d156259941281145ea04151",
+      "baseline_workshop_bytes": 46193,
+      "change": "Only the original reserve_hole regression test changes: retain physical allocation and length assertions, verify zero bytes, write and flush the reserved mapping, drop the mapping before the data-hole assertion, and verify written and surrounding bytes. All production I/O implementation bytes remain unchanged."
     },
     {
       "path": "rust/crates/engine-io/src/writer_owner.rs",
