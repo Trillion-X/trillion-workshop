@@ -70,6 +70,18 @@ class SelectionTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('node'), 'real storyboard test needs FFmpeg and Node')
 class RenderTests(unittest.TestCase):
+    def test_a_valid_container_with_no_decoded_picture_cannot_pass_as_a_storyboard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            path = out / 'empty.mp4'
+            made = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=size=16x16:rate=30',
+                                   '-t', '0', '-c:v', 'libx264', str(path)], capture_output=True, text=True)
+            self.assertEqual(made.returncode, 0, made.stderr)
+            self.assertTrue(path.is_file())
+            with self.assertRaisesRegex(ValueError, 'must decode exactly 1 pictures'):
+                storyboard.verify_sampled_frames(path, 1, out)
+            self.assertTrue((out / 'sampled-frames-probe.stdout.json').is_file())
+
     def test_real_source_sampling_overlay_composition_and_keeps_preserve_original_layout(self):
         sys.path.insert(0, str(WORKSHOP / 'tools/assemble-a-plan-into-a-cut/test'))
         from fixture_world import make_world, request
@@ -120,6 +132,7 @@ class RenderTests(unittest.TestCase):
             self.assertGreater(len(result['kept']), 4)
             self.assertTrue(all(storyboard.IDENTITY.fullmatch(row['identity']) for row in result['kept']))
             manifest = json.loads(Path(result['storyboard']).read_text())
+            self.assertEqual(manifest['decoded_samples'], {'decoded_frames': 2, 'width': 640, 'height': 360})
             self.assertEqual(set(manifest['layout_snapshots']), {'edit', 'timeline', 'spec'})
             for saved in manifest['layout_snapshots'].values():
                 self.assertEqual(Path(saved['path']).read_bytes(), before[Path(saved['original_path'])])

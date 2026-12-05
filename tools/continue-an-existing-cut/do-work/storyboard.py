@@ -149,6 +149,22 @@ def one_frame(clip, sample, source):
     return value
 
 
+def verify_sampled_frames(path, expected, out):
+    """A successful encoder exit or container hash does not prove one decoded picture per sample."""
+    ran = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-count_frames',
+                          '-show_entries', 'stream=nb_read_frames,width,height', '-of', 'json', str(path)],
+                         capture_output=True, text=True, timeout=120)
+    (Path(out) / 'sampled-frames-probe.stdout.json').write_text(ran.stdout)
+    (Path(out) / 'sampled-frames-probe.stderr.log').write_text(ran.stderr)
+    if ran.returncode or ran.stderr.strip():
+        refuse('The sampled storyboard did not decode cleanly; its full probe logs are saved beside it.')
+    streams = json.loads(ran.stdout).get('streams') or []
+    if (len(streams) != 1 or not str(streams[0].get('nb_read_frames', '')).isdigit()
+            or int(streams[0]['nb_read_frames']) != expected):
+        refuse(f'The sampled storyboard must decode exactly {expected} pictures, one per sample; its frame count differs.')
+    return {'decoded_frames': int(streams[0]['nb_read_frames']), 'width': streams[0]['width'], 'height': streams[0]['height']}
+
+
 def keep_files(req, slug, items, out, scratch):
     """Use the original keeper and require an identity for each named file."""
     from fill import fill
@@ -235,6 +251,7 @@ def run(job_path, out_path):
                    'spine': {'segments': [one_frame(by_id[sample['clip_id']], sample, urls[sample['source']]) for sample in samples]}}
     (out / 'sample-edit.json').write_text(json.dumps(frames_edit, indent=2))
     media.render(frames_edit, out / 'sampled-frames.mp4', out / 'pieces')
+    decoded = verify_sampled_frames(out / 'sampled-frames.mp4', len(samples), out)
     media.run(['-i', str(out / 'sampled-frames.mp4'), str(out / 'source-%03d.png')])
     # The saved cut spec carries reasoning and speech evidence. The renderer takes
     # exactly the same event fields the full build hands it, plus a transparent BG.
@@ -283,7 +300,8 @@ def run(job_path, out_path):
                 'input_pins': {key: job.get(key) for key in ('request', 'plan', 'supporting_json')},
                 'runtime': {'cutter_entrypoint': file_evidence(cutter / 'assemble.py'),
                             'storyboard_entrypoint': file_evidence(Path(__file__).resolve()), 'offline_models': job['runtime'].get('offline_models', False)},
-                'started_at': started, 'seconds': total / fps, 'fps': fps, 'original_layout': evidence, 'layout_snapshots': snapshots, 'samples': samples,
+                'started_at': started, 'seconds': total / fps, 'fps': fps, 'decoded_samples': decoded,
+                'original_layout': evidence, 'layout_snapshots': snapshots, 'samples': samples,
                 'graphic_events': spec.get('events') or [], 'sheets': sheets, 'files_bytes': streams.read_so_far(),
                 'meaning': 'Representative source frames use the saved cut grade and framing; the saved graphic events are drawn at their matching cut times. This is storyboard evidence, not final-render verification.'}
     for key, path in files.items():
