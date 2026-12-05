@@ -418,3 +418,206 @@ test('a hold taken back after a loss refuses a new version with the original row
   assert.deepEqual([writes.length, applies.length], [0, 0]);
   assert.equal(db.locks.size, 0, 'the hold was given back');
 });
+
+const lostAfterEffects = error => {
+  assert.equal(error.exit, 3);
+  assert.equal(error.row_hold_lost_after_effects, true);
+  assert.equal(typeof error.message, 'string');
+  return true;
+};
+
+test('beginEffects keeps the present hold but a later detected loss can never reconnect or retake it', async t => {
+  const db = database(), timers = handTimers();
+  let connects = 0;
+  const held = await holdComputerRow('example-box', {
+    connect: async () => { connects++; return db.connect(); }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(() => held.release());
+  const first = lockOf(db, 'example-box');
+  assert.equal(typeof held.beginEffects, 'function');
+  assert.equal(held.effectsLost, null);
+  await held.beginEffects();
+  await held.check();
+  assert.equal(lockOf(db, 'example-box'), first, 'beginning effects does not replace the holding session');
+  assert.deepEqual(held.retaken, []);
+
+  db.pass(1000, QUIET);
+  const lostAt = new Date(db.now()).toISOString();
+  db.sessions.get(first).client.emit('error', Object.assign(new Error('connection reset during effects'), { credential: 'fixture-value-not-for-evidence' }));
+  for (let i = 0; i < 3; i++) { timers.beats[0].fire(); await settle(); }
+  await assert.rejects(held.check(), lostAfterEffects);
+  await assert.rejects(held.check(), lostAfterEffects);
+  await assert.rejects(held.beginEffects(), lostAfterEffects);
+  assert.equal(connects, 1, 'neither a beat, a check nor another begin may open a replacement session');
+  assert.deepEqual(held.retaken, [], 'loss during effects is never reported as a recovered hold');
+  assert.deepEqual(Object.keys(held.effectsLost).sort(), ['cause', 'lost_at']);
+  assert.equal(held.effectsLost.lost_at, lostAt);
+  assert.equal(typeof held.effectsLost.cause, 'string');
+  assert.doesNotMatch(JSON.stringify(held.effectsLost), /fixture-value-not-for-evidence|credential|stack/);
+});
+
+test('beginEffects waits for an in-flight healthy heartbeat before admitting effects', async t => {
+  const db = database(), timers = handTimers();
+  let releaseBeat, waiting = false, marks = 0;
+  const gate = new Promise(done => { releaseBeat = done; });
+  const held = await holdComputerRow('example-box', {
+    connect: async () => {
+      const client = await db.connect(), query = client.query.bind(client);
+      client.query = (sql, params) => {
+        if (sql.startsWith("select 'apply-a-computer-row holds") && ++marks === 2) {
+          waiting = true;
+          return gate.then(() => query(sql, params));
+        }
+        return query(sql, params);
+      };
+      return client;
+    }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(async () => { releaseBeat(); await held.release(); });
+  assert.equal(typeof held.beginEffects, 'function');
+  timers.beats[0].fire();
+  await settle();
+  assert.equal(waiting, true);
+  let finished = false, failure;
+  const beginning = held.beginEffects().then(() => { finished = true; }, error => { finished = true; failure = error; });
+  await settle();
+  assert.equal(finished, false, 'effects cannot begin while the preceding heartbeat is unanswered');
+  releaseBeat();
+  await beginning;
+  if (failure) throw failure;
+  assert.equal(held.effectsLost, null);
+  await held.check();
+});
+
+test('an in-flight retake finishes before beginEffects, remains visible for row-version revalidation, and is the last retake', async t => {
+  const db = database(), timers = handTimers();
+  let connects = 0, releaseRetake, retakeWaiting = false;
+  const gate = new Promise(done => { releaseRetake = done; });
+  const held = await holdComputerRow('example-box', {
+    connect: async () => {
+      connects++;
+      if (connects === 2) { retakeWaiting = true; await gate; }
+      return db.connect();
+    }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(async () => { releaseRetake(); await held.release(); });
+  assert.equal(typeof held.beginEffects, 'function');
+  const first = lockOf(db, 'example-box');
+  db.pass(7 * 60_000, QUIET);
+  const lostAt = new Date(db.now()).toISOString();
+  timers.beats[0].fire();
+  await settle();
+  timers.beats[0].fire();
+  await settle();
+  assert.equal(retakeWaiting, true);
+  let finished = false, failure;
+  const beginning = held.beginEffects().then(() => { finished = true; }, error => { finished = true; failure = error; });
+  await settle();
+  assert.equal(finished, false, 'the caller must not validate a pre-retake session as its effect-phase hold');
+  releaseRetake();
+  await beginning;
+  if (failure) throw failure;
+  const replacement = lockOf(db, 'example-box');
+  assert.notEqual(replacement, first);
+  assert.equal(db.sessions.get(first).open, false);
+  assert.equal(held.effectsLost, null);
+  assert.deepEqual(held.retaken.map(({ lost_at, cause }) => ({ lost_at, cause })), [{ lost_at: lostAt, cause: 'read ECONNRESET' }],
+    'the parent can still see the completed gap and must revalidate its row version and slot evidence');
+
+  db.pass(1000, QUIET);
+  db.sessions.get(replacement).client.emit('error', new Error('replacement session lost during effects'));
+  timers.beats[0].fire();
+  await settle();
+  await assert.rejects(held.check(), lostAfterEffects);
+  assert.equal(connects, 2, 'only the pre-effect retake was allowed');
+  assert.equal(held.retaken.length, 1);
+});
+
+test('a heartbeat that fails while beginEffects waits cannot start a fresh retake after the effect boundary', async t => {
+  const db = database(), timers = handTimers();
+  let connects = 0, marks = 0, rejectBeat, waiting = false;
+  const gate = new Promise((done, fail) => { rejectBeat = fail; });
+  const held = await holdComputerRow('example-box', {
+    connect: async () => {
+      connects++;
+      const client = await db.connect(), query = client.query.bind(client);
+      client.query = (sql, params) => {
+        if (sql.startsWith("select 'apply-a-computer-row holds") && ++marks === 2) { waiting = true; return gate; }
+        return query(sql, params);
+      };
+      return client;
+    }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(async () => { rejectBeat(new Error('test cleanup')); await held.release(); });
+  assert.equal(typeof held.beginEffects, 'function');
+  timers.beats[0].fire();
+  await settle();
+  assert.equal(waiting, true);
+  const beginning = held.beginEffects();
+  const rejected = assert.rejects(beginning, lostAfterEffects);
+  rejectBeat(new Error('heartbeat failed at the effect boundary'));
+  await rejected;
+  timers.beats[0].fire();
+  await settle();
+  await assert.rejects(held.check(), lostAfterEffects);
+  assert.equal(connects, 1);
+  assert.deepEqual(held.retaken, []);
+  assert.ok(held.effectsLost);
+});
+
+test('a silent post-beginEffects session loss is discovered by check without ending another holder or retaking', async t => {
+  const db = database(), timers = handTimers();
+  let connects = 0;
+  const held = await holdComputerRow('example-box', {
+    connect: async () => { connects++; return db.connect(); }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(() => held.release());
+  assert.equal(typeof held.beginEffects, 'function');
+  await held.beginEffects();
+  const first = lockOf(db, 'example-box');
+  db.endSession(first);
+  const other = await holdComputerRow('example-box', { connect: db.connect, holder: holder('next owner'), timers: handTimers(), now: db.now });
+  t.after(() => other.release());
+  const otherPid = lockOf(db, 'example-box');
+  await assert.rejects(held.check(), lostAfterEffects);
+  assert.equal(connects, 1, 'the first owner never creates a replacement connection');
+  assert.equal(lockOf(db, 'example-box'), otherPid);
+  assert.equal(db.sessions.get(otherPid).open, true);
+  assert.ok(held.effectsLost);
+  await held.release();
+  assert.equal(timers.beats[0].on, false);
+  assert.equal(lockOf(db, 'example-box'), otherPid, 'release ends only the first owner’s session');
+  await other.check();
+});
+
+test('release after a detected effect-phase loss stops its beat and ends its own session without any recovery attempt', async t => {
+  const db = database(), timers = handTimers();
+  let connects = 0;
+  const held = await holdComputerRow('example-box', {
+    connect: async () => { connects++; return db.connect(); }, holder: holder('staged release'), timers, now: db.now,
+  });
+  t.after(() => held.release());
+  assert.equal(typeof held.beginEffects, 'function');
+  await held.beginEffects();
+  const pid = lockOf(db, 'example-box');
+  db.sessions.get(pid).client.emit('error', new Error('lost before release'));
+  await held.release();
+  assert.equal(connects, 1);
+  assert.equal(timers.beats[0].on, false);
+  assert.equal(db.sessions.get(pid).open, false);
+  assert.equal(db.locks.size, 0);
+  assert.ok(held.effectsLost, 'cleanup does not erase the uncertainty that the parent must report');
+});
+
+test('normal release does not turn shutdown events into a retroactive effect-phase loss', async () => {
+  const db = database(), timers = handTimers();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('staged release'), timers, now: db.now });
+  await held.beginEffects();
+  const client = db.sessions.get(lockOf(db, 'example-box')).client, end = client.end.bind(client);
+  client.end = async () => { client.emit('error', new Error('transport closed during normal cleanup')); await end(); };
+  await held.release();
+  assert.equal(held.effectsLost, null);
+  assert.deepEqual(held.retaken, []);
+  assert.equal(timers.beats[0].on, false);
+  assert.equal(db.locks.size, 0);
+});

@@ -373,7 +373,7 @@ export const prebuiltStore = () => SETTINGS.prebuilt_store.replace(/^~(?=\/)/, h
  * the SSH channel's standard input and kept at `builds/<commit>/<program>` once its sha256 there is the sent bytes' (a cut-off
  * copy is never a build), then `current` moves to it with one rename. A commit already placed with those bytes is only made
  * `current`, and nothing is sent. */
-export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt }, run = onMachine, store = prebuiltStore()) {
+async function prebuiltBytes({ commit, prebuilt }, store) {
   const file = resolvePath(store, prebuilt);
   let bytes;
   try { bytes = readFileSync(file); } catch { throw refused(`${commit} is placed from ${file}, the program built elsewhere whose BLAKE3 the row names, and this computer has no such file.`); }
@@ -381,6 +381,11 @@ export async function placePrebuilt(machine, { user, builds, commit, program, cu
   const named = Buffer.from(blake3(bytes)).toString('hex');
   if (named !== prebuilt) throw refused(`${file} holds bytes whose BLAKE3 is ${named}, not the row's ${prebuilt}.`);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { bytes, sha256 };
+}
+
+export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
   const at = `${builds}/${commit}`, path = `${at}/${program}`;
   const link = `runuser -u ${q(user)} -- sh -c 'ln -sfn "$0" "$1/$2.new" && mv -T "$1/$2.new" "$1/$2"' ${q(commit)} ${q(builds)} ${q(current)}`;
   const placed = await run(machine, `[ -x ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ] || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; });
@@ -394,6 +399,29 @@ export async function placePrebuilt(machine, { user, builds, commit, program, cu
     `chown ${q(user)}:${q(user)} ${q(`${path}.new`)}; chmod 0755 ${q(`${path}.new`)}; mv -f ${q(`${path}.new`)} ${q(path)}`, sent);
   await run(machine, link);
   return commit;
+}
+
+/** Stage immutable bytes without selecting a slot. An existing destination must already hold these exact bytes; publishing
+ * uses a no-clobber hard link from a unique temporary file, so neither a competing copy nor a cut-off transfer can replace a
+ * published executable. This is the preparation phase of the row owner's opt-in engine apply, never a second slot owner. */
+export async function stagePrebuilt(machine, { user, builds, commit, program, prebuilt }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
+  const at = `${builds}/${commit}`, path = `${at}/${program}`;
+  const directory = folder => `[ -d ${q(folder)} ] && [ ! -L ${q(folder)} ] && [ "$(realpath -- ${q(folder)})" = ${q(folder)} ]`;
+  const exact = `[ -f ${q(path)} ] && [ ! -L ${q(path)} ] && [ -x ${q(path)} ] && [ "$(realpath -- ${q(path)})" = ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ]`;
+  const inspect = `${directory(builds)} || exit 2; if [ -e ${q(at)} ] || [ -L ${q(at)} ]; then ${directory(at)} || exit 2; fi; ` +
+    `if [ -e ${q(path)} ] || [ -L ${q(path)} ]; then ${exact} || exit 2; else exit 3; fi`;
+  const present = await run(machine, inspect).then(() => true, error => { if (error.code === 3) return false; throw error; });
+  if (present) return { commit, blake3: prebuilt, sha256, placed: false };
+  const unpacks = await run(machine, 'command -v zstd >/dev/null || exit 3').then(() => true, error => { if (error.code === 3) return false; throw error; });
+  const sent = unpacks ? zstdCompressSync(bytes, { params: { [zlibConstants.ZSTD_c_compressionLevel]: 19 } }) : bytes;
+  await run(machine, `set -e; ${directory(builds)} || exit 2; ` +
+    `if [ ! -e ${q(at)} ] && [ ! -L ${q(at)} ]; then if mkdir -- ${q(at)}; then chown ${q(user)}:${q(user)} ${q(at)}; chmod 0755 ${q(at)}; else ${directory(at)} || exit 2; fi; fi; ${directory(at)} || exit 2; ` +
+    `tmp=$(mktemp ${q(`${at}/.${program}.stage.XXXXXX`)}); trap 'rm -f -- "$tmp"' EXIT; trap 'exit 1' HUP INT TERM; ` +
+    `nice -n 19 ${unpacks ? 'zstd -dcq' : 'cat'} > "$tmp"; [ "$(sha256sum "$tmp" | cut -c1-64)" = ${q(sha256)} ] || { echo 'the program arrived cut off' >&2; exit 1; }; ` +
+    `chown ${q(user)}:${q(user)} "$tmp"; chmod 0755 "$tmp"; ` +
+    `if ! ln -T -- "$tmp" ${q(path)}; then ${exact} || exit 2; fi; ${exact} || exit 2`, sent);
+  return { commit, blake3: prebuilt, sha256, placed: true };
 }
 
 /** Whether `path` is in a folder some unit of `runs` owns whole (`owned_folders`). */
@@ -525,8 +553,9 @@ async function memoryForASlot(machine, group, target, run) {
 }
 
 // The one overlap handoff: do not enable or retire anything before the candidate proves it can serve.
-async function overlapSlot(machine, group, target, run, { ready, notSwitched, beforeRetire, afterRetire, start = 'restart' }) {
+async function overlapSlot(machine, group, target, run, { ready, notSwitched, beforeStart, beforeRetire, afterRetire, start = 'restart' }) {
   await memoryForASlot(machine, group, target, run);
+  await beforeStart?.();
   const changeSlot = (unit, phase, command) => run(machine, command).catch(cause => {
     throw slotUnconfirmed(target, unit, phase, cause);
   });
@@ -535,7 +564,8 @@ async function overlapSlot(machine, group, target, run, { ready, notSwitched, be
   catch (error) {
     await changeSlot(target, 'stop', `systemctl stop ${q(target.unit)}`);
     error.message = `${error.message} Candidate stop succeeded; no incumbent retirement was requested for this unit.`;
-    if (await notSwitched()) error.slot_not_switched = { candidate: target.unit, incumbent: group.active[0].unit, candidate_stopped: true };
+    const retained = await notSwitched();
+    if (retained) error.slot_not_switched = { candidate: target.unit, incumbent: group.active[0].unit, candidate_stopped: true, ...(retained === true ? {} : retained) };
     throw error;
   }
   await beforeRetire?.();
@@ -1094,6 +1124,7 @@ function siteAsk(runs) {
 /** Apply a computer's row to the computer the request names (`machine.address`, `ssh`), already running: the same
  * apply a start does, with the values its units name by vault name (`held`). */
 export const ROW_ENGINE_SCOPE_PROTOCOL = 1;
+export const ROW_ENGINE_PREBUILT_PROTOCOL = 1;
 const ENGINE_TEMPLATE = 'tools/keep-an-engine-on-a-computer/serve-computer.service';
 const service = /^[A-Za-z0-9@._-]+\.service$/;
 const exactKeys = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -1190,7 +1221,7 @@ export function engineScopeForEdit(before, after, asked) {
 }
 
 function checkedEngineRequest(request) {
-  const allowed = new Set(['machine', 'ssh', 'computer_row', 'scope']);
+  const allowed = new Set(['machine', 'ssh', 'computer_row', 'scope', 'prebuilt_preparation']);
   if (Object.keys(request).some(key => !allowed.has(key))) throw refused('the engine scope does not accept page, name or other apply arguments.');
   const scope = readEngineScope(request.scope, true);
   const next = selectedEngine(request.computer_row, scope);
@@ -1202,10 +1233,23 @@ function checkedEngineRequest(request) {
       request.machine?.address !== request.computer_row.address) throw refused('the engine scope needs distinct pins and its owner row’s machine address.');
   const incumbent = next.effective.find(unit => unit.unit === scope.incumbent.unit), candidate = next.effective.find(unit => unit !== incumbent);
   const units = [incumbent, candidate];
+  if (Object.hasOwn(request, 'prebuilt_preparation')) {
+    const preparation = request.prebuilt_preparation;
+    const pin = value => exactKeys(value, ['commit', 'blake3']) && /^[0-9a-f]{40}$/.test(value.commit ?? '') && /^[0-9a-f]{64}$/.test(value.blake3 ?? '');
+    const proof = value => exactKeys(value, ['unit', 'pid', 'invocation', 'commit', 'blake3']) && typeof value.unit === 'string' &&
+      Number.isSafeInteger(value.pid) && value.pid >= 0 && typeof value.invocation === 'string' && pin({ commit: value.commit, blake3: value.blake3 });
+    if (!exactKeys(preparation, ['protocol', 'incumbent', 'candidate', 'previous_selection']) || preparation.protocol !== ROW_ENGINE_PREBUILT_PROTOCOL ||
+        !proof(preparation.incumbent) || !proof(preparation.candidate) || !(preparation.previous_selection === null || pin(preparation.previous_selection)) ||
+        preparation.incumbent.unit !== incumbent.unit || preparation.incumbent.pid !== scope.incumbent.pid || preparation.incumbent.invocation !== scope.incumbent.invocation ||
+        preparation.incumbent.commit !== scope.rollback.commit || preparation.incumbent.blake3 !== scope.rollback.prebuilt.blake3 ||
+        preparation.candidate.unit !== candidate.unit || preparation.candidate.pid !== 0 || preparation.candidate.commit !== next.source.commit || preparation.candidate.blake3 !== next.source.prebuilt.blake3) {
+      throw refused('the engine preparation must identify this exact incumbent, candidate, byte pin and previous standby selection.');
+    }
+  }
   const before = { ...incumbent, source: scope.rollback };
   const rendered = renderWhatItRuns({ units: [before, candidate] });
   if (!isDeepStrictEqual(rendered, renderWhatItRuns({ units }))) throw refused('the engine scope would change a rendered file; use its owner to reconcile that drift separately.');
-  return { scope, machine: { address: request.machine.address, ssh: request.ssh }, units, incumbent: before, candidate, rendered };
+  return { scope, machine: { address: request.machine.address, ssh: request.ssh }, units, incumbent: before, candidate, rendered, preparation: request.prebuilt_preparation };
 }
 
 const slotFields = ['Id', 'LoadState', 'ActiveState', 'SubState', 'UnitFileState', 'MainPID', 'InvocationID', 'NeedDaemonReload', 'Job', 'FragmentPath', 'DropInPaths'];
@@ -1221,32 +1265,78 @@ async function scopeSlotState(machine, unit, run) {
   return state;
 }
 
-async function scopedSlotProof(machine, unit, run, { running, enabled, expected }) {
-  const state = await scopeSlotState(machine, unit, run);
+function checkSlotIdentity(unit, state, { running, enabled, expected }) {
   const { MainPID: pid, InvocationID: invocation } = state;
   const process = running ? /^[1-9][0-9]*$/.test(pid) && /^(?!0{32}$)[0-9a-f]{32}$/.test(invocation) : pid === '0';
   if (!process || state.ActiveState !== (running ? 'active' : 'inactive') || state.SubState !== (running ? 'running' : 'dead') ||
       state.UnitFileState !== (enabled ? 'enabled' : 'disabled') || (expected && (Number(pid) !== expected.pid || invocation !== expected.invocation))) {
     throw refused(`${unit.unit} does not match the expected running or standby identity.`);
   }
+}
+
+async function residentHash(machine, source, run) {
+  const file = `${source.builds}/${source.commit}/${source.program}`;
+  const actual = (await run(machine, `test -x ${q(file)} && [ "$(realpath -- ${q(file)})" = ${q(file)} ] && b3sum --no-names < ${q(file)}`)).trim();
+  if (!/^[0-9a-f]{64}$/.test(actual)) throw refused('the resident executable did not report a BLAKE3 identity.');
+  return actual;
+}
+
+async function scopedSlotProof(machine, unit, run, identity) {
+  const state = await scopeSlotState(machine, unit, run);
+  checkSlotIdentity(unit, state, identity);
+  const { MainPID: pid, InvocationID: invocation } = state;
   const source = sourceOf(unit), file = `${source.builds}/${source.commit}/${source.program}`, link = `${source.builds}/${source.current}`;
   const selected = (await run(machine, `readlink -- ${q(link)}`)).trim();
   if (selected !== source.commit) throw refused(`${unit.unit} does not select the required resident release.`);
-  const actual = (await run(machine, `test -x ${q(file)} && [ "$(realpath -- ${q(file)})" = ${q(file)} ] && b3sum --no-names < ${q(file)}`)).trim();
+  const actual = await residentHash(machine, source, run);
   if (actual !== source.prebuilt) throw refused(`${unit.unit} resident executable does not match the row’s BLAKE3 pin.`);
-  if (running && (await run(machine, `readlink -f -- /proc/${pid}/exe`)).trim() !== file) throw refused(`${unit.unit} does not run its selected resident executable.`);
+  if (identity.running && (await run(machine, `readlink -f -- /proc/${pid}/exe`)).trim() !== file) throw refused(`${unit.unit} does not run its selected resident executable.`);
   if (!isDeepStrictEqual(state, await scopeSlotState(machine, unit, run))) throw refused(`${unit.unit} changed while its process and bytes were checked.`);
   return { unit: unit.unit, pid: Number(pid), invocation, commit: source.commit, blake3: source.prebuilt };
 }
 
-async function admitScopedEngine(request, run) {
+async function standbySelection(machine, source, run) {
+  const link = `${source.builds}/${source.current}`;
+  const selected = (await run(machine, `if [ -L ${q(link)} ]; then readlink -- ${q(link)}; elif [ ! -e ${q(link)} ]; then printf '\\n'; else exit 2; fi`)).trim();
+  if (!selected) return null;
+  if (!/^[0-9a-f]{40}$/.test(selected)) throw refused('the standby selection is not a canonical resident release link.');
+  return { commit: selected, blake3: await residentHash(machine, { ...source, commit: selected }, run) };
+}
+
+async function stagedStandby(machine, unit, run, { resident = true } = {}) {
+  const state = await scopeSlotState(machine, unit, run);
+  checkSlotIdentity(unit, state, { running: false, enabled: false });
+  const source = sourceOf(unit), selection = await standbySelection(machine, source, run);
+  if (resident && await residentHash(machine, source, run) !== source.prebuilt) throw refused(`${unit.unit} staged executable does not match the row's BLAKE3 pin.`);
+  if (!isDeepStrictEqual(selection, await standbySelection(machine, source, run)) || !isDeepStrictEqual(state, await scopeSlotState(machine, unit, run))) {
+    throw refused('the standby changed while its selection and resident bytes were checked.');
+  }
+  return { proof: { unit: unit.unit, pid: 0, invocation: state.InvocationID, commit: source.commit, blake3: source.prebuilt }, selection };
+}
+
+async function admitScopedEngine(request, run, { stage = false, resident = true } = {}) {
   const planned = checkedEngineRequest(request);
-  const { scope, machine, incumbent, candidate, rendered } = planned;
+  const { scope, machine, incumbent, candidate, rendered, preparation } = planned;
   const observed = await readAll(machine, run, rendered);
   if (rendered.some(({ path, text }) => observed[path] !== text)) throw refused('the selected engine’s existing rendered files differ; the scoped apply does not write files.');
   const incumbentProof = await scopedSlotProof(machine, incumbent, run, { running: true, enabled: true, expected: scope.incumbent });
-  const candidateProof = await scopedSlotProof(machine, candidate, run, { running: false, enabled: false });
-  return { ...planned, incumbentProof, candidateProof };
+  const standby = stage || preparation ? await stagedStandby(machine, candidate, run, { resident }) : undefined;
+  const candidateProof = standby?.proof ?? await scopedSlotProof(machine, candidate, run, { running: false, enabled: false });
+  if (preparation && (!isDeepStrictEqual(incumbentProof, preparation.incumbent) || !isDeepStrictEqual(candidateProof, preparation.candidate) || !isDeepStrictEqual(standby.selection, preparation.previous_selection))) {
+    throw refused('the incumbent, candidate or previous standby selection changed since preparation.');
+  }
+  return { ...planned, incumbentProof, candidateProof, previousSelection: standby?.selection };
+}
+
+/** Stage only unselected immutable bytes under the caller's existing row hold. This owner alone captures the preparation;
+ * the public row request cannot supply it. Revalidation after transfer rejects any slot or selection change during staging. */
+export async function prepareScopedEngine(request, { run = onMachine, store = prebuiltStore() } = {}) {
+  if (Object.hasOwn(request, 'prebuilt_preparation')) throw refused('preparation must be made from the current slots by their row owner.');
+  const { machine, candidate, incumbentProof, candidateProof, previousSelection } = await admitScopedEngine(request, run, { stage: true, resident: false });
+  await stagePrebuilt(machine, sourceOf(candidate), run, store);
+  const preparation = { protocol: ROW_ENGINE_PREBUILT_PROTOCOL, incumbent: incumbentProof, candidate: candidateProof, previous_selection: previousSelection };
+  await checkScopedEngine({ ...request, prebuilt_preparation: preparation }, { run });
+  return preparation;
 }
 
 /** A read-only check of the exact renderer and the two resident pins. It does not prepare or select any bytes. */
@@ -1256,13 +1346,54 @@ export async function checkScopedEngine(request, { run = onMachine } = {}) {
   return { incumbent: incumbentProof, candidate: candidateProof };
 }
 
+// Selection compare-and-set is conditional readlink plus atomic rename under the row owner's hold. It does not fence an
+// arbitrary writer outside that owner. Slot identity and the selected bytes are checked immediately around every change.
+async function changeStandbySelection(machine, unit, expected, target, run, phase) {
+  const source = sourceOf(unit), link = `${source.builds}/${source.current}`;
+  const same = expected === null ? `[ ! -e ${q(link)} ] && [ ! -L ${q(link)} ]` : `[ -L ${q(link)} ] && [ "$(readlink -- ${q(link)})" = ${q(expected.commit)} ]`;
+  const inactive = [['ActiveState', 'inactive'], ['SubState', 'dead'], ['UnitFileState', 'disabled'], ['MainPID', '0']]
+    .map(([field, value]) => `[ "$(systemctl show -p ${field} --value ${q(unit.unit)})" = ${q(value)} ]`).join(' && ');
+  const change = target === null ? `rm -- ${q(link)}` : `tmp=$(mktemp -d ${q(`${source.builds}/.selection.XXXXXX`)}); trap 'rm -f -- "$tmp/link"; rmdir -- "$tmp"' EXIT; trap 'exit 1' HUP INT TERM; ` +
+    `ln -s -- ${q(target.commit)} "$tmp/link"; chown -h ${q(source.user)}:${q(source.user)} "$tmp/link"; mv -T -- "$tmp/link" ${q(link)}`;
+  try { await run(machine, `set -e; ${inactive} || exit 2; ${same} || exit 2; ${change}`); }
+  catch (cause) { throw slotUnconfirmed(unit, unit, phase, cause); }
+}
+
 async function applyScopedEngine(request, run, wait) {
-  const { machine, units, scope, incumbent, candidate, incumbentProof } = await admitScopedEngine(request, run);
+  const mark = { touched: false };
+  try { return await applyAdmittedScopedEngine(request, run, wait, mark); }
+  catch (error) {
+    if (!mark.touched) {
+      if (request.prebuilt_preparation) {
+        // A pre-start refusal authorizes row undo only while the exact incumbent and the untouched standby are still proved.
+        // If this readback fails, no known-failure receipt is issued: another slot state must not be explained as our rollback.
+        await admitScopedEngine(request, run);
+        error.prebuilt_retained = request.prebuilt_preparation;
+      }
+      error.apply_not_started = true;
+    }
+    throw error;
+  }
+}
+
+async function applyAdmittedScopedEngine(request, run, wait, mark) {
+  const { machine, units, scope, incumbent, candidate, incumbentProof, preparation } = await admitScopedEngine(request, run);
   const final = async (unit, enabled, expected) => scopedSlotProof(machine, unit, run, { running: true, enabled, expected });
   const standby = (unit, enabled = false) => scopedSlotProof(machine, unit, run, { running: false, enabled });
   let running, confirmed, linked = [];
   const switched = await overlapSlot(machine, { units, active: [units[0]] }, candidate, run, {
     start: 'start',
+    beforeStart: async () => {
+      // Headroom has just been checked. Revalidate the captured selection before the first host effect, not before a possible
+      // second memory refusal. A failed command acknowledgement is uncertain even when its preliminary guard might have refused.
+      if (preparation) await admitScopedEngine(request, run);
+      mark.touched = true;
+      if (preparation) {
+        await changeStandbySelection(machine, candidate, preparation.previous_selection, preparation.candidate, run, 'select');
+        try { await standby(candidate); await final(incumbent, true, incumbentProof); }
+        catch (cause) { throw slotUnconfirmed(candidate, candidate, 'selection-readback', cause); }
+      }
+    },
     ready: async () => {
       await commandPasses(machine, `curl --fail --silent --max-time 5 ${q(`http://${candidate.health_listen}/readyz`)}`, {
         run: async (target, command) => {
@@ -1274,9 +1405,19 @@ async function applyScopedEngine(request, run, wait) {
       await final(incumbent, true, incumbentProof);
     },
     notSwitched: async () => {
-      await final(incumbent, true, incumbentProof);
-      await standby(candidate);
-      return true;
+      try {
+        await final(incumbent, true, incumbentProof);
+        await standby(candidate);
+        if (!preparation) return true;
+        await changeStandbySelection(machine, candidate, preparation.candidate, preparation.previous_selection, run, 'restore-selection');
+        const restored = await stagedStandby(machine, candidate, run);
+        if (!isDeepStrictEqual(restored.selection, preparation.previous_selection)) throw refused('the prior standby selection was not restored.');
+        await final(incumbent, true, incumbentProof);
+        return { prebuilt_restored: preparation };
+      } catch (cause) {
+        if (cause.slot_switch_unconfirmed) throw cause;
+        throw slotUnconfirmed(candidate, candidate, 'standby-readback', cause);
+      }
     },
     beforeRetire: async () => { linked = await pointLiveLinks(machine, candidate, run); },
     afterRetire: async () => {
@@ -1284,7 +1425,7 @@ async function applyScopedEngine(request, run, wait) {
       await standby(incumbent);
     },
   });
-  return { written: [], restarted: [], booted: [candidate.unit], switched: [switched], ...(linked.length ? { linked } : {}), engine_scope: { unit: scope.unit, incumbent: incumbentProof, candidate: confirmed } };
+  return { written: [], restarted: [], booted: [candidate.unit], switched: [switched], ...(linked.length ? { linked } : {}), engine_scope: { unit: scope.unit, incumbent: incumbentProof, candidate: confirmed, ...(preparation && { prebuilt_preparation: preparation }) } };
 }
 
 function checkOrdinaryApplyFields(request) {
@@ -1320,7 +1461,7 @@ export function computerRowApplyFailure(error, { ordinary = false } = {}) {
   if (apply_checked || slot_not_switched || slot_switch_unconfirmed) {
     return computerRowApplyReceipt({ apply_checked, slot_not_switched, slot_switch_unconfirmed, ...(rolled_back ? { rolled_back } : {}), ...(error.put_back === true ? { put_back: true } : {}), error: error.message });
   }
-  if (ordinary && error.machine_touched !== true) return computerRowApplyReceipt({ apply_not_started: true, error: error.message });
+  if (error.apply_not_started === true || (ordinary && error.machine_touched !== true)) return computerRowApplyReceipt({ apply_not_started: true, ...(error.prebuilt_retained && { prebuilt_retained: error.prebuilt_retained }), error: error.message });
 }
 
 /** What the computer the request names runs that its row does not render: [] when it matches. A name of the row that does not
