@@ -72039,7 +72039,12 @@
    "package": "audio-transcription",
    "paths": [
     "do-work",
-    "read-data"
+    "read-data",
+    "hearing/lib",
+    "hearing/setup/manifest.json",
+    "hearing/setup/fillers.json",
+    "hearing/setup/setup.py",
+    "hearing/LICENSE"
    ],
    "at": "/opt/audio-transcription"
   },
@@ -72077,28 +72082,6 @@
   {
    "package": "audio-transcription",
    "paths": [
-    "hearing/lib/hearing/__init__.py",
-    "hearing/lib/hearing/common.py",
-    "hearing/lib/hearing/ff.py",
-    "hearing/lib/hearing/footage/__init__.py",
-    "hearing/lib/hearing/footage/asr_models.py",
-    "hearing/lib/hearing/footage/crisper.py",
-    "hearing/lib/hearing/footage/diarize.py",
-    "hearing/lib/hearing/footage/events.py",
-    "hearing/lib/hearing/footage/fillers.py",
-    "hearing/lib/hearing/footage/refine.py",
-    "hearing/lib/hearing/footage/separate.py",
-    "hearing/lib/hearing/footage/transcribe.py",
-    "hearing/lib/hearing/footage/util.py",
-    "hearing/lib/hearing/job/__init__.py",
-    "hearing/lib/hearing/job/catchup.py",
-    "hearing/lib/hearing/job/findings.py",
-    "hearing/lib/hearing/job/ledger.py",
-    "hearing/lib/hearing/job/review_state.py",
-    "hearing/lib/hearing/launcher.py",
-    "hearing/lib/hearing/lazy.py",
-    "hearing/lib/hearing/platform.py",
-    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],

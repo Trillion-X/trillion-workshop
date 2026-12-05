@@ -90,6 +90,11 @@ export async function transcribeAFile(input, host, { hear = hearWithMlx } = {}) 
     throw Object.assign(new Error('The recording was not placed in this run. Call this tool with its namespace-file input through the engine so it reads the file in raw spans before transcription.'), { code: 'recording_not_placed' });
   }
   const grant = input.computer?.['start-a-program'];
+  // Optional runtime-folder reads must not turn a public call into one without its required program grant.
+  // Existing in-process callers that do not pass `computer` keep their host-backed compatibility path.
+  if (Object.hasOwn(input, 'computer') && !grant) {
+    throw Object.assign(new Error('Give computer.start-a-program: the Python, environment and model folder granted to this run.'), { status: 400 });
+  }
   if (grant && (grant.program !== input.program || !String(grant.models ?? '').trim())) {
     throw Object.assign(new Error('Use the granted Python and give its existing model folder in computer.start-a-program.models.'), { status: 400 });
   }
