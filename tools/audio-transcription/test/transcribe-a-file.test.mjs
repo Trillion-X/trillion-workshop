@@ -1,6 +1,7 @@
 // tools/audio-transcription/test/transcribe-a-file.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -77,12 +78,18 @@ test('a transcript is kept under its recording identity, and never without one',
 test('the tool row requires the granted program, so a run cannot start without one', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
   const row = rows.find(record => record.payload.id === 'tool:transcribe-file').payload;
-  assert.deepEqual(row.input_schema.required, ['file', 'program']);
+  assert.deepEqual(row.input_schema.required, ['file', 'program', 'computer']);
   assert.ok(row.input_schema.properties.program);
   assert.deepEqual(Object.keys(row.input_schema.properties.computer.properties['start-a-program'].properties).sort(), ['environment', 'models', 'program', 'program_kind']);
   assert.doesNotMatch(JSON.stringify(row.invoke), /python3/);
   assert.equal(row.result_selector, '$.result', 'the function runner prints { result }; selection belongs on the row');
   assert.equal(row.invoke.result_selector, undefined);
+  assert.ok(row.input_schema.properties.model.enum.includes('parakeet-v3'));
+  assert.equal(row.input_schema.properties.model.default, MODEL_REPO);
+  const packed = row.invoke.files.package_files.find(item => item.package === 'audio-transcription').paths;
+  for (const needed of ['hearing/lib', 'hearing/setup/manifest.json', 'hearing/setup/fillers.json', 'hearing/setup/setup.py']) {
+    assert.ok(packed.includes(needed), `the native hearing backend needs ${needed}`);
+  }
 });
 
 test('both native hearing rows use staged Files identities; transcription has no separate Files read right', () => {
@@ -107,11 +114,11 @@ test('both native hearing rows use staged Files identities; transcription has no
 
 test('the tool row sets its run deadline, so a 512 MB recording is not cut off by the default 120 s', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
-  const { invoke, max_input_bytes } = rows.find(record => record.payload.id === 'tool:transcribe-file').payload;
+  const { invoke, needs } = rows.find(record => record.payload.id === 'tool:transcribe-file').payload;
   // 512 MB at the slowest measured share rate (0.77 MB/s) is about 665 s of reading, before MLX hears it.
   assert.ok(invoke.max_run_ms >= 665000, `max_run_ms ${invoke.max_run_ms} is below the read time`);
   assert.ok(invoke.max_run_ms <= 50400000, 'max_run_ms is above the ceiling');
-  assert.equal(max_input_bytes ?? 536870912, 536870912);
+  assert.equal(needs.max_input_bytes, 536870912);
 });
 
 test('a staged recording is heard in place, with the explicit Python and unchanged word times, without JSON file reads', async () => {
@@ -120,18 +127,21 @@ test('a staged recording is heard in place, with the explicit Python and unchang
   mkdirSync(at, { recursive: true });
   const placed = path.join(at, 'recording.MP4');
   writeFileSync(placed, '');
-  truncateSync(placed, 268583224); // A sparse camera-sized input; the adapter must not read it into memory.
+  truncateSync(placed, 604134474); // Sparse, above the legacy host-copy cap; this tests the adapter, not engine limits.
   chmodSync(placed, 0o444);
   let hostReads = 0;
   const host = { readWholeFile: async () => { hostReads++; throw new Error('the staged input must not be downloaded again'); } };
   const words = [{ word: 'hello', start: 0.12, end: 0.54 }, { word: 'there', start: 0.63, end: 0.95 }];
   try {
-    const answer = await transcribeAFile({ file: placed, language: 'en', program: '/granted/audio/bin/python' }, host, {
+    const answer = await transcribeAFile({ file: placed, language: 'en', program: '/granted/audio/bin/python', model: 'parakeet-v3',
+      computer: { 'start-a-program': { program_kind: 'voice-model', program: '/granted/audio/bin/python', environment: '/granted/audio', models: '/granted/models' } } }, host, {
       hear: async (file, options) => {
         assert.equal(file, placed);
         assert.equal(options.python, '/granted/audio/bin/python');
         assert.equal(options.language, 'en');
-        assert.equal(statSync(file).size, 268583224);
+        assert.equal(options.model, 'parakeet-v3');
+        assert.equal(options.models, '/granted/models');
+        assert.equal(statSync(file).size, 604134474);
         return { text: 'hello there', segments: [{ start: 0.12, end: 0.95, text: 'hello there', words }], language: 'en', produced_by: 'test-engine' };
       },
     });
@@ -163,4 +173,23 @@ test('the kit resolves a name to an identity and puts the explicit program insid
   assert.match(request.input.file, /^(?:1f|12):[0-9a-f]{64}$/);
   assert.equal(request.input.program, request.input.computer['start-a-program'].program);
   assert.equal(request.program, undefined);
+  assert.equal(request.input.model, 'parakeet-v3');
 });
+
+test('a mismatched program or absent model grant fails before hearing', async () => {
+  for (const grant of [{ program: '/other/python', models: '/granted/models' }, { program: '/granted/python' }]) {
+    let heard = false;
+    await assert.rejects(transcribeAFile({ file: 'clip.m4a', program: '/granted/python', computer: { 'start-a-program': grant } }, {}, {
+      hear: async () => { heard = true; return {}; },
+    }), error => error.status === 400 && /granted Python/.test(error.message));
+    assert.equal(heard, false);
+  }
+});
+
+const python = spawnSync('python3', ['--version']).status === 0;
+test('the Python seam confines model reads and caches, refuses installs, and retains word times', { skip: !python && 'needs python3' }, () => {
+  const out = spawnSync('python3', ['-B', new URL('./test_transcribe_mlx.py', import.meta.url).pathname, '-v'], { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stderr, /OK/);
+});
+

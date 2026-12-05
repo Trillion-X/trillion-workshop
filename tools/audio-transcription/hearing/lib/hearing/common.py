@@ -107,6 +107,11 @@ def home() -> Path:
     return plat.user_home() / ".showtime"
 
 
+def models_read_only() -> bool:
+    """A confined transcription may read existing models but must not install into its model grant."""
+    return os.environ.get("SHOWTIME_READONLY_MODELS", "").strip().lower() not in ("", "0", "false", "no")
+
+
 def skill_dir() -> Path:
     """The skill directory (…/skills/showtime), overridable with SHOWTIME_SKILL."""
     env = os.environ.get("SHOWTIME_SKILL")
