@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runRow } from '../../../test-helpers/run-a-row.mjs';
 
 const folder = resolve(import.meta.dirname, '..');
 const rows = JSON.parse(readFileSync(resolve(folder, 'records.json'), 'utf8')).things.map(thing => thing.payload);
@@ -28,10 +29,13 @@ const nodes = [
   { id: 'extra', offer: { amount_cents: 400, name: 'Jam' }, transitions: [{ on: 'purchase', to: 'done' }] },
 ];
 
-test('every row\'s sample run gives what its verify says', () => {
+test('every row\'s sample run gives what its verify says', async () => {
   for (const row of rows) {
     for (const check of row.verify.filter(item => item.kind === 'sample-run')) {
-      assert.ok(JSON.stringify(pick(runByRow(row.id, check.input), check.output_selector)).includes(check.contains), `${row.id}: ${check.output_selector} contains ${check.contains}`);
+      const ran = await runRow(row, check.input, check);
+      assert.equal(ran.cannot, undefined, `${row.id}: ${ran.cannot}`);
+      assert.equal(ran.code, 0, `${row.id}: ${ran.stderr || JSON.stringify(ran.last)}`);
+      assert.ok(JSON.stringify(pick(ran.last, check.output_selector)).includes(check.contains), `${row.id}: ${check.output_selector} contains ${check.contains}`);
     }
   }
 });

@@ -16200,6 +16200,18 @@
     "read-data/when-money-is-taken.ts"
    ],
    "at": "/opt/parts/take-payments"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
+    "read-data/role-recipes.json",
+    "read-data/time-limits.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   }
  ],
  "tool:draft-a-post": [
@@ -36644,6 +36656,18 @@
     "read-data/when-money-is-taken.ts"
    ],
    "at": "/opt/parts/take-payments"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
+    "read-data/role-recipes.json",
+    "read-data/time-limits.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   }
  ],
  "tool:measure-graphics-on-the-person": [],
@@ -47319,6 +47343,18 @@
     "read-data/when-money-is-taken.ts"
    ],
    "at": "/opt/parts/take-payments"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
+    "read-data/role-recipes.json",
+    "read-data/time-limits.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   }
  ],
  "tool:read-a-learners-done-lessons": [
@@ -66301,6 +66337,109 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:set-up-stripe-prices": [
+  {
+   "package": "take-payments",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/take-payments"
+  },
+  {
+   "package": "funnels-and-offers",
+   "paths": [
+    "read-data/read-offers.ts",
+    "read-data/offer-variants.mjs"
+   ],
+   "at": "/opt/funnels-and-offers"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/build-provider-request.mjs",
+    "src/encode-provider-form.mjs",
+    "src/provider-operation-map.json",
+    "src/provider-request-mapper.mjs"
+   ],
+   "at": "/opt/shared-code"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "do-work/content-chunks.mjs",
+    "do-work/namespace-client.mjs",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "do-work/shared-file-reference.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "things-to-store-and-run.json"
+   ],
+   "at": "/opt/take-payments"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:settle-a-triage": [
   {
    "package": "triage-against-priorities",
@@ -73229,6 +73368,18 @@
     "read-data/when-money-is-taken.ts"
    ],
    "at": "/opt/parts/take-payments"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
+    "read-data/role-recipes.json",
+    "read-data/time-limits.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/parts/run-sql-in-my-database"
   }
  ],
  "tool:walk-a-new-person-through-first-setup": [
@@ -75052,6 +75203,128 @@
   }
  ],
  "tool:write-message-models-for-every-app": [],
+ "tool:write-offer-rows": [
+  {
+   "package": "funnels-and-offers",
+   "paths": [
+    "do-work/write-offer-rows.mjs",
+    "do-work/write-offer-rows-in-database.mjs",
+    "read-data/offer-columns.json",
+    "read-data/offer-variants.mjs"
+   ],
+   "at": "/opt/funnels-and-offers"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "do-work/through-the-run-proxy.mjs",
+    "read-data/role-recipes.json",
+    "read-data/time-limits.json",
+    "read-data/page-words-door.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:write-public-share-files": [
   {
    "package": "write-public-share-files",

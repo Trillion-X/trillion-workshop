@@ -500,3 +500,34 @@ test('prices only: one price per option on the offer\'s own product, a dry run w
   const split = [{ ...school[0], price_options: [{ ...school[0].price_options[0], provider_product_ref: 'prod_a' }, { ...school[0].price_options[1], provider_product_ref: 'prod_b' }] }];
   await assert.rejects(ensureOfferPrices({ offers: split, owner: 'school-a', send: async () => ({ data: [] }), apply: true }), /more than one provider product/);
 });
+
+test('prices only: rewording an offer updates its existing product and preserves every price field', async () => {
+  const { state, send } = fakeStripe();
+  const offer = structuredClone(offers[1]);
+  await ensureOfferPrices({ offers: [offer], owner: 'bakery-a', send, apply: true });
+  const price = structuredClone(state.prices[0]);
+  const product = structuredClone(state.products[0]);
+  const reworded = {
+    ...offer,
+    label: 'Member bread box',
+    summary: 'Fresh bread each month and the baker\'s notes.',
+    price_options: offer.price_options.map(option => ({ ...option, provider_price_ref: price.id, provider_product_ref: product.id })),
+  };
+
+  let from = state.calls.length;
+  const dry = await ensureOfferPrices({ offers: [reworded], owner: 'bakery-a', send });
+  assert.equal(dry.prices[0].held, true);
+  assert.deepEqual(state.calls.slice(from).filter(call => !call.startsWith('GET ')), [], 'preview writes nothing');
+  assert.deepEqual(state.products, [product], 'preview keeps the old words');
+
+  from = state.calls.length;
+  const applied = await ensureOfferPrices({ offers: [reworded], owner: 'bakery-a', send, apply: true });
+  assert.deepEqual([applied.prices[0].provider_price_ref, applied.prices[0].provider_product_ref], [price.id, product.id]);
+  assert.deepEqual(state.prices, [price], 'the same price, amount, interval, lookup key and metadata remain');
+  assert.deepEqual(state.products, [{ ...product, name: reworded.label, description: reworded.summary }]);
+  assert.deepEqual(state.calls.slice(from).filter(call => !call.startsWith('GET ')), [`POST /v1/products/${product.id}`], 'only the existing product is updated');
+
+  from = state.calls.length;
+  await ensureOfferPrices({ offers: [reworded], owner: 'bakery-a', send, apply: true });
+  assert.deepEqual(state.calls.slice(from).filter(call => !call.startsWith('GET ')), [], 'matching words send no update on a repeat');
+});

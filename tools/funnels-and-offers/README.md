@@ -18,7 +18,7 @@ A person's sales funnels, read from their own records: the offers in order, the 
 | `do-work/read-a-funnel-definition.mjs` | The command of `tool:read-a-funnel-definition`. |
 | `do-work/measure-funnel-stages.mjs` | The command of `tool:measure-funnel-stages`. |
 | `do-work/draft-a-funnel.mjs` | The command of `tool:draft-a-funnel`. |
-| `records.json` | The four tool rows. |
+| `records.json` | The five tool rows, including the single offer writer. |
 | `what-this-tool-does-and-how-to-run-it.json` | Lists `records.json`'s rows into the Workshop (`source:funnel-and-offer-tools`). |
 | `part.json` | Public pure reference, flow and measure readers for other consumers; the commands keep using these same readers. |
 | `read-data/offer-variants.mjs` | `resolveOfferVariants`: a row with `variant_of` (a price-test arm) reads as the row it varies, with `replace_words` applied to inherited words and its own fields winning. The reader resolves every row through it. |
@@ -67,7 +67,20 @@ A person's sales funnels, read from their own records: the offers in order, the 
 
 ## Dependencies
 
-**Depends on:** Node in the tool container.
+**Depends on:** Node in the tool container. The offer writer packs the existing `run-sql-in-my-database` owner and that owner's pinned PostgreSQL packages.
+
+## Writing offer rows
+
+`tool:write-offer-rows` is the single writer of `offers` and `offer_price_parts` in the named pursuit database. Give exactly one of `database` or `credential_name`, and `offers` or `price_parts` containing each row's `id` and only the fields to change. The columns and their SQL types live in `read-data/offer-columns.json`; the writer checks them before opening a connection. It validates variants, bundle members, next-offer links, public identities and price identities against the resulting offer set. A write whose read became stale is refused. Omitted fields stay as they are; setting `for_sale` to false retires an offer without deleting what a buyer already bought.
+
+The recovered `do-work/write-offer-rows.mjs` is unchanged. Its exported `writeOfferRows(input, ask)` owns the statements, the schema, the writer guard and the compare-and-set check. `do-work/write-offer-rows-in-database.mjs` is its process entry: it supplies `ask` through the existing SQL owner's `runSql`, with the connection handed by the engine on descriptor 3 and the task's write cause supplied by the row. The SQL owner's transaction, timeout, proxy and page-word rules still apply. The request cannot supply a connection or select a program. The original standalone entry remains available to a computer that already declares `SQL_READER_COMMAND`; that setting is the computer's, never request input, and the installed row does not require it.
+
+The kit is `kits/write-offer-rows.json`. The original ten tests cover schema validation, whole-set validation, field preservation, the guard and concurrent-change refusal. The process-entry tests cover the held connection, task cause, validation before reading a descriptor and redacted refusals. The row's sample uses a made-up connection and replaces only the packed SQL transport with a stand-in; it exercises the real offer writer and the actual installed process shape without touching a database.
+
+```sh
+node --test tools/funnels-and-offers/test/write-offer-rows*.test.mjs
+WORKSHOP_UNIT_FOLDER=tools/funnels-and-offers node --test test/every-process-row-selector.test.mjs
+```
 
 **Depended on by:** Trillion's deploy (it reads `what-this-tool-does-and-how-to-run-it.json` and bundles the files a row names).
 

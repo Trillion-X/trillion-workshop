@@ -116,9 +116,9 @@ function productRefOf(offer) {
 
 /**
  * One Stripe price per priced option of every offer row, found again by its lookup key (the option id) or made on the
- * offer's product, and nothing else (no payment link, billing page or code). The answer is what the caller keeps on each
- * option: `provider_product_ref` and `provider_price_ref`. With `apply` false nothing is written: each option says
- * whether its price is already held or would be made.
+ * offer's product, keeping that product's name and description in step with the offer (no payment link, billing page or
+ * code). The answer is what the caller keeps on each option: `provider_product_ref` and `provider_price_ref`. With
+ * `apply` false nothing is written: each option says whether its price is already held or would be made.
  */
 export async function ensureOfferPrices({ offers, owner, send, apply = false }) {
   if (typeof owner !== 'string' || !owner) throw new Error('owner names whose Stripe objects these are.');
@@ -128,14 +128,14 @@ export async function ensureOfferPrices({ offers, owner, send, apply = false }) 
   const productOf = new Map();
   for (const priced of pricedOptions(offers)) {
     const { offer, option, recurring } = priced;
-    const found = (await call(send, 'operation:find-prices', { lookup_keys: [option.id], active: true, limit: 1 })).data?.[0];
-    const same = found && found.unit_amount === option.amount_cents && found.currency === option.currency.toLowerCase()
-      && (found.recurring?.interval ?? null) === (recurring ? option.interval : null);
     if (!apply) {
+      const found = (await call(send, 'operation:find-prices', { lookup_keys: [option.id], active: true, limit: 1 })).data?.[0];
+      const same = found && found.unit_amount === option.amount_cents && found.currency === option.currency.toLowerCase()
+        && (found.recurring?.interval ?? null) === (recurring ? option.interval : null);
       prices.push({ offer_id: offer.id, price_option_id: option.id, amount_cents: option.amount_cents, interval: recurring ? option.interval : null, held: Boolean(same), ...(same ? { provider_price_ref: found.id, provider_product_ref: found.product } : {}) });
       continue;
     }
-    const price = same ? found : await ensurePrice(send, owner, priced, productRefOf(offer) ?? productOf.get(offer.id) ?? null);
+    const price = await ensurePrice(send, owner, priced, productRefOf(offer) ?? productOf.get(offer.id) ?? null);
     const product = typeof price.product === 'string' ? price.product : price.product?.id;
     if (product && !productOf.has(offer.id)) productOf.set(offer.id, product);
     if (price.unit_amount !== option.amount_cents) throw new Error(`Stripe holds ${price.id} at ${price.unit_amount}, not the row's ${option.amount_cents}.`);
