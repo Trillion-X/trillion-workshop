@@ -352,24 +352,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102d874ed91bca3e_d20261204_m105716_c005_v0501035_t0037_u01796381836949",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "2da6c78387e3fea8dd41dc9f65d6e35bafdb148ae157f4140c99d34cda1a5a9e",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
+                  "bytes": 5191812,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113545cee49af681_d20261204_m105721_c005_v0501053_t0001_u01796381841563"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f119a2f861692ecbb_d20261204_m105724_c005_v0501044_t0006_u01796381844602",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "35399c9ae4504617d5c34e6f23258156958ed50319ee7873b35083765a60f7ca",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
+                  "bytes": 5728821,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f116104bcd8ce9a37_d20261204_m105729_c005_v0501051_t0053_u01796381849187"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -642,24 +644,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102d874ed91bca3e_d20261204_m105716_c005_v0501035_t0037_u01796381836949",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "2da6c78387e3fea8dd41dc9f65d6e35bafdb148ae157f4140c99d34cda1a5a9e",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
+                  "bytes": 5191812,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113545cee49af681_d20261204_m105721_c005_v0501053_t0001_u01796381841563"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f119a2f861692ecbb_d20261204_m105724_c005_v0501044_t0006_u01796381844602",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "35399c9ae4504617d5c34e6f23258156958ed50319ee7873b35083765a60f7ca",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
+                  "bytes": 5728821,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f116104bcd8ce9a37_d20261204_m105729_c005_v0501051_t0053_u01796381849187"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -1018,24 +1022,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102d874ed91bca3e_d20261204_m105716_c005_v0501035_t0037_u01796381836949",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "2da6c78387e3fea8dd41dc9f65d6e35bafdb148ae157f4140c99d34cda1a5a9e",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
+                  "bytes": 5191812,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f113545cee49af681_d20261204_m105721_c005_v0501053_t0001_u01796381841563"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f119a2f861692ecbb_d20261204_m105724_c005_v0501044_t0006_u01796381844602",
-                  "version": "0.1.34-first-call-faster",
-                  "blake3": "35399c9ae4504617d5c34e6f23258156958ed50319ee7873b35083765a60f7ca",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
+                  "version": "0.1.35-name-once-c408f9a7",
+                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
+                  "bytes": 5728821,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f116104bcd8ce9a37_d20261204_m105729_c005_v0501051_t0053_u01796381849187"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.34-first-call-faster in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"

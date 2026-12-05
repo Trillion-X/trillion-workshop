@@ -1,0 +1,163 @@
+{
+  "protocol": "files-program-release/1",
+  "program": "live-namespace",
+  "version": "0.1.35-name-once-c408f9a7",
+  "fix": "Allow interleaved name_once uploads to resume and write bytes before choosing their final collision-safe name. Preserve ordinary named-write CAS and all final naming/version guards.",
+  "source": {
+    "repository": "https://github.com/Trillion-X/trillion-workshop.git",
+    "commit": "c408f9a74a60933bf4797569494b6a72cfbf9ea0",
+    "tree": "fc1144d10f28055b38ec5511eda877773e534151",
+    "fix_pull_request": "https://github.com/Trillion-X/trillion-workshop/pull/499",
+    "crate": "tools/live-namespace",
+    "file_count": 151,
+    "all_compiled_inputs_identical_through": "7f6e2bd17f5b61168e923d4432ec8ceb33335d5e"
+  },
+  "build": {
+    "cargo_locked": true,
+    "cargo_offline": true,
+    "profile": "release",
+    "strip": "symbols",
+    "path_remapping": [
+      "/source",
+      "/cargo"
+    ],
+    "archive": "gzip tar with one version directory, live-namespace and BUILD.json"
+  },
+  "verification": {
+    "regression_group": "account_files::write::growing_tests::",
+    "passed_per_target": 33,
+    "failed_per_target": 0,
+    "native_macos_build_and_tests": true,
+    "actual_linux_binary_build_and_tests": true,
+    "all_six_public_objects_downloaded_and_hash_checked": true,
+    "archive_and_enclosed_binary_checks": true,
+    "checksum_sidecars_match_archive_blake3": true
+  },
+  "targets": {
+    "linux-x86_64": {
+      "archive": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/linux-x86_64/cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864/live-namespace-0.1.35-name-once-c408f9a7-linux-x86_64.tar.gz",
+        "bytes": 5728821,
+        "sha256": "349161df97f1ca06eb811f250f228b93a5fb25ae8f5fa825fe2460c247727444",
+        "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864"
+      },
+      "checksum": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/linux-x86_64/cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864/live-namespace-0.1.35-name-once-c408f9a7-linux-x86_64.tar.gz.blake3",
+        "bytes": 65,
+        "sha256": "c7d03c89cf3d5eec8c090c5dc339e7bdaa4dd691a6a8315bbf926cbdb5f665d4",
+        "blake3": "aabddda5669dd97a058fe5b029b6d130158e497a39e43d941b7778ac9267ebd0"
+      },
+      "provenance": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f103ff423a8519c2a_d20261205_m071831_c005_v0501046_t0026_u01796455111880",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f103ff423a8519c2a_d20261205_m071831_c005_v0501046_t0026_u01796455111880",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/linux-x86_64/cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864/BUILD.json",
+        "bytes": 44981,
+        "sha256": "1819188fe880e504bb12e39312bb34a4310f837e26abd08b6f4f289c7e7b523c",
+        "blake3": "a278523f65485f23da0192141932152f91e6dbac729efe7bd0cb0b39c43ce4a8"
+      },
+      "toolchain": {
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+        "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
+      },
+      "binary": {
+        "executable": "live-namespace",
+        "bytes": 13397888,
+        "sha256": "052910d0317c6d93c9814ad0ee02233e9d99a0dd7b37e59f697d3024652e0f42",
+        "blake3": "787e895b624abd4ec77979c106e5c3641fe240a47a50e39abdacd13ff6a96e64"
+      },
+      "tests": {
+        "group": "account_files::write::growing_tests::",
+        "passed": 33,
+        "failed": 0,
+        "ignored": 0
+      },
+      "source_files": 151,
+      "runtime": {
+        "format": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=b66478f2affe229e6d576525d0c01148fffe4bef, stripped",
+        "libraries": [
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ],
+        "required_glibc_versions": [
+          "GLIBC_2.2.5",
+          "GLIBC_2.3",
+          "GLIBC_2.3.2",
+          "GLIBC_2.3.4",
+          "GLIBC_2.6",
+          "GLIBC_2.7",
+          "GLIBC_2.9",
+          "GLIBC_2.10",
+          "GLIBC_2.14",
+          "GLIBC_2.15",
+          "GLIBC_2.16",
+          "GLIBC_2.17",
+          "GLIBC_2.28",
+          "GLIBC_2.29",
+          "GLIBC_2.32",
+          "GLIBC_2.33",
+          "GLIBC_2.34"
+        ],
+        "weak_glibc_versions": [
+          "GLIBC_2.18",
+          "GLIBC_2.25",
+          "GLIBC_2.29",
+          "GLIBC_2.30",
+          "GLIBC_2.39"
+        ]
+      }
+    },
+    "macos-aarch64": {
+      "archive": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/macos-aarch64/38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81/live-namespace-0.1.35-name-once-c408f9a7-macos-aarch64.tar.gz",
+        "bytes": 5191812,
+        "sha256": "6a3508477212c6375041bd3e490db015f5a7ca2829c3936f1de8acba5be42220",
+        "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81"
+      },
+      "checksum": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/macos-aarch64/38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81/live-namespace-0.1.35-name-once-c408f9a7-macos-aarch64.tar.gz.blake3",
+        "bytes": 65,
+        "sha256": "878bdbf76134ab16e802ae14c28dbdbb6dc7075fd2f3751a656d1e3cdf6c77be",
+        "blake3": "cc0b98b923fb343e288b16a984ae99fa16b409acec2a8b3c876e28b442a407f3"
+      },
+      "provenance": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1082d305225ed702_d20261205_m072159_c005_v0501052_t0023_u01796455319093",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1082d305225ed702_d20261205_m072159_c005_v0501052_t0023_u01796455319093",
+        "key": "live-namespace/0.1.35-name-once-c408f9a7/macos-aarch64/38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81/BUILD.json",
+        "bytes": 44106,
+        "sha256": "eab86d0be18cea9cf3ac8f9bf4ea106fb9740a6056abf78f51c311df75917c28",
+        "blake3": "1073ce4e7b4f33253588dfb02aff5e7af98bd5f06981f256f11495a6780a97a1"
+      },
+      "toolchain": {
+        "rustc": "rustc 1.93.0 (254b59607 2026-01-19)\nbinary: rustc\ncommit-hash: 254b59607d4417e9dffbc307138ae5c86280fe4c\ncommit-date: 2026-01-19\nhost: aarch64-apple-darwin\nrelease: 1.93.0\nLLVM version: 21.1.8",
+        "cargo": "cargo 1.93.0 (083ac5135 2025-12-15)"
+      },
+      "binary": {
+        "executable": "live-namespace",
+        "bytes": 11536784,
+        "sha256": "e9f109311ce5f494a16d738b575556737e088b13b8122d2f01dc6c29bc4c91a3",
+        "blake3": "0d804067ceee617141842ec01cec53976fef4654a8e67f1a6836adbd0b1ded96"
+      },
+      "tests": {
+        "group": "account_files::write::growing_tests::",
+        "passed": 33,
+        "failed": 0,
+        "ignored": 0
+      },
+      "source_files": 151
+    }
+  },
+  "unbuilt_targets": [
+    "macos-x86_64",
+    "linux-aarch64"
+  ]
+}
