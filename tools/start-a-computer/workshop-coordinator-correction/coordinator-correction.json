@@ -1,0 +1,232 @@
+{
+  "id": "contained-deployment-connection-correction",
+  "reviewed_commit": "6fbb5883b993c21301eb6d51d1b5faf38b180ee2",
+  "commit": "1c36bcdf6e084ee9cd0fcd9ac1b7702e05908c8f",
+  "tree": "16e73ed40dd3c391379d60ce3dded6195471598f",
+  "entry_sha256": "23f02627011271c5d464d068deb6681a1589120d8f8871deaf63bd093ab2d689",
+  "source_files": 23001,
+  "candidate_files": 23003,
+  "regression_cases": 111,
+  "runtime_roots": [
+    "node_modules",
+    "tools/better-auth-official/node_modules",
+    "tools/content-identity/node_modules",
+    "tools/host-a-sites-own-backend-inside-the-install/node_modules",
+    "tools/reach-a-computer-with-no-open-incoming-port/node_modules",
+    "tools/run-on-a-persons-computer/node_modules",
+    "tools/run-sql-in-my-database/node_modules"
+  ],
+  "files": [
+    {
+      "path": "tools/start-a-computer/do-work/contained-row-client.mjs",
+      "before_blob": null,
+      "before_mode": null,
+      "after_blob": "3f1631ef8a43601234403ca9e911d15bfbaa3d81",
+      "after_mode": "100644",
+      "after": "// Ordinary row statements own short-lived connections. The separate canonical\n// advisory-lock client is never shared with, or renewed by, this query adapter.\nexport async function connectRowClient(createClient, onError) {\n  const client = createClient();\n  if (onError) client.on('error', onError);\n  try {\n    await client.connect();\n    return client;\n  } catch (error) {\n    try { await client.end(); } catch {}\n    throw error;\n  }\n}\n\nexport function rowStatementQuery(openClient) {\n  return async (statement, params) => {\n    let client, connectionError;\n    // pg rejects an active query itself. Its additional connection error event\n    // must also have a listener, including before the first query and at close.\n    const onError = error => { connectionError ??= error; };\n    try {\n      client = await openClient(onError);\n      if (connectionError) throw connectionError;\n      const answer = await client.query(statement, params);\n      return { columns: answer.fields.map(field => field.name), rows: answer.rows, row_count: answer.rowCount };\n    } finally {\n      // Cleanup cannot retract an acknowledged statement, especially an UPDATE.\n      // There is no retry here: an uncertain query outcome stays uncertain.\n      try { await client?.end(); } catch {}\n    }\n  };\n}\n"
+    },
+    {
+      "path": "tools/start-a-computer/do-work/contained-row-owner.mjs",
+      "before_blob": "daef9c0ef9800805638b690cbc3cb7c9f71ca6b9",
+      "before_mode": "100644",
+      "after_blob": "0503b36bba1210757427938a9a3cfb5dd16ee511",
+      "after_mode": "100644",
+      "after": "// Container adapter for the existing owner. Its only mounted value is the row\n// database connection. applyARow and its session-owned lock remain unchanged.\nimport { randomBytes, randomUUID } from 'node:crypto';\nimport { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';\nimport { createRequire } from 'node:module';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\nimport { isDeepStrictEqual } from 'node:util';\nimport { setTimeout as sleep } from 'node:timers/promises';\nimport { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';\nimport { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';\nimport { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';\nimport { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';\nimport { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';\nimport { engineScopeSiteFile, readEngineScope } from './start-a-computer.mjs';\nimport { holdComputerRow } from './hold-a-computer-row.mjs';\nimport { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';\nimport { requestIdentity } from './contained-ssh-worker.mjs';\nimport { SESSION_MS } from './contained-session.mjs';\nimport { connectRowClient, rowStatementQuery } from './contained-row-client.mjs';\n\nexport const OWNER_CONTRACT = { contract: true, job: 'Inspect or apply one engine release using its computer row and canonical hold.',\n  operations: ['plan', 'inspect', 'apply'], changes_require: 'canonical row hold, exact row CAS, reviewed renderer, pinned SSH, immutable bytes, measured public probe' };\nconst credential = /^[a-zA-Z0-9_.:-]{1,128}$/;\nconst allowed = ['operation', 'credential_name', 'ssh_credential_name', 'host', 'source_bundle', 'source_identity', 'renderer_commit', 'baseline_commit', 'artifact', 'artifact_identity', 'request'];\n\nexport function checkedOwnerInput(input) {\n  onlyKeys(input, allowed, 'Contained row request');\n  if (input.operation === 'contract') return input;\n  if (!['plan', 'inspect', 'apply'].includes(input.operation)) throw refuse('Choose plan, inspect or apply.');\n  checkedCommits(input);\n  if (!credential.test(input.credential_name ?? '') || !credential.test(input.ssh_credential_name ?? '')) throw refuse('Give the two existing credential names; values are never inputs.');\n  if (!IDENTITY.test(input.source_identity ?? '') || !object(input.host)) throw refuse('Give the immutable reviewed source and pinned SSH host settings.');\n  onlyKeys(input.host, ['ssh_port', 'admin_user', 'host_key'], 'Host settings');\n  const request = checkRequest(input.request);\n  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(request.computer) || !request.scope || request.workshop_commit !== input.renderer_commit) throw refuse('The contained owner accepts one engine scope rendered by its bound reviewed commit.');\n  if (input.operation === 'inspect' && request.edits.length) throw refuse('Inspect accepts no edits.');\n  if (input.operation === 'apply' && (!IDENTITY.test(input.artifact ?? '') || input.artifact !== input.artifact_identity)) throw refuse('Apply requires one immutable Files executable identity.');\n  if (input.operation !== 'apply' && (input.artifact !== undefined || input.artifact_identity !== undefined)) throw refuse('Only apply takes executable bytes.');\n  return input;\n}\n\nexport async function openRowClient(connection, onError) {\n  const pg = createRequire(import.meta.url)('pg');\n  return connectRowClient(() => new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000,\n    connectionTimeoutMillis: 30000, statement_timeout: 20000, query_timeout: 25000,\n    ...(process.env.HTTPS_PROXY ? { stream: throughProxy(process.env.HTTPS_PROXY) } : {}) }), onError);\n}\n\nexport function nestedPhases(input, { door, sessionId, holderNonce, observed, edited, host, siteSetting = null, deadline = Date.now() + SESSION_MS }) {\n  let start, calls = 0;\n  const phase = async (name, request) => {\n    start ??= { session_id: sessionId, session_deadline_ms: deadline, source_bundle: input.source_identity, source_identity: input.source_identity,\n      renderer_commit: input.renderer_commit, baseline_commit: input.baseline_commit,\n      ...(input.artifact && { artifact: input.artifact, artifact_identity: input.artifact_identity }),\n      host, ssh_credential_name: input.ssh_credential_name, credential_name: input.credential_name,\n      computer: observed.name, ...(holderNonce && { holder_nonce: holderNonce }),\n      before_identity: makeHashCodeHexFromJson(observed), after_identity: makeHashCodeHexFromJson(edited), request_identity: requestIdentity(request),\n      snapshots: { before: observed, after: edited, site_setting: siteSetting ?? null } };\n    const callId = `${name}-${++calls}`;\n    const phaseInput = { ...start, phase: name, call_id: callId, request };\n    if (Buffer.byteLength(JSON.stringify(phaseInput)) > 950000) throw refuse('The protected row snapshots exceed this bounded native call; no phase was launched.');\n    return door.run('tool:run-a-held-engine-phase', phaseInput, { key: `${sessionId}:${callId}` });\n  };\n  const startProbe = async ({ urls, expectedResource }) => {\n    const config = { session_id: `${sessionId}-probe`, session_deadline_ms: deadline, source_bundle: input.source_identity, source_identity: input.source_identity,\n      renderer_commit: input.renderer_commit, baseline_commit: input.baseline_commit, urls, expected_resource: expectedResource };\n    const began = await door.run('tool:measure-an-engine-apply', { ...config, phase: 'start', call_id: 'start' }, { key: `${sessionId}:probe:start` });\n    if (began?.started !== true || began.session_id !== config.session_id || began.source_identity !== config.source_identity) throw refuse('The public observation did not confirm startup.');\n    return { stop: () => door.run('tool:measure-an-engine-apply', { ...config, phase: 'stop', call_id: 'stop' }, { key: `${sessionId}:probe:stop` }) };\n  };\n  return { phase, startProbe };\n}\n\nfunction bindRow(input, computer) {\n  if (computer.name !== input.request.computer || computer.runs?.rendered_from_workshop !== input.baseline_commit) throw refuse('The row or its whole-render baseline changed; read it again before planning.');\n  const host = { ...input.host, address: computer.address }; checkedHost(host);\n  if (!host.host_key) throw refuse('A pinned public SSH host key is required.');\n  return host;\n}\n\n/** Pure orchestration seams let tests prove ordering without a real host. */\nexport async function runContainedOwner(input, { store, connect, door, source: givenSource, sourceOptions, now = Date.now, wait = sleep,\n  hold = holdComputerRow, apply = applyARow, checkProtocol = checkApplyProtocol, newFolder = runFolder } = {}) {\n  checkedOwnerInput(input);\n  if (input.operation === 'contract') return OWNER_CONTRACT;\n  const source = givenSource ?? await openSource(input, sourceOptions);\n  const sessionId = randomUUID(), holderNonce = randomBytes(32).toString('hex'), deadline = now() + SESSION_MS;\n  const targets = { machines: {}, probe: { startup_deadline_ms: 12000, stop_after_ms: 8000, max_urls: 1 } };\n  let observed, edited, remote;\n  const boundStore = {\n    async read(name) {\n      const answer = await store.read(name), host = bindRow(input, answer.computer);\n      if (!observed) {\n        observed = structuredClone(answer.computer);\n        edited = applyEdits(observed, input.request.edits ?? []).row;\n        remote = nestedPhases(input, { door, sessionId, holderNonce, observed, edited, host, deadline, siteSetting: answer.siteSetting });\n        // These paths are owner-local request markers only. The SSH worker uses\n        // its own mounted identity and independently written pinned known_hosts.\n        targets.machines[host.address] = { ssh: { known_hosts: '/run/owner-known-hosts', identity_file: '/run/owner-ssh-identity' } };\n      }\n      return answer;\n    },\n    write: (name, row) => store.write(name, row),\n  };\n  if (input.operation === 'inspect') {\n    const before = await boundStore.read(input.request.computer), current = before.computer;\n    await checkWorkshopCommit(current, input.renderer_commit, source.isAncestor);\n    const scope = readEngineScope(input.request.scope), selected = current.runs.units.find(unit => unit.unit === scope.unit);\n    if (!selected?.source) throw refuse('The inspected row has no selected engine.');\n    const internalScope = { ...scope, rollback: selected.source };\n    const folder = newFolder(current.name), tree = join(folder, 'tree'), rowFolder = join(folder, 'row');\n    mkdirSync(rowFolder, { recursive: true });\n    writeFileSync(join(rowFolder, 'computer.json'), `${JSON.stringify(current)}\\n`);\n    const siteFile = engineScopeSiteFile(current, internalScope);\n    if (siteFile) {\n      if (typeof before.siteSetting !== 'string') throw refuse('Inspection needs the same owner site setting as an apply.');\n      mkdirSync(dirname(join(rowFolder, siteFile)), { recursive: true }); writeFileSync(join(rowFolder, siteFile), before.siteSetting);\n    }\n    await source.archive(input.renderer_commit, tree);\n    const renderer = await checkProtocol(tree, internalScope);\n    const file = join(folder, 'inspect.json');\n    writeFileSync(file, JSON.stringify({ machine: { address: current.address }, computer_row_file: join(rowFolder, 'computer.json'), scope: internalScope }));\n    const inspection = await remote.phase('inspect', renderer.readRequest(file));\n    const expected = engineProbeOf(current, scope);\n    const probe = await remote.startProbe({ urls: [expected.url], expectedResource: expected.expectedResource });\n    let measured; try { await wait(500); } finally { measured = await probe.stop(); }\n    const after = await store.read(current.name);\n    const stable = before.rowVersion === after.rowVersion && isDeepStrictEqual(before.computer, after.computer) && before.siteSetting === after.siteSetting;\n    const clean = measured?.sent > 0 && measured.ok === measured.sent && measured.failed === 0 && measured.retried === 0 && measured.resource_checked === measured.sent;\n    return { read_only: true, changed: false, row_written: false, computer: current.name, row_stable: stable,\n      matches: stable && inspection?.matches === true && clean, renderer_commit: input.renderer_commit,\n      source_identity: input.source_identity, inspection, probe: measured };\n  }\n  const deps = { store: boundStore, targets, isAncestor: source.isAncestor, archive: source.archive,\n    runFolder: newFolder, now, sleep: wait,\n    heldValues: async () => { throw refuse('The contained engine scope never reads whole-computer unit credentials.'); },\n    holdRow: name => hold(name, { connect, holder: { by: 'contained-computer-row-owner', pid: process.pid, host: 'contained-run', holder_nonce: holderNonce } }),\n    checkApplyProtocol: async (tree, scope, flags) => {\n      const renderer = await checkProtocol(tree, scope, flags);\n      return { ...renderer, prepareScopedEngine: request => remote.phase('prepare', request), checkScopedEngine: request => remote.phase('preflight', request) };\n    },\n    runApply: async ({ tree, requestFile, operation }) => {\n      if (operation) throw refuse('Only the scoped canonical apply may reach the worker.');\n      const renderer = await checkProtocol(tree, input.request.scope);\n      return remote.phase('apply', renderer.readRequest(requestFile));\n    },\n    startProbe: request => remote.startProbe(request),\n  };\n  const answer = await apply(input.request, { dryRun: input.operation === 'plan', stagePrebuilt: input.operation === 'apply' }, deps);\n  return { code: answer.code, ...answer.summary };\n}\n\nif (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {\n  try {\n    const input = JSON.parse(readFileSync(0, 'utf8')); checkedOwnerInput(input);\n    if (input.operation === 'contract') process.stdout.write(`${JSON.stringify(OWNER_CONTRACT)}\\n`);\n    else {\n      const connection = readFileSync(3, 'utf8').trim();\n      if (!connection || connection.length > 65536) throw refuse('The private database descriptor is missing or too large.');\n      const sql = rowStatementQuery(onError => openRowClient(connection, onError));\n      const answer = await runContainedOwner(input, { store: sqlRowStore(sql), connect: () => openRowClient(connection), door: openRecordsDoor({ descriptor: 4 }) });\n      process.stdout.write(`${JSON.stringify(answer)}\\n`);\n    }\n  } catch (error) {\n    const { apply_outcome, child_exit, child_receipt, row_hold_loss, row_written, row_put_back, apply_not_started } = error;\n    process.stdout.write(`${JSON.stringify({ refused: true, ...(apply_outcome && { apply_outcome, child_exit, child_receipt, row_hold_loss, row_written, row_put_back, apply_not_started }),\n      error: error.safeMessage ?? 'The contained owner did not confirm completion; read its bounded result and current row before another apply.' })}\\n`);\n    process.exitCode = error.exit ?? 1;\n  }\n}\n"
+    },
+    {
+      "path": "tools/start-a-computer/test/contained-owner.test.mjs",
+      "before_blob": "400d4e2f6b30badf8904b2d9950b0008c1e6d25a",
+      "before_mode": "100644",
+      "after_blob": "60e6e317bddf24aa54a72c86827aa7761cc92bbe",
+      "after_mode": "100644",
+      "after": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { EventEmitter } from 'node:events';\nimport { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nimport { readRequest } from '../do-work/start-a-computer.mjs';\nimport { runContainedOwner, checkedOwnerInput } from '../do-work/contained-row-owner.mjs';\nimport { connectRowClient, rowStatementQuery } from '../do-work/contained-row-client.mjs';\nimport { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';\n\nconst RENDERER = 'cd412189c5a1a2720305752170beaf90f79e57fe', BASE = 'b'.repeat(40), OLD = 'a'.repeat(40), NEW = 'c'.repeat(40);\nconst HASH = '1'.repeat(64), NEXT = '2'.repeat(64), FILE = `1f:${'3'.repeat(64)}`;\nconst scope = { kind: 'engine-slot', unit: 'engine.service', incumbent: { unit: 'engine-a.service', pid: 21, invocation: 'a'.repeat(32) } };\nconst row = () => ({ _what: 'Synthetic infrastructure computer.', name: 'example-box', address: '192.0.2.7', os: 'linux', arch: 'x86_64', runs: { rendered_from_workshop: BASE, units: [\n  { unit: 'engine.service', template: 'tools/keep-an-engine-on-a-computer/serve-computer.service', user: 'engine', builds: '/srv/engine/builds', program: 'engine',\n    source: { commit: OLD, prebuilt: { blake3: HASH } }, slots: { a: { health_listen: '127.0.0.1:8001' }, b: { health_listen: '127.0.0.1:8002' } }, settings: { doors: [{ accepts_hosts: ['engine.example.test'] }] } },\n  { unit: 'front.service', prepare: 'tools/keep-a-caddy-front-door-on-a-computer/prepare-a-caddy-site.mjs', site: { site_file: 'single-name-front-door', engine_routes: ['tools/keep-an-engine-on-a-computer/caddy-route-engine.caddy'], engine_paths: ['/.well-known/oauth-protected-resource'], pools: { engine: { listen: ['127.0.0.1:8001', '127.0.0.1:8002'] } }, door_host: 'engine.example.test' } },\n] } });\nconst inputOf = operation => ({ operation, credential_name: 'synthetic-row-connection', ssh_credential_name: 'synthetic-host-key',\n  host: { ssh_port: 22, admin_user: 'root', host_key: 'ssh-ed25519 AAAA' }, source_bundle: '/native/source.bundle', source_identity: FILE,\n  renderer_commit: RENDERER, baseline_commit: BASE,\n  ...(operation === 'apply' && { artifact: `1f:${NEXT}`, artifact_identity: `1f:${NEXT}` }),\n  request: { computer: 'example-box', workshop_commit: RENDERER, scope, edits: operation === 'inspect' ? [] : [\n    { at: 'runs.units[unit=engine.service].source.commit', from: OLD, to: NEW },\n    { at: 'runs.units[unit=engine.service].source.prebuilt.blake3', from: HASH, to: NEXT },\n  ] } });\nconst totals = () => ({ started: new Date().toISOString(), stopped: new Date().toISOString(), sent: 4, ok: 4, failed: 0, retried: 0, slow: 0, resource_checked: 4 });\nfunction world(t, { failure, siteChanges = false } = {}) {\n  const folder = mkdtempSync(join(tmpdir(), 'contained-owner-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));\n  let stored = row(), version = 1, reads = 0; const events = [], calls = [], written = [];\n  const incumbent = { ...scope.incumbent, commit: OLD, blake3: HASH }, candidate = { unit: 'engine-b.service', pid: 0, invocation: '0'.repeat(32), commit: NEW, blake3: NEXT };\n  const preparation = { protocol: 1, incumbent, candidate, previous_selection: { commit: OLD, blake3: HASH } };\n  const store = { read: async () => { events.push('read'); reads++; return { computer: structuredClone(stored), rowVersion: String(version), siteSetting: siteChanges && reads > 1 ? '{\"changed\":true}' : null }; },\n    write: async (_name, computer) => { events.push('write'); written.push(structuredClone(computer)); stored = structuredClone(computer); version++; return { read_back_equal: true }; } };\n  const hold = async (_name, options) => { events.push('hold'); assert.match(options.holder.holder_nonce, /^[0-9a-f]{64}$/); return {\n    holder: { since: new Date().toISOString() }, retaken: [], beginEffects: async () => events.push('effects'), check: async () => events.push('check'), release: async () => events.push('release'),\n  }; };\n  const door = { run: async (tool, input, { key }) => {\n    calls.push({ tool, input: structuredClone(input), key }); events.push(input.phase);\n    if (tool === 'tool:measure-an-engine-apply') return input.phase === 'start' ? { started: true, session_id: input.session_id, source_identity: input.source_identity } : totals();\n    assert.equal(input.before_identity, makeHashCodeHexFromJson(input.snapshots.before));\n    assert.equal(input.after_identity, makeHashCodeHexFromJson(input.snapshots.after));\n    assert.equal(input.host.address, stored.address);\n    assert.equal(input.source_bundle, FILE, 'a local materialized path never crosses authority boundaries');\n    if (input.phase === 'inspect') return { inspected: true, changed: false, matches: true, slots: [] };\n    if (input.phase === 'prepare') return preparation;\n    if (input.phase === 'preflight') return { incumbent, candidate };\n    assert.equal(input.phase, 'apply');\n    assert.equal(stored.runs.units[0].source.commit, NEW, 'the actual row CAS precedes remote apply');\n    if (failure === 'unknown') return { exit: 1, receipt: null };\n    if (failure === 'known') return { exit: 2, receipt: { row_apply_protocol: 1, apply_not_started: true, error: 'synthetic checked refusal', prebuilt_retained: preparation } };\n    return { exit: 0, receipt: { row_apply_protocol: 1, written: [], restarted: [], engine_scope: { unit: scope.unit, incumbent,\n      candidate: { ...candidate, pid: 22, invocation: 'c'.repeat(32) }, prebuilt_preparation: preparation } } };\n  } };\n  const source = { isAncestor: async (older, newer) => older === BASE && newer === RENDERER, archive: async (_commit, tree) => { events.push('archive'); mkdirSync(tree, { recursive: true }); } };\n  const checkProtocol = async () => ({ ROW_APPLY_RESULT_PROTOCOL: 1, ROW_ENGINE_SCOPE_PROTOCOL: 1, ROW_ENGINE_PREBUILT_PROTOCOL: 1,\n    readRequest, prepareScopedEngine() { throw new Error('local SSH must never run'); }, checkScopedEngine() { throw new Error('local SSH must never run'); } });\n  return { events, calls, written, stored: () => stored, deps: { store, hold, door, source, checkProtocol, wait: async () => {}, newFolder: () => { const p = join(folder, 'run'); mkdirSync(p, { recursive: true }); return p; } } };\n}\n\ntest('plan uses the actual canonical dry-run path and performs no hold, archive, preflight, probe, write or SSH', async t => {\n  const w = world(t); const answer = await runContainedOwner(inputOf('plan'), w.deps);\n  assert.equal(answer.code, 0); assert.equal(answer.dry_run, true);\n  assert.equal(answer.changes.length, 2); assert.deepEqual(w.events, ['read']); assert.equal(w.calls.length, 0); assert.equal(w.written.length, 0);\n});\n\ntest('apply retains canonical hold, preparation, two preflights, CAS, exact receipt and probe order', async t => {\n  const w = world(t), answer = await runContainedOwner(inputOf('apply'), w.deps);\n  assert.equal(answer.code, 0); assert.equal(answer.row_written, true); assert.equal(answer.probe.resource_checked, 4);\n  assert.equal(w.stored().runs.rendered_from_workshop, BASE, 'a scoped release never rewrites the whole-render pin');\n  assert.deepEqual(w.events.filter(x => !['check', 'archive'].includes(x)), ['hold', 'read', 'prepare', 'preflight', 'start', 'effects', 'preflight', 'write', 'apply', 'stop', 'release']);\n  assert.equal(new Set(w.calls.map(call => call.key)).size, w.calls.length);\n  const phases = w.calls.filter(call => call.tool === 'tool:run-a-held-engine-phase');\n  assert.equal(new Set(phases.map(call => call.input.session_id)).size, 1);\n  assert.ok(phases.every(call => call.input.session_deadline_ms === phases[0].input.session_deadline_ms));\n});\n\ntest('unknown remote apply preserves the edited row for readback, stops the probe and releases the canonical hold', async t => {\n  const w = world(t, { failure: 'unknown' });\n  await assert.rejects(runContainedOwner(inputOf('apply'), w.deps), error => error.apply_outcome === 'unknown_needs_readback');\n  assert.equal(w.written.length, 1); assert.equal(w.stored().runs.units[0].source.commit, NEW);\n  assert.ok(w.events.indexOf('stop') > w.events.indexOf('apply')); assert.equal(w.events.at(-1), 'release');\n});\n\ntest('a canonical verified pre-start refusal puts the exact row back and preserves the whole-render pin', async t => {\n  const w = world(t, { failure: 'known' }), answer = await runContainedOwner(inputOf('apply'), w.deps);\n  assert.equal(answer.code, 2); assert.equal(answer.row_put_back, true); assert.equal(w.written.length, 2); assert.deepEqual(w.stored(), row());\n});\n\ntest('inspect verifies the current deployed engine and real-probe contract without hold, edits or deployment', async t => {\n  const w = world(t), answer = await runContainedOwner(inputOf('inspect'), w.deps);\n  assert.equal(answer.read_only, true); assert.equal(answer.row_written, false); assert.equal(answer.matches, true);\n  assert.deepEqual(w.events, ['read', 'archive', 'inspect', 'start', 'stop', 'read']);\n  assert.equal(w.written.length, 0); assert.deepEqual(w.stored(), row());\n});\n\ntest('concurrent owner site-setting drift prevents inspect from claiming a stable match', async t => {\n  const w = world(t, { siteChanges: true }), answer = await runContainedOwner(inputOf('inspect'), w.deps);\n  assert.equal(answer.matches, false); assert.equal(answer.row_stable, false);\n});\n\ntest('inspect retains no ordinary row connection during source, SSH or public-probe work', async t => {\n  const w = world(t); let active = 0, opened = 0;\n  const sql = rowStatementQuery(onError => connectRowClient(() => {\n    const client = new EventEmitter(); opened++;\n    client.connect = async () => { active++; };\n    client.query = async () => ({ fields: [], rows: [], rowCount: 0 });\n    client.end = async () => { active--; };\n    return client;\n  }, onError));\n  const read = w.deps.store.read;\n  w.deps.store.read = async name => { await sql('SELECT synthetic_snapshot', [name]); return read(name); };\n  for (const name of ['isAncestor', 'archive']) {\n    const original = w.deps.source[name];\n    w.deps.source[name] = async (...args) => { assert.equal(active, 0, name); return original(...args); };\n  }\n  const remote = w.deps.door.run;\n  w.deps.door.run = async (...args) => { assert.equal(active, 0, 'remote phase'); return remote(...args); };\n  const answer = await runContainedOwner(inputOf('inspect'), w.deps);\n  assert.equal(answer.matches, true); assert.equal(answer.row_stable, true);\n  assert.equal(opened, 2); assert.equal(active, 0); assert.equal(w.written.length, 0);\n});\n\ntest('an arbitrary command, native context, source revision or wrong row baseline cannot enter the owner', async t => {\n  for (const key of ['command', 'sql', 'context', 'admission']) assert.throws(() => checkedOwnerInput({ ...inputOf('plan'), [key]: 'unexpected' }), /unsupported fields/);\n  assert.throws(() => checkedOwnerInput({ ...inputOf('plan'), renderer_commit: 'e'.repeat(40) }), /not approved/);\n  const w = world(t); await assert.rejects(runContainedOwner({ ...inputOf('plan'), baseline_commit: 'f'.repeat(40) }, w.deps), /baseline changed/);\n  assert.equal(w.calls.length, 0); assert.equal(w.written.length, 0);\n});\n\ntest('canonical apply and hold bytes remain identical to their reviewed source objects', () => {\n  const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\\0`).update(b).digest('hex'); };\n  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'b3dd17d7953029e5ac7b3769424d5b253dfb9ab3');\n  assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');\n});\n"
+    },
+    {
+      "path": "tools/start-a-computer/test/contained-row-client.test.mjs",
+      "before_blob": null,
+      "before_mode": null,
+      "after_blob": "751031280d2bcdd4f653e1bb63243a1b1096e3a0",
+      "after_mode": "100644",
+      "after": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { EventEmitter } from 'node:events';\nimport { connectRowClient, rowStatementQuery } from '../do-work/contained-row-client.mjs';\n\nconst acknowledged = () => ({ fields: [{ name: 'id' }], rows: [{ id: 'row' }], rowCount: 1 });\nconst expected = () => ({ columns: ['id'], rows: [{ id: 'row' }], row_count: 1 });\nclass Client extends EventEmitter {\n  connects = 0; queries = []; ends = 0;\n  async connect() { this.connects++; }\n  async query(statement, params) { this.queries.push({ statement, params }); return acknowledged(); }\n  async end() { this.ends++; }\n}\n\ntest('ordinary SQL connects lazily with an error listener and closes after one statement', async () => {\n  let opens = 0; const client = new Client();\n  client.connect = async () => { assert.equal(client.listenerCount('error'), 1); client.connects++; };\n  const sql = rowStatementQuery(onError => { opens++; return connectRowClient(() => client, onError); });\n  assert.equal(opens, 0, 'source verification need not retain an idle database connection');\n  assert.deepEqual(await sql('SELECT id FROM example WHERE id=$1', ['row']), expected());\n  assert.equal(opens, 1); assert.equal(client.connects, 1); assert.equal(client.ends, 1);\n  assert.deepEqual(client.queries, [{ statement: 'SELECT id FROM example WHERE id=$1', params: ['row'] }]);\n});\n\ntest('sequential row snapshots use separate connections and retain none between reads', async () => {\n  const clients = []; let active = 0;\n  const sql = rowStatementQuery(onError => connectRowClient(() => {\n    const client = new Client(); clients.push(client);\n    client.connect = async () => { assert.equal(active, 0); active++; };\n    client.end = async () => { client.ends++; active--; };\n    return client;\n  }, onError));\n  await sql('SELECT before', []); assert.equal(active, 0);\n  // Native source materialization and remote checks may take longer than the\n  // proxy's quiet bound. No SQL session survives into that work.\n  await sql('SELECT after', []); assert.equal(active, 0);\n  assert.equal(clients.length, 2); assert.notEqual(clients[0], clients[1]);\n  assert.ok(clients.every(client => client.ends === 1 && client.queries.length === 1));\n});\n\ntest('a connection failure is handled before connect and cleans the partial client once', async () => {\n  const client = new Client(), failure = new Error('synthetic connect failure');\n  client.connect = async () => { client.emit('error', failure); throw failure; };\n  const sql = rowStatementQuery(onError => connectRowClient(() => client, onError));\n  await assert.rejects(sql('SELECT snapshot', []), error => error === failure);\n  assert.equal(client.ends, 1); assert.equal(client.queries.length, 0);\n});\n\ntest('a close between connect and query rejects normally without running the statement', async () => {\n  const client = new Client(), failure = new Error('synthetic early close');\n  const sql = rowStatementQuery(async onError => {\n    await connectRowClient(() => client, onError);\n    client.emit('error', failure);\n    return client;\n  });\n  await assert.rejects(sql('UPDATE example SET value=$1', [1]), error => error === failure);\n  assert.equal(client.ends, 1); assert.equal(client.queries.length, 0);\n});\n\ntest('an active query failure executes once, cleans once and never retries an UPDATE', async () => {\n  const client = new Client(), failure = new Error('synthetic unknown query outcome'); let opens = 0;\n  client.query = async (statement, params) => {\n    client.queries.push({ statement, params });\n    client.emit('error', failure); throw failure;\n  };\n  const sql = rowStatementQuery(onError => { opens++; return connectRowClient(() => client, onError); });\n  await assert.rejects(sql('UPDATE example SET value=$1', [1]), error => error === failure);\n  assert.equal(opens, 1); assert.equal(client.queries.length, 1); assert.equal(client.ends, 1);\n});\n\ntest('a close error cannot retract a successfully acknowledged statement', async () => {\n  const client = new Client(), closeFailure = new Error('synthetic close failure');\n  client.end = async () => { client.ends++; client.emit('error', closeFailure); throw closeFailure; };\n  const sql = rowStatementQuery(onError => connectRowClient(() => client, onError));\n  assert.deepEqual(await sql('UPDATE example SET value=$1 RETURNING id', [1]), expected());\n  assert.equal(client.queries.length, 1); assert.equal(client.ends, 1);\n  assert.doesNotThrow(() => client.emit('error', closeFailure), 'late close events stay handled');\n});\n\ntest('cleanup failure preserves the original uncertain query outcome', async () => {\n  const client = new Client(), failure = new Error('synthetic query failure');\n  client.query = async () => { throw failure; };\n  client.end = async () => { client.ends++; throw new Error('synthetic cleanup failure'); };\n  const sql = rowStatementQuery(onError => connectRowClient(() => client, onError));\n  await assert.rejects(sql('UPDATE example SET value=$1', [1]), error => error === failure);\n  assert.equal(client.ends, 1);\n});\n\ntest('ordinary statement clients do not replace or close the independent advisory hold client', async () => {\n  const hold = await connectRowClient(() => new Client());\n  let lost = 0; hold.on('error', () => { lost++; });\n  const clients = [];\n  const sql = rowStatementQuery(onError => connectRowClient(() => {\n    const client = new Client(); clients.push(client); return client;\n  }, onError));\n  await sql('SELECT before', []); await sql('SELECT after', []);\n  assert.equal(hold.ends, 0); assert.ok(clients.every(client => client !== hold && client.ends === 1));\n  hold.emit('error', new Error('synthetic hold loss')); assert.equal(lost, 1);\n  await hold.end();\n});\n"
+    }
+  ],
+  "preserved_files": [
+    {
+      "blob": "f6678c90c11c0f169f13dcd5e944c492f0976ac6",
+      "path": "tools/plan-tasks-and-todo-lists/README.md",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "da3b6c1b17e3db81832066128eb153a5f3ce57b4",
+      "path": "tools/plan-tasks-and-todo-lists/kits/give-a-task.json",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "9915f824ce2f07f3b6c30351b9817e9763328c46",
+      "path": "tools/plan-tasks-and-todo-lists/task-moves.mjs",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "f2ae35a9edb5a5b12f279e6672cbb36e0e223d46",
+      "path": "tools/plan-tasks-and-todo-lists/test/run-a-task-move.test.mjs",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "6e36be98e0e2576185b708ecb7818790ef8e99b5",
+      "path": "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "e27979b6a134e5fee1728d8de486b53d35f549dd",
+      "path": "tools/plan-tasks-and-todo-lists/what-this-tool-does-and-how-to-run-it.json",
+      "reason": "Preserve adopted PR515 correction"
+    },
+    {
+      "blob": "299cecd62319b2d89d09409f10dc5938232ff289",
+      "path": "tools/page-critic/do-work/judge-words.mjs",
+      "reason": "Preserve existing native dependency correction"
+    },
+    {
+      "blob": "02d530a6ae39e67370e468f833222c74a0d5d924",
+      "path": "tools/records-door/read-data/raw-pieces.mjs",
+      "reason": "Preserve existing native dependency correction"
+    },
+    {
+      "blob": "6ee01b625df25fea84e757ced7515e3099b42d17",
+      "path": "README.md",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "030b3cd70a803b63b3ed21e31f43a6accfde4127",
+      "path": "tools/start-a-computer/README.md",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "529c65d5fd9f5e991ee7e0960bbc64ef5a7bebbb",
+      "path": "tools/start-a-computer/contained-deployment.md",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "a1ceaba4ffa16116be265c17d01a0a97d9d2c391",
+      "path": "tools/start-a-computer/do-work/contained-hold-proof.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "705062486d0789d608841da0095f04666758c790",
+      "path": "tools/start-a-computer/do-work/contained-probe.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "daef9c0ef9800805638b690cbc3cb7c9f71ca6b9",
+      "path": "tools/start-a-computer/do-work/contained-row-owner.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "f5a0ada2299f51cc851424ce97fb57a42274dea3",
+      "path": "tools/start-a-computer/do-work/contained-session.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "01041a442afc3866ce794a818dd79ab91f490b30",
+      "path": "tools/start-a-computer/do-work/contained-source.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "2bd9af71e9784b70e0663ba168f8363ec78ccbeb",
+      "path": "tools/start-a-computer/do-work/contained-ssh-worker.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "870fa6ca1e0e241c7eb2b0dabf968429cafe1f6b",
+      "path": "tools/start-a-computer/do-work/prepare-contained-source.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "2f20f492d5350a24339a4ba03949900ee68f97e4",
+      "path": "tools/start-a-computer/do-work/verify-contained-hold.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "a05f7d75afb424f5a6fd01b2d965f1dfa1ac788c",
+      "path": "tools/start-a-computer/kits/apply-a-computer-row.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "eb10b62a37033297148198f91e4ef5dc98d3e8fa",
+      "path": "tools/start-a-computer/kits/measure-an-engine-apply.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "6cf457904126cf753c65c64e85db85c5197d1714",
+      "path": "tools/start-a-computer/kits/prepare-a-computer-renderer.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "bec4590a73ceb9f5f88e056654b010bf4c75adcf",
+      "path": "tools/start-a-computer/kits/run-a-held-engine-phase.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "0181223c7dcdc515e0573623952c4de1d94b373a",
+      "path": "tools/start-a-computer/kits/verify-a-computer-row-hold.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "11241438135b099c9059493036af1014eb3424be",
+      "path": "tools/start-a-computer/read-data/contained-renderers.json",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "a65b7c6112c9c09983f30b8b6e9886fe7b0c36d9",
+      "path": "tools/start-a-computer/test/contained-hold-proof.test.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "400d4e2f6b30badf8904b2d9950b0008c1e6d25a",
+      "path": "tools/start-a-computer/test/contained-owner.test.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "af8c22c74c6a52a95fcb0e50b690b1412e015f1e",
+      "path": "tools/start-a-computer/test/contained-probe-session.test.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "535b411050e176cc89410923757e7090b4f0ce33",
+      "path": "tools/start-a-computer/test/contained-source.test.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "bc51aeab6d7bebaf1819718bca3e564bb4dff142",
+      "path": "tools/start-a-computer/test/contained-worker.test.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "b3dd17d7953029e5ac7b3769424d5b253dfb9ab3",
+      "path": "tools/start-a-computer/do-work/apply-a-computer-row.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "365a8ed86fb2c9bd492dc052aa50080522ca5464",
+      "path": "tools/start-a-computer/do-work/hold-a-computer-row.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "blob": "8d02803ccc0ba996fee9e2684af50ec73a8cc1d5",
+      "path": "tools/start-a-computer/do-work/start-a-computer.mjs",
+      "reason": "Preserve adopted direct-deployment source"
+    },
+    {
+      "path": "package-files.json",
+      "blob": "44a375ad6833d5836d3cead0743d912cd4a622e7"
+    },
+    {
+      "path": "tools/start-a-computer/what-this-tool-does-and-how-to-run-it.json",
+      "blob": "76a1c16f388dfa9de5f3a64a4b5aad79265f5847"
+    },
+    {
+      "path": "tools/start-a-computer/test/contained-cards.test.mjs",
+      "blob": "39195e2da878be60a079fe4f19a12585114bc890"
+    }
+  ]
+}
