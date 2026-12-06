@@ -54,6 +54,7 @@ RUN groupadd -r check-license-online && useradd -r -g check-license-online -d /d
 # Copy binary from builder
 COPY --from=builder /build/target/release/check-license-online /usr/local/bin/check-license-online
 COPY --from=builder /build/target/release/signed-commerce /usr/local/bin/signed-commerce
+COPY --from=builder /build/target/release/audit-retained-signed-events /usr/local/bin/audit-retained-signed-events
 
 # Create data directory for signed deal and permission files
 RUN mkdir -p /data && chown check-license-online:check-license-online /data

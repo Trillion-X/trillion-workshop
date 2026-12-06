@@ -13,7 +13,7 @@ else
 fi
 signed_effects_output="$signed_effects_tool/built/native"
 mkdir -p "$signed_effects_output"
-for signed_effects_program in check-license-online admit-signed-event-effects publish_signed_event_effect_state merge_trial_rule_into_account_bundle emit_issuer_v2_trial_bundle write-protected-runtime-local-device-identity write-protected-runtime-permission-files signed-commerce merge_payment_policy_into_account_bundle
+for signed_effects_program in check-license-online admit-signed-event-effects publish_signed_event_effect_state merge_trial_rule_into_account_bundle emit_issuer_v2_trial_bundle write-protected-runtime-local-device-identity write-protected-runtime-permission-files signed-commerce merge_payment_policy_into_account_bundle audit-retained-signed-events
 do
   install -m 0755 "$signed_effects_release/$signed_effects_program" "$signed_effects_output/$signed_effects_program"
 done
