@@ -151,6 +151,80 @@
           "source": "Commerce integration in the same canonical Rust owner, using the original additive bundle pattern and current canonical paid-access rule DATA; does not change the original signer authorities."
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:signed-event-effects",
+        "placements": [
+          "placement:small-container"
+        ],
+        "id": "tool:audit-retained-signed-events",
+        "label": "Audit original signed events without changing state",
+        "job": "Verify the retained event signatures and legacy indexes with explicit public keys and report only compatibility totals",
+        "description": "Reads bounded JSON from stdin, preserves the original client's signed CBOR timestamp bytes, uses the original Rust strict Ed25519 verifier, and compares unchanged Rust reserialization separately. It does not admit events, verify policy or effects, read credentials or files, contact an authority, or write state.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "public_keys",
+            "store"
+          ],
+          "properties": {
+            "public_keys": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              }
+            },
+            "store": {
+              "description": "The actual retained store object; the Rust audit reports invalid shapes without manufacturing defaults."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "container",
+          "files": {
+            "package_files": [
+              {
+                "package": "signed-event-effects",
+                "paths": [
+                  "built/native/audit-retained-signed-events"
+                ],
+                "at": "/opt/signed-event-effects"
+              }
+            ]
+          },
+          "workdir": "/opt/signed-event-effects",
+          "stdout": "json",
+          "run": [
+            "/opt/signed-event-effects/built/native/audit-retained-signed-events"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "max_run_ms": 30000
+        },
+        "result_selector": "$.result",
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": false,
+          "memory_mb": 128
+        },
+        "provenance": {
+          "source": "Original strict Rust signature/canonicalization owners plus a read-only compatibility port of retained-client CBOR source 1f:98a4d1e4f1e3d9235b3f30f1cc2dfbf517befaca5f15174e693de8f533208821. No production signer or customer fixture."
+        }
+      }
     }
   ]
 }

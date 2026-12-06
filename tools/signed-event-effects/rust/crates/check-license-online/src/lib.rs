@@ -20,3 +20,5 @@ pub mod commerce_contract;
 pub mod commerce_policy;
 pub mod commerce_client;
 pub mod commerce_access;
+
+pub mod retained_event_audit;
