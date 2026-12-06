@@ -2318,7 +2318,6 @@
           },
           "records": {
             "fd": 4,
-            "rights": [],
             "runs": [
               "tool:run-a-held-engine-phase",
               "tool:measure-an-engine-apply"
@@ -2689,7 +2688,6 @@
           },
           "records": {
             "fd": 4,
-            "rights": [],
             "runs": [
               "tool:verify-a-computer-row-hold"
             ]
