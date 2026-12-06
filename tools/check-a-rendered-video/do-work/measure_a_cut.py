@@ -12,7 +12,9 @@ The request:
                live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...},
                "env": {...}}: env names the stream's program, e.g. FILES_PROGRAM, never a key; its vault reader is the computer's run-sql
                settings' held_value_reader)
-  timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
+  timeline     the cutter's timeline.json: a path, a list [{seg, kind, text, start, dur}], or an object with segments and optional
+               audio_segments. Both lists use cut-time seconds. Only breath_s uses audio_segments; picture checks and script
+               coverage keep segments. Without audio_segments, breath_s retains the existing segment behavior.
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
                wordtime.py (model default auto: the hearing road chooses), each word's start and end set from the cut's own sound at
@@ -868,7 +870,7 @@ def measure(c, cut, ctx):
             'joins': joins, 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the middle level of the quiet frames in reach_s before it against the same after it'}
     if kind == 'breath_s' and c.get('by', 'sound') == 'sound':
-        tl = ctx['timeline']
+        tl = ctx.get('audio_segments', ctx['timeline'])
         if not tl:
             raise Refused('breath_s needs the timeline')
         if 'below_db' in c:
@@ -894,7 +896,7 @@ def measure(c, cut, ctx):
         if not words:
             raise Refused('no words were heard in the cut')
     if kind == 'breath_s':
-        tl = ctx['timeline']
+        tl = ctx.get('audio_segments', ctx['timeline'])
         if not tl:
             raise Refused('breath_s needs the timeline')
         sw = segment_words(tl, words)
@@ -1097,7 +1099,13 @@ def run(req, work):
     checks = req.get('checks')
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
-    timeline = loaded(req.get('timeline'), 'timeline') or []
+    timeline_data = loaded(req.get('timeline'), 'timeline') or []
+    timeline = timeline_data.get('segments') if isinstance(timeline_data, dict) else timeline_data
+    audio_segments = timeline_data.get('audio_segments', timeline) if isinstance(timeline_data, dict) else timeline
+    if not isinstance(timeline, list) or any(not isinstance(s, dict) for s in timeline):
+        raise Refused('timeline needs a segment list, or an object with a segments list')
+    if not isinstance(audio_segments, list) or any(not isinstance(s, dict) for s in audio_segments):
+        raise Refused('timeline.audio_segments needs a list of actual audio placement objects')
     spec = loaded(req.get('spec'), 'spec') or {}
     if timeline:
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
@@ -1107,7 +1115,7 @@ def run(req, work):
         script, script_from = req.get('script'), 'script'
         if script is None:
             script, script_from = '', 'none'
-    ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
+    ctx = {'timeline': timeline, 'audio_segments': audio_segments, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
            'cut_words': (loaded(req.get('cut_words'), 'cut_words') or {}).get('words') if isinstance(loaded(req.get('cut_words'), 'cut_words'), dict)
            else loaded(req.get('cut_words'), 'cut_words'),
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
