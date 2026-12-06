@@ -17,6 +17,7 @@ import { holdComputerRow } from './hold-a-computer-row.mjs';
 import { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
 import { requestIdentity } from './contained-ssh-worker.mjs';
 import { SESSION_MS } from './contained-session.mjs';
+import { connectRowClient, rowStatementQuery } from './contained-row-client.mjs';
 
 export const OWNER_CONTRACT = { contract: true, job: 'Inspect or apply one engine release using its computer row and canonical hold.',
   operations: ['plan', 'inspect', 'apply'], changes_require: 'canonical row hold, exact row CAS, reviewed renderer, pinned SSH, immutable bytes, measured public probe' };
@@ -39,12 +40,11 @@ export function checkedOwnerInput(input) {
   return input;
 }
 
-export async function openRowClient(connection) {
+export async function openRowClient(connection, onError) {
   const pg = createRequire(import.meta.url)('pg');
-  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000,
+  return connectRowClient(() => new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000,
     connectionTimeoutMillis: 30000, statement_timeout: 20000, query_timeout: 25000,
-    ...(process.env.HTTPS_PROXY ? { stream: throughProxy(process.env.HTTPS_PROXY) } : {}) });
-  await client.connect(); return client;
+    ...(process.env.HTTPS_PROXY ? { stream: throughProxy(process.env.HTTPS_PROXY) } : {}) }), onError);
 }
 
 export function nestedPhases(input, { door, sessionId, holderNonce, observed, edited, host, siteSetting = null, deadline = Date.now() + SESSION_MS }) {
@@ -152,18 +152,13 @@ export async function runContainedOwner(input, { store, connect, door, source: g
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  let client;
   try {
     const input = JSON.parse(readFileSync(0, 'utf8')); checkedOwnerInput(input);
     if (input.operation === 'contract') process.stdout.write(`${JSON.stringify(OWNER_CONTRACT)}\n`);
     else {
       const connection = readFileSync(3, 'utf8').trim();
       if (!connection || connection.length > 65536) throw refuse('The private database descriptor is missing or too large.');
-      client = await openRowClient(connection);
-      const sql = async (statement, params) => {
-        const answer = await client.query(statement, params);
-        return { columns: answer.fields.map(field => field.name), rows: answer.rows, row_count: answer.rowCount };
-      };
+      const sql = rowStatementQuery(onError => openRowClient(connection, onError));
       const answer = await runContainedOwner(input, { store: sqlRowStore(sql), connect: () => openRowClient(connection), door: openRecordsDoor({ descriptor: 4 }) });
       process.stdout.write(`${JSON.stringify(answer)}\n`);
     }
@@ -172,5 +167,5 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     process.stdout.write(`${JSON.stringify({ refused: true, ...(apply_outcome && { apply_outcome, child_exit, child_receipt, row_hold_loss, row_written, row_put_back, apply_not_started }),
       error: error.safeMessage ?? 'The contained owner did not confirm completion; read its bounded result and current row before another apply.' })}\n`);
     process.exitCode = error.exit ?? 1;
-  } finally { await client?.end().catch(() => {}); }
+  }
 }

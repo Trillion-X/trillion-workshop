@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRequest } from '../do-work/start-a-computer.mjs';
 import { runContainedOwner, checkedOwnerInput } from '../do-work/contained-row-owner.mjs';
+import { connectRowClient, rowStatementQuery } from '../do-work/contained-row-client.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 
 const RENDERER = 'cd412189c5a1a2720305752170beaf90f79e57fe', BASE = 'b'.repeat(40), OLD = 'a'.repeat(40), NEW = 'c'.repeat(40);
@@ -97,6 +99,28 @@ test('inspect verifies the current deployed engine and real-probe contract witho
 test('concurrent owner site-setting drift prevents inspect from claiming a stable match', async t => {
   const w = world(t, { siteChanges: true }), answer = await runContainedOwner(inputOf('inspect'), w.deps);
   assert.equal(answer.matches, false); assert.equal(answer.row_stable, false);
+});
+
+test('inspect retains no ordinary row connection during source, SSH or public-probe work', async t => {
+  const w = world(t); let active = 0, opened = 0;
+  const sql = rowStatementQuery(onError => connectRowClient(() => {
+    const client = new EventEmitter(); opened++;
+    client.connect = async () => { active++; };
+    client.query = async () => ({ fields: [], rows: [], rowCount: 0 });
+    client.end = async () => { active--; };
+    return client;
+  }, onError));
+  const read = w.deps.store.read;
+  w.deps.store.read = async name => { await sql('SELECT synthetic_snapshot', [name]); return read(name); };
+  for (const name of ['isAncestor', 'archive']) {
+    const original = w.deps.source[name];
+    w.deps.source[name] = async (...args) => { assert.equal(active, 0, name); return original(...args); };
+  }
+  const remote = w.deps.door.run;
+  w.deps.door.run = async (...args) => { assert.equal(active, 0, 'remote phase'); return remote(...args); };
+  const answer = await runContainedOwner(inputOf('inspect'), w.deps);
+  assert.equal(answer.matches, true); assert.equal(answer.row_stable, true);
+  assert.equal(opened, 2); assert.equal(active, 0); assert.equal(w.written.length, 0);
 });
 
 test('an arbitrary command, native context, source revision or wrong row baseline cannot enter the owner', async t => {
