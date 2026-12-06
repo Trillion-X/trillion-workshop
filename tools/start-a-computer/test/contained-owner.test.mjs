@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRequest } from '../do-work/start-a-computer.mjs';
 import { runContainedOwner, checkedOwnerInput } from '../do-work/contained-row-owner.mjs';
 import { connectRowClient, rowStatementQuery } from '../do-work/contained-row-client.mjs';
+import { createInspectionCaller } from '../do-work/contained-inspection-call.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { openBearerDoor } from '../../records-door/read-data/records-door.mjs';
 
 const RENDERER = 'cd412189c5a1a2720305752170beaf90f79e57fe', BASE = 'b'.repeat(40), OLD = 'a'.repeat(40), NEW = 'c'.repeat(40);
 const HASH = '1'.repeat(64), NEXT = '2'.repeat(64), FILE = `1f:${'3'.repeat(64)}`;
@@ -29,7 +31,7 @@ const inputOf = operation => ({ operation, credential_name: 'synthetic-row-conne
 const totals = () => ({ started: new Date().toISOString(), stopped: new Date().toISOString(), sent: 4, ok: 4, failed: 0, retried: 0, slow: 0, resource_checked: 4 });
 function world(t, { failure, siteChanges = false } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'contained-owner-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
-  let stored = row(), version = 1, reads = 0; const events = [], calls = [], written = [];
+  let stored = row(), version = 1, reads = 0; const events = [], calls = [], written = [], routes = [], namedCalls = [];
   const incumbent = { ...scope.incumbent, commit: OLD, blake3: HASH }, candidate = { unit: 'engine-b.service', pid: 0, invocation: '0'.repeat(32), commit: NEW, blake3: NEXT };
   const preparation = { protocol: 1, incumbent, candidate, previous_selection: { commit: OLD, blake3: HASH } };
   const store = { read: async () => { events.push('read'); reads++; return { computer: structuredClone(stored), rowVersion: String(version), siteSetting: siteChanges && reads > 1 ? '{"changed":true}' : null }; },
@@ -37,7 +39,7 @@ function world(t, { failure, siteChanges = false } = {}) {
   const hold = async (_name, options) => { events.push('hold'); assert.match(options.holder.holder_nonce, /^[0-9a-f]{64}$/); return {
     holder: { since: new Date().toISOString() }, retaken: [], beginEffects: async () => events.push('effects'), check: async () => events.push('check'), release: async () => events.push('release'),
   }; };
-  const door = { run: async (tool, input, { key }) => {
+  const answerPhase = async (tool, input, { key }) => {
     calls.push({ tool, input: structuredClone(input), key }); events.push(input.phase);
     if (tool === 'tool:measure-an-engine-apply') return input.phase === 'start' ? { started: true, session_id: input.session_id, source_identity: input.source_identity } : totals();
     assert.equal(input.before_identity, makeHashCodeHexFromJson(input.snapshots.before));
@@ -53,11 +55,19 @@ function world(t, { failure, siteChanges = false } = {}) {
     if (failure === 'known') return { exit: 2, receipt: { row_apply_protocol: 1, apply_not_started: true, error: 'synthetic checked refusal', prebuilt_retained: preparation } };
     return { exit: 0, receipt: { row_apply_protocol: 1, written: [], restarted: [], engine_scope: { unit: scope.unit, incumbent,
       candidate: { ...candidate, pid: 22, invocation: 'c'.repeat(32) }, prebuilt_preparation: preparation } } };
-  } };
+  };
+  const door = { run: (...args) => { routes.push('ordinary-run'); return answerPhase(...args); } };
+  const inspectionCall = createInspectionCaller({ toolsResource: '@tools', callOnce: async (method, envelope, key, address, retryTransport, retryBusy) => {
+    routes.push('named-call'); namedCalls.push(structuredClone(envelope));
+    assert.equal(method, 'tools:run'); assert.equal(address, '@tools'); assert.equal(retryTransport, false); assert.equal(retryBusy, false);
+    assert.equal(envelope.until, envelope.input.session_deadline_ms);
+    const value = await answerPhase(envelope.tool, envelope.call.arguments, { key });
+    return { tool: envelope.tool, result: { structuredContent: value, content: [{ type: 'text', text: JSON.stringify(value) }] } };
+  } });
   const source = { isAncestor: async (older, newer) => older === BASE && newer === RENDERER, archive: async (_commit, tree) => { events.push('archive'); mkdirSync(tree, { recursive: true }); } };
   const checkProtocol = async () => ({ ROW_APPLY_RESULT_PROTOCOL: 1, ROW_ENGINE_SCOPE_PROTOCOL: 1, ROW_ENGINE_PREBUILT_PROTOCOL: 1,
     readRequest, prepareScopedEngine() { throw new Error('local SSH must never run'); }, checkScopedEngine() { throw new Error('local SSH must never run'); } });
-  return { events, calls, written, stored: () => stored, deps: { store, hold, door, source, checkProtocol, wait: async () => {}, newFolder: () => { const p = join(folder, 'run'); mkdirSync(p, { recursive: true }); return p; } } };
+  return { events, calls, written, routes, namedCalls, stored: () => stored, deps: { store, hold, door, inspectionCall, source, checkProtocol, wait: async () => {}, newFolder: () => { const p = join(folder, 'run'); mkdirSync(p, { recursive: true }); return p; } } };
 }
 
 test('plan uses the actual canonical dry-run path and performs no hold, archive, preflight, probe, write or SSH', async t => {
@@ -75,6 +85,7 @@ test('apply retains canonical hold, preparation, two preflights, CAS, exact rece
   const phases = w.calls.filter(call => call.tool === 'tool:run-a-held-engine-phase');
   assert.equal(new Set(phases.map(call => call.input.session_id)).size, 1);
   assert.ok(phases.every(call => call.input.session_deadline_ms === phases[0].input.session_deadline_ms));
+  assert.ok(w.routes.every(route => route === 'ordinary-run')); assert.equal(w.namedCalls.length, 0, 'apply retains its existing native run replay path');
 });
 
 test('unknown remote apply preserves the edited row for readback, stops the probe and releases the canonical hold', async t => {
@@ -94,11 +105,56 @@ test('inspect verifies the current deployed engine and real-probe contract witho
   assert.equal(answer.read_only, true); assert.equal(answer.row_written, false); assert.equal(answer.matches, true);
   assert.deepEqual(w.events, ['read', 'archive', 'inspect', 'start', 'stop', 'read']);
   assert.equal(w.written.length, 0); assert.deepEqual(w.stored(), row());
+  assert.deepEqual(w.routes, ['named-call', 'named-call', 'named-call']);
+  assert.deepEqual(w.namedCalls.map(call => call.call.name), ['held-engine-phase', 'engine-probe-phase', 'engine-probe-phase']);
+  assert.deepEqual(w.namedCalls[1].input, w.namedCalls[2].input, 'probe start and stop reach the same immutable native session');
+  assert.equal(Object.hasOwn(w.namedCalls[1].input, 'phase'), false); assert.equal(Object.hasOwn(w.namedCalls[1].input, 'call_id'), false);
 });
 
 test('concurrent owner site-setting drift prevents inspect from claiming a stable match', async t => {
   const w = world(t, { siteChanges: true }), answer = await runContainedOwner(inputOf('inspect'), w.deps);
   assert.equal(answer.matches, false); assert.equal(answer.row_stable, false);
+});
+
+test('the actual records-door seam unwraps named MCP results and never retries busy or unknown answers', async t => {
+  for (const answer of ['success', 429, 503, 'unknown']) {
+    const w = world(t), folder = mkdtempSync(join(tmpdir(), 'inspection-door-test-'));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const file = join(folder, 'descriptor.json');
+    writeFileSync(file, JSON.stringify({ url: 'http://127.0.0.1:9/synthetic', capability: 'SYNTHETIC-ONLY', resource: '@own-records', tools_resource: '@tools' }));
+    const fd = openSync(file, 'r'); let calls = 0, waits = 0;
+    let bearer;
+    try {
+      bearer = openBearerDoor({ descriptor: fd, wait: async () => { waits++; }, fetchImpl: async (_url, options) => {
+        calls++; const sent = JSON.parse(options.body).params.arguments.input;
+        assert.equal(sent.call.name, calls === 1 ? 'held-engine-phase' : 'engine-probe-phase');
+        assert.equal(sent.call.arguments.phase, ['inspect', 'start', 'stop'][calls - 1]);
+        assert.equal(sent.until, sent.input.session_deadline_ms);
+        if (answer === 'success') {
+          const phase = sent.call.arguments.phase;
+          const value = phase === 'inspect' ? { inspected: true, changed: false, matches: true, slots: [] }
+            : phase === 'start' ? { started: true, session_id: sent.input.session_id, source_identity: sent.input.source_identity }
+              : totals();
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { structuredContent: { tool: sent.tool,
+            result: { structuredContent: value, content: [{ type: 'text', text: JSON.stringify(value) }] } } } }),
+            { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (typeof answer === 'number') return new Response('', { status: answer });
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true,
+          structuredContent: { code: 'current_source_unavailable', outcome: 'unknown' } } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      } });
+    } finally { closeSync(fd); }
+    w.deps.inspectionCall = createInspectionCaller(bearer);
+    if (answer === 'success') {
+      const result = await runContainedOwner(inputOf('inspect'), w.deps);
+      assert.equal(result.read_only, true); assert.equal(result.matches, true); assert.equal(calls, 3);
+    } else {
+      await assert.rejects(runContainedOwner(inputOf('inspect'), w.deps), error => error.name === 'InspectionCallError'
+        && error.safeMessage.includes('held-engine-phase/inspect') && error.safeMessage.includes('no retry was made'));
+      assert.equal(calls, 1);
+    }
+    assert.equal(waits, 0); assert.equal(w.written.length, 0); assert.equal(w.calls.length, 0);
+  }
 });
 
 test('inspect retains no ordinary row connection during source, SSH or public-probe work', async t => {
@@ -116,8 +172,8 @@ test('inspect retains no ordinary row connection during source, SSH or public-pr
     const original = w.deps.source[name];
     w.deps.source[name] = async (...args) => { assert.equal(active, 0, name); return original(...args); };
   }
-  const remote = w.deps.door.run;
-  w.deps.door.run = async (...args) => { assert.equal(active, 0, 'remote phase'); return remote(...args); };
+  const remote = w.deps.inspectionCall;
+  w.deps.inspectionCall = async (...args) => { assert.equal(active, 0, 'remote phase'); return remote(...args); };
   const answer = await runContainedOwner(inputOf('inspect'), w.deps);
   assert.equal(answer.matches, true); assert.equal(answer.row_stable, true);
   assert.equal(opened, 2); assert.equal(active, 0); assert.equal(w.written.length, 0);

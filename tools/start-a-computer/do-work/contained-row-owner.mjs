@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
+import { openBearerDoor, openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
@@ -18,6 +18,7 @@ import { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from '
 import { requestIdentity } from './contained-ssh-worker.mjs';
 import { SESSION_MS } from './contained-session.mjs';
 import { connectRowClient, rowStatementQuery } from './contained-row-client.mjs';
+import { createInspectionCaller } from './contained-inspection-call.mjs';
 
 export const OWNER_CONTRACT = { contract: true, job: 'Inspect or apply one engine release using its computer row and canonical hold.',
   operations: ['plan', 'inspect', 'apply'], changes_require: 'canonical row hold, exact row CAS, reviewed renderer, pinned SSH, immutable bytes, measured public probe' };
@@ -47,7 +48,7 @@ export async function openRowClient(connection, onError) {
     ...(process.env.HTTPS_PROXY ? { stream: throughProxy(process.env.HTTPS_PROXY) } : {}) }), onError);
 }
 
-export function nestedPhases(input, { door, sessionId, holderNonce, observed, edited, host, siteSetting = null, deadline = Date.now() + SESSION_MS }) {
+export function nestedPhases(input, { door, inspectionCall, sessionId, holderNonce, observed, edited, host, siteSetting = null, deadline = Date.now() + SESSION_MS }) {
   let start, calls = 0;
   const phase = async (name, request) => {
     start ??= { session_id: sessionId, session_deadline_ms: deadline, source_bundle: input.source_identity, source_identity: input.source_identity,
@@ -60,14 +61,19 @@ export function nestedPhases(input, { door, sessionId, holderNonce, observed, ed
     const callId = `${name}-${++calls}`;
     const phaseInput = { ...start, phase: name, call_id: callId, request };
     if (Buffer.byteLength(JSON.stringify(phaseInput)) > 950000) throw refuse('The protected row snapshots exceed this bounded native call; no phase was launched.');
+    if (input.operation === 'inspect') return inspectionCall('inspect', start, phaseInput, `${sessionId}:${callId}`);
     return door.run('tool:run-a-held-engine-phase', phaseInput, { key: `${sessionId}:${callId}` });
   };
   const startProbe = async ({ urls, expectedResource }) => {
     const config = { session_id: `${sessionId}-probe`, session_deadline_ms: deadline, source_bundle: input.source_identity, source_identity: input.source_identity,
       renderer_commit: input.renderer_commit, baseline_commit: input.baseline_commit, urls, expected_resource: expectedResource };
-    const began = await door.run('tool:measure-an-engine-apply', { ...config, phase: 'start', call_id: 'start' }, { key: `${sessionId}:probe:start` });
+    const began = input.operation === 'inspect'
+      ? await inspectionCall('probe', config, { ...config, phase: 'start', call_id: 'start' }, `${sessionId}:probe:start`)
+      : await door.run('tool:measure-an-engine-apply', { ...config, phase: 'start', call_id: 'start' }, { key: `${sessionId}:probe:start` });
     if (began?.started !== true || began.session_id !== config.session_id || began.source_identity !== config.source_identity) throw refuse('The public observation did not confirm startup.');
-    return { stop: () => door.run('tool:measure-an-engine-apply', { ...config, phase: 'stop', call_id: 'stop' }, { key: `${sessionId}:probe:stop` }) };
+    return { stop: () => input.operation === 'inspect'
+      ? inspectionCall('probe', config, { ...config, phase: 'stop', call_id: 'stop' }, `${sessionId}:probe:stop`)
+      : door.run('tool:measure-an-engine-apply', { ...config, phase: 'stop', call_id: 'stop' }, { key: `${sessionId}:probe:stop` }) };
   };
   return { phase, startProbe };
 }
@@ -80,10 +86,11 @@ function bindRow(input, computer) {
 }
 
 /** Pure orchestration seams let tests prove ordering without a real host. */
-export async function runContainedOwner(input, { store, connect, door, source: givenSource, sourceOptions, now = Date.now, wait = sleep,
+export async function runContainedOwner(input, { store, connect, door, inspectionCall, source: givenSource, sourceOptions, now = Date.now, wait = sleep,
   hold = holdComputerRow, apply = applyARow, checkProtocol = checkApplyProtocol, newFolder = runFolder } = {}) {
   checkedOwnerInput(input);
   if (input.operation === 'contract') return OWNER_CONTRACT;
+  if (input.operation === 'inspect' && typeof inspectionCall !== 'function') throw refuse('Read-only inspection requires its fixed one-attempt named-call door.');
   const source = givenSource ?? await openSource(input, sourceOptions);
   const sessionId = randomUUID(), holderNonce = randomBytes(32).toString('hex'), deadline = now() + SESSION_MS;
   const targets = { machines: {}, probe: { startup_deadline_ms: 12000, stop_after_ms: 8000, max_urls: 1 } };
@@ -94,7 +101,7 @@ export async function runContainedOwner(input, { store, connect, door, source: g
       if (!observed) {
         observed = structuredClone(answer.computer);
         edited = applyEdits(observed, input.request.edits ?? []).row;
-        remote = nestedPhases(input, { door, sessionId, holderNonce, observed, edited, host, deadline, siteSetting: answer.siteSetting });
+        remote = nestedPhases(input, { door, inspectionCall, sessionId, holderNonce, observed, edited, host, deadline, siteSetting: answer.siteSetting });
         // These paths are owner-local request markers only. The SSH worker uses
         // its own mounted identity and independently written pinned known_hosts.
         targets.machines[host.address] = { ssh: { known_hosts: '/run/owner-known-hosts', identity_file: '/run/owner-ssh-identity' } };
@@ -159,7 +166,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       const connection = readFileSync(3, 'utf8').trim();
       if (!connection || connection.length > 65536) throw refuse('The private database descriptor is missing or too large.');
       const sql = rowStatementQuery(onError => openRowClient(connection, onError));
-      const answer = await runContainedOwner(input, { store: sqlRowStore(sql), connect: () => openRowClient(connection), door: openRecordsDoor({ descriptor: 4 }) });
+      const transport = input.operation === 'inspect'
+        ? { inspectionCall: createInspectionCaller(openBearerDoor({ descriptor: 4 })) }
+        : { door: openRecordsDoor({ descriptor: 4 }) };
+      const answer = await runContainedOwner(input, { store: sqlRowStore(sql), connect: () => openRowClient(connection), ...transport });
       process.stdout.write(`${JSON.stringify(answer)}\n`);
     }
   } catch (error) {
