@@ -15,6 +15,11 @@ The request:
   timeline     the cutter's timeline.json: a path, a list [{seg, kind, text, start, dur}], or an object with segments and optional
                audio_segments. Both lists use cut-time seconds. Only breath_s uses audio_segments; picture checks and script
                coverage keep segments. Without audio_segments, breath_s retains the existing segment behavior.
+               Optional caption_stream_projections binds each position-only caption view to pinned projection/progression files
+               (projection, projection_sha256, progression, progression_sha256), spec_sha256, cut_identity, cut_sha256 and cut_frames.
+               Relative evidence paths are resolved against the timeline file, so the same checked input survives a fresh checkout.
+               Only caption_sync uses a source stream after exact fragment, every-frame state and measured progression checks;
+               raw display events remain authoritative for every other measure. Missing or inconsistent proof cannot pass.
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
                wordtime.py (model default auto: the hearing road chooses), each word's start and end set from the cut's own sound at
@@ -126,6 +131,7 @@ or {"result": {"error": ...}} with exit 2.
 """
 import argparse
 import json
+import hashlib
 import math
 import os
 import re
@@ -512,6 +518,214 @@ def word_diff(want, heard, spots=None):
 def segment_words(timeline, words):
     starts = [s['start'] for s in timeline] + [timeline[-1]['start'] + timeline[-1]['dur']]
     return [[w for w in words if a - 0.01 <= w['start'] < b - 0.01] for a, b in zip(starts, starts[1:])]
+
+
+def caption_projection_files(entries, base=None):
+    """Read the exact external evidence bytes; a path without its SHA256 pin is not proof."""
+    if not isinstance(entries, list):
+        raise Refused('timeline.caption_stream_projections needs a list')
+    result = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise Refused('a caption stream projection must be an evidence object')
+        row = dict(entry)
+        for name in ('projection', 'progression'):
+            path, wanted = entry.get(name), entry.get(name + '_sha256')
+            if not isinstance(path, str) or not isinstance(wanted, str) or not re.fullmatch(r'[0-9a-f]{64}', wanted):
+                raise Refused(f'caption {name} needs a file path and its exact SHA256')
+            path = Path(path)
+            if not path.is_absolute():
+                if base is None:
+                    raise Refused('relative caption evidence paths need a timeline file as their base')
+                path = Path(base) / path
+            try:
+                raw = path.read_bytes()
+                data = json.loads(raw)
+            except (OSError, ValueError) as err:
+                raise Refused(f'caption {name} cannot be read: {err}')
+            if hashlib.sha256(raw).hexdigest() != wanted or not isinstance(data, dict):
+                raise Refused(f'caption {name} does not match its pinned JSON object')
+            row[name + '_data'] = data
+        result.append(row)
+    return result
+
+
+def projected_caption_events(ctx, cut):
+    """One measured speech stream may have several position-only display views. Prove that mapping before using it."""
+    raw_events = ctx['events']
+    marked = [e for e in raw_events if 'display_projection' in e]
+    entries = ctx.get('caption_stream_projections')
+    if entries is None and not marked:
+        return raw_events, []
+    if not entries:
+        raise Refused('caption display projections need their pinned source and progression evidence')
+    evidence = caption_projection_files(entries, ctx.get('timeline_base'))
+    by_id = {e.get('id'): e for e in raw_events}
+    if len(by_id) != len(raw_events):
+        raise Refused('caption projection cannot bind duplicate or missing event ids')
+    fps, duration = cut.probe()['fps'], cut.probe()['duration_s']
+    if not fps or fps <= 0 or not duration or duration <= 0:
+        raise Refused('caption projection needs the actual cut frame rate and duration')
+    frames = int(round(fps * duration))
+    spec_value = ctx['spec_input']
+    try:
+        spec_bytes = Path(spec_value).read_bytes() if isinstance(spec_value, str) else canonical(ctx['spec'])
+    except OSError as err:
+        raise Refused(f'caption projection cannot pin the actual spec: {err}')
+    if json.loads(spec_bytes) != ctx['spec']:
+        raise Refused('the actual spec changed while its caption projection was read')
+    spec_sha = hashlib.sha256(spec_bytes).hexdigest()
+    cut_pin = None
+    if Path(cut.name).is_file():
+        try:
+            import blake3
+        except ImportError:
+            raise Refused('caption projection needs BLAKE3 to bind the local cut bytes')
+        sha, b3 = hashlib.sha256(), blake3.blake3()
+        with Path(cut.name).open('rb') as stream:
+            for block in iter(lambda: stream.read(8 * 1024 * 1024), b''):
+                sha.update(block)
+                b3.update(block)
+        cut_pin = {'sha256': sha.hexdigest(), 'identity': '1f:' + b3.hexdigest()}
+    elif not IDENTITY.match(cut.name):
+        raise Refused('caption projection needs a local verified cut or its actual Files identity')
+
+    def finite(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+    def close(a, b):
+        return finite(a) and finite(b) and abs(a - b) <= 1e-8
+
+    def shape(event):
+        if not isinstance(event, dict) or event.get('type') != 'boxed_words':
+            raise Refused('caption projection supports a measured boxed_words source and views')
+        words, times, ends = (event.get('text') or '').split(), event.get('times'), event.get('ends')
+        group = event.get('group') or {}
+        size, hold = group.get('max_words', 4), group.get('hold_s', 0.25)
+        if (not words or not isinstance(times, list) or not isinstance(ends, list)
+                or len(times) != len(words) or len(ends) != len(words)
+                or not all(finite(x) for x in times + ends + [event.get('out'), event.get('center_x'), event.get('bottom')])
+                or any(b < a for a, b in zip(times, ends)) or times != sorted(times)
+                or event['out'] < max(ends) or not isinstance(size, int) or isinstance(size, bool) or size < 1
+                or not finite(hold) or hold < 0 or not isinstance(group.get('break_after', '.,?!'), str)):
+            raise Refused('caption projection has malformed words, times, ends, group or position')
+        return words
+
+    def states(event, indices, at):
+        # The boxed_words renderer emits constant lit states on [a,b), with fade=0.
+        # Its group end is capped by the next group/out/last-end+hold, then kept for at least one frame.
+        groups = caption_groups({**event, 'group': {'break_after': '.,?!', **(event.get('group') or {})}})
+        times, ends, result = event['times'], event['ends'], []
+        for n, (a, b) in enumerate(groups):
+            nxt = times[groups[n + 1][0]] if n + 1 < len(groups) else event['out']
+            end = max(min(nxt, event['out'], ends[b] + (event.get('group') or {}).get('hold_s', 0.25)), times[a] + 1 / fps)
+            for lit in range(a, b + 1):
+                stop = times[lit + 1] if lit < b else end
+                if times[lit] <= at < stop:
+                    result.append((tuple(indices[a:b + 1]), tuple(indices[a:lit + 1])))
+        return result
+
+    used, sources, details = set(), [], []
+    for entry in evidence:
+        manifest, proof = entry['projection_data'], entry['progression_data']
+        source, fragments = manifest.get('source_stream'), manifest.get('display_fragments')
+        words = shape(source)
+        source_id = source.get('id')
+        if not isinstance(source_id, str) or not source_id or source_id in by_id or any(e['id'] == source_id for e in sources):
+            raise Refused('caption source stream needs one distinct id')
+        if (entry.get('spec_sha256') != spec_sha or entry.get('cut_frames') != frames
+                or not re.fullmatch(r'1f:[0-9a-f]{64}', str(entry.get('cut_identity', '')))
+                or not re.fullmatch(r'[0-9a-f]{64}', str(entry.get('cut_sha256', '')))):
+            raise Refused('caption projection does not bind the actual spec, cut identity and frame count')
+        if cut_pin and (entry['cut_sha256'] != cut_pin['sha256'] or entry['cut_identity'] != cut_pin['identity']):
+            raise Refused('caption projection is for different local cut bytes')
+        if not cut_pin and entry['cut_identity'] != cut.name:
+            raise Refused('caption projection is for a different Files cut')
+        if (proof.get('source_stream') != source or proof.get('frames_compared') != frames
+                or proof.get('source_word_count') != len(words) or proof.get('different_progression_frames') != []
+                or proof.get('all_progression_states_equal') is not True):
+            raise Refused('caption progression proof does not establish the complete source stream')
+        if not isinstance(fragments, list) or not fragments:
+            raise Refused('caption projection needs its actual display fragments')
+        views = []
+        permitted = {'id', 'text', 'times', 'ends', 'out', 'center_x', 'bottom', 'display_projection', 'why'}
+        for fragment in fragments:
+            shape(fragment)
+            fid, projection = fragment.get('id'), fragment.get('display_projection')
+            if not isinstance(fid, str) or fid in used or by_id.get(fid) != fragment:
+                raise Refused('caption fragment is missing, duplicated or different from the actual spec')
+            if not isinstance(projection, dict) or projection.get('source_stream') != source_id:
+                raise Refused('caption fragment names a different source stream')
+            indices = projection.get('source_word_indices', list(range(len(words))))
+            if (not isinstance(indices, list) or not indices or any(not isinstance(i, int) or isinstance(i, bool) for i in indices)
+                    or indices != list(range(indices[0], indices[-1] + 1)) or indices[0] < 0 or indices[-1] >= len(words)
+                    or fragment['text'].split() != [words[i] for i in indices]):
+                raise Refused('caption fragment has an invalid source word mapping')
+            start = projection.get('visible_from_s', source['times'][0])
+            end = projection.get('visible_before_s', source['out'])
+            if (not finite(start) or not finite(end) or start < source['times'][0] or end > source['out'] or start >= end
+                    or not close(fragment['out'], end)):
+                raise Refused('caption fragment has an invalid clipped display interval')
+            for field in ('times', 'ends'):
+                wanted = [min(end, max(start, source[field][i])) for i in indices]
+                if any(not close(a, b) for a, b in zip(fragment[field], wanted)):
+                    raise Refused(f'caption fragment {field} are not the clipped source times')
+            carry = projection.get('carry_already_lit_words', [])
+            if carry != [i for i in indices if source['times'][i] < start]:
+                raise Refused('caption fragment has an invalid already-lit carried-word mapping')
+            if any(fragment.get(k) != source.get(k) for k in set(fragment) | set(source) if k not in permitted):
+                raise Refused('caption projection changes more than the source display position')
+            used.add(fid)
+            views.append((start, end, fragment, indices))
+        views.sort(key=lambda row: row[0])
+        cursor = source['times'][0]
+        for start, end, _, _ in views:
+            if not close(start, cursor):
+                raise Refused('caption display projections have a gap or overlap')
+            cursor = end
+        if not close(cursor, source['out']):
+            raise Refused('caption display projections do not cover the source interval')
+        observed = proof.get('visible_frames')
+        if not isinstance(observed, list):
+            raise Refused('caption progression proof has no measured visible frames')
+        observed_by_frame = {row.get('frame'): row for row in observed if isinstance(row, dict)}
+        if len(observed_by_frame) != len(observed):
+            raise Refused('caption progression proof has malformed or duplicate visible frames')
+        expected_visible = set()
+        for frame in range(frames):
+            at = frame / fps
+            original = states(source, list(range(len(words))), at)
+            shown = [(state, fragment) for _, _, fragment, indices in views for state in states(fragment, indices, at)]
+            if original != [state for state, _ in shown]:
+                raise Refused(f'caption projection changes its visible words or lit state at frame {frame}')
+            if not original:
+                continue
+            if len(original) != 1:
+                raise Refused('caption projection proof cannot bind overlapping source groups')
+            expected_visible.add(frame)
+            row = observed_by_frame.get(frame)
+            if not row or row.get('same_word_progress_rgba') is not True or not close(row.get('time'), at):
+                raise Refused(f'caption progression is unproved at frame {frame}')
+            before, after = row.get('original_box'), row.get('continued_box')
+            fragment = shown[0][1]
+            if (not isinstance(before, list) or not isinstance(after, list) or len(before) != 4 or len(after) != 4
+                    or not all(finite(n) for n in before + after) or before[2] <= before[0] or before[3] <= before[1]):
+                raise Refused('caption progression proof has an invalid measured support box')
+            dx, dy = round(fragment['center_x'] - source['center_x']), round(fragment['bottom'] - source['bottom'])
+            if any(not close(after[n], before[n] + (dx if n % 2 == 0 else dy)) for n in range(4)):
+                raise Refused(f'caption progression changes more than position at frame {frame}')
+        if set(observed_by_frame) != expected_visible:
+            raise Refused('caption progression visible-frame coverage differs from the source')
+        sources.append(source)
+        details.append({'source_stream': source_id, 'display_events': [v[2]['id'] for v in views],
+                        'projection_sha256': entry['projection_sha256'], 'progression_sha256': entry['progression_sha256'],
+                        'spec_sha256': spec_sha, 'cut_identity': entry['cut_identity'], 'cut_sha256': entry['cut_sha256'],
+                        'frames_checked': frames, 'visible_frames_checked': len(expected_visible),
+                        'cut_binding': 'local SHA256 and BLAKE3' if cut_pin else 'requested immutable Files identity; SHA256 is supplied provenance',
+                        'method': 'exact pinned source/spec fragments, clipped source indices, every-frame word/lit-state equality and measured RGBA support proof'})
+    if used != {e.get('id') for e in marked}:
+        raise Refused('a marked caption display fragment has no unique complete source proof')
+    return [e for e in raw_events if e.get('id') not in used] + sources, details
 
 
 def overlay_spans(events, types, follows=None):
@@ -943,7 +1157,8 @@ def measure(c, cut, ctx):
         return least, {'overlays': len(shown), 'shorter': [[i, s, round(a, 3), round(b, 3)] for i, s, a, b in shown if limit is not None and s < limit],
                        **({'follows_speech': follows} if follows is not None else {}), **({'unmarked': unmarked} if unmarked else {})}
     if kind == 'caption_sync':
-        events = [e for e in ctx['events'] if follows_speech(e)[0] and e.get('times') and 'out' in e]
+        logical_events, projection_detail = projected_caption_events(ctx, cut)
+        events = [e for e in logical_events if follows_speech(e)[0] and e.get('times') and 'out' in e]
         if not events:
             return None, {'captions': 0}
         fps = cut.probe()['fps'] or 30
@@ -996,7 +1211,8 @@ def measure(c, cut, ctx):
                 if first <= h['start'] < out and not any(w0 - tol <= h['start'] < w1 + tol for w0, w1 in windows):
                     problems.append({'group': e.get('id'), 'at': round(h['start'], 3), 'problem': f"no caption shows while {h.get('text', '')!r} is said"})
         return len(problems), {'captions': len(events), 'groups': groups_seen, 'tolerance_s': tol, 'words_from': words_from,
-                               'room_line_db': line, 'problems': problems[:40]}
+                               'room_line_db': line, 'problems': problems[:40],
+                               **({'display_projections': projection_detail} if projection_detail else {})}
     if kind == 'span_picture':
         return span_picture(c, cut, ctx)
     if kind == 'inside_zone':
@@ -1115,7 +1331,10 @@ def run(req, work):
         script, script_from = req.get('script'), 'script'
         if script is None:
             script, script_from = '', 'none'
-    ctx = {'timeline': timeline, 'audio_segments': audio_segments, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
+    ctx = {'timeline': timeline, 'audio_segments': audio_segments, 'events': spec.get('events', []),
+           'spec': spec, 'spec_input': req.get('spec'),
+           'caption_stream_projections': timeline_data.get('caption_stream_projections') if isinstance(timeline_data, dict) else None,
+           'timeline_base': Path(req['timeline']).parent if isinstance(req.get('timeline'), str) else None, 'script': script, 'script_from': script_from,
            'cut_words': (loaded(req.get('cut_words'), 'cut_words') or {}).get('words') if isinstance(loaded(req.get('cut_words'), 'cut_words'), dict)
            else loaded(req.get('cut_words'), 'cut_words'),
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
@@ -1216,6 +1435,15 @@ def check_pins(req):
                     context['spoken_forms'] = from_rows(req.get('spoken_forms') or {}, rows)
             except Refused as err:
                 context['unreadable'] = str(err)
+        if raw.get('measure') == 'caption_sync':
+            try:
+                timeline = loaded(req.get('timeline'), 'timeline')
+                entries = timeline.get('caption_stream_projections') if isinstance(timeline, dict) else None
+                if entries is not None:
+                    context['caption_stream_projections'] = [{k: v for k, v in e.items() if k not in ('projection', 'progression')}
+                                                             for e in caption_projection_files(entries, Path(req['timeline']).parent if isinstance(req.get('timeline'), str) else None)]
+            except Refused as err:
+                context['caption_projection_unreadable'] = str(err)
         definition = {'as_given': raw, 'read': {'not_run': str(read)} if isinstance(read, Refused) else read, 'context': context}
         measured_by = timer_code if raw.get('measure') in NEEDS_WORDS else (PICTURES.read_bytes() if raw.get('measure') == 'span_picture' and PICTURES.is_file() else b'')
         pins[raw['id']] = blake3_hex(b'measure-a-cut check pin 1', canonical(definition), code, measured_by)
