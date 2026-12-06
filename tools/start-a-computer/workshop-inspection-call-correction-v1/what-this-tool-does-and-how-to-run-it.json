@@ -1,0 +1,492 @@
+{
+  "kind": "tool-cards",
+  "record_set": "workshop-inspection-correction-cards",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "id": "tool:prepare-the-reviewed-workshop-inspection-correction",
+        "label": "Prepare the reviewed Workshop inspection correction",
+        "job": "Create one isolated candidate containing only the reviewed inspection-call correction",
+        "description": "Derive one candidate from the exact currently serving144d Workshop source and exact native entry/seal. Copy the complete repository and all existing runtime entries offline, without shared hardlinks or Git alternates; change only the four reviewed inspection-call files and create one child commit. Recheck all38 preservation guards and the complete original/candidate inventories, then write the staged receipt last. This stage reports prepared:false until the separate fixed checker and finalizer succeed. It does not run tests, place source, deploy, or widen authority. The original source and native tool-places have read-only grants; the only writable grant is this new helper package candidate-parent.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_entry_sha256",
+            "computer"
+          ],
+          "properties": {
+            "expected_entry_sha256": {
+              "type": "string",
+              "const": "4726acd13c0f26ea72b9c72e9021ef6d021e2d8093738d204e25584678980f88"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder",
+                "change-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "folder"
+                    ],
+                    "properties": {
+                      "folder": {
+                        "type": "string",
+                        "pattern": "^/",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "description": "In order: current serving Workshop source and its native tool-places."
+                },
+                "change-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "pattern": "^/",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "Only this new helper package dedicated candidate-parent, outside the currently serving source and its old helper parent."
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "placed",
+            "parent",
+            "source_files",
+            "original_source_unchanged",
+            "git_self_contained",
+            "no_shared_hardlinks",
+            "staged",
+            "prepared",
+            "candidate",
+            "candidate_commit",
+            "candidate_tree",
+            "preparation_receipt",
+            "preparation_sha256"
+          ],
+          "properties": {
+            "placed": {
+              "const": false
+            },
+            "parent": {
+              "const": "144d3bad08182c9a473dbf0c23c29e846b424884"
+            },
+            "source_files": {
+              "const": 23005
+            },
+            "original_source_unchanged": {
+              "const": true
+            },
+            "git_self_contained": {
+              "const": true
+            },
+            "no_shared_hardlinks": {
+              "const": true
+            },
+            "staged": {
+              "const": true
+            },
+            "prepared": {
+              "const": false
+            },
+            "candidate": {
+              "type": "string"
+            },
+            "candidate_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "candidate_tree": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "preparation_receipt": {
+              "type": "string"
+            },
+            "preparation_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder",
+            "change-a-folder",
+            "use-git-in-its-own-folders"
+          ],
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/workshop-inspection-call-correction-v1",
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workshop-inspection-call-correction-v1/prepare-inspection-correction.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.change-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workshop-inspection-call-correction-v1",
+                "paths": [
+                  "adoption-state.mjs",
+                  "prepare-inspection-correction.mjs",
+                  "check-inspection-candidate.mjs",
+                  "finalize-inspection-candidate.mjs",
+                  "inspection-correction.json",
+                  "check-inspection-candidate.steps.json",
+                  "test/inspection-adoption.test.mjs",
+                  "what-this-tool-does-and-how-to-run-it.json",
+                  "candidate-parent/README.md"
+                ],
+                "at": "/opt/workshop-inspection-call-correction-v1"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:start-a-computer",
+        "id": "tool:finalize-the-reviewed-workshop-inspection-correction",
+        "label": "Finalize the reviewed Workshop inspection correction",
+        "job": "Verify the actual fixed-checker evidence and publish the same immutable inspection candidate",
+        "description": "Finalize the separately staged inspection-only correction after the existing committed-steps checker actually succeeds. Bind the parent-observed candidate commit, preparation receipt, checker commit and receipt/TAP hashes; recheck all38 preservation guards, the exact four-file delta, original source entry/seal, complete tracked/runtime/Git inventories and the helper package bytes. Only then freeze the same candidate, reserve the final directory exclusively, move it within the dedicated candidate-parent and write readiness last. Existing completion is fully revalidated; incomplete destinations are never overwritten. This tool does not test, clone, fetch, patch, commit, place source or deploy.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_entry_sha256",
+            "expected_checker_commit",
+            "expected_checker_receipt_sha256",
+            "expected_checker_log_sha256",
+            "computer",
+            "expected_candidate_commit",
+            "expected_preparation_sha256"
+          ],
+          "properties": {
+            "expected_entry_sha256": {
+              "type": "string",
+              "const": "4726acd13c0f26ea72b9c72e9021ef6d021e2d8093738d204e25584678980f88"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read-a-folder",
+                "change-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "folder"
+                    ],
+                    "properties": {
+                      "folder": {
+                        "type": "string",
+                        "pattern": "^/",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "description": "In order: current serving Workshop source, its native tool-places, actual fixed-checker output."
+                },
+                "change-a-folder": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "pattern": "^/",
+                      "minLength": 1
+                    }
+                  },
+                  "description": "Only this new helper package dedicated candidate-parent, outside the currently serving source and its old helper parent."
+                }
+              }
+            },
+            "expected_checker_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "The immutable checker commit in the authenticated successful native outer result."
+            },
+            "expected_checker_receipt_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the actual receipt_text file bytes returned by the successful checker, before parsing JSON."
+            },
+            "expected_checker_log_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the actual full TAP text returned by that same successful checker."
+            },
+            "expected_candidate_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "The exact derived commit in the authenticated preparer result."
+            },
+            "expected_preparation_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the exact staged candidate.json bytes observed by the parent."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "placed",
+            "parent",
+            "source_files",
+            "original_source_unchanged",
+            "git_self_contained",
+            "no_shared_hardlinks",
+            "prepared",
+            "source",
+            "commit",
+            "tree",
+            "changed_paths",
+            "checks",
+            "preparation_sha256",
+            "manifest_sha256"
+          ],
+          "properties": {
+            "placed": {
+              "const": false
+            },
+            "parent": {
+              "const": "144d3bad08182c9a473dbf0c23c29e846b424884"
+            },
+            "source_files": {
+              "const": 23005
+            },
+            "original_source_unchanged": {
+              "const": true
+            },
+            "git_self_contained": {
+              "const": true
+            },
+            "no_shared_hardlinks": {
+              "const": true
+            },
+            "prepared": {
+              "const": true
+            },
+            "source": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "tree": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "changed_paths": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "object"
+            },
+            "preparation_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "manifest_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder",
+            "change-a-folder",
+            "use-git-in-its-own-folders"
+          ],
+          "max_run_ms": 900000,
+          "may_reach": [],
+          "workdir": "/opt/workshop-inspection-call-correction-v1",
+          "stdout": "json",
+          "programs": {
+            "node": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "macos-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                }
+              }
+            },
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workshop-inspection-call-correction-v1/finalize-inspection-candidate.mjs",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.change-a-folder.folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workshop-inspection-call-correction-v1",
+                "paths": [
+                  "adoption-state.mjs",
+                  "prepare-inspection-correction.mjs",
+                  "check-inspection-candidate.mjs",
+                  "finalize-inspection-candidate.mjs",
+                  "inspection-correction.json",
+                  "check-inspection-candidate.steps.json",
+                  "test/inspection-adoption.test.mjs",
+                  "what-this-tool-does-and-how-to-run-it.json",
+                  "candidate-parent/README.md"
+                ],
+                "at": "/opt/workshop-inspection-call-correction-v1"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
