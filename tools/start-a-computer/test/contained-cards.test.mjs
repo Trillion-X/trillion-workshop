@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { runRow, select } from '../../../test-helpers/run-a-row.mjs';
 import { SSH_START_FIELDS } from '../do-work/contained-ssh-worker.mjs';
@@ -10,6 +10,46 @@ const ids = ['tool:prepare-a-computer-renderer', 'tool:apply-a-computer-row', 't
 const all = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(record => record.payload);
 const cards = new Map(ids.map(id => [id, all.find(card => card.id === id)]));
 const packageFiles = JSON.parse(readFileSync(new URL('../../../package-files.json', import.meta.url), 'utf8'));
+
+// Native runs fetch the card's immutable archives. Packed sample runs use
+// already-installed test dependencies. The SQL owner keeps its pg installation
+// under its own folder, so use that exact name/version when the root installation
+// does not match. Only the fixture's source folder changes: every declared path
+// and /opt destination remains identical, and no installed directory is written.
+function installedFixturePackages(card, specs) {
+  return specs.map(spec => {
+    if (spec.packages === undefined) return spec;
+    assert.equal(spec.packages.length, 1, 'each reviewed npm mount names one pinned package');
+    const pinned = spec.packages[0];
+    assert.match(pinned, /^node_modules\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/);
+    const name = pinned.slice('node_modules/'.length), declaration = card.invoke.packages[pinned];
+    assert.ok(declaration, card.id + ' declares ' + pinned);
+    const checked = new URL(declaration.fetch.any.checked_against);
+    assert.equal(checked.origin, 'https://registry.npmjs.org');
+    assert.equal(checked.search + checked.hash, '');
+    const prefix = '/' + name + '/', checkedPath = decodeURIComponent(checked.pathname);
+    assert.ok(checkedPath.startsWith(prefix));
+    const version = checkedPath.slice(prefix.length);
+    assert.match(version, /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$/);
+    if (declaration.version !== undefined) assert.equal(declaration.version, version);
+    assert.equal(declaration.fetch.any.url, 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz');
+    const matches = file => {
+      if (!existsSync(file)) return false;
+      const installed = JSON.parse(readFileSync(file, 'utf8'));
+      return installed.name === name && installed.version === version;
+    };
+    const rootPackage = new URL('../../../node_modules/' + name + '/package.json', import.meta.url);
+    if (matches(rootPackage)) return spec;
+    const scopedPackage = new URL('../../run-sql-in-my-database/node_modules/' + name + '/package.json', import.meta.url);
+    assert.ok(matches(scopedPackage), pinned + '@' + version + ' must already be installed at root or under the SQL owner');
+    // runRow copies a package source below tools/ to exactly spec.at/spec.paths.
+    // This fixture uses the SQL owner's existing installation without changing
+    // the authoritative production package map or its native archive declaration.
+    const projected = { ...spec, package: 'run-sql-in-my-database/node_modules/' + name };
+    delete projected.packages;
+    return projected;
+  });
+}
 
 // The deployed native catalog (e311828c, catalog.rs apply_package_files) treats
 // the central map as authoritative: an absent ID removes the card's package
@@ -21,7 +61,7 @@ function effectiveCatalogRow(card, map = packageFiles) {
   assert.equal(Object.hasOwn(packageFiles, row.id), false, 'the fixture cannot select a second central-map entry');
   row.invoke.files = { ...row.invoke.files };
   delete row.invoke.files.package_files;
-  if (Object.hasOwn(map, card.id)) row.invoke.files.package_files = structuredClone(map[card.id]);
+  if (Object.hasOwn(map, card.id)) row.invoke.files.package_files = installedFixturePackages(card, structuredClone(map[card.id]));
   return row;
 }
 
