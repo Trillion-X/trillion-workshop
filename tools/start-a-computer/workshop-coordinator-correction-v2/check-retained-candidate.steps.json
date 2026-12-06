@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "check-fixed-retained-coordinator-candidate",
+      "run": [
+        "node",
+        "{checkout}/tools/start-a-computer/workshop-coordinator-correction-v2/check-retained-candidate.mjs",
+        "{out}",
+        "{commit}"
+      ],
+      "seconds": 600
+    }
+  ]
+}
