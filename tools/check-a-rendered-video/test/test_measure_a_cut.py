@@ -398,6 +398,171 @@ class MeasureACut(unittest.TestCase):
         self.assertIn('timeline', result['checks'][0]['not_run'])
 
 
+    def caption_projection_fixture(self, first=0.1):
+        # A real cut has alpha at .1 and bravo at .5. Its one two-word caption changes position
+        # at .3 while alpha is already lit. The independent fixture's visible frames are 3..29.
+        import copy
+        import hashlib
+        import blake3
+        source = {'id': 'spoken-pair', 'type': 'boxed_words', 'text': 'alpha bravo',
+                  'times': [first, 0.5], 'ends': [0.5, 0.9], 'out': 1.0,
+                  'group': {'max_words': 2, 'break_after': '.,?!', 'hold_s': 0.25},
+                  'center_x': 300, 'bottom': 510, 'height': 104, 'size': 56, 'follows_speech': True}
+        left = {**source, 'id': 'left-view', 'times': [first, 0.3], 'ends': [0.3, 0.3], 'out': 0.3,
+                'display_projection': {'source_stream': 'spoken-pair', 'visible_before_s': 0.3}}
+        right = {**source, 'id': 'right-view', 'times': [0.3, 0.5], 'bottom': 970,
+                 'display_projection': {'source_stream': 'spoken-pair', 'source_word_indices': [0, 1],
+                                        'visible_from_s': 0.3, 'carry_already_lit_words': [0]}}
+        manifest = {'source_stream': source, 'display_fragments': [left, right]}
+        proof = {'source_stream': copy.deepcopy(source), 'source_word_count': 2, 'frames_compared': 105,
+                 'all_progression_states_equal': True, 'different_progression_frames': [],
+                 'visible_frames': [{'frame': n, 'time': n / 30, 'original_box': [100, 406, 500, 510],
+                                     'continued_box': [100, 406, 500, 510] if n < 9 else [100, 866, 500, 970],
+                                     'same_word_progress_rgba': True}
+                                    for n in range(3 if first == 0.1 else 6, 30)]}
+        raw = self.cut.read_bytes()
+        return {'spec': {'events': copy.deepcopy([left, right])}, 'manifest': manifest, 'proof': proof,
+                'binding': {'cut_identity': '1f:' + blake3.blake3(raw).hexdigest(),
+                            'cut_sha256': hashlib.sha256(raw).hexdigest(), 'cut_frames': 105}}
+
+    def write_caption_projection_fixture(self, case):
+        import hashlib
+        paths = {}
+        for name, value in [('spec', case['spec']), ('projection', case['manifest']), ('progression', case['proof'])]:
+            path = self.folder / ('caption-projection-' + name + '.json')
+            path.write_text(json.dumps(value))
+            paths[name] = str(path)
+            paths[name + '_sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        binding = {**case['binding'], **{k: v for k, v in paths.items() if k != 'spec'}}
+        return paths['spec'], {'segments': TIMELINE, 'audio_segments': TIMELINE,
+                               'caption_stream_projections': [binding]}
+
+    def test_a_position_change_carries_the_same_spoken_caption_without_a_second_onset(self):
+        case = self.caption_projection_fixture()
+        spec, timeline = self.write_caption_projection_fixture(case)
+        before = Path(spec).read_bytes()
+        code, result = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}],
+                                       spec=spec, timeline=timeline, cut_words=WORDS), self.folder / 'projection-good')
+        check = result['checks'][0]
+        self.assertEqual((code, check['passed'], check['value']), (0, True, 0), check)
+        self.assertEqual((check['detail']['captions'], check['detail']['groups']), (1, 1))
+        self.assertAlmostEqual(check['detail']['tolerance_s'], 1 / 30, places=4)
+        proof = check['detail']['display_projections'][0]
+        self.assertEqual((proof['frames_checked'], proof['visible_frames_checked']), (105, 27))
+        self.assertEqual(proof['display_events'], ['left-view', 'right-view'])
+        self.assertEqual(proof['projection_sha256'], timeline['caption_stream_projections'][0]['projection_sha256'])
+        self.assertEqual(Path(spec).read_bytes(), before, 'checking must not rewrite the rendered spec')
+
+    def test_projected_caption_keeps_the_real_source_onset_and_sound_requirements(self):
+        for first, line, problem in [(0.2, -200, 'shows 0.1 s'), (0.1, -3, 'no sound')]:
+            with self.subTest(first=first, line=line):
+                case = self.caption_projection_fixture(first)
+                spec, timeline = self.write_caption_projection_fixture(case)
+                words = [dict(w, line_db=line) for w in WORDS['words']]
+                _, result = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}],
+                                             spec=spec, timeline=timeline, cut_words=words), self.folder / f'projection-onset-{first}-{line}')
+                check = result['checks'][0]
+                self.assertFalse(check['passed'], check)
+                self.assertIn(problem, json.dumps(check['detail']['problems']))
+
+    def test_projected_caption_does_not_replace_raw_position_or_reading_duration_events(self):
+        case = self.caption_projection_fixture()
+        for view in [case['spec']['events'][1], case['manifest']['display_fragments'][1]]:
+            view['bottom'] = 1500
+        for row in case['proof']['visible_frames']:
+            if row['frame'] >= 9:
+                row['continued_box'] = [100, 1396, 500, 1500]
+        case['spec']['events'].append({'type': 'pill', 'id': 'short-card', 'pos': [65, 300],
+                                      'height': 78, 'at': 0.1, 'out': 0.3, 'follows_speech': False})
+        spec, timeline = self.write_caption_projection_fixture(case)
+        checks = [{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+                  {'id': 'zone', 'measure': 'inside_zone', 'at_most': 0, 'zone': ROWS['zone']['safe']['rect_px'], 'boxes': BOXES},
+                  {'id': 'cards', 'measure': 'overlay_seconds', 'at_least': 1, 'follows_speech': False}]
+        _, result = run(self.request(checks, spec=spec, timeline=timeline, cut_words=WORDS), self.folder / 'projection-raw-events')
+        got = {c['id']: c for c in result['checks']}
+        self.assertTrue(got['captions']['passed'], got)
+        self.assertFalse(got['zone']['passed'], got)
+        self.assertEqual(got['zone']['detail']['outside'][0]['id'], 'right-view')
+        self.assertFalse(got['cards']['passed'], got)
+        self.assertAlmostEqual(got['cards']['value'], 0.2)
+
+    def test_unproved_or_mismatched_display_projection_cannot_pass(self):
+        import copy
+        cases = []
+        c = self.caption_projection_fixture(); c['manifest']['display_fragments'][1]['text'] = 'alpha wrong'; cases.append(('changed actual fragment', c, 'different from the actual spec'))
+        c = self.caption_projection_fixture(); c['manifest']['display_fragments'].pop(); cases.append(('missing view', c, 'cover the source interval'))
+        c = self.caption_projection_fixture(); c['manifest']['display_fragments'].append(copy.deepcopy(c['manifest']['display_fragments'][0])); cases.append(('duplicate view', c, 'duplicated'))
+        c = self.caption_projection_fixture()
+        for e in [c['manifest']['display_fragments'][1], c['spec']['events'][1]]: e['display_projection']['carry_already_lit_words'] = []
+        cases.append(('incorrect carry', c, 'carried-word mapping'))
+        c = self.caption_projection_fixture()
+        for e in [c['manifest']['display_fragments'][1], c['spec']['events'][1]]: e['display_projection']['source_word_indices'] = [1, 0]
+        cases.append(('reordered words', c, 'source word mapping'))
+        c = self.caption_projection_fixture()
+        for e in [c['manifest']['display_fragments'][1], c['spec']['events'][1]]:
+            e['display_projection']['visible_from_s'] = 0.35; e['times'][0] = 0.35
+        cases.append(('display gap', c, 'gap or overlap'))
+        c = self.caption_projection_fixture(); c['proof']['visible_frames'].pop(6); cases.append(('missing measured boundary', c, 'unproved at frame'))
+        c = self.caption_projection_fixture(); c['proof']['visible_frames'].append(copy.deepcopy(c['proof']['visible_frames'][0])); cases.append(('duplicate measured frame', c, 'duplicate visible frames'))
+        c = self.caption_projection_fixture(); c['proof']['visible_frames'][6]['same_word_progress_rgba'] = False; cases.append(('unequal measured state', c, 'unproved at frame'))
+        c = self.caption_projection_fixture(); c['proof']['visible_frames'][6]['continued_box'][2] += 1; cases.append(('not position only', c, 'changes more than position'))
+        c = self.caption_projection_fixture(); c['proof']['source_stream']['times'][0] = 0.2; cases.append(('different source proof', c, 'complete source stream'))
+        c = self.caption_projection_fixture(); c['binding']['cut_sha256'] = '0' * 64; cases.append(('different cut', c, 'different local cut bytes'))
+        c = self.caption_projection_fixture(); c['binding']['cut_frames'] = 104; cases.append(('wrong frame count', c, 'actual spec, cut identity and frame count'))
+        for n, (label, case, why) in enumerate(cases):
+            with self.subTest(case=label):
+                spec, timeline = self.write_caption_projection_fixture(case)
+                _, result = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}],
+                                             spec=spec, timeline=timeline, cut_words=WORDS), self.folder / f'projection-refused-{n}')
+                check = result['checks'][0]
+                self.assertFalse(result['passed'], check)
+                self.assertIsNone(check['passed'], check)
+                self.assertIn(why, check['not_run'])
+
+    def test_projection_missing_file_missing_metadata_and_bad_hash_are_named(self):
+        for kind in ('no-evidence', 'no-proof-file', 'bad-proof-hash', 'different-spec'):
+            with self.subTest(kind=kind):
+                spec, timeline = self.write_caption_projection_fixture(self.caption_projection_fixture())
+                item = timeline['caption_stream_projections'][0]
+                if kind == 'no-evidence': del timeline['caption_stream_projections']
+                elif kind == 'no-proof-file': item['progression'] = str(self.folder / 'absent-proof.json')
+                elif kind == 'bad-proof-hash': item['progression_sha256'] = '0' * 64
+                else: item['spec_sha256'] = '0' * 64
+                _, result = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}],
+                                             spec=spec, timeline=timeline, cut_words=WORDS), self.folder / ('projection-missing-' + kind))
+                self.assertFalse(result['passed'])
+                self.assertIsNone(result['checks'][0]['passed'])
+                self.assertTrue(result['checks'][0].get('not_run'))
+
+    def test_caption_projection_evidence_is_part_of_its_check_pin(self):
+        import hashlib
+        spec, timeline = self.write_caption_projection_fixture(self.caption_projection_fixture())
+        req = {'spec': spec, 'timeline': timeline, 'checks': [{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]}
+        before = measure_a_cut.check_pins(req)['captions']
+        item = timeline['caption_stream_projections'][0]
+        path = Path(item['progression'])
+        proof = json.loads(path.read_text()); proof['visible_frames'][6]['same_word_progress_rgba'] = False
+        path.write_text(json.dumps(proof)); item['progression_sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertNotEqual(before, measure_a_cut.check_pins(req)['captions'],
+                            'different progression evidence must not reuse a prior check pin')
+
+
+    def test_caption_projection_paths_survive_a_fresh_relative_layout(self):
+        import shutil
+        spec, timeline = self.write_caption_projection_fixture(self.caption_projection_fixture())
+        portable = self.folder / 'portable-caption-input'
+        portable.mkdir(exist_ok=True)
+        for name in ('projection', 'progression'):
+            source = Path(timeline['caption_stream_projections'][0][name])
+            shutil.copyfile(source, portable / source.name)
+            timeline['caption_stream_projections'][0][name] = source.name
+        shutil.copyfile(spec, portable / 'spec.json')
+        path = portable / 'timeline.json'; path.write_text(json.dumps(timeline))
+        _, result = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}],
+                                     spec=str(portable / 'spec.json'), timeline=str(path), cut_words=WORDS),
+                        self.folder / 'projection-portable')
+        self.assertTrue(result['checks'][0]['passed'], result)
+
 def framing_of(fill_out_of_view, fill_zoom):
     """a cutter's geometry and framing for a two-clip cut: clip 00 shown with bars, clip 01 cropped to fill"""
     geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
