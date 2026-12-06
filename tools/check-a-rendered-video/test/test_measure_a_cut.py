@@ -315,6 +315,89 @@ class MeasureACut(unittest.TestCase):
         self.assertGreater(got['breath']['detail']['room_tone']['room_tone_db'], -70, 'the room is read, not digital silence')
 
 
+
+    def test_picture_cut_under_continuous_speech_uses_only_actual_audio_joins_for_breath(self):
+        # The 0.45 s picture cut is inside the first continuous tone/utterance.
+        # The actual narration has only its existing quiet join at 2.5 s.
+        pictures = [
+            {'seg': 'p0', 'kind': 'clip', 'text': 'alpha', 'start': 0.0, 'dur': 0.45},
+            {'seg': 'p1', 'kind': 'clip', 'text': 'bravo', 'start': 0.45, 'dur': 2.05},
+            {'seg': 'p2', 'kind': 'clip', 'text': 'gonna charlie', 'start': 2.5, 'dur': 1.0},
+        ]
+        geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
+            {'id': 'p0', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
+            {'id': 'p1', 'output': {'x': 0, 'y': 656.25, 'w': 1080, 'h': 607.5}},
+            {'id': 'p2', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
+        ]}
+        framing = {'clips': [{'id': 'p1', 'frames_measured': 24, 'candidates': [
+            {'layout': 'fill-the-frame', 'window': [600, 0, 607.5, 1080], 'zoom': 1.778, 'out_of_view_frames': 0},
+        ]}]}
+        timeline = self.folder / 'picture-and-audio-timeline.json'
+        timeline.write_text(json.dumps({'segments': pictures, 'audio_segments': TIMELINE}))
+        checks = [
+            {'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3},
+            {'id': 'breath-words', 'measure': 'breath_s', 'by': 'words', 'at_least': 0.3},
+            {'id': 'words', 'measure': 'words_vs_script', 'at_most': 0},
+            {'id': 'bars', 'measure': 'bars_where_fill_fits', 'at_most': 0},
+        ]
+        code, result = run(self.request(checks, timeline=str(timeline), cut_words=WORDS,
+                                       geometry=geometry, framing=framing), self.folder / 'audio-joins-picture-cut')
+        got = {c['id']: c for c in result['checks']}
+        self.assertEqual(code, 0)
+        for name in ('breath', 'breath-words'):
+            self.assertTrue(got[name]['passed'], got[name])
+            self.assertEqual([g[0] for g in got[name]['detail']['gaps']], [1])
+        self.assertTrue(got['words']['passed'], got['words'])
+        self.assertEqual(got['words']['detail']['script_from'], 'timeline')
+        self.assertFalse(got['bars']['passed'], 'the middle picture must still be checked')
+        self.assertEqual(got['bars']['value'], 1)
+        self.assertEqual(got['bars']['detail']['clips'][0]['id'], 'p1')
+        self.assertEqual((got['bars']['detail']['clips'][0]['start_s'],
+                          got['bars']['detail']['clips'][0]['end_s']), (0.45, 2.5))
+
+    def test_actual_audio_join_with_no_breath_still_fails_in_both_measure_modes(self):
+        # Picture joins are good, but the real audio join is inside continuous sound.
+        audio = [dict(TIMELINE[0], dur=0.45), dict(TIMELINE[1], start=0.45, dur=3.05)]
+        checks = [{'id': mode, 'measure': 'breath_s', 'by': mode, 'at_least': 0.3}
+                  for mode in ('sound', 'words')]
+        code, result = run(self.request(checks, timeline={'segments': TIMELINE, 'audio_segments': audio},
+                                       cut_words=WORDS), self.folder / 'audio-joins-real-failure')
+        self.assertEqual(code, 0)
+        for check in result['checks']:
+            self.assertFalse(check['passed'], check)
+            self.assertLess(check['value'], 0.3)
+            self.assertEqual([g[0] for g in check['detail']['gaps']], [1])
+
+    def test_absent_audio_segments_preserves_legacy_picture_join_behavior(self):
+        checks = [{'id': mode, 'measure': 'breath_s', 'by': mode, 'at_least': 0.3}
+                  for mode in ('sound', 'words')]
+        short = [dict(TIMELINE[0], dur=0.45), dict(TIMELINE[1], start=0.45, dur=3.05)]
+        for index, picture in enumerate((TIMELINE, short)):
+            observed = []
+            for form, timeline in (('list', picture), ('object', {'segments': picture})):
+                code, result = run(self.request(checks, timeline=timeline, cut_words=WORDS),
+                                   self.folder / f'audio-joins-legacy-{index}-{form}')
+                self.assertEqual(code, 0)
+                observed.append([{k: c[k] for k in ('id', 'value', 'limit', 'passed', 'detail')}
+                                 for c in result['checks']])
+            self.assertEqual(observed[0], observed[1])
+            self.assertEqual([c['passed'] for c in observed[1]], [index == 0, index == 0])
+
+    def test_invalid_audio_segments_is_refused_and_empty_audio_cannot_pass_breath(self):
+        check = {'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3}
+        for index, audio in enumerate((None, {}, 'not-a-list', [0])):
+            code, result = run(self.request([check], timeline={'segments': TIMELINE, 'audio_segments': audio}),
+                               self.folder / f'audio-joins-invalid-{index}')
+            self.assertEqual(code, 2)
+            self.assertIn('audio_segments', result['error'])
+        code, result = run(self.request([check], timeline={'segments': TIMELINE, 'audio_segments': []},
+                                       cut_words=WORDS), self.folder / 'audio-joins-empty')
+        self.assertEqual(code, 0)
+        self.assertFalse(result['passed'])
+        self.assertIsNone(result['checks'][0]['passed'])
+        self.assertIn('timeline', result['checks'][0]['not_run'])
+
+
 def framing_of(fill_out_of_view, fill_zoom):
     """a cutter's geometry and framing for a two-clip cut: clip 00 shown with bars, clip 01 cropped to fill"""
     geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
