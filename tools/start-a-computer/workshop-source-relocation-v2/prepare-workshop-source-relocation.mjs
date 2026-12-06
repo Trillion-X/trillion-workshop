@@ -391,19 +391,27 @@ export function prepareRelocation(input, options) {
   }
 }
 
-function selfChecks(kept) {
+export function selfChecks(kept, target) {
   const folder = mkdtempSync(join(realFolder(kept), 'workshop-relocation-self-check-'));
-  const env = { ...process.env, TMPDIR: folder }; delete env.NODE_TEST_CONTEXT;
+  // The native kept folder already contains the protected-layout marker. Fake
+  // account fixtures must live beneath the separately granted ordinary target,
+  // after main has validated the real input, entry and destination layout.
+  const fixtures = mkdtempSync(join(realFolder(target), '.workshop-relocation-fixtures-'));
+  const env = { ...process.env, TMPDIR: fixtures }; delete env.NODE_TEST_CONTEXT;
   const done = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(HERE, 'test', 'prepare-workshop-source-relocation.test.mjs')], {
     cwd: HERE, env, timeout: 180000, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']
   });
+  // The fixture suite removes its own children. Remove only an empty directory;
+  // an interrupted suite's remaining evidence is kept without recursive deletion.
+  let fixturesRemoved = false;
+  try { rmdirSync(fixtures); fixturesRemoved = true; } catch {}
   const log = (done.stdout || '') + (done.stderr || '');
   const at = join(folder, 'self-checks.log'); writeFileSync(at, log, { flag: 'wx' });
   const cases = Number(log.match(/^# tests (\d+)$/mu)?.[1]), passed = Number(log.match(/^# pass (\d+)$/mu)?.[1]);
   if (done.error || done.status !== 0 || cases < 10 || passed !== cases || !/^# fail 0$/mu.test(log)) {
     throw refuse('The fixed relocation self-tests did not pass; their log is ' + at + '.');
   }
-  return { cases, passed, exit_code: 0, log: at, log_sha256: digest(log) };
+  return { cases, passed, exit_code: 0, log: at, log_sha256: digest(log), fixture_parent: target, fixtures_removed: fixturesRemoved };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -411,7 +419,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     const [targetFolder, keptFolder] = process.argv.slice(2);
     const input = JSON.parse(readFileSync(0, 'utf8'));
     const policy = JSON.parse(readFileSync(join(HERE, 'relocation-policy.json'), 'utf8'));
-    const preparerChecks = selfChecks(keptFolder);
+    const folders = inputFolders(input, { targetFolder }, checkedPolicy(policy));
+    bindEntry(folders.sourceFolder, folders.entryFolder, input.expected_entry_sha256, policy);
+    layoutOf(folders.sourceFolder, folders.entryFolder, folders.targetFolder);
+    const preparerChecks = selfChecks(keptFolder, folders.targetFolder);
     console.log(JSON.stringify(prepareRelocation(input, { targetFolder, keptFolder, policy, preparerChecks })));
   } catch (error) {
     console.log(JSON.stringify({ prepared: false, placed: false, error: error.message }));

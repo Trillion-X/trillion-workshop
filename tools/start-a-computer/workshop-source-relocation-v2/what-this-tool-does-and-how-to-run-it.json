@@ -211,7 +211,7 @@
           "files": {
             "package_files": [
               {
-                "package": "workshop-source-relocation",
+                "package": "workshop-source-relocation-v2",
                 "paths": [
                   "prepare-workshop-source-relocation.mjs",
                   "relocation-policy.json",
