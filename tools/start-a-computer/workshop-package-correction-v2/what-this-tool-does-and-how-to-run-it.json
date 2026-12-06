@@ -200,7 +200,7 @@
           "files": {
             "package_files": [
               {
-                "package": "workshop-package-correction",
+                "package": "workshop-package-correction-v2",
                 "paths": [
                   "prepare-workshop-package-correction.mjs",
                   "package-closure-correction.json",
