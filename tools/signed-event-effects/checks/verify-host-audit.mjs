@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 const [root, out, commit] = process.argv.slice(2);
 assert(isAbsolute(root ?? '') && isAbsolute(out ?? '') && /^[a-f0-9]{40}$/.test(commit ?? ''));
@@ -13,9 +13,11 @@ mkdirSync(out, { recursive: false });
 const receipt = { commit, steps: [], ok: false, activated: false };
 const context = join(root, 'tools/signed-event-effects/rust');
 const target = join(root, '.proof/signed-event-effects/host-target');
+let compilerTmp;
 function run(id, argv, seconds, input) {
   const result = spawnSync(argv[0], argv.slice(1), { cwd: root,
-    env: { ...process.env, CARGO_TERM_COLOR: 'never', GIT_OPTIONAL_LOCKS: '0' },
+    env: { ...process.env, CARGO_TERM_COLOR: 'never', GIT_OPTIONAL_LOCKS: '0',
+      ...(compilerTmp ? { TMPDIR: compilerTmp, TMP: compilerTmp, TEMP: compilerTmp } : {}) },
     encoding: 'utf8', input, timeout: seconds * 1000, maxBuffer: 24 * 1024 * 1024 });
   const stdout = result.stdout ?? '', stderr = result.stderr ?? '';
   writeFileSync(join(out, id + '.log'), stdout + stderr);
@@ -34,6 +36,11 @@ try {
   assert(arch, 'An installed native Darwin Rust toolchain is required');
   receipt.rust_host = host;
   receipt.platform = 'darwin/' + arch;
+  // The inherited compiler-budget wrapper uses sccache's startup Unix socket.
+  // Long sandbox temp paths exceed Darwin's sun_path limit. Shorten only this
+  // run's private temporary directory; preserve the wrapper and cache daemon.
+  compilerTmp = realpathSync(mkdtempSync('/tmp/ethos-audit-'));
+  assert(Buffer.byteLength(compilerTmp) < 48, 'Compiler temporary path is too long');
   const common = ['--locked', '--release', '--manifest-path', join(context, 'Cargo.toml'),
     '--package', 'check-license-online', '--target', host, '--target-dir', target];
   const tests = run('host-audit-tests', ['cargo', 'test', ...common, '--lib',
@@ -68,6 +75,10 @@ try {
   receipt.error = error.message;
   process.exitCode = 1;
 } finally {
+  if (compilerTmp) {
+    try { rmSync(compilerTmp, { recursive: true, force: true }); }
+    catch (error) { receipt.ok = false; receipt.error = 'Compiler temporary cleanup failed: ' + error.message; process.exitCode = 1; }
+  }
   const path = join(out, 'verification.json');
   writeFileSync(path, JSON.stringify(receipt, null, 2) + '\n');
   process.stdout.write(JSON.stringify({ ok: receipt.ok, receipt: path, platform: receipt.platform,
