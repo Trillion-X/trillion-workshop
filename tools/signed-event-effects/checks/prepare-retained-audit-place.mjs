@@ -1,5 +1,5 @@
 // Package one reviewed audit program for the original tools:place source owner.
-// The existing verify-linux.mjs gate must first pass and export its own artifact.
+// The existing verify-linux.mjs or native Darwin gate must first pass and export its own artifact.
 // This step reads no retained store or key and performs no placement or activation.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,9 +11,10 @@ const PACKAGE = 'signed-event-effects';
 const TOOL = 'tool:audit-retained-signed-events';
 const PROGRAM = 'audit-retained-signed-events';
 const LABEL = 'workshop-retained-event-audit-20261206';
-const [checkoutInput, outInput, commit] = process.argv.slice(2);
+const [checkoutInput, outInput, commit, mode = 'linux'] = process.argv.slice(2);
+assert(['linux', 'host'].includes(mode), 'Unknown audit artifact platform');
 assert(checkoutInput && outInput && /^[a-f0-9]{40}$/.test(commit ?? ''),
-  'Usage: prepare-retained-audit-place.mjs CHECKED_OUT_SOURCE OUT EXACT_COMMIT');
+  'Usage: prepare-retained-audit-place.mjs CHECKED_OUT_SOURCE OUT EXACT_COMMIT [linux|host]');
 const checkout = realpathSync(checkoutInput);
 const out = realpathSync(outInput);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -68,15 +69,23 @@ function prepare() {
   assert.deepEqual([...tool.input_schema.required].sort(), ['public_keys', 'store']);
   assert.deepEqual(Object.keys(tool.input_schema.properties).sort(), ['public_keys', 'store']);
 
-  const proofPath = join(out, 'original-rust-linux', 'verification.json');
+  const proofPath = join(out, mode === 'host' ? 'original-rust-host' : 'original-rust-linux', 'verification.json');
   const proof = JSON.parse(readFileSync(proofPath, 'utf8'));
   assert.equal(proof.commit, commit);
-  assert.equal(proof.ok, true, 'The original Linux proof did not pass');
+  assert.equal(proof.ok, true, 'The original Rust proof did not pass');
   assert.equal(proof.activated, false);
-  assert.equal(proof.platform, 'linux/amd64');
-  assert(proof.steps.some(step => step.id === 'linux-rust-tests' && step.status === 0));
-  assert(/^sha256:[a-f0-9]{64}$/.test(proof.verified_image ?? ''));
-  assert(/^sha256:[a-f0-9]{64}$/.test(proof.runtime_image ?? ''));
+  if (mode === 'host') {
+    assert.equal(process.platform, 'darwin');
+    assert(['darwin/arm64', 'darwin/x64'].includes(proof.platform));
+    for (const id of ['host-audit-tests', 'host-audit-build', 'host-audit-fixture']) {
+      assert(proof.steps.some(step => step.id === id && step.status === 0), 'Host proof is missing ' + id);
+    }
+  } else {
+    assert.equal(proof.platform, 'linux/amd64');
+    assert(proof.steps.some(step => step.id === 'linux-rust-tests' && step.status === 0));
+    assert(/^sha256:[a-f0-9]{64}$/.test(proof.verified_image ?? ''));
+    assert(/^sha256:[a-f0-9]{64}$/.test(proof.runtime_image ?? ''));
+  }
   const artifact = proof.audit_program;
   const expectedArtifact = join(checkout, '.proof', PACKAGE, 'built', 'native', PROGRAM);
   assert(artifact && typeof artifact === 'object', 'The original gate did not export an audit artifact');
@@ -84,17 +93,22 @@ function prepare() {
   assert.equal(realpathSync(expectedArtifact), expectedArtifact, 'The audit artifact must not follow a link');
   assert(lstatSync(expectedArtifact).isFile());
   assert(/^[a-f0-9]{64}$/.test(artifact.sha256 ?? ''));
-  assert.equal(typeof artifact.ldd, 'string');
+  assert.equal(typeof (mode === 'host' ? artifact.runtime_libraries : artifact.ldd), 'string');
   assert(artifact.fixture_result && typeof artifact.fixture_result === 'object' &&
     !Array.isArray(artifact.fixture_result), 'The original runtime fixture result is required');
   const binary = readFileSync(expectedArtifact);
   assert.equal(binary.length, artifact.bytes);
   assert.equal(sha256(binary), artifact.sha256, 'The exported program differs from its original gate receipt');
-  assert(binary.length >= 20 && binary.subarray(0,4).equals(Buffer.from([0x7f,0x45,0x4c,0x46])),
-    'The verified artifact is not an ELF program');
-  assert.equal(binary[4], 2, 'The original Linux artifact must be ELF64');
-  assert.equal(binary[5], 1, 'The original Linux artifact must be little endian');
-  assert.equal(binary.readUInt16LE(18), 62, 'The original Linux artifact must be x86-64');
+  if (mode === 'host') {
+    assert(binary.length >= 32 && binary.readUInt32LE(0) === 0xfeedfacf, 'The verified Darwin artifact is not Mach-O 64');
+    assert.equal(binary.readUInt32LE(4), proof.platform === 'darwin/arm64' ? 0x0100000c : 0x01000007);
+  } else {
+    assert(binary.length >= 20 && binary.subarray(0,4).equals(Buffer.from([0x7f,0x45,0x4c,0x46])),
+      'The verified artifact is not an ELF program');
+    assert.equal(binary[4], 2, 'The original Linux artifact must be ELF64');
+    assert.equal(binary[5], 1, 'The original Linux artifact must be little endian');
+    assert.equal(binary.readUInt16LE(18), 62, 'The original Linux artifact must be x86-64');
+  }
 
   // The checker cleans its checkouts. This new source stays beside that managed
   // directory, outside returned artifacts. No prior source is overwritten.
@@ -122,10 +136,15 @@ function prepare() {
     canonical_card: { path: cardRelative, blob: cardBlob, sha256: sha256(cardBytes),
       selected_record_sha256: sha256(JSON.stringify(rows[0])) },
     distributed_card_sha256: sha256(distributionBytes),
-    original_linux_proof: { path: proofPath, verified_image: proof.verified_image,
-      runtime_image: proof.runtime_image },
+    ...(mode === 'host'
+      ? { original_host_proof: { path: proofPath, rust_host: proof.rust_host } }
+      : { original_linux_proof: { path: proofPath, verified_image: proof.verified_image,
+          runtime_image: proof.runtime_image } }),
     program: { path: 'tools/' + PACKAGE + '/built/native/' + PROGRAM, bytes: binary.length,
-      sha256: artifact.sha256, elf_machine: 62, platform: 'linux/amd64', ldd: artifact.ldd },
+      sha256: artifact.sha256, platform: proof.platform,
+      ...(mode === 'host'
+        ? { mach_cpu_type: binary.readUInt32LE(4), runtime_libraries: artifact.runtime_libraries }
+        : { elf_machine: 62, ldd: artifact.ldd }) },
     synthetic_fixture_result: artifact.fixture_result, placement,
     source_is_read_only: true, placement_performed: false, retained_input_read: false,
     credential_values_read: false, active_sources_changed: false, activated: false
