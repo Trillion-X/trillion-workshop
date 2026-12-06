@@ -320,16 +320,16 @@ class MeasureACut(unittest.TestCase):
         # The 0.45 s picture cut is inside the first continuous tone/utterance.
         # The actual narration has only its existing quiet join at 2.5 s.
         pictures = [
-            {'seg': 'p0', 'kind': 'clip', 'text': 'alpha', 'start': 0.0, 'dur': 0.45},
-            {'seg': 'p1', 'kind': 'clip', 'text': 'bravo', 'start': 0.45, 'dur': 2.05},
-            {'seg': 'p2', 'kind': 'clip', 'text': 'gonna charlie', 'start': 2.5, 'dur': 1.0},
+            {'seg': '00', 'kind': 'clip', 'text': 'alpha', 'start': 0.0, 'dur': 0.45},
+            {'seg': '01', 'kind': 'clip', 'text': 'bravo', 'start': 0.45, 'dur': 2.05},
+            {'seg': '02', 'kind': 'clip', 'text': 'gonna charlie', 'start': 2.5, 'dur': 1.0},
         ]
         geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
-            {'id': 'p0', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
-            {'id': 'p1', 'output': {'x': 0, 'y': 656.25, 'w': 1080, 'h': 607.5}},
-            {'id': 'p2', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
+            {'id': '00', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
+            {'id': '01', 'output': {'x': 0, 'y': 656.25, 'w': 1080, 'h': 607.5}},
+            {'id': '02', 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
         ]}
-        framing = {'clips': [{'id': 'p1', 'frames_measured': 24, 'candidates': [
+        framing = {'clips': [{'id': '01', 'frames_measured': 24, 'candidates': [
             {'layout': 'fill-the-frame', 'window': [600, 0, 607.5, 1080], 'zoom': 1.778, 'out_of_view_frames': 0},
         ]}]}
         timeline = self.folder / 'picture-and-audio-timeline.json'
@@ -351,7 +351,7 @@ class MeasureACut(unittest.TestCase):
         self.assertEqual(got['words']['detail']['script_from'], 'timeline')
         self.assertFalse(got['bars']['passed'], 'the middle picture must still be checked')
         self.assertEqual(got['bars']['value'], 1)
-        self.assertEqual(got['bars']['detail']['clips'][0]['id'], 'p1')
+        self.assertEqual(got['bars']['detail']['clips'][0]['id'], '01')
         self.assertEqual((got['bars']['detail']['clips'][0]['start_s'],
                           got['bars']['detail']['clips'][0]['end_s']), (0.45, 2.5))
 
