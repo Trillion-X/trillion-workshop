@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { searchEverything } from '../do-work/search-everything.mjs';
+import { embedTexts, refreshKeptVectors } from '../meaning/read-data/kept-vectors.mjs';
 
 const vector = Buffer.from(JSON.stringify({ vector: Array.from({ length: 768 }, (_, at) => (at === 0 ? 1 : 0)) })).toString('base64');
 const QV = [{ model_id: 'embeddinggemma', vector_base64: vector }];
@@ -60,4 +61,58 @@ test('map_in reads the owner map once and asks each database it names, only over
   assert.deepEqual(hops, [['other_db', ['passages']], ['owner_db', ['talk_line', 'talk_entry']]]);
   assert.deepEqual(out.results.map(r => r.identity).sort(), ['1f:other_db', '1f:owner_db']);
   assert.ok(!out.unavailable.some(u => u.reason === 'no_owner_databases'));
+});
+
+const bulkEncoder = { model_id: 'embeddinggemma', endpoint: 'http://127.0.0.1:11434', dims: 2, document_form: 'title: none | text: {text}' };
+const bulkSettings = { text_encoders: [bulkEncoder], kept_vectors: { descriptor_table: 'things', facts_column: 'facts', kind_column: 'kind', kind: 'semantic-index-descriptor', sql_tool: 'tool:run-sql-in-my-database', request_bytes: 800000, busy_retries: 0 } };
+const bulkDescriptor = { index_id: 'sample', model_id: 'embeddinggemma', kept_vectors: { table: 'passages', id: 'id', text: 'words', vector_column: 'meaning_vector', digest_column: 'meaning_vector_of', only_rows_matching: { source_kind: ['transcript-video', "quote's kind"] } } };
+
+function bulkHost() {
+  return host(input => {
+    if (input.sql?.startsWith('select facts')) return { rows: [{ facts: bulkDescriptor }] };
+    if (input.statements) return { rows: [] };
+    if (input.sql?.startsWith('with changed')) return { rows: [{ persisted: 1 }] };
+    if (input.sql?.includes('as id,')) return { rows: [{ id: 'a', text: 'duplicate' }, { id: 'b', text: 'duplicate' }, { id: 'c', text: 'third' }] };
+    if (input.sql?.includes('as kept')) return { rows: [{ text: 'sample', kept: '[1,0]' }] };
+    if (input.sql?.includes('as remaining')) return { rows: [{ remaining: '2' }] };
+    throw new Error('Unexpected SQL: ' + input.sql);
+  });
+}
+const embedReply = (texts, vectorFor, model = 'embeddinggemma:latest') => ({ ok: true, json: async () => ({ model, embeddings: texts.map(vectorFor) }) });
+
+test('guarded batches preserve the existing text form, compute exact duplicates once, and count persisted writes', async () => {
+  const h = bulkHost(), requested = [];
+  const result = await refreshKeptVectors({ database: 'owner_db', batch: 3, max_batches: 1 }, { host: h, settings: bulkSettings,
+    fetchImpl: async (_, req) => {
+      const texts = JSON.parse(req.body).input; requested.push(texts);
+      return embedReply(texts, text => text.startsWith('title:') ? [0, 1] : [1, 0]);
+    } });
+  const summary = result.indexes[0];
+  assert.equal(summary.embedding_form, 'raw_form');
+  assert.equal(summary.embedded, 1);
+  assert.equal(summary.computed, 2);
+  assert.equal(summary.batches, 1);
+  assert.equal(summary.remaining, 2);
+  assert.deepEqual(requested[2], ['duplicate', 'third']);
+  const update = h.asked.find(call => call.input.sql?.startsWith('with changed')).input;
+  assert.ok(update.sql.includes('(p.words)::text = v.words'));
+  assert.ok(update.sql.includes('p.meaning_vector is null'));
+  assert.ok(update.sql.includes('any($4::text[])'));
+  assert.ok(!update.sql.includes("quote's kind"));
+  assert.deepEqual(update.params[3], ['transcript-video', "quote's kind"]);
+});
+
+test('an incompatible existing vector form refuses to write any new vectors', async () => {
+  const h = bulkHost();
+  const result = await refreshKeptVectors({ database: 'owner_db', max_batches: 1 }, { host: h, settings: bulkSettings,
+    fetchImpl: async (_, req) => embedReply(JSON.parse(req.body).input, () => [0, 1]) });
+  assert.match(result.indexes[0].error, /does not reproduce/);
+  assert.equal(result.indexes[0].embedded, 0);
+  assert.equal(result.indexes[0].remaining, 2);
+  assert.ok(!h.asked.some(call => call.input.sql?.startsWith('with changed')));
+});
+
+test('embedding responses with another model or non-finite values are refused', async () => {
+  await assert.rejects(embedTexts(bulkEncoder, ['one'], 'raw_form', async () => embedReply(['one'], () => [1, 0], 'wrong-model')), { code: 'query_model_mismatch' });
+  await assert.rejects(embedTexts(bulkEncoder, ['one'], 'raw_form', async () => embedReply(['one'], () => [NaN, 0])), { code: 'query_model_mismatch' });
 });
