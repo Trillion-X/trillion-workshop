@@ -1,12 +1,12 @@
-# Send requests to an engine
+# Read records and run actions in a running app
 
 This package lets an AI harness (Codex, Claude, or any other) ask one running
 app what it can do, find records, and run one declared action — without the
 harness getting raw shell or file access.
 
-Plain speak: **it is the messenger between an AI session and a running app.**
-The AI says "run this action with this input." This package carries the request.
-The running app does the work.
+The AI selects a running app, lists the actions it exposes, reads or finds its published records, or asks it to run one declared action with the supplied input. The selected app does the work. This package transports the request; it does not itself implement the action.
+
+The account-wide `do_one_thing_in_my_account` MCP operation discovers and invokes an account-owned tool or workflow, including routing to the computer holding it. Do not assume that a legacy running-app action is an account tool. Reuse the account operation when the same behavior is already exposed through it. Keep the legacy folder name, package name, action IDs and MCP server identity as compatibility identifiers until all callers are verified. See [the Workshop naming rules](../generic-naming.md).
 
 ## What this package is NOT
 
