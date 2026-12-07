@@ -746,17 +746,7 @@ def keep_checkpoint(job, out, receipt=None):
     return result
 
 
-def finish_render(job, out, receipt, *, render_only=False):
-    """Write the existing durable render boundary before any optional keeping."""
-    write_new(Path(receipt["receipt_file"]), encoded(receipt))
-    if not render_only:
-        return keep_checkpoint(job, out, receipt)
-    return {**receipt["result"], "rendered": True, "kept": False, "approved": False,
-            "unfinished": receipt["unfinished"], "render_receipt": receipt["receipt_file"],
-            "next_phase": "keep-checkpoint"}
-
-
-def render_checkpoint(job, out, *, render_only=False):
+def render_checkpoint(job, out):
     manifest = verify_job(job)
     sys.path.insert(0, str(Path(job["runtime"]["workshop"]) / "tools/assemble-a-plan-into-a-cut/do-work"))
     import assemble
@@ -855,20 +845,19 @@ def render_checkpoint(job, out, *, render_only=False):
                "checkpoint": job["checkpoint"]["manifest"], "unfinished": str(unfinished), "final": str(final),
                "wholeness": whole, "checks": checks, "result": result, "receipt_file": str(receipt_path),
                "files": [evidence(path) for path in sorted({str(path) for path, _ in items})]}
-    return finish_render(job, out, receipt, render_only=render_only)
+    write_new(receipt_path, encoded(receipt))
+    return keep_checkpoint(job, out, receipt)
 
 
 if __name__ == "__main__":
     try:
         args = sys.argv[1:]
         keep_only = len(args) == 5 and args[-1] == "--keep-only"
-        render_only = len(args) == 5 and args[-1] == "--render-only"
-        if ((len(args) != 4 and not (keep_only or render_only)) or args[0] not in ("--settings", "--job")
-                or args[2] != "--out" or ((keep_only or render_only) and args[0] != "--job")):
-            refuse("Usage: compiled_checkpoint.py --settings SETTINGS|--job JOB --out NEW_OUTPUT [--render-only|--keep-only for --job]")
+        if (len(args) != 4 and not keep_only) or args[0] not in ("--settings", "--job") or args[2] != "--out":
+            refuse("Usage: compiled_checkpoint.py --settings SETTINGS|--job JOB --out NEW_OUTPUT")
         value = json.loads(raw(args[1]))
         result = (prepare_checkpoint(value, args[3]) if args[0] == "--settings" else
-                  keep_checkpoint(value, args[3]) if keep_only else render_checkpoint(value, args[3], render_only=render_only))
+                  keep_checkpoint(value, args[3]) if keep_only else render_checkpoint(value, args[3]))
         print(json.dumps({"result": result}))
     except Exception as error:
         print(json.dumps({"error": str(error)}))

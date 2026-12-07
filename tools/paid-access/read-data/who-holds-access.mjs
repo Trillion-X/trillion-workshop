@@ -29,26 +29,8 @@ export function heldAccess({ subject, nowMs, paymentEvents = [], offers = [], ru
   // A purchase names its buyer by the email on the payment, so it follows a subject only when that subject's email is
   // verified (anyone can type any email at sign-up); grants name the account and need no such proof.
   const { effects, problems } = effectsFromPaymentEvents(emailVerified === true ? paymentEvents : [], rules ?? defaults.effect_rules);
-  // Provider reversals can name only an episode, so the existing path keeps all
-  // effects for the lifecycle owner to correlate to the starting buyer.
-  return heldAccessFromEffects({ subject: buyer, nowMs, effects, offers, lifecycle, grants, problems, requireSubjectScope: false });
-}
-
-/** Fold already-admitted effects through the same lifecycle and grant owners.
- * The server resolves manualGrantSubject from the same verified account; it is
- * never a browser-selected grant subject. Existing payment projection calls keep
- * their old behavior. The signed path explicitly includes admitted license grants.
- */
-export function heldAccessFromEffects({ subject, nowMs, effects = [], offers = [], lifecycle, grants = [],
-  manualGrantSubject = subject, includeEffectGrants = false, problems = [], requireSubjectScope = true }) {
-  const buyer = text(subject);
-  if (!buyer) throw new Error('subject must name the buyer.');
-  if (effects.some(effect => !object(effect)) || (requireSubjectScope && effects.some(effect => effect.subject !== buyer))) {
-    throw new Error('Admitted effects must belong to the resolved buyer.');
-  }
   const state = currentCapabilityState({ effects, offers, lifecycle: lifecycle ?? defaults.lifecycle, subject: buyer, nowMs });
-  const manual = grants.filter(object).filter(grant => grant.subject === manualGrantSubject);
-  const granted = grantedAccessProjectionFromEffects(includeEffectGrants ? [...manual, ...effects] : manual, nowMs);
+  const granted = grantedAccessProjectionFromEffects(grants.filter(object).filter(grant => grant.subject === buyer), nowMs);
   return {
     subject: buyer,
     held_access_refs: [...new Set([...state.capabilities, ...granted.granted_access_refs])].sort(),
@@ -83,4 +65,3 @@ export function heldAccessOfRequest(input, { nowMs }) {
 
 /** The access refs one buyer holds now, as the gates ask for them. */
 export const heldAccessRefsOf = (input, context) => heldAccessOfRequest(input, context).held_access_refs;
-

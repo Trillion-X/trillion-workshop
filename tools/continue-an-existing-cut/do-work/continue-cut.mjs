@@ -8,13 +8,13 @@
 // this script does not add permissions to a workflow container or use an alternate route around its boundary.
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dependencySettings, prepareNodeDependencies } from './prepare-dependencies.mjs';
 
 const CUTTER = 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py';
-const PHASES = new Set(['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'render-checkpoint', 'keep-checkpoint']);
+const PHASES = new Set(['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'keep-checkpoint']);
 const HASH = /^[a-f0-9]{64}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const RESULT_BYTES = 8 * 1024 * 1024;
@@ -207,10 +207,10 @@ function lastAnswer(path) {
 
 /** Each phase leaves its exact continuity evidence and result in the check's new output folder. */
 export function continueCut({ jobFile, phase, out }) {
-  if (!PHASES.has(phase)) refuse('phase must be inspect, prepare-runtime, inspect-streams, timeline, lay-out, storyboard, storyboard-samples, keep-storyboard, resume-quality, build, build-checkpoint, render-checkpoint or keep-checkpoint.');
+  if (!PHASES.has(phase)) refuse('phase must be inspect, prepare-runtime, inspect-streams, timeline, lay-out, storyboard, storyboard-samples, keep-storyboard, resume-quality, build, build-checkpoint or keep-checkpoint.');
   const job = JSON.parse(readFileSync(jobFile, 'utf8'));
   let ready = prepare(job);
-  if (['build-checkpoint', 'render-checkpoint', 'keep-checkpoint'].includes(phase) && !job.checkpoint) refuse('Checkpoint phases require the preserved compiled checkpoint manifest.');
+  if (['build-checkpoint', 'keep-checkpoint'].includes(phase) && !job.checkpoint) refuse('Checkpoint phases require the preserved compiled checkpoint manifest.');
   if (phase === 'keep-checkpoint' && !job.checkpoint?.render_receipt) refuse('keep-checkpoint requires the exact existing render receipt.');
   if (job.checkpoint && ['timeline', 'lay-out', 'build', 'resume-quality'].includes(phase)) refuse('A compiled checkpoint must not replan or relayout its missing source inputs; use storyboard and build-checkpoint.');
   if (phase === 'keep-storyboard' && !job.storyboard) refuse('keep-storyboard requires reviewed storyboard file pins in the owner job.');
@@ -229,7 +229,7 @@ export function continueCut({ jobFile, phase, out }) {
       report.status = 'runtime_prepared';
     } else if (phase !== 'inspect') {
       if (existsSync(ready.lock)) refuse(`A continuation already holds ${ready.lock}; inspect its owner before another pass.`);
-      if (['build', 'build-checkpoint', 'render-checkpoint', 'keep-checkpoint', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality'].includes(phase)) {
+      if (['build', 'build-checkpoint', 'keep-checkpoint', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality'].includes(phase)) {
         if (existsSync(ready.final)) refuse(`The final already exists: ${ready.final}. Review it before deciding whether another build is needed.`);
         token = randomUUID();
         writeFileSync(ready.lock, JSON.stringify({ token, pid: process.pid, run: job.run, job_sha256: jsonDigest(job), started_at: report.checked_at }), { flag: 'wx' });
@@ -246,12 +246,12 @@ export function continueCut({ jobFile, phase, out }) {
       try {
         const path = [...new Set([...job.runtime.path_prefix, ...(process.env.PATH ?? '').split(':').filter(Boolean)])].join(':');
         const offline = job.runtime.offline_models ? { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_DATASETS_OFFLINE: '1' } : {};
-        const helper = { storyboard: 'storyboard.py', 'storyboard-samples': 'storyboard.py', 'keep-storyboard': 'keep-storyboard.py', 'resume-quality': 'resume-quality.py', 'inspect-streams': 'inspect-streams.py', 'build-checkpoint': 'compiled_checkpoint.py', 'render-checkpoint': 'compiled_checkpoint.py', 'keep-checkpoint': 'compiled_checkpoint.py' }[phase];
+        const helper = { storyboard: 'storyboard.py', 'storyboard-samples': 'storyboard.py', 'keep-storyboard': 'keep-storyboard.py', 'resume-quality': 'resume-quality.py', 'inspect-streams': 'inspect-streams.py', 'build-checkpoint': 'compiled_checkpoint.py', 'keep-checkpoint': 'compiled_checkpoint.py' }[phase];
         const args = helper
           ? ['-I', join(dirname(fileURLToPath(import.meta.url)), helper), '--job', resolve(jobFile), '--out', join(out, `${phase}-artifacts`)]
           : ['-I', ready.entrypoint, phase, '--request', ready.request.path, job.slug];
         if (phase === 'keep-checkpoint') args.push('--keep-only');
-        if (['storyboard-samples', 'render-checkpoint'].includes(phase)) args.push('--render-only');
+        if (phase === 'storyboard-samples') args.push('--render-only');
         ran = spawnSync(ready.python, args, {
           cwd: ready.workshop, env: { ...process.env, PATH: path, ...offline }, stdio: ['ignore', stdout, stderr]
         });
@@ -264,21 +264,6 @@ export function continueCut({ jobFile, phase, out }) {
         const result = answered.result;
         report.ok = result.slug === job.slug && result.cut === ready.final && existsSync(ready.final)
           && statSync(ready.final).size > 0 && (result.checks ?? []).every(check => check.passed === true || (check.advisory === true && !ready.request.value.advisory_stops));
-      }
-      if (report.ok && phase === 'render-checkpoint') {
-        const result = answered.result;
-        const unfinished = join(ready.request.value.folders.work, job.slug, basename(ready.final));
-        const receiptFile = join(out, 'render-checkpoint-artifacts', 'render-receipt.json');
-        report.ok = result.slug === job.slug && result.rendered === true && result.kept === false && result.approved === false
-          && result.next_phase === 'keep-checkpoint' && result.unfinished === unfinished && !('cut' in result)
-          && existsSync(unfinished) && statSync(unfinished).size > 0 && !existsSync(ready.final)
-          && result.render_receipt === receiptFile && existsSync(receiptFile) && statSync(receiptFile).size <= RESULT_BYTES;
-        if (report.ok) {
-          const receipt = JSON.parse(readFileSync(receiptFile, 'utf8'));
-          report.ok = receipt.protocol === 'compiled-cut-render/1' && receipt.slug === job.slug
-            && jsonDigest(receipt.run) === jsonDigest(job.run) && jsonDigest(receipt.checkpoint) === jsonDigest(job.checkpoint.manifest)
-            && receipt.unfinished === unfinished && receipt.final === ready.final && receipt.wholeness?.whole === true;
-        }
       }
       if (report.ok && ['storyboard', 'keep-storyboard'].includes(phase)) {
         const result = answered.result;
@@ -304,7 +289,7 @@ export function continueCut({ jobFile, phase, out }) {
         report.ok = result.slug === job.slug && result.layout_unchanged === true && result.full_render_started === false
           && ['quality_started', 'quality_already_kept'].includes(result.status);
       }
-      report.status = report.ok ? ({ build: 'built', 'build-checkpoint': 'checkpoint_built', 'render-checkpoint': 'checkpoint_rendered_not_kept', 'keep-checkpoint': 'checkpoint_kept', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', 'storyboard-samples': 'storyboard_rendered', 'keep-storyboard': 'storyboard_kept', 'resume-quality': answered.result.status, timeline: 'timeline_measured', 'inspect-streams': 'stream_evidence_collected' }[phase]) : 'failed';
+      report.status = report.ok ? ({ build: 'built', 'build-checkpoint': 'checkpoint_built', 'keep-checkpoint': 'checkpoint_kept', 'lay-out': 'laid_out', storyboard: 'storyboard_kept', 'storyboard-samples': 'storyboard_rendered', 'keep-storyboard': 'storyboard_kept', 'resume-quality': answered.result.status, timeline: 'timeline_measured', 'inspect-streams': 'stream_evidence_collected' }[phase]) : 'failed';
       // The immutable request is the continuity boundary. Detect drift even if another writer raced the command.
       prepare(job);
       if (job.runtime.node_dependencies) prepareNodeDependencies(job.runtime);
@@ -327,7 +312,7 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|render-checkpoint|keep-checkpoint --out <new check output folder>');
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|keep-checkpoint --out <new check output folder>');
     const result = continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;

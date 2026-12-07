@@ -11,6 +11,13 @@
 //
 // A buyer occupies one node. An outcome token (purchase, decline, anything the node names) advances the buyer along the
 // node's transition with that `on`. A target that is not a node of the graph ends the flow.
+//
+// An offer row is a funnel node too: its `leads_to` entries ({ offer_id, price_option_id?, relation, shown_when: [moment],
+// in_cart? }) are its transitions, one per moment it is shown at (`on` the moment, `to` the offer). `offerFunnelNodes`
+// projects offer rows into funnel-node records and `offerLinksAt` reads the links of a moment from them, through the one
+// transition reader (`readTransition`), so offer-to-offer links and funnel graphs are one model with one reader.
+// `relation` is only a label a page's words key on; whether a buyer may be shown a target is decided by the one gate,
+// tools/take-payments read-data/offer-eligibility.ts nextOfferIsEligible, which a caller passes as `keep`.
 // The front price shown is the settled experiment's winning variant when one applies to the entry node, else the
 // node's own offer price. Every answer is fail-soft: nothing found gives null, never a throw.
 
@@ -20,6 +27,75 @@ const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.
 const str = value => (typeof value === 'string' && value.trim() ? value : undefined);
 const num = value => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
+const IN_CART = ['swap', 'add'];
+
+/**
+ * One raw transition as { on, to } with what else it says: price_option_id (the price it leads to), relation (the label
+ * a page's words key on) and in_cart ("swap" or "add", what taking it does to a cart), each only when given. Null when it
+ * names no outcome or no target.
+ */
+export function readTransition(raw) {
+  if (!isRecord(raw)) return null;
+  const on = str(raw.on)?.trim();
+  const to = str(raw.to)?.trim();
+  if (!on || !to) return null;
+  const priceOptionId = str(raw.price_option_id)?.trim();
+  const relation = str(raw.relation)?.trim();
+  const inCart = str(raw.in_cart)?.trim();
+  return {
+    on, to,
+    ...(priceOptionId ? { price_option_id: priceOptionId } : {}),
+    ...(relation ? { relation } : {}),
+    ...(IN_CART.includes(inCart) ? { in_cart: inCart } : {}),
+  };
+}
+
+/**
+ * Offer rows as funnel-node records: the offer's label and first priced option as its offer (amount 0 when it has no
+ * priced option, such as a booking), and each leads_to entry as one transition per moment it is shown at. Malformed rows
+ * and entries are left out; nothing throws.
+ */
+export function offerFunnelNodes(offers) {
+  return (Array.isArray(offers) ? offers : []).flatMap(row => {
+    if (!isRecord(row) || !str(row.id)) return [];
+    const priced = (Array.isArray(row.price_options) ? row.price_options : []).find(option => isRecord(option) && num(option.amount_cents) !== undefined);
+    const links = Array.isArray(row.leads_to) ? row.leads_to : [];
+    const transitions = links.flatMap(link => {
+      if (!isRecord(link) || !str(link.offer_id)) return [];
+      const moments = Array.isArray(link.shown_when) ? link.shown_when.filter(moment => str(moment)) : [];
+      return moments.map(moment => ({ ...link, on: moment, to: link.offer_id }));
+    });
+    return [{
+      id: row.id,
+      offer_ref: row.id,
+      offer: { amount_cents: priced ? priced.amount_cents : 0, name: str(row.label) ?? row.id, ...(priced && str(priced.interval) ? { recurring: priced.interval } : {}) },
+      transitions,
+    }];
+  });
+}
+
+/**
+ * The links shown at `moment` from the offers `from_offer_ids` names, in each source's leads_to order, each once per
+ * (offer_id, price_option_id): [{ from_offer_id, offer_id, price_option_id|null, relation|null, in_cart|null }]. A link
+ * is kept only when `keep(link)` says so (the eligibility gate); the first kept link of a target wins.
+ */
+export function offerLinksAt({ offers, from_offer_ids: fromIds, moment } = {}, keep = () => true) {
+  const nodes = new Map(offerFunnelNodes(offers).map(node => [node.id, node]));
+  const seen = new Set();
+  const shown = [];
+  for (const fromId of Array.isArray(fromIds) ? fromIds.filter(id => str(id)) : []) {
+    for (const transition of (nodes.get(fromId)?.transitions ?? []).map(readTransition)) {
+      if (!transition || transition.on !== moment) continue;
+      const link = { from_offer_id: fromId, offer_id: transition.to, price_option_id: transition.price_option_id ?? null, relation: transition.relation ?? null, in_cart: transition.in_cart ?? null };
+      const key = `${link.offer_id}\u0000${link.price_option_id ?? ''}`;
+      if (seen.has(key) || !keep(link)) continue;
+      seen.add(key);
+      shown.push(link);
+    }
+  }
+  return shown;
+}
+
 /** A raw funnel-node record as a FunnelNode, or null when it has no id, whole offer amount or offer name. */
 export function readFunnelNode(raw) {
   if (!isRecord(raw)) return null;
@@ -28,14 +104,7 @@ export function readFunnelNode(raw) {
   const amount = offer ? num(offer.amount_cents) : undefined;
   const name = offer ? str(offer.name) : undefined;
   if (!id || amount === undefined || !name) return null;
-  const transitions = Array.isArray(raw.transitions)
-    ? raw.transitions.flatMap(transition => {
-      if (!isRecord(transition)) return [];
-      const on = str(transition.on);
-      const to = str(transition.to);
-      return on && to ? [{ on, to }] : [];
-    })
-    : [];
+  const transitions = Array.isArray(raw.transitions) ? raw.transitions.map(readTransition).filter(Boolean) : [];
   const recurring = offer ? str(offer.recurring) : undefined;
   return {
     id,

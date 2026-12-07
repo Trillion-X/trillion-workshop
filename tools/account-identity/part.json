@@ -1,8 +1,0 @@
-{
-  "public": [
-    "do-work/derive-account-identity.ts",
-    "do-work/resolve-account-identity.ts",
-    "read-data/account-identity-materialization.ts"
-  ]
-}
-

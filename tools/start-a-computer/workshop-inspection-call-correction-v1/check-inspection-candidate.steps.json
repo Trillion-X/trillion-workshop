@@ -1,9 +1,0 @@
-{
-  "steps": [
-    {
-      "id": "check-fixed-inspection-candidate",
-      "run": ["node", "{checkout}/tools/start-a-computer/workshop-inspection-call-correction-v1/check-inspection-candidate.mjs", "{out}", "{commit}"],
-      "seconds": 600
-    }
-  ]
-}

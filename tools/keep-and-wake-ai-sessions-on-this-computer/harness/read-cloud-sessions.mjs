@@ -42,7 +42,7 @@
 //
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { text as readAll } from 'node:stream/consumers';
@@ -50,7 +50,6 @@ import { fileURLToPath } from 'node:url';
 import { requireAccountKey } from './account-key.mjs';
 import { localDoorAddress } from './local-door.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
-import { claudeConfigFolders } from './claude-config-folders.mjs';
 
 const API = 'https://api.anthropic.com';
 const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
@@ -251,10 +250,16 @@ export function whatItSaid(events) {
   };
 }
 
-export async function dispatchCloudSessions([command, folderName, ...rest], { authenticate = signIn, request = fetch, print = console.log, resolveBrief = briefFrom, accounts = claudeConfigFolders } = {}) {
+export async function dispatchCloudSessions([command, folderName, ...rest], { authenticate = signIn, request = fetch, print = console.log, resolveBrief = briefFrom } = {}) {
   if (command === 'accounts') {
     if (folderName !== undefined || rest.length) throw new Error('usage: accounts');
-    const answer = accounts();
+    const home = homedir();
+    const folders = readdirSync(home, { withFileTypes: true })
+      .filter(item => item.isDirectory() && /^\\.claude(?:[-_][A-Za-z0-9_-]+)?$/.test(item.name)
+        && (existsSync(join(home, item.name, '.claude.json'))
+          || (item.name === '.claude' && existsSync(join(home, '.claude.json')))))
+      .map(item => item.name).sort();
+    const answer = { folders, count: folders.length };
     print(JSON.stringify(answer));
     return answer;
   }

@@ -1,0 +1,39 @@
+{
+  "_what": "How tool:take-a-member-swing-upload keeps a member's swing video in the school's Files (do-work/member-upload.mjs reads this file). `folder` is the one folder every upload is named under: {folder}{YYYY-MM-DD}/{the member's own file name}, the day the upload started; the tool row's `stored` files right names the same folder, so the engine refuses a write anywhere else, and test/member-upload.test.mjs fails when the two differ. `operations` are the only calls of tool:your-files the tool makes, the same list as the row's `stored` operations. `files_piece_bytes` is how many bytes one write_file_piece call carries as base64: one call of the Files session is one JSON message of at most 64 KiB, so 40,960 bytes (54,616 base64 characters) leave room for the call around them, as tools/publish-a-site-at-its-own-address/read-data/site-addresses.json `piece_bytes` does. `most_call_bytes` is the most bytes of video one call of the tool carries: one door message is at most 1 MiB (tools/use-your-tools-from-a-shell/do-work/command.json `input_file_most_bytes`), and 737,280 bytes are 983,040 base64 characters, the row's content_base64 maxLength. `most_name_chars` bounds the member's file name. `video_brands` are the ISO base media file brands (the four bytes after `ftyp` at byte 8 of the file's first box) the tool admits, each with the media type the file is kept under: the MP4 and QuickTime families the school's upload check (tool:check-an-uploaded-swing, window_frames StreamLimits) reads; any other header, a picture brand (heic, avif, mif1) or a sound brand (M4A) among them, is refused. The size ceiling is not here: it is the school's own most_input_bytes in its coach settings row, the one tool:check-an-uploaded-swing and the coach's resolver read. `words` are every refusal the member's site may show.",
+  "folder": "/member-swings/",
+  "operations": ["write_file_start", "write_file_piece", "write_file_finish", "write_file_cancel", "find_file"],
+  "files_piece_bytes": 40960,
+  "most_call_bytes": 737280,
+  "most_name_chars": 200,
+  "video_brands": {
+    "isom": "video/mp4",
+    "iso2": "video/mp4",
+    "iso4": "video/mp4",
+    "iso5": "video/mp4",
+    "iso6": "video/mp4",
+    "mp41": "video/mp4",
+    "mp42": "video/mp4",
+    "avc1": "video/mp4",
+    "hvc1": "video/mp4",
+    "mmp4": "video/mp4",
+    "M4V ": "video/mp4",
+    "M4VP": "video/mp4",
+    "XAVC": "video/mp4",
+    "MSNV": "video/mp4",
+    "dash": "video/mp4",
+    "qt  ": "video/quicktime"
+  },
+  "words": {
+    "not_set_up": "This school has not set up swing uploads yet.",
+    "steps": "This tool only starts, adds to, finishes or cancels a member's swing upload (step start, piece, finish or cancel).",
+    "fields": "Give only the fields of this step: start takes member, file_name, byte_length and content_base64; piece takes upload_id, day, file_name, offset and content_base64; finish takes member, upload_id, day and file_name; cancel takes upload_id, day and file_name.",
+    "member": "The upload names no member of this school.",
+    "file_name": "Give the video's own file name, with no folder in it.",
+    "upload": "Name the upload by the upload_id and day its start answered.",
+    "offset": "A piece goes on from where the upload stands; the first bytes are sent with the start.",
+    "content": "Send the video's bytes as base64, at most {most} bytes in one call.",
+    "too_large": "A swing video may be at most {mb} MB.",
+    "not_video": "Only a video file (MP4 or MOV) can be uploaded as a swing.",
+    "not_kept": "The finished upload is not the video that was started; nothing was kept for the member."
+  }
+}

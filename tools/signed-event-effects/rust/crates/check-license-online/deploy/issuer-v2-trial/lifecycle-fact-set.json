@@ -1,6 +1,0 @@
-{
-  "schema": "signed-event-effects.lifecycle-facts",
-  "fact_set_id": "bitfield-runtime-trial-lease-v2-facts",
-  "signed_at": "1970-01-01T00:00:00Z",
-  "facts": []
-}

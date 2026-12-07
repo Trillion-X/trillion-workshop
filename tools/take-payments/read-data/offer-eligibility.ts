@@ -18,6 +18,11 @@
 //     excludes_held?: string[],   // ineligible if ANY ref is held (already-owns / downsell guard)
 //     when_ineligible?: 'hide' | 'show' }  // default 'hide'
 //
+// The same rule may also live on the offer row itself, as its `eligibility` column
+// ([{ requires_held?, excludes_held?, when_ineligible? }], funnels-and-offers
+// read-data/offer-columns.json): `eligibilityRulesOfOffers` reads it into rules of
+// this one grammar, and `applyOfferEligibility` decides with both.
+//
 // Composition: offers with NO rule are untouched (additive DATA — a new offer
 // needs zero rules to sell). Multiple rules for one offer AND together.
 // Adding an upsell path, retiring one, or changing a downsell guard is a DATA
@@ -108,11 +113,25 @@ export function decideOfferEligibility<T extends { id: string }>(
   return { offers: visible, decisions };
 }
 
-/** One-call composition for surfaces: projection in, filtered offers out. */
+/**
+ * The rules an offer row carries itself, in its `eligibility` column, as rules of the one grammar. Each is named
+ * `<offer id>#eligibility-<position>`. Malformed entries are dropped (fail-closed to "no rule").
+ */
+export function eligibilityRulesOfOffers(offers: readonly unknown[]): EligibilityRule[] {
+  return offers.flatMap((offer) => {
+    if (!isRecord(offer) || typeof offer.id !== 'string' || !offer.id.trim() || !Array.isArray(offer.eligibility)) return [];
+    const offerId = offer.id.trim();
+    return readOfferEligibilityRules(offer.eligibility.map((rule, index) => (isRecord(rule)
+      ? { ...rule, kind: 'offer-eligibility-rule', id: `${offerId}#eligibility-${index}`, offer_id: offerId }
+      : rule)));
+  });
+}
+
+/** One-call composition for surfaces: the rule rows and the offers' own eligibility in, filtered offers out. */
 export function applyOfferEligibility<T extends { id: string }>(
   offers: readonly T[],
   heldRefs: readonly string[],
   projection: EligibilityProjection,
 ): { offers: T[]; decisions: OfferEligibilityDecision[] } {
-  return decideOfferEligibility(offers, heldRefs, readOfferEligibilityRules(projection));
+  return decideOfferEligibility(offers, heldRefs, [...readOfferEligibilityRules(projection), ...eligibilityRulesOfOffers(offers)]);
 }

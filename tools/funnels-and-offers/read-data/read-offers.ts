@@ -101,6 +101,11 @@ export type CheckoutOffer = {
   /** The line a buyer reads beside the pay button: what they agree to by paying. */
   checkout_note?: string;
   fulfillment_mode?: 'payment_record_only';
+  /**
+   * Who may see the offer: the row's own rules ({ requires_held?, excludes_held?, when_ineligible? }), carried as written
+   * and decided by the one gate, tools/take-payments read-data/offer-eligibility.ts.
+   */
+  eligibility?: Record<string, unknown>[];
   access_refs: string[];
   benefits: string[];
   content_refs: string[];
@@ -658,6 +663,8 @@ export function readCheckoutOffers(
           ? { fulfillment_mode: 'payment_record_only' as const } : {}),
         ...(record.for_sale === false ? { for_sale: false as const } : {}),
         ...(checkoutNote ? { checkout_note: checkoutNote } : {}),
+        ...(Array.isArray(record.eligibility) && record.eligibility.some(isRecord)
+          ? { eligibility: record.eligibility.filter(isRecord) } : {}),
         access_refs: readStringArray(record.access_refs),
         benefits: readStringArray(record.benefits),
         content_refs: readStringArray(record.content_refs),

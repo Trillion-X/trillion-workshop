@@ -1,6 +1,6 @@
 # Better Auth (official)
 
-Official [Better Auth](https://www.better-auth.com/docs) (TypeScript, `better-auth` 1.7.29), set up as its docs show: the Node
+Official [Better Auth](https://www.better-auth.com/docs) (TypeScript, `better-auth` 1.7.25), set up as its docs show: the Node
 integration (`toNodeHandler`), the shared Postgres store below through Better Auth's Kysely PostgreSQL adapter, and the schema the Better Auth
 CLI generates (`schema.sql`, from `npx auth generate --config auth.mjs` on a database). No custom auth code.
 
@@ -53,24 +53,6 @@ tests send to.
 because session JWTs share the access tokens' signing key. OAuth and MCP clients get tokens from `/api/auth/oauth2/token`.
 Empty `disabled_paths` and `GET /api/auth/token` hands back a session JWT (EdDSA; `kid` names the JWKS key; claims `sub`,
 `iss`, `aud`, `exp`, `iat`, `email`, `name`).
-
-## Client metadata and public signing keys
-
-`cimd.cross_origin_jwks` is a list of exact HTTPS `{client_origin, jwks_origin}` pairs for Better Auth's
-[`isCrossOriginJwksUriAllowed`](https://www.better-auth.com/docs/plugins/cimd#key-set-origin) option. The shipped pair allows a
-Google client document on `https://accountlinking.google.com` to use public signing keys on `https://www.gstatic.com`, as
-Gemini's published client metadata does. Each pair only authorizes that client's key fetch; neither origin is added to
-`trusted_origins`. Better Auth still checks HTTPS, public addresses, signed client assertions, the registered redirect,
-PKCE and the person's consent. A computer may replace the list, including with `[]` to allow no additional pairs.
-
-To inspect an actual client's public metadata, its key set and the server's discovery routes, use:
-
-    node check-cimd-client.mjs --client-id HTTPS_METADATA_URL --server-origin HTTPS_SERVER_ORIGIN
-
-Use the exact `client_id` from the failing authorization request and the actual sign-in server origin. The check uses the
-same public-address-only transport as the server and never follows redirects. It reports origins, HTTP statuses and
-capabilities without printing tokens or full client documents. Its key policy comes from the local settings; it does not
-prove that those settings are deployed or complete a sign-in. A successful real client connection remains the final check.
 
 ## Who a pass is
 

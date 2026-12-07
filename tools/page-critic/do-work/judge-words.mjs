@@ -45,13 +45,20 @@ export const OPS = {
   matches: (a, b, flags) => typeof a === 'string' && new RegExp(b, flags ?? 'iu').test(a),
   contains_any_of: (a, b) => typeof a === 'string' && Array.isArray(b) && b.some(word => containsWord(a, word)),
   contains_none_of: (a, b) => typeof a === 'string' && Array.isArray(b) && !b.some(word => containsWord(a, word)),
+  contains_all_of: (a, b) => typeof a === 'string' && Array.isArray(b) && b.length > 0 && b.every(word => containsWord(a, word)),
+  lacks_some_of: (a, b) => typeof a === 'string' && Array.isArray(b) && b.some(word => !containsWord(a, word)),
 };
 
 // Values a rule is given by its caller rather than read off the page (rule.given names each, like the buyer's words a
 // workflow reads from the pursuit's store). A given value with derive 'content-words-and-pairs' is a set of phrases
 // (strings, { words } objects, lists of them, or an object whose values hold them under phrases) turned into every
 // content word (min_letters or more, lower case, the rule's common_words out) and every two-word run of those words.
-// Answers { values } or { missing: [names the caller did not hand in] }.
+// A given value with derive 'synonym-pattern' is a map of a word to the synonyms that must not stand beside it
+// ({ power: ['pace', 'speed'] }), turned into one regular expression that matches a line naming a word and one of its
+// synonyms, in either order, as whole words (matches it with the matches comparison).
+// A given value the rule marks optional (spec.optional) that the caller did not hand in makes the rule not applicable to
+// that caller (the owner keeps no such words), never a pass and never a refusal; any other missing value refuses the rule.
+// Answers { values }, { missing: [names the caller did not hand in] } or { not_applicable: [optional names not handed in] }.
 const phraseWords = phrases => {
   if (typeof phrases === 'string') return [phrases];
   if (Array.isArray(phrases)) return phrases.flatMap(phraseWords);
@@ -79,15 +86,22 @@ export function contentWordsAndPairs(phrases, { common_words: common = [], min_l
   }
   return [...found];
 }
+export function synonymPattern(synonyms) {
+  const pairs = Object.entries(synonyms ?? {}).flatMap(([word, others]) => (others ?? []).map(other => [escaped(word), escaped(other)]));
+  if (!pairs.length) return '(?!)';
+  const edge = '(?:^|[^\\p{L}\\p{N}])', end = '(?:$|[^\\p{L}\\p{N}])';
+  return pairs.map(([word, other]) => `${edge}${word}${end}.*${edge}${other}${end}|${edge}${other}${end}.*${edge}${word}${end}`).join('|');
+}
 export function givenValues(rule, given = {}) {
-  const values = {}, missing = [];
+  const values = {}, missing = [], optional = [];
   for (const [name, spec] of Object.entries(rule.given ?? {})) {
-    if (given[name] === undefined || given[name] === null) { missing.push(name); continue; }
+    if (given?.[name] === undefined || given?.[name] === null) { (spec?.optional ? optional : missing).push(name); continue; }
     values[name] = spec?.derive === 'content-words-and-pairs' ? contentWordsAndPairs(given[name], spec)
       : spec?.derive === 'lower-case-words' ? phraseWords(given[name]).map(word => word.toLowerCase())
+      : spec?.derive === 'synonym-pattern' ? synonymPattern(given[name])
       : given[name];
   }
-  return missing.length ? { missing } : { values };
+  return missing.length ? { missing } : optional.length ? { not_applicable: optional } : { values };
 }
 const groupsOf = rule => (Array.isArray(rule.fails_when[0]) ? rule.fails_when : [rule.fails_when]);
 
@@ -143,11 +157,12 @@ export function judgeWords({ lines, rubrics, given }) {
   const started = performance.now();
   if (!Array.isArray(lines)) throw new Error('lines is required: the words to judge, each a string or { text, before }');
   if (!Array.isArray(rubrics)) throw new Error('rubrics is required: the grade_rule rows (their facts, with id)');
-  const report = { findings: [], verdicts: [], calibration: [], refused: [], needs_the_page: [], needs_a_model: [] };
+  const report = { findings: [], verdicts: [], calibration: [], refused: [], not_applicable: [], needs_the_page: [], needs_a_model: [] };
   for (const rubric of rubrics) {
     // A rule given values by its caller (rule.given) that the caller did not hand in decides nothing: it is refused, never a pass.
     const handed = givenValues(rubric, given);
     if (handed.missing) { report.refused.push({ rubric: rubric.id, why: `the caller did not hand in ${handed.missing.join(', ')} (rule.given)` }); continue; }
+    if (handed.not_applicable) { report.not_applicable.push({ rubric: rubric.id, why: `the owner keeps no ${handed.not_applicable.join(', ')}` }); continue; }
     if (rubric.reads?.kind !== 'text-lines') { report.needs_the_page.push({ rubric: rubric.id, why: `reads.kind ${rubric.reads?.kind} is read off a rendered page` }); continue; }
     if (!Array.isArray(rubric.fails_when)) { report.needs_a_model.push({ rubric: rubric.id, why: 'the rule asks a model' }); continue; }
     const groups = groupsOf(rubric);

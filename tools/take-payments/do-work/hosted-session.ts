@@ -454,30 +454,10 @@ export async function createHostedSession(input: unknown, { send }: { send: Send
  */
 export async function readHostedSession(input: unknown, { send }: { send: Send }): Promise<HostedSessionResult> {
   const row = isRecord(input) ? input : {};
-  let sessionId = text(row.provider_session_id ?? row.session_id ?? row.id);
-  const subscriptionRef = text(row.subscription_id);
-  // A verified invoice can arrive before its completed-checkout row. Recover
-  // only the session for that exact provider subscription, never the buyer's
-  // newest checkout. The following ordinary reads still prove its actual terms.
-  if (!sessionId) {
-    if (!subscriptionRef) throw new HostedSessionError('provider_session_id is required.', 400);
-    if (!/^sub_[A-Za-z0-9_]+$/.test(subscriptionRef)) {
-      throw new HostedSessionError('subscription_id must name the verified Stripe subscription.', 400);
-    }
-    const page = await call(send, 'operation:list-sessions', { subscription: subscriptionRef, status: 'complete', limit: '2' });
-    const candidates = Array.isArray(page.data) ? page.data : [];
-    if (page.has_more === true || candidates.length !== 1 || !isRecord(candidates[0])
-      || text(candidates[0].subscription) !== subscriptionRef || text(candidates[0].status) !== 'complete'
-      || !/^cs_[A-Za-z0-9_]+$/.test(text(candidates[0].id))) {
-      throw new HostedSessionError('Stripe did not identify one completed checkout for the verified subscription.');
-    }
-    sessionId = text(candidates[0].id);
-  }
+  const sessionId = text(row.provider_session_id ?? row.session_id ?? row.id);
+  if (!sessionId) throw new HostedSessionError('provider_session_id is required.', 400);
 
   const session = await call(send, 'operation:read-session', null, { ref: sessionId });
-  if (subscriptionRef && text(session.subscription) !== subscriptionRef) {
-    throw new HostedSessionError('The checkout belongs to a different subscription.');
-  }
 
   const result = toResult(session);
   result.created = typeof session.created === 'number' && Number.isSafeInteger(session.created)

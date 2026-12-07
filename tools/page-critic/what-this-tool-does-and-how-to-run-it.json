@@ -830,7 +830,6 @@
       "node",
       "/opt/page-critic/do-work/keep-page-words.mjs"
      ],
-     "stdin": { "fill": { "from": "input" } },
      "files": {
       "package_files": [
        {

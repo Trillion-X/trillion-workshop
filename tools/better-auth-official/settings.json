@@ -167,11 +167,7 @@
     "_oauth_why": "Window in seconds and max calls per client address, in the OAuth provider plugin's own rateLimit shape (the library's defaults were token 20 and authorize 30 a minute). Every session on one computer, and every person in one office or phone network, shares one client address, so a fresh page load's first token call was refused 429 (Nov 21 2026, about 9:25 PM CST). 300 a minute lets one address make many page loads a minute, and still refuses a script that sends more than five token or authorize calls a second from one address."
   },
   "cimd": {
-    "fetch_module": "@better-auth/cimd/node",
-    "cross_origin_jwks": [
-      { "client_origin": "https://accountlinking.google.com", "jwks_origin": "https://www.gstatic.com" }
-    ],
-    "_cross_origin_jwks_why": "Gemini's published client metadata uses accountlinking.google.com with public signing keys on www.gstatic.com (Better Auth issue 11916, fixed by its per-client hook in PR 12823). These exact origin pairs authorize only Better Auth's key fetch. They do not trust either host for application requests or redirects; HTTPS, public-address checks, client assertion signatures, PKCE and consent remain Better Auth's responsibility. A computer may replace this list, including with an empty list."
+    "fetch_module": "@better-auth/cimd/node"
   },
   "teams": {
     "claim": "team_ids",

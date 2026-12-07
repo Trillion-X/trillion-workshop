@@ -517,6 +517,95 @@
      }
     ]
    }
+  },
+  {
+   "type": "record",
+   "id": "package::run-experiments::tool::keep-tests",
+   "address": "package::run-experiments::tool::keep-tests",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:keep-tests",
+    "label": "Keep my tests as rows",
+    "status": "active",
+    "job": "Keep a test of a price, a name or a page's words as rows in my pursuit's own database, so each visitor can be shown one version and the results read back",
+    "description": "The one writer of tests. Give the pursuit database (database, or credential_name), the deciders (the rule that picks, as data: { entity_type: 'decider', decider_id, score, accepts_trust }) and the selection surfaces (the part that changes: { entity_type: 'selection-surface', address, decider_program_ref, candidates: [{ candidate_id, material_ref, ... }] }). Each is checked by the validators tool:choose-what-a-visitor-sees uses, and a surface must name a decider that is kept; one bad record refuses the whole write with every problem listed. The rows go in the deciders and selection_surfaces tables (made when missing) in one transaction, and those tables then refuse every other writer. A candidate's material_ref names what the version is, such as an offer row or a variant offer row (variant_of); a second price or name is one more candidate and one more weight. Answers the decider ids and surface addresses kept.",
+    "input_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "database": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The pursuit database that keeps the tests, by its own name; the computer opens it with the login its vault holds as that name and -connection."
+      },
+      "credential_name": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The vault name of the connection, when it is not the database's own -connection name."
+      },
+      "surfaces": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "description": "selection-surface records: { entity_type, address, decider_program_ref, candidates, epoch?, label? }"
+      },
+      "deciders": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "description": "decider records: { entity_type, decider_id, score, accepts_trust, label? }"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "deciders",
+      "surfaces"
+     ],
+     "properties": {
+      "deciders": {
+       "type": "array"
+      },
+      "surfaces": {
+       "type": "array"
+      }
+     }
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/Trillion-X/trillion-workshop",
+     "get_it": [
+      "git clone https://github.com/Trillion-X/trillion-workshop.git"
+     ],
+     "run": "cd trillion-workshop && echo '{input}' | node tools/run-experiments/do-work/keep-tests.mjs",
+     "needs": [
+      "node 24 or newer (type stripping for the .ts validators)",
+      "python3 with psycopg2",
+      "the computer's run-sql settings (~/.config/run-sql-in-my-database/settings.json) naming local_reader, kept with run-sql-in-my-database sql_here.py --keep-settings"
+     ],
+     "say": "Runs where the code is: the computer's SQL reader opens the pursuit database with the login its vault holds, on a pipe. Prints one JSON line, {result} or {error}."
+    },
+    "needs": {
+     "expected_seconds": 20,
+     "memory_mb": 256
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:your-computer"
+    ],
+    "maker": "maker:run-experiments",
+    "result_selector": "$.result",
+    "provenance": {
+     "source": "Tests had no rows: a name in question was a column on an offer (Dec 3 2026). This tool keeps the selection-surface and decider records the run-experiments tools read."
+    }
+   }
   }
  ]
 }

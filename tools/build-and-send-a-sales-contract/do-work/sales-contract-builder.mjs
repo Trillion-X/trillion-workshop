@@ -2,8 +2,8 @@
 //
 // PURPOSE
 //   What the sales contract builder reads from the person's own business, and what it sets up after a deal is sent.
-//   1. readDealResources: every source in src/sales-contract-builder.json (their offers and prices on their own
-//      payment service, their customers from their lists and that service, their saved deals, rules, schedules and
+//   1. readDealResources: every source in src/sales-contract-builder.json (their offer rows, read by the offers
+//      owner, their customers from their lists and their payment service, their saved deals, rules, schedules and
 //      workflows), each read through one of the readers the account owner hands in, so tool:manage-sales-contracts
 //      operation `resources` answers an AI and the builder screen the same.
 //   2. dealFollowUps: a sent deal's follow-ups (`contract.follow_ups`) turned into the person's own rules (when the

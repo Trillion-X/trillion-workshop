@@ -18,7 +18,6 @@
 // cannot be read is reported in `problems` and skipped, where the package refused the whole batch.
 
 import { readFileSync } from 'node:fs';
-import { orderFactsFor } from './order-facts.mjs';
 import { initSync, holds } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -33,14 +32,13 @@ function valueAtPath(value, path) {
 }
 
 /** One kept payment-event record as the event with one fact the rules read: the event kind is the fact's relation. */
-export function eventOfPaymentEvent(record, paymentEvents = []) {
+export function eventOfPaymentEvent(record) {
   const attributes = object(record?.attributes) ? record.attributes : {};
   const eventId = text(record?.event_id);
   const kind = text(record?.event_kind);
   const occurredAt = text(record?.occurred_at);
   if (!eventId || !kind || !occurredAt) return null;
-  const orderFacts = orderFactsFor(record, paymentEvents);
-  return { event_id: eventId, occurred_at: occurredAt, facts: orderFacts ?? [{ fact_id: eventId, relation: kind, object: text(attributes.offer_id) ?? '', subject: '', attributes }] };
+  return { event_id: eventId, occurred_at: occurredAt, facts: [{ fact_id: eventId, relation: kind, object: text(attributes.offer_id) ?? '', subject: '', attributes }] };
 }
 
 // Whether a rule reads a fact is decided by the formula engine (tools/formula-engine rule-operators.json): the rule's
@@ -114,7 +112,7 @@ export function effectsFromPaymentEvents(paymentEvents, rules) {
   const effects = new Map();
   const problems = [];
   for (const record of Array.isArray(paymentEvents) ? paymentEvents : []) {
-    const event = eventOfPaymentEvent(record, paymentEvents);
+    const event = eventOfPaymentEvent(record);
     if (!event) {
       problems.push({ event_id: text(record?.event_id) ?? text(record?.id) ?? '', problem: 'a payment event needs event_id, event_kind and occurred_at' });
       continue;
@@ -125,9 +123,8 @@ export function effectsFromPaymentEvents(paymentEvents, rules) {
           const effect = effectFor(rule, event, fact);
           // An order can be read again through a later provider event. Its original paid time controls access expiry.
           const previous = effects.get(effect.effect_id);
-          if ((Array.isArray(previous?.material?.order_lines) || typeof previous?.material?.order_episode_ref === 'string')
-            && (Date.parse(previous.material.occurred_at) <= Date.parse(effect.material.occurred_at)
-              || Array.isArray(previous.material.order_lines) && !Array.isArray(effect.material?.order_lines))) continue;
+          if (Array.isArray(previous?.material?.order_lines) && (!Array.isArray(effect.material?.order_lines)
+            || Date.parse(previous.material.occurred_at) <= Date.parse(effect.material.occurred_at))) continue;
           effects.set(effect.effect_id, effect);
         } catch (error) {
           problems.push({ event_id: event.event_id, rule_id: text(rule.rule_id) ?? '', problem: `${error.message}, so this event gives no effect under this rule` });

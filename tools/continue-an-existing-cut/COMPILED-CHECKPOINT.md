@@ -63,18 +63,6 @@ including the receipt itself, then moves the deliverable to its original declare
 destination. It never renders again to retry file metadata. An existing final,
 changed artifact, changed checkpoint or competing continuation claim refuses.
 
-When keeping must run through a separately admitted managed sender, use
-`render-checkpoint` instead of `build-checkpoint`. It performs the same render and
-completion gates, then stops at that identical durable `render-receipt.json`
-boundary before starting any sender or keeper. Its result reports `rendered: true`,
-`kept: false`, `approved: false`, the unfinished path and `next_phase: keep-checkpoint`;
-it does not expose the unfinished file as a delivered final. Pin the receipt,
-confirm its exact declared files through the normal Files route, and use the
-existing `keep-checkpoint` phase with the reviewed receipt adoption. That phase
-still runs the real keeper and only moves the final after successful keeping.
-Default `build-checkpoint` behavior is unchanged, and neither route completes the
-original downstream review or publishing workflow.
-
 The successful producer preserves three distinct edit representations. `edit` is
 the immutable captured plan; `render_edit` is the exact input passed to the media
 renderer, including its temporary Files roads. After rendering, `actual_edit`

@@ -1,6 +1,88 @@
 {
   "steps": [
     {
+      "id": "install-root",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-better-auth",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/better-auth-official",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-content-identity",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/content-identity",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-site-backend",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/host-a-sites-own-backend-inside-the-install",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-computer-link",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/reach-a-computer-with-no-open-incoming-port",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-native-computer",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/run-on-a-persons-computer",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "install-sql-reader",
+      "run": [
+        "npm",
+        "--prefix",
+        "tools/run-sql-in-my-database",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "packed-git-commands",
       "run": [
         "node",
@@ -9,6 +91,47 @@
         "tools/git-changes/test/packed-git-changes.test.mjs"
       ],
       "seconds": 120
+    },
+    {
+      "id": "checker-local-preview-targets",
+      "run": [
+        "node",
+        "--test",
+        "tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "whole-line-word-tests",
+      "run": [
+        "node",
+        "--test",
+        "tools/page-critic/test/judge-words.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "unchanged-model-capacity-refusal",
+      "run": [
+        "node",
+        "--test",
+        "--test-name-pattern=content larger than the classifier",
+        "tools/ask-a-small-model-for-a-verdict/test/ask-for-a-verdict.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "rendered-reader-scope-tests",
+      "run": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tools/page-critic/test/reader-scope.test.mjs"
+      ],
+      "env": {
+        "PAGE_CRITIC_TEST_PORT": "3106"
+      },
+      "seconds": 300
     }
   ]
 }
