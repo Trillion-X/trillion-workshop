@@ -1754,11 +1754,8 @@ export function mergeSettings(base, over) {
 
 export function readSettings() {
   const shared = JSON.parse(readFileSync(new URL('./take-open-work.json', import.meta.url), 'utf8'));
-  // This computer's own config (take-open-work.computer.json in its state folder) overrides the shared settings where it
-  // names a value: its vault, its AI logins and its account. A computer without one runs the shared settings unchanged.
-  const own = readOwnConfig(join(home(shared.state_folder), 'take-open-work.computer.json'));
-  // This computer's own settings (settings.json) add arguments to commands (computer_args) before anything runs.
-  const settings = withComputerArgs(mergeSettings(shared, own), computerSettings());
+  // Historical dedicated-worker config is not an input to surviving shared utilities.
+  const settings = withComputerArgs(shared, computerSettings());
   const kept = name => { try { return JSON.parse(readFileSync(join(home(settings.state_folder), name), 'utf8')); } catch { return {}; } };
   // resting.json holds { id: { until, because } }, or the older { id: until }.
   const rows = Object.entries(readOwnConfig(join(home(settings.state_folder), 'resting.json')));
