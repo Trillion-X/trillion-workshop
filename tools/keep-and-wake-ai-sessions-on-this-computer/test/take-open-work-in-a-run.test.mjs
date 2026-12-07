@@ -62,28 +62,14 @@ test('the taker names its computer as the kept settings say, so its agent id is 
   }
 });
 
-test('the row starts the run with its kept folder and grant, keeps it open, reaches only the task tools, and its wake asks for what the run needs', () => {
+test('dedicated task taker and its wake are no longer offered; other harness tools remain', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
-  const row = rows.records.map(record => record.payload).find(payload => payload.id === 'tool:take-given-tasks-on-this-computer');
-  assert.ok(row, 'the taker has a row');
-  const { invoke } = row;
-  assert.equal(invoke.kind, 'computer');
-  assert.deepEqual(invoke.capabilities, ['start-a-program']);
-  assert.equal(invoke.session.keep_open, true);
-  assert.equal(invoke.kept_folder, true);
-  const entry = invoke.run[2];
-  assert.ok(existsSync(new URL(`..${entry.slice(invoke.files.package_files[0].at.length)}`, import.meta.url)), `${entry} is a file the row lays out`);
-  const flagValue = name => invoke.run[invoke.run.indexOf(name) + 1];
-  assert.deepEqual(flagValue('--home'), { fill: { from: 'task', field: 'kept_folder' } });
-  assert.deepEqual(flagValue('--program'), { fill: { from: 'task', field: 'grants.start-a-program.program' } });
-  assert.deepEqual(flagValue('--work'), { fill: { from: 'task', field: 'grants.start-a-program.work' } });
-  assert.deepEqual(invoke.records.runs.slice().sort(), ['tool:change-a-task', 'tool:finish-a-task', 'tool:run-sql-in-my-database', 'tool:take-a-task']);
-  const taskRules = JSON.parse(readFileSync(new URL('../harness/take-open-work.json', import.meta.url), 'utf8')).tasks;
-  for (const tool of [taskRules.take_tool, taskRules.move_tool, taskRules.finish_tool]) assert.ok(invoke.records.runs.includes(tool), `${tool} is a right of the run`);
-  const [wake] = row.wakes;
-  assert.deepEqual(wake.on, { running: {} });
-  const schemaHas = path => path.split('.').reduce((schema, part) => schema?.properties?.[part] ?? (schema?.required?.includes(part) ? {} : undefined), row.input_schema) !== undefined;
-  for (const path of wake.needs_input) assert.ok(schemaHas(path), `${path} is an input the row takes`);
+  const ids = rows.records.map(r => r.payload.id);
+  assert.ok(!ids.includes('tool:take-given-tasks-on-this-computer'));
+  for (const id of ['tool:manage-harness','tool:find-stopped-ai-chats-on-this-computer','tool:connect-an-ai-app-on-this-computer-to-my-account']) assert.ok(ids.includes(id));
+  const helper = JSON.parse(readFileSync(new URL('../harness/wake-sessions.json', import.meta.url), 'utf8'));
+  assert.ok(!helper.handlers.includes('./wake-handlers/take-open-work.mjs'));
+  assert.ok(helper.handlers.includes('./wake-handlers/keep-every-message.mjs'));
 });
 
 test('each login the run was handed is read once from its own descriptor, and a pooled login it was not handed is named', () => {
@@ -100,9 +86,3 @@ test('each login the run was handed is read once from its own descriptor, and a 
   assert.deepEqual(missingLogins({}, []), []);
 });
 
-test('the row mounts one login per element of logins, from descriptor 5 on', () => {
-  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
-  const row = rows.records.map(record => record.payload).find(payload => payload.id === 'tool:take-given-tasks-on-this-computer');
-  assert.deepEqual(row.invoke.key, [{ secret_name_from_input: 'logins[].name', fd: FIRST_LOGIN_FD }]);
-  assert.deepEqual(row.input_schema.properties.logins.items.required, ['name']);
-});
