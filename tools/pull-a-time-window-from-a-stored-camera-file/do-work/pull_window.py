@@ -37,6 +37,7 @@ Moved from a film's tools folder (b2_audio_window.py): the algorithm is unchange
 account are the person's settings (or the request's), and the frame probe keeps the file's own key flags.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -46,6 +47,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from fractions import Fraction
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'settings' / 'read-data'))
 from settings import request_settings  # noqa: E402
@@ -85,14 +87,16 @@ class Reader:
         self.bytes_fetched = 0
         self.reads = 0
         self.max_bytes = None
+        self.bytes_requested = 0
 
     def read(self, ident, offset, length, tmp):
-        if self.max_bytes is not None and self.bytes_fetched + length > self.max_bytes:
-            raise Refusal('read budget would be exceeded before fetching another range')
         out = f'{tmp}/range.bin'
         fill = {'store': self.request['store'], 'account': self.request['account'], 'identity': ident,
                 'out': out, 'offset': str(offset), 'length': str(length)}
         for _ in range(self.retries):
+            if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
+                raise Refusal('read budget would be exceeded before fetching another range')
+            self.bytes_requested += length
             run = subprocess.run([word.format(**fill) for word in self.spec['argv']], cwd=self.cwd, env=self.env, capture_output=True, text=True)
             if run.returncode == 0 and self.marker in run.stdout:
                 data = pathlib.Path(out).read_bytes()
@@ -125,9 +129,9 @@ def walk_boxes(ident, tmp):
         offset += size
 
 
-def sparse_copy(ident, tmp):
+def sparse_copy(ident, tmp, boxes=None):
     """A local file with the remote file's layout: every top-level box header and the whole moov, media bytes left as holes."""
-    boxes = walk_boxes(ident, tmp)
+    boxes = walk_boxes(ident, tmp) if boxes is None else boxes
     _, moov_at, moov_size = boxes[-1]
     sparse = f'{tmp}/sparse.mp4'
     with open(sparse, 'wb') as f:
@@ -216,17 +220,17 @@ def video_window(ident, start, end, out, max_bytes):
     # Include headers/index and every media range in the one read budget.
     READER.max_bytes = max_bytes
     with tempfile.TemporaryDirectory() as tmp:
-        sparse = sparse_copy(ident, tmp)
         # Restrict the sparse path to ordinary camera MP4s with an index
         # following the media. A fragmented file or early moov must use a
         # reader that can prove the full layout; never guess from holes.
         boxes = walk_boxes(ident, tmp)
         if not any(kind == "mdat" for kind, _, _ in boxes):
             raise Refusal("video mode needs a camera MP4 with media before moov")
+        sparse = sparse_copy(ident, tmp, boxes)
         args = ['ffprobe', '-v', 'error', '-fflags', '+noparse+nofillin',
                 '-select_streams', 'v:0', '-show_streams', '-show_packets',
                 '-read_intervals', f'{max(0, start-30):.9f}%{end+30:.9f}',
-                '-show_entries', 'stream=codec_name,start_time,width,height:packet=pts_time,dts_time,pos,size,flags',
+                '-show_entries', 'stream=codec_name,start_time,width,height,r_frame_rate,time_base:packet=pts_time,dts_time,pos,size,flags',
                 '-of', 'json', sparse]
         probe = subprocess.run(args, capture_output=True, text=True, check=True, timeout=120)
         data = json.loads(probe.stdout)
@@ -265,20 +269,72 @@ def video_window(ident, start, end, out, max_bytes):
             for pos, size in ranges:
                 f.seek(pos)
                 f.write(read_range(ident, pos, size, tmp))
-        partial = target.parent / ('.' + target.name + '.' + next(tempfile._get_candidate_names()) + '.mp4')
+        # A sparse container is not a decodable movie. Copy the exact fetched
+        # compressed packets to an independent movie and prove every packet
+        # agrees with the source index and stored bytes before decoding.
+        packet_movie = str(pathlib.Path(tmp) / "packets.mp4")
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error',
+                        '-fflags', '+noparse+nofillin', '-analyzeduration', '0',
+                        '-probesize', '32', '-copyts', '-ss', f'{pts[first]:.9f}',
+                        '-i', sparse, '-map', '0:v:0', '-c:v', 'copy',
+                        '-frames:v', str(len(selected)), '-an', '-sn', '-dn',
+                        '-map_metadata', '-1', '-map_chapters', '-1',
+                        '-avoid_negative_ts', 'disabled', packet_movie],
+                       check=True, capture_output=True, text=True, timeout=120)
+        packet_probe = subprocess.run(['ffprobe', '-v', 'error',
+                                       '-fflags', '+noparse+nofillin',
+                                       '-select_streams', 'v:0', '-show_packets',
+                                       '-show_data_hash', 'sha256',
+                                       '-show_entries', 'packet=pts_time,dts_time,size,data_hash',
+                                       '-of', 'json', packet_movie],
+                                      check=True, capture_output=True, text=True, timeout=120)
+        copied = json.loads(packet_probe.stdout).get('packets', [])
+        if packet_probe.stderr.strip() or len(copied) != len(selected):
+            raise Refusal("could not establish a complete, error-free packet copy")
+        with open(sparse, 'rb') as f:
+            for i, ((pos, size), packet) in enumerate(zip(selected, copied)):
+                f.seek(pos)
+                digest = hashlib.sha256(f.read(size)).hexdigest()
+                if (packet.get('data_hash', '').lower() != 'sha256:' + digest
+                        or int(packet['size']) != size
+                        or abs(float(packet['pts_time']) - pts[first+i]) > 1e-6
+                        or abs(float(packet['dts_time']) - dts[first+i]) > 1e-6):
+                    raise Refusal("copied packet differs from the indexed source bytes or timing")
+        # The first supported contract is a constant-frame-rate camera.
+        # Refuse other timing rather than silently retime it.
+        rate = Fraction(stream['r_frame_rate'])
+        if rate <= 0 or any(abs(t - times[0] - i / float(rate)) > 1e-5
+                             for i, t in enumerate(times)):
+            raise Refusal("variable frame spacing requires an explicit VFR contract")
+        trim = f'trim=start={start:.9f}:end={end:.9f},setpts=PTS-STARTPTS'
+        fd, name = tempfile.mkstemp(prefix='.' + target.name + '.', suffix='.mp4',
+                                    dir=target.parent)
+        os.close(fd)
+        partial = pathlib.Path(name)
         try:
-            # Copy timestamps from source, trim on its clock, then normalize
-            # only the origin. Lossless H.264 preserves the decoded pixels;
-            # passthrough prevents duplicated or dropped frames.
+            # Encode the proven grid without changing its rate. Verify the
+            # decoded pixels as well as the frame timestamps, independently.
             cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
-                   '-err_detect', 'explode', '-copyts', '-ss', f'{pts[first]:.9f}',
-                   '-i', sparse, '-map', '0:v:0', '-an', '-sn', '-dn',
-                   '-map_metadata', '-1', '-map_chapters', '-1',
-                   '-vf', f'trim=start={start:.9f}:end={end:.9f},setpts=PTS-STARTPTS',
-                   '-fps_mode', 'passthrough', '-frames:v', str(len(times)),
-                   '-c:v', 'libx264', '-crf', '0', '-preset', 'fast',
-                   '-movflags', '+faststart', str(partial)]
+                   '-err_detect', 'explode', '-copyts', '-i', packet_movie,
+                   '-map', '0:v:0', '-an', '-sn', '-dn',
+                   '-map_metadata', '-1', '-map_chapters', '-1', '-vf', trim,
+                   '-r', str(rate), '-fps_mode', 'cfr', '-c:v', 'libx264',
+                   '-crf', '0', '-preset', 'fast', '-use_editlist', '0',
+                   '-movflags', '+faststart', '-y', str(partial)]
             subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=180)
+            def frame_hashes(path, extra):
+                proc = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+                                       '-err_detect', 'explode', *extra[:1],
+                                       '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn',
+                                       *extra[1:], '-fps_mode', 'passthrough',
+                                       '-f', 'framemd5', '-'],
+                                      check=True, capture_output=True, text=True, timeout=180)
+                return [line.rsplit(',', 1)[-1].strip() for line in proc.stdout.splitlines()
+                        if line and not line.startswith('#')]
+            expected_pixels = frame_hashes(packet_movie, ['-copyts', '-vf', trim])
+            actual_pixels = frame_hashes(partial, ['-copyts'])
+            if len(expected_pixels) != len(times) or expected_pixels != actual_pixels:
+                raise Refusal("output pixels or frame count do not match the selected source frames")
             measured = subprocess.run(['ffprobe', '-v', 'error', '-show_frames', '-show_streams',
                                        '-show_entries', 'frame=best_effort_timestamp_time:stream=codec_type,width,height',
                                        '-of', 'json', str(partial)], capture_output=True, text=True, check=True, timeout=120)
@@ -304,7 +360,7 @@ def video_window(ident, start, end, out, max_bytes):
             'source_frame_times_s': times, 'video_frames': len(times),
             'video_packets': len(selected), 'video_reads': len(ranges),
             'video_bytes': sum(size for _,size in ranges), 'audio_removed': True,
-            'out': out}
+            'bytes_requested': READER.bytes_requested, 'out': out}
 
 
 def configured(request):
@@ -367,8 +423,9 @@ def main(argv):
     except (Refusal, SystemExit) as problem:
         print(json.dumps({'error': str(problem.code if isinstance(problem, SystemExit) else problem)}))
         return 1
-    except (subprocess.CalledProcessError, OSError, ValueError) as problem:
-        print(json.dumps({'error': f'{type(problem).__name__}: {problem}'}))
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as problem:
+        detail = getattr(problem, 'stderr', '') or ''
+        print(json.dumps({'error': f'{type(problem).__name__}: {problem}', 'diagnostic': detail[-2000:]}))
         return 1
     if request.get('settings_from'):
         answer['settings_from'] = request['settings_from']
