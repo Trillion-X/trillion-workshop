@@ -50,7 +50,7 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
                       frame_count, source_size, derivative_size, policy):
     """Measure point positions, directed implement axes and marked event frames.
 
-    Each policy point or axis names the decoded frames it must be visible on.
+    Each policy point, axis or separation names the decoded frames it must be visible on. Optional event_order requires strictly increasing named events.
     Point tolerances are fractions of frame height; axes use degrees; event
     tolerance is an integer number of frames. The policy is supplied by the
     adopter, not inferred from the measurements. A pass is only evidence for
@@ -60,7 +60,9 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
     b = marks(derivative, derivative_digest, frame_count)
     reasons, results = [], {}
     points, axes, events = (policy.get(k, {}) for k in ("points", "axes", "events"))
-    if not points and not axes and not events:
+    separations = policy.get("separations", {})
+    event_order = policy.get("event_order", [])
+    if not points and not axes and not events and not separations and not event_order:
         raise ValueError("select at least one required landmark or event")
 
     def indices(spec):
@@ -131,6 +133,54 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
                                       "error_frames": error, "limit": limit}
         if error > limit:
             reasons.append("error:event:" + name)
+    # For a contact or clearance check, two visible points must be close
+    # enough (or far enough) on both sides, and their separation must agree.
+    # This is screen-space evidence, not a proof of physical 3D contact.
+    for name, spec in separations.items():
+        first, second = spec["first"], spec["second"]
+        if first == second:
+            raise ValueError("separation needs two distinct points")
+        limit = number(spec["max_error_fraction"], "separation tolerance")
+        lower = number(spec.get("min_distance_fraction", 0), "minimum distance")
+        upper = spec.get("max_distance_fraction")
+        if upper is not None:
+            upper = number(upper, "maximum distance")
+            if upper < lower:
+                raise ValueError("inverted separation bounds")
+        errors, missing, outside = [], [], []
+        for i in indices(spec):
+            p, q = point(a, i, first, source_size), point(a, i, second, source_size)
+            r, s = point(b, i, first, derivative_size), point(b, i, second, derivative_size)
+            if any(v is None for v in (p, q, r, s)):
+                missing.append(i)
+                continue
+            x = math.hypot(p[0]-q[0], p[1]-q[1])
+            y = math.hypot(r[0]-s[0], r[1]-s[1])
+            errors.append(abs(x-y))
+            if min(x, y) < lower or (upper is not None and max(x, y) > upper):
+                outside.append(i)
+        record("separation", name, errors, missing, limit)
+        results["separation:" + name]["outside_bounds_frames"] = outside
+        if outside:
+            reasons.append("bounds:separation:" + name)
+
+    # Individual event tolerances must never allow an explicitly ordered
+    # action sequence to become simultaneous or reverse.
+    if event_order:
+        if (not isinstance(event_order, list) or len(event_order) < 2
+                or any(not isinstance(n, str) or not n for n in event_order)
+                or len(set(event_order)) != len(event_order)
+                or any(n not in events for n in event_order)):
+            raise ValueError("event_order must name distinct required events")
+        for label, side in (("source", source), ("derivative", derivative)):
+            values = [side.get("events", {}).get(n) for n in event_order]
+            if any(v is None for v in values):
+                reasons.append("missing:event_order:" + label)
+                continue
+            values = [frame_index(v, frame_count) for v in values]
+            results["event_order:" + label] = dict(zip(event_order, values))
+            if any(x >= y for x, y in zip(values, values[1:])):
+                reasons.append("error:event_order:" + label)
     return {"kind": "same-time-landmark-evidence.v1", "passed": not reasons,
             "source_digest": source_digest, "derivative_digest": derivative_digest,
             "scope": "independently marked 2D points, axes and events only",
