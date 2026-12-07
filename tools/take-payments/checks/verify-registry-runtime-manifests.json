@@ -1,0 +1,23 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "exact-source-manifests",
+      "run": [
+        "node",
+        "tools/take-payments/checks/verify-registry-runtime-manifests.mjs",
+        "{out}/registry-manifests.json"
+      ],
+      "seconds": 120
+    }
+  ]
+}
