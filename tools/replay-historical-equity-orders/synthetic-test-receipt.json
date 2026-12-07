@@ -1,0 +1,181 @@
+{
+  "adapter_sha256": "dc067f1cd4ecc854c6f077edacb9089b7a57d43458646becf31d361f41567070",
+  "manifest_sha256": "5cb5b56278e0c7f1b3bfffb5bd8a68c3af60ea5e096b248651a8f8595838b670",
+  "synthetic": {
+    "input": {
+      "symbol": "TEST",
+      "initial_cash": 10000,
+      "commission_bps": 100,
+      "half_spread_bps": 50,
+      "data_source": "synthetic-fixture",
+      "calendar_source": "explicit-fixture-including-holiday-and-early-close",
+      "calendar_sessions": [
+        {
+          "open_at": "2026-11-25T14:30:00Z",
+          "close_at": "2026-11-25T21:00:00Z"
+        },
+        {
+          "open_at": "2026-11-27T14:30:00Z",
+          "close_at": "2026-11-27T18:00:00Z"
+        },
+        {
+          "open_at": "2026-11-30T14:30:00Z",
+          "close_at": "2026-11-30T21:00:00Z"
+        }
+      ],
+      "as_of": "2026-11-30T21:00:00Z",
+      "sessions": [
+        {
+          "open_at": "2026-11-25T14:30:00Z",
+          "close_at": "2026-11-25T21:00:00Z",
+          "open": 90,
+          "high": 93,
+          "low": 89,
+          "close": 92,
+          "volume": 1000
+        },
+        {
+          "open_at": "2026-11-27T14:30:00Z",
+          "close_at": "2026-11-27T18:00:00Z",
+          "open": 100,
+          "high": 111,
+          "low": 99,
+          "close": 110,
+          "volume": 1000
+        },
+        {
+          "open_at": "2026-11-30T14:30:00Z",
+          "close_at": "2026-11-30T21:00:00Z",
+          "open": 120,
+          "high": 126,
+          "low": 119,
+          "close": 125,
+          "volume": 1000
+        }
+      ],
+      "orders": [
+        {
+          "signal_at": "2026-11-25T21:00:00Z",
+          "quantity": 10
+        },
+        {
+          "signal_at": "2026-11-27T18:00:00Z",
+          "quantity": -10
+        }
+      ]
+    },
+    "result": {
+      "mode": "historical-simulation-only",
+      "engine": "qstrader",
+      "upstream_commit": "4c59e1584e83fcc2be644b820f827c0dd1b45c02",
+      "input_sha256": "80c3f27da1e89d6976f1f0a2e472a4342dc45fdd74b52f79b71d4fea2329e3c6",
+      "fills": [
+        {
+          "signal_at": "2026-11-25T21:00:00+00:00",
+          "execution_at": "2026-11-27T14:30:00+00:00",
+          "quantity": 10,
+          "price": 100.49999999999999,
+          "fee": 10.049999999999999,
+          "cash_after": 8984.95,
+          "order_id": "657d9cf1af80756ef604f9edc6b6b26767273469351d1c2ebb480679375e5978"
+        },
+        {
+          "signal_at": "2026-11-27T18:00:00+00:00",
+          "execution_at": "2026-11-30T14:30:00+00:00",
+          "quantity": -10,
+          "price": 119.4,
+          "fee": 11.94,
+          "cash_after": 10167.01,
+          "order_id": "3e7a11278419c9c9e7dc3407a0582e681e2e3dfd0c827c66cad06c90e64df17a"
+        }
+      ],
+      "rejected": [],
+      "equity_curve": [
+        {
+          "at": "2026-11-25T21:00:00+00:00",
+          "cash": 10000,
+          "quantity": 0,
+          "equity": 10000
+        },
+        {
+          "at": "2026-11-27T18:00:00+00:00",
+          "cash": 8984.95,
+          "quantity": 10,
+          "equity": 10084.95
+        },
+        {
+          "at": "2026-11-30T21:00:00+00:00",
+          "cash": 10167.01,
+          "quantity": 0,
+          "equity": 10167.01
+        }
+      ],
+      "ending_equity": 10167.01,
+      "pnl": 167.01000000000022,
+      "assumptions": {
+        "commission_bps": 100,
+        "half_spread_bps": 50,
+        "fill": "next supplied session open",
+        "partial_fills": false,
+        "options": false,
+        "shorting": false,
+        "data_source": "synthetic-fixture",
+        "calendar_source": "explicit-fixture-including-holiday-and-early-close"
+      }
+    },
+    "expected": 10167.01
+  },
+  "negative_cases": [
+    [
+      "short",
+      "would_open_short"
+    ],
+    [
+      "cash",
+      "insufficient_cash"
+    ],
+    [
+      "future",
+      "Sessions overlap, unordered or after cutoff"
+    ],
+    [
+      "duplicate",
+      "Duplicate signal timestamp"
+    ],
+    [
+      "last-close",
+      "Order requires a completed signal close and subsequent session"
+    ],
+    [
+      "bad-price",
+      "Invalid open"
+    ],
+    [
+      "extra-credential-field",
+      "Invalid request fields"
+    ],
+    [
+      "non-session-signal",
+      "Order requires a completed signal close and subsequent session"
+    ],
+    [
+      "missing-bar",
+      "Calendar/data coverage mismatch"
+    ],
+    [
+      "wrong-close",
+      "Exact calendar and price sessions must match"
+    ],
+    [
+      "duplicate-calendar",
+      "Exact calendar and price sessions must match"
+    ]
+  ],
+  "limitations": [
+    "single long-only equity",
+    "caller supplies point-in-time signals and independently sourced exact calendar",
+    "bar-open hypothetical fills, fixed spread and commission only",
+    "no partial fills, capacity model, dividends, splits, options, margin or real orders",
+    "research candidate not registered in production"
+  ]
+}
