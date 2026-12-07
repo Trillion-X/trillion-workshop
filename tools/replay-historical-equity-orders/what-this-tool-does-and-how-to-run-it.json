@@ -1,0 +1,383 @@
+{
+  "kind": "tool-rows",
+  "record_set": "historical-equity-replay-tool-rows",
+  "what_this_is": "Offline historical equity replay tool. Its only operation replays supplied signals, without access to broker accounts.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:replay-historical-equity-orders",
+        "label": "Replay historical equity orders",
+        "job": "Replay historical stock orders using a simulated broker, exact exchange sessions, and explicit costs without placing any actual order",
+        "description": "Runs a bounded single-equity long-only historical replay using pinned QSTrader 0.3.0 source. All historical price bars, separate session calendar and point-in-time signal orders are supplied as data. No strategy generation, live or paper broker access, secrets, internet or storage. Requires the declared pinned CPython 3.13 dependency environment; fails rather than selecting an unchecked runtime.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "symbol",
+            "initial_cash",
+            "commission_bps",
+            "half_spread_bps",
+            "data_source",
+            "calendar_source",
+            "calendar_sessions",
+            "as_of",
+            "sessions",
+            "orders"
+          ],
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9.\\-]{0,15}$"
+            },
+            "initial_cash": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10000000000
+            },
+            "commission_bps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "half_spread_bps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "data_source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "calendar_source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "calendar_sessions": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5000,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "open_at",
+                  "close_at"
+                ],
+                "properties": {
+                  "open_at": {
+                    "type": "string",
+                    "description": "Exact UTC instant ending in Z",
+                    "pattern": "Z$"
+                  },
+                  "close_at": {
+                    "type": "string",
+                    "description": "Exact UTC instant ending in Z",
+                    "pattern": "Z$"
+                  }
+                }
+              }
+            },
+            "as_of": {
+              "type": "string",
+              "description": "Exact UTC instant ending in Z",
+              "pattern": "Z$"
+            },
+            "sessions": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5000,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "open_at",
+                  "close_at",
+                  "open",
+                  "high",
+                  "low",
+                  "close",
+                  "volume"
+                ],
+                "properties": {
+                  "open_at": {
+                    "type": "string",
+                    "description": "Exact UTC instant ending in Z",
+                    "pattern": "Z$"
+                  },
+                  "close_at": {
+                    "type": "string",
+                    "description": "Exact UTC instant ending in Z",
+                    "pattern": "Z$"
+                  },
+                  "open": {
+                    "type": "number",
+                    "minimum": 0.000001,
+                    "maximum": 100000000
+                  },
+                  "high": {
+                    "type": "number",
+                    "minimum": 0.000001,
+                    "maximum": 100000000
+                  },
+                  "low": {
+                    "type": "number",
+                    "minimum": 0.000001,
+                    "maximum": 100000000
+                  },
+                  "close": {
+                    "type": "number",
+                    "minimum": 0.000001,
+                    "maximum": 100000000
+                  },
+                  "volume": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000000000
+                  }
+                }
+              }
+            },
+            "orders": {
+              "type": "array",
+              "maxItems": 4999,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "signal_at",
+                  "quantity"
+                ],
+                "properties": {
+                  "signal_at": {
+                    "type": "string",
+                    "description": "Exact UTC instant ending in Z",
+                    "pattern": "Z$"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -10000000,
+                    "maximum": 10000000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "mode",
+            "engine",
+            "upstream_commit",
+            "input_sha256",
+            "fills",
+            "rejected",
+            "equity_curve",
+            "ending_equity",
+            "pnl",
+            "assumptions"
+          ],
+          "properties": {
+            "mode": {
+              "const": "historical-simulation-only"
+            },
+            "engine": {
+              "const": "qstrader"
+            },
+            "upstream_commit": {
+              "const": "4c59e1584e83fcc2be644b820f827c0dd1b45c02"
+            },
+            "input_sha256": {
+              "type": "string"
+            },
+            "fills": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "rejected": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "equity_curve": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at",
+                  "cash",
+                  "quantity",
+                  "equity"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "cash": {
+                    "type": "number"
+                  },
+                  "quantity": {
+                    "type": "number"
+                  },
+                  "equity": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "ending_equity": {
+              "type": "number"
+            },
+            "pnl": {
+              "type": "number"
+            },
+            "assumptions": {
+              "type": "object"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "start-a-program"
+          ],
+          "max_run_ms": 120000,
+          "may_reach": [],
+          "workdir": "/opt/replay-historical-equity-orders",
+          "stdout": "json",
+          "run": [
+            "python3",
+            "-I",
+            "-B",
+            "/opt/replay-historical-equity-orders/run.py"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "programs": {
+            "python3": {
+              "search": "python3",
+              "runtime_read_dirs": [
+                "../lib",
+                {
+                  "from_program": "../lib/{executable_name}/site-packages"
+                }
+              ]
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "replay-historical-equity-orders",
+                "paths": [
+                  "run.py",
+                  "guarded_backtest.py",
+                  "source-manifest.json",
+                  "python-environment.json",
+                  "upstream"
+                ],
+                "at": "/opt/replay-historical-equity-orders"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": false,
+          "memory_mb": 512
+        },
+        "maker": "maker:replay-historical-equity-orders",
+        "licence_class": "licence:permissive",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "repository": "https://github.com/mhallsmoore/qstrader",
+          "commit": "4c59e1584e83fcc2be644b820f827c0dd1b45c02",
+          "licence_spdx": "MIT",
+          "licence_read_from": "upstream/LICENSE",
+          "description": "Original adapter Apache-2.0; unchanged upstream source MIT. Full upstream manifest checked before import."
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "python_environment": "historical-equity-replay",
+            "input": {
+              "symbol": "TEST",
+              "initial_cash": 10000,
+              "commission_bps": 100,
+              "half_spread_bps": 50,
+              "data_source": "synthetic-fixture",
+              "calendar_source": "explicit-fixture-including-holiday-and-early-close",
+              "calendar_sessions": [
+                {
+                  "open_at": "2026-11-25T14:30:00Z",
+                  "close_at": "2026-11-25T21:00:00Z"
+                },
+                {
+                  "open_at": "2026-11-27T14:30:00Z",
+                  "close_at": "2026-11-27T18:00:00Z"
+                },
+                {
+                  "open_at": "2026-11-30T14:30:00Z",
+                  "close_at": "2026-11-30T21:00:00Z"
+                }
+              ],
+              "as_of": "2026-11-30T21:00:00Z",
+              "sessions": [
+                {
+                  "open_at": "2026-11-25T14:30:00Z",
+                  "close_at": "2026-11-25T21:00:00Z",
+                  "open": 90,
+                  "high": 93,
+                  "low": 89,
+                  "close": 92,
+                  "volume": 1000
+                },
+                {
+                  "open_at": "2026-11-27T14:30:00Z",
+                  "close_at": "2026-11-27T18:00:00Z",
+                  "open": 100,
+                  "high": 111,
+                  "low": 99,
+                  "close": 110,
+                  "volume": 1000
+                },
+                {
+                  "open_at": "2026-11-30T14:30:00Z",
+                  "close_at": "2026-11-30T21:00:00Z",
+                  "open": 120,
+                  "high": 126,
+                  "low": 119,
+                  "close": 125,
+                  "volume": 1000
+                }
+              ],
+              "orders": [
+                {
+                  "signal_at": "2026-11-25T21:00:00Z",
+                  "quantity": 10
+                },
+                {
+                  "signal_at": "2026-11-27T18:00:00Z",
+                  "quantity": -10
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

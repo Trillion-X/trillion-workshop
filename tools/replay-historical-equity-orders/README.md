@@ -1,24 +1,15 @@
-# Replay historical equity orders (research candidate)
+# Replay historical equity orders
 
-Replay timestamped equity signal orders on independently supplied historical exchange sessions, with explicit simulated cash, spread and commission. Uses QSTrader's existing simulated broker and order model; never calls a broker, places an order, accesses credentials, or generates a strategy.
+Run a single-equity long-only historical simulation on supplied exact completed exchange sessions and hypothetical signal orders. The original adapter calls the actual QSTrader simulated broker, not a replacement simulator. This tool never reads credentials, makes network requests, places real or paper orders, creates live signals or stores private data.
 
-## Pinned upstream
+## Upstream and runtime
 
-QSTrader 0.3.0, MIT, [commit 4c59e1584e83fcc2be644b820f827c0dd1b45c02](https://github.com/mhallsmoore/qstrader/tree/4c59e1584e83fcc2be644b820f827c0dd1b45c02). The source manifest is the exact 84 public Git blobs obtained for the isolated validation. Preserve the upstream licence when distributing upstream code. The adapter is original code in this Apache-2.0 repository. No upstream code is copied here.
+`upstream/` is the unchanged pinned QSTrader source at [4c59e1584e83fcc2be644b820f827c0dd1b45c02](https://github.com/mhallsmoore/qstrader/tree/4c59e1584e83fcc2be644b820f827c0dd1b45c02), including its MIT licence. `source-manifest.json` identifies the exact 84 upstream Git blobs. `run.py` checks the manifest identity, every Git blob, coverage and the pinned Python dependency versions before importing the source. The core simulated-broker path uses six declared packages; optional plotting and unrelated QSTrader examples are not invoked.
 
-## Run the tested candidate
+Prepare the existing Workshop hash-pinned test environment with `node test-helpers/python-environment.mjs setup historical-equity-replay` from the repository root. The matching tool environment is CPython 3.13 and the versions in `python-environment.json`. No dependency install occurs during a tool invocation. Use the same verified environment for the admitted computer program. Native deployment is separate from source packaging.
 
-Use a verified copy of the pinned upstream source (with its package importable via PYTHONPATH), and an isolated Python 3.13 environment with the dependencies below. The source manifest records the Git blob identities of the files validated. The dependency versions describe the tested environment, not a complete transitive wheel lock. No network is needed for a run.
+## Verification
 
-```sh
-python3 test_guarded_backtest.py
-python3 guarded_backtest.py < synthetic-fixture.json
-```
+`run.py` accepts one JSON request on stdin and returns its result in the final JSON line. The tool card includes a real synthetic sample with two next-session fills and expected ending equity of 10167.01. A missing or wrong dependency, unexpected upstream file, or malformed input refuses execution. Calendar/data correspondence, hypothetical cash, position and fee reconciliation are checked. The caller remains responsible for true historical point-in-time input, including an independently sourced calendar, complete price coverage and corporate-action treatment.
 
-Tested with Python 3.13.18, numpy 2.3.5, pandas 2.2.3, pytz 2025.2, matplotlib 3.10.9, seaborn 0.13.2, click 8.5.0. Twelve regression tests passed. The synthetic replay ends at 10167.01 after fees and spread; the full synthetic input and execution receipt are kept here. An additional actual historical-data replay matched an independent expected ledger; licensed market data and account identifiers are deliberately not included in this public repository.
-
-## Boundaries
-
-One long-only equity, complete ordered daily sessions, a separately supplied session calendar and precomputed point-in-time signal timestamps. Fill only at the next supplied open, reconcile each fill against the upstream broker, reject inadequate cash and short positions, and value open holdings at the supplied close. Data sourcing and calendar completeness remain caller responsibilities; matching two supplied arrays cannot prove their independent truth. No options, splits, dividends, partial fills, liquidity/capacity model, margin or performance claim. The adapter addresses the upstream pre-first-price, weekday clock, UTC market hour, negative cash and rounded fee issues for this bounded contract.
-
-This branch is a source candidate, not an active tool descriptor, release or installed runtime. Register only after a declared and pinned Python environment, the Workshop checks, native execution and end-to-end read-only workflow pass. Do not route through a local AI worker.
+Run the existing regression suite in the pinned environment and the Workshop tool-row, process-selector, kit and catalogue checks before release. Scope: supplied single-equity long-only signals, explicit spread and costs, next-session open hypothetical full fills. No options, shorting, leverage, settlement, corporate-action handling, partial fills, actual liquidity model or evidence of profitability.

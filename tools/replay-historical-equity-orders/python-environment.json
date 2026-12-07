@@ -1,0 +1,70 @@
+{
+  "python": [
+    3,
+    13
+  ],
+  "description": "Pinned CPython 3.13 environment for the QSTrader historical-equity replay tool. Wheel hashes checked against the published PyPI release files; supported standard CPython wheels for glibc Linux x86_64/aarch64 and macOS x86_64/arm64.",
+  "packages": [
+    {
+      "name": "numpy",
+      "version": "2.3.5",
+      "module": "numpy",
+      "source": "https://pypi.org/project/numpy/2.3.5/",
+      "hashes": [
+        "11e06aa0af8c0f05104d56450d6093ee639e15f24ecf62d417329d06e522e017",
+        "9c75442b2209b8470d6d5d8b1c25714270686f14c749028d2199c54e29f20b4d",
+        "ccc933afd4d20aad3c00bcef049cb40049f7f196e0397f1109dba6fed63267b0",
+        "aa5bc7c5d59d831d9773d1170acac7893ce3a5e130540605770ade83280e7188",
+        "d0f23b44f57077c1ede8c5f26b30f706498b4862d3ff0a7298b8411dd2f043ff"
+      ]
+    },
+    {
+      "name": "pandas",
+      "version": "2.2.3",
+      "module": "pandas",
+      "source": "https://pypi.org/project/pandas/2.2.3/",
+      "hashes": [
+        "f3a255b2c19987fbbe62a9dfd6cff7ff2aa9ccab3fc75218fd4b7530f01efa24",
+        "22a9d949bfc9a502d320aa04e5d02feab689d61da4e7764b62c30b991c42c5f0",
+        "3508d914817e153ad359d7e069d752cdd736a247c322d932eb89e6bc84217f28",
+        "f00d1345d84d8c86a63e476bb4955e46458b304b9575dcf71102b5c705320015"
+      ]
+    },
+    {
+      "name": "pytz",
+      "version": "2025.2",
+      "module": "pytz",
+      "source": "https://pypi.org/project/pytz/2025.2/",
+      "hashes": [
+        "5ddf76296dd8c44c26eb8f4b6f35488f3ccbf6fbbd7adee0b7262d43f0ec2f00"
+      ]
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "module": "dateutil",
+      "source": "https://pypi.org/project/python-dateutil/2.9.0.post0/",
+      "hashes": [
+        "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427"
+      ]
+    },
+    {
+      "name": "tzdata",
+      "version": "2025.2",
+      "module": "tzdata",
+      "source": "https://pypi.org/project/tzdata/2025.2/",
+      "hashes": [
+        "1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8"
+      ]
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "module": "six",
+      "source": "https://pypi.org/project/six/1.17.0/",
+      "hashes": [
+        "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+      ]
+    }
+  ]
+}

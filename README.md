@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1795 tools in 419 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1796 tools in 420 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -334,6 +334,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `register-my-account-in-my-ai-apps` | `tool:register-my-account-in-my-ai-apps` |
 | `remove-objects-from-an-s3-store` | `tool:remove-objects-from-an-s3-store` |
 | `render-a-motion-graphics-overlay` | `tool:render-a-motion-graphics-overlay`, `tool:render-an-overlay-insert-for-a-cut` |
+| `replay-historical-equity-orders` | `tool:replay-historical-equity-orders` |
 | `reply-by-keyword-rule` | `tool:decide-the-replies`, `tool:send-a-reply-on-instagram`, `tool:send-a-reply-on-youtube` |
 | `reply-templates` | `tool:expand-a-reply-template` |
 | `research-a-creator-or-topic` | `tool:brief-a-prospect`, `tool:keep-a-prospect`, `tool:keep-channels-latest-videos-and-captions`, `tool:keep-forum-posts-from-a-public-archive`, `tool:keep-new-arc-tabs-in-the-inspiration-library`, `tool:keep-public-posts-by-link`, `tool:list-a-channels-latest-videos`, `tool:list-the-items-in-a-saved-file`, `tool:list-the-latest-items-of-a-feed`, `tool:read-a-videos-captions`, `tool:search-the-public-web`, `tool:write-a-profile-request` |

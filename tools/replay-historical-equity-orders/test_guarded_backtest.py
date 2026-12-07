@@ -5,7 +5,12 @@ import unittest
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
 sys.path.insert(0,str(ROOT))
+from run import checked_source, checked_environment, VENDOR
+checked_source()
+checked_environment()
+sys.path.insert(0,str(VENDOR))
 from guarded_backtest import run_backtest
 
 class ReplayTests(unittest.TestCase):

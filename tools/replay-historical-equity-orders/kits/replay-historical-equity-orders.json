@@ -1,0 +1,99 @@
+{
+  "start_here": "Run a hypothetical offline replay using my supplied historical data and completed-session signals. The synthetic TEST example buys ten shares on the next session and sells them at the following open; it uses $10,000 of fictional starting cash.",
+  "lists": [],
+  "no_lists_because": "The tool reads its complete input and returns its result; no account list, database, broker, credentials or persistent store is accessed.",
+  "workflows": [],
+  "tools": [
+    "tool:replay-historical-equity-orders"
+  ],
+  "instructions": [
+    "1. Supply a validated independent exchange calendar and exactly matching daily price bars, with source labels and a completed cutoff.",
+    "2. Supply versioned, point-in-time hypothetical orders and explicit simulation-only cash, commission and spread assumptions.",
+    "3. Run the tool and retain its returned hypothetical fills, rejected signals, input identity and equity curve with the experiment. No actual order is placed."
+  ],
+  "worked_examples": [
+    {
+      "title": "Synthetic next-open replay",
+      "ask": "Run the synthetic historical equity replay.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:replay-historical-equity-orders",
+            "input": {
+              "symbol": "TEST",
+              "initial_cash": 10000,
+              "commission_bps": 100,
+              "half_spread_bps": 50,
+              "data_source": "synthetic-fixture",
+              "calendar_source": "explicit-fixture-including-holiday-and-early-close",
+              "calendar_sessions": [
+                {
+                  "open_at": "2026-11-25T14:30:00Z",
+                  "close_at": "2026-11-25T21:00:00Z"
+                },
+                {
+                  "open_at": "2026-11-27T14:30:00Z",
+                  "close_at": "2026-11-27T18:00:00Z"
+                },
+                {
+                  "open_at": "2026-11-30T14:30:00Z",
+                  "close_at": "2026-11-30T21:00:00Z"
+                }
+              ],
+              "as_of": "2026-11-30T21:00:00Z",
+              "sessions": [
+                {
+                  "open_at": "2026-11-25T14:30:00Z",
+                  "close_at": "2026-11-25T21:00:00Z",
+                  "open": 90,
+                  "high": 93,
+                  "low": 89,
+                  "close": 92,
+                  "volume": 1000
+                },
+                {
+                  "open_at": "2026-11-27T14:30:00Z",
+                  "close_at": "2026-11-27T18:00:00Z",
+                  "open": 100,
+                  "high": 111,
+                  "low": 99,
+                  "close": 110,
+                  "volume": 1000
+                },
+                {
+                  "open_at": "2026-11-30T14:30:00Z",
+                  "close_at": "2026-11-30T21:00:00Z",
+                  "open": 120,
+                  "high": 126,
+                  "low": 119,
+                  "close": 125,
+                  "volume": 1000
+                }
+              ],
+              "orders": [
+                {
+                  "signal_at": "2026-11-25T21:00:00Z",
+                  "quantity": 10
+                },
+                {
+                  "signal_at": "2026-11-27T18:00:00Z",
+                  "quantity": -10
+                }
+              ]
+            }
+          }
+        }
+      },
+      "given": "Three completed fictional sessions, two signal orders, $10000 hypothetical cash.",
+      "hands_back": "Historical-simulation-only ending equity 10167.01, two hypothetical fills, no real orders."
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "This stateless tool owns no list. There are no list rows to pour; save returned evidence in the caller's existing experiment store."
+  }
+}
