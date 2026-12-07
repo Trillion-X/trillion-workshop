@@ -1,0 +1,38 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "payment-and-bridge-tests",
+      "run": [
+        "node",
+        "--import",
+        "./test-helpers/own-tmpdir.mjs",
+        "--test",
+        "--test-force-exit",
+        "tools/take-payments/test/*.test.mjs",
+        "tools/take-payments/test/*.test.ts"
+      ],
+      "seconds": 420
+    },
+    {
+      "id": "patch-format",
+      "run": [
+        "git",
+        "diff",
+        "--check",
+        "HEAD^",
+        "HEAD"
+      ],
+      "seconds": 30
+    }
+  ]
+}
