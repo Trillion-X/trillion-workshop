@@ -4,11 +4,11 @@
 // it names what the wake needs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { FIRST_LOGIN_FD, keepRunSettings, missingLogins, mountedLogins, runSettings, runValues } from '../harness/take-open-work-in-a-run.mjs';
+import { FIRST_LOGIN_FD, keepRunSettings, keepSettingsOnly, missingLogins, mountedLogins, runSettings, runValues } from '../harness/take-open-work-in-a-run.mjs';
 // Headroom always met.
 const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
 
@@ -39,27 +39,12 @@ test('the three values come from the run\'s own flags, and a missing one is name
   assert.throws(() => runValues(['--home', '', '--program', 'x', '--work', 'y']), /--home/);
 });
 
-test('the settings are kept as this computer\'s take-open-work.computer.json in the taker\'s state folder, readable by its owner only', () => {
-  const home = tempFolder(join(tmpdir(), 'taker-run-home-'));
-  const path = keepRunSettings({ computer_name: 'A computer', chosen_ai: 'claude' }, home);
-  const stateFolder = JSON.parse(readFileSync(new URL('../harness/take-open-work.json', import.meta.url), 'utf8')).state_folder.replace(/^~\//, '');
-  assert.equal(path, join(home, stateFolder, 'take-open-work.computer.json'));
-  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { computer_name: 'A computer', chosen_ai: 'claude' });
-  assert.equal(statSync(path).mode & 0o777, 0o600);
-});
-
-test('the taker names its computer as the kept settings say, so its agent id is the one it had when it ran by hand', async () => {
-  const home = tempFolder(join(tmpdir(), 'taker-run-name-'));
-  keepRunSettings({ computer_name: 'Desk Computer (2)', chosen_ai: 'claude' }, home);
-  const saved = process.env.HOME;
-  process.env.HOME = home;
-  try {
-    const { computerName, takerCard, readSettings } = await import('../harness/take-open-work.mjs');
-    assert.equal(computerName(), 'Desk Computer (2)');
-    assert.equal(takerCard(readSettings()).agent_id, 'take-open-work-desk-computer-2');
-  } finally {
-    process.env.HOME = saved;
-  }
+test('the retired direct settings exports refuse without creating the old folder', () => {
+  const home = tempFolder(join(tmpdir(), 'retired-taker-writer-'));
+  const folder = join(home, '.trillion', 'take-open-work');
+  assert.throws(() => keepRunSettings({computer_name:'fixture'},home), {code:'retired_task_taker'});
+  assert.throws(() => keepSettingsOnly({settings:{computer_name:'fixture'},expected_sha256:'0'.repeat(64)},home), {code:'retired_task_taker'});
+  assert.equal(existsSync(folder), false);
 });
 
 test('dedicated task taker and its wake are no longer offered; other harness tools remain', () => {
