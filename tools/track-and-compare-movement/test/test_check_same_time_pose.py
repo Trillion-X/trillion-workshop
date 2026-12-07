@@ -105,5 +105,49 @@ class VideoEvidenceTests(unittest.TestCase):
         self.assertIn("pose_engine_metadata_mismatch", answer["result"]["reasons"])
 
 
+    def add_landmarks(self):
+        source = {"video_digest": content_digest(self.source), "frames": [
+            {"i": i, "points": {"tip": [100, 60], "grip": [50, 60], "object": [110, 60]}}
+            for i in range(4)], "events": {"contact": 2}}
+        derivative = copy.deepcopy(source)
+        derivative["video_digest"] = content_digest(self.derivative)
+        source_marks = self.source.with_suffix(".marks.json")
+        derivative_marks = self.derivative.with_suffix(".marks.json")
+        self.request["landmarks"] = {
+            "source": str(source_marks), "derivative": str(derivative_marks),
+            "policy": {"points": {"object": {"frames": "all", "max_error_fraction": .01}},
+                       "axes": {"implement": {"start": "grip", "end": "tip", "frames": [2],
+                                 "max_error_degrees": 5, "min_length_fraction": .1}},
+                       "events": {"contact": {"max_error_frames": 0}}}}
+        source_marks.write_text(json.dumps(source))
+        derivative_marks.write_text(json.dumps(derivative))
+        return derivative_marks, derivative
+
+    def test_combined_landmark_evidence_passes(self):
+        self.add_landmarks()
+        code, answer = self.run_check()
+        self.assertEqual(code, 0, answer)
+        self.assertTrue(answer["result"]["pose_passed"])
+        self.assertTrue(answer["result"]["landmark_evidence"]["passed"])
+
+    def test_landmark_contact_failure_cannot_be_hidden_by_pose_pass(self):
+        path, derivative = self.add_landmarks()
+        derivative["events"]["contact"] = 3
+        path.write_text(json.dumps(derivative))
+        code, answer = self.run_check()
+        self.assertEqual(code, 1, answer)
+        self.assertTrue(answer["result"]["pose_passed"])
+        self.assertFalse(answer["result"]["passed"])
+        self.assertIn("landmarks:error:event:contact", answer["result"]["reasons"])
+
+    def test_landmark_digest_mismatch_refused(self):
+        path, derivative = self.add_landmarks()
+        derivative["video_digest"] = content_digest(self.source)
+        path.write_text(json.dumps(derivative))
+        code, answer = self.run_check()
+        self.assertEqual(code, 2, answer)
+        self.assertIn("exact video bytes", answer["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
