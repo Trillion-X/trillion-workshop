@@ -589,3 +589,14 @@ test('a kernel-confirmed absent process is excluded but a live unknown remains a
   assert.deepEqual(moversRunning('pin',{list_complete:true,programs:[p]}),[]);
   assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[{...p,exited:false}]}),/complete process snapshot/);
 });
+
+test('mover refusal names the obstructing PID and evidence without exposing paths or arguments',()=>{
+  const p={pid:17321,name:null,executable:null,argv:null,command_complete:false,uid:null};
+  const snapshot=program=>({list_complete:true,programs:[program]});
+  assert.throws(()=>moversRunning('pin',snapshot(p)),/possible_mover_arguments_incomplete; pid=17321; executable_known=false; argv_complete=false; uid=unknown/);
+  assert.throws(()=>moversRunning('pin',snapshot({...p,uid:0,executable:'/private/path/node',argv:['node','/private/path/move-a-workshop-place.mjs','--pin'],command_complete:true})),error=>{
+    assert.match(error.message,/possible_mover_pin_invalid; pid=17321; executable_known=true; argv_complete=true; uid=0/);
+    assert.doesNotMatch(error.message,/\/private\/path/);return true;
+  });
+  assert.throws(()=>moversRunning('pin',{list_complete:false,programs:[]}),/process_snapshot_incomplete/);
+});
