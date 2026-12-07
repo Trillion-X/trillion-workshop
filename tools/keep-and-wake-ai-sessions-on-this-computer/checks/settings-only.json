@@ -1,14 +1,17 @@
 {
-  "what": "Verify retired dedicated task-taking entrypoints refuse without creating or changing historical files, and preserve ordinary harness routes. This focused check reads no real settings, calls no AI, claims no tasks, and starts no worker.",
+  "what": "Verify retired dedicated task-taking entrypoints refuse without creating or changing historical files, and preserve ordinary harness routes. This focused check reads no real settings, calls no AI, claims no tasks, and starts no worker. Verify explicit harness choices do not inherit retired row settings; preserve ordinary program resolution and pure source-fold behavior.",
   "steps": [
     {
       "id": "verify-retired-routes-and-historical-bytes",
       "run": [
         "node",
         "--test",
-        "tools/keep-and-wake-ai-sessions-on-this-computer/test/settings-only.test.mjs"
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/settings-only.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/chosen-ai-from-the-row.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/resolve-program.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/quiet-open-source-work.test.mjs"
       ],
-      "seconds": 30
+      "seconds": 90
     }
   ]
 }
