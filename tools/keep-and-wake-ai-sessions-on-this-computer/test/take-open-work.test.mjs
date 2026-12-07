@@ -77,43 +77,7 @@ test('a workflow step with no asks is left for its owner, never run; a step with
   assert.equal(left['a workflow step with no asks'], 1);
 });
 
-test('the declared concurrency cap counts live started receipts across coordinator restart and releases a slot only when ended', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-cap-'));
-  const configured = { ...settings, state_folder: folder, max_concurrent: 1 };
-  const states = new Map([['h1', 'open'], ['h2', 'open']]);
-  const listeners = new Map();
-  let offered = 'h1';
-  let starts = 0;
-  const call = async (path, body) => {
-    if (path === '/handoffs/open-page') return { work: [job(offered, { state: states.get(offered) })], agents: [], next_after: null };
-    if (path === '/handoffs/take') states.set(body.handoff_id, 'taken');
-    return { handoff: { ...job(body?.handoff_id ?? offered), state: states.get(body?.handoff_id ?? offered), taken_by: 'take-open-work-mac' } };
-  };
-  const spawnRun = () => {
-    starts += 1;
-    const events = {};
-    listeners.set(offered, events);
-    return { pid: process.pid, on: (name, fn) => { events[name] = fn; } };
-  };
-  const pass = () => runPass({ settings: { ...configured }, call, computer: 'Mac', locate: located, spawnRun,
-    now: () => new Date(NOW), measure: () => MEASURED });
-  const first = await pass();
-  assert.equal(starts, 1);
-  offered = 'h2';
-  const restarted = await pass();
-  assert.deepEqual(restarted.started, []);
-  assert.equal(restarted.left['this computer is already running its allowed tasks'], 1);
-  assert.equal(states.get('h2'), 'open', 'no claim is made when the old live worker occupies the only slot');
-  assert.equal(starts, 1);
-  states.set('h1', 'finished');
-  listeners.get('h1').close(0);
-  await Promise.all(first.runs);
-  const next = await pass();
-  assert.equal(starts, 2);
-  assert.deepEqual(next.started, ['h2']);
-  states.set('h2', 'finished');
-  listeners.get('h2').close(0);
-  await Promise.all(next.runs);
+test('the pure plan respects a zero concurrency limit', () => {
   const stopped = plan({ ...base, settings: { ...settings, max_concurrent: 0 }, open: [job('h3')] });
   assert.deepEqual(stopped.start, []);
   assert.equal(stopped.left['this computer is already running its allowed tasks'], 1);
@@ -353,57 +317,7 @@ test('a started record is created once: a second claim of the same handoff is re
   assert.equal(records.claim({ handoff_id: 'h1', attempt: 2, started_at: NOW }), true);
 });
 
-test('a pass claims by id, starts the AI once, and a second pass starts nothing for the same job', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
-  const calls = [];
-  let finished = false;
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return body.after
-      ? { work: [job('h1', { state: finished ? 'finished' : 'open' })], agents: [], next_after: null }
-      : { work: [job('h2', { to_agent: 'x' })], agents: [], next_after: 'h2' };
-    if (path === '/handoffs/take') return { handoff: { handoff_id: body.handoff_id, state: 'taken' } };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: body.handoff_id, state: finished ? 'finished' : 'taken', taken_by: 'take-open-work-mac', summary: 'done' } };
-    return {};
-  };
-  const spawned = [];
-  const spawnRun = (command, args) => {
-    spawned.push([command, ...args]);
-    const listeners = {};
-    setTimeout(() => { finished = true; listeners.close?.(0); }, 5);
-    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } };
-  };
-  const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  assert.deepEqual(pass.started, ['h1']);
-  assert.deepEqual(await Promise.all(pass.runs), [{ handoff_id: 'h1', code: 0, finished: true }]);
-  assert.equal(spawned.length, 1);
-  assert.deepEqual(calls.filter(([path]) => path === '/handoffs/take').map(([, body]) => body), [{ agent_id: 'take-open-work-mac', handoff_id: 'h1' }]);
-  assert.ok(calls.some(([path, body]) => path === '/agents/publish' && body.agent_id === 'take-open-work-mac' && body.capacity.headroom === settings.headroom));
-  finished = false;
-  const again = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  assert.deepEqual(again.started, []);
-  assert.equal(again.left['already started here'], 1);
-  assert.equal(spawned.length, 1);
-});
 
-test('a run that ends without finishing its claimed job releases it immediately with the reason', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    if (path === '/handoffs/take') return { handoff: { handoff_id: body.handoff_id } };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: body.handoff_id, state: 'taken', taken_by: 'take-open-work-mac' } };
-    return {};
-  };
-  const spawnRun = () => { const listeners = {}; setTimeout(() => listeners.close?.(3), 5); return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } }; };
-  const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  await Promise.all(pass.runs);
-  const released = calls.find(([path]) => path === '/handoffs/release');
-  assert.equal(released[1].agent_id, 'take-open-work-mac');
-  assert.match(released[1].because, /exit 3/);
-  assert.equal(calls.some(([path]) => path === '/handoffs/in-the-way'), false);
-});
 
 test('the work AI receives a keychain-backed Trillion MCP config without the account key', () => {
   const folder = tempFolder(join(tmpdir(), 'take-open-work-mcp-'));
@@ -422,73 +336,8 @@ test('the work AI receives a keychain-backed Trillion MCP config without the acc
   assert.deepEqual(codexCommand.slice(0, 6), ['codex', 'exec', '-c', 'mcp_servers.trillion.command="/app/node"', '-c', 'mcp_servers.trillion.args=["/app/harness/keychain-mcp-bridge.mjs"]']);
 });
 
-test('a failed Trillion MCP preflight leaves the job unclaimed and records the runnable AI trouble', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-preflight-'));
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    return {};
-  };
-  const production = { ...settingsFile, headroom: OPEN, use_ai: 'codex', working_folder: '/work', triage: undefined, state_folder: folder };
-  const pass = await runPass({ locate: located, settings: production, call, computer: 'Mac', spawnRun: () => { throw new Error('must not spawn'); },
-    checkConnection: async () => { throw new Error('Auth required'); }, now: () => new Date(NOW) });
-  assert.deepEqual(pass.started, []);
-  assert.equal(calls.some(([path]) => path === '/handoffs/take'), false);
-  assert.match(calls.filter(([path]) => path === '/agents/publish').at(-1)[1].description, /MCP preflight failed.*Auth required/);
-});
 
-test('a timed out AI releases its claim and gives the next chosen AI a turn', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-timeout-'));
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: 'h1', state: 'taken', taken_by: 'take-open-work-mac', generation: 1 } };
-    return { handoff: { handoff_id: 'h1' } };
-  };
-  const spawnRun = () => {
-    const listeners = {};
-    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; }, kill: () => { listeners.close?.(143); } };
-  };
-  const pass = await runPass({ locate: located, settings: { ...settings, ai_order: ['codex', 'claude'], use_ai: 'codex', state_folder: folder, run_timeout_minutes: 0.0001 }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  assert.deepEqual(await Promise.all(pass.runs), [{ handoff_id: 'h1', code: 143, finished: false, timeout: true, released: true }]);
-  assert.ok(calls.some(([path]) => path === '/handoffs/release'));
-  // A timeout alone does not rest the AI (the account may have been the one failing): why is kept and shown on the card.
-  assert.equal(existsSync(join(folder, 'resting.json')), false);
-  assert.match(JSON.parse(readFileSync(join(folder, 'trouble.json'), 'utf8')).codex.what, /timed out after/);
-  const card = calls.filter(([path]) => path === '/agents/publish').at(-1)[1];
-  assert.match(card.description, /timed out after/);
-  assert.equal(card.capacity.trouble[0].ai, 'codex');
-});
 
-test('a timeout whose words say the usage limit was reached rests the AI until the reset they name, and the card says so', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-timeout-limit-'));
-  const calls = [];
-  const lines = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: 'h1', state: 'taken', taken_by: 'take-open-work-mac', generation: 1 } };
-    return { handoff: { handoff_id: 'h1' } };
-  };
-  const spawnRun = () => {
-    const listeners = {};
-    writeFileSync(join(folder, 'runs', 'h1.log'), "You've hit your weekly limit · resets Oct 13 at 7am (America/Los_Angeles)\n");
-    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; }, kill: () => { listeners.close?.(143); } };
-  };
-  mkdirSync(join(folder, 'runs'), { recursive: true });
-  const at = new Date('2026-10-08T19:45:00.000Z');
-  const pass = await runPass({ locate: located, settings: { ...settings, ai_order: ['claude', 'codex'], use_ai: 'claude', state_folder: folder, run_timeout_minutes: 0.0001 }, call, computer: 'Mac', spawnRun, now: () => at, log: entry => lines.push(entry) });
-  await Promise.all(pass.runs);
-  assert.equal(JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8')).claude.until, '2026-10-13T14:00:00.000Z');
-  assert.deepEqual(lines.find(entry => entry.did === 'rested'), { did: 'rested', ai: 'claude', until: '2026-10-13T14:00:00.000Z', because: lines.find(entry => entry.did === 'rested').because });
-  assert.match(lines.find(entry => entry.did === 'rested').because, /weekly limit/);
-  assert.match(calls.find(([path]) => path === '/handoffs/release')[1].because, /rests until 2026-10-13T14:00:00.000Z/);
-  const card = calls.filter(([path]) => path === '/agents/publish').at(-1)[1];
-  assert.match(card.description, /Claude Code resting until 2026-10-13T14:00:00.000Z because/);
-  assert.equal(card.capacity.resting[0].ai, 'claude');
-});
 
 test('when every chosen AI rests, the card says so and the first is not silently picked', () => {
   const rested = { ...settings, ai_order: ['codex', 'claude'], resting: { codex: '2026-09-30T12:00:00.000Z', claude: '2026-09-30T13:00:00.000Z' }, resting_because: { codex: 'a', claude: 'b' } };
@@ -500,24 +349,6 @@ test('when every chosen AI rests, the card says so and the first is not silently
   assert.equal(takerCard({ ...rested, resting: {} }, 'Mac', NOW).capacity.resting, undefined);
 });
 
-test('a program that cannot start gives the job back, does not rest its AI, and is shown on the card', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-nostart-'));
-  const calls = [];
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
-    if (path === '/handoffs/take') return { handoff: { handoff_id: 'h1' } };
-    if (path === '/handoffs/read') return { handoff: { handoff_id: 'h1', state: 'taken', taken_by: 'take-open-work-mac', generation: 1 } };
-    return {};
-  };
-  const spawnRun = () => { const listeners = {}; setTimeout(() => { listeners.error?.(new Error('spawn claude ENOENT')); listeners.close?.(-2); }, 5); return { pid: undefined, on: (name, fn) => { listeners[name] = fn; } }; };
-  const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
-  const [ended] = await Promise.all(pass.runs);
-  assert.equal(ended.started, false);
-  assert.equal(existsSync(join(folder, 'resting.json')), false);
-  assert.match(calls.find(([path]) => path === '/handoffs/release')[1].because, /could not be started.*ENOENT/);
-  assert.match(calls.filter(([path]) => path === '/agents/publish').at(-1)[1].description, /could not start: spawn claude ENOENT/);
-});
 
 test('a usage-limit message that names its reset rests until then, in its own time zone; none named rests limit_rest_hours', () => {
   const now = Date.parse('2026-10-08T19:45:00.000Z');
@@ -572,15 +403,6 @@ test('a Claude settings file kept on this computer is added right after claude i
   assert.equal(plan({ ...base, settings: routed, open: [job('h1')] }).start[0].command[1], '--settings');
 });
 
-test('a job the account will not hand over is recorded and not run', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
-  const call = async path => (path === '/handoffs/open-page' ? { work: [job('h1')], agents: [], next_after: null } : path === '/handoffs/take' ? { handoff: null, note: 'h1 is not waiting' } : {});
-  let spawned = 0;
-  const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun: () => { spawned += 1; }, now: () => new Date(NOW) });
-  assert.deepEqual(pass.started, []);
-  assert.equal(spawned, 0);
-  assert.equal(startedRecords(folder).all().get('h1').refused, 'h1 is not waiting');
-});
 
 test('an answer saying to send again is sent again, and other refusals are not', async () => {
   const real = globalThis.fetch;
@@ -685,7 +507,7 @@ test('the helper runs one full pass over waiting work at a time, and one more wh
   release();
 });
 
-test('one full pass reads the open work once for sorting and taking, a page at a time', async () => {
+test('the ordinary open-work listing preserves first-page ownership and deduplicates agent rows', async () => {
   const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
   const pages = [];
   const call = async (path, body) => {
@@ -698,48 +520,9 @@ test('one full pass reads the open work once for sorting and taking, a page at a
   assert.deepEqual(listed.agents.map(card => card.agent_id), ['first', 'shared', 'second']);
   assert.equal(listed.agents.find(card => card.agent_id === 'shared').source_id, 'codex:latest');
   assert.deepEqual(pages, [null, 'h1']);
-  pages.length = 0;
-  await runTriage({ settings: { ...settingsFile, state_folder: folder }, call, computer: 'Mac', ask: async () => null, listed });
-  const pass = await runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), listed });
-  assert.deepEqual(pass.started, []);
-  assert.deepEqual(pages, [], 'sorting and taking read the list the pass already read');
-  assert.equal(pass.left['waits for its own chat'], 1, 'the first page source owner remains recognized');
-  assert.equal(pass.left['handed to a named agent'], undefined);
-  const direct = await runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW) });
-  assert.deepEqual(pages, [null, 'h1']);
-  assert.equal(direct.left['waits for its own chat'], 1, 'direct paging retains the same first page owner');
-  assert.equal(direct.left['handed to a named agent'], undefined);
 });
 
-test('one announced job is read by its id, never by listing every open job, even when it came from a chat', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
-  const calls = [];
-  const fromChat = job('h7', { input: { arrived: { source_id: 'codex:abc' } } });
-  const call = async (path, body) => {
-    calls.push([path, body]);
-    if (path === '/handoffs/read') return { handoff: body.handoff_id === 'h7' ? fromChat : job(body.handoff_id) };
-    if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [{ agent_id: 'chat-abc', takes_work: true, source_id: 'codex:abc' }], next_after: body.limit === 1 ? 'h1' : null };
-    return {};
-  };
-  writeFileSync(join(folder, settings.card.file), JSON.stringify({ at: NOW }), { flag: 'w' });
-  const run = (onlyHandoffId, knownAgents = null) => runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), onlyHandoffId, knownAgents });
-  await run('h3');
-  assert.deepEqual(calls.map(([path]) => path), ['/handoffs/read'], 'a job from no chat is one read');
-  calls.length = 0;
-  await run('h7');
-  assert.deepEqual(calls.map(([path, body]) => [path, body.limit ?? null]), [['/handoffs/read', null], ['/handoffs/open-page', 1]], 'a chat job reads one page, for the agent cards');
-  calls.length = 0;
-  await run('h7', [{ agent_id: 'chat-abc', takes_work: true, source_id: 'codex:abc' }]);
-  assert.deepEqual(calls.map(([path]) => path), ['/handoffs/read'], 'cards the caller already holds are not read again');
-});
 
-test('the event pass takes a priority-6 job it read by id as the person\'s own work, not "waits for triage"', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
-  const call = async (path, body) => (path === '/handoffs/read' ? { handoff: job(body.handoff_id, { priority: 6 }) } : {});
-  const triaged = { ...settings, headroom: OPEN, triage: settingsFile.triage, state_folder: folder };
-  const pass = await runPass({ locate: located, settings: triaged, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), onlyHandoffId: 'h4' });
-  assert.equal(pass.left['waits for triage'], undefined);
-});
 
 test('one failed page read is read again, so a dropped connection does not throw away the walk; a busy answer is not waited on twice', async () => {
   const waits = [];
@@ -860,70 +643,11 @@ test('the account source is data: the kept sign-in, pinned to the Mac, with the 
   assert.equal(settingsFile.work_mcp.bridge, './account-mcp-bridge.mjs');
 });
 
-// A step's answer shape, as the step's own asks.submit declares it (the same schema the workflow engine checks).
-const SUBMIT = { type: 'object', required: ['word'], properties: { word: { type: 'string', enum: ['ready'] } }, additionalProperties: false };
-const writeAnswer = (file, value) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(value)); };
 
-test('a task run is finished by this computer from its result file: the answer is checked against the submit shape, recorded, the acceptance saved, and the task finished', async () => {
-  const f = await jobFixture();
-  delete f.task().acceptance; // a step task names no acceptance until its run finishes it
-  f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
-  const file = resultFileOf(f.configured, 'calendar-task:synthetic');
-  const pass = await f.pass(() => f.child(() => writeAnswer(file, { result: { word: 'ready' }, evidence: 'I answered ready.' })));
-  await Promise.all(pass.runs);
-  assert.equal(f.task().status, 'Done', f.task().released?.words);
-  assert.equal(f.task().result, '{"word":"ready"}');
-  assert.deepEqual(f.task().answer, { word: 'ready' });
-  assert.deepEqual(f.task().acceptance.rules, [{ id: 'outcome', path: 'answer', required: true }]);
-  assert.equal(f.task().check.evidence[0].ref, file);
-});
 
-test('a retry after an earlier attempt saved the same acceptance finishes the task, and a different saved acceptance is never replaced', async () => {
-  const f = await jobFixture();
-  f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
-  f.task().acceptance = { outcome: f.task().outcome, target: { type: settingsFile.tasks.kind, id: 'calendar-task:synthetic' }, rules: [{ id: 'outcome', path: 'answer', required: true }] };
-  const file = resultFileOf(f.configured, 'calendar-task:synthetic');
-  const pass = await f.pass(() => f.child(() => writeAnswer(file, { result: { word: 'ready' }, evidence: 'Second attempt.' })));
-  await Promise.all(pass.runs);
-  assert.equal(f.task().status, 'Done', f.task().released?.words);
-  const other = await jobFixture();
-  other.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
-  const otherFile = resultFileOf(other.configured, 'calendar-task:synthetic');
-  const refused = await other.pass(() => other.child(() => writeAnswer(otherFile, { result: { word: 'ready' }, evidence: 'x' })));
-  await Promise.all(refused.runs);
-  assert.notEqual(other.task().status, 'Done');
-});
 
-test('a run whose answer breaks the submit shape is given its task back with the reason, never Done', async () => {
-  const f = await jobFixture();
-  f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
-  const file = resultFileOf(f.configured, 'calendar-task:synthetic');
-  const pass = await f.pass(() => f.child(() => writeAnswer(file, { result: { word: 'blue' }, evidence: 'I said blue.' })));
-  await Promise.all(pass.runs);
-  assert.notEqual(f.task().status, 'Done');
-  assert.match(f.task().released.words, /does not match the step's answer shape \(result\.word must be one of "ready"\)/);
-  assert.equal(f.task().answer, undefined);
-});
 
-test('a run that writes no readable result file gives its task back with the reason, never Done', async () => {
-  const f = await jobFixture();
-  f.task().asks = { do: 'Answer with the one word ready.', submit: SUBMIT, checks: [] };
-  const pass = await f.pass(() => f.child(() => {}));
-  await Promise.all(pass.runs);
-  assert.notEqual(f.task().status, 'Done');
-  assert.match(f.task().released.words, /wrote no readable result file/);
-});
 
-test('task worker leaves a task that names nobody: no run starts and the task stays To do', async () => {
-  const f = await jobFixture();
-  f.task().assignees = [];
-  const pass = await f.pass(() => { throw new Error('A task that names nobody must not start a run'); });
-  assert.deepEqual(pass.started, []);
-  assert.equal(pass.left['handed to nobody'], 1);
-  assert.equal(f.task().status, 'To do');
-  // The only write is the taker's own card (kept fresh, card.refresh_minutes); the task is never written.
-  assert.equal(f.calls.some(call => call.method === 'records:write' && (call.input?.records ?? []).some(record => !String(record.id).startsWith('ai:'))), false);
-});
 
 test('a turn runs as the AI its chat row names, so it takes that AI\'s login; a row that names none is its own AI', () => {
   const turn = (ref, extra = {}) => ({ handoff_id: ref, task: true, state: 'open', status: 'To do', assignees: [], priority: 'medium', sent_at: NOW,
@@ -954,120 +678,13 @@ test('a named turn and unnamed work wait for their provider reset without consum
   assert.equal(next.start[0].ai_id, 'claude', 'only the existing chosen alternative takes unnamed work; the named chat stays with its owner');
 });
 
-test('a taker with no fresh card publishes it on a pass with nothing to start, then not again until it is due; a failed refresh does not fail the pass', async () => {
-  const folder = tempFolder(join(tmpdir(), 'take-open-work-card-'));
-  const published = [];
-  const logged = [];
-  let refuse = false;
-  const call = async (path, body) => {
-    if (path === '/agents/publish') { if (refuse) throw new Error('store is down'); published.push(body.agent_id); return { agent_id: body.agent_id }; }
-    if (path === '/handoffs/read') return { handoff: job(body.handoff_id) };
-    return {};
-  };
-  let at = Date.parse(NOW);
-  const pass = () => runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(at), onlyHandoffId: 'h3', log: line => logged.push(line) });
-  await pass();
-  assert.equal(published.length, 1, 'no card yet: it is published although nothing starts');
-  at += (settings.card.refresh_minutes - 1) * 60_000;
-  await pass();
-  assert.equal(published.length, 1, 'a fresh card is not published again');
-  at += 2 * 60_000;
-  refuse = true;
-  await pass();
-  assert.equal(published.length, 1);
-  assert.equal(logged.filter(line => line.did === 'card not published').length, 1, 'a failed refresh is said, and the pass goes on');
-  refuse = false;
-  await pass();
-  assert.equal(published.length, 2, 'the next pass publishes it');
-});
 
-test('task worker claims through shared action and recognizes persisted checked completion', async () => {
-  const f = await jobFixture(); let artifact;
-  const pass = await f.pass(() => f.child(async () => { artifact = 'requested value'; assert.equal(artifact, 'requested value'); await f.finish(); }));
-  assert.deepEqual(pass.started, ['calendar-task:synthetic']);
-  assert.equal((await Promise.all(pass.runs))[0].finished, true);
-  assert.equal(f.task().status, 'Done');
-  assert.ok(f.task().check.evidence.length);
-});
 
-test('task watcher stops an old executor after same-AI claim replacement and preserves producer input', async () => {
-  const { EventEmitter } = await import('node:events');
-  const f = await jobFixture();
-  f.task().input = { card_id: 'fixture:card', because: 'The original reason' };
-  f.configured.busy = { ...f.configured.busy, check_every_seconds: 0.001 };
-  const listed = await f.wrap()('/handoffs/read', { handoff_id: 'calendar-task:synthetic' });
-  assert.deepEqual(listed.handoff.input, { card_id: 'fixture:card', because: 'The original reason' });
-  let stopped = false;
-  const child = new EventEmitter(); child.pid = process.pid;
-  child.kill = () => { stopped = true; setImmediate(() => child.emit('close', 1)); };
-  const pass = await f.pass(() => child);
-  const replacement = { ...f.task(), taken_at: '2026-11-08T01:00:00.000Z' };
-  f.held.set('calendar-task:synthetic', { type: 'calendar-task', value: replacement });
-  const fallback = setTimeout(() => child.emit('close', 1), 200);
-  try { await Promise.all(pass.runs); } finally { clearTimeout(fallback); }
-  assert.equal(stopped, true);
-  assert.equal(f.task().taken_at, replacement.taken_at, 'the ended old executor does not release the new claim');
-});
 
-test('two task workers racing the same record start one process total', async () => {
-  const f = await jobFixture(); let starts = 0;
-  const spawn = () => { starts += 1; return f.child(() => f.finish()); };
-  const passes = await Promise.all([f.pass(spawn), f.pass(spawn, { settings: { ...f.configured, state_folder: tempFolder(join(tmpdir(), 'synthetic-racing-worker-')) } })]);
-  await Promise.all(passes.flatMap(pass => pass.runs)); assert.equal(starts, 1);
-});
 
-test('task unfinished exits keep bounded continuation and park for review at the declared attempt limit', async () => {
-  const f = await jobFixture();
-  for (let attempt = 0; attempt < f.configured.tasks.max_attempts; attempt += 1) {
-    const pass = await f.pass(() => f.child());
-    assert.equal(pass.started.length, 1, `attempt ${attempt + 1}`);
-    assert.equal((await Promise.all(pass.runs))[0].finished, false);
-    const job = f.task();
-    assert.equal(job.status, attempt + 1 === f.configured.tasks.max_attempts ? 'Waiting' : 'To do'); assert.equal(job.continuation.owner, f.as);
-    assert.ok(job.continuation.action && job.continuation.reason && job.continuation.after); f.tick();
-  }
-  assert.equal((await f.pass(() => { throw new Error('Review is required before another executor starts'); })).started.length, 0);
-  assert.equal(f.held.size, 2, 'same task and canonical AI card before the consumer exists, no follow-up queue');
-  f.task().source = { evidence: 'fixture:new-evidence-after-review' };
-  await f.resume();
-  const reviewed = await f.pass(() => f.child(() => f.finish()));
-  assert.equal(reviewed.started.length, 1, 'an explicit reviewed resume is a new bounded execution cycle');
-  assert.equal((await Promise.all(reviewed.runs))[0].finished, true);
-});
 
-test('an explicit reviewed resume starts a fresh bounded cycle without changing the requested work', async () => {
-  const f = await jobFixture();
-  for (let n = 0; n < f.configured.tasks.max_attempts; n += 1) {
-    const pass = await f.pass(() => f.child()); await Promise.all(pass.runs);
-  }
-  assert.equal(f.task().status, 'Waiting');
-  f.tick(); await f.resume();
-  const resumed = await f.pass(() => f.child(() => f.finish()));
-  await Promise.all(resumed.runs);
-  assert.deepEqual(resumed.started, ['calendar-task:synthetic']);
-  assert.equal(f.task().status, 'Done');
-});
 
-test('task late take reply is recovered with the original key before another process starts', async () => {
-  const f = await jobFixture(); const original = f.raw.resource; let lose = true;
-  f.raw.resource = async (...args) => { const result = await original(...args); if (args[1] === 'tools:run' && args[2].tool === settingsFile.tasks.take_tool && lose) { lose = false; throw new Error('Synthetic transport lost reply'); } return result; };
-  const call = f.wrap();
-  const first = await f.pass(() => { throw new Error('Uncertain claim must not start'); }, { call });
-  assert.equal(first.started.length, 0);
-  assert.equal(startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic').claim_pending, true);
-  const next = await f.pass(() => f.child(() => f.finish()), { call }); await Promise.all(next.runs);
-  const takes = f.calls.filter(row => row.method === 'tools:run' && row.input.tool === settingsFile.tasks.take_tool);
-  assert.equal(takes[0].key, takes[1].key);
-  assert.equal(startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic').claim_pending ?? false, false);
-});
 
-test('task blocked work resumes by its shared action only when its continuation is due', async () => {
-  const f = await jobFixture();
-  Object.assign(f.task(), { status: 'Waiting', taken_by: f.as, taken_at: '2026-11-07T12:00:00.000Z', continuation: { owner: f.as, action: 'Read synthetic dependency', after: '2026-11-07T12:01:00.000Z', reason: 'Waiting for fixture' } });
-  assert.equal((await f.pass(() => { throw new Error('Too early'); })).started.length, 0); f.tick();
-  const pass = await f.pass(() => f.child(() => f.finish())); await Promise.all(pass.runs);
-  assert.equal(pass.started.length, 1); assert.ok(f.calls.some(row => row.input?.input?.action === 'resume'));
-});
 
 test('addressed MCP carrier protects the key and keeps request identity on busy retry', async () => {
   const requests = []; let attempt = 0;
@@ -1082,72 +699,9 @@ test('addressed MCP carrier protects the key and keeps request identity on busy 
 });
 
 
-test('task self-release cannot bypass the executor attempt bound', async () => {
-  const f = await jobFixture(); let starts = 0;
-  for (let attempt = 0; attempt < f.configured.tasks.max_attempts + 2; attempt += 1) {
-    const pass = await f.pass(() => { starts += 1; return f.child(() => f.move({ action: 'release', because: 'Synthetic child has partial effects; inspect first', continuation: { owner: f.as, action: 'Inspect existing synthetic effect before remaining work', after: '2026-11-07T12:20:00.000Z', reason: 'Synthetic partial outcome' } })); });
-    await Promise.all(pass.runs); f.tick();
-    // Make the continuation due without changing the job contract.
-    const current = f.task();
-    if (current.continuation) current.continuation.after = '2026-11-07T12:00:00.000Z';
-  }
-  assert.equal(starts, f.configured.tasks.max_attempts);
-  assert.equal(f.task().status, 'Waiting');
-});
 
-test('task asynchronous tool claims are read to completion before the child starts', async () => {
-  const f = await jobFixture(); const original = f.raw.resource; let pending, reads = 0;
-  f.raw.resource = async (address, method, input, key) => {
-    if (method === 'tools:run' && input.tool === settingsFile.tasks.take_tool) { pending = await original(address, method, input, key); return { task_id: 'synthetic-task', state: 'working' }; }
-    if (method === 'tools:read') { reads += 1; return { task_id: 'synthetic-task', state: 'completed', output: pending.result }; }
-    return original(address, method, input, key);
-  };
-  const pass = await f.pass(() => { assert.equal(reads, 1); return f.child(() => f.finish()); }, { call: f.wrap() });
-  assert.equal((await Promise.all(pass.runs))[0].finished, true);
-});
 
-for (const source of ['wf-step-answered', 'workflow-step-answered']) {
-  test(`a ${source} worker carries its exact claimed task and parent without borrowing the starter identity`, async () => {
-    const f = await jobFixture();
-    f.configured.tasks_store = 'synthetic-task-store';
-    const run = source === 'wf-step-answered' ? '/synthetic/wf/runs/one-workflow_proof' : { run: 'synthetic-engine-run' };
-    Object.assign(f.task(), { workflow: 'workflow:proof', told_as: { source, payload: { run, workflow: 'workflow:proof', step: 'answer' } } });
-    let launched;
-    const pass = await f.pass((program, args, options) => {
-      launched = JSON.parse(options.env[settingsFile.tasks.execution_context.environment]);
-      const receipt = JSON.parse(readFileSync(launched.receipt, 'utf8'));
-      assert.equal(receipt.request_key, launched.request_key);
-      assert.equal(receipt.taken_at, f.task().taken_at);
-      assert.equal(receipt.agent_id, f.as);
-      assert.equal(receipt.workflow_context.run, typeof run === 'string' ? run : run.run);
-      assert.equal(receipt.workflow_context.step, 'answer');
-      assert.equal(receipt.workflow_context.store, 'synthetic-task-store');
-      const prompt = args.find(arg => arg.includes('This computer has taken calendar-task'));
-      assert.ok(prompt.includes(`at ${f.task().taken_at}`), 'the actual command receives the exact claim timestamp');
-      assert.ok(!prompt.includes('{taken_at}'));
-      assert.equal(options.env.WF_ACTOR, process.env.WF_ACTOR, 'no parent actor is fabricated');
-      return f.child(() => f.finish());
-    });
-    assert.equal((await Promise.all(pass.runs))[0].finished, true);
-    assert.ok(launched.request_key);
-  });
-}
 
-test('an unrelated spawned task never inherits another task admission reference', async () => {
-  const f = await jobFixture();
-  const variable = settingsFile.tasks.execution_context.environment;
-  const previous = process.env[variable];
-  process.env[variable] = JSON.stringify({ receipt: '/synthetic/unrelated', request_key: 'wrong-claim' });
-  try {
-    const pass = await f.pass((program, args, options) => {
-      assert.equal(options.env[variable], undefined);
-      return f.child(() => f.finish());
-    });
-    assert.equal((await Promise.all(pass.runs))[0].finished, true);
-  } finally {
-    if (previous === undefined) delete process.env[variable]; else process.env[variable] = previous;
-  }
-});
 
 
 test('task local receipts keep distinct colon and underscore ids distinct', () => {
@@ -1158,84 +712,9 @@ test('task local receipts keep distinct colon and underscore ids distinct', () =
 });
 
 
-test('task unavailable final read retains exact claim recovery before the next backlog read', async () => {
-  const f = await jobFixture(); f.configured.page_retry = { backoff_seconds: [] }; const original = f.raw.resource;
-  let failJobRead = false, failBacklog = false;
-  f.raw.resource = async (address, method, input, key) => {
-    if (method === 'records:read' && input.id === 'calendar-task:synthetic' && failJobRead) throw new Error('Synthetic final read transport unavailable');
-    if (method === 'records:list' && failBacklog) throw new Error('Synthetic backlog unavailable');
-    return original(address, method, input, key);
-  };
-  const call = f.wrap();
-  const first = await f.pass(() => f.child(() => { failJobRead = true; }), { call });
-  const result = (await Promise.all(first.runs))[0];
-  assert.equal(result.finished, false);
-  assert.equal(result.released, false);
-  const receipt = startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic');
-  assert.ok(receipt.ended_at);
-  assert.equal(receipt.final_read_pending, true);
-  assert.equal(receipt.release_pending, true);
-  assert.equal(f.task().status, 'In progress');
-  const originalTakenAt = receipt.taken_at;
-  failJobRead = false; failBacklog = true;
-  await assert.rejects(f.pass(() => { throw new Error('Recovery must not spawn another child'); }, { call }), /Synthetic backlog unavailable/);
-  const recovered = f.task();
-  assert.equal(recovered.status, 'To do');
-  assert.equal(recovered.released_taken_at, originalTakenAt);
-  assert.equal(recovered.continuation.owner, f.as);
-  const updated = startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic');
-  assert.equal(updated.release_pending, false);
-  assert.equal(updated.final_read_pending, false);
-});
 
 
-for (const previous of ['release pending', 'worker disappeared']) {
-  test(`the full helper pass recovers ${previous} before a failed backlog read`, async () => {
-    const f = await jobFixture();
-    f.configured.page_retry = { backoff_seconds: [] };
-    const takenAt = '2026-11-07T11:00:00.000Z';
-    f.held.set(f.as, { type: 'ai', value: { label: 'Fixture worker' } });
-    Object.assign(f.task(), { status: 'In progress', taken_by: f.as, taken_at: takenAt });
-    const receipts = startedRecords(f.configured.state_folder);
-    receipts.claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as,
-      started_at: takenAt, taken_at: takenAt, executor_starts: 1,
-      ...(previous === 'release pending' ? { ended_at: '2026-11-07T11:01:00.000Z', release_pending: true } : {}) });
-    const original = f.raw.resource;
-    let readBacklog = false;
-    f.raw.resource = async (address, method, input, key) => {
-      if (method === 'records:list') {
-        readBacklog = true;
-        assert.equal(f.task().status, 'To do', 'the original claim is released before the first backlog page');
-        throw new Error('Synthetic backlog unavailable');
-      }
-      return original(address, method, input, key);
-    };
-    await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture', now: () => new Date('2026-11-07T12:00:00.000Z') }), /Synthetic backlog unavailable/);
-    assert.equal(readBacklog, true);
-    assert.equal(f.task().released_taken_at, takenAt);
-    assert.equal(f.task().continuation.owner, f.as);
-    assert.equal(receipts.all().get('calendar-task:synthetic').release_pending, false);
-  });
-}
 
-for (const status of ['Done', 'Not needed']) {
-  test(`the full helper pass keeps ${status} work unchanged when reconciling an old receipt`, async () => {
-    const f = await jobFixture();
-    f.configured.page_retry = { backoff_seconds: [] };
-    Object.assign(f.task(), { status, taken_by: f.as, taken_at: '2026-11-07T11:00:00.000Z' });
-    const before = structuredClone(f.task());
-    startedRecords(f.configured.state_folder).claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as,
-      started_at: '2026-11-07T11:00:00.000Z', taken_at: '2026-11-07T11:00:00.000Z', release_pending: true });
-    const original = f.raw.resource;
-    f.raw.resource = async (address, method, input, key) => {
-      if (method === 'records:list') throw new Error('Synthetic backlog unavailable');
-      return original(address, method, input, key);
-    };
-    await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Synthetic backlog unavailable/);
-    assert.deepEqual(f.task(), before);
-    assert.equal(f.calls.filter(row => row.method === 'tools:run').length, 0);
-  });
-}
 
 test('task recovery never borrows a newer same-AI claim timestamp when its original fence is missing', async () => {
   const current = { state: 'taken', taken_by: 'ai:synthetic-worker', taken_at: '2026-11-07T13:00:00.000Z' };
@@ -1264,21 +743,6 @@ test('task recovery preserves pending state on incomplete current readback and r
 });
 
 
-test('task missing original recovery fence stays pending across a pass without adopting a newer same-AI take', async () => {
-  const f = await jobFixture();
-  const current = f.task();
-  Object.assign(current, { status: 'In progress', taken_by: f.as, taken_at: '2026-11-07T12:00:00.000Z' });
-  const local = startedRecords(f.configured.state_folder);
-  local.claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as, started_at: '2026-11-07T11:00:00.000Z', ended_at: '2026-11-07T11:01:00.000Z', executor_starts: 1, release_pending: true });
-  const pass = await f.pass(() => { throw new Error('Unresolved recovery cannot start another executor'); });
-  assert.equal(pass.started.length, 0);
-  const retained = local.all().get('calendar-task:synthetic');
-  assert.equal(retained.release_pending, true);
-  assert.equal(retained.taken_at, undefined);
-  assert.equal(current.status, 'In progress');
-  assert.equal(current.taken_at, '2026-11-07T12:00:00.000Z');
-  assert.equal(f.calls.filter(row => row.method === 'tools:run').length, 0);
-});
 
 test('an AI row may name its own environment, which the job it starts carries (Codex reads its settings from CODEX_HOME)', () => {
   const codex = { id: 'codex', label: 'Codex', command: ['codex', 'exec', '{prompt}'], env: { CODEX_HOME: '/home/someone/.codex' } };
@@ -1287,4 +751,24 @@ test('an AI row may name its own environment, which the job it starts carries (C
   assert.deepEqual(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: scoped }).start[0].env, { CODEX_HOME: '/home/someone/.codex' });
   assert.equal(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: { ...scoped, ais: [{ ...codex, env: undefined }] } }).start[0].env, undefined);
   assert.throws(() => envOf({ id: 'x', env: { A: 1 } }), /names an env that is not names to text/);
+});
+
+// The former positive automatic-worker fixtures remain in Git history. Their task-owner
+// acceptance and concurrency contracts are not revoked; the retired runner must not enact them.
+test('retired pass cannot claim, finish, spawn or alter existing historical task receipts', async () => {
+  const f = await jobFixture();
+  Object.assign(f.task(), { status: 'In progress', taken_by: f.as, taken_at: NOW });
+  const receipts = startedRecords(f.configured.state_folder);
+  receipts.claim({ handoff_id: 'calendar-task:synthetic', mode: 'claim', agent_id: f.as,
+    started_at: NOW, taken_at: NOW, release_pending: true });
+  const beforeTask = structuredClone(f.task());
+  const beforeReceipt = structuredClone(receipts.all().get('calendar-task:synthetic'));
+  let starts = 0;
+  await assert.rejects(f.pass(() => { starts += 1; }), /Dedicated task taker retired/);
+  await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Dedicated task taker retired/);
+  await assert.rejects(runTriage({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Dedicated task taker retired/);
+  assert.equal(starts, 0);
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.task(), beforeTask);
+  assert.deepEqual(receipts.all().get('calendar-task:synthetic'), beforeReceipt);
 });
