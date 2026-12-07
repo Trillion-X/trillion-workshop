@@ -95,3 +95,17 @@ test('no prefix, no key, a bad bucket or region or an endpoint that is not an ht
   await assert.rejects(run({ store: 'x', prefix: 'a/' }, { endpoint: 'http://s3.example.test' }), /https address/);
   assert.equal(store.sent.length, 0);
 });
+
+test('a legitimate empty page is distinguishable from an invalid upstream response', async () => {
+  const input = { store: 'downloads-store', prefix: 'app/' };
+  const run = (xml: string) => listFileVersions(input, { store: STORE, fetchImpl: async () => new Response(xml, { status: 200 }) });
+  const empty = await run('<ListVersionsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated></ListVersionsResult>');
+  assert.deepEqual(empty.versions, []);
+  assert.equal(empty.truncated, false);
+  await assert.rejects(run('<html>upstream unavailable</html>'), /invalid file-version listing/);
+  await assert.rejects(run('<ListVersionsResult></ListVersionsResult>'), /valid truncation flag/);
+  await assert.rejects(run('<ListVersionsResult><IsTruncated>false</IsTruncated><Version><Key>a</Key><Size>not-a-size</Size></Version></ListVersionsResult>'), /invalid file version/);
+  await assert.rejects(run('<ListVersionsResult><IsTruncated>true</IsTruncated></ListVersionsResult>'), /without a next key marker/);
+  const zero = await run('<ListVersionsResult><IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId><Size>0</Size><LastModified>2026-12-07T00:00:00Z</LastModified></Version></ListVersionsResult>');
+  assert.equal(zero.versions[0].size, 0);
+});
