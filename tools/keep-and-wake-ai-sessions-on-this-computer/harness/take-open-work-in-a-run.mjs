@@ -178,39 +178,9 @@ export function missingLogins(settings, names) {
   return [...new Set(pooled)].filter(name => !names.includes(name));
 }
 
-async function main(argv) {
-  if (argv.includes('--keep-settings-only')) {
-    if (argv.length !== 3 || argv[0] !== '--keep-settings-only' || argv[1] !== '--home' || !argv[2]) throw settingsRefusal('settings_arguments', 'Use --keep-settings-only --home <existing absolute home>; this mode takes no worker arguments.');
-    let input;
-    try { input = JSON.parse(readFileSync(0, 'utf8')); } catch { throw settingsRefusal('settings_request', 'The settings-only request must be valid JSON.'); }
-    process.stdout.write(`${JSON.stringify(keepSettingsOnly(input, argv[2]))}\n`);
-    return;
-  }
-  const values = runValues(argv);
-  const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
-  if (!input.settings || typeof input.settings !== 'object' || Array.isArray(input.settings)) throw new Error('The run\'s input names no settings for this computer\'s taker.');
-  // HOME first: the taker's modules read their folders from it when they load.
-  process.env.HOME = values.kept_home;
-  const logins = mountedLogins(input.logins);
-  const names = Object.keys(logins);
-  const settings = { ...runSettings(input.settings, values), ...(names.length ? { vault: { from: 'run mounts' } } : {}) };
-  const missing = missingLogins(settings, names);
-  if (missing.length) throw new Error(`The settings pool logins the run was not handed: ${missing.join(', ')}.`);
-  const { keepRunValues } = await import('./vault-value.mjs');
-  keepRunValues(logins);
-  keepRunSettings(settings, values.kept_home);
-  const log = line => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), part: 'take-given-tasks', said: line })}\n`);
-  const helperRules = JSON.parse(readFileSync(new URL('./wake-sessions.json', import.meta.url), 'utf8'));
-  const { chosenAi } = await import('./chosen-ai.mjs');
-  if (!chosenAi(helperRules)) {
-    process.stderr.write(`${takerData.words.no_chosen_ai}\n`);
-    process.exitCode = 1;
-    return;
-  }
-  const { start } = await import('./wake-handlers/take-open-work.mjs');
-  start({ rules: helperRules, log });
-  // The handler's timer does not hold the process open (it is unref'd for the helper); the engine's session does, through this.
-  setInterval(() => {}, 2 ** 30);
+// Historical helpers above are retained for reading/test fixtures; this executable no longer writes settings or starts a worker.
+async function main() {
+  throw Object.assign(new Error("Dedicated task taker retired; the actual requesting AI owns its work."), {code: "retired_task_taker", exit: 2});
 }
 
 const isEntryScript = () => {
