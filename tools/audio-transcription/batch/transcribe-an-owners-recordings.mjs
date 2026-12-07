@@ -37,6 +37,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { askThroughTheEngine, contentKindOf, contentKindStatement } from './content-kind.mjs';
+import { checkHeardSegments } from './check-heard-segments.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
@@ -299,10 +300,8 @@ export async function transcribeRecordings(input, deps = {}) {
           }
         }
         const heard = await hear(wav, out);
-        // each segment keeps its words' own seconds (in the recording's time) when the shape names a words column
-        const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
-          words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
-            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.type === 'filler' ? { filler: true } : {}), ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
+        // Validate before content classification, any transcript replacement or a done receipt.
+        const segments = checkHeardSegments(heard, Boolean(shape.segment.words));
         // What the recording is (DATA `content_kind`): measured, judged through tool:ask-a-model, written onto its things row in the
         // same transaction as its keep; a shape with segment.only_when reads it, or the kind its row already has.
         let kind = null, kindStatement = null;
