@@ -41,17 +41,36 @@ const xmlText = (xml: string, tag: string) => {
 
 // The versions of one ListObjectVersions page, delete markers left out.
 export function parseVersions(xml: string) {
-  const versions: FileVersion[] = [...xml.matchAll(/<Version>([\s\S]*?)<\/Version>/g)].map(([, block]) => ({
-    name: xmlText(block, 'Key') ?? '',
-    file_id: xmlText(block, 'VersionId') ?? '',
-    size: Number(xmlText(block, 'Size') ?? 0),
-    uploaded_at: xmlText(block, 'LastModified') ?? '',
-  }));
+  // A successful HTTP status is not proof that the response is a version listing.
+  // Never treat an upstream HTML/error response or malformed page as an empty bucket.
+  if (!/<ListVersionsResult(?:\s[^>]*)?>[\s\S]*<\/ListVersionsResult>\s*$/.test(xml)) {
+    throw new Error('The store returned an invalid file-version listing.');
+  }
+  const truncatedText = xmlText(xml, 'IsTruncated');
+  if (truncatedText !== 'true' && truncatedText !== 'false') {
+    throw new Error('The store returned a file-version listing without a valid truncation flag.');
+  }
+  const versions: FileVersion[] = [...xml.matchAll(/<Version>([\s\S]*?)<\/Version>/g)].map(([, block]) => {
+    const name = xmlText(block, 'Key');
+    const file_id = xmlText(block, 'VersionId');
+    const sizeText = xmlText(block, 'Size');
+    const uploaded_at = xmlText(block, 'LastModified');
+    const size = Number(sizeText);
+    if (!name || !file_id || !sizeText || !/^\d+$/.test(sizeText) || !Number.isSafeInteger(size) || !uploaded_at) {
+      throw new Error('The store returned an incomplete or invalid file version.');
+    }
+    return { name, file_id, size, uploaded_at };
+  });
+  const next_key_marker = xmlText(xml, 'NextKeyMarker') ?? null;
+  const next_version_id_marker = xmlText(xml, 'NextVersionIdMarker') ?? null;
+  if (truncatedText === 'true' && !next_key_marker) {
+    throw new Error('The store returned a truncated file-version listing without a next key marker.');
+  }
   return {
     versions,
-    truncated: xmlText(xml, 'IsTruncated') === 'true',
-    next_key_marker: xmlText(xml, 'NextKeyMarker') ?? null,
-    next_version_id_marker: xmlText(xml, 'NextVersionIdMarker') ?? null,
+    truncated: truncatedText === 'true',
+    next_key_marker,
+    next_version_id_marker,
   };
 }
 
