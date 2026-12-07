@@ -38,6 +38,7 @@ account are the person's settings (or the request's), and the frame probe keeps 
 """
 import argparse
 import json
+import math
 import os
 import pathlib
 import struct
@@ -83,8 +84,11 @@ class Reader:
         self.env = dict(os.environ, **{k: str(v) for k, v in (spec.get('env') or {}).items()})
         self.bytes_fetched = 0
         self.reads = 0
+        self.max_bytes = None
 
     def read(self, ident, offset, length, tmp):
+        if self.max_bytes is not None and self.bytes_fetched + length > self.max_bytes:
+            raise Refusal('read budget would be exceeded before fetching another range')
         out = f'{tmp}/range.bin'
         fill = {'store': self.request['store'], 'account': self.request['account'], 'identity': ident,
                 'out': out, 'offset': str(offset), 'length': str(length)}
@@ -92,6 +96,8 @@ class Reader:
             run = subprocess.run([word.format(**fill) for word in self.spec['argv']], cwd=self.cwd, env=self.env, capture_output=True, text=True)
             if run.returncode == 0 and self.marker in run.stdout:
                 data = pathlib.Path(out).read_bytes()
+                if self.max_bytes is not None and len(data) != length:
+                    raise Refusal('storage reader returned a short or oversized range')
                 self.bytes_fetched += len(data)
                 self.reads += 1
                 return data
@@ -186,6 +192,121 @@ def window(ident, start, end, out):
             'audio_reads': len(ranges), 'audio_bytes': fetched, 'out': out}
 
 
+
+def video_window(ident, start, end, out, max_bytes):
+    """Extract an exact silent picture interval with original presentation timing.
+
+    Read the source MP4 index, select packets from the preceding random-access
+    point through the following GOP boundary, and decode only that range.
+    The index supplies the expected displayed frames; the written video is
+    independently probed. Never export audio, subtitle/data tracks or source
+    metadata. This is extraction, not anonymization or a rights decision.
+    """
+    if not all(math.isfinite(t) for t in (start, end)) or not 0 <= start < end:
+        raise Refusal("video interval must be finite and run forward")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
+        raise Refusal("video mode requires a positive max_bytes read budget")
+    target = pathlib.Path(out)
+    if target.suffix.lower() != ".mp4":
+        raise Refusal("video mode requires an .mp4 output")
+    if target.exists():
+        raise Refusal("output already exists; do not overwrite an existing clip")
+    if not target.parent.is_dir():
+        raise Refusal("output parent folder does not exist")
+    # Include headers/index and every media range in the one read budget.
+    READER.max_bytes = max_bytes
+    with tempfile.TemporaryDirectory() as tmp:
+        sparse = sparse_copy(ident, tmp)
+        # Restrict the sparse path to ordinary camera MP4s with an index
+        # following the media. A fragmented file or early moov must use a
+        # reader that can prove the full layout; never guess from holes.
+        boxes = walk_boxes(ident, tmp)
+        if not any(kind == "mdat" for kind, _, _ in boxes):
+            raise Refusal("video mode needs a camera MP4 with media before moov")
+        args = ['ffprobe', '-v', 'error', '-fflags', '+noparse+nofillin',
+                '-select_streams', 'v:0', '-show_streams', '-show_packets',
+                '-read_intervals', f'{max(0, start-30):.9f}%{end+30:.9f}',
+                '-show_entries', 'stream=codec_name,start_time,width,height:packet=pts_time,dts_time,pos,size,flags',
+                '-of', 'json', sparse]
+        probe = subprocess.run(args, capture_output=True, text=True, check=True, timeout=120)
+        data = json.loads(probe.stdout)
+        streams = data.get('streams') or []
+        if len(streams) != 1 or streams[0].get('codec_name') not in ('h264', 'hevc'):
+            raise Refusal("video mode needs an indexed H.264 or HEVC picture stream")
+        stream = streams[0]
+        if abs(float(stream.get('start_time', 'nan'))) > 1e-6 or not math.isfinite(float(stream.get('start_time', 'nan'))):
+            raise Refusal("nonzero stream start needs explicit source timeline mapping")
+        packets = data.get('packets') or []
+        try:
+            pts = [float(p['pts_time']) for p in packets]
+            dts = [float(p['dts_time']) for p in packets]
+            spans = [(int(p['pos']), int(p['size'])) for p in packets]
+        except (KeyError, TypeError, ValueError) as error:
+            raise Refusal("source index does not provide complete packet timing and byte ranges") from error
+        if not pts or not all(math.isfinite(t) for t in pts+dts) or any(b <= a for a,b in zip(dts,dts[1:])):
+            raise Refusal("source packet decode order is not established")
+        keys = [i for i,p in enumerate(packets) if 'K' in p.get('flags', '')]
+        before = [i for i in keys if pts[i] <= start]
+        after = [i for i in keys if pts[i] >= end]
+        if not before or not after or after[0] <= before[-1]:
+            raise Refusal("could not establish both enclosing GOP boundaries; choose an interior interval")
+        first, last = before[-1], after[0]
+        # The following random-access packet is included as a decode boundary.
+        selected = spans[first:last+1]
+        times = sorted(t for t in pts[first:last+1] if start <= t < end)
+        if not times or len(set(times)) != len(times):
+            raise Refusal("source index does not establish unique frames in the requested interval")
+        media = [(at, at+size) for kind,at,size in boxes if kind == "mdat"]
+        if any(size <= 0 or not any(a <= pos and pos+size <= b for a,b in media) for pos,size in selected):
+            raise Refusal("video packet byte range is outside the indexed media box")
+        # Do not merge across interleaved audio or other private tracks.
+        ranges = join_ranges(selected, 0)
+        with open(sparse, 'r+b') as f:
+            for pos, size in ranges:
+                f.seek(pos)
+                f.write(read_range(ident, pos, size, tmp))
+        partial = target.parent / ('.' + target.name + '.' + next(tempfile._get_candidate_names()) + '.mp4')
+        try:
+            # Copy timestamps from source, trim on its clock, then normalize
+            # only the origin. Lossless H.264 preserves the decoded pixels;
+            # passthrough prevents duplicated or dropped frames.
+            cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+                   '-err_detect', 'explode', '-copyts', '-ss', f'{pts[first]:.9f}',
+                   '-i', sparse, '-map', '0:v:0', '-an', '-sn', '-dn',
+                   '-map_metadata', '-1', '-map_chapters', '-1',
+                   '-vf', f'trim=start={start:.9f}:end={end:.9f},setpts=PTS-STARTPTS',
+                   '-fps_mode', 'passthrough', '-frames:v', str(len(times)),
+                   '-c:v', 'libx264', '-crf', '0', '-preset', 'fast',
+                   '-movflags', '+faststart', str(partial)]
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=180)
+            measured = subprocess.run(['ffprobe', '-v', 'error', '-show_frames', '-show_streams',
+                                       '-show_entries', 'frame=best_effort_timestamp_time:stream=codec_type,width,height',
+                                       '-of', 'json', str(partial)], capture_output=True, text=True, check=True, timeout=120)
+            if measured.stderr.strip():
+                raise Refusal("extracted clip has decode errors")
+            decoded = json.loads(measured.stdout)
+            actual = [float(f['best_effort_timestamp_time']) for f in decoded.get('frames', [])]
+            expected = [t-times[0] for t in times]
+            out_streams = decoded.get('streams', [])
+            if (len(out_streams) != 1 or out_streams[0].get('codec_type') != 'video'
+                    or out_streams[0].get('width') != stream.get('width')
+                    or out_streams[0].get('height') != stream.get('height')
+                    or len(actual) != len(expected)
+                    or any(not math.isfinite(a) or abs(a-b) > 0.001 for a,b in zip(actual,expected))):
+                raise Refusal("written clip does not match the source frame grid and single-video-stream contract")
+            # Atomically link the new file; fails rather than replacing a
+            # file another run has kept in the meantime.
+            os.link(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
+    return {'mode': 'video', 'identity': ident, 'from': start, 'to': end,
+            'first_source_frame_s': times[0], 'last_source_frame_s': times[-1],
+            'source_frame_times_s': times, 'video_frames': len(times),
+            'video_packets': len(selected), 'video_reads': len(ranges),
+            'video_bytes': sum(size for _,size in ranges), 'audio_removed': True,
+            'out': out}
+
+
 def configured(request):
     """The request with the person's storage settings filled in: defaults < settings row < run settings < top-level keys."""
     settings = request_settings(request, DEFAULTS, folder=FOLDER, tool=TOOL)
@@ -207,8 +328,12 @@ def run(request, base=None):
         if not isinstance(request.get('at'), (int, float)):
             raise Refusal('at is required in frame mode: the second to take the frame at')
         answer = frame(request['identity'], float(request['at']), out)
+    elif mode == 'video':
+        if not all(isinstance(request.get(k), (int, float)) and not isinstance(request[k], bool) for k in ('from', 'to')):
+            raise Refusal('from and to are required in video mode')
+        answer = video_window(request['identity'], float(request['from']), float(request['to']), out, request.get('max_bytes'))
     elif mode != 'window':
-        raise Refusal('mode is "window" or "frame"')
+        raise Refusal('mode is "window", "frame" or "video"')
     elif not all(isinstance(request.get(k), (int, float)) for k in ('from', 'to')) or request['to'] <= request['from']:
         raise Refusal('from and to are required in window mode: seconds into the file, with to after from')
     else:
