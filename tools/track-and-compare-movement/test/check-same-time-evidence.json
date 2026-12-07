@@ -28,10 +28,19 @@
       "seconds": 90
     },
     {
-      "id": "generate-catalogue",
+      "id": "catalogue-is-current",
       "run": [
         "node",
-        "{checkout}/test-helpers/write-tool-catalogue.mjs"
+        "--test",
+        "{checkout}/test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 90
+    },
+    {
+      "id": "validate-existing-kits",
+      "run": [
+        "node",
+        "{checkout}/test-helpers/every-item-kit.mjs"
       ],
       "seconds": 90
     }
