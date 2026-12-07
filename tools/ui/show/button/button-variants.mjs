@@ -50,6 +50,8 @@ export const buttonVariants = cva(
         /** Destructive: the look's danger colour in the words and edge on a neutral face, never a fill, so it can never
          *  be mistaken for the strong action, which wears the look's accent (one-look-rules `destructive-is-never-a-fill`). */
         danger: 'border border-status-error/40 bg-transparent text-status-error font-semibold hover:bg-status-error/10',
+        /** Quiet destructive icon: neutral at rest, danger colour only on hover or focus. */
+        'danger-hover': 'border border-[var(--border-primary)] bg-[var(--glass-bg-subtle)] text-[var(--text-secondary)] hover:border-status-error/40 hover:bg-status-error/10 hover:text-status-error focus-visible:text-status-error',
         accent: 'border-transparent bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30',
         solid: 'border-transparent font-semibold bg-[var(--button-primary-bg)] text-[var(--button-primary-text)] hover:bg-[var(--button-primary-bg-hover)] bg-[image:var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
         success: 'border-transparent bg-status-success/20 text-status-success hover:bg-status-success/30',
