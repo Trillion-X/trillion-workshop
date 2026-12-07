@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE.parent.parent / "read-a-videos-shape" / "do-work"))
 from estimate_pose import content_digest
 from read_videos_shape import Refusal, probe_frame_grid
 from same_time_pose import compare_same_time_pose
+from same_time_landmarks import compare_landmarks
 
 
 def read_side(side, tolerance):
@@ -49,7 +50,7 @@ def check(request):
                 "source_frames": ag["frames"], "derivative_frames": bg["frames"]}
     if not a.get("engine") or a["engine"] != b.get("engine"):
         return {**base, "passed": False, "reasons": ["pose_engine_metadata_mismatch"]}
-    return {**base, **compare_same_time_pose(
+    result = {**base, **compare_same_time_pose(
         a, b, request["source"]["track_id"], request["derivative"]["track_id"],
         source_size=(ag["width"], ag["height"]), derivative_size=(bg["width"], bg["height"]),
         joints=policy["joints"], min_confidence=policy["min_confidence"],
@@ -57,6 +58,21 @@ def check(request):
         max_joint_error_fraction=policy["max_joint_error_fraction"],
         min_frames=policy["min_frames"], expected_frames=ag["frames"], expected_fps=ag["fps"],
         required_frame_indices=policy.get("required_frame_indices", []))}
+    # Optional marked evidence is measured on the same independently decoded grid.
+    # A pose-only caller keeps its original response and meaning.
+    if "landmarks" in request:
+        spec = request["landmarks"]
+        source_marks = json.loads(Path(spec["source"]).read_text(encoding="utf-8"))
+        derivative_marks = json.loads(Path(spec["derivative"]).read_text(encoding="utf-8"))
+        evidence = compare_landmarks(source_marks, derivative_marks,
+            source_digest=ad, derivative_digest=bd, frame_count=ag["frames"],
+            source_size=(ag["width"], ag["height"]), derivative_size=(bg["width"], bg["height"]),
+            policy=spec["policy"])
+        result["pose_passed"] = result["passed"]
+        result["landmark_evidence"] = evidence
+        result["passed"] = result["passed"] and evidence["passed"]
+        result["reasons"].extend("landmarks:" + why for why in evidence["reasons"])
+    return result
 
 
 def main():
