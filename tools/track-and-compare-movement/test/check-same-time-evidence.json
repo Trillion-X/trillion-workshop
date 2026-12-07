@@ -28,6 +28,15 @@
       "seconds": 90
     },
     {
+      "id": "camera-range-window",
+      "run": [
+        "python3",
+        "-B",
+        "{checkout}/tools/pull-a-time-window-from-a-stored-camera-file/test/test_pull_window.py"
+      ],
+      "seconds": 180
+    },
+    {
       "id": "catalogue-is-current",
       "run": [
         "node",
