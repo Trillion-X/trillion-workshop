@@ -33,13 +33,26 @@ export async function startWorkflowRun(input, { door = readDoor(), fetchImpl = f
   if (typeof runInput !== 'object' || Array.isArray(runInput)) throw new Error('input must be an object.');
   const recipes = await sqlRows(door, database, 'select recipe from workflow_recipes where recipe = $1', [workflow], `recipe:${workflow}:${Date.now()}`, fetchImpl);
   if (!recipes.length) throw new Error(`no workflow ${workflow} in the person's workflow_recipes; the run was not started.`);
-  let wakes;
+  let wakeList;
   try {
-    wakes = (await operate(door, 'wake:list', { kind: KIND }, `wake-list:${workflow}:${Date.now()}`, fetchImpl)).wakes ?? [];
+    wakeList = await operate(door, 'wake:list', { kind: KIND }, `wake-list:${workflow}:${Date.now()}`, fetchImpl);
   } catch (error) {
     throw new Error(`the engine would not list its wakes (wake:list), so the waiter ${WAITER} could not be checked; the run was not started. ${error.message}`);
   }
-  if (!wakes.some(wake => wake.id === WAITER && wake.tool === WAITER_TOOL && wake.switched_on === true)) {
+  // The engine may retain the disabled declaration and enable a computer-specific instance.
+  // A start fact is not addressed to one instance: refuse an incomplete or ambiguous list rather than dispatch twice.
+  if (wakeList.next != null || !Array.isArray(wakeList.wakes)) {
+    throw new Error('incomplete wake list; the run was not started.');
+  }
+  const active = wakeList.wakes.filter(wake => wake.switched_on === true);
+  if (active.length > 1) {
+    throw new Error(`multiple active wakes for ${KIND}; the run was not started. Resolve the ambiguous waiter configuration first.`);
+  }
+  const wake = active[0];
+  const fact = wake?.on?.fact;
+  const named = wake?.id === WAITER || (typeof wake?.id === 'string' && wake.id.startsWith(`${WAITER}/`) && wake.id.length > WAITER.length + 1);
+  const unfiltered = fact?.match == null || (typeof fact.match === 'object' && !Array.isArray(fact.match) && Object.keys(fact.match).length === 0);
+  if (!named || wake?.tool !== WAITER_TOOL || wake.switch_stands === false || fact?.kind !== KIND || !Array.isArray(fact.from) || !fact.from.includes('run') || !unfiltered) {
     throw new Error(`no live waiter ${WAITER} in the engine's wakes; the run was not started.`);
   }
   const eventId = `workflow-run-start:${randomUUID()}`;

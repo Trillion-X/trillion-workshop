@@ -75,3 +75,57 @@ test('a start a wake hears answers how many heard it', async () => {
   const started = await start(fakeDoor());
   assert.equal(started.heard_by, 1);
 });
+
+// The same declaration can be instantiated under a computer-specific wake id.
+const waiter = (id, switched_on = true, other = {}) => ({
+  id, switched_on, tool: 'tool:run-a-workflow', switch_stands: true,
+  on: { fact: { kind: 'workflow-chosen-from-rows', from: ['run'] } }, ...other,
+});
+const original = 'a-workflow-was-chosen';
+
+test('an off declaration and its one active computer-specific instance send exactly one unchanged fact', async () => {
+  const fake = fakeDoor({ wakes: [waiter(original, false), waiter(`${original}/elestio`)] });
+  const started = await start(fake, { input: { request: 'proof' } });
+  assert.equal(fake.sent().length, 1);
+  assert.equal(fake.sent()[0].input.event_id, started.event_id);
+  assert.deepEqual(fake.sent()[0].input.payload, { recipe: WORKFLOW, database: DATABASE, input: JSON.stringify({ request: 'proof', fact_id: started.event_id }), started_by: CALLER });
+});
+
+test('two active instances are refused before any dispatch', async () => {
+  const fake = fakeDoor({ wakes: [waiter(original), waiter(`${original}/elestio`)] });
+  await assert.rejects(start(fake), /multiple active|ambiguous/);
+  assert.equal(fake.sent().length, 0);
+});
+
+test('an unrelated active waiter alongside the intended waiter is refused conservatively', async () => {
+  const fake = fakeDoor({ wakes: [waiter(original), waiter('another-start-waiter')] });
+  await assert.rejects(start(fake), /multiple active|ambiguous/);
+  assert.equal(fake.sent().length, 0);
+});
+
+test('a misleading prefix and an empty instance suffix do not identify a valid waiter', async () => {
+  for (const id of [`${original}-other`, `${original}/`]) {
+    const fake = fakeDoor({ wakes: [waiter(id)] });
+    await assert.rejects(start(fake), /no live waiter/);
+    assert.equal(fake.sent().length, 0);
+  }
+});
+
+test('an instance with the wrong tool, stale switch, wrong sender, or an unexplained match filter is refused', async () => {
+  for (const other of [
+    { tool: 'tool:unrelated' },
+    { switch_stands: false },
+    { on: { fact: { kind: 'workflow-chosen-from-rows', from: ['sender'] } } },
+    { on: { fact: { kind: 'workflow-chosen-from-rows', from: ['run'], match: { database: 'different' } } } },
+  ]) {
+    const fake = fakeDoor({ wakes: [waiter(`${original}/elestio`, true, other)] });
+    await assert.rejects(start(fake), /no live waiter/);
+    assert.equal(fake.sent().length, 0);
+  }
+});
+
+test('an incomplete wake list cannot prove that only one waiter will receive the fact', async () => {
+  const fake = fakeDoor({ wakes: [waiter(original)], wakeNext: 'another-page' });
+  await assert.rejects(start(fake), /incomplete wake list/);
+  assert.equal(fake.sent().length, 0);
+});
