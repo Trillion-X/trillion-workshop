@@ -498,26 +498,30 @@ function switchesAfter(options, standing) {
  * only names the program is not a mover. Answers [{ pid, target }], or throws when the process list cannot be read.
  */
 export function moversRunning(pin, listed = readProcessSnapshotSync()) {
-  const uncertain=()=>{throw refused('A complete process snapshot is unavailable, so another mover of this place cannot be ruled out.');};
+  const uncertain=(reason, program)=>{
+    // Report only kernel-derived identifiers and completeness flags, not argv or paths.
+    const evidence=program ? `; pid=${program.pid}; executable_known=${Boolean(program.executable)}; argv_complete=${program.command_complete}; uid=${Number.isSafeInteger(program.uid)&&program.uid>=0?program.uid:'unknown'}` : '';
+    throw refused(`A complete process snapshot is unavailable, so another mover of this place cannot be ruled out. [${reason}${evidence}]`);
+  };
   listed=checkedSnapshot(listed);
-  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain();
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain('process_snapshot_incomplete');
   const node=program=>/^node(\.exe)?$/.test(String(program??'').replace(/ \(deleted\)$/,'').split('/').pop());
   const movers=[];
   for(const program of listed.programs) {
     if(program.pid===process.pid||program.zombie===true||program.exited===true)continue;
     if(program.command_complete!==true||!Array.isArray(program.argv)||!program.argv.length) {
       // An executable path may rule out Node; a display name or clipped argv may not.
-      if(typeof program.executable!=='string'||!program.executable||node(program.executable)||node(program.name))uncertain();
+      if(typeof program.executable!=='string'||!program.executable||node(program.executable)||node(program.name))uncertain('possible_mover_arguments_incomplete',program);
       continue;
     }
     const [binary,file,...rest]=program.argv;
     if(!node(program.executable)&&!node(binary)&&!node(program.name))continue;
     if(file?.split('/').pop()!=='move-a-workshop-place.mjs') {
       // Unknown Node flag/loader forms that mention a mover are not proof of absence.
-      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain();
+      if(rest.some(word=>word.split('/').pop()==='move-a-workshop-place.mjs'))uncertain('possible_mover_invocation_unknown',program);
       continue;
     }
-    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain();
+    if(!rest.includes('--pin')||rest.some((word,index)=>word==='--pin'&&(typeof rest[index+1]!=='string'||rest[index+1].startsWith('--'))))uncertain('possible_mover_pin_invalid',program);
     if(rest.some((word,index)=>word==='--pin'&&rest[index+1]===pin))
       movers.push({pid:program.pid,target:rest[rest.indexOf('--commit')+1]??null});
   }
