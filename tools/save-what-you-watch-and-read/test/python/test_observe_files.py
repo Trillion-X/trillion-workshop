@@ -4,8 +4,12 @@
 # `next_since` finds nothing until a file changes; `most` cuts newest first and says there is more; a window opens no
 # file; a link that leaves the folder is skipped and named, never followed; paths that leave the folder are refused;
 # accounts are found by a folder-name prefix; `with_hash` gives a content identity within its size bound.
+import json
 import os
 import pathlib
+import shutil
+import subprocess
+import sys
 import tempfile
 
 import support  # noqa: E402,F401  (read-data on the import path)
@@ -132,3 +136,34 @@ def test_directories_are_observed_only_when_asked_and_are_known_by_their_state()
 
 def test_a_folder_that_is_not_a_folder_is_refused():
     _refused("/no/such/folder/anywhere", {"source_ref": "s"}, "not a folder")
+
+
+def test_name_only_scan_starts_without_the_packed_identity_dependency():
+    # Recreate a worker with the scanner file but without the sibling identity package.
+    # Isolated Python also ignores the caller's PYTHONPATH and user site packages.
+    with tempfile.TemporaryDirectory() as temp:
+        isolated = pathlib.Path(temp)
+        script = isolated / "tool" / "read-data" / "observe_files.py"
+        script.parent.mkdir(parents=True)
+        shutil.copyfile(of.__file__, script)
+        folder = isolated / "granted"
+        folder.mkdir()
+        (folder / "page.jpg").write_bytes(b"synthetic page")
+
+        def run(request):
+            return subprocess.run(
+                [sys.executable, "-I", "-S", str(script), str(folder)],
+                input=json.dumps({"source_ref": "s", **request}),
+                capture_output=True, text=True, check=False,
+            )
+
+        for request in ({}, {"window": 1, "with_hash": True}):
+            answer = run(request)
+            assert answer.returncode == 0, answer.stderr
+            observations = json.loads(answer.stdout)["result"]["observations"]
+            assert [o["native_ref"] for o in observations] == ["page.jpg"]
+            assert observations[0]["content_hash"] is None
+
+        answer = run({"with_hash": True})
+        assert answer.returncode != 0
+        assert "refresh the tool package" in json.loads(answer.stdout)["error"]
