@@ -1,7 +1,9 @@
 // Pure adapter for a kept appearance transformation, not a new asset store.
-// The caller supplies the existing content identity function (makeHashCodeHexFromJson)
-// and records/file facts read from the owner's existing recording-facts and Files stores.
+// Reuse the existing canonical content identity owner. Callers supply the records/file facts
+// read from the owner's existing recording-facts and Files stores.
 // A cache hit is only a candidate. Current use authority and independent checks still govern editing/publication.
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+
 const identityPattern = /^1f:[0-9a-f]{64}$/;
 const identity = (value, label) => {
   if (typeof value !== 'string' || !identityPattern.test(value)) throw new TypeError(`${label} must be an exact content identity`);
@@ -56,14 +58,13 @@ export function transformationSpec(request) {
     reference_identities: references,
   };
 }
-export function transformationAddress(request, identityOf) {
+export function transformationAddress(request) {
   const spec = transformationSpec(request);
-  if (typeof identityOf !== 'function') throw new TypeError('Supply the existing content identity function');
-  const fingerprint = identity(identityOf(spec), 'specification fingerprint');
+  const fingerprint = identity(makeHashCodeHexFromJson(spec), 'specification fingerprint');
   return { identity: spec.source_identity, fact: 'video-transformation', part: `${spec.start_us}:${spec.end_us}`, fingerprint, spec };
 }
-export function findKeptTransformation(request, { identityOf, records, files }) {
-  const address = transformationAddress(request, identityOf);
+export function findKeptTransformation(request, { records, files }) {
+  const address = transformationAddress(request);
   if (!Array.isArray(records) || !Array.isArray(files)) throw new TypeError('Read the owner records and Files facts first');
   const { identity: source, fact, part, fingerprint, spec } = address;
   const found = records.filter(row => row.identity === source && row.fact === fact && row.part === part && row.fingerprint === fingerprint);
@@ -72,7 +73,7 @@ export function findKeptTransformation(request, { identityOf, records, files }) 
   const row = found[0].value;
   if (!row || row.state !== 'complete') return { action: 'review', address, reason: 'previous attempt is not complete; resolve its outcome before retrying' };
   try {
-    if (identityOf(transformationSpec(row.spec)) !== fingerprint) throw new Error('stored request does not match its fingerprint');
+    if (makeHashCodeHexFromJson(transformationSpec(row.spec)) !== fingerprint) throw new Error('stored request does not match its fingerprint');
     identity(row.derivative_identity, 'derivative');
     word(row.generation_ref, 'generation receipt');
     if ([source, spec.input_clip_identity, ...spec.reference_identities].includes(row.derivative_identity)) throw new Error('derivative is not a distinct asset');

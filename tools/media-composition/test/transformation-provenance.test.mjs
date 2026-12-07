@@ -1,16 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { transformationAddress, findKeptTransformation } from '../read-data/transformation-provenance.mjs';
-// Fixture identity function only; production must pass the existing BLAKE3 identity owner.
-const fixtureIdentity = value => '1f:' + createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const id = c => '1f:' + c.repeat(64);
 const request = {source_identity:id('a'),input_clip_identity:id('b'),start_us:1000000,end_us:6000000,provider:'provider',model_revision:'model@revision',operation:'appearance-only',parameters:{prompt:'neutral style',audio:'silent'},reference_identities:[id('c')]};
-const address = transformationAddress(request, fixtureIdentity);
+const address = transformationAddress(request);
 const row = {...address, value:{spec:address.spec,state:'complete',derivative_identity:id('d'),generation_ref:'prediction-example'}};
 const file = {identity:id('d'),media_type:'video/mp4',byte_length:100};
-const find = (overrides={}) => findKeptTransformation(request,{identityOf:fixtureIdentity,records:[row],files:[file],...overrides});
-test('identifies exact source interval, input bytes, provider revision and parameters',()=>{for(const patch of [{end_us:6000001},{input_clip_identity:id('e')},{model_revision:'model@other'},{parameters:{prompt:'another',audio:'silent'}},{reference_identities:[]}])assert.notEqual(transformationAddress({...request,...patch},fixtureIdentity).fingerprint,address.fingerprint);});
+const find = (overrides={}) => findKeptTransformation(request,{records:[row],files:[file],...overrides});
+test('identifies exact source interval, input bytes, provider revision and parameters',()=>{for(const patch of [{end_us:6000001},{input_clip_identity:id('e')},{model_revision:'model@other'},{parameters:{prompt:'another',audio:'silent'}},{reference_identities:[]}])assert.notEqual(transformationAddress({...request,...patch}).fingerprint,address.fingerprint);});
 test('reuses only exact existing file candidate, without granting rights',()=>{const x=find();assert.equal(x.action,'candidate');assert.equal(x.derivative_identity,id('d'));assert.deepEqual(x.requires,['current-use-authority','independent-transformation-checks']);});
 test('missing record does not claim a completed transform',()=>assert.equal(find({records:[]}).action,'not-kept'));
 test('pending generation is not a reason to repeat a paid request',()=>assert.equal(find({records:[{...row,value:{...row.value,state:'pending'}}]}).action,'review'));
@@ -18,10 +16,15 @@ test('missing stored bytes require review, not regeneration',()=>assert.equal(fi
 test('conflicting record requires review',()=>assert.equal(find({records:[row,row]}).action,'review'));
 test('different spec with same stored fingerprint is rejected',()=>assert.equal(find({records:[{...row,value:{...row.value,spec:{...address.spec,operation:'different'}}}]}).action,'review'));
 test('original cannot be called a transformed result',()=>assert.equal(find({records:[{...row,value:{...row.value,derivative_identity:id('b')}}],files:[{...file,identity:id('b')}]}).action,'review'));
-test('invalid intervals, unpinned revision and nonfinite params are refused',()=>{for(const patch of [{end_us:0},{model_revision:''},{parameters:{strength:NaN}},{source_identity:'url'}])assert.throws(()=>transformationAddress({...request,...patch},fixtureIdentity));});
-test('does not cache a floating provider model revision',()=>{for(const model_revision of ['latest','provider/model:latest','model@stable','model/current','default'])assert.throws(()=>transformationAddress({...request,model_revision},fixtureIdentity),/fixed model revision/);});
-test('missing entries in the ordered reference list are refused',()=>assert.throws(()=>transformationAddress({...request,reference_identities:new Array(1)},fixtureIdentity),/exact content identity/));
-test('sparse arrays and circular parameter objects are refused',()=>{const cyclic={};cyclic.self=cyclic;for(const parameters of [{frames:new Array(2)},cyclic])assert.throws(()=>transformationAddress({...request,parameters},fixtureIdentity),/sparse arrays|cycle/);});
+test('invalid intervals, unpinned revision and nonfinite params are refused',()=>{for(const patch of [{end_us:0},{model_revision:''},{parameters:{strength:NaN}},{source_identity:'url'}])assert.throws(()=>transformationAddress({...request,...patch}));});
+test('does not cache a floating provider model revision',()=>{for(const model_revision of ['latest','provider/model:latest','model@stable','model/current','default'])assert.throws(()=>transformationAddress({...request,model_revision}),/fixed model revision/);});
+test('missing entries in the ordered reference list are refused',()=>assert.throws(()=>transformationAddress({...request,reference_identities:new Array(1)}),/exact content identity/));
+test('sparse arrays and circular parameter objects are refused',()=>{const cyclic={};cyclic.self=cyclic;for(const parameters of [{frames:new Array(2)},cyclic])assert.throws(()=>transformationAddress({...request,parameters}),/sparse arrays|cycle/);});
 test('a reference asset is not a generated derivative',()=>assert.equal(find({records:[{...row,value:{...row.value,derivative_identity:id('c')}}],files:[{...file,identity:id('c')}]}).action,'review'));
 test('conflicting derivative facts require review in either order',()=>{for(const wrong of [{...file,byte_length:101},{...file,media_type:'image/png'},{...file,byte_length:0}]){assert.equal(find({files:[file,wrong]}).action,'review');assert.equal(find({files:[wrong,file]}).action,'review');}});
 test('different names of identical derivative bytes can still reuse the same candidate',()=>assert.equal(find({files:[{...file,name:'/one.mp4'},{...file,name:'/two.mp4'}]}).action,'candidate'));
+
+test('uses the canonical BLAKE3 identity of the exact normalized spec',()=>assert.equal(address.fingerprint, makeHashCodeHexFromJson(address.spec)));
+test('object key order, including nested parameters, cannot cause a repeat generation',()=>{const a={...request,parameters:{look:{a:1,b:2},audio:'silent'}};const b={...request,parameters:{audio:'silent',look:{b:2,a:1}}};assert.equal(transformationAddress(a).fingerprint,transformationAddress(b).fingerprint);});
+test('reference list order remains meaningful',()=>assert.notEqual(transformationAddress({...request,reference_identities:[id('c'),id('e')]}).fingerprint,transformationAddress({...request,reference_identities:[id('e'),id('c')]}).fingerprint));
+test('fixture hash cannot override the canonical identity',()=>assert.equal(transformationAddress(request,()=>id('f')).fingerprint,address.fingerprint));
