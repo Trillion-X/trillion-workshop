@@ -81,5 +81,48 @@ class LandmarkTests(unittest.TestCase):
             self.compare()
 
 
+    def test_contact_separation_passes(self):
+        self.policy["separations"] = {"contact_gap": {"first": "tip", "second": "ball",
+            "frames": [2], "max_error_fraction": .01, "max_distance_fraction": .18}}
+        self.assertTrue(self.compare()["passed"])
+
+    def test_equal_but_wrong_contact_gap_fails(self):
+        self.policy["separations"] = {"contact_gap": {"first": "tip", "second": "ball",
+            "frames": [2], "max_error_fraction": .01, "max_distance_fraction": .05}}
+        self.assertIn("bounds:separation:contact_gap", self.compare()["reasons"])
+
+    def test_contact_gap_changes_within_absolute_bound(self):
+        self.policy["separations"] = {"contact_gap": {"first": "tip", "second": "ball",
+            "frames": [2], "max_error_fraction": .005, "max_distance_fraction": .3}}
+        self.b["frames"][2]["points"]["tip"] = [58, 30]
+        self.assertIn("error:separation:contact_gap", self.compare()["reasons"])
+
+    def test_missing_separation_mark_fails(self):
+        self.policy["separations"] = {"contact_gap": {"first": "tip", "second": "ball",
+            "frames": [2], "max_error_fraction": .01}}
+        self.b["frames"][2]["points"]["tip"] = None
+        self.assertIn("missing:separation:contact_gap", self.compare()["reasons"])
+
+    def test_event_order_within_individual_tolerances(self):
+        self.policy["events"] = {"prepare": {"max_error_frames": 2},
+                                 "contact": {"max_error_frames": 2}}
+        self.policy["event_order"] = ["prepare", "contact"]
+        self.a["events"]["prepare"] = 1
+        self.b["events"]["prepare"] = 3
+        self.assertIn("error:event_order:derivative", self.compare()["reasons"])
+        self.assertNotIn("error:event:prepare", self.compare()["reasons"])
+
+    def test_ordered_events_pass(self):
+        self.policy["events"]["prepare"] = {"max_error_frames": 0}
+        self.policy["event_order"] = ["prepare", "contact"]
+        self.a["events"]["prepare"] = self.b["events"]["prepare"] = 1
+        self.assertTrue(self.compare()["passed"])
+
+    def test_order_requires_declared_events(self):
+        self.policy["event_order"] = ["prepare", "contact"]
+        with self.assertRaisesRegex(ValueError, "distinct required events"):
+            self.compare()
+
+
 if __name__ == "__main__":
     unittest.main()
