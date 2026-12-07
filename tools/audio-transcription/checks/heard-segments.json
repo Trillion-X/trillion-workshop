@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "check-heard-segments-and-batch",
+      "run": [
+        "node",
+        "--test",
+        "tools/audio-transcription/test/check-heard-segments.test.mjs",
+        "tools/audio-transcription/test/transcribe-an-owners-recordings.test.mjs"
+      ],
+      "seconds": 90
+    }
+  ]
+}
