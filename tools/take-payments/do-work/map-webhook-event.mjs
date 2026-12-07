@@ -32,6 +32,7 @@
 
 import { readFileSync } from 'node:fs';
 import { invoicedOrderOf, settledOrderOf } from '../read-data/order-lines.mjs';
+import { signedQuoteReceiptOf } from '../read-data/signed-quote-receipt.mjs';
 
 function isRecord(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -151,6 +152,14 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object)
     : stripeEvent.type === 'invoice.paid' ? invoicedOrderOf(stripeEvent.data?.object) : undefined;
   if (orderLines === null) return null;
+  const providerObject = stripeEvent.data?.object;
+  const quoteMetadata = stripeEvent.type === 'invoice.paid'
+    ? providerObject?.parent?.subscription_details?.metadata ?? providerObject?.subscription_details?.metadata ?? providerObject?.metadata
+    : providerObject?.metadata;
+  const quoteReceipt = signedQuoteReceiptOf(quoteMetadata);
+  if (quoteReceipt === null) return null;
+  // A signed receipt says what was reserved, not that money arrived.
+  if (quoteReceipt && isCheckout && !['paid', 'no_payment_required'].includes(providerObject?.payment_status)) return null;
   if (skipWhenHolds(stripeEvent, rule.skip_when)) return null; // the one-time Checkout's PaymentIntent: its completed session is the payment
   if (invoiceNeedingPaymentIntent(stripeEvent) && !paymentIntent) {
     throw new Error(`webhook-event-map: ${stripeEvent.type} ${stripeEvent.data?.object?.id} needs its PaymentIntent before it is mapped.`);
@@ -173,6 +182,7 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   if (key) attributes.provider_object_ref = key;
   // Provenance the revenue/audit trail always carries.
   attributes.provider_event_id = stripeEvent.id;
+  if (quoteReceipt) attributes.quote_receipt = quoteReceipt;
   if (orderLines) attributes.order_lines = orderLines;
   if (stripeEvent.type === 'charge.dispute.created') attributes.full_reversal = true;
 

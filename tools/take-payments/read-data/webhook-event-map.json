@@ -698,6 +698,9 @@
         "subscription_status": {
           "literal": "active"
         },
+        "payment_status": {
+          "literal": "paid"
+        },
         "offer_id": {
           "path": [
             "data",

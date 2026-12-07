@@ -53,6 +53,7 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
   const episodes = new Map();
   const orders = new Map();
   const reversals = new Map();
+  const reversedItems = new Map();
   for (const effect of [...(effects ?? [])].filter(object).sort(order)) {
     const ref = episodeOf(effect, lifecycle);
     const transition = transitionFor(effect, lifecycle);
@@ -68,6 +69,14 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episode.events.push({ effect_id: effect.effect_id, kind: effect.kind, at: occurredAt(effect) });
     episodes.set(ref, episode);
     const material = effect.material;
+    if (present(material?.order_line_key)) {
+      episode.order_line_key = material.order_line_key;
+      // A full reversal of a specific purchased item must not be undone by
+      // replay or a later renewal of that same original order episode.
+      if (transition.to === 'ended' && material.full_reversal === true && !reversedItems.has(ref)) {
+        reversedItems.set(ref, occurredAt(effect));
+      }
+    }
     if (transition.to === 'active' && Array.isArray(material?.order_lines) && !orders.has(ref)) {
       orders.set(ref, { lines: material.order_lines, amount: Number(material.amount_due_today_cents), currency: material.currency, at: occurredAt(effect), subject: effect.subject, payment: present(material.provider_object_ref) ? String(material.provider_object_ref) : null });
     }
@@ -92,6 +101,11 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episode.state = refund ? 'ended' : 'active';
     if (refund) episode.ended_at = refund.at;
     else delete episode.ended_at;
+  }
+  for (const [ref, at] of reversedItems) {
+    const episode = episodes.get(ref);
+    episode.state = 'ended';
+    episode.ended_at = at;
   }
   return [...episodes.values()];
 }
@@ -129,7 +143,11 @@ export function currentCapabilityState({ effects, offers, lifecycle, subject, no
   // An offer that asks for no money is held by everyone, with no episode.
   const free = [...offerById.values()].filter(offer => (offer.price_options ?? []).every(option => !(option?.amount_cents > 0))).map(offer => offer.id);
   const activeEpisodes = episodes.filter(episode => episode.state === 'active').flatMap(episode => {
-    if (!Array.isArray(episode.order_lines)) return offerById.has(episode.offer_id) ? [episode] : [];
+    if (!Array.isArray(episode.order_lines)) {
+      const offer = offerById.get(episode.offer_id);
+      if (!offer || (episode.order_line_key && !optionOf(offer, episode.price_option_id))) return [];
+      return [episode];
+    }
     return episode.order_lines.flatMap(({ offer_id, price_option_id }) => {
       const offer = offerById.get(offer_id);
       const option = offer ? optionOf(offer, price_option_id) : null;

@@ -3,6 +3,7 @@ import { paymentScheduleFromTheWire } from '../read-data/when-money-is-taken.ts'
 import webhookEventMap from '../read-data/webhook-event-map.json' with { type: 'json' };
 import { checkoutPaymentIntentMetadata } from './map-webhook-event.mjs';
 import { ORDER_LINES_KEY } from '../read-data/order-lines.mjs';
+import { quoteMetadataFrom, signedQuoteMetadataOf, SIGNED_QUOTE_METADATA_KEYS } from '../read-data/signed-quote-receipt.mjs';
 import {
   howStripeTakesASchedule,
   whatTheCheckoutDoes,
@@ -68,6 +69,8 @@ export type CreateHostedSessionInput = {
     validated_amount_cents?: number;
     /** The payment owner's encoded one-time order receipt. */
     order_lines?: string;
+    /** Receipt from the bound, original signed commerce authority, not buyer metadata. */
+    quote_receipt?: { attemptId: string; quoteReservationId: string; policyHash: string; effectsHash: string; subject: string };
     /** Authoritative total expected on the first subscription invoice. */
     initial_amount_cents?: number;
     cadence?: string;
@@ -264,6 +267,10 @@ export function sessionRequestBody(session: CreateHostedSessionInput['session'])
   const metadata = callerMetadataOf(session.metadata);
   if (offerId) metadata.offer_id = offerId;
   if (clientRef) metadata.checkout_attempt_id = clientRef;
+  if (session.quote_receipt) {
+    if (session.quote_receipt.attemptId !== clientRef) throw new HostedSessionError('The admitted quote belongs to a different checkout attempt.', 400);
+    Object.assign(metadata, signedQuoteMetadataOf(session.quote_receipt));
+  }
   if (unitCount > 0) metadata.unit_count = String(unitCount);
   const priceOptionId = text(session.price_option_id);
   const validatedAmountCents = positiveInt(session.validated_amount_cents);
@@ -388,6 +395,7 @@ function subscriptionRecurringCents(subscription: Record<string, unknown>): numb
 
 /** The keys this file writes into a checkout session's and its subscription's metadata for the grant path. A caller's metadata may not use them. */
 const GRANT_METADATA_KEYS = [
+  ...SIGNED_QUOTE_METADATA_KEYS,
   'offer_id', 'checkout_attempt_id', 'unit_count', 'price_option_id', 'validated_amount_cents', 'cadence',
   'initial_amount_cents', 'installment_count', 'installments_paid', 'customer_email',
   ORDER_LINES_KEY, 'order_currency',
@@ -608,6 +616,8 @@ export type CompletedCheckout = {
   payment_intent: string | null;
   invoice_id: string | null;
   journey_visitor: string | null;
+  quote_metadata?: Record<string, unknown>;
+  payment_status?: string | null;
   order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown };
 };
 
@@ -657,6 +667,7 @@ export async function listCompletedHostedSessions(input: unknown, { send }: { se
         payment_intent: text(candidate.payment_intent) || null,
         invoice_id: text(candidate.invoice) || null,
         journey_visitor: text(metadata.journey_visitor) || null,
+        ...(quoteMetadataFrom(metadata) ? { quote_metadata: quoteMetadataFrom(metadata), payment_status: text(candidate.payment_status) || null } : {}),
         ...(Object.hasOwn(metadata, ORDER_LINES_KEY) ? { order_receipt: {
           order_lines: metadata[ORDER_LINES_KEY], order_currency: metadata.order_currency,
           validated_amount_cents: metadata.validated_amount_cents, payment_status: candidate.payment_status,
