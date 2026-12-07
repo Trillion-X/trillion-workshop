@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { transformationAddress, findKeptTransformation } from '../read-data/transformation-provenance.mjs';
+// Fixture identity function only; production must pass the existing BLAKE3 identity owner.
+const fixtureIdentity = value => '1f:' + createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const id = c => '1f:' + c.repeat(64);
+const request = {source_identity:id('a'),input_clip_identity:id('b'),start_us:1000000,end_us:6000000,provider:'provider',model_revision:'model@revision',operation:'appearance-only',parameters:{prompt:'neutral style',audio:'silent'},reference_identities:[id('c')]};
+const address = transformationAddress(request, fixtureIdentity);
+const row = {...address, value:{spec:address.spec,state:'complete',derivative_identity:id('d'),generation_ref:'prediction-example'}};
+const file = {identity:id('d'),media_type:'video/mp4',byte_length:100};
+const find = (overrides={}) => findKeptTransformation(request,{identityOf:fixtureIdentity,records:[row],files:[file],...overrides});
+test('identifies exact source interval, input bytes, provider revision and parameters',()=>{for(const patch of [{end_us:6000001},{input_clip_identity:id('e')},{model_revision:'model@other'},{parameters:{prompt:'another',audio:'silent'}},{reference_identities:[]}])assert.notEqual(transformationAddress({...request,...patch},fixtureIdentity).fingerprint,address.fingerprint);});
+test('reuses only exact existing file candidate, without granting rights',()=>{const x=find();assert.equal(x.action,'candidate');assert.equal(x.derivative_identity,id('d'));assert.deepEqual(x.requires,['current-use-authority','independent-transformation-checks']);});
+test('missing record does not claim a completed transform',()=>assert.equal(find({records:[]}).action,'not-kept'));
+test('pending generation is not a reason to repeat a paid request',()=>assert.equal(find({records:[{...row,value:{...row.value,state:'pending'}}]}).action,'review'));
+test('missing stored bytes require review, not regeneration',()=>assert.equal(find({files:[]}).action,'review'));
+test('conflicting record requires review',()=>assert.equal(find({records:[row,row]}).action,'review'));
+test('different spec with same stored fingerprint is rejected',()=>assert.equal(find({records:[{...row,value:{...row.value,spec:{...address.spec,operation:'different'}}}]}).action,'review'));
+test('original cannot be called a transformed result',()=>assert.equal(find({records:[{...row,value:{...row.value,derivative_identity:id('b')}}],files:[{...file,identity:id('b')}]}).action,'review'));
+test('invalid intervals, unpinned revision and nonfinite params are refused',()=>{for(const patch of [{end_us:0},{model_revision:''},{parameters:{strength:NaN}},{source_identity:'url'}])assert.throws(()=>transformationAddress({...request,...patch},fixtureIdentity));});
