@@ -1,0 +1,57 @@
+{
+  "steps": [
+    {
+      "id": "same-time-pose",
+      "run": [
+        "python3",
+        "-B",
+        "{checkout}/tools/track-and-compare-movement/test/test_same_time_pose.py"
+      ],
+      "seconds": 90
+    },
+    {
+      "id": "same-time-landmarks",
+      "run": [
+        "python3",
+        "-B",
+        "{checkout}/tools/track-and-compare-movement/test/test_same_time_landmarks.py"
+      ],
+      "seconds": 90
+    },
+    {
+      "id": "encoded-video-evidence",
+      "run": [
+        "python3",
+        "-B",
+        "{checkout}/tools/track-and-compare-movement/test/test_check_same_time_pose.py"
+      ],
+      "seconds": 90
+    },
+    {
+      "id": "camera-range-window",
+      "run": [
+        "python3",
+        "-B",
+        "{checkout}/tools/pull-a-time-window-from-a-stored-camera-file/test/test_pull_window.py"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "catalogue-is-current",
+      "run": [
+        "node",
+        "--test",
+        "{checkout}/test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 90
+    },
+    {
+      "id": "validate-existing-kits",
+      "run": [
+        "node",
+        "{checkout}/test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 90
+    }
+  ]
+}
