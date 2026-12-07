@@ -1,7 +1,7 @@
 {
   "kind": "package-set-records",
   "record_set": "track-and-compare-movement-tool-rows",
-  "what_this_is": "The Workshop rows for the track-and-compare-movement folder: three scripts the person's AI runs on the person's own computer to follow a pointed-at object through a clip, to read people's joints from a clip, and to line up two movements by phase.",
+  "what_this_is": "The Workshop rows for the track-and-compare-movement folder: three scripts the person's AI runs on the person's own computer to follow a pointed-at object through a clip, to read people's joints from a clip, and to line up two movements by phase. Includes a same-time pose evidence check for appearance-only video edits.",
   "records": [
     {
       "payload": {
@@ -194,17 +194,55 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["video", "output", "start", "end", "time", "points", "model"],
+          "required": [
+            "video",
+            "output",
+            "start",
+            "end",
+            "time",
+            "points",
+            "model"
+          ],
           "properties": {
-            "video": { "type": "string", "description": "The video file, put where {video} is in the command." },
-            "output": { "type": "string", "description": "A folder that does not exist yet, put where {output} is." },
-            "start": { "type": "number", "minimum": 0, "description": "Second the stretch begins, put where {start} is." },
-            "end": { "type": "number", "description": "Second the stretch ends, at most 30 after start, put where {end} is." },
-            "time": { "type": "number", "description": "The second the person pointed at, from start up to but not including end, put where {time} is." },
-            "points": { "type": "string", "description": "JSON text: a list of {x, y, include} where x and y are 0 to 1 across and down the picture and include is true for a point inside the object and false for one outside it. At least one must be inside. Put where {points} is, which is inside single quotes." },
-            "fps": { "type": "integer", "minimum": 1, "maximum": 30, "description": "Masks per second, 12 if the person says nothing, put where {fps} is." },
-            "model": { "type": "string", "description": "The SAM 2 video model name in the local Hugging Face cache, put where {model} is." },
-            "device": { "type": "string", "description": "cpu, mps or cuda, put where {device} is." }
+            "video": {
+              "type": "string",
+              "description": "The video file, put where {video} is in the command."
+            },
+            "output": {
+              "type": "string",
+              "description": "A folder that does not exist yet, put where {output} is."
+            },
+            "start": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Second the stretch begins, put where {start} is."
+            },
+            "end": {
+              "type": "number",
+              "description": "Second the stretch ends, at most 30 after start, put where {end} is."
+            },
+            "time": {
+              "type": "number",
+              "description": "The second the person pointed at, from start up to but not including end, put where {time} is."
+            },
+            "points": {
+              "type": "string",
+              "description": "JSON text: a list of {x, y, include} where x and y are 0 to 1 across and down the picture and include is true for a point inside the object and false for one outside it. At least one must be inside. Put where {points} is, which is inside single quotes."
+            },
+            "fps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "description": "Masks per second, 12 if the person says nothing, put where {fps} is."
+            },
+            "model": {
+              "type": "string",
+              "description": "The SAM 2 video model name in the local Hugging Face cache, put where {model} is."
+            },
+            "device": {
+              "type": "string",
+              "description": "cpu, mps or cuda, put where {device} is."
+            }
           }
         },
         "output_schema": {
@@ -429,14 +467,36 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["video", "out", "checkpoint"],
+          "required": [
+            "video",
+            "out",
+            "checkpoint"
+          ],
           "properties": {
-            "video": { "type": "string", "description": "The video file, put where {video} is in the command." },
-            "out": { "type": "string", "description": "The track file to write, put where {out} is." },
-            "checkpoint": { "type": "string", "description": "Path of a downloaded ultralytics pose model, put where {checkpoint} is." },
-            "device": { "type": "string", "description": "cpu, mps or cuda, put where {device} is." },
-            "conf": { "type": "number", "description": "The lowest person confidence to keep, put where {conf} is; 0.3 if the person says nothing." },
-            "max_frames": { "type": "integer", "description": "Stop after this many frames, put where {max_frames} is; 0 for the whole video." }
+            "video": {
+              "type": "string",
+              "description": "The video file, put where {video} is in the command."
+            },
+            "out": {
+              "type": "string",
+              "description": "The track file to write, put where {out} is."
+            },
+            "checkpoint": {
+              "type": "string",
+              "description": "Path of a downloaded ultralytics pose model, put where {checkpoint} is."
+            },
+            "device": {
+              "type": "string",
+              "description": "cpu, mps or cuda, put where {device} is."
+            },
+            "conf": {
+              "type": "number",
+              "description": "The lowest person confidence to keep, put where {conf} is; 0.3 if the person says nothing."
+            },
+            "max_frames": {
+              "type": "integer",
+              "description": "Stop after this many frames, put where {max_frames} is; 0 for the whole video."
+            }
           }
         },
         "output_schema": {
@@ -659,12 +719,29 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["clip", "reference", "out"],
+          "required": [
+            "clip",
+            "reference",
+            "out"
+          ],
           "properties": {
-            "clip": { "type": "string", "description": "The pose track of the movement being compared, put where {clip} is in the command." },
-            "reference": { "type": "string", "description": "The pose track of the movement it is compared with, put where {reference} is." },
-            "out": { "type": "string", "description": "The alignment file to write, put where {out} is." },
-            "gamma": { "type": "number", "minimum": 0, "description": "0 for hard warping, above 0 for soft; 0.1 if the person says nothing. Put where {gamma} is." }
+            "clip": {
+              "type": "string",
+              "description": "The pose track of the movement being compared, put where {clip} is in the command."
+            },
+            "reference": {
+              "type": "string",
+              "description": "The pose track of the movement it is compared with, put where {reference} is."
+            },
+            "out": {
+              "type": "string",
+              "description": "The alignment file to write, put where {out} is."
+            },
+            "gamma": {
+              "type": "number",
+              "minimum": 0,
+              "description": "0 for hard warping, above 0 for soft; 0.1 if the person says nothing. Put where {gamma} is."
+            }
           }
         },
         "output_schema": {
@@ -885,11 +962,23 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["spec", "out"],
+          "required": [
+            "spec",
+            "out"
+          ],
           "properties": {
-            "spec": { "type": "string", "description": "A JSON file, put where {spec} is in the command: {encode?: {width, height, fps, crf, preset}, layout: h or v, bg?, left: {clip, kp, peak, label?, corner?, flip?, track_id?, label_size?, sync?}, right: {same}, passes: [{id, half, speed?, smooth?, still?, label_suffix?}], crop?: {min_confidence, pad_height, pad_width}, voice_audio?}. clip is a video file, kp its pose track file, peak the second to centre on, half the seconds each way. sync (on one side only) is a phase_sync.v1 file or object from phase_sync.py: that side plays its speed pieces so its swing reaches each phase with the other side's, and the two peaks must be the sync's contacts. smooth: true (only with speed below 1) makes in-between frames for slow motion; still: SECONDS holds both sides at their peaks. With variants, passes may be empty: the variants' passes are used." },
-            "out": { "type": "string", "description": "The edit file to write, put where {out} is. With variants, one edit per shape at this name with .9x16 or .16x9 before .json." },
-            "variants": { "type": "string", "description": "Optional. A variants file, put where {variants} is: tools/track-and-compare-movement/do-work/comparison-variants.json makes a 9:16 stacked (1080x1920) and a 16:9 side by side (1920x1080) edit, each with a 1x pass, 0.5x, 0.25x and 0.1x smooth slow motion and a contact still." }
+            "spec": {
+              "type": "string",
+              "description": "A JSON file, put where {spec} is in the command: {encode?: {width, height, fps, crf, preset}, layout: h or v, bg?, left: {clip, kp, peak, label?, corner?, flip?, track_id?, label_size?, sync?}, right: {same}, passes: [{id, half, speed?, smooth?, still?, label_suffix?}], crop?: {min_confidence, pad_height, pad_width}, voice_audio?}. clip is a video file, kp its pose track file, peak the second to centre on, half the seconds each way. sync (on one side only) is a phase_sync.v1 file or object from phase_sync.py: that side plays its speed pieces so its swing reaches each phase with the other side's, and the two peaks must be the sync's contacts. smooth: true (only with speed below 1) makes in-between frames for slow motion; still: SECONDS holds both sides at their peaks. With variants, passes may be empty: the variants' passes are used."
+            },
+            "out": {
+              "type": "string",
+              "description": "The edit file to write, put where {out} is. With variants, one edit per shape at this name with .9x16 or .16x9 before .json."
+            },
+            "variants": {
+              "type": "string",
+              "description": "Optional. A variants file, put where {variants} is: tools/track-and-compare-movement/do-work/comparison-variants.json makes a 9:16 stacked (1080x1920) and a 16:9 side by side (1920x1080) edit, each with a 1x pass, 0.5x, 0.25x and 0.1x smooth slow motion and a contact still."
+            }
           }
         },
         "output_schema": {
@@ -918,6 +1007,56 @@
         ],
         "provenance": {
           "source": "ported from bitfield-packages packages/motion-comparison (author-comparison-edl.py): the edit builder; the record connectors and the old engine's clip and pose address maps are not carried."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-a-videos-pose-at-the-same-time",
+        "label": "Check that an edited video preserves joint movement at the same time (runs on your computer)",
+        "job": "Compare an appearance-edited video with its original at the exact same frame times, without retiming or aligning away movement errors",
+        "description": "Reads two local videos and their existing pose.keypoints.v1 files. Independently measures decoded frame grids and binds each pose track to the exact video bytes. Refuses different sampling, dimensions incompatible in aspect ratio, different pose engines, missing frames and insufficient joint evidence. Checks named joints in screen coordinates normalized by frame height, under explicit confidence, coverage, time and movement tolerances, including every joint at required critical frames. This is a locked-camera 2D pose check only, not an overall transformation approval: separately verify camera registration, implement and contact, visual identity/audio, and processing and publication rights. No frame leaves the computer, nothing is edited, and nothing is published.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "spec"
+          ],
+          "properties": {
+            "spec": {
+              "type": "string",
+              "description": "Local JSON request file: {source:{video,pose,track_id},derivative:{video,pose,track_id},policy:{joints,min_confidence,min_coverage,max_time_error_s,max_joint_error_fraction,min_frames,required_frame_indices?}}. Each video and pose is a local file path; track_id selects exactly one person. Joints are unique COCO names from pose_schema; confidence and coverage are positive fractions up to 1; time tolerance is less than half a frame; joint error is a fraction of frame height; min_frames is at least 2; required_frame_indices are zero-based decoded frame indices. Use explicit thresholds from the job's check rules, never guessed defaults."
+            }
+          },
+          "additionalProperties": false
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "JSON on stdout: {result:{kind:'same-time-pose-evidence.v1',source_digest,derivative_digest,scope,requires_separate_evidence,passed,reasons,... measured frame and joint evidence}} or {error: refusal}. Exit 0 means this limited pose check passed, 1 means the check failed, 2 means invalid or insufficient input. A failed or refused run is never approval."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "repository": "https://github.com/Trillion-X/trillion-workshop",
+          "get_it": [
+            "Use the existing Workshop checkout.",
+            "Install ffmpeg (includes ffprobe) if missing."
+          ],
+          "run": "python3 tools/track-and-compare-movement/do-work/check_same_time_pose.py < '{spec}'",
+          "needs": [
+            "Python 3 and ffprobe",
+            "Existing read-a-videos-shape and track-and-compare-movement folders in the same Workshop checkout",
+            "Full-rate pose tracks bound to the source and derivative videos, using the same pose engine and checkpoint"
+          ],
+          "say": "Run the existing pose reader for both exact clips first. Save the request to a local JSON file and run the command from the Workshop checkout. Read the JSON even on a nonzero exit. Do not treat synthetic or unbound tracks as proof of real movement, or a pose pass as privacy, camera, implement, contact or rights approval. Do not use phase alignment to conceal changes in time."
+        },
+        "maker": "maker:track-and-compare-movement",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Existing Workshop track-and-compare-movement same_time_pose.py and check_same_time_pose.py; uses the canonical pose schema and read-a-videos-shape decoded-frame reader."
         }
       }
     }
