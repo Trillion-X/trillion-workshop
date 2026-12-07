@@ -33,13 +33,13 @@ function valueAtPath(value, path) {
 }
 
 /** One kept payment-event record as the event with one fact the rules read: the event kind is the fact's relation. */
-export function eventOfPaymentEvent(record, paymentEvents = []) {
+export function eventOfPaymentEvent(record, paymentEvents = [], offers = []) {
   const attributes = object(record?.attributes) ? record.attributes : {};
   const eventId = text(record?.event_id);
   const kind = text(record?.event_kind);
   const occurredAt = text(record?.occurred_at);
   if (!eventId || !kind || !occurredAt) return null;
-  const orderFacts = orderFactsFor(record, paymentEvents);
+  const orderFacts = orderFactsFor(record, paymentEvents, offers);
   return { event_id: eventId, occurred_at: occurredAt, facts: orderFacts ?? [{ fact_id: eventId, relation: kind, object: text(attributes.offer_id) ?? '', subject: '', attributes }] };
 }
 
@@ -109,12 +109,12 @@ function effectFor(rule, event, fact) {
   };
 }
 
-export function effectsFromPaymentEvents(paymentEvents, rules) {
+export function effectsFromPaymentEvents(paymentEvents, rules, offers = []) {
   const usable = (Array.isArray(rules) ? rules : []).filter(object);
   const effects = new Map();
   const problems = [];
   for (const record of Array.isArray(paymentEvents) ? paymentEvents : []) {
-    const event = eventOfPaymentEvent(record, paymentEvents);
+    const event = eventOfPaymentEvent(record, paymentEvents, offers);
     if (!event) {
       problems.push({ event_id: text(record?.event_id) ?? text(record?.id) ?? '', problem: 'a payment event needs event_id, event_kind and occurred_at' });
       continue;
