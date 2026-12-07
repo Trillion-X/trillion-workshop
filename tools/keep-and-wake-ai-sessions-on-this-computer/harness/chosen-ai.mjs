@@ -19,11 +19,9 @@ import { dirname, join } from 'node:path';
 const helperSettings = JSON.parse(readFileSync(new URL('./wake-sessions.json', import.meta.url), 'utf8'));
 const settingsPath = (rules = helperSettings) => join(rules.folder.replace(/^~(?=\/|$)/, homedir()), rules.settings_file);
 const readJson = path => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
-const takerSettings = JSON.parse(readFileSync(new URL('./take-open-work.json', import.meta.url), 'utf8'));
-const rowPath = (rules = helperSettings) => join((rules.taker_state_folder ?? takerSettings.state_folder).replace(/^~(?=\/|$)/, homedir()), 'take-open-work.computer.json');
 const plain = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-/** This computer's settings: what its row rendered, then what was kept by hand on it (a hand-kept value wins). */
-const keptHere = (rules = helperSettings) => ({ ...plain(readJson(rowPath(rules))), ...plain(readJson(settingsPath(rules))) });
+/** Explicit helper settings only; a historical dedicated worker row never supplies a choice. */
+const keptHere = (rules = helperSettings) => plain(readJson(settingsPath(rules)));
 
 /** The id of the AI the person chose on this computer, or null when none is chosen yet. */
 export const chosenAi = (rules = helperSettings) => keptHere(rules).chosen_ai ?? null;
