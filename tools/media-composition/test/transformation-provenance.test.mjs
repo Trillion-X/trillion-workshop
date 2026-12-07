@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
-import { transformationAddress, findKeptTransformation } from '../read-data/transformation-provenance.mjs';
+import { transformationAddress, findKeptTransformation, reserveTransformation, completeTransformation } from '../read-data/transformation-provenance.mjs';
 const id = c => '1f:' + c.repeat(64);
 const request = {source_identity:id('a'),input_clip_identity:id('b'),start_us:1000000,end_us:6000000,provider:'provider',model_revision:'model@revision',operation:'appearance-only',parameters:{prompt:'neutral style',audio:'silent'},reference_identities:[id('c')]};
 const address = transformationAddress(request);
-const row = {...address, value:{spec:address.spec,state:'complete',derivative_identity:id('d'),generation_ref:'prediction-example'}};
+const row = {...address, value:{spec:address.spec,state:'complete',derivative_identity:id('d'),generation_ref:'prediction-example',attempt_ref:'attempt-1',authorization_ref:'processing-record',spending_authority_ref:'no-charge-record',provider_receipt:{provider:request.provider,model_revision:request.model_revision,cost_cents:0}}};
 const file = {identity:id('d'),media_type:'video/mp4',byte_length:100};
 const find = (overrides={}) => findKeptTransformation(request,{records:[row],files:[file],...overrides});
 test('identifies exact source interval, input bytes, provider revision and parameters',()=>{for(const patch of [{end_us:6000001},{input_clip_identity:id('e')},{model_revision:'model@other'},{parameters:{prompt:'another',audio:'silent'}},{reference_identities:[]}])assert.notEqual(transformationAddress({...request,...patch}).fingerprint,address.fingerprint);});
@@ -28,3 +28,38 @@ test('uses the canonical BLAKE3 identity of the exact normalized spec',()=>asser
 test('object key order, including nested parameters, cannot cause a repeat generation',()=>{const a={...request,parameters:{look:{a:1,b:2},audio:'silent'}};const b={...request,parameters:{audio:'silent',look:{b:2,a:1}}};assert.equal(transformationAddress(a).fingerprint,transformationAddress(b).fingerprint);});
 test('reference list order remains meaningful',()=>assert.notEqual(transformationAddress({...request,reference_identities:[id('c'),id('e')]}).fingerprint,transformationAddress({...request,reference_identities:[id('e'),id('c')]}).fingerprint));
 test('fixture hash cannot override the canonical identity',()=>assert.equal(transformationAddress(request,()=>id('f')).fingerprint,address.fingerprint));
+
+const claimArgs = {attempt_ref:'attempt-1',authorization_ref:'processing-record',spending_authority_ref:'no-charge-record',measured_by:{tool:'existing-owner'}};
+const claim = reserveTransformation(request,claimArgs);
+const receipt = {provider:request.provider,model_revision:request.model_revision,derivative_identity:id('d'),generation_ref:'prediction-example',cost_cents:0};
+const completeArgs = {pending:claim.value,receipt,files:[file],measured_by:claimArgs.measured_by};
+test('atomic claim uses the existing fact primary key and records the authority references',()=>{
+  assert.match(claim.statement.sql,/on conflict \(identity,fact,part,fingerprint\) do nothing returning/i);
+  assert.deepEqual(claim.statement.params.slice(0,4),[address.identity,address.fact,address.part,address.fingerprint]);
+  assert.deepEqual(JSON.parse(claim.statement.params[4]),claim.value);
+  assert.equal(claim.value.state,'pending');
+  assert.equal(claim.value.spending_authority_ref,'no-charge-record');
+  for (const key of ['authorization_ref','spending_authority_ref','attempt_ref']) assert.throws(()=>reserveTransformation(request,{...claimArgs,[key]:''}),/required/);
+});
+test('completion compares the complete previous claim, preserves the receipt and only yields a candidate',()=>{
+  const x=completeTransformation(request,completeArgs);
+  assert.match(x.statement.sql,/and value=\$5::jsonb returning/);
+  assert.deepEqual(JSON.parse(x.statement.params[4]),claim.value);
+  assert.deepEqual(JSON.parse(x.statement.params[5]),x.value);
+  assert.equal(x.value.state,'complete');
+  assert.deepEqual(x.value.provider_receipt,{provider:request.provider,model_revision:request.model_revision,cost_cents:0});
+  assert.equal(find({records:[{...address,value:x.value}]}).action,'candidate');
+});
+test('cannot complete a mismatched claim or an unknown or mismatched provider result',()=>{
+  assert.throws(()=>completeTransformation({...request,end_us:6000001},completeArgs),/does not match/);
+  for (const bad of [{model_revision:'another'},{provider:'another'},{cost_cents:null},{cost_cents:-1},{derivative_identity:id('b')},{generation_ref:''}])
+    assert.throws(()=>completeTransformation(request,{...completeArgs,receipt:{...receipt,...bad}}));
+  assert.throws(()=>completeTransformation(request,{...completeArgs,pending:{...claim.value,state:'complete'}}),/does not match/);
+});
+test('cannot complete before consistent derivative Files facts exist',()=>{
+  for(const files of [[],[file,{...file,byte_length:101}]])assert.throws(()=>completeTransformation(request,{...completeArgs,files}),/existing Files/);
+});
+test('legacy incomplete provenance and mismatched actual provider receipt are not cache hits',()=>{
+  for(const provider_receipt of [undefined,{provider:'wrong',model_revision:request.model_revision,cost_cents:0},{provider:request.provider,model_revision:'wrong',cost_cents:0},{provider:request.provider,model_revision:request.model_revision,cost_cents:null}])
+    assert.equal(find({records:[{...row,value:{...row.value,provider_receipt}}]}).action,'review');
+});
