@@ -62,7 +62,15 @@ HERE = pathlib.Path(__file__).resolve().parent
 # The identity of bytes is the conversations folder's (one owner); a row of this tool packs that folder beside this one.
 sys.path.insert(0, str(HERE.parents[1] / "conversations" / "read-data"))
 
-from content_identity import content_hash, content_hash_chunks  # noqa: E402
+# A name/size-only scan needs no identity code. Load the packed dependency only for
+# observations that actually require a hash, and report a structured failure if
+# the worker has an incomplete package instead of dying before main can answer.
+def _identity_functions():
+    try:
+        from content_identity import content_hash, content_hash_chunks
+    except ImportError as error:
+        raise RuntimeError("The packed content-identity dependency is unavailable; refresh the tool package before requesting hashes.") from error
+    return content_hash, content_hash_chunks
 
 DEFAULT_MOST, MOST_MOST = 200, 5000
 DEFAULT_HASH_UP_TO = 64 * 1024 * 1024
@@ -193,8 +201,10 @@ def observe(folder, request):
         state = f"{stat.st_mtime_ns}:{stat.st_size}"
         hashed = None
         if kind == "directory":
+            content_hash, _ = _identity_functions()
             hashed = content_hash(f"{os.path.relpath(path, root)}:{state}".encode("utf-8"))
         elif request.get("with_hash") and stat.st_size <= hash_up_to:
+            _, content_hash_chunks = _identity_functions()
             try:
                 with open(path, "rb") as handle:
                     hashed = content_hash_chunks(iter(lambda: handle.read(1024 * 1024), b""))
