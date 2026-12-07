@@ -108,6 +108,61 @@ class PullWindow(unittest.TestCase):
                    for v_pos, v_size in video if offset < v_pos + v_size and v_pos < offset + length}
         self.assertEqual(len(touched), 1, 'exactly one video packet is fetched')
 
+    def test_video_window_keeps_exact_decoded_frames_and_no_audio(self):
+        out = self.tmp / 'video-window.mp4'
+        req, log = self.request('video-window', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(out), 'max_bytes': self.size})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
+        result = answer['result']
+        self.assertEqual(result['video_frames'], 20)
+        self.assertAlmostEqual(result['first_source_frame_s'], 1.12, places=5)
+        self.assertAlmostEqual(result['last_source_frame_s'], 1.88, places=5)
+        self.assertTrue(result['audio_removed'])
+        self.assertLess(result['bytes_fetched'], self.size)
+
+        def hashes(path, trim=None):
+            cmd = ['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:v:0']
+            if trim:
+                cmd += ['-vf', trim]
+            data = subprocess.run(cmd + ['-an', '-f', 'framemd5', '-'], check=True,
+                                  capture_output=True, text=True).stdout
+            return [line.rsplit(',', 1)[-1].strip() for line in data.splitlines()
+                    if line and not line.startswith('#')]
+        expected = hashes(self.store, 'trim=start=1.12:end=1.92,setpts=PTS-STARTPTS')
+        self.assertEqual(hashes(out), expected)
+        audio = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a',
+                                '-show_entries', 'stream=index', '-of', 'csv=p=0', str(out)],
+                               check=True, capture_output=True, text=True).stdout
+        self.assertEqual(audio.strip(), '')
+
+    def test_video_read_budget_is_enforced_and_output_never_overwritten(self):
+        out = self.tmp / 'video-budget.mp4'
+        req, log = self.request('video-budget', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(out), 'max_bytes': 32})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn('budget', answer['error'])
+        self.assertFalse(out.exists())
+        self.assertLessEqual(sum(n for _, n in served(log)), 32)
+        out.write_bytes(b'preserved')
+        done, answer = self.run_cli(dict(req, max_bytes=self.size))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('already exists', answer['error'])
+        self.assertEqual(out.read_bytes(), b'preserved')
+
+    def test_video_refuses_missing_budget_and_unbounded_end(self):
+        out = self.tmp / 'video-unbounded.mp4'
+        req, _ = self.request('video-unbounded', mode='video', **{
+            'from': 4.5, 'to': 7, 'out': str(out)})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('max_bytes', answer['error'])
+        done, answer = self.run_cli(dict(req, max_bytes=self.size * 2))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('GOP boundaries', answer['error'])
+        self.assertFalse(out.exists())
+
     def test_a_busy_reader_is_retried_and_a_dead_one_is_refused_with_what_was_asked(self):
         req, _ = self.request('retry', **{'from': 1.0, 'to': 1.5, 'out': str(self.tmp / 'r.wav')})
         req['reader']['env']['FAKE_READER_FAIL_FIRST'] = '2'
