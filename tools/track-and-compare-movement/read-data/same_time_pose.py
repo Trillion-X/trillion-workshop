@@ -19,9 +19,19 @@ def _number(value, name, low=0, high=None):
     return float(value)
 
 
-def _frames(track, track_id):
+def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
     if track.get("schema") != "pose.keypoints.v1" or track.get("keypoint_names") != COCO:
         raise ValueError("expected canonical pose.keypoints.v1")
+    video = track.get("video")
+    if not isinstance(video, dict):
+        raise ValueError("pose track needs decoded video metadata")
+    if video.get("frames") != expected_frames:
+        raise ValueError("decoded frame count does not match independently measured grid")
+    if not math.isclose(_number(video.get("fps"), "decoded fps", 1e-12),
+                        expected_fps, rel_tol=1e-6):
+        raise ValueError("decoded frame rate does not match independently measured grid")
+    if (video.get("width"), video.get("height")) != tuple(size):
+        raise ValueError("pose track frame size does not match measured video")
     matches = [p for p in track["persons"] if p["track_id"] == track_id]
     if len(matches) != 1:
         raise ValueError("select exactly one subject track")
@@ -29,8 +39,14 @@ def _frames(track, track_id):
     if not frames:
         raise ValueError("empty subject track")
     times = []
-    for frame in frames:
+    if len(frames) != expected_frames:
+        raise ValueError("selected subject is missing frames from the independently measured grid")
+    for index, frame in enumerate(frames):
+        if isinstance(frame.get("i"), bool) or frame.get("i") != index:
+            raise ValueError("subject frame indices do not cover the full grid in order")
         t = _number(frame["t"], "timestamp")
+        if abs(t - index / expected_fps) > tolerance:
+            raise ValueError("subject timestamps do not match the expected sampling grid")
         if times and t <= times[-1]:
             raise ValueError("timestamps must increase strictly")
         if len(frame["kp"]) != len(COCO):
@@ -42,12 +58,17 @@ def _frames(track, track_id):
 def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                            source_size, derivative_size, joints,
                            min_confidence, min_coverage, max_time_error_s,
-                           max_joint_error_fraction, min_frames):
+                           max_joint_error_fraction, min_frames, expected_frames, expected_fps,
+                           required_frame_indices=()):
     """Return evidence and pass/fail. Frame timestamps use the same clip origin.
 
     Sizes are (width, height); joint error is screen distance / frame height.
-    Inputs must use a locked view and identical sampling grid. Missing frames,
+    Inputs must use a locked view and identical sampling grid. The frame count,
+    frame rate and frame dimensions must be measured independently from the
+    complete video inputs, not inferred from either pose track. Missing frames,
     different aspect ratios and timing mismatches fail rather than get aligned.
+    Required frame indices identify moments at which all named joints must be
+    visible, independently of the general joint coverage threshold.
     """
     confidence = _number(min_confidence, "confidence", 1e-12, 1)
     coverage = _number(min_coverage, "coverage", 1e-12, 1)
@@ -60,10 +81,19 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
         raise ValueError("select unique canonical joint names")
     sw, sh = (_number(v, "source size", 1) for v in source_size)
     dw, dh = (_number(v, "derivative size", 1) for v in derivative_size)
-    a, ta = _frames(source, source_id)
-    b, tb = _frames(derivative, derivative_id)
+    fps = _number(expected_fps, "expected fps", 1e-12)
+    if tolerance >= .5 / fps:
+        raise ValueError("time tolerance must be smaller than half a frame")
+    if isinstance(expected_frames, bool) or not isinstance(expected_frames, int) or expected_frames < min_frames:
+        raise ValueError("expected_frames must be an integer at least min_frames")
+    required = set(required_frame_indices)
+    if any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < expected_frames for i in required):
+        raise ValueError("required frame indices must lie inside the measured grid")
+    a, ta = _frames(source, source_id, expected_frames, fps, (sw, sh), tolerance)
+    b, tb = _frames(derivative, derivative_id, expected_frames, fps, (dw, dh), tolerance)
     report = {"passed": False, "source_frames": len(a), "derivative_frames": len(b),
-              "joints": {}, "reasons": []}
+              "expected_frames": expected_frames, "expected_fps": fps,
+              "required_frame_indices": sorted(required), "joints": {}, "reasons": []}
     if not math.isclose(sw / sh, dw / dh, rel_tol=1e-6):
         report["reasons"].append("aspect_ratio_mismatch")
     if len(a) != len(b) or len(a) < min_frames:
@@ -78,18 +108,24 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
     for name in joints:
         idx = COCO.index(name)
         errors = []
-        for x, y in zip(a, b):
+        missing_required = []
+        for frame_index, (x, y) in enumerate(zip(a, b)):
             ax, ay, ac = kp3(x["kp"][idx])
             bx, by, bc = kp3(y["kp"][idx])
             if not (confidence <= ac <= 1 and confidence <= bc <= 1
                     and 0 <= ax <= sw and 0 <= ay <= sh
                     and 0 <= bx <= dw and 0 <= by <= dh):
+                if frame_index in required:
+                    missing_required.append(frame_index)
                 continue
             errors.append(math.hypot(ax/sh-bx/dh, ay/sh-by/dh))
         observed = len(errors)/len(a)
         worst = max(errors) if errors else None
         report["joints"][name] = {"observed_frames": len(errors), "coverage": observed,
-                                  "max_error_fraction": worst}
+                                  "max_error_fraction": worst,
+                                  "missing_required_frames": missing_required}
+        if missing_required:
+            report["reasons"].append(f"missing_required_joint_evidence:{name}")
         if observed < coverage or worst is None:
             report["reasons"].append(f"insufficient_joint_evidence:{name}")
         elif worst > limit:
