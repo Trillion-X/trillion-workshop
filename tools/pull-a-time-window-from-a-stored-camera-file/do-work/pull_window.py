@@ -219,7 +219,9 @@ def video_window(ident, start, end, out, max_bytes):
         raise Refusal("output parent folder does not exist")
     # Include headers/index and every media range in the one read budget.
     READER.max_bytes = max_bytes
-    with tempfile.TemporaryDirectory() as tmp:
+    # Keep large temporary video data on the explicitly selected output volume.
+    # Do not fall back to the internal system temp directory.
+    with tempfile.TemporaryDirectory(prefix=".video-window-", dir=target.parent) as tmp:
         # Restrict the sparse path to ordinary camera MP4s with an index
         # following the media. A fragmented file or early moov must use a
         # reader that can prove the full layout; never guess from holes.
