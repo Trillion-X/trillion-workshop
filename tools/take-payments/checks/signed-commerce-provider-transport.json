@@ -18,6 +18,10 @@
         "./test-helpers/own-tmpdir.mjs",
         "--test",
         "--test-force-exit",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/payment-tests.tap",
         "tools/take-payments/test/*.test.mjs",
         "tools/take-payments/test/*.test.ts"
       ],
