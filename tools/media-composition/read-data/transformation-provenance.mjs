@@ -87,3 +87,44 @@ export function findKeptTransformation(request, { records, files }) {
   return { action: 'candidate', address, derivative_identity: stored.identity, bytes: stored.byte_length, generation_ref: row.generation_ref,
     requires: ['current-use-authority', 'independent-transformation-checks'] };
 }
+
+// The existing recording_facts primary key is the claim boundary, not the provider.
+// Run the returned statement in the source owner's own database; a caller may submit
+// a generation ONLY when its insert returns one row and current processing authority
+// and spending authority have been checked independently. Zero rows means inspect the
+// existing fact; never re-submit a pending or ambiguous provider request.
+const claimSql = 'insert into public.recording_facts (identity,fact,part,fingerprint,value,measured_by) values ($1,$2,$3,$4,$5::jsonb,$6::jsonb) on conflict (identity,fact,part,fingerprint) do nothing returning identity,fact,part,fingerprint,value';
+const completeSql = 'update public.recording_facts set value=$6::jsonb,measured_by=$7::jsonb,measured_at=now() where identity=$1 and fact=$2 and part=$3 and fingerprint=$4 and value=$5::jsonb returning identity,fact,part,fingerprint,value';
+const addressParams = address => [address.identity,address.fact,address.part,address.fingerprint];
+
+export function reserveTransformation(request, {attempt_ref, authorization_ref, measured_by}) {
+  const address = transformationAddress(request);
+  const value = {state:'pending', spec:address.spec, attempt_ref:word(attempt_ref,'attempt reference'),
+    authorization_ref:word(authorization_ref,'processing authority evidence reference')};
+  // A reference records the caller's authority check; it does not establish authority.
+  object(measured_by, 'measurement owner'); validateJson(measured_by);
+  return {address, value, statement:{sql:claimSql,params:[...addressParams(address),JSON.stringify(value),JSON.stringify(measured_by)]}};
+}
+
+export function completeTransformation(request, {pending, receipt, measured_by}) {
+  const address = transformationAddress(request);
+  object(pending,'pending claim'); validateJson(pending);
+  object(receipt,'provider receipt');
+  if (pending.state !== 'pending' || transformationAddress(pending.spec).fingerprint !== address.fingerprint)
+    throw new TypeError('The pending claim does not match this exact transformation');
+  word(pending.attempt_ref,'attempt reference'); word(pending.authorization_ref,'processing authority evidence reference');
+  if (receipt.provider !== address.spec.provider || receipt.model_revision !== address.spec.model_revision)
+    throw new TypeError('The actual provider and model revision must match the claimed specification');
+  const derivative = identity(receipt.derivative_identity,'derivative');
+  if ([address.identity,address.spec.input_clip_identity,...address.spec.reference_identities].includes(derivative))
+    throw new TypeError('The derivative must be a distinct asset');
+  if (!Number.isSafeInteger(receipt.cost_cents) || receipt.cost_cents < 0)
+    throw new TypeError('Record the verified nonnegative actual cost in cents');
+  const value = {...pending,state:'complete',generation_ref:word(receipt.generation_ref,'generation receipt'),
+    derivative_identity:derivative,provider_receipt:{provider:receipt.provider,model_revision:receipt.model_revision,
+      cost_cents:receipt.cost_cents}};
+  object(measured_by,'measurement owner'); validateJson(measured_by);
+  // The exact previous value is a compare-and-set: a late response cannot replace
+  // a resolved claim. A missing/unknown response remains pending for reconciliation.
+  return {address,value,statement:{sql:completeSql,params:[...addressParams(address),JSON.stringify(pending),JSON.stringify(value),JSON.stringify(measured_by)]}};
+}
