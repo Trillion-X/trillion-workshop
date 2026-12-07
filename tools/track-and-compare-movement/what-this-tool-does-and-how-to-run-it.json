@@ -1016,7 +1016,7 @@
         "id": "tool:check-a-videos-pose-at-the-same-time",
         "label": "Check that an edited video preserves joint movement at the same time (runs on your computer)",
         "job": "Compare an appearance-edited video with its original at the exact same frame times, without retiming or aligning away movement errors",
-        "description": "Reads two local videos and their existing pose.keypoints.v1 files. Independently measures decoded frame grids and binds each pose track to the exact video bytes. Refuses different sampling, dimensions incompatible in aspect ratio, different pose engines, missing frames and insufficient joint evidence. Checks named joints in screen coordinates normalized by frame height, under explicit confidence, coverage, time and movement tolerances, including every joint at required critical frames. This is a locked-camera 2D pose check only, not an overall transformation approval: separately verify camera registration, implement and contact, visual identity/audio, and processing and publication rights. No frame leaves the computer, nothing is edited, and nothing is published.",
+        "description": "Reads two local videos and their existing pose.keypoints.v1 files. Independently measures decoded frame grids and binds each pose track to the exact video bytes. Refuses different sampling, dimensions incompatible in aspect ratio, different pose engines, missing frames and insufficient joint evidence. Checks named joints in screen coordinates normalized by frame height, under explicit confidence, coverage, time and movement tolerances, including every joint at required critical frames. This is a locked-camera 2D pose check only, not an overall transformation approval: separately verify camera registration, implement and contact, visual identity/audio, and processing and publication rights. No frame leaves the computer, nothing is edited, and nothing is published. Optionally measures independently marked points, directed implement axes and event frames on the same grid; missing observations fail, and a pose pass cannot override a landmark failure. This does not automatically find objects or certify visual or legal review.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -1026,14 +1026,14 @@
           "properties": {
             "spec": {
               "type": "string",
-              "description": "Local JSON request file: {source:{video,pose,track_id},derivative:{video,pose,track_id},policy:{joints,min_confidence,min_coverage,max_time_error_s,max_joint_error_fraction,min_frames,required_frame_indices?}}. Each video and pose is a local file path; track_id selects exactly one person. Joints are unique COCO names from pose_schema; confidence and coverage are positive fractions up to 1; time tolerance is less than half a frame; joint error is a fraction of frame height; min_frames is at least 2; required_frame_indices are zero-based decoded frame indices. Use explicit thresholds from the job's check rules, never guessed defaults."
+              "description": "Local JSON request file: {source:{video,pose,track_id},derivative:{video,pose,track_id},policy:{joints,min_confidence,min_coverage,max_time_error_s,max_joint_error_fraction,min_frames,required_frame_indices?}}. Each video and pose is a local file path; track_id selects exactly one person. Joints are unique COCO names from pose_schema; confidence and coverage are positive fractions up to 1; time tolerance is less than half a frame; joint error is a fraction of frame height; min_frames is at least 2; required_frame_indices are zero-based decoded frame indices. Use explicit thresholds from the job's check rules, never guessed defaults. Optional landmarks:{source,derivative,policy}, where source and derivative are local JSON files {video_digest,frames:[{i,points:{name:[x,y] or null}}],events:{name:frame_index}} independently annotated for the exact video bytes. Policy contains points:{name:{frames:'all' or [indices],max_error_fraction}}, axes:{name:{start,end,frames,max_error_degrees,min_length_fraction}}, events:{name:{max_error_frames}}. Mark occluded observations null, never estimate or copy them between videos."
             }
           },
           "additionalProperties": false
         },
         "output_schema": {
           "type": "object",
-          "description": "JSON on stdout: {result:{kind:'same-time-pose-evidence.v1',source_digest,derivative_digest,scope,requires_separate_evidence,passed,reasons,... measured frame and joint evidence}} or {error: refusal}. Exit 0 means this limited pose check passed, 1 means the check failed, 2 means invalid or insufficient input. A failed or refused run is never approval."
+          "description": "JSON on stdout: {result:{kind:'same-time-pose-evidence.v1',source_digest,derivative_digest,scope,requires_separate_evidence,passed,reasons,... measured frame and joint evidence}} or {error: refusal}. Exit 0 means this limited pose check passed, 1 means the check failed, 2 means invalid or insufficient input. A failed or refused run is never approval. With landmarks, result includes pose_passed and landmark_evidence; passed requires both. This remains limited evidence, not approval."
         },
         "invoke": {
           "kind": "on-your-computer",
@@ -1048,7 +1048,7 @@
             "Existing read-a-videos-shape and track-and-compare-movement folders in the same Workshop checkout",
             "Full-rate pose tracks bound to the source and derivative videos, using the same pose engine and checkpoint"
           ],
-          "say": "Run the existing pose reader for both exact clips first. Save the request to a local JSON file and run the command from the Workshop checkout. Read the JSON even on a nonzero exit. Do not treat synthetic or unbound tracks as proof of real movement, or a pose pass as privacy, camera, implement, contact or rights approval. Do not use phase alignment to conceal changes in time."
+          "say": "Run the existing pose reader for both exact clips first. Save the request to a local JSON file and run the command from the Workshop checkout. Read the JSON even on a nonzero exit. Do not treat synthetic or unbound tracks as proof of real movement, or a pose pass as privacy, camera, implement, contact or rights approval. Do not use phase alignment to conceal changes in time. Independently mark required object/implement/contact observations on both exact decoded videos when the adopter requires them. Supply explicit thresholds; never treat unseen or synthetic marks as real evidence."
         },
         "maker": "maker:track-and-compare-movement",
         "licence_class": "licence:maker-own",
