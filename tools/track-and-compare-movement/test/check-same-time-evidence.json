@@ -26,6 +26,14 @@
         "{checkout}/tools/track-and-compare-movement/test/test_check_same_time_pose.py"
       ],
       "seconds": 90
+    },
+    {
+      "id": "generate-catalogue",
+      "run": [
+        "node",
+        "{checkout}/test-helpers/write-tool-catalogue.mjs"
+      ],
+      "seconds": 90
     }
   ]
 }
