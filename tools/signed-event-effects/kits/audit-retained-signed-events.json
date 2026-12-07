@@ -1,0 +1,163 @@
+{
+  "draft": true,
+  "authored_from": {
+    "descriptor": "tool:audit-retained-signed-events",
+    "source": "tools/signed-event-effects/checks/verify-host-audit.mjs; tools/signed-event-effects/rust/crates/check-license-online/tests/fixtures/retained-event-audit.json",
+    "note": "Example is based on the committed fixture assertions or actual source contract; a new run has not been observed."
+  },
+  "start_here": "Say to your AI: \"Audit the exact synthetic retained-event fixture using its explicit public keys, with no credentials or authority call.\" Use the input in this example after replacing illustrative paths with reviewed actual inputs.",
+  "lists": [],
+  "no_lists_because": "This item takes existing owner inputs and returns or writes its declared artifacts; it does not maintain its own account list.",
+  "workflows": [],
+  "tools": [
+    "tool:audit-retained-signed-events"
+  ],
+  "instructions": [
+    "1. Use the committed fixture audit_input as-is for the first run, or read actual retained store and explicit public keys from their existing owner. Do not include private keys.",
+    "2. Read the actual tool with tools:list, then call the existing tool tool:audit-retained-signed-events using its declared input.",
+    "3. Read the signature and legacy index totals and separately compare Rust reserialization. This is not admission, policy verification, or state migration."
+  ],
+  "worked_examples": [
+    {
+      "title": "audit-retained-signed-events",
+      "ask": "Audit the exact synthetic retained-event fixture using its explicit public keys, with no credentials or authority call.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:audit-retained-signed-events",
+            "input": {
+              "public_keys": {
+                "fixture-operator": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+              },
+              "store": {
+                "events": [
+                  {
+                    "payload": {
+                      "event_id": "fixture-event-0",
+                      "namespace": "fixture.commerce",
+                      "occurred_at": "2026-08-18T12:00:00.000Z",
+                      "idempotency_key": "fixture-idempotency-0",
+                      "supersedes": [],
+                      "facts": [
+                        {
+                          "fact_id": "fixture-fact-0",
+                          "subject": "fixture-account",
+                          "relation": "fixture.relation",
+                          "object": "fixture-offer",
+                          "attributes": {
+                            "amount": 24900,
+                            "enabled": true,
+                            "nothing": null,
+                            "label": "synthetic fixture",
+                            "values": [
+                              "x",
+                              2
+                            ],
+                            "nested": {
+                              "z": "last",
+                              "a": "first"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "proof": {
+                      "signer_id": "fixture-operator",
+                      "signature_hex": "36cef71d5200fe1466aea00885d9f4115dca4b329cdbba9796e29907df2f1f915ab1f1e20f5e16654bb01ba7cc7dd4d60207e04dc7fea5f113ee193bf857ba02"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "event_id": "fixture-event-1",
+                      "namespace": "fixture.commerce",
+                      "occurred_at": "2026-08-18T12:00:00Z",
+                      "idempotency_key": "fixture-idempotency-1",
+                      "supersedes": [],
+                      "facts": [
+                        {
+                          "fact_id": "fixture-fact-1",
+                          "subject": "fixture-account",
+                          "relation": "fixture.relation",
+                          "object": "fixture-offer",
+                          "attributes": {
+                            "amount": 24900,
+                            "enabled": true,
+                            "nothing": null,
+                            "label": "synthetic fixture",
+                            "values": [
+                              "x",
+                              2
+                            ],
+                            "nested": {
+                              "z": "last",
+                              "a": "first"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "proof": {
+                      "signer_id": "fixture-operator",
+                      "signature_hex": "c884ca0b0c61cc8ad3964b012b23138aa2f15fec963ea5744f221203a7f8f41d8baa21c759d84e00dc65b8b0f412abc90ca0f2ca54e71fbb806bfe6e9815210d"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "event_id": "fixture-event-2",
+                      "namespace": "fixture.commerce",
+                      "occurred_at": "2026-08-18T12:00:00.123Z",
+                      "idempotency_key": "fixture-idempotency-2",
+                      "supersedes": [],
+                      "facts": [
+                        {
+                          "fact_id": "fixture-fact-2",
+                          "subject": "fixture-account",
+                          "relation": "fixture.relation",
+                          "object": "fixture-offer",
+                          "attributes": {
+                            "amount": 24900,
+                            "enabled": true,
+                            "nothing": null,
+                            "label": "synthetic fixture",
+                            "values": [
+                              "x",
+                              2
+                            ],
+                            "nested": {
+                              "z": "last",
+                              "a": "first"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "proof": {
+                      "signer_id": "fixture-operator",
+                      "signature_hex": "427e9dce41d8165f7ca44c18b2657f9ebf60fe582ab2cc5411d6b241bcc5748fc833383c715f256840d54d7eec2689576754208e4097f279bd75fc2bf2bc5206"
+                    }
+                  }
+                ],
+                "effects": [],
+                "event_hashes": {
+                  "fixture-event-0": "sha256:466ddb3227ad57b322b422c0e00dabf8cd0764ef4220d3abcebb06a17d47c0d1",
+                  "fixture-event-1": "sha256:f915e38d91d6c34469346c7044ffbd5e8df63d026a9da12e3e9e1480d8583888",
+                  "fixture-event-2": "sha256:0ccd878d2376a7d91997e38c1bf79df034422293e1f92494ea09fea74dc7c1cc"
+                },
+                "idempotency": {
+                  "fixture-idempotency-0": "sha256:466ddb3227ad57b322b422c0e00dabf8cd0764ef4220d3abcebb06a17d47c0d1",
+                  "fixture-idempotency-1": "sha256:f915e38d91d6c34469346c7044ffbd5e8df63d026a9da12e3e9e1480d8583888",
+                  "fixture-idempotency-2": "sha256:0ccd878d2376a7d91997e38c1bf79df034422293e1f92494ea09fea74dc7c1cc"
+                }
+              }
+            }
+          }
+        }
+      },
+      "given": "Use the exact committed fixture where supplied; replace illustrative file paths with the reviewed existing owner inputs, not new permissions.",
+      "hands_back": "Expected committed fixture: signature_valid=3, signature_invalid=0, legacy event_matches=3, idempotency_matches=3, reserialized timestamp_text_changed=1, reserialized signature_valid=2, authority_or_namespace_admission_checked=false, state_written_or_migrated=false. This is an expected result, not a new execution receipt."
+    }
+  ]
+}
