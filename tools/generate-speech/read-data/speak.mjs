@@ -158,23 +158,35 @@ function fileOnThisComputer(name, what) {
  * { out, seconds, sample_rate, took_seconds, voice: { id, label }, engine, produced_by, passed_over, speed }, `speed`
  * being the place's speed from the person's rows for the player to apply (invariant 5).
  */
-export async function sayHere({ text, voice = null, place = null, out, clone_model = null }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true } = {}) {
+export async function sayHere({ text, voice = null, place = null, out, clone_model = null, backend = null, delivery = null, allow_qwen_fallback = false }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true } = {}) {
   const words = String(text ?? '').trim();
   if (!words) throw said(settings.words.needs_text, {}, 400);
   if (words.length > settings.longest_text) throw said(settings.words.too_long, { most: settings.longest_text }, 400);
   const passed = [];
-  for (const row of voiceOrder({ asked: voice, person, settings, allowFallback })) {
-    const engine = settings.engines.find(item => item.id === row.engine);
+  const selected = backend ? settings.engines.find(item => item.id === backend) : null;
+  if (backend && !selected) throw new Error(`unknown speech backend ${backend}`);
+  if (delivery && !selected?.delivery_contract) throw new Error('delivery controls require an explicit compatible backend');
+  if (selected && clone_model) throw new Error('choose a backend or a clone_model override, not both');
+  const ordered = voiceOrder({ asked: voice, person, settings, allowFallback: selected ? false : allowFallback });
+  const candidates = ordered.map(row => ({ row, engine: selected ?? settings.engines.find(item => item.id === row.engine) }));
+  if (selected?.delivery_contract && allow_qwen_fallback && !delivery && !/[\[\]]/.test(words)) {
+    const row = ordered[0];
+    const fallback = settings.engines.find(item => item.id === 'qwen3-tts');
+    if (row?.reference && fallback) candidates.push({ row, engine: fallback });
+  }
+  for (const { row, engine } of candidates) {
     try {
       if (!engine) throw new Error(`no engine ${row.engine}`);
-      const reference = engine.takes === 'reference' ? fileOnThisComputer(row.reference, 'reference recording') : null;
+      const noReference = engine.delivery_contract && (delivery?.style || (delivery?.instruct && delivery?.use_reference === false));
+      const reference = engine.takes === 'reference' && !noReference ? fileOnThisComputer(row.reference, 'reference recording') : null;
       const answer = await ask({ say: {
         text: words, model: engine.takes === 'reference' && clone_model ? clone_model : engine.model, takes: engine.takes, speaker: row.speaker ?? null, lang_code: engine.lang_code ?? row.lang_code ?? 'a',
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
         most_chars: engine.most_chars ?? null, pause_seconds: engine.pause_seconds ?? 0,
+        ...(engine.delivery_contract ? { delivery_contract: engine.delivery_contract, delivery: delivery ?? {} } : {}),
       } }, { settings });
       if (!answer?.ok) throw new Error(answer?.error ?? 'the speech model made no sound');
-      return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, produced_by: engine.produced_by, passed_over: passed, speed: person.speed };
+      return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, produced_by: engine.produced_by, passed_over: passed, speed: person.speed, ...(answer.delivery ? { delivery: answer.delivery } : {}) };
     } catch (error) {
       passed.push({ voice: row.id, why: String(error?.message ?? error) });
     }
@@ -219,7 +231,7 @@ export async function say(input, _context, { settings = speakSettings(), ask = n
   const folder = mkdtempSync(path.join(os.tmpdir(), 'said-'));
   try {
     const person = personFromRows({ voices: input?.voices, places: input?.places }, settings, { place: input?.place ?? null });
-    const made = await sayHere({ text: input?.text, voice: input?.voice ?? null, place: input?.place ?? null, out: path.join(folder, 'said.wav') }, { settings, ask: askWith(input, ask), person });
+    const made = await sayHere({ text: input?.text, voice: input?.voice ?? null, place: input?.place ?? null, out: path.join(folder, 'said.wav'), backend: input?.backend ?? null, delivery: input?.delivery ?? null, allow_qwen_fallback: input?.allow_qwen_fallback === true }, { settings, ask: askWith(input, ask), person });
     const kept = await keepSound(made.out, settings.keep, outputFolder);
     const { out: _, ...rest } = made;
     return { ...kept, ...rest, text: String(input.text).trim() };
@@ -315,7 +327,7 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
         // said line to what it asked for without a second lookup.
         const { line, text, ...asked } = lines[at];
         const out = path.join(outFolder, `${line}.wav`);
-        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null, allow_qwen_fallback: input?.allow_qwen_fallback === true }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
         const hash = makeHashCodeHasher();
         let bytes = 0;
         for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
