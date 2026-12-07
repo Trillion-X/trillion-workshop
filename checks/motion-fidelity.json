@@ -1,0 +1,82 @@
+{
+  "steps": [
+    {
+      "id": "kit-gate",
+      "run": [
+        "node",
+        "test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "motion-evidence",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/track-and-compare-movement/test",
+        "-p",
+        "test_same_time*.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "encoded-video-evidence",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/track-and-compare-movement/test",
+        "-p",
+        "test_check_same_time_pose.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "camera-range",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/pull-a-time-window-from-a-stored-camera-file/test",
+        "-p",
+        "test_pull_window.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "provenance-canonical",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/test/transformation-provenance.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "catalogue",
+      "run": [
+        "node",
+        "--test",
+        "test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
