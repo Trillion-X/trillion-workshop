@@ -27,6 +27,8 @@ import { applyOfferEligibility } from '../read-data/offer-eligibility.ts';
 import { assertPaidAmountMatchesOffer, paidAmountMatchesSignedQuote, normalizePaidCurrency } from '../read-data/verify-paid-amount.ts';
 import { cartSessionIntentFromQuotes, checkoutMaterialFromQuote, serializeQuote, sessionIntentFromQuote } from './session-intent.ts';
 import { quoteACart } from '../read-data/cart-quote.ts';
+import { assertReviewedOrder, buildOrderQuote, materialOfOrder, sessionOfOrder } from '../read-data/order-quote.ts';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { signedQuoteMetadataOf } from '../read-data/signed-quote-receipt.mjs';
 import {
   advanceInstallment,
@@ -145,14 +147,14 @@ export function priceACart(input) {
  * Keep the original Stripe idempotency key: switching modes or changing receipt
  * metadata must never create a second session for the same provider request.
  */
-async function withSignedReservation(intent, quotes, input, context) {
+async function withSignedOrderReservation(intent, lines, input, context) {
   if (context.signedCommerce === undefined) return intent;
   if (typeof context.signedCommerce?.reserveOrder !== 'function') {
     throw Object.assign(new Error('Bind the original signed commerce owner before starting checkout.'), { code: 'signed_authority_not_configured' });
   }
   const attemptId = intent.session.client_reference_id;
   const quoteReceipt = await context.signedCommerce.reserveOrder({
-    order: { lines: quotes.map(quote => ({ quote, quantity: 1 })) },
+    order: { lines: lines.map(({ quote, quantity }) => ({ quote, quantity })) },
     attemptId,
     startedAt: input.checkoutStartedAt,
     verifiedIdentity: context.verifiedIdentity,
@@ -161,6 +163,34 @@ async function withSignedReservation(intent, quotes, input, context) {
   signedQuoteMetadataOf(quoteReceipt);
   if (quoteReceipt.attemptId !== attemptId) throw new Error('The admitted quote belongs to a different checkout attempt.');
   return { ...intent, session: { ...intent.session, quote_receipt: quoteReceipt } };
+}
+
+async function withSignedReservation(intent, quotes, input, context) {
+  return withSignedOrderReservation(intent, quotes.map(quote => ({ quote, quantity: 1 })), input, context);
+}
+
+/** The same order owner used by the live cart: exact quantities and commitments. */
+export function priceAnOrder(input) {
+  return materialOfOrder(buildOrderQuote(offersOf(input), input, adjustmentsOf(input)));
+}
+
+/** Reserve the reviewed order with the native authority before any provider effect. */
+export async function startAStripeOrder(input, context = {}) {
+  const order = buildOrderQuote(offersOf(input), input, adjustmentsOf(input), true);
+  assertReviewedOrder(order, input);
+  const { session, firstInvoiceDiscount: discount } = sessionOfOrder(order, input);
+  const reserved = await withSignedOrderReservation({ session }, order.lines, input, context);
+  const send = sender(context, input);
+  if (discount) reserved.session.discounts = [{ coupon: (await call(send, 'operation:create-coupon', {
+    amount_off: discount.amount_cents, currency: discount.currency, duration: 'once',
+    metadata: { adjustment_id: discount.adjustment_id },
+  }, { idempotencyKey: `checkout-coupon:${discount.adjustment_id}:${discount.amount_cents}:${discount.currency}` })).id }];
+  // Keep the existing unsigned order key stable across authority selection.
+  // A retry of an earlier attempt must never create a second provider session.
+  const { quote_receipt: _receipt, ...keyMaterial } = reserved.session;
+  const idempotency_key = `checkout-order:create:${order.lines[0].quote.checkoutAttemptId}:${makeHashCodeHexFromJson(keyMaterial)}`;
+  const made = await createHostedSession({ session: reserved.session, idempotency_key }, { send });
+  return { providerSessionId: made.provider_session_id, redirectUrl: made.url };
 }
 
 /** The coupon a code of duration once is taken off the first invoice by (the same amount the quote took off), on the intent. */

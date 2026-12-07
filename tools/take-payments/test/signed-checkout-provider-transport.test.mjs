@@ -3,7 +3,7 @@
 // checkout entry points call that owner with validated quotes, before any send.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startAStripeCheckout, startAStripeCartCheckout, listCompletedCheckoutsAsPaymentEvents } from '../do-work/take-payments.mjs';
+import { startAStripeCheckout, startAStripeCartCheckout, startAStripeOrder, priceAnOrder, listCompletedCheckoutsAsPaymentEvents } from '../do-work/take-payments.mjs';
 import { createSignedCommerce } from '../do-work/signed-checkout.mjs';
 import { mapStripeWebhookEvent } from '../do-work/map-webhook-event.mjs';
 import { signedQuoteMetadataOf } from '../read-data/signed-quote-receipt.mjs';
@@ -82,4 +82,39 @@ test('completed-session recovery keeps the same receipt and the provider payment
   assert.deepEqual(paid.events[0].attributes.quote_receipt,receipt);
   const unpaid=await recover({...completed,payment_status:'unpaid'});
   assert.equal(unpaid.events.length,0);
+});
+
+
+test('live order contract reserves exact quantities before provider send and retains the existing provider key', async () => {
+  const f = fixture();
+  const source = structuredClone(offers);
+  source[0].price_options[0].quantity = { minimum: 2, maximum: 4 };
+  source[1].price_options[0] = { ...source[1].price_options[0], payment_timing: 'subscription', interval: 'month' };
+  const chosen = { ...input, offers: source, items: [
+    { offer_id: 'offer:one', price_option_id: 'price:one', quantity: 3 },
+    { offer_id: 'offer:two', price_option_id: 'price:two' },
+  ] };
+  const view = priceAnOrder(chosen);
+  const reviewed = { ...chosen, reviewedAmountCents: view.amountDueTodayCents,
+    reviewedCurrency: view.currency, reviewedAmountsCents: view.lines.map(line => line.amountDueTodayCents),
+    reviewedRecurringAmountCents: view.recurringAmountCents, reviewedInterval: view.interval };
+  await startAStripeOrder(reviewed, f);
+  assert.deepEqual(f.calls.map(c => c.owner), ['native', 'stripe']);
+  assert.deepEqual(f.calls[0].req.input.order.lines.map(line => line.quantity), [3, 1]);
+  assert.equal(view.amountDueTodayCents, '48000');
+  assert.equal(view.recurringAmountCents, '12000');
+  const request = f.calls[1].req;
+  const form = new URLSearchParams(request.body);
+  assert.equal(form.get('metadata[order_version]'), '2');
+  assert.equal(form.get('metadata[order_terms]'), '[[36000,0,3,1],[12000,12000,1,1]]');
+  assert.equal(form.get('metadata[quote_effects_hash]'), receipt.effectsHash);
+  const unsigned = fixture();
+  await startAStripeOrder(reviewed, { send: unsigned.send });
+  assert.equal(request.headers['Idempotency-Key'], unsigned.calls[0].req.headers['Idempotency-Key']);
+  const refused = fixture(null);
+  await assert.rejects(startAStripeOrder(reviewed, refused), /receipt/);
+  assert.deepEqual(refused.calls.map(c => c.owner), ['native']);
+  const changed = fixture();
+  await assert.rejects(startAStripeOrder({ ...reviewed, reviewedAmountCents: '1' }, changed), /Review the order/);
+  assert.equal(changed.calls.length, 0);
 });
