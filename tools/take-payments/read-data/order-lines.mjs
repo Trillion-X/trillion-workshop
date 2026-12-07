@@ -166,4 +166,3 @@ export function endedSubscriptionOrderOf(subscription) {
   // derives them from the exact historical purchased options and related payment.
   return receipt.version === 2 ? receipt.lines.filter(line => Number(line.recurring_amount_cents) > 0) : undefined;
 }
-
