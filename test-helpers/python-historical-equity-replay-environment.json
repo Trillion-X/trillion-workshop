@@ -50,11 +50,11 @@
     },
     {
       "name": "tzdata",
-      "version": "2025.2",
+      "version": "2026.5",
       "module": "tzdata",
-      "source": "https://pypi.org/project/tzdata/2025.2/",
+      "source": "https://pypi.org/project/tzdata/2026.5/",
       "hashes": [
-        "1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8"
+        "b683bd1b6659ddcd810ff02ad09ba821d4bf1065072805063eb35c49617905ac"
       ]
     },
     {
