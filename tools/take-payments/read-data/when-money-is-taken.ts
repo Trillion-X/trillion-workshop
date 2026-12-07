@@ -199,7 +199,8 @@ function scheduleFromTheOlderFields(
     return { charges, repeat: null };
   }
 
-  if (timing !== 'subscription' || !interval) return { charges, repeat: null };
+  // The offer reader and quote both accept the published recurring alias.
+  if (!['subscription', 'recurring'].includes(timing) || !interval) return { charges, repeat: null };
   return {
     charges,
     repeat: {

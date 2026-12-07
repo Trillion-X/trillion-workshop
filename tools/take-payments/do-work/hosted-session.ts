@@ -67,8 +67,10 @@ export type CreateHostedSessionInput = {
     offer_id?: string;
     price_option_id?: string;
     validated_amount_cents?: number;
-    /** The payment owner's encoded one-time order receipt. */
+    /** The payment owner's encoded order receipt and quoted per-item terms. */
     order_lines?: string;
+    order_terms?: string;
+    order_recurring_cents?: string;
     /** Receipt from the bound, original signed commerce authority, not buyer metadata. */
     quote_receipt?: { attemptId: string; quoteReservationId: string; policyHash: string; effectsHash: string; subject: string };
     /** Authoritative total expected on the first subscription invoice. */
@@ -283,6 +285,11 @@ export function sessionRequestBody(session: CreateHostedSessionInput['session'])
   if (session.order_lines) {
     metadata[ORDER_LINES_KEY] = session.order_lines;
     metadata.order_currency = currency;
+    if (session.order_terms) {
+      metadata.order_version = '2';
+      metadata.order_terms = session.order_terms;
+      metadata.order_recurring_cents = session.order_recurring_cents ?? '0';
+    }
   }
 
   const body: Record<string, unknown> = {
@@ -398,7 +405,7 @@ const GRANT_METADATA_KEYS = [
   ...SIGNED_QUOTE_METADATA_KEYS,
   'offer_id', 'checkout_attempt_id', 'unit_count', 'price_option_id', 'validated_amount_cents', 'cadence',
   'initial_amount_cents', 'installment_count', 'installments_paid', 'customer_email',
-  ORDER_LINES_KEY, 'order_currency',
+  ORDER_LINES_KEY, 'order_currency', 'order_version', 'order_terms', 'order_recurring_cents',
 ];
 
 /** The caller's metadata, checked against Stripe's limits and kept apart from the grant keys above. */
@@ -618,7 +625,8 @@ export type CompletedCheckout = {
   journey_visitor: string | null;
   quote_metadata?: Record<string, unknown>;
   payment_status?: string | null;
-  order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown };
+  order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown;
+    order_version?: unknown; order_terms?: unknown; order_recurring_cents?: unknown; cadence?: unknown };
 };
 
 /**
@@ -671,6 +679,9 @@ export async function listCompletedHostedSessions(input: unknown, { send }: { se
         ...(Object.hasOwn(metadata, ORDER_LINES_KEY) ? { order_receipt: {
           order_lines: metadata[ORDER_LINES_KEY], order_currency: metadata.order_currency,
           validated_amount_cents: metadata.validated_amount_cents, payment_status: candidate.payment_status,
+          ...(metadata.order_version || Object.hasOwn(metadata, 'order_terms') || Object.hasOwn(metadata, 'order_recurring_cents')
+            ? { order_version: metadata.order_version, order_terms: metadata.order_terms,
+                order_recurring_cents: metadata.order_recurring_cents, cadence: metadata.cadence } : {}),
         } } : {}),
       });
     }
