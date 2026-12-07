@@ -259,6 +259,7 @@ test('a repeating cart is granted per line from its checkout or its first invoic
   const firstInvoice = mapped(eventOf(invoice('subscription_create', 39900), 'invoice.paid'), invoicePayer);
   assert.equal(completed.id, `payment-event:payment:${invoicePayer}`);
   assert.equal(firstInvoice.id, completed.id);
+  assert.equal(firstInvoice.attributes.payment_status, 'paid', 'the verified paid invoice must start access even without a checkout event');
   assert.deepEqual(completed.attributes.order_lines, cartLines);
   assert.deepEqual(firstInvoice.attributes.order_lines, cartLines);
   assert.equal(mapped(eventOf(invoice('subscription_create', 39899), 'invoice.paid'), invoicePayer), null);
