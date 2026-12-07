@@ -2225,18 +2225,8 @@ export async function takeOpenWorkPass({ settings, call, computer, log = () => {
   return { ...rest, idle: !rest.started.length && !(sorted?.verdicts?.length) };
 }
 
-async function main(argv) {
-  const settings = readSettings();
-  const pairs = Object.fromEntries(argv.flatMap((value, index) => (value.startsWith('--') ? [[value.slice(2), argv[index + 1]?.startsWith('--') ? 'true' : argv[index + 1] ?? 'true']] : [])));
-  if (!pairs.once) throw new Error('Run one pass with --once.');
-  const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
-  const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
-  await recoverOwnedRuns({ settings, call, log });
-  if (settings.triage && !call.tasks && !pairs['handoff-id']) { const triage = await import('./triage-open-work.mjs'); await triage.runTriage({ settings, call, computer: computerName(), log }); }
-  const pass = await runPass({ settings, call, computer: computerName(), log, onlyHandoffId: pairs['handoff-id'] ?? null });
-  const ended = await Promise.all(pass.runs);
-  log({ did: 'pass done', agent_id: pass.agent_id, started: pass.started, ended, left: pass.left });
-}
+// A legacy standalone invocation must not claim or execute work after retirement.
+async function main() { throw new Error("Dedicated task taker retired; the actual requesting AI owns its work."); }
 
 const isEntryScript = () => {
   try {
