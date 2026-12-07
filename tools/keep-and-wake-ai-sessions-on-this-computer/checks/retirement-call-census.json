@@ -1,0 +1,15 @@
+{
+  "what": "Read-only reference census for retiring dedicated task-taking exports; no changes to native repositories, no workers, no task claims.",
+  "steps": [
+    {
+      "id": "read-dedicated-taker-callers",
+      "run": [
+        "/opt/homebrew/bin/python3",
+        "-c",
+        "import json,pathlib,re,subprocess,sys\nout=pathlib.Path(sys.argv[1]); out.mkdir(parents=True,exist_ok=True)\nroot=pathlib.Path('/Users/brianakhtar/dev')\nrepos=[('candidate',pathlib.Path.cwd())]+[(x,root/x) for x in ['trillion-workshop','trillion','trillion-rust','trillion-x','ai-command-center','ethos-school-of-tennis','bitfield-packages','bitfield-runtime-kit']]\npat=r'\\b(runPass|takeOpenWorkPass|takeOpenWork|recoverOwnedRuns|runTriage|keepRunSettings|keepSettingsOnly)\\b|take-open-work\\.computer\\.json|take-given-tasks-on-this-computer|keep-taking-given-tasks'\ndef run(args,cwd):return subprocess.run(args,cwd=cwd,text=True,capture_output=True,timeout=45)\nreport={}\nfor label,folder in repos:\n    if not folder.is_dir(): report[label]={'missing':True};continue\n    h=run(['git','rev-parse','HEAD'],folder)\n    if h.returncode:report[label]={'error':h.stderr[:150]};continue\n    v=run(['git','grep','-n','-I','-E',pat,'HEAD','--'],folder)\n    rows=[]\n    for line in v.stdout.splitlines():\n        m=re.match(r'HEAD:(.*?):(\\d+):(.*)',line)\n        if not m:continue\n        path,num,content=m.groups()\n        tokens=list(dict.fromkeys(i.group(0) for i in re.finditer(pat,content)))\n        # source classification only, never emit arbitrary file contents or configuration values\n        classes=[]\n        for t in tokens:\n            if re.search(r'\\b(?:async\\s+)?function\\s+'+re.escape(t)+r'\\b',content): classes.append('declaration')\n            elif re.search(r'\\b'+re.escape(t)+r'\\s*\\(',content): classes.append('call')\n            elif re.search(r'\\bimport\\b|\\bfrom\\b|\\brequire\\b',content): classes.append('import/reference')\n            else:classes.append('reference')\n        rows.append({'path':path,'line':int(num),'tokens':tokens,'kinds':classes})\n    report[label]={'head':h.stdout.strip(),'status':v.returncode,'rows':rows}\n(out/'call-census.json').write_text(json.dumps(report,indent=2))\nprint(json.dumps({k:{'head':v.get('head'),'count':len(v.get('rows',[])),'files':len(set(x['path'] for x in v.get('rows',[]))),'error':v.get('error')} for k,v in report.items()}))\n",
+        "{out}"
+      ],
+      "seconds": 180
+    }
+  ]
+}
