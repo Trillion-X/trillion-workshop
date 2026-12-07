@@ -8887,6 +8887,7 @@
   }
  ],
  "tool:check-a-videos-motion-against-a-reference": [],
+ "tool:check-a-videos-pose-at-the-same-time": [],
  "tool:check-a-words-ask-token": [
   {
    "package": "gather-words-from-people",
