@@ -71,3 +71,15 @@ test('each login the run was handed is read once from its own descriptor, and a 
   assert.deepEqual(missingLogins({}, []), []);
 });
 
+
+// The legacy pass imports remain only to reject stale callers, including direct imports.
+import takeOpenWork, { recoverOwnedRuns, runPass, takeOpenWorkPass } from '../harness/take-open-work.mjs';
+import { runTriage } from '../harness/triage-open-work.mjs';
+for (const [name, route] of Object.entries({ takeOpenWork, recoverOwnedRuns, runPass, takeOpenWorkPass, runTriage })) {
+  test(`retired ${name} refuses before reading caller data or changing anything`, async () => {
+    let reads = 0;
+    const input = new Proxy({}, { get() { reads++; throw new Error('unexpected read'); } });
+    await assert.rejects(route(input), /Dedicated task taker retired/);
+    assert.equal(reads, 0);
+  });
+}
