@@ -127,6 +127,7 @@
           "stdout": "json",
           "run": [
             "node",
+            "--experimental-strip-types",
             "/opt/list-a-stores-file-versions/do-work/list-file-versions.ts"
           ],
           "files": {
