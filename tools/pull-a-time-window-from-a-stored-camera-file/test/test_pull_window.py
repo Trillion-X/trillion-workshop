@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -150,6 +151,18 @@ class PullWindow(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn('already exists', answer['error'])
         self.assertEqual(out.read_bytes(), b'preserved')
+
+    def test_video_scratch_uses_selected_output_folder(self):
+        dest = self.tmp / 'selected-volume'
+        dest.mkdir(exist_ok=True)
+        req, _ = self.request('scratch-volume', mode='video', **{
+            'from': 1.12, 'to': 1.92, 'out': str(dest / 'clip.mp4'), 'max_bytes': 32})
+        with mock.patch.object(pw.tempfile, 'TemporaryDirectory',
+                               wraps=pw.tempfile.TemporaryDirectory) as make:
+            with self.assertRaisesRegex(pw.Refusal, 'budget'):
+                pw.run(req)
+            self.assertEqual(Path(make.call_args.kwargs['dir']), dest)
+        self.assertEqual(list(dest.iterdir()), [])
 
     def test_video_refuses_missing_budget_and_unbounded_end(self):
         out = self.tmp / 'video-unbounded.mp4'
