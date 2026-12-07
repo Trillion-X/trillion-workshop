@@ -15,11 +15,23 @@ const object = (value, label) => {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) throw new TypeError(`${label} must be a JSON object`);
   return value;
 };
-function validateJson(value) {
+// An address must describe the same JSON after saving it in the owner's JSONB store.
+// Sparse arrays, non-JSON values, and circular structures cannot be represented there.
+function validateJson(value, ancestors = new Set()) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return;
-  if (Array.isArray(value)) { for (const item of value) validateJson(item); return; }
-  object(value, 'edit parameters');
-  for (const item of Object.values(value)) validateJson(item);
+  if (ancestors.has(value)) throw new TypeError('Edit parameters must not contain a cycle');
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      for (let at = 0; at < value.length; at++) {
+        if (!Object.hasOwn(value, at)) throw new TypeError('Edit parameters must not contain sparse arrays');
+        validateJson(value[at], ancestors);
+      }
+    } else {
+      object(value, 'edit parameters');
+      for (const item of Object.values(value)) validateJson(item, ancestors);
+    }
+  } finally { ancestors.delete(value); }
 }
 export function transformationSpec(request) {
   object(request, 'transformation request');
@@ -28,14 +40,20 @@ export function transformationSpec(request) {
   if (!Array.isArray(reference_identities)) throw new TypeError('Give the ordered reference identities, or an empty list');
   object(parameters, 'edit parameters');
   validateJson(parameters);
+  const revision = word(model_revision, 'model revision');
+  // Known mutable labels are not immutable provider revisions. A caller still has to verify
+  // that the provider actually returned the exact revision recorded here.
+  if (/(?:^|[\/@:])(?:latest|default|stable|current|auto)$/i.test(revision.trim())) throw new TypeError('Give a fixed model revision, not a floating alias');
+  const references = Array.from(reference_identities, value => identity(value, 'reference'));
+
   return {
     kind: 'video-transformation-spec.v1',
     source_identity: identity(source_identity, 'original source'),
     input_clip_identity: identity(input_clip_identity, 'exact provider input clip'),
     start_us, end_us,
-    provider: word(provider, 'provider'), model_revision: word(model_revision, 'model revision'),
+    provider: word(provider, 'provider'), model_revision: revision,
     operation: word(operation, 'operation'), parameters: structuredClone(parameters),
-    reference_identities: reference_identities.map(value => identity(value, 'reference')),
+    reference_identities: references,
   };
 }
 export function transformationAddress(request, identityOf) {
@@ -57,10 +75,14 @@ export function findKeptTransformation(request, { identityOf, records, files }) 
     if (identityOf(transformationSpec(row.spec)) !== fingerprint) throw new Error('stored request does not match its fingerprint');
     identity(row.derivative_identity, 'derivative');
     word(row.generation_ref, 'generation receipt');
-    if (row.derivative_identity === spec.input_clip_identity || row.derivative_identity === source) throw new Error('derivative is not a distinct asset');
+    if ([source, spec.input_clip_identity, ...spec.reference_identities].includes(row.derivative_identity)) throw new Error('derivative is not a distinct asset');
   } catch (error) { return { action: 'review', address, reason: error.message }; }
-  const stored = files.find(file => file.identity === row.derivative_identity && file.media_type === 'video/mp4' && Number.isSafeInteger(file.byte_length) && file.byte_length > 0);
-  if (!stored) return { action: 'review', address, reason: 'kept derivative bytes were not confirmed through Files; do not generate again' };
+  const matching = files.filter(file => file.identity === row.derivative_identity);
+  const stored = matching[0];
+  // More than one name can point to the same Files identity. All facts must nevertheless
+  // agree on the exact byte length and type, independent of the order returned by Files.
+  if (!stored || matching.some(file => file.media_type !== 'video/mp4' || !Number.isSafeInteger(file.byte_length) || file.byte_length <= 0 || file.byte_length !== stored.byte_length))
+    return { action: 'review', address, reason: 'kept derivative bytes were not confirmed consistently through Files; do not generate again' };
   return { action: 'candidate', address, derivative_identity: stored.identity, bytes: stored.byte_length, generation_ref: row.generation_ref,
     requires: ['current-use-authority', 'independent-transformation-checks'] };
 }
