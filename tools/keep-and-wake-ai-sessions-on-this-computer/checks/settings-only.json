@@ -9,7 +9,8 @@
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/settings-only.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/chosen-ai-from-the-row.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/resolve-program.test.mjs",
-        "tools/keep-and-wake-ai-sessions-on-this-computer/test/quiet-open-source-work.test.mjs"
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/quiet-open-source-work.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-in-a-run.test.mjs"
       ],
       "seconds": 90
     }
