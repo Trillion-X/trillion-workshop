@@ -1,0 +1,19 @@
+{
+  "what": "Run synthetic share gate and batching controls; no live shares or account writes.",
+  "steps": [
+    {
+      "id": "share-verdict-and-batch-regressions",
+      "run": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "--manifest-path",
+        "tools/live-namespace/Cargo.toml",
+        "--test",
+        "share_batch"
+      ],
+      "seconds": 480
+    }
+  ]
+}
