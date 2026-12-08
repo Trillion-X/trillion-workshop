@@ -2263,6 +2263,11 @@
        "minimum": 0,
        "description": "Where in the video the transcript's zero is: 0 for the whole video, the clip's start for the clip's own words"
       },
+      "final": {
+       "type": "string",
+       "enum": ["true", "false"],
+       "description": "the word true only when the person has accepted this cut: the clip is then made at the video's own size. Left out, the clip is a preview, 540 rows tall at no more than 2 Mbps (the answer says mbps and preview true)."
+      },
       "style": {
        "anyOf": [
         {
@@ -2629,6 +2634,13 @@
        "from": "transcript_from",
        "otherwise": {
         "const": 0
+       }
+      },
+      "--final",
+      {
+       "from": "final",
+       "otherwise": {
+        "const": "false"
        }
       },
       "--style",

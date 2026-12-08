@@ -56,6 +56,11 @@
     "secret_service": "files-store",
     "secret_field": "secret"
   },
+  "share": {
+    "_what": "share_files (src/account_files/mod.rs) treats an item or form whose media type starts with one of media_type_starts as media (a video, sound or picture). Every media file of a share needs, as the newest result of one of may_go_out_kinds under any of its identities, a value whose passed is true; else the whole share is refused with the word share_not_checked. gate-decision is written by the workflow engine's piece_gate for each file a run made and an actor other than its maker reviewed (passed true or false; the newest wins, so a later failed review takes a pass back); kept-original is the result a keep writes for a file kept as it came off a device. Every other file shares as before. Why: Dec 7 2026 plan T5: cuts that skipped review reached people through share_file; the verdict is decided once by the review gate and each share reads the saved answer.",
+    "media_type_starts": ["video/", "audio/", "image/"],
+    "may_go_out_kinds": ["gate-decision", "kept-original"]
+  },
   "media_type": {
     "_what": "What type a file is (src/account_files/media_type.rs, its one owner): the type its first bytes say (`types_by_content`, in order; the first rule that matches wins; a rule with `refine` answers the first refinement that matches, else its own `type`; `find` searches the head for the bytes rather than reading them at `offset`), else the type of its name's ending (`types_by_ending`, the longest ending that matches, without regard to case), else application/octet-stream. `head_bytes` is how much of a file's start is read to decide. The share route reads the same ending map (src/share_bytes).",
     "head_bytes": 64,
