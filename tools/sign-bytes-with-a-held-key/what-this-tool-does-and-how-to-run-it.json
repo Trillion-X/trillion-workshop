@@ -1,0 +1,127 @@
+{
+  "kind": "tool-rows",
+  "record_set": "sign-bytes-with-a-held-key-tool-rows",
+  "what_this_is": "The Workshop row that signs exact bytes with an Ed25519 key held in the person's vault, through the engine's secrets:sign operation with payload_hex. The key never leaves the vault. The row holds no rights itself: each listed row that runs as it names the one key it may sign with. Beside it, a row source lists the person's own rows of kind held-key-signing-row, each kept in their vault (no hosts) under a name starting sign-bytes-with-a-held-key-row-, each naming the one key its runs sign with.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:sign-bytes-with-a-held-key",
+        "id": "tool:sign-bytes-with-a-held-key",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "label": "Sign bytes with a key held in my vault",
+        "job": "Sign exact bytes (a canonical binary encoding, such as a signed event's) with an Ed25519 key my vault holds, without the key leaving the vault",
+        "description": "Signs the bytes it is given as lowercase hex with the Ed25519 key the vault holds under a name, through the engine's secrets:sign operation with payload_hex; answers {name, signature_hex}. The key never leaves the vault. The tool holds no rights of its own: a listed row that runs as it names the one key and the one operation (invoke.records.from_listed_row), and the engine refuses any other name.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "bytes_hex"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The held key's name, the one the listed row's right names."
+            },
+            "bytes_hex": {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{2})+$",
+              "maxLength": 131072,
+              "description": "The exact bytes to sign, as lowercase hex (at most 64 KiB of bytes)."
+            },
+            "row": {
+              "type": "string",
+              "description": "The listed row's id, which the engine hands a listed row's run."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "signature_hex"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "signature_hex": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{128}$"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [],
+          "may_reach": [],
+          "workdir": "/opt/sign-bytes-with-a-held-key",
+          "stdout": "json",
+          "run": [
+            "node",
+            "--no-warnings",
+            "/opt/sign-bytes-with-a-held-key/do-work/sign-bytes.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 3,
+            "from_listed_row": true
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "sign-bytes-with-a-held-key",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/sign-bytes-with-a-held-key"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              }
+            ]
+          }
+        },
+        "provenance": {
+          "source": "New: secrets:sign payload_hex (trillion-x tools/managed-runtime src/secrets.rs held_sign_input, Dec 8 2026), for signatures over bytes that are not text."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "tool-row-source",
+        "id": "held-key-signing-rows",
+        "label": "The person's own rows that sign with one held key each",
+        "invoke_with": "tool:sign-bytes-with-a-held-key",
+        "invoke_with_why": "Each row a person keeps names the one key its runs sign with (its records.rights) and runs as tool:sign-bytes-with-a-held-key, which holds no rights of its own (invoke.records.from_listed_row).",
+        "list": {
+          "records": {
+            "kind": "held-key-signing-row",
+            "own_prefix": "sign-bytes-with-a-held-key-row-"
+          }
+        }
+      }
+    }
+  ]
+}

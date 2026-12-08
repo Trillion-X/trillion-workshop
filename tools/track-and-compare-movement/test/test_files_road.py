@@ -157,6 +157,79 @@ class FetchSurvivesABrokenTransfer(unittest.TestCase):
             files_road.fetch(["engine"], "1f:good", self.dest)
 
 
+class SendDirectNamesNoReader(unittest.TestCase):
+    """The direct sender refuses --reader (it reads the vault reader from this computer's settings): send_direct never
+    passes one, even when the job's files_direct still names a reader."""
+
+    def test_the_sender_is_run_without_a_reader(self):
+        seen = []
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "a.json")
+        open(path, "w").write("{}")
+
+        def run(cmd, **kw):
+            seen.append(cmd)
+            listing = cmd[cmd.index("--list") + 1]
+            identity = json.loads(open(listing).readline())["identity"]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"identity": identity, "name": "/2026-12-08/a.json", "held": True}) + "\n", "")
+        with mock.patch.object(files_road.subprocess, "run", run), \
+                mock.patch.object(files_road, "blake3_identity", lambda p: "1f:abc"):
+            got = files_road.send_direct({"sender": "s.mjs", "reader": "r.sh", "program": "p", "state": "st"}, [(path, "a.json")])
+        self.assertEqual(got, {path: ("1f:abc", "/2026-12-08/a.json")})
+        self.assertNotIn("--reader", seen[0])
+        self.assertEqual(seen[0][:4], ["node", "s.mjs", "--program", "p"])
+
+
+class AShareFilesCannotGiveNowIsAskedAgain(unittest.TestCase):
+    """Files answering "unavailable" (or not answering) to a share is asked again after a pause; any other refusal, or
+    unavailable on every try, fails by name (Dec 8 2026: one "record supply unavailable" failed run 1796722437)."""
+
+    UNAVAILABLE = {"cause": {"kind": "unavailable", "operation": "share_file", "words": "record supply unavailable"}}
+
+    def setUp(self):
+        self.saved = (files_road._op, files_road.subprocess.run, files_road.blake3_identity, files_road.SHARE_PAUSE_S)
+        files_road.SHARE_PAUSE_S = 0
+        self.d = tempfile.mkdtemp()
+        self.dest = os.path.join(self.d, "clip.mp4")
+        files_road.subprocess.run = lambda cmd, **kw: (open(self.dest, "wb").write(b"x"), subprocess.CompletedProcess(cmd, 0))[1]
+        files_road.blake3_identity = lambda p: "1f:good"
+
+    def tearDown(self):
+        files_road._op, files_road.subprocess.run, files_road.blake3_identity, files_road.SHARE_PAUSE_S = self.saved
+        shutil.rmtree(self.d)
+
+    def answers(self, *shares):
+        asked = []
+
+        def op(call, name, arguments, **kw):
+            if name != "share_file":
+                return {}
+            asked.append(name)
+            return shares[min(len(asked), len(shares)) - 1]
+        files_road._op = op
+        return asked
+
+    def test_unavailable_then_a_share_fetches(self):
+        asked = self.answers(self.UNAVAILABLE, {"code": "no_answer", "detail": ""}, {"url": "https://x", "share": "s"})
+        self.assertEqual(files_road.fetch(["engine"], "1f:good", self.dest), self.dest)
+        self.assertEqual(len(asked), 3)
+
+    def test_unavailable_on_every_try_fails_by_name(self):
+        asked = self.answers(self.UNAVAILABLE)
+        with self.assertRaisesRegex(RuntimeError, "share refused: .*unavailable"):
+            files_road.fetch(["engine"], "1f:good", self.dest, tries=3)
+        self.assertEqual(len(asked), 3)
+
+    def test_any_other_refusal_is_final_at_once(self):
+        for refusal in ({"code": "not_found"}, {"cause": {"kind": "denied"}}, {"cause": "unavailable"}):
+            with self.subTest(refusal=refusal):
+                asked = self.answers(refusal)
+                with self.assertRaisesRegex(RuntimeError, "share refused"):
+                    files_road.fetch(["engine"], "1f:good", self.dest)
+                self.assertEqual(len(asked), 1)
+
+
 @unittest.skipIf(shutil.which("b3sum") is None, "b3sum is not installed")
 class ALocalCopyByIdentity(unittest.TestCase):
     """A model named by its kept row is read from the owner's map and things row, fetched once into the cache by its identity,

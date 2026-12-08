@@ -46,6 +46,15 @@ def find_names(call, names):
     return found
 
 
+SHARE_PAUSE_S = 5
+
+
+def _passing(answer):
+    """A share answer that says Files could not answer now (no answer, or a cause of kind "unavailable")."""
+    cause = answer.get("cause") if isinstance(answer.get("cause"), dict) else {}
+    return answer.get("code") == "no_answer" or cause.get("kind") == "unavailable"
+
+
 def fetch(call, identity, dest, seconds=1800, tries=4):
     """The file's bytes at dest, trusted only when their BLAKE3 is the identity. A transfer that breaks (measured
     Nov 28 2026: an HTTP/2 stream reset 71 files into a 250-file fetch) resumes from the bytes already here; a whole
@@ -56,6 +65,13 @@ def fetch(call, identity, dest, seconds=1800, tries=4):
     for attempt in range(tries):
         share = _op(call, "share_file", {"name_or_identity": identity, "seconds": seconds})
         if "url" not in share:
+            # Files that does not answer, or answers "unavailable" (its record store busy: perceive-the-references of
+            # run 1796722437, Dec 8 2026, failed the whole run on one such answer among hundreds of shares that came
+            # back a minute later), is asked again after a pause; any other refusal is final at once
+            if _passing(share) and attempt < tries - 1:
+                why = f"share unavailable: {json.dumps(share)[:200]}"
+                time.sleep(SHARE_PAUSE_S * (attempt + 1))
+                continue
             raise RuntimeError(f"share refused: {json.dumps(share)[:200]}")
         try:
             got = subprocess.run(["curl", "-sS", "--fail", "--retry", "5", "--retry-all-errors", "--retry-delay", "3",
@@ -140,8 +156,8 @@ def send_direct(direct, items, timeout=3600):
     """Keep many local files in one run of the direct send road (live-namespace send-files on this computer): each file
     is named by Files' rule from its original name and the day it was last modified (/{day}/{original}, -8 hex of the
     identity when other bytes hold that name), sent once by identity, and read back before it is answered.
-    direct: {"sender": send-files-from-this-computer.mjs, "reader": the vault reader, "program": the Files program,
-    "state": its state folder}; items: [(local path, original name)]. {local path: (identity, name)} for those kept;
+    direct: {"sender": send-files-from-this-computer.mjs, "program": the Files program, "state": its state folder}
+    (a "reader" there is not passed: the sender names this computer's vault reader from its own settings); items: [(local path, original name)]. {local path: (identity, name)} for those kept;
     a refused file is missing from the answer. Each file is linked under its original name in its own folder, so the
     name carries no local organisation and the day is the file's own."""
     out = {}
@@ -155,7 +171,9 @@ def send_direct(direct, items, timeout=3600):
                 os.link(path, link)
                 identities[path] = blake3_identity(link)
                 f.write(json.dumps({"path": link, "identity": identities[path], "bytes": os.path.getsize(link)}) + "\n")
-        cmd = ["node", direct["sender"], "--reader", direct["reader"], "--program", direct["program"],
+        # the sender reads this computer's vault reader itself and refuses --reader (live-namespace 87c35684b, Dec 4
+        # 2026); passing it made every measure of make-matched-movement-clips keep nothing (run 1796725221, Dec 8)
+        cmd = ["node", direct["sender"], "--program", direct["program"],
                "--state", direct["state"], "--list", listing, "--priority", direct.get("priority", "bulk")]
         ran = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         for line in ran.stdout.splitlines():

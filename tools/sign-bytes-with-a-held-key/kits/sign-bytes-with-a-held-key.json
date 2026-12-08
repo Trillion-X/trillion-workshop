@@ -1,0 +1,39 @@
+{
+  "drafted_from": "tool:sign-bytes-with-a-held-key row in what-this-tool-does-and-how-to-run-it.json, do-work/sign-bytes.mjs and test/sign-bytes.test.mjs",
+  "start_here": "Say to your AI: \"Sign these bytes with my events key\", and give it the bytes as lowercase hex (for an event, the bytes_hex the signed-event-effects program answers). It runs a listed row of tool:sign-bytes-with-a-held-key that names your key and hands you the signature, without the key ever leaving your vault.",
+  "lists": [],
+  "no_lists_because": "It names no list: it signs the bytes it is given with a key held in your vault and answers a name and a signature.",
+  "workflows": [],
+  "tools": [
+    "tool:sign-bytes-with-a-held-key"
+  ],
+  "instructions": [
+    "1. Keep the Ed25519 key in your vault under a name (secrets:generate makes one there, and answers only its public half).",
+    "2. List a row that runs as tool:sign-bytes-with-a-held-key and names that key: records {rights: [{at: \"@secrets\", id: \"<key name>\", operations: [\"secrets:sign\"]}]}. The tool itself holds no rights.",
+    "3. Get the exact bytes to sign as lowercase hex; for an event, run the signed-event-effects program's op bytes-to-sign and take bytes_hex.",
+    "4. Run the listed row with input {name, bytes_hex}; your AI calls do_one_thing_in_my_account at @tools with method tools:run.",
+    "5. Read {name, signature_hex}: 128 lowercase hex digits. For an event, put it in the proof as signature_hex with your signer id; the program's admit and verify accept it. Hex that is not lowercase and even, more than 64 KiB, or a key the row does not name is refused, and the run's capability is never echoed."
+  ],
+  "worked_examples": [
+    {
+      "title": "Signing an event's canonical bytes",
+      "ask": "Sign this event's bytes with my events key.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "<your listed row of tool:sign-bytes-with-a-held-key>",
+            "input": {
+              "name": "events-signer",
+              "bytes_hex": "a6686576656e745f6964676576656e742d31696e616d65737061636564746573746b6f636375727265645f617474323032362d31322d30385430303a30303a30305a6f6964656d706f74656e63795f6b6579656b65792d316a737570657273656465738065666163747381a567666163745f6964626631677375626a65637461786872656c6174696f6e6172666f626a65637461796a61747472696275746573a0"
+            }
+          }
+        }
+      },
+      "given": "From test/sign-bytes.test.mjs: these are the canonical CBOR bytes the signed-event-effects program answers for the event {event_id event-1, namespace test, occurred_at 2026-12-08T00:00:00Z, idempotency_key key-1, supersedes [], one fact}. Signed with the RFC 8032 test key standing in for the vault's key, the signature equals the one the program's own sign makes.",
+      "hands_back": "{name: \"events-signer\", signature_hex: \"5a56f816c526087d1805e42623340e9318fa3fc454260997e8c3aaa8df9f479b625d234006128e5887043423afd2e3b4e9141acb86032aadce781abdbbbe630f\"} for the test key; your own key gives its own signature. bytes_hex \"A2\" answers \"Give bytes_hex: the bytes to sign as lowercase hex, an even number of digits.\" and nothing reaches the vault."
+    }
+  ]
+}
