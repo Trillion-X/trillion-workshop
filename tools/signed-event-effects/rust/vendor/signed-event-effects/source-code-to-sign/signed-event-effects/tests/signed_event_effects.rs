@@ -280,6 +280,42 @@ fn duplicate_idempotency_same_key_different_payload_fails_closed() {
 }
 
 #[test]
+fn the_same_signed_event_delivered_twice_counts_once() {
+    let graph = graph();
+    let once = signed(event(
+        "event-a",
+        1,
+        vec![fact("fact-a", "node-a", "relates", "node-b", "code-a")],
+    ));
+    let single = evaluate_signed_event_effects(&graph, &[once.clone()]).unwrap();
+    let twice = evaluate_signed_event_effects(&graph, &[once.clone(), once]).unwrap();
+
+    assert_eq!(twice, single);
+}
+
+#[test]
+fn the_same_event_id_with_different_bytes_fails_closed() {
+    let graph = graph();
+    let events = vec![
+        signed(event(
+            "event-a",
+            1,
+            vec![fact("fact-a", "node-a", "relates", "node-b", "code-a")],
+        )),
+        signed(event(
+            "event-a",
+            1,
+            vec![fact("fact-a", "node-a", "relates", "node-c", "code-a")],
+        )),
+    ];
+
+    assert!(matches!(
+        evaluate_signed_event_effects(&graph, &events),
+        Err(EventEffectError::EventIdDuplicate { event_id }) if event_id == "event-a"
+    ));
+}
+
+#[test]
 fn self_and_opposite_edges_are_rule_data_not_code_paths() {
     let graph = graph();
     let same_endpoint = vec![signed(event(

@@ -356,9 +356,15 @@ pub fn evaluate_signed_event_effects(
     let mut event_ids = BTreeSet::new();
     let mut superseded_events = BTreeMap::new();
 
+    let mut admitted: Vec<SignedEvent> = Vec::with_capacity(events.len());
     for event in events {
         let event_hash = verify_event(graph, event)?;
         if !event_ids.insert(event.payload.event_id.clone()) {
+            // The same signed bytes delivered again are the same event: count it once.
+            // The same id with different bytes is a conflict and fails closed.
+            if event_hashes.get(&event.payload.event_id) == Some(&event_hash) {
+                continue;
+            }
             return Err(EventEffectError::EventIdDuplicate {
                 event_id: event.payload.event_id.clone(),
             });
@@ -376,9 +382,10 @@ pub fn evaluate_signed_event_effects(
             superseded_events.insert(superseded.clone(), event.payload.event_id.clone());
         }
         event_hashes.insert(event.payload.event_id.clone(), event_hash);
+        admitted.push(event.clone());
     }
 
-    let facts = active_facts(events, &superseded_events);
+    let facts = active_facts(&admitted, &superseded_events);
 
     for rule in &graph.reject {
         for bindings in bind_selectors(&rule.selectors, &facts) {
