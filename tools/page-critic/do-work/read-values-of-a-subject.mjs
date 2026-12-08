@@ -38,9 +38,12 @@ export async function readMediaFile({ path, role }) {
   return [{ name: basename(path), role: role ?? 'unknown', duration_s: rounded(Number(facts.format.duration), 1), width: video.width, height: video.height, mbps, mb_per_4min: rounded(mbps * 30, 1) }];
 }
 
-async function bytesUnder(path) {
-  const { stdout } = await run('du', ['-sk', path], { maxBuffer: 1 << 20 });
-  return Number(stdout.split(/\s/)[0]) * 1024;
+// One walk of the checkout gives every size the reading needs: du -d 2 prints the checkout, .git and .git/scratch together
+// (a checkout with a scratch folder is walked once, not three times).
+async function sizesOfCheckout(path) {
+  const { stdout } = await run('du', ['-k', '-d', '2', path], { maxBuffer: 1 << 26 });
+  const sizes = new Map(stdout.split('\n').filter(Boolean).map(line => { const [kilobytes, ...name] = line.split('\t'); return [name.join('\t'), Number(kilobytes) * 1024]; }));
+  return { total: sizes.get(path), git: sizes.get(join(path, '.git')) ?? 0, scratch: sizes.get(join(path, '.git', 'scratch')) ?? 0 };
 }
 
 export async function readRepository({ path }) {
@@ -50,9 +53,9 @@ export async function readRepository({ path }) {
     const info = await lstat(join(path, file)).catch(() => null);
     if (info) tracked += info.size;
   }
-  const scratch = await bytesUnder(join(path, '.git', 'scratch')).catch(() => 0);
-  const trackedBytes = tracked + (await bytesUnder(join(path, '.git'))) - scratch;
-  const total = await bytesUnder(path);
+  const { total, git, scratch } = await sizesOfCheckout(path);
+  if (!Number.isFinite(total)) throw new Error(`du gave no size for ${path}`);
+  const trackedBytes = tracked + git - scratch;
   return [{ name: basename(path), tracked_gb: rounded(trackedBytes / GB, 2), untracked_gb: rounded(Math.max(0, total - trackedBytes) / GB, 2) }];
 }
 
