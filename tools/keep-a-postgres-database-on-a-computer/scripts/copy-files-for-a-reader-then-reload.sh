@@ -6,6 +6,10 @@
 # Why (Dec 1 2026): a server read the certificate only at start (systemd LoadCredential), so each renewal of a short-lived
 # certificate restarted PostgreSQL and dropped its connections. PostgreSQL and PgBouncer both read their TLS files again at a
 # reload.
+# Why --no-block (Dec 8 2026): the server unit is ordered After= this job (reads-copies-first.conf), so a reload asked for
+# from inside this job waits for this job to end while this job waits for the reload. On Elestio that held both from
+# 1:24 AM CST Dec 6 until Dec 8, and every computer-row apply that touched the server hung behind them. The reload is queued,
+# this job ends, and systemd runs the reload next.
 set -eu
 : "${COPIES:?}" "${OWNER:?}" "${MODE:?}" "${RELOAD:?}"
 changed=no
@@ -18,7 +22,7 @@ for pair in $(printf '%s' "$COPIES" | tr ',' ' '); do
   fi
 done
 if [ "$changed" = yes ] && systemctl is-active --quiet "$RELOAD"; then
-  systemctl reload "$RELOAD"
+  systemctl reload --no-block "$RELOAD"
   echo "copied and reloaded $RELOAD"
 else
   echo "copies current ($changed)"
