@@ -2115,7 +2115,7 @@
             },
             "run": {
               "type": "string",
-              "description": "The run's name; left out, the cause that started it"
+              "description": "The run's name; left out, the wake cause key or the engine's request key for a direct call. An answer continues the original run carried in its envelope."
             }
           },
           "additionalProperties": true
@@ -2186,6 +2186,12 @@
             "input": {
               "fill": {
                 "from": "input"
+              }
+            },
+            "request_key": {
+              "fill": {
+                "from": "task",
+                "field": "request_key"
               }
             },
             "cause": {
