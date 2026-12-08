@@ -1,7 +1,7 @@
 {
   "kind": "tool-rows",
   "record_set": "sign-bytes-with-a-held-key-tool-rows",
-  "what_this_is": "The Workshop row that signs exact bytes with an Ed25519 key held in the person's vault, through the engine's secrets:sign operation with payload_hex. The key never leaves the vault. The row holds no rights itself: each listed row that runs as it names the one key it may sign with.",
+  "what_this_is": "The Workshop row that signs exact bytes with an Ed25519 key held in the person's vault, through the engine's secrets:sign operation with payload_hex. The key never leaves the vault. The row holds no rights itself: each listed row that runs as it names the one key it may sign with. Beside it, a row source lists the person's own rows of kind held-key-signing-row, each kept in their vault (no hosts) under a name starting sign-bytes-with-a-held-key-row-, each naming the one key its runs sign with.",
   "records": [
     {
       "payload": {
@@ -107,6 +107,21 @@
         },
         "provenance": {
           "source": "New: secrets:sign payload_hex (trillion-x tools/managed-runtime src/secrets.rs held_sign_input, Dec 8 2026), for signatures over bytes that are not text."
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "tool-row-source",
+        "id": "held-key-signing-rows",
+        "label": "The person's own rows that sign with one held key each",
+        "invoke_with": "tool:sign-bytes-with-a-held-key",
+        "invoke_with_why": "Each row a person keeps names the one key its runs sign with (its records.rights) and runs as tool:sign-bytes-with-a-held-key, which holds no rights of its own (invoke.records.from_listed_row).",
+        "list": {
+          "records": {
+            "kind": "held-key-signing-row",
+            "own_prefix": "sign-bytes-with-a-held-key-row-"
+          }
         }
       }
     }

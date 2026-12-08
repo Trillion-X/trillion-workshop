@@ -7,7 +7,7 @@ Signs exact bytes with an Ed25519 key the person's vault holds, through the engi
 | `tool:sign-bytes-with-a-held-key` | Signs `{name, bytes_hex}`; answers `{name, signature_hex}` | in a run on the computer that holds the key |
 
 - The key never leaves the vault. The engine answers only the signature, 128 lowercase hex digits.
-- The tool holds no rights of its own (`invoke.records.from_listed_row`). A listed row that runs as it names the one key and operation, for example `{"records": {"rights": [{"at": "@secrets", "id": "<key name>", "operations": ["secrets:sign"]}]}}`. The engine refuses any other name, and refuses the call from anyone without a run.
+- The tool holds no rights of its own (`invoke.records.from_listed_row`). Its row source `held-key-signing-rows` lists the person's own rows: each is kept in their vault, with no hosts, under a name starting `sign-bytes-with-a-held-key-row-`, as `{"payload": {"kind": "held-key-signing-row", "id": "tool:<a name for this signer>", "records": {"rights": [{"at": "@secrets", "id": "<key name>", "operations": ["secrets:sign"]}]}}}`. A run of that row signs with that one key; the engine refuses any other name, and refuses the call from anyone without a run.
 - The bytes are exactly the decoded hex: lowercase, an even number of digits, at most 64 KiB. Anything else is refused before any call.
 - To sign an event: ask the signed-event-effects program for `bytes_hex` (op `bytes-to-sign`), sign them here, and put `signature_hex` in the event's proof with your signer id. The program's `admit` and `verify` check that signature as one it made itself (Ed25519 is deterministic; the test proves the two are the same).
 
