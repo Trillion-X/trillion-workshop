@@ -2104,8 +2104,8 @@
      "properties": {
       "recording": {
        "type": "string",
-       "format": "namespace-file",
-       "description": "The recording, by identity in your files"
+       "pattern": "^1f:[0-9a-f]{64}$",
+       "description": "The recording's Files identity (1f: and 64 hex), as text: the rows are named by it and the tool never reads the bytes, so the engine must not copy the file into the run (Dec 8 2026: a namespace-file input was handed in as the run's local copy path, and every row id was named after that path)"
       },
       "recording_name": {
        "type": "string",

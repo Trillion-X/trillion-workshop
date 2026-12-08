@@ -102,6 +102,17 @@ test('the row declares no records door and asks for the consent words and earlie
   assert.ok(row.output_schema.required.includes('rows'));
 });
 
+test('the recording is asked for as its Files identity in words, never as a file the engine copies in (rows are named by it)', () => {
+  // Dec 8 2026, IMG_2867: with format namespace-file the engine handed in the run's local copy path, so all 19 row ids were
+  // named after <run folder>/inputs/<hex>/IMG_2867.MOV and a second run would have kept the same stretches again.
+  const row = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records.map(record => record.payload).find(payload => payload.id === 'tool:keep-who-appeared');
+  const recordingInput = row.input_schema.properties.recording;
+  assert.equal(recordingInput.format, undefined);
+  assert.ok(new RegExp(recordingInput.pattern).test(recording));
+  assert.ok(!new RegExp(recordingInput.pattern).test(`tool-runs/abc/inputs/${'ab'.repeat(32)}/IMG_2867.MOV`));
+  assert.ok(run({}).row_ids.every(id => id.includes('ab'.repeat(32))));
+});
+
 test('faces nobody could be are dropped, sightings join across one and a half spacings, and an id never changes with the order of input', () => {
   const stretches = faceStretches([{ at: 6, who: { id: 'ann', name: 'A' }, score: 0.5 }, { at: 0, who: { id: 'ann', name: 'A' }, score: 0.9 }, { at: 10, who: { id: 'ann', name: 'A' }, score: 0.8 }, { at: 2, who: null, unsure: [] }], 2);
   assert.deepEqual(stretches.map(stretch => [stretch.start, stretch.end]), [[0, 2], [6, 8], [10, 12]]);
