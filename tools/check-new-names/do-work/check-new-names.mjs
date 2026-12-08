@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 //   { repositories?: ["owner/name", ...],                 judged only when the checkout's origin names one of these
 //     words: [{ why, words: ["legacy", ...] }],           a name holding one of these words fails, saying why
 //     patterns: [{ why, pattern: "regular expression" }], a word of a name matching one fails, saying why
+//     leading?: [{ why, words: ["acme", ...] }],      a name whose FIRST word is one of these fails, saying why (an owner's
+//                                                         name repeated on every thing it owns tells a reader nothing new)
 //     passes: ["blake3", "postgres", ...] }               words that are outside names (a format, a product) and pass
 //
 // A name is read as words: split at - _ . and spaces and where lower case meets upper case, lower-cased, its file
@@ -17,12 +19,22 @@ import { fileURLToPath } from 'node:url';
 //   node check-new-names.mjs --root CHECKOUT (--staged | --range FROM..TO | --for-command COMMAND) --rules-json RULES
 //   node check-new-names.mjs --root CHECKOUT --input-on-stdin < { rules, range? }   (the Workshop tool; prints { result })
 //
+//   node check-new-names.mjs --for-creation COMMAND --dev-root FOLDER [--cwd FOLDER] --planned-json '["name", ...]' --rules-json RULES
+//
+// --for-creation judges the names a command would CREATE: the repository `gh repo create` makes, the folder `gh repo
+// clone`, `git clone`, `git init` or `mkdir` makes directly inside the dev root (for `mkdir -p root/a/b`, the first
+// folder under the dev root that does not exist yet). Such a name is allowed only when it passes the rules AND the
+// caller's planned list holds it (a row written before the creation says the name and the job it does). Exit 0 passes
+// or nothing is created, 2 refuses (the reason on stderr), 1 could not judge.
+//
 // --for-command judges what that command would publish: a `git commit` the staged index, a `git push` the commits
 // from where HEAD left origin/main; any other command nothing. Prints { valid, judged, refused: [{ path, name, word,
 // why }] }; exits 0 when every new name passes or nothing is judged, 2 when a name fails (the refusal is printed on
 // stderr in plain words), 1 when it could not judge.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
@@ -56,7 +68,10 @@ export function wordsOf(name, isFile) {
 export function failing(name, isFile, rules) {
   const passes = new Set((rules.passes ?? []).map((word) => word.toLowerCase()));
   const patterns = (rules.patterns ?? []).map((row) => ({ why: row.why, pattern: new RegExp(row.pattern) }));
-  for (const word of wordsOf(name, isFile)) {
+  const words = wordsOf(name, isFile);
+  const leading = (rules.leading ?? []).find((row) => !passes.has(words[0]) && row.words.some((one) => one.toLowerCase() === words[0]));
+  if (leading) return { word: words[0], why: leading.why };
+  for (const word of words) {
     if (passes.has(word)) continue;
     const listed = (rules.words ?? []).find((row) => row.words.some((one) => one.toLowerCase() === word));
     if (listed) return { word, why: listed.why };
@@ -101,6 +116,91 @@ export function judgeNames({ root, span, rules }) {
   return { valid: !refused.length, judged: names.length, refused };
 }
 
+// The words of one shell command segment, quotes removed; tabs and runs of spaces separate words.
+function shellWords(segment) {
+  return [...segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|((?:[^\s"'\\]|\\.)+)/g)].map((match) => (match[1] ?? match[2] ?? match[3]).replace(/\\(.)/g, '$1'));
+}
+
+const WRAPPERS = new Set(['sudo', 'command', 'exec', 'nohup', 'time', 'env']);
+// Options that take their value as the next word.
+const GH_VALUE_OPTIONS = new Set(['-d', '--description', '-h', '--homepage', '-t', '--team', '-p', '--template', '-l', '--license', '-g', '--gitignore', '-r', '--remote', '-s', '--source']);
+const CLONE_VALUE_OPTIONS = new Set(['-b', '--branch', '-o', '--origin', '--depth', '--filter', '--reference', '-c', '--config', '-j', '--jobs', '--separate-git-dir', '--template', '-u', '--upload-pack', '--shallow-since']);
+const INIT_VALUE_OPTIONS = new Set(['-b', '--initial-branch', '--template', '--separate-git-dir', '--object-format']);
+
+// The words of a command's arguments that are not options (an option that takes a value takes the next word with it).
+function operands(args, valueOptions) {
+  const found = [];
+  for (let at = 0; at < args.length; at += 1) {
+    if (args[at].startsWith('-')) {
+      if (!args[at].includes('=') && valueOptions.has(args[at])) at += 1;
+    } else found.push(args[at]);
+  }
+  return found;
+}
+
+function lastPart(word) {
+  return basename(String(word).replace(/\/+$/, '').replace(/\.git$/, ''));
+}
+
+// A word as a path: a leading tilde is the person's home folder as the shell reads it; the rest is read from `cwd`.
+function placed(word, cwd) {
+  return resolve(cwd, word.replace(/^~(?=\/|$)/, homedir()));
+}
+
+// Every name the command would create: [{ kind, name }]. The command is read once; a `cd FOLDER` earlier in a chain
+// moves the folder the later parts are read from, and `git -C FOLDER` moves it for that one part.
+export function creations(command, { cwd, devRoot }) {
+  const root = resolve(devRoot);
+  const found = [];
+  const insideRoot = (kind, target) => { if (dirname(target) === root) found.push({ kind, name: basename(target) }); };
+  let here = resolve(cwd ?? root);
+  for (const part of String(command).split(/&&|\|\||;|\n|\|/)) {
+    let words = shellWords(part);
+    while (words.length && (WRAPPERS.has(words[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))) words = words.slice(1);
+    if (!words.length) continue;
+    const program = basename(words[0]);
+    let args = words.slice(1);
+    if (program === 'cd' && args[0]) here = placed(args[0], here);
+    else if (program === 'gh' && args[0] === 'repo' && args[1] === 'create') {
+      const [name] = operands(args.slice(2), GH_VALUE_OPTIONS);
+      if (name) found.push({ kind: 'gh repo create', name: lastPart(name) });
+    } else if (program === 'gh' && args[0] === 'repo' && args[1] === 'clone') {
+      const [from, into] = operands(args.slice(2), GH_VALUE_OPTIONS);
+      if (from) insideRoot('gh repo clone', into ? placed(into, here) : resolve(here, lastPart(from)));
+    } else if (program === 'git') {
+      let place = here;
+      while (args[0] === '-C' && args[1]) { place = placed(args[1], place); args = args.slice(2); }
+      if (args[0] === 'clone') {
+        const [from, into] = operands(args.slice(1), CLONE_VALUE_OPTIONS);
+        if (from) insideRoot('git clone', into ? placed(into, place) : resolve(place, lastPart(from)));
+      } else if (args[0] === 'init') {
+        const [into] = operands(args.slice(1), INIT_VALUE_OPTIONS);
+        if (into) insideRoot('git init', placed(into, place));
+      }
+    } else if (program === 'mkdir') {
+      for (const word of operands(args, new Set(['-m', '--mode']))) {
+        const target = placed(word, here);
+        const top = target.startsWith(`${root}/`) ? target.slice(root.length + 1).split('/')[0] : null;
+        if (top && !existsSync(resolve(root, top))) found.push({ kind: 'mkdir', name: top });
+      }
+    }
+  }
+  return found.filter((one, at) => found.findIndex((other) => other.kind === one.kind && other.name === one.name) === at);
+}
+
+// { valid, judged, refused: [{ kind, name, why }] }: a name a command creates must pass the rules and be in the planned list.
+export function judgeCreations({ command, cwd, devRoot, planned, rules }) {
+  const names = creations(command, { cwd, devRoot });
+  const allowed = new Set(planned ?? []);
+  const refused = [];
+  for (const one of names) {
+    const failure = failing(one.name, false, rules);
+    if (failure) refused.push({ ...one, why: `"${failure.word}" is ${failure.why}` });
+    else if (!allowed.has(one.name)) refused.push({ ...one, why: 'no row says it is planned: write a repository row with status planned, this exact name and the job it does, then run the command again' });
+  }
+  return { valid: !refused.length, judged: names.length, refused };
+}
+
 function option(args, name) {
   const at = args.indexOf(name);
   return at >= 0 ? args[at + 1] : undefined;
@@ -123,6 +223,19 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
     process.exit();
   }
   try {
+    const creating = option(args, '--for-creation');
+    if (creating !== undefined) {
+      const devRoot = option(args, '--dev-root');
+      if (!devRoot) throw new Error('give --dev-root FOLDER with --for-creation');
+      const result = judgeCreations({ command: creating, cwd: option(args, '--cwd') ?? process.cwd(), devRoot, planned: JSON.parse(option(args, '--planned-json') ?? '[]'), rules: JSON.parse(option(args, '--rules-json') ?? '{}') });
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.valid) {
+        process.stderr.write(`A new repository or top-level folder needs a plain name and a planned row first:\n${
+          result.refused.map((one) => `  ${one.kind} ${one.name}: ${one.why}`).join('\n')}\nName the job it does, with no owner prefix, status, time or metaphor word; write its row; run the command again.\n`);
+        process.exitCode = 2;
+      }
+      process.exit();
+    }
     const root = option(args, '--root') ?? process.cwd();
     const command = option(args, '--for-command');
     const range = option(args, '--range');
