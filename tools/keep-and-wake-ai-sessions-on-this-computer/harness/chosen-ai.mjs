@@ -5,9 +5,8 @@
 //   (wake-sessions.json `folder`/`settings_file`, so ~/.trillion/wake-sessions/settings.json `chosen_ai`). Its headless
 //   command is its row in take-open-work.json `ais`. Both harness/wake-sessions.mjs and harness/take-open-work.mjs read
 //   it here; this module imports neither of them, so the helper can load its handlers while it starts.
-//   A computer made from its row (a server) has no hand-kept settings file: its row renders take-open-work.computer.json
-//   in the taker's state folder, and its values (chosen_ai, then_ai, tasks_store …) are read here under the hand-kept
-//   ones. Without it the server's taker found no chosen AI and never started (10 h, Nov 21 2026), its card unwritten.
+//   Only explicit helper settings are current. Retired dedicated-worker row data and settings files
+//   are historical and never supply a choice or enable a worker.
 //
 // Non-negotiable invariants
 //   1. Nothing is chosen for the person: with no choice kept, chosenAi() is null and the callers say how to choose.
