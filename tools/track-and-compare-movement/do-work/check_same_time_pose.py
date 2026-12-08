@@ -57,7 +57,8 @@ def check(request):
         min_coverage=policy["min_coverage"], max_time_error_s=tolerance,
         max_joint_error_fraction=policy["max_joint_error_fraction"],
         min_frames=policy["min_frames"], expected_frames=ag["frames"], expected_fps=ag["fps"],
-        required_frame_indices=policy.get("required_frame_indices", []))}
+        required_frame_indices=policy.get("required_frame_indices", []),
+        coverage_of=policy.get("coverage_of", "all_frames"))}
     # Optional marked evidence is measured on the same independently decoded grid.
     # A pose-only caller keeps its original response and meaning.
     if "landmarks" in request:

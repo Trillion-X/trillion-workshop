@@ -125,6 +125,44 @@ class SameTimePoseTests(unittest.TestCase):
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][2] = 0
         self.assertIn("missing_required_joint_evidence:r_wrist", self.compare()["reasons"])
 
+    def hide_in_source(self, *frames):
+        for i in frames:
+            for track in (self.a, self.b):
+                track["persons"][0]["frames"][i]["kp"][COCO.index("r_wrist")][2] = 0
+
+    def test_a_joint_the_source_hides_fails_all_frames_coverage(self):
+        self.hide_in_source(1)
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_source_seen_coverage_passes_an_edit_that_shows_all_the_source_shows(self):
+        self.hide_in_source(1)
+        self.options["coverage_of"] = "source_seen_frames"
+        got = self.compare()
+        self.assertTrue(got["passed"], got["reasons"])
+        self.assertEqual(got["joints"]["r_wrist"]["source_seen_frames"], 3)
+        self.assertEqual(got["joints"]["r_wrist"]["coverage"], 1.0)
+
+    def test_source_seen_coverage_still_fails_a_joint_the_edit_loses(self):
+        self.hide_in_source(1)
+        self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][2] = 0
+        self.options["coverage_of"] = "source_seen_frames"
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_source_seen_coverage_keeps_the_error_limit(self):
+        self.options["coverage_of"] = "source_seen_frames"
+        self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_ankle")][0] += 25
+        self.assertIn("joint_error:r_ankle", self.compare()["reasons"])
+
+    def test_a_joint_the_source_never_shows_fails(self):
+        self.hide_in_source(0, 1, 2, 3)
+        self.options["coverage_of"] = "source_seen_frames"
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_unknown_coverage_basis_is_refused(self):
+        self.options["coverage_of"] = "most_frames"
+        with self.assertRaisesRegex(ValueError, "coverage_of"):
+            self.compare()
+
     def test_overwide_time_tolerance_is_refused(self):
         self.options["max_time_error_s"] = .02
         with self.assertRaisesRegex(ValueError, "half a frame"):
