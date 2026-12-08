@@ -192,6 +192,37 @@ fn a_later_failed_review_takes_the_pass_back() {
 }
 
 #[test]
+fn an_older_kept_original_cannot_override_a_later_failed_review() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/reviewed-original.mp4", "video/mp4");
+    decide(&mut files, &identity, "kept-original", true);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    decide(&mut files, &identity, "gate-decision", false);
+    refused_as_unchecked(files.share_file(&identity, 600));
+    assert_eq!(files.call("list_shares", &json!({})).unwrap().unwrap()["shares"], json!([]));
+}
+
+#[test]
+fn an_older_passed_review_cannot_override_a_later_negative_result() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/reviewed-original-2.mp4", "video/mp4");
+    decide(&mut files, &identity, "gate-decision", true);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    decide(&mut files, &identity, "kept-original", false);
+    refused_as_unchecked(files.share_file(&identity, 600));
+}
+
+#[test]
+fn a_newer_passed_review_supersedes_an_older_negative_original_result() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/reviewed-original-3.mp4", "video/mp4");
+    decide(&mut files, &identity, "kept-original", false);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    decide(&mut files, &identity, "gate-decision", true);
+    assert!(files.share_file(&identity, 600).is_ok());
+}
+
+#[test]
 fn a_kept_device_original_is_shared() {
     let (mut files, _store, _, _) = footage();
     let identity = unchecked(&mut files, "/2026-12-07/A7401787.JPG", "image/jpeg");
