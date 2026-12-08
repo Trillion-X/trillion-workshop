@@ -1,6 +1,7 @@
 // do-work/read-lesson-video-links-run.mjs: the export tool:read-lesson-video-links runs through records-door's run-an-export.mjs, which
 // calls readLessonVideoLinks(input, { door }). The fenced read answers whether a lesson_videos row lists the identity as a Files
-// source; only then is the file shared, once, through the files right the row stores (share_file only). The row check is the fence:
+// source; only then is the file shared, once, through the files right the row stores (share_file only), and Files shares it only when
+// the file's saved verdict lets it go out. The row check is the fence:
 // the right names no folder because identities are not kept under one. The answer is the link and its end; nothing else.
 import { readFileSync } from 'node:fs';
 
@@ -38,6 +39,12 @@ export async function readLessonVideoLinks(input, { door, runQuery } = {}) {
   const { rows } = await query(LISTED_SQL, [request.identity]);
   if (!rows?.length) throw new Error('That file is not a lesson video.');
   const answer = await door.files('share_file', { name_or_identity: request.identity, seconds: request.seconds });
-  if (typeof answer?.url !== 'string' || !answer.url.startsWith('https://')) throw new Error('The Files session gave no link for the lesson video.');
+  // Files makes the link only for a file whose saved verdict lets it go out (live-namespace share_files, Dec 8 2026: a video,
+  // sound or picture needs a passed gate-decision or kept-original result); a refusal's own words are answered as they are, so
+  // the reader never decides that again and never makes a link another way.
+  if (typeof answer?.url !== 'string' || !answer.url.startsWith('https://')) {
+    const words = answer?.detail?.words ?? answer?.cause?.words ?? answer?.words;
+    throw new Error(`The Files session gave no link for the lesson video${typeof words === 'string' && words ? `: ${words}` : '.'}`);
+  }
   return { url: answer.url, expires_at: answer.expires_at };
 }
