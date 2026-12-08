@@ -29,9 +29,10 @@
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-settings-names.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-priorities.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-claim-return.test.mjs",
-        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-reads-own-tasks.test.mjs"
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-reads-own-tasks.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-owner-transfer.test.mjs"
       ],
-      "seconds": 120
+      "seconds": 180
     }
   ]
 }
