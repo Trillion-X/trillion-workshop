@@ -16,7 +16,7 @@
         "id": "tool:check-a-public-address",
         "label": "Check a public address against what it should say",
         "job": "Ask one public HTTP or HTTPS address and say whether its answer meets the expectations given: the status, text that must appear, and a value at a JSON path. Any check that needs a public page or a public JSON answer uses it.",
-        "description": "Requests one public address through the public-address guard: a private, loopback, link-local or metadata address is refused before any connection, and every redirect is judged again. Returns the status, content type, body size, a capped text excerpt (2,000 characters), ok, and failed: the list of expectations that did not hold ('status', 'contains:<marker>', 'json_path' when the path is missing or the body is not JSON, 'equals'). A refused or failed request returns ok false, failed ['request'] and the reason in error.",
+        "description": "Requests one public address through the public-address guard: a private, loopback, link-local or metadata address is refused before any connection, and every redirect is judged again. Returns the status, content type, body size, a capped text excerpt (2,000 characters), ok, and failed: the list of expectations that did not hold ('status', 'contains:<marker>', 'json_path' when the path is missing or the body is not JSON, 'equals'). A refused or failed request returns ok false, failed ['request'] and the reason in error. Supply a descriptive public user_agent when a provider requires its client identity. This is not a general header or credential input.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -47,6 +47,13 @@
                 },
                 "equals": {}
               }
+            },
+            "user_agent": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 256,
+              "pattern": "^[ -~]+$",
+              "description": "Optional truthful, public descriptive User-Agent of the actual calling application, with public contact information when the provider requires it. No credentials, personal secrets or browser impersonation. The public-address and redirect guard is unchanged."
             }
           }
         },
@@ -114,7 +121,9 @@
             "package_files": [
               {
                 "package": "run-sql-in-my-database",
-                "paths": ["do-work/through-the-run-proxy.mjs"],
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
                 "at": "/opt/check-a-public-address-tree/tools/run-sql-in-my-database"
               },
               {
