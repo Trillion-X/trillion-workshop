@@ -506,8 +506,15 @@ export function moversRunning(pin, listed = readProcessSnapshotSync()) {
   for(const program of listed.programs) {
     if(program.pid===process.pid||program.zombie===true||program.exited===true)continue;
     if(program.command_complete!==true||!Array.isArray(program.argv)||!program.argv.length) {
-      // An executable path may rule out Node; a display name or clipped argv may not.
-      if(typeof program.executable!=='string'||!program.executable||node(program.executable)||node(program.name))uncertain();
+      // An executable path may rule out Node, and so may the name the kernel gave the program at exec (Mac p_comm, which no
+      // process can change); a display name or clipped argv may not. Dec 7 2026: one root Apple service libproc would not
+      // describe (com.apple.NRD.UpdateBrainService) refused every move on the Mac, though the kernel named it at exec.
+      // A script started by its #! line is named for the script (cut to 16 bytes), so a name the mover's own file name begins
+      // with stays unknown.
+      const executed=typeof program.executable==='string'&&program.executable?program.executable
+        :typeof program.exec_name==='string'&&program.exec_name&&!'move-a-workshop-place.mjs'.startsWith(program.exec_name)
+          ?program.exec_name:null;
+      if(!executed||node(executed)||node(program.name))uncertain();
       continue;
     }
     const [binary,file,...rest]=program.argv;

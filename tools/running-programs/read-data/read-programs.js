@@ -133,6 +133,36 @@ function argumentsOf(pid,most,area) {
   } catch {return unknown;}
 }
 
+// sysctl { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid } answers one struct kinfo_proc (648 bytes on arm64 and x86_64) for
+// any process without privilege, even one libproc will not describe (Dec 7 2026, 10:5x PM CST: pid 14881, root's
+// com.apple.NRD.UpdateBrainService, gave libproc no name, path, BSD info or arguments, and every Workshop move on this Mac
+// refused because of it). Its p_comm (offset 243, 17 bytes) is the name of the file the kernel executed: the kernel sets it
+// at exec and a process has no call to change it, so it is the same evidence as the executable path's last name. p_ruid is
+// at 392. A pid that has gone answers 0 bytes, which says nothing.
+const KERN_PROC = 14;
+const KERN_PROC_PID = 1;
+const KINFO_PROC_SIZE = 648;
+const KINFO_COMM_AT = 243;
+const KINFO_COMM_BYTES = 17;
+const KINFO_RUID_AT = 392;
+function kernelFacts(pid) {
+  const none={exec_name:null,kernel_uid:null};
+  const info=$.NSMutableData.dataWithLength(KINFO_PROC_SIZE);
+  const size=dataOf(littleEndian(KINFO_PROC_SIZE,8));
+  const asked=dataOf([...littleEndian(CTL_KERN,4),...littleEndian(KERN_PROC,4),...littleEndian(KERN_PROC_PID,4),...littleEndian(pid,4)]);
+  if($.sysctl(asked.mutableBytes,4,info.mutableBytes,size.mutableBytes,null,0)!==0)return none;
+  if(unsigned(bytesOf(size,0,8))!==KINFO_PROC_SIZE)return none;
+  return kinfoFacts(bytesOf(info,0,KINFO_PROC_SIZE));
+}
+function kinfoFacts(bytes) {
+  if(!bytes||bytes.length!==KINFO_PROC_SIZE)return {exec_name:null,kernel_uid:null};
+  const comm=bytes.slice(KINFO_COMM_AT,KINFO_COMM_AT+KINFO_COMM_BYTES);
+  const end=comm.indexOf(0);
+  // Only a terminated, printable ASCII name is a name; anything else says nothing.
+  const name=end>0&&comm.slice(0,end).every(b=>b>=0x20&&b<0x7f)?String.fromCharCode(...comm.slice(0,end)):null;
+  return {exec_name:name,kernel_uid:unsigned(bytes.slice(KINFO_RUID_AT,KINFO_RUID_AT+4))};
+}
+
 // The same kernel layout used by mac-process-inspection.py. Only SZOMB=5
 // proves a listed task cannot execute. Failed reads never imply a dead task.
 function bsdSnapshotFacts(bytes) {
@@ -211,6 +241,7 @@ function run(argv) {
         program.existence=existenceResult(sid,error);
         program.existence_errno=error;
         program.exited=program.existence==='absent';
+        if(!program.exited)Object.assign(program,kernelFacts(pid));
       }
     }
     programs.push(program);
