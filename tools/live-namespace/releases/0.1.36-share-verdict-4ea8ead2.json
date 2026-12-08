@@ -1,0 +1,131 @@
+{
+  "protocol": "files-program-release/1",
+  "program": "live-namespace",
+  "version": "0.1.36-share-verdict-4ea8ead2",
+  "fix": "share_files refuses a video, sound or picture item or form unless the newest gate-decision or kept-original Files result under its identity says passed:true (settings.json share); every other file shares as before. Plan T5, Dec 8 2026.",
+  "source": {
+    "repository": "https://github.com/Trillion-X/trillion-workshop.git",
+    "commit": "4ea8ead2acb3325265e6b2d8282a49afe6c5e991",
+    "tree": "36ccb2ba8b4f641d091028f69b7dc61254688408",
+    "fix_pull_request": "https://github.com/Trillion-X/trillion-workshop/pull/556",
+    "crate": "tools/live-namespace"
+  },
+  "build": {
+    "cargo_locked": true,
+    "cargo_offline": true,
+    "profile": "release",
+    "strip": "symbols",
+    "archive": "gzip tar with one version directory, live-namespace and BUILD.json",
+    "macos": "contained Cargo on this Mac (stable 1.93.0) from a git archive of the commit",
+    "linux": "rust:1.93-bookworm linux/amd64 container on this Mac (1.93.1), from the same archive"
+  },
+  "verification": {
+    "native_macos_tests": {
+      "lib": "174 passed, 0 failed, 1 ignored",
+      "account_files_share": "20/20",
+      "share_batch": "10/10",
+      "share_bytes": "10/10",
+      "share_page": "11/11",
+      "share_round_trips": "3/3"
+    },
+    "linux_tests": {
+      "account_files_share": "20/20",
+      "share_batch": "10/10",
+      "share_page": "11/11",
+      "share_round_trips": "3/3"
+    },
+    "all_six_public_objects_read_back_by_file_id_and_blake3_checked": true,
+    "checksum_sidecars_match_archive_blake3": true
+  },
+  "unbuilt_targets": [
+    "macos-x86_64",
+    "linux-aarch64"
+  ],
+  "previous": "0.1.35-name-once-c408f9a7",
+  "targets": {
+    "macos-aarch64": {
+      "archive": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106e9fb0f8094129_d20261208_m143426_c005_v0501052_t0012_u01796740466762",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f106e9fb0f8094129_d20261208_m143426_c005_v0501052_t0012_u01796740466762",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/macos-aarch64/da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a/live-namespace-0.1.36-share-verdict-4ea8ead2-macos-aarch64.tar.gz",
+        "bytes": 5185590,
+        "sha256": "4a5e7afc0dbad193a86f6063a4daeed2a8c94f8bfc547e62e5c86bb34d6e6600",
+        "blake3": "da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a"
+      },
+      "checksum": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc369ca9f9_d20261208_m143430_c005_v0501049_t0026_u01796740470723",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1090cecc369ca9f9_d20261208_m143430_c005_v0501049_t0026_u01796740470723",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/macos-aarch64/da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a/live-namespace-0.1.36-share-verdict-4ea8ead2-macos-aarch64.tar.gz.blake3",
+        "bytes": 65,
+        "sha256": "7e9ecb05a5ebdb260239c2975e3b2ef3081c092f5a73ee65f7c138294477d9de",
+        "blake3": "07f5a17f06ceba047697f8cbd408f4b97fbae88e848cedb89b0a968e2b54f750"
+      },
+      "provenance": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1073d444e8c8ca16_d20261208_m143432_c005_v0501021_t0008_u01796740472094",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1073d444e8c8ca16_d20261208_m143432_c005_v0501021_t0008_u01796740472094",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/macos-aarch64/da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a/BUILD.json",
+        "bytes": 1267,
+        "sha256": "4d1ca4a4dafd4aa40856d7ca8f82e74abb9897c298ff3b6a458c4eaf31950a42",
+        "blake3": "91fc6122cf3c14b8fba2451615b5000fd5b85f11e6fd00eae24e1aeae18e205b"
+      },
+      "toolchain": {
+        "rustc": "rustc 1.93.0 (254b59607 2026-01-19)\ncommit-hash: 254b59607d4417e9dffbc307138ae5c86280fe4c\nhost: aarch64-apple-darwin\n(read from the stable toolchain manifest and the binary's /rustc/ path)"
+      },
+      "binary": {
+        "executable": "live-namespace",
+        "bytes": 11537424,
+        "sha256": "52b7fe0224d7d7503d9751198d9e1ac1ba62b529ccb0f315f0affebd2cddfa36",
+        "blake3": "b22204cbed48014a5e60f4d9b2bb938aa8257292df734d752870cb7403a4a517"
+      },
+      "tests": {
+        "lib": "174 passed, 0 failed, 1 ignored",
+        "account_files_share": "20/20",
+        "share_batch": "10/10",
+        "share_bytes": "10/10",
+        "share_page": "11/11",
+        "share_round_trips": "3/3"
+      }
+    },
+    "linux-x86_64": {
+      "archive": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1153db9854281c63_d20261208_m143433_c005_v0501018_t0006_u01796740473754",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1153db9854281c63_d20261208_m143433_c005_v0501018_t0006_u01796740473754",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/linux-x86_64/8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa/live-namespace-0.1.36-share-verdict-4ea8ead2-linux-x86_64.tar.gz",
+        "bytes": 5757652,
+        "sha256": "7313bb92da175261e4e3d8c9554fb5311c3c1725099f81df65411b09b0803c18",
+        "blake3": "8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa"
+      },
+      "checksum": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019d2c9e46ca60c_d20261208_m143436_c005_v0501028_t0005_u01796740476588",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f1019d2c9e46ca60c_d20261208_m143436_c005_v0501028_t0005_u01796740476588",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/linux-x86_64/8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa/live-namespace-0.1.36-share-verdict-4ea8ead2-linux-x86_64.tar.gz.blake3",
+        "bytes": 65,
+        "sha256": "7063d0ab22ae899b73f4c45597f05128506048e432bdc8122261ddae6396164d",
+        "blake3": "2b2bfdd4dc4dc6f523fd2c33162b5336e5a7020bcdffe12bc74fe8e49d7f5548"
+      },
+      "provenance": {
+        "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11633612f9195e34_d20261208_m143439_c005_v0501049_t0046_u01796740479327",
+        "file_id": "4_z64a5ac61469a05f7a329021a_f11633612f9195e34_d20261208_m143439_c005_v0501049_t0046_u01796740479327",
+        "key": "live-namespace/0.1.36-share-verdict-4ea8ead2/linux-x86_64/8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa/BUILD.json",
+        "bytes": 1202,
+        "sha256": "bcadb9fe3a231bcb5e6031964c941edd7843b72732783fd5f2ff8ecd2db78171",
+        "blake3": "db682ea40560e3d74c4eb33bb4d98b840e0251649f27736cb7df6fc5eacb3c5c"
+      },
+      "toolchain": {
+        "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: x86_64-unknown-linux-gnu\nrelease: 1.93.1\nLLVM version: 21.1.8"
+      },
+      "binary": {
+        "executable": "live-namespace",
+        "bytes": 13522048,
+        "sha256": "46370bb058b60b30538a823d0a1b40b1a3ebf3edff75e7a7fd1c36cf62546620",
+        "blake3": "ca6f734055a90de2a16f12bd438dfefa32249e384645dec4c0b7f2be9c5f4067"
+      },
+      "tests": {
+        "account_files_share": "20/20",
+        "share_batch": "10/10",
+        "share_page": "11/11",
+        "share_round_trips": "3/3"
+      }
+    }
+  }
+}
