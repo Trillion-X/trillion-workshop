@@ -156,10 +156,16 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   const runs = withSlots(await withPrepared(given, { pages })), units = runs.units;
   const rendered = renderWhatItRuns(runs);
   namedAndAbsent(runs, rendered);
-  // The files of a folder a unit owns whole are read in one command (files-in-one-go.mjs); every other file one by one.
+  // The files of a folder a unit owns whole are read in one command (files-in-one-go.mjs); every other file by its own command.
+  // The reads below do not depend on each other, so each loop asks all of its commands at once and onMachine's turn limit
+  // (AT_ONCE) runs them side by side on the one SSH connection; answers keep the row's order. Why (Dec 8 2026): asked one after
+  // another, Elestio's ~360 reads took 14 min 51 s, past the place mover's 600 s plan limit, and every move that day was
+  // refused "apply-a-computer-row --plan refused: no answer within 600 s" (place_moves 6239, 6241).
   const inOwned = ownedFolders(runs);
   const live = await readAll(machine, run, rendered.filter(({ path }) => inOwned(path)));
-  for (const { path, binary } of rendered.filter(({ path }) => !inOwned(path))) live[path] = await readIfPresent(machine, run, path, binary);
+  const each = rendered.filter(({ path }) => !inOwned(path));
+  const texts = await Promise.all(each.map(({ path, binary }) => readIfPresent(machine, run, path, binary)));
+  each.forEach(({ path }, at) => { live[path] = texts[at]; });
   const found = [];
   // A file the row gives a `mode` (a program git or another program runs, such as a repository's hook) is written with it, and
   // one whose mode on the computer is another is a difference the apply writes again. Every other file is 0644.
@@ -174,9 +180,13 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   // A drop-in the row declares is one of the unit's `drop_ins` or any file the row renders into the unit's drop-in folder (a unit's
   // `files` can place one there; Dec 4 2026, a server's placed drop-in was reported as not in the row).
   const declared = new Set(rendered.map(({ path }) => path));
-  for (const unit of units) {
+  const listings = await Promise.all(units.map(unit => {
     const dir = `/etc/systemd/system/${unit.unit}.d`;
-    const names = (await run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`)).split('\n').filter(Boolean);
+    return run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`);
+  }));
+  for (const [at, unit] of units.entries()) {
+    const dir = `/etc/systemd/system/${unit.unit}.d`;
+    const names = listings[at].split('\n').filter(Boolean);
     found.push(...names.filter(name => !(unit.drop_ins ?? []).map(dropInName).includes(name.replace(/\.conf$/, '')) && !declared.has(`${dir}/${name}`))
       .map(name => ({ path: `${dir}/${name}`, reason: 'not in the computer row' })));
   }
@@ -190,10 +200,9 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     if (!present) found.push(gone);
   }
   // A file the row says is absent (a secret it once kept in the clear, say) is a difference while it is there.
-  const present = [];
-  for (const path of runs.absent ?? []) {
-    if (await run(machine, `test -e ${q(path)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) present.push(path);
-  }
+  const absent = runs.absent ?? [];
+  const there = await Promise.all(absent.map(path => run(machine, `test -e ${q(path)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })));
+  const present = absent.filter((path, at) => there[at]);
   // A folder a unit owns whole (`owned_folders`: a web server's pages, say) holds only the files the row renders: a file left
   // there by an earlier row (a page that left the pages folder) is a difference, and the apply removes it.
   const renderedPaths = new Set(rendered.map(({ path }) => path));
