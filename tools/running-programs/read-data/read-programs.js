@@ -153,18 +153,17 @@ function existenceResult(session,error) {
 }
 
 function processIds(snapshot) {
+  // Start with the same real buffer as the ordinary process reader. A
+  // zero-length count probe can fail through the ObjC bridge even when a
+  // real buffer is readable. Only a positive, non-full enumeration is
+  // accepted; grow on saturation and fail closed on a failed read.
   let capacity=MOST;
-  if(snapshot) {
-    const count=$.proc_listallpids(null,0);
-    if(count<=0)return {pids:null,found:0,complete:false};
-    capacity=Math.max(256,count+256);
-  }
   for(let attempt=0;attempt<4;attempt++) {
     if(capacity>1048576)return {pids:null,found:0,complete:false};
     const pids=$.NSMutableData.dataWithLength(capacity*4);
     const found=$.proc_listallpids(pids.mutableBytes,capacity*4);
-    if(found>=0&&found<capacity)return {pids,found,complete:true};
-    if(!snapshot||found<0)return {pids,found:Math.max(0,Math.min(found,capacity)),complete:false};
+    if(found>0&&found<capacity)return {pids,found,complete:true};
+    if(!snapshot||found<=0)return {pids,found:Math.max(0,Math.min(found,capacity)),complete:false};
     capacity=Math.max(capacity*2,found+256);
   }
   return {pids:null,found:0,complete:false};
