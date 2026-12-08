@@ -266,3 +266,87 @@ async function runHere(stateDir, { noteWritten } = {}) {
   await fsp.writeFile(pidFile, String(process.pid));
   try { return await runTransfer({ stateDir, noteWritten }); } finally { await fsp.rm(pidFile, { force: true }); }
 }
+
+// ---- Taking a file off a card once Files holds it ------------------------------------------------------------------
+// A move whose destination is Files: Files' copy is the verified copy, and the source is removed only after three proofs.
+// Two functions, each a tool row (what-this-tool-does-and-how-to-run-it.json):
+//   identifyAFileOnACard({ card, path })      -> { identity, size, mtime_ns, ino }   read only (see-connected-drives)
+//   removeAFileFilesHolds({ card, path, identity, size, mtime_ns, ino, held, granted_cards, computer })
+//                                             -> { removed, path, identity, size, volume_identity, granted_by, reason }
+// A removal refuses (an error with `status` 400, 403, 404 or 409 and a message the person can read) unless:
+// 1. the card holds a grant: the volume's own identity (the file the host's file-event daemon keeps in it, the one
+//    tools/connected-drives camera-card-index.mjs reads) is named in `granted_cards` (DATA the caller keeps: volume_identity,
+//    granted_by, reason, granted_at; decided once when the person gives it, read at every later run), and the folder the
+//    engine handed this run (`computer.change-a-folder.folder`, by its real path) is that card's mount. A grant belongs to
+//    one volume by its identity, never by its name or path: another card at the same name holds none, and neither does this
+//    card when its identity cannot be read;
+// 2. Files holds these bytes: `held` is Files' own answer for the identity (its `identity` and `byte_length`), and both equal
+//    what was read from the card;
+// 3. the file is the one that was read: inside the card, one regular file, with the size, modified time and inode that
+//    identifyAFileOnACard measured.
+// Nothing here lists, moves or removes anything but the one file named; there is no recursive removal.
+const VOLUME_IDENTITY_FILE = '.fseventsd/fseventsd-uuid';
+const VOLUME_IDENTITY_TEXT = /^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/;
+const CHANGE_A_FOLDER = 'change-a-folder';
+const refusal = (status, message) => Object.assign(new Error(message), { status });
+const lies = (child, parent) => child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
+
+async function realOf(target, what) {
+  if (typeof target !== 'string' || !path.isAbsolute(target)) throw refusal(400, `${what} must be an absolute path.`);
+  try { return await fsp.realpath(target); } catch { throw refusal(404, `${what} is not there.`); }
+}
+
+/** The identity the volume at `real` carries (upper case, as macOS writes it), or null when it carries none. */
+export async function volumeIdentityOf(real) {
+  const text = await fsp.readFile(path.join(real, VOLUME_IDENTITY_FILE), 'utf8').catch(() => null);
+  return text !== null && VOLUME_IDENTITY_TEXT.test(text.trim()) ? text.trim().toUpperCase() : null;
+}
+
+/** One regular file lying inside the card at `root`, with its size, modified time (ns) and inode as exact values. */
+async function fileOnTheCard(root, target) {
+  const real = await realOf(target, 'The file');
+  if (!lies(real, root)) throw refusal(403, 'That file is not on the card.');
+  const stat = await fsp.lstat(real, { bigint: true });
+  if (!stat.isFile()) throw refusal(409, 'That path is not one regular file.');
+  return { real, measured: { size: Number(stat.size), mtime_ns: String(stat.mtimeNs), ino: String(stat.ino) } };
+}
+
+export async function identifyAFileOnACard({ card, path: target }) {
+  const root = await realOf(card, 'The card');
+  const { real, measured: before } = await fileOnTheCard(root, target);
+  const hash = blake3.create();
+  for await (const chunk of fs.createReadStream(real, { highWaterMark: CHUNK_BYTES })) hash.update(chunk);
+  // A file written while it was read is not the file that was identified.
+  const { measured: after } = await fileOnTheCard(root, real);
+  if (JSON.stringify(before) !== JSON.stringify(after)) throw refusal(409, 'The file changed while it was read.');
+  return { identity: `1f:${Buffer.from(hash.digest()).toString('hex')}`, ...before };
+}
+
+/** What the grant for the card at `root` (its real path) says, or the refusal. */
+async function grantFor(root, grantedCards, computer) {
+  const handed = computer?.[CHANGE_A_FOLDER]?.folder;
+  if (typeof handed !== 'string' || await fsp.realpath(handed).catch(() => null) !== root) {
+    throw refusal(403, 'The engine did not hand this run the card as its change-a-folder grant.');
+  }
+  const identity = await volumeIdentityOf(root);
+  if (identity === null) throw refusal(403, 'This card carries no identity, so no grant can name it.');
+  const entry = Array.isArray(grantedCards)
+    ? grantedCards.find(granted => typeof granted?.volume_identity === 'string' && granted.volume_identity.toUpperCase() === identity)
+    : null;
+  if (!entry) throw refusal(403, `No grant names this card (${identity}).`);
+  return { volume_identity: identity, granted_by: entry.granted_by ?? null, reason: entry.reason ?? null };
+}
+
+export async function removeAFileFilesHolds({ card, path: target, identity, size, mtime_ns, ino, held, granted_cards, computer }) {
+  const root = await realOf(card, 'The card');
+  const grant = await grantFor(root, granted_cards, computer);
+  if (typeof identity !== 'string' || held?.identity !== identity || held?.byte_length !== size) {
+    throw refusal(409, 'Files does not hold these exact bytes at this size.');
+  }
+  const { real, measured } = await fileOnTheCard(root, target);
+  if (measured.size !== size || measured.mtime_ns !== mtime_ns || measured.ino !== ino) {
+    throw refusal(409, 'The file on the card is not the file that was identified.');
+  }
+  await fsp.unlink(real);
+  return { removed: true, path: real, identity, size, ...grant };
+}

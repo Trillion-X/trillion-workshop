@@ -15,7 +15,7 @@
 //   4. A sidecar that cannot be read or parsed is counted, never guessed at and never silently dropped.
 //   5. A seed's id is stable (volume identity and the session's first clip), so keeping the same card again adds nothing
 //      that is already kept.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { driveOf } from './drive-folder.mjs';
@@ -58,6 +58,50 @@ export function groupSessions(clips, gapSeconds) {
 }
 
 const iso = date => date.toISOString();
+const localDay = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/** The facts one sidecar gives a clip's footage row, named by the DATA list `footage_facts` (element, attribute, fact),
+ *  plus the capture gamma item. A fact the sidecar does not carry is left out, never guessed. */
+export function footageFactsOfSidecar(text, s = settings) {
+  const facts = {};
+  for (const { element, attributes } of s.footage_facts.facts) {
+    const tag = new RegExp(`<${escapeRegExp(element)}\\b([^>]*)>`).exec(text);
+    if (!tag) continue;
+    for (const [attribute, fact] of Object.entries(attributes)) {
+      const match = new RegExp(`\\b${escapeRegExp(attribute)}="([^"]*)"`).exec(tag[1]);
+      if (match) facts[fact] = /^\d+$/.test(match[1]) ? Number(match[1]) : match[1];
+    }
+  }
+  const gamma = new RegExp(`<Item\\b[^>]*\\bname="${escapeRegExp(s.footage_facts.gamma_item)}"[^>]*\\bvalue="([^"]*)"`).exec(text);
+  if (gamma) facts.capture_gamma = gamma[1];
+  return facts;
+}
+
+/** Every clip in the card's index folder, with the facts a footage row keeps: its recorded time from the sidecar (the media
+ *  file's modified time when it has no sidecar or the sidecar has no readable time), its size and its sidecar's facts.
+ *  Pure over the names, sidecar texts and stat answers given, so it is tested without a card. */
+export function clipsOfIndex({ names, readSidecar, statOf, settings: s = settings }) {
+  return names.filter(name => name.endsWith(s.media_suffix)).sort().map(mediaName => {
+    const clipName = mediaName.slice(0, -s.media_suffix.length);
+    const sidecarName = `${clipName}${s.sidecar_suffix}`;
+    const text = names.includes(sidecarName) ? readSidecar(sidecarName) : null;
+    const parsed = text ? parseSidecar(text, s) : null;
+    const stat = statOf(mediaName);
+    const recordedAt = parsed ? parsed.start : (stat?.mtime ?? null);
+    // The day is the one the camera wrote (the sidecar's own text, its own offset), else the modified time's local day.
+    const writtenDay = text ? new RegExp(`<${escapeRegExp(s.creation_element)}\\b[^>]*\\bvalue="(\\d{4}-\\d{2}-\\d{2})`).exec(text)?.[1] : null;
+    const day = writtenDay ?? (stat?.mtime ? localDay(stat.mtime) : null);
+    return {
+      name: mediaName,
+      day,
+      sidecar: text ? sidecarName : null,
+      bytes: stat?.size ?? null,
+      recorded_at: recordedAt ? iso(recordedAt) : null,
+      recorded_from: parsed ? 'the clip\'s sidecar' : s.footage_facts.date_when_no_sidecar,
+      facts: text ? footageFactsOfSidecar(text, s) : {},
+    };
+  });
+}
 
 /** The seed one session becomes: its id, its words are "pending" (the transcription arrives later), where it came from,
  *  and its clip list with times. */
@@ -91,7 +135,7 @@ export async function readCameraCardIndex({ target, devices }, deps = {}) {
   if (!found) {
     // A volume that is not a connected drive (the system disk, a disk image) is not a camera card: nothing is read on it.
     return { volume: { name: path.basename(target), mount: null, identity: null }, index_folder: null, since: settings.since,
-      session_gap_seconds: settings.session_gap_seconds, clips_in_range: 0, clips_before_since: 0, sidecars_unreadable: 0,
+      session_gap_seconds: settings.session_gap_seconds, clips_in_range: 0, clips_before_since: 0, clips: [], sidecars_unreadable: 0,
       sidecars_without_media: 0, sessions: [], reason: 'not on a connected drive' };
   }
   const identity = await readFile(path.join(found.real, VOLUME_IDENTITY_FILE)).then(text => (IDENTITY_TEXT.test(text.trim()) ? text.trim() : null), () => null);
@@ -124,6 +168,11 @@ export async function readCameraCardIndex({ target, devices }, deps = {}) {
     const mediaPath = path.join(folder, mediaName);
     clips.push({ name: clipName, path: mediaPath, start: parsed.start, seconds: parsed.seconds, bytes: await sizeOf(mediaPath) });
   }
+  const footageClips = clipsOfIndex({
+    names,
+    readSidecar: sidecarName => { try { return readFileSync(path.join(folder, sidecarName), 'utf8'); } catch { return null; } },
+    statOf: mediaName => { try { const stat = statSync(path.join(folder, mediaName)); return { size: stat.size, mtime: stat.mtime }; } catch { return null; } },
+  }).map(clip => ({ ...clip, folder, card: found.real, key: `${identity ?? volume}:${clip.name}`, path: path.join(folder, clip.name), kept_name: clip.day ? `/${clip.day}/${clip.name}` : null }));
   const sessions = groupSessions(clips, settings.session_gap_seconds).map(session => seedOfSession(session, { volume, identity }));
   return {
     volume: { name: volume, mount: found.mount, identity },
@@ -132,6 +181,7 @@ export async function readCameraCardIndex({ target, devices }, deps = {}) {
     session_gap_seconds: settings.session_gap_seconds,
     clips_in_range: clips.length,
     clips_before_since: before_since,
+    clips: footageClips,
     sidecars_unreadable: unreadable,
     sidecars_without_media: without_media,
     sessions,
