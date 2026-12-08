@@ -2697,6 +2697,116 @@
           "source": "Moved from lane said-search's run scripts (transcribe.mjs, whisper_worker.py, record-no-sound.mjs) into the tool's owner, Dec 2 2026."
         }
       }
+    },
+    {
+      "id": "package::audio-transcription::tool::request-one-recording-transcription",
+      "address": "package::audio-transcription::tool::request-one-recording-transcription",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "tool:run-sql-in-my-database"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "id": "tool:request-one-recording-transcription",
+        "listed_on": "2026-12-08T21:00:00Z",
+        "label": "Write the transcription request for one verified footage recording",
+        "job": "Make the one request tool:transcribe-an-owners-recordings takes for a single recording of mine, or say it already has timed segments",
+        "description": "Takes one verified footage row (identity, name, owner_db) and its owner's keep shape (the owner's own column names, DATA). Asks the owner's database once, rolled back, whether that recording already has timed segments in that shape (a shape that keeps words counts only a non-empty words column). If it has, answers jobs 0 and no request. Else writes request.json in a folder named by the recording's own 16 hex under the computer's state home and answers its path with jobs 1: cli, computer, state, the one job, the shape and one lane. No one answers it; a missing shape or a malformed row stops it with an error.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "footage",
+            "owner_keep_shape",
+            "cli"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "footage": {
+              "type": "object",
+              "required": [
+                "identity",
+                "name",
+                "owner_db"
+              ],
+              "properties": {
+                "identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "owner_db": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]*$"
+                }
+              },
+              "description": "The verified footage row: its Files identity, its file name and the database that owns it."
+            },
+            "owner_keep_shape": {
+              "type": "object",
+              "required": [
+                "segment"
+              ],
+              "description": "The owner's shape for keeping segments, as tool:transcribe-an-owners-recordings reads it: { entry?, segment: { table, id, text, start, end, ref?, media?, words?, unit, ... }, replace_where? }."
+            },
+            "cli": {
+              "type": "string",
+              "description": "The command the person installed (one word); it names their door"
+            },
+            "computer": {
+              "type": "string",
+              "description": "The pin whose vault holds the owner database's connection"
+            },
+            "state_root": {
+              "type": "string",
+              "description": "A folder on this computer that holds one folder per recording; the computer's own state home when none is given",
+              "x-free-text-because": "A folder path on this computer."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "request",
+            "jobs"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The path of the request file, empty when jobs is 0"
+            },
+            "jobs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "run": "node tools/audio-transcription/batch/request-one-recording.mjs < {input}",
+          "needs": [
+            "node",
+            "the installed command, for the owner database"
+          ],
+          "say": "Hand it one footage row, its owner's keep shape, the installed command and its pin; read the last line: { result: { request, jobs } } or { error }. Give the request path to tool:transcribe-an-owners-recordings when jobs is 1."
+        },
+        "result_selector": "$.result",
+        "maker": "maker:audio-transcription",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Made Dec 8 2026 so the footage-added workflow's request step is deterministic: its `anyone` ask had no one to answer it on the engine's computer and ten runs waited."
+        }
+      }
     }
   ]
 }

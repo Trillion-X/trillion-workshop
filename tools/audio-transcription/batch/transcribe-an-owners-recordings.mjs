@@ -84,6 +84,22 @@ export function keepStatements(keep, job, segments, source, { kind } = {}) {
   return statements;
 }
 
+// The statement that finds one timed segment of a recording already kept in the shape KEEP names (pure, tested): the entry's
+// segments by its reference, else the rows of the recording's media (and replace_where). A shape that keeps words counts only
+// a segment whose words column holds a non-empty JSON array.
+export function timedSegmentQuery(keep, job) {
+  const seg = keep.segment;
+  const where = [];
+  const params = [];
+  if (keep.entry) { where.push(`${name(seg.ref, 'segment.ref')} = $1`); params.push(`${keep.entry.id_prefix ?? ''}${job.identity.slice(3, 19)}`); }
+  else {
+    where.push(`${name(seg.media, 'segment.media')} = $1`); params.push(job.identity);
+    for (const [column, value] of Object.entries(keep.replace_where ?? {})) { where.push(`${name(column, 'replace_where')} = $${params.length + 1}`); params.push(value); }
+  }
+  if (seg.words) where.push(`${name(seg.words, 'segment.words')} is not null and ${seg.words} not in ('', '[]')`);
+  return { sql: `select 1 as timed from ${name(seg.table, 'segment.table')} where ${where.join(' and ')} limit 1`, params };
+}
+
 // The value of one Files result answer, whatever wrapper the road gives it.
 export const resultValue = answer => { if (!answer) return null; const r = answer.results ?? answer; if (Array.isArray(r)) return r[0]?.value ?? null; return r.value ?? null; };
 
@@ -112,6 +128,33 @@ export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, 
 
 // The tool's own Python environment, made from hearing/requirements.txt (never the system Python); `python` names another.
 export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
+
+// This computer's SQL road to an owner's database (the run-sql settings' local reader when named, else the installed command's
+// door): `requestSql` runs one tool request, `sql(database, statements, then)` runs statements and answers their rows.
+export function sqlRoad({ cli, computer, home }) {
+  const requestSql = sqlReader(home) && throughTheReader(null, home);
+  const doorSql = async input => {
+    const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
+    child.child.stdin.on('error', () => {});
+    child.child.stdin.end(JSON.stringify(input));
+    const { stdout } = await child;
+    return JSON.parse(stdout.slice(stdout.indexOf('{')));
+  };
+  const sql = async (database, statements, then = 'commit') => {
+    const fields = { database, then, statements };
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const d = requestSql ? await requestSql(undefined, { tool: SQL_TOOL, input: fields }) : await doorSql(fields);
+        const result = d.result;
+        const rows = result?.statements ?? result?.rows ?? [];
+        const bad = rows.filter(row => row?.error);
+        if (result && !d.error && !bad.length) return { ...result, rows };
+        throw new Error(JSON.stringify(d.error ?? bad).slice(0, 300));
+      } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
+    }
+  };
+  return { requestSql, sql };
+}
 
 export async function transcribeRecordings(input, deps = {}) {
   refuseAProgramInTheInput(input);
@@ -150,27 +193,8 @@ export async function transcribeRecordings(input, deps = {}) {
     if (hardBudget) spent.bytes += span.bytes.length;
     return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
-  const requestSql = sqlReader(deps.home) && throughTheReader(null, deps.home);
-  const doorSql = async input => {
-    const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
-    child.child.stdin.on('error', () => {});
-    child.child.stdin.end(JSON.stringify(input));
-    const { stdout } = await child;
-    return JSON.parse(stdout.slice(stdout.indexOf('{')));
-  };
-  const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
-    const fields = { database, then, statements };
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        const d = requestSql ? await requestSql(undefined, { tool: SQL_TOOL, input: fields }) : await doorSql(fields);
-        const result = d.result;
-        const rows = result?.statements ?? result?.rows ?? [];
-        const bad = rows.filter(row => row?.error);
-        if (result && !d.error && !bad.length) return { ...result, rows };
-        throw new Error(JSON.stringify(d.error ?? bad).slice(0, 300));
-      } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
-    }
-  });
+  const { requestSql, sql: roadSql } = sqlRoad({ cli, computer, home: deps.home });
+  const sql = deps.sql ?? roadSql;
   // The recordings' sound is served by the Files stream (live-namespace files-stream.mjs) over the same counted reader, so
   // aligned-sound reads each one's sound-only file (<identity>/audio). Each lane reads under its own caller label, so the bytes
   // a recording read are exact at any width; the stream's read cap per lane is a hard backstop above the soft budget (a lane
