@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -355,4 +355,97 @@ test('with render it renders through media-composition and names the rendered fi
   assert.equal(result.rendered.measured.width, 90);
   assert.ok(Math.abs(result.rendered.measured.duration_seconds - 3) < 0.1);
   assert.deepEqual(result.carried_over.spans.map(row => row.span), ['01', '02']);
+});
+
+// ---- replace-overlay -------------------------------------------------------------------------------------------------
+const twoOverlays = at => {
+  const base = savedEdit(at);
+  base.video_overlays = [{ source_path: media(at, 'overlay.mov', 'old captions').path, start: 0 }, { source_path: media(at, 'badge.mov', 'badge').path, start: 2 }];
+  return base;
+};
+const captionLine = (extra = {}) => ({ id: 'cap', type: 'boxed_words', text: 'Do you swing hard', center_x: 540, times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2, ...extra });
+/** A Workshop whose overlay renderer writes one file and answers as the real one does. */
+function overlayWorkshop(at, body = 'new captions') {
+  const entry = join(at, 'workshop/tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py');
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(entry, `import json, os, sys\nreq = json.load(sys.stdin)\nos.makedirs(req["out"], exist_ok=True)\nopen(os.path.join(req["out"], "overlay.mov"), "w").write(${JSON.stringify(body)} + str(len(req["spec"]["events"])))\nprint(json.dumps({"result": {"id": req["spec"]["id"], "overlay": os.path.join(req["out"], "overlay.mov")}}))\n`);
+  return join(at, 'workshop');
+}
+function captionRequest(at, events = [captionLine()], spec = {}) {
+  const file = join(at, 'overlay-request.json');
+  writeFileSync(file, JSON.stringify({ assets: at, root: at, settings: {}, spec: { id: 'v25', duration_s: 7.5, events, ...spec } }, null, 2));
+  return { request: file, request_identity: makeHashCodeHexFromBytes(readFileSync(file)) };
+}
+
+test('replace-overlay with a file changes only the overlay it names; the other overlay, spans and narration stay the same bytes', t => {
+  const at = opsFolder(t), base = twoOverlays(at), fresh = media(at, 'fresh.mov', 'fresh captions');
+  const was = identityOfFile(base.video_overlays[0].source_path);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, was_identity: was, artifact: fresh.path, artifact_identity: fresh.identity, why: 'Captions say the corrected words.' }]);
+  assert.deepEqual(edl.video_overlays[0], { source_path: fresh.path, start: 0 });
+  assert.equal(textOf(edl.video_overlays[1]), textOf(base.video_overlays[1]));
+  assert.equal(textOf(edl.spine), textOf(base.spine));
+  assert.equal(textOf(edl.audio_graph), textOf(base.audio_graph));
+  assert.deepEqual(carried_over.overlays, [{ overlay: 1, identity: identityOfEntry(base.video_overlays[1]) }]);
+  assert.deepEqual(changes[0].overlay_identity, { before: was, after: fresh.identity });
+  assert.equal(changes[0].why, 'Captions say the corrected words.');
+  assert.equal(changes[0].before.source_path, base.video_overlays[0].source_path);
+});
+
+test('replace-overlay with captions draws them with the Workshop overlay renderer from a pinned request and records every identity', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
+  const baseFile = join(at, 'prior.json'), ops = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out });
+  const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
+  assert.equal(written.video_overlays[0].source_path, join(out, 'overlay-0/drawn/overlay.mov'));
+  assert.deepEqual(Object.keys(written.video_overlays[0]), ['source_path', 'start']);
+  assert.equal(textOf(written.video_overlays[1]), textOf(base.video_overlays[1]));
+  const change = result.changes[0];
+  assert.equal(change.overlay_identity.after, identityOfFile(written.video_overlays[0].source_path));
+  assert.equal(change.captions.request.identity, makeHashCodeHexFromBytes(readFileSync(join(at, 'overlay-request.json'))));
+  assert.equal(change.captions.renderer.identity, identityOfFile(join(workshop, 'tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py')));
+  assert.deepEqual(result.carried_over.overlays.map(row => row.overlay), [1]);
+  assert.equal(result.approved, false);
+});
+
+test('replace-overlay refuses captions off the canvas centre, words without times, a spec longer than the cut, and a changed request', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at);
+  const draw = (events, spec, request = captionRequest(at, events, spec)) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...request }, why: 'w' }], { out: join(at, 'drawn') });
+  assert.throws(() => draw([captionLine({ center_x: 476 })]), /not the canvas centre 540/);
+  assert.throws(() => draw([captionLine({ center_x: undefined })]), /not the canvas centre 540/);
+  assert.throws(() => draw([captionLine({ times: [0.1, 0.4] })]), /time each of its words/);
+  assert.throws(() => draw([captionLine({ out: 9 })]), /ends after the cut/);
+  assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s, the cut 7.5 s/);
+  assert.throws(() => draw([{ id: 'p', type: 'pill', center_x: 476 }]), /no boxed_words caption/);
+  const request = captionRequest(at);
+  writeFileSync(join(at, 'overlay-request.json'), '{"changed": true}');
+  assert.throws(() => draw(null, null, request), /not the file its identity names/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }]), /needs an output folder/);
+  assert.equal(existsSync(join(at, 'drawn')), false);
+});
+
+test('replace-overlay refuses an unnamed or unknown overlay, a wrong current file, no change, both or neither source, and an overlay named twice', t => {
+  const at = opsFolder(t), base = twoOverlays(at), fresh = media(at, 'fresh.mov', 'fresh');
+  const refuses = (ops, pattern, edit = base) => assert.throws(() => applyEditOperations(edit, ops), pattern);
+  const swap = (extra = {}) => ({ op: 'replace-overlay', overlay: 0, artifact: fresh.path, artifact_identity: fresh.identity, why: 'w', ...extra });
+  refuses([swap({ overlay: 5 })], /past the last of 2 overlays/);
+  refuses([swap({ overlay: 'nope' })], /does not have/);
+  refuses([swap({ overlay: -1 })], /index or the id/);
+  refuses([swap({ was_identity: '1f:' + 'b'.repeat(64) })], /not the 1f:b+ the operation names/);
+  refuses([swap({ artifact: base.video_overlays[0].source_path, artifact_identity: identityOfFile(base.video_overlays[0].source_path) })], /changes nothing/);
+  refuses([swap({ artifact: undefined, artifact_identity: undefined })], /either artifact .* or captions/);
+  refuses([swap({ captions: {} })], /either artifact .* or captions/);
+  refuses([swap({ command: 'rm' })], /unsupported fields/);
+  refuses([swap(), swap({ start: 1 })], /overlay 0 is named by more than one operation/);
+  refuses([swap()], /has no video_overlays/, { ...base, video_overlays: undefined });
+});
+
+test('an overlay no operation names that changes anyway refuses, as does a changed count of overlays', () => {
+  const base = { spine: { segments: [] }, video_overlays: [{ source_path: '/a', start: 0 }, { source_path: '/b', start: 1 }] };
+  const moved = { ...base, video_overlays: [base.video_overlays[0], { source_path: '/b', start: 2 }] };
+  assert.throws(() => carriedOver(base, moved, new Set(), new Set(), new Set([0])), /overlay 1 changed though no operation names it/);
+  assert.throws(() => carriedOver(base, { ...base, video_overlays: [base.video_overlays[0]] }, new Set(), new Set(), new Set([0])), /different number of video overlays/);
+  assert.throws(() => carriedOver(base, moved, new Set(), new Set()), /overlay 1 changed/);
 });
