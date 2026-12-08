@@ -12,6 +12,16 @@ A person who sells access (a class, a membership, a book, a course video) can ha
 
 With no `access-effect-rule` and no `effect-lifecycle` record, it reads `read-data/take-payments-events.json`: the event kinds and attributes `tools/take-payments` writes, and no product, offer, price or person. The starter rules name the buyer by the email address on the payment event; a person who names buyers another way (an account id carried in the payment's metadata) writes their own rule, and every gate here then names the buyer that way.
 
+## The JS fold and the Rust fold (Dec 7 2026)
+
+`rust/` holds the fold that is to replace `read-data/effect-lifecycle.mjs`, `who-holds-access.mjs` and `read-granted-access-refs.ts`. Both pass `test/fixtures/commerce_access_parity.json` (49 cases) and the 44 JS-era cases of `test/fold-behaviours.json`. The JS copies stay until every caller can run the program, which none can yet:
+
+- **Tool rows** (`do-work/paid-access.mjs`: see-who-holds-paid-access, check-a-buyer-may-open; `read-data/request-private-object.ts` for the paid-file link; `tools/coach-a-learner-from-the-courses-they-hold/do-work/coach.mjs`; `tools/space-members/read-data/held-access.mjs`) run as `invoke.kind: container` with a `package_files` pack of JS files at `/opt/<package>`. No pack carries a native program (`package-files.json` names no `built/native` path), so a Linux build of `paid-access` would not be in the container.
+- **Site bundles**: `read-data/who-holds-access.mjs` is in `test/site-imported-modules.json`; a site that copies this tool calls `heldAccessOfRequest` in-process from its copy on its own server, and `space-members/read-data/member-now.mjs` (site-imported) reaches it through `held-access.mjs`. A site's image holds no `paid-access` program until its own build makes one.
+- **Tests** that import the JS (`take-payments`, `referral-codes-and-rewards`, this folder's) follow their callers.
+
+Until then the two differ on one point: the JS holds `license_access`, `revoke`/`refund`/`supersede` and `one_time`/`one-time`/`free` as constants and ignores the lifecycle row's `grants_access_kinds`, `ends_access_kinds` and `once_payment_timings`; the Rust fold reads them and refuses a row without them. The two are equal for every lifecycle row whose lists equal those constants, which today is every row (`read-data/take-payments-events.json`).
+
 ## Rules the gates keep
 
 - **The gate is the thing's own row.** A sold file is one `paid-file` row (the answer of `tool:seal-a-paid-file`, which your AI stores and hands back as `paid_file`) naming the access refs that open it. A buyer only names the file; the buyer can never say which access the file needs.
