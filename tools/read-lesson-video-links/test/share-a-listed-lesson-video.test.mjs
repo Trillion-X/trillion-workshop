@@ -65,3 +65,8 @@ test('seconds out of range or not whole are refused before any read', async () =
   assert.equal(runQuery.reads.length, 0);
   assert.equal(door.calls.length, 0);
 });
+
+test('a file Files will not let go out answers the refusal words and no link', async () => {
+  const refused = { code: 'original_input_refused', detail: { words: 'This file was not checked by a workflow. Make or correct it through its workflow, then share it.' } };
+  await assert.rejects(readLessonVideoLinks(base, { door: fakeDoor(refused), runQuery: fakeQuery([{}]) }), /no link for the lesson video: This file was not checked by a workflow/);
+});

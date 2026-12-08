@@ -11,14 +11,13 @@ export async function prepareWorkspacePages(place) {
   if (await realpath(tools) !== tools) throw new Error('The pinned place’s tools folder must stay inside the place.');
   const builder = join(tools, 'workspace-pieces/scripts/build-owned-workspace-pages.mjs');
   if (!await lstat(builder).catch(error => { if (error.code !== 'ENOENT') throw error; })) return { skipped: true };
-  const { buildOwnedWorkspacePages } = await import(pathToFileURL(builder).href);
+  const { buildOwnedWorkspacePages, TOOL_CARD } = await import(pathToFileURL(builder).href);
   const stage = await mkdtemp(join(tmpdir(), 'workshop-owned-pages-'));
   const compiled = await buildOwnedWorkspacePages(place, stage);
-  const cardFile = 'what-this-tool-does-and-how-to-run-it.json';
   const plans = await Promise.all(compiled.owners.map(async owner => {
     const tool = join(tools, owner);
     if (await realpath(tool) !== tool) throw new Error(`${owner} must be a real owning tool folder.`);
-    const card = JSON.parse(await readFile(join(tool, cardFile), 'utf8'));
+    const card = JSON.parse(await readFile(join(tool, TOOL_CARD), 'utf8'));
     const declared = card.records.find(({ payload }) => payload?.id === `tool:${owner}` && payload.invoke?.pages)?.payload.invoke.pages
       ?? card.invoke?.pages;
     if (declared?.package !== owner || declared.folder !== 'show') {

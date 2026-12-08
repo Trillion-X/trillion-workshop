@@ -14,7 +14,7 @@
         "id": "tool:read-published-clips",
         "label": "Read the published clips for a surface",
         "job": "Show the published clips (comparisons, transformations, reels) on the site or the members programs, only those the person has let that use show",
-        "description": "Answers the clips published for one use (input.use: purpose and surface, set by the site). Each clip is held to the grants for that use at the read: the database answers only rows the consent fence passes. Each clip is shared by name under /published-clips/ with a short link (900 s): the file, and its cover or its two per-side stills. No identity, name, key or path is answered.",
+        "description": "Answers the clips published for one use (input.use: purpose and surface, set by the site). Each clip is held to the grants for that use at the read: the database answers only rows the consent fence passes. Each clip's files are answered at the site's own addresses, the names the publish step kept under /published-clips/<hex> (the file, and its cover or its two per-side stills), which the site serves from its store with Range for a row its own list answers. No share is made and no Files call; no identity, key or store path is answered.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -349,14 +349,6 @@
               }
             }
           },
-          "stored": [
-            {
-              "files": "/published-clips/",
-              "operations": [
-                "share_file"
-              ]
-            }
-          ],
           "files": {
             "package_files": [
               {
@@ -521,7 +513,7 @@
         "verify": [
           {
             "kind": "needs-a-machine",
-            "requires": "a pursuit database the computer holds, the engine use ticket for publish and site, and a Files session with the /published-clips/ folder",
+            "requires": "a pursuit database the computer holds, the engine use ticket for publish and site, and a site that serves /published-clips/<name> from its store",
             "proved_on": null
           }
         ]

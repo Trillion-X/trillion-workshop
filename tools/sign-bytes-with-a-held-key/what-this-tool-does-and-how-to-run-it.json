@@ -57,8 +57,7 @@
           }
         },
         "invoke": {
-          "kind": "computer",
-          "may_reach": [],
+          "kind": "container",
           "workdir": "/opt/sign-bytes-with-a-held-key",
           "stdout": "json",
           "run": [
