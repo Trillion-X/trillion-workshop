@@ -1837,6 +1837,16 @@ def job_spec(spec):
     return merged
 
 
+def with_named_targets(spec, find):
+    """The targets the find step answered, plus each of spec.target_names it did not answer, looked up by find(call,
+    names) (files_road.find_names: tool:your-files find_file). The find step reads the old name table; a dated name
+    (/{YYYY-MM-DD}/{original}) is only in Files' own names, so without this a run named by it had no target."""
+    targets = list(spec.get("targets") or [])
+    have = {t.get("name") for t in targets}
+    missing = [n for n in (spec.get("target_names") or []) if n not in have]
+    return targets + (find(spec["call"], missing) if missing else [])
+
+
 def prepare(spec):
     """Fetch the models and record how to read each clip by identity, then write the job the other stages read.
     spec: {work, call, models: [{name, identity}], targets: [{name, identity}], references: [{name, identity}],
@@ -1851,6 +1861,7 @@ def prepare(spec):
     import measured_facts
     spec = {"stream_media": True, **job_spec(spec)}
     work, call = spec["work"], spec["call"]  # the engine command that holds the Files right, given by the caller
+    spec["targets"] = with_named_targets(spec, lambda c, names: files_road.find_names(c, names))
     models, media = os.path.join(work, "models"), os.path.join(work, "media")
     os.makedirs(models, exist_ok=True)
     os.makedirs(media, exist_ok=True)
