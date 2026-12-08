@@ -339,16 +339,12 @@ test('the work AI receives a keychain-backed Trillion MCP config without the acc
 
 
 
-test('when every chosen AI rests, the card says so and the first is not silently picked', () => {
-  const rested = { ...settings, ai_order: ['codex', 'claude'], resting: { codex: '2026-09-30T12:00:00.000Z', claude: '2026-09-30T13:00:00.000Z' }, resting_because: { codex: 'a', claude: 'b' } };
-  const card = takerCard(rested, 'Mac', NOW);
-  assert.equal(card.capacity.all_resting, true);
-  assert.match(card.description, /Every chosen AI is resting/);
-  assert.match(card.description, /Codex resting until 2026-09-30T12:00:00.000Z because a/);
-  assert.equal(takerCard({ ...rested, resting: { codex: rested.resting.codex } }, 'Mac', NOW).capacity.all_resting, false);
-  assert.equal(takerCard({ ...rested, resting: {} }, 'Mac', NOW).capacity.resting, undefined);
+test('the retired identity and transport refuse before reading any arguments or creating effects', async () => {
+  const { taskCaller } = await import('../harness/take-open-work.mjs');
+  const trap = new Proxy({}, { get() { throw new Error('unexpected access'); } });
+  assert.throws(() => takerCard(trap), /Dedicated task taker retired/);
+  assert.throws(() => taskCaller(trap, trap), /Dedicated task taker retired/);
 });
-
 
 test('a usage-limit message that names its reset rests until then, in its own time zone; none named rests limit_rest_hours', () => {
   const now = Date.parse('2026-10-08T19:45:00.000Z');
@@ -623,7 +619,7 @@ async function jobFixture() {
   const configured = { ...settingsFile, use_ai: 'claude', headroom: OPEN, state_folder: tempFolder(join(tmpdir(), 'synthetic-worker-')), working_folder: tmpdir(), triage: undefined, work_mcp: undefined, retry_unfinished_minutes: [0, 0], tasks: { ...settingsFile.tasks, recovery_after_seconds: 0 } };
   const raw = Object.assign(async () => { throw new Error('Legacy HTTP is forbidden in this fixture'); }, { resource });
   const wrap = () => taskCaller(raw, configured, { now: () => time, computer: 'Fixture' });
-  const call = wrap();
+  const call = raw;
   const pass = (spawnRun, more = {}) => runPass({ settings: configured, call, computer: 'Fixture', now: () => time, locate: () => '/synthetic/ai', spawnRun, ...more });
   const child = action => {
     const emitter = new EventEmitter(); emitter.pid = process.pid; emitter.kill = () => {};
@@ -765,8 +761,9 @@ test('retired pass cannot claim, finish, spawn or alter existing historical task
   const beforeReceipt = structuredClone(receipts.all().get('calendar-task:synthetic'));
   let starts = 0;
   await assert.rejects(f.pass(() => { starts += 1; }), /Dedicated task taker retired/);
-  await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Dedicated task taker retired/);
-  await assert.rejects(runTriage({ settings: f.configured, call: f.wrap(), computer: 'Fixture' }), /Dedicated task taker retired/);
+  assert.throws(() => f.wrap(), /Dedicated task taker retired/);
+  await assert.rejects(takeOpenWorkPass({ settings: f.configured, call: f.raw, computer: 'Fixture' }), /Dedicated task taker retired/);
+  await assert.rejects(runTriage({ settings: f.configured, call: f.raw, computer: 'Fixture' }), /Dedicated task taker retired/);
   assert.equal(starts, 0);
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.task(), beforeTask);
