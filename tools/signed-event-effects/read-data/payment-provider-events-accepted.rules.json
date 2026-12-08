@@ -1,0 +1,807 @@
+{
+  "about": "A payment provider's webhook event, already mapped to a generic payment event by the provider package, becomes one effect on the paying person's own record. The verifier target re-checks the provider's signature over the exact bytes it received and answers with the event's content identity; nothing is written for an event it does not confirm. Example rule graph for op admit/verify of built/native/signed-event-effects. Converted from tools/run-a-signed-events-effects-once/records.json descriptor signed-event-effects.payment-provider-event-accepted.v1 (its effect rules, unchanged in meaning); authorities are the caller's own signers and are empty here. Where effects are written and how they are listed is the caller's storage.",
+  "rules": {
+    "authorities": [],
+    "reject": [],
+    "emit": [
+      {
+        "rule_id": "payment-confirmed",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "payment.confirmed"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "payment_confirmed"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "payment.confirmed",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "subscription-renewed",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "subscription.renewed"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "subscription_renewed"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "subscription.renewed",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "subscription-ended",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "subscription.ended"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "subscription_ended"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "subscription.ended",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "payment-refunded",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "payment.refunded"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "payment_refunded"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "payment.refunded",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "checkout-abandoned",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "checkout.abandoned"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "checkout_abandoned"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "checkout.abandoned",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "payment-failed",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "payment.failed"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "payment_failed"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "payment.failed",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "trial-ending",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "trial.ending"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "provider_event_id"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "trial_ending"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "trial.ending",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "object"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

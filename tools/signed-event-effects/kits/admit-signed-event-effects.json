@@ -2,10 +2,10 @@
   "draft": true,
   "authored_from": {
     "descriptor": "tool:admit-signed-event-effects",
-    "source": "tools/signed-event-effects/rust/crates/check-license-online/src/bin/admit_signed_event_effects.rs",
-    "note": "Example is based on the committed fixture assertions or actual source contract; a new run has not been observed."
+    "source": "tools/signed-event-effects/rust/vendor/signed-event-effects/source-code-to-sign/signed-event-effects-program/src/main.rs; its tests/program.rs",
+    "note": "The worked examples' answers were observed from built/native/signed-event-effects built by do-work/build-native.sh at 9:42 PM CST Dec 7 2026."
   },
-  "start_here": "Say to your AI: \"Prove the reviewed event signature with the existing signer in dry-run mode without submitting an event.\" Use the input in this example after replacing illustrative paths with reviewed actual inputs.",
+  "start_here": "Say to your AI: \"Give me the exact bytes to sign for my rule graph.\" Then sign them with your own key (or op sign with a seed file you hold), and admit your signed events against those rules.",
   "lists": [],
   "no_lists_because": "This item takes existing owner inputs and returns or writes its declared artifacts; it does not maintain its own account list.",
   "workflows": [],
@@ -13,14 +13,15 @@
     "tool:admit-signed-event-effects"
   ],
   "instructions": [
-    "1. Read the approved payload and held signer binding. Keep the seed in a protected file; never supply its value in arguments or logs. Replace example paths and signer with actual approved values.",
-    "2. Read the actual tool with tools:list, then run the pinned native command described there: tools/signed-event-effects/built/native/admit-signed-event-effects {arguments}.",
-    "3. Require dry_run=true and event_ids with no authority response. This proves signing, not admission; submit only under separate authorization and retain the real authority receipt."
+    "1. Read the actual tool with tools:list, then write one request with op bytes-to-sign, sign, admit or verify.",
+    "2. For example rules, read read-data/owner-actions-accepted.rules.json or read-data/payment-provider-events-accepted.rules.json, add your own signers to rules.authorities, and give that rules object.",
+    "3. For op sign, name a seed file or one environment field you already hold; never put a seed value in the request.",
+    "4. Run tools/signed-event-effects/built/native/signed-event-effects < request.json and read the one answer line: result, or error with its code."
   ],
   "worked_examples": [
     {
-      "title": "admit-signed-event-effects",
-      "ask": "Prove the reviewed event signature with the existing signer in dry-run mode without submitting an event.",
+      "title": "bytes-to-sign",
+      "ask": "Give me the exact bytes to sign for an empty rule graph.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
@@ -29,23 +30,35 @@
           "input": {
             "tool": "tool:admit-signed-event-effects",
             "input": {
-              "arguments": [
-                "--payload",
-                "/work/payload.json",
-                "--signing-seed-hex-file",
-                "/protected/signer.hex",
-                "--signer-id",
-                "reviewed-signer",
-                "--authority-url",
-                "http://127.0.0.1:1",
-                "--dry-run"
-              ]
+              "op": "bytes-to-sign",
+              "rules": {}
             }
           }
         }
       },
-      "given": "Use the exact committed fixture where supplied; replace illustrative file paths with the reviewed existing owner inputs, not new permissions.",
-      "hands_back": "Source-derived successful dry-run contract: ok=true, dry_run=true, authority_status=null, response=null and event_ids. This is an expected result, not a new execution receipt."
+      "given": "An empty rule graph.",
+      "hands_back": "Observed: {\"bytes_hex\":\"a36b617574686f726974696573806672656a6563748064656d697480\"}, the canonical CBOR of {authorities:[], reject:[], emit:[]}."
+    },
+    {
+      "title": "admit",
+      "ask": "Admit no events against an empty rule graph.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:admit-signed-event-effects",
+            "input": {
+              "op": "admit",
+              "rules": {},
+              "events": []
+            }
+          }
+        }
+      },
+      "given": "An empty rule graph and no events.",
+      "hands_back": "Observed: {\"effects\":[],\"event_hashes\":{},\"superseded_events\":{}}."
     }
   ]
 }

@@ -341,7 +341,6 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `retire-a-copied-ai-reply` | `tool:retire-a-copied-ai-reply` |
 | `revenue-ledger` | `tool:add-up-revenue` |
 | `review-what-a-list-says` | `tool:find-cold-rows`, `tool:find-rows-needing-review`, `tool:heat-of-a-row` |
-| `run-a-signed-events-effects-once` | `tool:turn-signed-events-into-effects-once` |
 | `run-a-typescript-program-with-no-build` | `tool:run-a-typescript-program-with-no-build` |
 | `run-an-installed-apps-command-line` | `tool:run-an-installed-apps-command-line` |
 | `run-experiments` | `tool:choose-what-a-visitor-sees`, `tool:credit-outcomes-to-candidates`, `tool:read-experiment-results` |
@@ -388,7 +387,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `show-where-each-phrase-came-from` | `tool:show-where-each-phrase-came-from` |
 | `sign-a-mac-app-update` | `tool:sign-a-mac-app-update` |
 | `sign-in-with-a-passkey` | `tool:judge-a-new-sign-in-password` |
-| `signed-event-effects` | `tool:admit-signed-event-effects`, `tool:audit-retained-signed-events`, `tool:merge-payment-rules-into-an-existing-account-bundle`, `tool:publish-signed-event-effect-state` |
+| `signed-event-effects` | `tool:admit-signed-event-effects`, `tool:audit-retained-signed-events` |
 | `site-head-from-its-rows` | `tool:read-the-site-head` |
 | `slot-table` | `tool:keep-keyed-things-in-a-fixed-memory-budget` |
 | `social-posts` | `tool:approve-a-post`, `tool:check-a-connection`, `tool:check-a-post`, `tool:draft-a-post`, `tool:list-my-youtube-videos`, `tool:list-post-destinations`, `tool:list-posts-by-status`, `tool:publish-a-post-now`, `tool:read-a-thread-summary`, `tool:read-post-calendar`, `tool:read-youtube-comments`, `tool:see-how-each-post-did`, `tool:send-a-post`, `tool:set-a-post-to-go-at-its-time`, `tool:tag-the-links-in-words`, `tool:take-back-a-post`, `tool:use-a-snippet` |

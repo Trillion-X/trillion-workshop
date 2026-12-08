@@ -50,21 +50,20 @@ function prepare() {
   const rows = canonical.records.filter(row => row.payload?.id === TOOL);
   assert.equal(rows.length, 1, 'Exactly one canonical audit registration is required');
   const tool = rows[0].payload;
-  assert.deepEqual(Object.keys(tool.invoke).sort(),
-    ['kind','files','workdir','stdout','run','stdin','max_run_ms'].sort());
-  assert.equal(tool.invoke.kind, 'container');
-  assert.deepEqual(tool.invoke.files, { package_files: [{
-    package: PACKAGE, paths: ['built/native/' + PROGRAM], at: '/opt/' + PACKAGE
-  }] });
-  assert.deepEqual(tool.invoke.run, ['/opt/' + PACKAGE + '/built/native/' + PROGRAM]);
-  assert.deepEqual(tool.invoke.stdin, { fill: { from: 'input' } });
-  assert.equal(tool.invoke.workdir, '/opt/' + PACKAGE);
-  assert.equal(tool.invoke.stdout, 'json');
-  assert.equal(tool.invoke.max_run_ms, 30000);
+  // The committed card runs the program built on your computer: no commit holds the
+  // binary, so the committed card never lays it. The place this check prepares does
+  // hold it, so the place's card copy (below) is the small-container registration.
+  assert.equal(tool.invoke.kind, 'on-your-computer');
+  assert.equal(tool.invoke.run, 'tools/' + PACKAGE + '/built/native/' + PROGRAM + ' < {input}');
   assert.equal(tool.result_selector, '$.result');
-  assert.deepEqual(tool.needs, { expected_seconds: 10, network_egress: false, memory_mb: 128 });
-  assert.deepEqual(tool.placements, ['placement:small-container']);
+  assert.deepEqual(tool.placements, ['placement:your-computer']);
   assert.equal(tool.credential_mounts, undefined);
+  const placed = { ...tool, placements: ['placement:small-container'],
+    invoke: { kind: 'container',
+      files: { package_files: [{ package: PACKAGE, paths: ['built/native/' + PROGRAM], at: '/opt/' + PACKAGE }] },
+      workdir: '/opt/' + PACKAGE, stdout: 'json', run: ['/opt/' + PACKAGE + '/built/native/' + PROGRAM],
+      stdin: { fill: { from: 'input' } }, max_run_ms: 30000 },
+    needs: { expected_seconds: 10, network_egress: false, memory_mb: 128 } };
   assert.equal(tool.input_schema.additionalProperties, false);
   assert.deepEqual([...tool.input_schema.required].sort(), ['public_keys', 'store']);
   assert.deepEqual(Object.keys(tool.input_schema.properties).sort(), ['public_keys', 'store']);
@@ -122,12 +121,12 @@ function prepare() {
   copyFileSync(expectedArtifact, binaryPath);
   assert.equal(sha256(readFileSync(binaryPath)), artifact.sha256);
   chmodSync(binaryPath, 0o555);
-  // Select one original registration without changing that row. This is a
-  // distribution selection of the canonical card, not another implementation.
-  const distribution = { ...canonical, records: rows };
+  // Select the one audit registration, laid as the small container this place
+  // holds the program for. This is a distribution of the canonical card's row.
+  const distribution = { ...canonical, records: [{ ...rows[0], payload: placed }] };
   const distributionBytes = Buffer.from(JSON.stringify(distribution, null, 2) + '\n');
   writeFileSync(join(packageDir, 'what-this-tool-does-and-how-to-run-it.json'), distributionBytes, { mode: 0o400 });
-  assert.deepEqual(JSON.parse(distributionBytes.toString('utf8')).records[0], rows[0]);
+  assert.deepEqual(JSON.parse(distributionBytes.toString('utf8')).records[0].payload, placed);
   readOnly(place);
 
   const placement = { source: LABEL, place: { at: place }, packages: 'tools' };

@@ -154,6 +154,12 @@ pub struct SignatureProof {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SignedRuleGraph {
+    pub rules: RuleGraph,
+    pub proof: SignatureProof,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SignedEvent {
     pub payload: EventPayload,
     pub proof: SignatureProof,
@@ -217,13 +223,40 @@ pub struct EffectRule {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Predicate {
-    All { predicates: Vec<Predicate> },
-    Any { predicates: Vec<Predicate> },
-    Not { predicate: Box<Predicate> },
-    Equal { left: ValueRef, right: ValueRef },
-    NotEqual { left: ValueRef, right: ValueRef },
-    ValueEquals { left: ValueRef, value: Value },
-    ValueNotEquals { left: ValueRef, value: Value },
+    All {
+        predicates: Vec<Predicate>,
+    },
+    Any {
+        predicates: Vec<Predicate>,
+    },
+    Not {
+        predicate: Box<Predicate>,
+    },
+    Equal {
+        left: ValueRef,
+        right: ValueRef,
+    },
+    NotEqual {
+        left: ValueRef,
+        right: ValueRef,
+    },
+    ValueEquals {
+        left: ValueRef,
+        value: Value,
+    },
+    ValueNotEquals {
+        left: ValueRef,
+        value: Value,
+    },
+    /// True when the value equals one of `values`.
+    ValueIn {
+        left: ValueRef,
+        values: Vec<Value>,
+    },
+    /// True when the value exists, is not null and is not blank text.
+    Present {
+        left: ValueRef,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,7 +271,18 @@ pub enum FactField {
     Subject,
     Relation,
     Object,
+    FactId,
     Attribute { key: String },
+}
+
+/// A field of the event that carries a bound fact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventField {
+    EventId,
+    Namespace,
+    OccurredAt,
+    IdempotencyKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -249,6 +293,10 @@ pub struct EffectTemplate {
     pub subject: Option<ValueSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<ValueSource>,
+    /// Objects merged into the material in order, before `material`'s own
+    /// keys; a later object's key replaces an earlier one's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub material_merge: Vec<ValueSource>,
     #[serde(default)]
     pub material: BTreeMap<String, ValueSource>,
 }
@@ -256,8 +304,21 @@ pub struct EffectTemplate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ValueSource {
-    Literal { value: Value },
-    Field { value_ref: ValueRef },
+    Literal {
+        value: Value,
+    },
+    Field {
+        value_ref: ValueRef,
+    },
+    /// The whole attribute map of the bound fact, as one object.
+    Attributes {
+        alias: String,
+    },
+    /// A field of the event that carries the bound fact.
+    Event {
+        alias: String,
+        field: EventField,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -285,6 +346,12 @@ pub struct EffectRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HashProof {
     pub canonical_hash: String,
+    /// On an effect: the BLAKE3 multihash of the canonical bytes of the rule
+    /// graph that produced it. Every effect this crate evaluates carries it;
+    /// an effect kept before it was recorded, and every lifecycle error fact,
+    /// has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_set_hash: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -323,6 +390,40 @@ pub enum EventEffectError {
 
     #[error("SIGNED_EVENT_EFFECTS_EFFECT_ID_EMPTY: rule={rule_id}")]
     EffectIdEmpty { rule_id: String },
+
+    #[error("SIGNED_EVENT_EFFECTS_RULE_GRAPH_SIGNATURE_INVALID: signer={signer_id}")]
+    RuleGraphSignatureInvalid { signer_id: String },
+
+    #[error("SIGNED_EVENT_EFFECTS_EVENT_FIELD_MISSING: alias={alias}")]
+    EventFieldMissing { alias: String },
+
+    #[error("SIGNED_EVENT_EFFECTS_EFFECT_MATERIAL_NOT_OBJECT: rule={rule_id}")]
+    EffectMaterialNotObject { rule_id: String },
+}
+
+impl EventEffectError {
+    /// The stable machine code that also begins this error's text.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::CanonicalBytesFailed(_) => "SIGNED_EVENT_EFFECTS_CANONICAL_BYTES_FAILED",
+            Self::SignerUnknown { .. } => "SIGNED_EVENT_EFFECTS_SIGNER_UNKNOWN",
+            Self::NamespaceUnauthorized { .. } => "SIGNED_EVENT_EFFECTS_NAMESPACE_UNAUTHORIZED",
+            Self::EventSignatureInvalid { .. } => "SIGNED_EVENT_EFFECTS_EVENT_SIGNATURE_INVALID",
+            Self::EventIdDuplicate { .. } => "SIGNED_EVENT_EFFECTS_EVENT_ID_DUPLICATE",
+            Self::IdempotencyConflict { .. } => "SIGNED_EVENT_EFFECTS_IDEMPOTENCY_CONFLICT",
+            Self::RuleRejected { .. } => "SIGNED_EVENT_EFFECTS_RULE_REJECTED",
+            Self::FactAliasMissing { .. } => "SIGNED_EVENT_EFFECTS_FACT_ALIAS_MISSING",
+            Self::FactAttributeMissing { .. } => "SIGNED_EVENT_EFFECTS_FACT_ATTRIBUTE_MISSING",
+            Self::EffectIdEmpty { .. } => "SIGNED_EVENT_EFFECTS_EFFECT_ID_EMPTY",
+            Self::RuleGraphSignatureInvalid { .. } => {
+                "SIGNED_EVENT_EFFECTS_RULE_GRAPH_SIGNATURE_INVALID"
+            }
+            Self::EventFieldMissing { .. } => "SIGNED_EVENT_EFFECTS_EVENT_FIELD_MISSING",
+            Self::EffectMaterialNotObject { .. } => {
+                "SIGNED_EVENT_EFFECTS_EFFECT_MATERIAL_NOT_OBJECT"
+            }
+        }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, EventEffectError>;
@@ -347,6 +448,46 @@ pub fn sign_event_payload(
     })
 }
 
+/// Signs the canonical bytes of a rule graph, so a reader holding the owner's
+/// public key can prove which rules were in force.
+pub fn sign_rule_graph(
+    rules: &RuleGraph,
+    signer_id: impl Into<String>,
+    private_key_hex: &str,
+) -> Result<SignedRuleGraph> {
+    let signer_id = signer_id.into();
+    let signature_hex =
+        Ed25519Signature::sign(&canonical_bytes(rules)?, private_key_hex).map_err(|_| {
+            EventEffectError::RuleGraphSignatureInvalid {
+                signer_id: signer_id.clone(),
+            }
+        })?;
+    Ok(SignedRuleGraph {
+        rules: rules.clone(),
+        proof: SignatureProof {
+            signer_id,
+            signature_hex,
+        },
+    })
+}
+
+/// Returns the rule graph only when its signature matches the owner key the
+/// caller names.
+pub fn verify_rule_graph<'a>(
+    signed: &'a SignedRuleGraph,
+    owner_public_key_hex: &str,
+) -> Result<&'a RuleGraph> {
+    Ed25519Signature::verify(
+        &canonical_bytes(&signed.rules)?,
+        &signed.proof.signature_hex,
+        owner_public_key_hex,
+    )
+    .map_err(|_| EventEffectError::RuleGraphSignatureInvalid {
+        signer_id: signed.proof.signer_id.clone(),
+    })?;
+    Ok(&signed.rules)
+}
+
 pub fn evaluate_signed_event_effects(
     graph: &RuleGraph,
     events: &[SignedEvent],
@@ -354,31 +495,34 @@ pub fn evaluate_signed_event_effects(
     let mut event_hashes = BTreeMap::new();
     let mut idempotency = BTreeMap::<String, String>::new();
     let mut event_ids = BTreeSet::new();
-    let mut superseded_events = BTreeMap::new();
 
+    let mut admitted: Vec<SignedEvent> = Vec::with_capacity(events.len());
     for event in events {
         let event_hash = verify_event(graph, event)?;
         if !event_ids.insert(event.payload.event_id.clone()) {
+            // The same signed bytes delivered again are the same event: count it once.
+            // The same id with different bytes is a conflict and fails closed.
+            if event_hashes.get(&event.payload.event_id) == Some(&event_hash) {
+                continue;
+            }
             return Err(EventEffectError::EventIdDuplicate {
                 event_id: event.payload.event_id.clone(),
             });
         }
-        if let Some(previous_hash) =
-            idempotency.insert(event.payload.idempotency_key.clone(), event_hash.clone())
-        {
-            if previous_hash != event_hash {
-                return Err(EventEffectError::IdempotencyConflict {
-                    idempotency_key: event.payload.idempotency_key.clone(),
-                });
-            }
-        }
-        for superseded in &event.payload.supersedes {
-            superseded_events.insert(superseded.clone(), event.payload.event_id.clone());
+        let previous_hash =
+            idempotency.insert(event.payload.idempotency_key.clone(), event_hash.clone());
+        if previous_hash.is_some_and(|previous_hash| previous_hash != event_hash) {
+            return Err(EventEffectError::IdempotencyConflict {
+                idempotency_key: event.payload.idempotency_key.clone(),
+            });
         }
         event_hashes.insert(event.payload.event_id.clone(), event_hash);
+        admitted.push(event.clone());
     }
 
-    let facts = active_facts(events, &superseded_events);
+    let superseded_events = supersede_map(&admitted);
+    let facts = active_facts(&admitted, &superseded_events);
+    let rule_set_hash = canonical_hash(graph)?;
 
     for rule in &graph.reject {
         for bindings in bind_selectors(&rule.selectors, &facts) {
@@ -397,7 +541,12 @@ pub fn evaluate_signed_event_effects(
                 continue;
             }
             for template in &rule.effects {
-                effects.push(effect_from_template(rule, template, &bindings)?);
+                effects.push(effect_from_template(
+                    rule,
+                    template,
+                    &bindings,
+                    &rule_set_hash,
+                )?);
             }
         }
     }
@@ -719,6 +868,7 @@ fn index_lifecycle_projection_facts(facts: &[EventFact]) -> Vec<IndexedFact> {
         .cloned()
         .map(|fact| IndexedFact {
             source_event_id: fact.fact_id.clone(),
+            event: None,
             fact,
         })
         .collect()
@@ -860,14 +1010,60 @@ fn verify_event(graph: &RuleGraph, event: &SignedEvent) -> Result<String> {
     canonical_hash(&event.payload)
 }
 
+/// Maps each superseded event id to the event that superseded it.
+///
+/// A supersede takes effect only on an admitted event in the superseding
+/// event's own namespace (whose signer `verify_event` already checked for that
+/// namespace). An unknown id is ignored. Every event in a supersede cycle,
+/// including an event that names itself, is inactive. When several events
+/// supersede the same one, the least event id is reported, so the answer does
+/// not depend on input order.
+fn supersede_map(admitted: &[SignedEvent]) -> BTreeMap<String, String> {
+    let namespaces = admitted
+        .iter()
+        .map(|event| {
+            (
+                event.payload.event_id.as_str(),
+                event.payload.namespace.as_str(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let mut superseded = BTreeMap::<String, String>::new();
+    for event in admitted {
+        let by = &event.payload.event_id;
+        for target in &event.payload.supersedes {
+            if namespaces.get(target.as_str()) != Some(&event.payload.namespace.as_str()) {
+                continue;
+            }
+            superseded
+                .entry(target.clone())
+                .and_modify(|current| {
+                    if by < current {
+                        current.clone_from(by);
+                    }
+                })
+                .or_insert_with(|| by.clone());
+        }
+    }
+    superseded
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct IndexedFact {
     source_event_id: String,
+    /// The carrying event's fields; facts given without an event have none.
+    event: Option<EventHeader>,
     fact: EventFact,
 }
 
-type Bindings = BTreeMap<String, IndexedFact>;
+#[derive(Debug, Clone, PartialEq)]
+struct EventHeader {
+    namespace: String,
+    occurred_at: DateTime<Utc>,
+    idempotency_key: String,
+}
 
+type Bindings<'a> = BTreeMap<&'a str, &'a IndexedFact>;
 fn active_facts(
     events: &[SignedEvent],
     superseded_events: &BTreeMap<String, String>,
@@ -878,40 +1074,125 @@ fn active_facts(
         .flat_map(|event| {
             event.payload.facts.iter().cloned().map(|fact| IndexedFact {
                 source_event_id: event.payload.event_id.clone(),
+                event: Some(EventHeader {
+                    namespace: event.payload.namespace.clone(),
+                    occurred_at: event.payload.occurred_at,
+                    idempotency_key: event.payload.idempotency_key.clone(),
+                }),
                 fact,
             })
         })
         .collect()
 }
 
-fn bind_selectors(selectors: &[FactSelector], facts: &[IndexedFact]) -> Vec<Bindings> {
-    fn bind_next(
-        selectors: &[FactSelector],
-        facts: &[IndexedFact],
+/// Positions of facts by each exact field a selector can fix.
+struct FactIndex<'a> {
+    by_subject: BTreeMap<&'a str, Vec<usize>>,
+    by_relation: BTreeMap<&'a str, Vec<usize>>,
+    by_object: BTreeMap<&'a str, Vec<usize>>,
+}
+
+impl<'a> FactIndex<'a> {
+    fn new(facts: &'a [IndexedFact]) -> Self {
+        let mut index = Self {
+            by_subject: BTreeMap::new(),
+            by_relation: BTreeMap::new(),
+            by_object: BTreeMap::new(),
+        };
+        for (position, indexed) in facts.iter().enumerate() {
+            let fact = &indexed.fact;
+            index
+                .by_subject
+                .entry(&fact.subject)
+                .or_default()
+                .push(position);
+            index
+                .by_relation
+                .entry(&fact.relation)
+                .or_default()
+                .push(position);
+            index
+                .by_object
+                .entry(&fact.object)
+                .or_default()
+                .push(position);
+        }
+        index
+    }
+
+    /// The facts a selector matches, in input order, read from the smallest
+    /// list among the fields it fixes; a selector fixing no field reads all.
+    fn candidates(
+        &self,
+        selector: &FactSelector,
+        facts: &'a [IndexedFact],
+    ) -> Vec<&'a IndexedFact> {
+        let fixed = [
+            (&selector.subject, &self.by_subject),
+            (&selector.relation, &self.by_relation),
+            (&selector.object, &self.by_object),
+        ];
+        let mut smallest: Option<&[usize]> = None;
+        for (value, by_value) in fixed {
+            let Some(value) = value else { continue };
+            let positions = by_value.get(value.as_str()).map_or(&[][..], Vec::as_slice);
+            if smallest.is_none_or(|current| positions.len() < current.len()) {
+                smallest = Some(positions);
+            }
+        }
+        match smallest {
+            Some(positions) => positions
+                .iter()
+                .map(|position| &facts[*position])
+                .filter(|indexed| selector_matches(selector, &indexed.fact))
+                .collect(),
+            None => facts
+                .iter()
+                .filter(|indexed| selector_matches(selector, &indexed.fact))
+                .collect(),
+        }
+    }
+}
+
+/// Joins selectors over facts. Each selector's candidates come from the index
+/// once, before the join, so the cost follows the facts each selector matches,
+/// never every fact for every partial binding.
+fn bind_selectors<'a>(
+    selectors: &'a [FactSelector],
+    facts: &'a [IndexedFact],
+) -> Vec<Bindings<'a>> {
+    fn bind_next<'a>(
+        selectors: &'a [FactSelector],
+        candidates: &[Vec<&'a IndexedFact>],
         index: usize,
-        current: &mut Bindings,
-        out: &mut Vec<Bindings>,
+        current: &mut Bindings<'a>,
+        out: &mut Vec<Bindings<'a>>,
     ) {
         if index == selectors.len() {
             out.push(current.clone());
             return;
         }
-        let selector = &selectors[index];
-        for fact in facts
-            .iter()
-            .filter(|fact| selector_matches(selector, &fact.fact))
-        {
-            current.insert(selector.alias.clone(), fact.clone());
-            bind_next(selectors, facts, index + 1, current, out);
-            current.remove(&selector.alias);
+        let alias = selectors[index].alias.as_str();
+        for fact in &candidates[index] {
+            current.insert(alias, fact);
+            bind_next(selectors, candidates, index + 1, current, out);
+            current.remove(alias);
         }
     }
 
     if selectors.is_empty() {
         return vec![Bindings::new()];
     }
+    let index = FactIndex::new(facts);
+    let candidates = selectors
+        .iter()
+        .map(|selector| index.candidates(selector, facts))
+        .collect::<Vec<_>>();
+    if candidates.iter().any(Vec::is_empty) {
+        return Vec::new();
+    }
     let mut out = Vec::new();
-    bind_next(selectors, facts, 0, &mut Bindings::new(), &mut out);
+    bind_next(selectors, &candidates, 0, &mut Bindings::new(), &mut out);
     out
 }
 
@@ -967,6 +1248,19 @@ fn predicate_match(predicate: &Predicate, bindings: &Bindings) -> Result<bool> {
         Predicate::ValueNotEquals { left, value } => {
             Ok(resolve_value_ref(left, bindings)?.as_ref() != value)
         }
+        Predicate::ValueIn { left, values } => {
+            let value = resolve_value_ref(left, bindings)?;
+            Ok(values.iter().any(|candidate| candidate == value.as_ref()))
+        }
+        Predicate::Present { left } => match resolve_value_ref(left, bindings) {
+            Ok(value) => Ok(match value.as_ref() {
+                Value::Null => false,
+                Value::String(text) => !text.trim().is_empty(),
+                _ => true,
+            }),
+            Err(EventEffectError::FactAttributeMissing { .. }) => Ok(false),
+            Err(error) => Err(error),
+        },
     }
 }
 
@@ -974,6 +1268,7 @@ fn effect_from_template(
     rule: &EffectRule,
     template: &EffectTemplate,
     bindings: &Bindings,
+    rule_set_hash: &str,
 ) -> Result<EffectRecord> {
     let effect_id = render_effect_id(&template.effect_id, bindings)?;
     if effect_id.is_empty() {
@@ -988,11 +1283,20 @@ fn effect_from_template(
         .into_iter()
         .collect::<Vec<_>>();
     source_event_ids.sort();
-    let material = template
-        .material
-        .iter()
-        .map(|(key, source)| Ok((key.clone(), value_source(source, bindings)?)))
-        .collect::<Result<Attributes>>()?;
+    let mut material = Attributes::new();
+    for source in &template.material_merge {
+        match value_source(source, bindings)? {
+            Value::Object(entries) => material.extend(entries),
+            _ => {
+                return Err(EventEffectError::EffectMaterialNotObject {
+                    rule_id: rule.rule_id.clone(),
+                });
+            }
+        }
+    }
+    for (key, source) in &template.material {
+        material.insert(key.clone(), value_source(source, bindings)?);
+    }
     let mut record = EffectRecord {
         effect_id,
         rule_id: rule.rule_id.clone(),
@@ -1011,6 +1315,7 @@ fn effect_from_template(
         material,
         proof: HashProof {
             canonical_hash: String::new(),
+            rule_set_hash: Some(rule_set_hash.to_string()),
         },
     };
     record.proof.canonical_hash = canonical_hash(&record_without_proof(&record)?)?;
@@ -1063,19 +1368,49 @@ fn value_source(source: &ValueSource, bindings: &Bindings) -> Result<Value> {
         ValueSource::Field { value_ref } => {
             Ok(resolve_value_ref(value_ref, bindings)?.into_owned())
         }
+        ValueSource::Attributes { alias } => Ok(Value::Object(
+            bound(alias, bindings)?
+                .fact
+                .attributes
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        )),
+        ValueSource::Event { alias, field } => {
+            let indexed = bound(alias, bindings)?;
+            let event = || {
+                indexed
+                    .event
+                    .as_ref()
+                    .ok_or_else(|| EventEffectError::EventFieldMissing {
+                        alias: alias.clone(),
+                    })
+            };
+            Ok(match field {
+                EventField::EventId => Value::String(indexed.source_event_id.clone()),
+                EventField::Namespace => Value::String(event()?.namespace.clone()),
+                EventField::IdempotencyKey => Value::String(event()?.idempotency_key.clone()),
+                EventField::OccurredAt => serde_json::to_value(event()?.occurred_at)
+                    .map_err(|error| EventEffectError::CanonicalBytesFailed(error.to_string()))?,
+            })
+        }
     }
+}
+
+fn bound<'a>(alias: &str, bindings: &'a Bindings<'_>) -> Result<&'a IndexedFact> {
+    bindings
+        .get(alias)
+        .copied()
+        .ok_or_else(|| EventEffectError::FactAliasMissing {
+            alias: alias.to_string(),
+        })
 }
 
 fn resolve_value_ref<'a>(
     value_ref: &ValueRef,
-    bindings: &'a Bindings,
+    bindings: &'a Bindings<'_>,
 ) -> Result<std::borrow::Cow<'a, Value>> {
-    let indexed =
-        bindings
-            .get(&value_ref.alias)
-            .ok_or_else(|| EventEffectError::FactAliasMissing {
-                alias: value_ref.alias.clone(),
-            })?;
+    let indexed = bound(&value_ref.alias, bindings)?;
     match &value_ref.field {
         FactField::Subject => Ok(std::borrow::Cow::Owned(Value::String(
             indexed.fact.subject.clone(),
@@ -1085,6 +1420,9 @@ fn resolve_value_ref<'a>(
         ))),
         FactField::Object => Ok(std::borrow::Cow::Owned(Value::String(
             indexed.fact.object.clone(),
+        ))),
+        FactField::FactId => Ok(std::borrow::Cow::Owned(Value::String(
+            indexed.fact.fact_id.clone(),
         ))),
         FactField::Attribute { key } => indexed
             .fact
@@ -1204,6 +1542,7 @@ fn lifecycle_error_fact(
         attributes,
         proof: HashProof {
             canonical_hash: error_id,
+            rule_set_hash: None,
         },
     })
 }

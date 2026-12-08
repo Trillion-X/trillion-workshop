@@ -79,7 +79,7 @@ fn synthetic_account_bundle() -> SignedEventEffectLifecycleBundle {
                     attributes: BTreeMap::new(),
                 }],
                 predicates: vec![],
-                effects: vec![EffectTemplate {
+                effects: vec![EffectTemplate { material_merge: Vec::new(),
                     effect_id: vec![ValueSource::Literal {
                         value: json!("account-license-access"),
                     }],

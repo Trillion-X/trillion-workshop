@@ -833,7 +833,7 @@ fn rule_graph() -> RuleGraph {
                 attributes: BTreeMap::new(),
             }],
             predicates: vec![],
-            effects: vec![EffectTemplate {
+            effects: vec![EffectTemplate { material_merge: Vec::new(),
                 effect_id: vec![
                     ValueSource::Literal {
                         value: json!("discount"),
@@ -895,7 +895,7 @@ fn protected_runtime_rule_graph() -> RuleGraph {
                 attributes: BTreeMap::new(),
             }],
             predicates: vec![],
-            effects: vec![EffectTemplate {
+            effects: vec![EffectTemplate { material_merge: Vec::new(),
                 effect_id: vec![
                     ValueSource::Literal {
                         value: json!("runtime-permission"),

@@ -173,7 +173,7 @@
           "capability": "turn signed events into the effects their installed rules name, each effect once, from verifier, writer and reader answers given in the input, showing every call that would be sent",
           "repository": "trillion-workshop",
           "owner": [
-            "tools/run-a-signed-events-effects-once/"
+            "tools/signed-event-effects/"
           ],
           "words": 0.163,
           "near": false,
