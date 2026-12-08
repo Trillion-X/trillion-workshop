@@ -34,7 +34,28 @@ Preparation refuses an existing revision directory or output receipt. It hashes 
 
 Existing per-plan companions under `plans.folder/<slug>/` are preserved too. First use `--phase inspect-companions` with the same owner settings to obtain the complete bounded manifest. Commit its `source.files` as `plan_companions: [{"path":"grades.json","bytes":1234,"sha256":"<raw SHA256>"}, ...]`. Preparation refuses any missing, extra, changed or symlinked companion, a missing audio file referenced by the grade manifest, or a source replacement whose old graded audio would become stale. Every companion is copied byte-for-byte; no grading or voice process runs.
 
-For a revision already prepared without its bundle, keep the original directory and receipt. Commit the inspected `plan_companions` plus `revision_lineage_sha256`, then run the same helper with `--phase repair-companions`. It requires the original lineage and exact jobs, unchanged historical inputs, no final and no active revision claim. Only an absent companion directory can be filled. A new `revision-companions.json` and separate check receipt preserve before/after raw hashes; the existing request, plan and lineage are unchanged. A second attempt refuses rather than overwriting the bundle or its receipt. The old source keeper claim remains untouched.
+For a revision already prepared without its bundle, keep the original directory and receipt. Commit the inspected `plan_companions` plus `revision_lineage_identity`, then run the same helper with `--phase repair-companions`. It requires the original lineage and exact jobs, unchanged historical inputs, no final and no active revision claim. Only an absent companion directory can be filled. A new `revision-companions.json` and separate check receipt preserve before/after raw hashes; the existing request, plan and lineage are unchanged. A second attempt refuses rather than overwriting the bundle or its receipt. The old source keeper claim remains untouched.
+
+Pins name files by Files identity, `"identity": "1f:<BLAKE3>"` (the declared identity owner, `tools/content-identity`), in `preserved_layout`, `plan_companions` and `revision_lineage_identity`, and every receipt records identities. A pin an owner committed earlier as raw `"sha256"` is still checked as written; a pin may not name both.
+
+### Correct a cut by edit operations on its saved edit
+
+When the cut already exists as a saved edit (the EDL the media-composition compositor rendered), a correction is a list of operations on that edit, not a new build. Run `continue-cut.mjs --job OPERATIONS_JSON --phase apply-operations --out NEW_FOLDER` (or `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase apply-operations`). The operations file:
+
+```json
+{ "version": 1, "piece": "ep1-forehands", "kind": "Video",
+  "base": { "edl": "/abs/prior/edit.json", "edl_identity": "1f:<BLAKE3 of that file>", "cut_identity": "1f:<prior cut>" },
+  "render": { "workshop": "/abs/trillion-workshop" },
+  "ops": [
+    { "op": "replace-narration", "row": 0, "artifact": "/abs/hook.wav", "artifact_identity": "1f:...", "text": "the new words", "start": 0, "why": "..." },
+    { "op": "stack", "span": "v24-opening", "position": "above", "clip": { "source": "/abs/hard-swing.mp4", "identity": "1f:...", "in": 2.0 }, "from": 0, "to": 3.3, "why": "..." },
+    { "op": "replace-source", "span": "05", "source": "/abs/take.mp4", "identity": "1f:...", "in": 0, "out": 7.7333, "why": "..." },
+    { "op": "change-framing", "span": "06", "framing": { "layout": "crop-to-fill", "source_crop_px": [560, 0, 608, 1080] }, "why": "..." } ] }
+```
+
+Each operation names one span (a spine segment `id`) or one narration row, and says why. `stack` turns the span into up to three spans (`<id>:before`, `<id>:stacked`, `<id>:after`, cut on the span's own frames), the middle a vertical `split` with the brought-in clip above or below the span's own picture; a muted span stays muted. Every brought-in file must be the exact bytes its identity names, and the prior edit must still be the bytes `edl_identity` names. Every span, narration row and other field no operation names is measured to be the same bytes in the new edit (`carried_over` in the receipt), or the phase refuses. One operation per span or row.
+
+The new folder holds `edit.json`, `timeline.json` (picture spans and narration placements in cut seconds) and `operations-applied.json`: the operations, base, new edit and helper identities, each change with its before and after, and, with `render`, the rendered `cut.mp4` identity and `made: [{file_identity, kind, piece}]` for the workflow step that hands it in. Without `render` nothing is rendered. Nothing is approved (`approved: false`): the cut still goes to its review and checks.
 
 ### Stream failure evidence
 
