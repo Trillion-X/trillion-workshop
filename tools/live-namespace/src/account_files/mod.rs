@@ -1359,17 +1359,30 @@ impl AccountFiles {
                 }
             }
         }
-        let mut waiting = media;
-        for kind in &share.may_go_out_kinds {
-            if waiting.is_empty() {
-                break;
+        // A pass in one kind must not hide a more recent refusal in another kind.
+        // Compare the latest result of every configured kind for every identity, retaining batched
+        // reads. If two results have the same timestamp, a refusal wins rather than allowing an
+        // ambiguous order to publish a file.
+        let passed = |record: &Record| record.value.get("value").and_then(|value| value.get("passed")) == Some(&Value::Bool(true));
+        let mut newest: Vec<Option<Record>> = (0..media.len()).map(|_| None).collect();
+        if !media.is_empty() {
+            for kind in &share.may_go_out_kinds {
+                for (held, candidate) in newest.iter_mut().zip(self.newest_of_many(&media, kind)?) {
+                    if let Some(candidate) = candidate {
+                        let replace = match held.as_ref() {
+                            None => true,
+                            Some(kept) => {
+                                let at = text(&candidate.value, "recorded_at");
+                                let kept_at = text(&kept.value, "recorded_at");
+                                at > kept_at || (at == kept_at && !passed(&candidate) && passed(kept))
+                            }
+                        };
+                        if replace { *held = Some(candidate); }
+                    }
+                }
             }
-            let newest = self.newest_of_many(&waiting, kind)?;
-            waiting = waiting.into_iter().zip(newest)
-                .filter(|(_, record)| record.as_ref().and_then(|record| record.value.get("value")).and_then(|value| value.get("passed")) != Some(&Value::Bool(true)))
-                .map(|(identity, _)| identity).collect();
         }
-        if waiting.is_empty() { Ok(()) } else { Err(AccountFilesError::Invalid(settings::word("share_not_checked"), crate::cause!())) }
+        if newest.iter().all(|record| record.as_ref().is_some_and(&passed)) { Ok(()) } else { Err(AccountFilesError::Invalid(settings::word("share_not_checked"), crate::cause!())) }
     }
 
     /// `share_file` of many files at one address: each item is a file and the files it names as its forms (`{form: file}`, such as a
