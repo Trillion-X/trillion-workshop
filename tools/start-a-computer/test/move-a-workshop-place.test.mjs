@@ -599,4 +599,6 @@ test('mover refusal names the obstructing PID and evidence without exposing path
     assert.doesNotMatch(error.message,/\/private\/path/);return true;
   });
   assert.throws(()=>moversRunning('pin',{list_complete:false,programs:[]}),/process_snapshot_incomplete/);
+  assert.throws(()=>moversRunning('pin',{list_complete:false,programs:[],reason:'process_self_missing'}),/process_snapshot_incomplete; reader=process_self_missing/);
+  assert.throws(()=>moversRunning('pin',{list_complete:false,programs:[],reason:'/private/path'}),error=>{assert.match(error.message,/process_snapshot_incomplete/);assert.doesNotMatch(error.message,/\/private\/path/);return true;});
 });
