@@ -327,8 +327,11 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|render-checkpoint|keep-checkpoint --out <new check output folder>');
-    const result = continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json | operations.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|render-checkpoint|keep-checkpoint|apply-operations --out <new check output folder>');
+    // apply-operations: the job is an operations file on the cut's saved edit (prepare-revision.mjs continueByOperations).
+    const result = args[3] === 'apply-operations'
+      ? (await import('./prepare-revision.mjs')).continueByOperations({ operationsFile: resolve(args[1]), out: resolve(args[5]) })
+      : continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;
   } catch (error) {

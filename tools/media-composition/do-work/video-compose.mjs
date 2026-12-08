@@ -2191,7 +2191,8 @@ function buildSplit(segment) {
   // Audio: a sped split is silent by design (setpts only retimes video; the music bed
   // rides the spine). Otherwise mix the tracks of every source that has one (silent if
   // none — the silent input is appended LAST so the video input indexes stay stable).
-  const audioSources = anySped
+  // A muted split (`muted: true`, as a muted clip) is silent too: a cell stacked onto a muted span keeps it muted.
+  const audioSources = anySped || segment.muted === true || segment.silent_audio === true
     ? []
     : sources.map((src, i) => ({ i, has: fileHasAudio(src) })).filter((a) => a.has);
   let fc = layout.filter;
