@@ -14,7 +14,8 @@
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/triage-open-work.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work.test.mjs",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/observer-retired-settings.test.mjs",
-        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-login-rests.test.mjs"
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-login-rests.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-settings-names.test.mjs"
       ],
       "seconds": 90
     }
