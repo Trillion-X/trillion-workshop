@@ -1,0 +1,92 @@
+{
+  "steps": [
+    {
+      "id": "kit-gate",
+      "run": [
+        "node",
+        "test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "motion-evidence",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/track-and-compare-movement/test",
+        "-p",
+        "test_same_time*.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "encoded-video-evidence",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/track-and-compare-movement/test",
+        "-p",
+        "test_check_same_time_pose.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "camera-range",
+      "run": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/pull-a-time-window-from-a-stored-camera-file/test",
+        "-p",
+        "test_pull_window.py"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "provenance-canonical",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/test/transformation-provenance.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "catalogue",
+      "run": [
+        "node",
+        "--test",
+        "test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "motion-tool-package-map",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {packageFilesByRow} from './test-helpers/tool-row-imports.mjs'; import {readFileSync} from 'node:fs'; import assert from 'node:assert/strict'; const id='tool:check-a-videos-pose-at-the-same-time'; const generated=packageFilesByRow({repo:process.cwd(),ref:'HEAD'}); const kept=JSON.parse(readFileSync('package-files.json','utf8')); assert.ok(Object.hasOwn(generated,id)); assert.deepEqual(kept[id],generated[id]); console.log(JSON.stringify({id,generated:generated[id],matches:true}));"
+      ],
+      "seconds": 300
+    }
+  ]
+}

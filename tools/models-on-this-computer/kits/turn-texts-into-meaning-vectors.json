@@ -1,0 +1,39 @@
+{
+  "drafted_from": "tool:turn-texts-into-meaning-vectors's own declaration; uses the existing local embedding implementation.",
+  "start_here": "Ask your AI to turn a batch of text into meaning vectors with the local model.",
+  "lists": [],
+  "no_lists_because": "It returns vectors to the caller and does not store them.",
+  "workflows": [],
+  "tools": [
+    "tool:turn-texts-into-meaning-vectors"
+  ],
+  "instructions": [
+    "Call the tool with texts only.",
+    "Check the returned model, dimensions and count before saving vectors next to the original text.",
+    "When the local model is unavailable, report its error. Do not substitute a paid or incompatible model."
+  ],
+  "worked_examples": [
+    {
+      "title": "Turn two sentences into vectors",
+      "ask": "Turn these two example sentences into meaning vectors.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:turn-texts-into-meaning-vectors",
+            "input": {
+              "texts": [
+                "A synthetic test sentence.",
+                "Another synthetic test sentence."
+              ]
+            }
+          }
+        }
+      },
+      "given": "Two synthetic strings.",
+      "hands_back": "Expected: one vector per string, the local model name and dimensions; or an explicit unavailable-model error. Check actual values before saving."
+    }
+  ]
+}

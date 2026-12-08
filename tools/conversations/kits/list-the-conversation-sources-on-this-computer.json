@@ -34,7 +34,7 @@
         }
       },
       "given": "The input {\"computer\":{\"read-a-folder\":{\"folder\":\"/path/to/chosen-folder\"}}}. Replace /path/to/chosen-folder with the real folder on the selected computer.",
-      "hands_back": "The answer contains a sources list. Each source has its id, label, app, kind, matching file count, byte count and found paths. The actual counts depend on the chosen folder; zero matches for one source does not mean the app has no conversations elsewhere."
+      "hands_back": "The committed descriptor sample-run expects the answer to contain \"codex-sessions\". Each source reports its matching files and bytes inside the selected folder. Actual counts depend on the admitted folder; this is a declared sample expectation, not a new execution receipt."
     }
   ]
 }

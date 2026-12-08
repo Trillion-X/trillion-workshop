@@ -16,8 +16,30 @@ function linesOf(value) {
   return value;
 }
 
-function factFor(record, line, paidAttributes, eventAttributes = paidAttributes) {
-  const recurring = Number(line.recurring_amount_cents ?? 0) > 0;
+// Old provider-verified line receipts held just the offer and price IDs.
+// Use the actual purchased option, including retired options, only when the
+// receipt does not already carry its own recurring amount. Unknown is not once.
+function lineRecurs(line, offers) {
+  if (line.recurring_amount_cents !== undefined && line.recurring_amount_cents !== null) {
+    const value = line.recurring_amount_cents;
+    return (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+      || (typeof value === 'string' && /^\d+$/.test(value))
+      ? BigInt(value) > 0n : null;
+  }
+  const offer = offers.find(row => row?.id === line.offer_id);
+  const options = [...(Array.isArray(offer?.price_options) ? offer.price_options : []),
+    ...(Array.isArray(offer?.retired_price_options) ? offer.retired_price_options : [])];
+  const matches = options.filter(option => option?.id === line.price_option_id);
+  if (matches.length !== 1) return null;
+  const timing = String(matches[0].payment_timing ?? '').trim().toLowerCase();
+  if (['one_time', 'one-time', 'free'].includes(timing)) return false;
+  if (['subscription', 'recurring', 'installment'].includes(timing)) return true;
+  return null;
+}
+
+function factFor(record, line, paidAttributes, eventAttributes = paidAttributes, offers = []) {
+  const recurring = lineRecurs(line, offers);
+  if (recurring === null || (!recurring && ['subscription.renewed', 'subscription.ended'].includes(record.event_kind))) return null;
   const base = recurring ? text(paidAttributes.subscription_id)
     : text(paidAttributes.payment_intent_ref) ?? text(paidAttributes.provider_object_ref);
   if (!base) return null;
@@ -49,14 +71,14 @@ function provenLineBuyer(record, line, paymentEvents) {
 }
 
 /** null means an ordinary single-offer event; [] means an order event with no safe item-level effect. */
-export function orderFactsFor(record, paymentEvents = []) {
+export function orderFactsFor(record, paymentEvents = [], offers = []) {
   const attributes = attributesOf(record);
   if (Object.hasOwn(attributes, 'order_lines')) {
     const lines = linesOf(attributes.order_lines);
     if (!lines) return [];
     return lines.map(line => {
       const proven = provenLineBuyer(record, line, paymentEvents);
-      return proven ? factFor(record, line, proven, attributes) : null;
+      return proven ? factFor(record, line, proven, attributes, offers) : null;
     }).filter(Boolean);
   }
   if (!['payment.refunded', 'subscription.ended'].includes(record?.event_kind)) return null;
@@ -78,8 +100,8 @@ export function orderFactsFor(record, paymentEvents = []) {
       if (!full) continue;
     }
     for (const line of lines) {
-      if (record.event_kind === 'subscription.ended' && !(Number(line.recurring_amount_cents) > 0)) continue;
-      const fact = factFor(record, line, original, attributes);
+      const terminal = record.event_kind === 'payment.refunded' ? { ...attributes, full_reversal: true } : attributes;
+      const fact = factFor(record, line, original, terminal, offers);
       if (fact) facts.set(fact.attributes.order_episode_ref, fact);
     }
   }

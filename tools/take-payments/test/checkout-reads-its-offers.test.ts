@@ -160,7 +160,9 @@ test('a run as the row starts it reads the connection on 6 through run-sql, and 
   const [code] = await once(child, 'close');
   const line = JSON.parse(Buffer.concat(out).toString('utf8'));
   assert.equal(code, 1);
-  assert.match(line.error, /^The offers could not be read from bakery_for_who_runs_it: .*ECONNREFUSED/);
+  // A confined runner can refuse this exact closed test endpoint before TCP.
+  // Both are actual denied connection outcomes; never accept arbitrary errors.
+  assert.match(line.error, /^The offers could not be read from bakery_for_who_runs_it: (?:.*ECONNREFUSED|the run's proxy did not open 127\.0\.0\.1:1 \(answered 403\)$)/);
   assert.ok(!line.error.includes('held-login-word') && !line.error.includes('made-up-ticket-word'), line.error);
 });
 

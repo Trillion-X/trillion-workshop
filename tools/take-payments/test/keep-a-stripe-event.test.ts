@@ -138,7 +138,8 @@ describe('tool:keep-a-stripe-event', () => {
     const ran = spawnSync('/bin/sh', ['-c', script], { input: JSON.stringify(given), encoding: 'utf8' });
     const answer = JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '{}');
     assert.notEqual(ran.status, 0);
-    assert.match(String(answer.error), /ECONNREFUSED|connect/);
+    // The authorized network boundary may refuse the exact closed fixture endpoint first.
+    assert.match(String(answer.error), /ECONNREFUSED|connect|^the run's proxy did not open 127\.0\.0\.1:9 \(answered 403\)$/);
     assert.ok(!ran.stdout.includes('not-a-real-password-77') && !ran.stderr.includes('not-a-real-password-77'), 'the login is never told');
   });
 });

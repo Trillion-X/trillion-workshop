@@ -15,6 +15,8 @@
 //       joins?: [{ table, alias, on: [their_column, our_column] }],
 //       points_to: { file, name?, start?, end? }  each { column, alias? } (alias t is the descriptor's own table)
 //       seconds_per_unit?: number               start/end times the unit (0.001 for milliseconds); 1 when absent
+//       only_rows_matching?: { [column]: [exact text values] }, // optional data-defined row membership
+//       embedding_form?: 'document_form' | 'raw_form', // verify against current stored vectors before making more
 //       only_rows_with?: [column]               columns a row must hold (not null) to belong to the index
 //     }
 //   }
@@ -47,8 +49,11 @@ export async function embedTexts(encoder, texts, form = 'query_form', fetchImpl 
     body: JSON.stringify({ model: encoder.model_id, input: shaped, keep_alive: encoder.keep_alive ?? '30m', truncate: true }),
   }).catch(error => { throw fail('encoder_unreachable', `${encoder.model_id} at ${encoder.endpoint} did not answer: ${error.message}`); });
   if (!response.ok) throw fail('encoder_refused', `${encoder.model_id} answered ${response.status}.`);
-  const { embeddings } = await response.json();
-  if (!Array.isArray(embeddings) || embeddings.length !== texts.length || embeddings.some(vector => !Array.isArray(vector) || vector.length !== encoder.dims)) {
+  const { embeddings, model } = await response.json();
+  if (typeof model === 'string' && model.replace(/:latest$/, '') !== encoder.model_id.replace(/:latest$/, '')) {
+    throw fail('query_model_mismatch', `Asked for ${encoder.model_id}, but ${model} answered.`);
+  }
+  if (!Array.isArray(embeddings) || embeddings.length !== texts.length || embeddings.some(vector => !Array.isArray(vector) || vector.length !== encoder.dims || !vector.every(Number.isFinite))) {
     throw fail('query_model_mismatch', `${encoder.model_id} did not answer ${texts.length} vectors of ${encoder.dims} numbers.`);
   }
   return embeddings;
@@ -65,7 +70,7 @@ function searchFunction(where) {
   const kind = ident(where.kind_column, 'kept_vectors.kind_column');
   return `create function pg_temp.search_kept_vectors(queries jsonb, k int, descriptor_kind text, only_ids jsonb, only_tables jsonb) returns setof jsonb language plpgsql as $f$
 declare d record; kv jsonb; j jsonb; joins text; per float8; q text; n bigint; row_filter text; c text;
-  ref text; file_ref text; name_ref text; start_ref text; end_ref text;
+  ref text; file_ref text; name_ref text; start_ref text; end_ref text; matching record; quoted_matches text;
 begin
   for d in select x.${facts} as facts from ${table} x where x.${kind} = descriptor_kind and x.${facts} ? 'kept_vectors'
       and queries ? (x.${facts}->>'model_id') and (only_ids is null or only_ids ? (x.${facts}->>'index_id'))
@@ -81,6 +86,13 @@ begin
       for c in select * from jsonb_array_elements_text(coalesce(kv->'only_rows_with', '[]'::jsonb)) loop
         row_filter := row_filter || format(' and t.%I is not null', c);
       end loop;
+      for matching in select * from jsonb_each(coalesce(kv->'only_rows_matching', '{}'::jsonb)) loop
+        if jsonb_typeof(matching.value) <> 'array' or jsonb_array_length(matching.value) = 0 or exists (select 1 from jsonb_array_elements(matching.value) value where jsonb_typeof(value) <> 'string') then
+          raise exception 'only_rows_matching values must be nonempty arrays of strings';
+        end if;
+        select string_agg(format('%L', value), ',') into quoted_matches from jsonb_array_elements_text(matching.value) value;
+        row_filter := row_filter || format(' and (t.%I)::text = any(array[%s]::text[])', matching.key, quoted_matches);
+      end loop;
       file_ref := format('(%I.%I)::text', coalesce(kv->'points_to'->'file'->>'alias', 't'), kv->'points_to'->'file'->>'column');
       name_ref := case when kv->'points_to' ? 'name' then format('(%I.%I)::text', coalesce(kv->'points_to'->'name'->>'alias', 't'), kv->'points_to'->'name'->>'column') else 'null' end;
       start_ref := case when kv->'points_to' ? 'start' then format('(%I.%I)::text', coalesce(kv->'points_to'->'start'->>'alias', 't'), kv->'points_to'->'start'->>'column') else 'null' end;
@@ -90,10 +102,10 @@ begin
           'start', case when %s ~ '^-?[0-9]+(\\.[0-9]+)?$' then (%s)::float8 * %s end,
           'end', case when %s ~ '^-?[0-9]+(\\.[0-9]+)?$' then (%s)::float8 * %s end,
           'score', 1 - (t.%I <=> $1::vector))
-        from %I t%s where t.%I is not null%s order by t.%I <=> $1::vector limit $2$q$,
+        from %I t%s where t.%I is not null and t.%I is not distinct from md5((t.%I)::text)%s order by t.%I <=> $1::vector limit $2$q$,
         d.facts->>'index_id', coalesce(d.facts->>'place', 'said'), kv->>'id', kv->>'text', file_ref, name_ref,
         start_ref, start_ref, per, end_ref, end_ref, per, kv->>'vector_column',
-        kv->>'table', joins, kv->>'vector_column', row_filter, kv->>'vector_column');
+        kv->>'table', joins, kv->>'vector_column', kv->>'digest_column', kv->>'text', row_filter, kv->>'vector_column');
       return query execute q using queries->>(d.facts->>'model_id'), k;
       execute format('select count(*) from %I t where coalesce((t.%I)::text, '''') <> '''' and (t.%I is null or t.%I is distinct from md5((t.%I)::text))%s',
         kv->>'table', kv->>'text', kv->>'vector_column', kv->>'digest_column', kv->>'text', row_filter) into n;
@@ -160,9 +172,45 @@ export async function searchKeptVectors({ places, vectors, limit, index_ids = nu
 // Make and keep the vectors of one owner database's kept-vectors indexes: columns added when absent, then only rows whose
 // words have no vector from their current words are embedded (document form) and written. Answers per index how many rows
 // were embedded and how long it took.
-export async function refreshKeptVectors({ database, computer, index_ids = null, batch = 128 }, { host, settings, fetchImpl }) {
+// Every row-selection and write uses the same data-defined membership. Values are parameters, never SQL.
+function rowConditions(kv, qualifier = '', offset = 0) {
+  let sql = (kv.only_rows_with ?? []).map(column => ` and ${qualifier}${ident(column, 'only_rows_with')} is not null`).join('');
+  const params = [];
+  const matching = kv.only_rows_matching ?? {};
+  if (typeof matching !== 'object' || matching === null || Array.isArray(matching)) throw fail('bad_descriptor', 'only_rows_matching must map columns to arrays of exact strings.');
+  for (const [column, values] of Object.entries(matching)) {
+    if (!Array.isArray(values) || !values.length || !values.every(value => typeof value === 'string')) throw fail('bad_descriptor', 'only_rows_matching values must be nonempty arrays of strings.');
+    params.push(values);
+    sql += ` and (${qualifier}${ident(column, 'only_rows_matching')})::text = any($${offset + params.length}::text[])`;
+  }
+  return { sql, params };
+}
+
+function cosine(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.every(Number.isFinite) || !b.every(Number.isFinite)) return -1;
+  let dot = 0, aa = 0, bb = 0;
+  for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+  return aa && bb ? dot / Math.sqrt(aa * bb) : -1;
+}
+
+// Confirm a few current saved vectors against the actual encoder before making new vectors.
+// If neither supported form agrees, keep all existing vectors untouched.
+async function verifiedForm(encoder, kv, samples, fetchImpl) {
+  const declared = kv.embedding_form;
+  if (declared && !['document_form', 'raw_form'].includes(declared)) throw fail('bad_descriptor', 'embedding_form must be document_form or raw_form.');
+  if (!samples.length) return declared ?? 'document_form';
+  const forms = declared ? [declared] : ['document_form', 'raw_form'];
+  const kept = samples.map(row => typeof row.kept === 'string' ? JSON.parse(row.kept) : row.kept);
+  for (const form of forms) {
+    const vectors = await embedTexts(encoder, samples.map(row => row.text), form, fetchImpl);
+    if (vectors.every((vector, i) => cosine(vector, kept[i]) >= 0.99999)) return form;
+  }
+  throw fail('existing_vector_form_mismatch', `The current ${encoder.model_id} does not reproduce the existing vectors for this index; no new vectors were written.`);
+}
+
+export async function refreshKeptVectors({ database, computer, index_ids = null, batch = 128, max_batches = null }, { host, settings, fetchImpl }) {
+  if (!Number.isSafeInteger(batch) || batch < 1 || (max_batches !== null && (!Number.isSafeInteger(max_batches) || max_batches < 1))) throw fail('bad_batch', 'batch and max_batches must be positive whole numbers.');
   const where = settings.kept_vectors;
-  // A database that is full for a moment (too many clients) is asked again after a pause, up to settings' retries.
   const sql = async (body, then, tries = 0) => {
     let answer;
     try { answer = resultOf(await host.run(where.sql_tool, { database, ...body, ...(then ? { then } : {}) }, { pin: computer })); }
@@ -184,34 +232,52 @@ export async function refreshKeptVectors({ database, computer, index_ids = null,
     if (!encoder) { done.push({ index_id: descriptor.index_id, error: `no text encoder for ${descriptor.model_id} in settings` }); continue; }
     const kv = descriptor.kept_vectors;
     const [t, id, text, vec, digest] = [ident(kv.table, 'table'), ident(kv.id, 'id'), ident(kv.text, 'text'), ident(kv.vector_column, 'vector_column'), ident(kv.digest_column, 'digest_column')];
-    // only_rows_with: the columns a row must hold to belong to this index (a table that keeps other rows too); only
-    // those rows get a vector, so the vector index holds exactly the index's rows.
-    const only = (kv.only_rows_with ?? []).map(column => ` and ${ident(column, 'only_rows_with')} is not null`).join('');
+    const membership = rowConditions(kv);
+    const pageMembership = rowConditions(kv, '', 1);
+    const writeMembership = rowConditions(kv, 'p.', 3);
+    const missing = `coalesce((${text})::text, '') <> '' and (${vec} is null or ${digest} is distinct from md5((${text})::text))`;
     const began = Date.now();
     await sql({ statements: [
       { sql: `alter table ${t} add column if not exists ${vec} vector(${Number(encoder.dims)}), add column if not exists ${digest} text` },
       { sql: `create index if not exists ${ident(`${t}_${vec}_cosine`.slice(0, 63), 'index name')} on ${t} using hnsw (${vec} vector_cosine_ops)` },
     ] }, 'commit');
-    let embedded = 0;
-    for (;;) {
-      const page = await sql({ sql: `select (${id})::text as id, (${text})::text as text from ${t} where coalesce((${text})::text, '') <> '' and (${vec} is null or ${digest} is distinct from md5((${text})::text))${only} order by ${id} limit $1`, params: [batch] });
+    let embedded = 0, computed = 0, batches = 0, form = null, error = null;
+    while (max_batches === null || batches < max_batches) {
+      const page = await sql({ sql: `select (${id})::text as id, (${text})::text as text from ${t} where ${missing}${pageMembership.sql} order by ${id} limit $1`, params: [batch, ...pageMembership.params] });
       if (!page.rows.length) break;
-      const vectors = await embedTexts(encoder, page.rows.map(row => row.text), 'document_form', fetchImpl);
-      // Each row's digest is of the words that were embedded, so words changed meanwhile are embedded again next time.
-      // One write stays under the door's request size (settings kept_vectors.request_bytes).
-      const update = `update ${t} set ${vec} = v.vec::vector, ${digest} = md5(v.words) from (select unnest($1::text[]) as id, unnest($2::text[]) as vec, unnest($3::text[]) as words) v where (${t}.${id})::text = v.id`;
+      if (!form) {
+        const samples = await sql({ sql: `select (${text})::text as text, (${vec})::text as kept from ${t} where coalesce((${text})::text, '') <> '' and ${vec} is not null and ${digest} = md5((${text})::text)${membership.sql} order by ${id} limit 3`, params: membership.params });
+        try { form = await verifiedForm(encoder, kv, samples.rows, fetchImpl); }
+        catch (e) { if (e.code !== 'existing_vector_form_mismatch') throw e; error = e.message; break; }
+      }
+      // Compute each exact text once per page; preserve each row's id and digest.
+      const unique = [...new Set(page.rows.map(row => row.text))];
+      const vectors = await embedTexts(encoder, unique, form, fetchImpl);
+      const byText = new Map(unique.map((words, i) => [words, vectors[i]]));
+      computed += unique.length;
+      // Recheck words, membership and staleness at write time, and count committed rows only.
+      const update = `with changed as (update ${t} p set ${vec} = v.vec::vector, ${digest} = md5(v.words) from (select unnest($1::text[]) as id, unnest($2::text[]) as vec, unnest($3::text[]) as words) v where (p.${id})::text = v.id and (p.${text})::text = v.words and (p.${vec} is null or p.${digest} is distinct from md5((p.${text})::text))${writeMembership.sql} returning 1) select count(*)::int as persisted from changed`;
       let part = { ids: [], vecs: [], words: [], bytes: 0 };
-      const flush = async () => { if (part.ids.length) await sql({ statements: [{ sql: update, params: [part.ids, part.vecs, part.words] }] }, 'commit'); part = { ids: [], vecs: [], words: [], bytes: 0 }; };
-      for (const [at, row] of page.rows.entries()) {
-        const vector = vectorText(vectors[at]);
+      const flush = async () => {
+        if (part.ids.length) {
+          const saved = await sql({ sql: update, params: [part.ids, part.vecs, part.words, ...writeMembership.params] });
+          const persisted = Number(saved.rows?.[0]?.persisted);
+          if (!Number.isSafeInteger(persisted) || persisted < 0 || persisted > part.ids.length) throw fail('write_readback_mismatch', 'The vector write did not report a valid committed row count.');
+          embedded += persisted;
+        }
+        part = { ids: [], vecs: [], words: [], bytes: 0 };
+      };
+      for (const row of page.rows) {
+        const vector = vectorText(byText.get(row.text));
         const bytes = Buffer.byteLength(row.id) + vector.length + Buffer.byteLength(row.text) + 64;
         if (part.bytes + bytes > where.request_bytes) await flush();
         part.ids.push(row.id); part.vecs.push(vector); part.words.push(row.text); part.bytes += bytes;
       }
       await flush();
-      embedded += page.rows.length;
+      batches++;
     }
-    done.push({ index_id: descriptor.index_id, embedded, seconds: Math.round((Date.now() - began) / 100) / 10 });
+    const left = await sql({ sql: `select count(*)::bigint as remaining from ${t} where ${missing}${membership.sql}`, params: membership.params });
+    done.push({ index_id: descriptor.index_id, embedded, computed, batches, remaining: Number(left.rows[0].remaining), ...(form ? { embedding_form: form } : {}), ...(error ? { error } : {}), seconds: Math.round((Date.now() - began) / 100) / 10 });
   }
   return { database, indexes: done };
 }

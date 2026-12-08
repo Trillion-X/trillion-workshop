@@ -5,8 +5,8 @@
 export { bindNativeCommerceProcess } from '../../signed-event-effects/do-work/native-commerce-client.mjs';
 const text = value => typeof value === 'string' && value.trim() ? value.trim() : '';
 
-async function paymentEventOf(record, related) {
-  return (await import('../../paid-access/read-data/payment-effects.mjs')).eventOfPaymentEvent(record, related);
+async function paymentEventOf(record, related, offers) {
+  return (await import('../../paid-access/read-data/payment-effects.mjs')).eventOfPaymentEvent(record, related, offers);
 }
 async function identityOf(email, sender) {
   const { resolveAccountIdentity } = await import('../../account-identity/do-work/resolve-account-identity.ts');
@@ -67,7 +67,7 @@ export function createSignedCommerce({ nativeCommerce, accountBindingSender, rea
       // the provider-kept quote receipt come from the established server owner.
       const context = await readVerifiedPayment(eventId);
       if (context?.record?.event_id !== eventId) throw new Error('The verified-payment owner did not return the requested event.');
-      let event = await paymentEvent(context.record, context.paymentEvents ?? []);
+      let event = await paymentEvent(context.record, context.paymentEvents ?? [], context.offers ?? []);
       if (!Array.isArray(event?.facts)) throw new Error('The verified payment has no validated item facts to admit.');
       let buyers = event.facts.map(fact => fact.attributes?.customer_email);
       const paidRows = (context.paymentEvents ?? []).filter(row => ['payment.confirmed', 'subscription.renewed'].includes(row.event_kind));
@@ -89,7 +89,7 @@ export function createSignedCommerce({ nativeCommerce, accountBindingSender, rea
       const identity = nativeIdentity(await resolveIdentity(emails[0]));
       return nativeCommerce.run({ operation: 'admit_verified_payment', input: {
         event, receipt: context.quoteReceipt, identity,
-        relatedPayments: (await Promise.all(paidRows.map(row => paymentEvent(row, context.paymentEvents ?? [])))).filter(Boolean),
+        relatedPayments: (await Promise.all(paidRows.map(row => paymentEvent(row, context.paymentEvents ?? [], context.offers ?? [])))).filter(Boolean),
       } });
     },
     async admittedAccessFor({ verifiedIdentity, nowMs, offers, grants = [], lifecycle }) {

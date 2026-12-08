@@ -11,6 +11,9 @@ const numpy = spawnSync('python3', ['-I', '-m', 'pip', 'show', 'numpy'], { encod
 const ready = numpy.status === 0;
 
 for (const [file, what] of [
+  ['test_same_time_landmarks.py', 'same-time landmark evidence checks independently marked positions, axes and event frames'],
+  ['test_same_time_pose.py', 'same-time pose evidence rejects shared missing frames, altered joints and missing critical evidence'],
+  ['test_check_same_time_pose.py', 'same-time movement check binds tracks to exact video bytes and measures decoded timing'],
   ['test_align_dtw.py', 'two pose tracks of different speed are aligned in order and a bad track is refused'],
   ['test_estimate_pose.py', 'the pose contract makes a keypoint safe, a track is reused only for the same bytes, refusals say what to change'],
   ['test_track_selected_object.py', 'the tracker refuses a bad range, frame rate, point or output folder, and follows a made-up object when its model is cached'],

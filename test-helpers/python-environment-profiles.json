@@ -13,10 +13,7 @@
       "python3"
     ],
     "test_files": [
-      {
-        "path": "tools/answer-questions-about-many-states/test/test_questions_first.py",
-        "count": 20
-      }
+      { "path": "tools/answer-questions-about-many-states/test/test_questions_first.py", "count": 20 }
     ]
   },
   "classifier-framework": {
@@ -26,20 +23,11 @@
       "python3"
     ],
     "test_files": [
-      {
-        "path": "tools/answer-questions-about-many-states/test/test_end_to_end.py",
-        "count": 1
-      },
-      {
-        "path": "tools/answer-questions-about-many-states/test/test_source_model.py",
-        "count": 5
-      }
+      { "path": "tools/answer-questions-about-many-states/test/test_end_to_end.py", "count": 1 },
+      { "path": "tools/answer-questions-about-many-states/test/test_source_model.py", "count": 5 }
     ],
     "node_test_files": [
-      {
-        "path": "tools/answer-questions-about-many-states/test/answer-questions-about-many-states.test.mjs",
-        "count": 13
-      }
+      { "path": "tools/answer-questions-about-many-states/test/answer-questions-about-many-states.test.mjs", "count": 13 }
     ]
   },
   "audio": {

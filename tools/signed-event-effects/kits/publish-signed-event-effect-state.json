@@ -1,0 +1,53 @@
+{
+  "draft": true,
+  "authored_from": {
+    "descriptor": "tool:publish-signed-event-effect-state",
+    "source": "tools/signed-event-effects/rust/crates/check-license-online/src/bin/publish_signed_event_effect_state.rs",
+    "note": "Example is based on the committed fixture assertions or actual source contract; a new run has not been observed."
+  },
+  "start_here": "Say to your AI: \"Verify the retained lifecycle bundle and independently observed facts with the existing publisher in proof-only mode.\" Use the input in this example after replacing illustrative paths with reviewed actual inputs.",
+  "lists": [],
+  "no_lists_because": "This item takes existing owner inputs and returns or writes its declared artifacts; it does not maintain its own account list.",
+  "workflows": [],
+  "tools": [
+    "tool:publish-signed-event-effect-state"
+  ],
+  "instructions": [
+    "1. Use actual admitted publisher binding, public key and protected seed file; replace example paths and key placeholder. Do not fabricate readiness facts or provide object-store secrets in arguments.",
+    "2. Read the actual tool with tools:list, then run the pinned native command described there: tools/signed-event-effects/built/native/publish_signed_event_effect_state {arguments}.",
+    "3. Require dry_run=true and report; an unsatisfied projection refuses. Actual publication is separately authorized and needs approved facts and existing object-store settings. Keep the real publication receipt only after success."
+  ],
+  "worked_examples": [
+    {
+      "title": "publish-signed-event-effect-state",
+      "ask": "Verify the retained lifecycle bundle and independently observed facts with the existing publisher in proof-only mode.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:publish-signed-event-effect-state",
+            "input": {
+              "arguments": [
+                "--bundle",
+                "/work/lifecycle-bundle.json",
+                "--fact-set",
+                "/work/lifecycle-fact-set.json",
+                "--signing-seed-hex-file",
+                "/protected/publisher.hex",
+                "--publisher-public-key-hex",
+                "REPLACE_WITH_AUTHORIZED_PUBLIC_KEY",
+                "--object-store-method",
+                "filesystem",
+                "--dry-run"
+              ]
+            }
+          }
+        }
+      },
+      "given": "Use the exact committed fixture where supplied; replace illustrative file paths with the reviewed existing owner inputs, not new permissions.",
+      "hands_back": "Source-derived successful proof contract: ok=true, dry_run=true, report; no publication is claimed. This is an expected result, not a new execution receipt."
+    }
+  ]
+}
