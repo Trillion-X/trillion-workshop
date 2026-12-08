@@ -1,19 +1,23 @@
 #!/bin/sh
-# Build the original Rust owner. Inherit all compiler/admission/resource controls.
+# Build this tool's programs into built/native. Inherit all compiler/admission/resource controls.
+# signed-event-effects: the stdin/stdout program, from its own workspace (core + crypto + program only).
+# audit-retained-signed-events: the read-only audit of retained old-client logs, kept while such a log exists.
 set -eu
 signed_effects_tool=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-signed_effects_source="$signed_effects_tool/rust"
-cargo build --locked --release --manifest-path "$signed_effects_source/Cargo.toml" --package check-license-online --bins
-signed_effects_target=${CARGO_TARGET_DIR:-"$signed_effects_source/target"}
-case "$signed_effects_target" in /*) ;; *) signed_effects_target="$PWD/$signed_effects_target" ;; esac
-if [ -n "${CARGO_BUILD_TARGET:-}" ]; then
-  signed_effects_release="$signed_effects_target/$CARGO_BUILD_TARGET/release"
-else
-  signed_effects_release="$signed_effects_target/release"
-fi
 signed_effects_output="$signed_effects_tool/built/native"
 mkdir -p "$signed_effects_output"
-for signed_effects_program in check-license-online admit-signed-event-effects publish_signed_event_effect_state merge_trial_rule_into_account_bundle emit_issuer_v2_trial_bundle write-protected-runtime-local-device-identity write-protected-runtime-permission-files signed-commerce merge_payment_policy_into_account_bundle audit-retained-signed-events
-do
-  install -m 0755 "$signed_effects_release/$signed_effects_program" "$signed_effects_output/$signed_effects_program"
-done
+signed_effects_release_of() {
+  signed_effects_target=${CARGO_TARGET_DIR:-"$1/target"}
+  case "$signed_effects_target" in /*) ;; *) signed_effects_target="$PWD/$signed_effects_target" ;; esac
+  if [ -n "${CARGO_BUILD_TARGET:-}" ]; then
+    echo "$signed_effects_target/$CARGO_BUILD_TARGET/release"
+  else
+    echo "$signed_effects_target/release"
+  fi
+}
+signed_effects_program_source="$signed_effects_tool/rust/vendor/signed-event-effects"
+cargo build --locked --release --manifest-path "$signed_effects_program_source/Cargo.toml" --package signed-event-effects-program --bin signed-event-effects
+install -m 0755 "$(signed_effects_release_of "$signed_effects_program_source")/signed-event-effects" "$signed_effects_output/signed-event-effects"
+signed_effects_audit_source="$signed_effects_tool/rust"
+cargo build --locked --release --manifest-path "$signed_effects_audit_source/Cargo.toml" --package check-license-online --bin audit-retained-signed-events
+install -m 0755 "$(signed_effects_release_of "$signed_effects_audit_source")/audit-retained-signed-events" "$signed_effects_output/audit-retained-signed-events"
