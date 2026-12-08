@@ -364,7 +364,15 @@ function overlayAt(rows, name, index) {
  * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds none. Before
  * drawing, every boxed_words caption must be centred on the canvas, say as many words as it times, and end inside the cut.
  */
-function drawCaptions(edl, captions, index, context) {
+/** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
+function lengthOfSpan(segment, rate) {
+  if (Number.isInteger(segment.frames) && rate) return segment.frames / rate;
+  if (finite(segment.duration)) return segment.duration;
+  if (finite(segment.out)) return segment.out - (finite(segment.in) ? segment.in : 0);
+  return null;
+}
+
+function drawCaptions(edl, captions, index, context, part = null) {
   const label = `ops[${index}].captions`;
   fields(captions, ['workshop', 'request', 'request_identity'], label);
   if (!context?.out) refuse(`${label} needs an output folder to draw into.`);
@@ -379,9 +387,13 @@ function drawCaptions(edl, captions, index, context) {
     const words = typeof line.text === 'string' ? line.text.trim().split(/\s+/).length : -1;
     if (line.center_x !== width / 2) refuse(`${label}: caption ${line.id ?? '?'} is centred at ${line.center_x}, not the canvas centre ${width / 2}.`);
     if (!Array.isArray(line.times) || !Array.isArray(line.ends) || line.times.length !== words || line.ends.length !== words) refuse(`${label}: caption ${line.id ?? '?'} must time each of its words (times and ends).`);
-    if (!finite(line.out) || line.out > length + 1 / rate) refuse(`${label}: caption ${line.id ?? '?'} ends after the cut (${length} s).`);
+    // A partial overlay (add-overlay) plays from part.start, so its captions end inside what is left of the cut after it.
+    const room = length - (part?.start ?? 0);
+    if (!finite(line.out) || line.out > room + 1 / rate) refuse(`${label}: caption ${line.id ?? '?'} ends after the cut (${length} s).`);
   }
-  if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
+  if (part) {
+    if (finite(asked.spec.duration_s) && asked.spec.duration_s + part.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${part.start} s, past the cut's ${length} s.`);
+  } else if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
   const renderer = join(absoluteFile(captions.workshop, `${label}.workshop`), 'tools', 'render-a-motion-graphics-overlay', 'do-work', 'render_a_motion_graphics_overlay.py');
   if (!existsSync(renderer)) refuse(`${label}: the Workshop named has no overlay renderer: ${renderer}`);
   const folder = join(context.out, `overlay-${index}`);
@@ -402,7 +414,7 @@ const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
     fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out'],
-    apply(edl, op, index) {
+    apply(edl, op, index, context) {
       const rows = edl.audio_graph?.narration;
       if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
       if (typeof op.text !== 'string' || !op.text.trim()) refuse(`ops[${index}].text must be the words the new audio says.`);
@@ -415,7 +427,8 @@ const EDIT_OPERATIONS = {
       for (const key of ['picture_over', 'in', 'out']) delete after[key];
       for (const key of ['start', 'in', 'out']) if (op[key] !== undefined) after[key] = op[key];
       rows[op.row] = after;
-      return { target: { narration: op.row }, before, after };
+      // The target is the row's index in the prior edit, so a row an earlier remove moved up is still named as itself.
+      return { target: { narration: context?.origin ? context.origin[op.row] : op.row }, before, after };
     },
   },
   /** Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split. */
@@ -499,6 +512,86 @@ const EDIT_OPERATIONS = {
     },
   },
   /** Replace one overlay entry's file: a given file by its identity, or a caption overlay drawn again by the installed overlay renderer. */
+  /**
+   * Remove a span, or a range inside it, from the cut. Narration rows that start in the removed time go with it when the op
+   * names them (narration: their indexes as the edit stands at this op); a row starting there that the op does not name is
+   * refused. Every row that starts after the removed time starts that much earlier (reported as shifted). Overlays are not
+   * moved: a caption overlay that spans the cut is replaced (replace-overlay) or covered for the changed parts (add-overlay).
+   */
+  remove: {
+    fields: ['op', 'why', 'span', 'from', 'to', 'narration'],
+    apply(edl, op, index, context) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
+      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
+      const length = lengthOfSpan(span, rate);
+      if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, duration, or in and out).`);
+      seconds(op, ['from', 'to'], index);
+      const from = op.from ?? 0, to = op.to ?? length;
+      if (to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
+      const frameOf = s => counted ? Math.round(s * rate) : null;
+      const timeOf = (f, s) => counted ? f / rate : s;
+      const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), removed = b - a;
+      if (!(removed > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
+      const spanStart = segments.slice(0, at).filter(segment => segment.hidden !== true).reduce((sum, segment) => sum + lengthOfSpan(segment, rate), 0);
+      const cutFrom = spanStart + a, cutTo = spanStart + b, eps = rate ? 0.5 / rate : 1e-6;
+      const rows = edl.audio_graph?.narration ?? [];
+      const named = op.narration ?? [];
+      if (!Array.isArray(named) || new Set(named).size !== named.length || named.some(k => !Number.isSafeInteger(k) || k < 0 || k >= rows.length))
+        refuse(`ops[${index}].narration must list distinct indexes of existing narration rows.`);
+      const startOf = row => finite(row.start) ? row.start : 0;
+      const inside = row => startOf(row) >= cutFrom - eps && startOf(row) < cutTo - eps;
+      for (const k of named) if (!inside(rows[k])) refuse(`ops[${index}].narration names row ${k}, which starts at ${startOf(rows[k])} s, outside the removed ${cutFrom}-${cutTo} s.`);
+      const stray = rows.flatMap((row, k) => inside(row) && !named.includes(k) ? [k] : []);
+      if (stray.length) refuse(`ops[${index}] removes ${cutFrom}-${cutTo} s, where narration row(s) ${stray.join(', ')} start; name them in narration to remove them with it.`);
+      const shifted = [], kept = [];
+      rows.forEach((row, k) => {
+        if (named.includes(k)) return;
+        if (startOf(row) >= cutTo - eps) {
+          const after = clone(row);
+          after.start = Math.round((startOf(row) - removed) * 1e6) / 1e6;
+          shifted.push({ row: context.origin[k], before: row, after });
+          kept.push(after);
+        } else kept.push(row);
+      });
+      const removedRows = named.map(k => ({ row: context.origin[k], before: rows[k] }));
+      if (edl.audio_graph?.narration) edl.audio_graph.narration = kept;
+      context.origin.splice(0, context.origin.length, ...context.origin.filter((_, k) => !named.includes(k)));
+      const part = (suffix, f0, f1, s0, s1) => {
+        const piece = clone(span);
+        Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
+        if (counted) piece.frames = f1 - f0;
+        else if (finite(span.duration)) piece.duration = timeOf(f1, s1) - timeOf(f0, s0);
+        return piece;
+      };
+      const replaced = [];
+      if (a > 1e-9) replaced.push(part('before', 0, fromF, 0, from));
+      if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
+      segments.splice(at, 1, ...replaced);
+      return { target: { span: span.id, narration_removed: removedRows.map(r => r.row), narration_shifted: shifted.map(r => r.row) },
+        before: span, after: replaced, removed_seconds: Math.round(removed * 1e6) / 1e6, removed_narration: removedRows, shifted };
+    },
+  },
+  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
+  'add-overlay': {
+    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'captions'],
+    apply(edl, op, index, context) {
+      if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
+      if (!finite(op.start) || op.start < 0) refuse(`ops[${index}].start must be the cut second the overlay starts at.`);
+      const length = timelineOfEdit(edl).length_s;
+      if (finite(length) && op.start >= length) refuse(`ops[${index}].start ${op.start} s is at or after the end of the cut (${length} s).`);
+      let source = null, drawn = null;
+      if (op.captions !== undefined) {
+        if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
+        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start });
+        source = drawn.overlay;
+      } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      if (!Array.isArray(edl.video_overlays)) edl.video_overlays = [];
+      const after = { source_path: source.path, start: op.start };
+      edl.video_overlays.push(after);
+      return { target: { overlay: edl.video_overlays.length - 1, added: true }, before: null, after, overlay_identity: { before: null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
+    },
+  },
   'replace-overlay': {
     fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'captions'],
     apply(edl, op, index, context) {
@@ -534,22 +627,32 @@ export function applyEditOperations(base, ops, context = {}) {
   if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
   if (!Array.isArray(ops) || !ops.length || ops.length > MAX_OPERATIONS) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations.`);
   const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set();
+  // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
+  const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
+  let added = 0;
+  const ctx = { ...context, origin };
   ops.forEach((op, index) => {
     if (!object(op) || !EDIT_OPERATIONS[op.op]) refuse(`ops[${index}].op must be one of ${EDIT_OPERATION_KINDS.join(', ')}.`);
     fields(op, EDIT_OPERATIONS[op.op].fields, `ops[${index}]`);
     if (typeof op.why !== 'string' || !op.why.trim()) refuse(`ops[${index}] needs why: the correction it carries, in words.`);
-    const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, context);
+    const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
       : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay'] : [rows, change.target.narration, 'narration row'];
     if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
     seen.add(key);
+    for (const row of change.target.narration_removed ?? []) {
+      if (rows.has(row)) refuse(`narration row ${row} is named by more than one operation; give one operation each.`);
+      rows.add(row);
+    }
+    for (const row of change.target.narration_shifted ?? []) shifted.add(row);
+    if (change.target.added) added += 1;
     changes.push({ index, op: op.op, why: op.why, ...change });
   });
-  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays) };
+  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added }) };
 }
 
 /** Measure that every span, narration row and other field no operation names is the same bytes, and the spans keep their order. */
-export function carriedOver(base, edl, spans, rows, overlays = new Set()) {
+export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved = {}) {
   const now = new Map(edl.spine.segments.map(segment => [segment.id, segment]));
   const kept = base.spine.segments.filter(segment => !spans.has(segment.id)).map(segment => {
     const identity = identityOfEntry(segment);
@@ -559,16 +662,22 @@ export function carriedOver(base, edl, spans, rows, overlays = new Set()) {
   const order = edl.spine.segments.map(segment => segment.id).filter(id => kept.some(row => row.span === id));
   if (order.join('\n') !== kept.map(row => row.span).join('\n')) refuse('The spans no operation names are no longer in their order.');
   const before = base.audio_graph?.narration ?? [], after = edl.audio_graph?.narration ?? [];
-  if (before.length !== after.length) refuse('The narration has a different number of rows.');
+  // origin maps each row now in the edit to its index in the prior edit; without a remove it is the identity.
+  const origin = moved.origin ?? before.map((_, k) => k), shifted = moved.shifted ?? new Set();
+  if (origin.length !== after.length) refuse('The narration has a different number of rows than the operations account for.');
+  const removedHere = before.flatMap((_, k) => origin.includes(k) ? [] : [k]);
+  for (const k of removedHere) if (!rows.has(k)) refuse(`narration row ${k} is gone though no operation removes it.`);
   const narration = before.flatMap((row, index) => {
     if (rows.has(index)) return [];
-    const identity = identityOfEntry(row);
-    if (identityOfEntry(after[index]) !== identity) refuse(`narration row ${index} changed though no operation names it.`);
-    return [{ narration: index, identity }];
+    const identity = identityOfEntry(row), now = after[origin.indexOf(index)];
+    // A row a remove moved earlier differs only in its start.
+    const compared = shifted.has(index) && now ? { ...now, start: row.start } : now;
+    if (identityOfEntry(compared) !== identity) refuse(`narration row ${index} changed though no operation names it.`);
+    return [{ narration: index, identity, ...(shifted.has(index) ? { start: { before: row.start, after: now.start } } : {}) }];
   });
   const equal = (a, b) => identityOfEntry(a ?? null) === identityOfEntry(b ?? null);
   const overlaysBefore = base.video_overlays ?? [], overlaysAfter = edl.video_overlays ?? [];
-  if (overlaysBefore.length !== overlaysAfter.length) refuse('The edit has a different number of video overlays.');
+  if (overlaysBefore.length + (moved.added ?? 0) !== overlaysAfter.length) refuse('The edit has a different number of video overlays.');
   const kept_overlays = overlaysBefore.flatMap((row, index) => {
     if (overlays.has(index)) return [];
     const identity = identityOfEntry(row);
