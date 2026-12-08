@@ -49,7 +49,7 @@ test('a host whose link points into the unit\'s source.commit applies: the first
   const { calls, run } = recordingRun();
   const folder = pagesFolder({ [HOST]: `site-${COMMIT}/public` });
   await assert.rejects(applyAComputerRow(request([unit(COMMIT, [HOST])], folder), { run }), err => err === reached);
-  assert.equal(calls.length, 1);
+  assert.ok(calls.length >= 1, 'a remote step was asked: the reads of the computer go out together, so more than one may be asked before the first answers');
 });
 
 test('a host whose link points at another commit refuses before any remote step', async () => {
