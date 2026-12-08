@@ -57,6 +57,14 @@ def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
     return frames, times
 
 
+def _add_frame(ranges, index):
+    """Compact, inclusive frame-index ranges for the existing visual reviewer."""
+    if ranges and ranges[-1][1] == index - 1:
+        ranges[-1][1] = index
+    else:
+        ranges.append([index, index])
+
+
 def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                            source_size, derivative_size, joints,
                            min_confidence, min_coverage, max_time_error_s,
@@ -109,23 +117,37 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
         return report
     for name in joints:
         idx = COCO.index(name)
-        errors = []
+        observed_frames = 0
+        worst = worst_frame = None
         missing_required = []
+        missing_source, missing_derivative, over_limit = [], [], []
         for frame_index, (x, y) in enumerate(zip(a, b)):
             ax, ay, ac = kp3(x["kp"][idx])
             bx, by, bc = kp3(y["kp"][idx])
-            if not (confidence <= ac <= 1 and confidence <= bc <= 1
-                    and 0 <= ax <= sw and 0 <= ay <= sh
-                    and 0 <= bx <= dw and 0 <= by <= dh):
+            source_ok = confidence <= ac <= 1 and 0 <= ax <= sw and 0 <= ay <= sh
+            derivative_ok = confidence <= bc <= 1 and 0 <= bx <= dw and 0 <= by <= dh
+            if not source_ok:
+                _add_frame(missing_source, frame_index)
+            if not derivative_ok:
+                _add_frame(missing_derivative, frame_index)
+            if not (source_ok and derivative_ok):
                 if frame_index in required:
                     missing_required.append(frame_index)
                 continue
-            errors.append(math.hypot(ax/sh-bx/dh, ay/sh-by/dh))
-        observed = len(errors)/len(a)
-        worst = max(errors) if errors else None
-        report["joints"][name] = {"observed_frames": len(errors), "coverage": observed,
+            error = math.hypot(ax/sh-bx/dh, ay/sh-by/dh)
+            observed_frames += 1
+            if worst is None or error > worst:
+                worst, worst_frame = error, frame_index
+            if error > limit:
+                _add_frame(over_limit, frame_index)
+        observed = observed_frames/len(a)
+        report["joints"][name] = {"observed_frames": observed_frames, "coverage": observed,
                                   "max_error_fraction": worst,
-                                  "missing_required_frames": missing_required}
+                                  "missing_required_frames": missing_required,
+                                  "max_error_frame_index": worst_frame,
+                                  "missing_source_frame_ranges": missing_source,
+                                  "missing_derivative_frame_ranges": missing_derivative,
+                                  "over_limit_frame_ranges": over_limit}
         if missing_required:
             report["reasons"].append(f"missing_required_joint_evidence:{name}")
         if observed < coverage or worst is None:
