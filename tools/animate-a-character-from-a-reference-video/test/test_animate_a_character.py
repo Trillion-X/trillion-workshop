@@ -78,7 +78,8 @@ def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box():
     assert len({(w, h) for _, _, w, h in wins}) == 1
     for (x, y, w, h), b in zip(wins, boxes):
         assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
-        assert x <= b[0] + 30 and x + w >= b[2] - 30  # smoothing may lag a moving box by a little
+        assert x <= b[0] and x + w >= b[2]
+        assert y <= b[1] and y + h >= b[3]
     fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
     assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
 
@@ -115,3 +116,16 @@ def test_the_jointed_mannequin_is_darker_at_each_joint():
     side = min(256, 416 * 0.62)
     at = (int((256 - side) / 2 + x * side), int(y * 416))
     assert sum(jointed.getpixel(at)) < sum(plain.getpixel(at)) - 60
+
+
+@pytest.mark.parametrize("boxes", [
+    [(100, 100, 400, 600), (650, 300, 950, 800), (100, 100, 400, 600)],
+    [(-10.4, 90.5, 285.3, 590.8), (780.2, 1300.4, 1090.4, 1930.3)],
+])
+def test_follow_crop_never_clips_visible_region_when_smoothing_lags(boxes):
+    wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 6)
+    assert len({(w, h) for _, _, w, h in wins}) == 1
+    for (x, y, w, h), b in zip(wins, boxes):
+        assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+        assert x <= max(0, b[0]) and x + w >= min(1080, b[2])
+        assert y <= max(0, b[1]) and y + h >= min(1920, b[3])
