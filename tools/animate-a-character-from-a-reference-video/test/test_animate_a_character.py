@@ -1,0 +1,83 @@
+"""The model-free pieces of animate_a_character.py: every source frame is made exactly once, segments are 4k+1 and
+fit the model, the crop stays inside the frame on the model's grid, and COCO-17 joints become the OpenPose drawing.
+
+Run: python3 -m pytest tools/animate-a-character-from-a-reference-video/test -q   (no model, no torch needed)
+"""
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
+
+import animate_a_character as a  # noqa: E402
+
+
+@pytest.mark.parametrize("frames,length,overlap", [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8),
+                                                    (5, 81, 2), (82, 81, 8), (150, 49, 12)])
+def test_every_frame_made_once_in_model_sized_segments(frames, length, overlap):
+    plan = a.segment_plan(frames, length, overlap)
+    made = []
+    for start, seg, keep in plan:
+        assert (seg - 1) % 4 == 0 and 5 <= seg <= length
+        assert start >= 0 and start + seg <= frames
+        assert 0 <= keep < seg
+        assert made == [] or keep >= 1  # a later segment always carries made frames into its start
+        assert made[start:start + keep] == list(range(start, start + keep))
+        made.extend(range(start + keep, start + seg))
+    assert made == list(range(frames))
+
+
+def test_the_forehand_clip_is_two_segments():
+    assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
+
+
+def test_bad_segment_sizes_are_refused():
+    for length in (80, 3):
+        with pytest.raises(a.Refusal):
+            a.segment_plan(96, length, 4)
+    with pytest.raises(a.Refusal):
+        a.segment_plan(4, 81, 2)
+
+
+def test_model_grid_keeps_shape_on_multiples_of_16():
+    w, h = a.model_grid(700, 820, 480 * 480)
+    assert w % 16 == 0 and h % 16 == 0
+    assert abs(w / h - 700 / 820) < 0.05
+    assert abs(w * h - 480 * 480) / (480 * 480) < 0.1
+
+
+def test_crop_window_holds_the_box_and_stays_in_frame():
+    x, y, w, h = a.crop_window((900, 1500, 1200, 2100), 1080, 1920, 0.85)
+    assert x >= 0 and y >= 0 and x + w <= 1080 and y + h <= 1920
+    assert abs(w / h - 0.85) < 0.01
+    x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
+    assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
+
+
+def test_openpose_points_neck_and_unseen_joints():
+    kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
+    kp[0][2] = 0.1  # the nose unseen
+    pts = a.openpose_points(kp, 0.3)
+    assert pts[0] is None
+    assert pts[1] == ((kp[5][0] + kp[6][0]) / 2, (kp[5][1] + kp[6][1]) / 2)
+    assert pts[2] == (kp[6][0], kp[6][1]) and pts[5] == (kp[5][0], kp[5][1])  # right shoulder, left shoulder
+    assert len(pts) == 18
+
+
+def test_person_box_grows_by_body_heights():
+    kp = [[100.0, 100.0 + 10 * i, 0.9] for i in range(17)]
+    x0, y0, x1, y1 = a.person_box(kp, 0.3, 0.5)
+    assert (y0, y1) == (100 - 80, 260 + 80)
+    assert a.person_box([[0, 0, 0.0]] * 17, 0.3, 0.5) is None
+
+
+def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box():
+    boxes = [(100 + 20 * i, 700, 400 + 20 * i, 1400) for i in range(30)]
+    wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 3)
+    assert len({(w, h) for _, _, w, h in wins}) == 1
+    for (x, y, w, h), b in zip(wins, boxes):
+        assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+        assert x <= b[0] + 30 and x + w >= b[2] - 30  # smoothing may lag a moving box by a little
+    fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+    assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
