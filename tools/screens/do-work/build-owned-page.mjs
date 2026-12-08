@@ -19,7 +19,11 @@ function inside(folder, path) {
   return name && name !== '..' && !name.startsWith(`..${sep}`) && !isAbsolute(name);
 }
 
-/** Compile one owner's browser files. The host supplies addresses for shared imports. */
+/**
+ * Compile one owner's browser files. The host supplies addresses for shared imports: `link` answers a page address, or
+ * `{ compile: FILE }` for a file that has no page address of its own (a part: a folder with no tool card), which is then
+ * compiled into this page like the owner's own files.
+ */
 export async function buildOwnedPage({ build, folder, entry, entries = { index: entry }, outdir, shared = {}, link, resolvers = [] }) {
   const owner = await realpath(folder);
   const entryPoints = await Promise.all(Object.entries(entries).map(async ([output, path]) => {
@@ -61,6 +65,12 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
             importer: args.importer, resolveDir: args.resolveDir, kind: args.kind,
             pluginData: { checkingOwner: true }, with: args.with,
           }));
+          if (address !== null && typeof address === 'object') {
+            if (typeof address.compile !== 'string' || !isAbsolute(address.compile)) {
+              return { errors: [{ text: `Give ${args.path} a page address or the absolute file to compile into this page.` }] };
+            }
+            return { path: address.compile };
+          }
           if (address) {
             if (!validAddress(address)) return { errors: [{ text: `Give shared import ${args.path} its tool's page address.` }] };
             if (args.kind === 'import-statement' && address.endsWith('.css')) return { path: address, namespace: sharedStyle };
