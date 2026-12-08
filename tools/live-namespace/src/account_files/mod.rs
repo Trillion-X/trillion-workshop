@@ -1341,6 +1341,37 @@ impl AccountFiles {
         self.share_files(&[(name_or_identity.to_owned(), BTreeMap::new())], None, seconds)
     }
 
+    /// Whether every media file of a share's `items` (each item and each of its forms) may go out: the newest result of one of
+    /// the share settings' `may_go_out_kinds` under any of the file's identities says `passed: true` (settings.json `share`).
+    /// The verdict is decided once where it is made (the workflow engine's review gate writes `gate-decision`); a share only
+    /// reads it, in one batched read per kind however many files the share names. Any other file shares as before.
+    fn media_may_go_out(&self, items: &[Value]) -> Answer<()> {
+        let share = &settings::settings().share;
+        let is_media = |file: &Value| text(file, "media_type").is_some_and(|media_type| share.media_type_starts.iter().any(|start| media_type.starts_with(start.as_str())));
+        let mut media: Vec<&str> = Vec::new();
+        for item in items {
+            let forms = item.get("forms").and_then(Value::as_object).into_iter().flat_map(|forms| forms.values());
+            for file in std::iter::once(item).chain(forms) {
+                if let Some(identity) = text(file, "identity").filter(|_| is_media(file)) {
+                    if !media.contains(&identity) {
+                        media.push(identity);
+                    }
+                }
+            }
+        }
+        let mut waiting = media;
+        for kind in &share.may_go_out_kinds {
+            if waiting.is_empty() {
+                break;
+            }
+            let newest = self.newest_of_many(&waiting, kind)?;
+            waiting = waiting.into_iter().zip(newest)
+                .filter(|(_, record)| record.as_ref().and_then(|record| record.value.get("value")).and_then(|value| value.get("passed")) != Some(&Value::Bool(true)))
+                .map(|(identity, _)| identity).collect();
+        }
+        if waiting.is_empty() { Ok(()) } else { Err(AccountFilesError::Invalid(settings::word("share_not_checked"), crate::cause!())) }
+    }
+
     /// `share_file` of many files at one address: each item is a file and the files it names as its forms (`{form: file}`, such as a
     /// copy every browser plays or a poster), all of them the person's own; the share's page lists the items in order under `title`.
     /// Every file is resolved before anything is written, so a name that is not there refuses the whole share.
@@ -1379,6 +1410,7 @@ impl AccountFiles {
             }
             items.push(item);
         }
+        self.media_may_go_out(&items)?;
         let first = items[0].clone();
         let origin = match self.control.share_origin.clone() {
             Some(origin) => origin,

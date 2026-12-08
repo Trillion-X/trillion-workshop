@@ -107,7 +107,10 @@ fn files() -> AccountFiles {
         ("/Shared/previews/C9058 1080p.mp4", b"playable copy", "video/mp4"),
         ("/Shared/previews/C9058.jpg", b"poster", "image/jpeg"),
     ] {
-        files.write_file(name, bytes, media_type, &origins).unwrap();
+        let identity = files.write_file(name, bytes, media_type, &origins).unwrap()["identity"].as_str().unwrap().to_owned();
+        // A media file shares only with a saved passed verdict (settings.json share): these pieces passed their review.
+        let decided = json!({ "identity": identity, "kind": "gate-decision", "value": { "run": "run-1", "piece": name, "passed": true }, "produced_by": "run-1" });
+        files.call("record_file_results", &json!({ "results": [decided] })).unwrap().unwrap();
     }
     write(&mut files, "/Notes/<img src=x onerror=alert(1)>.txt", b"words");
     files
