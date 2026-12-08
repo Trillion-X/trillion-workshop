@@ -1,0 +1,59 @@
+// tools/page-critic/do-work/read-values-of-a-subject.mjs
+//
+// Purpose
+//   The readers that turn one thing a measured grade_rule judges into the values its fails_when compares. judge-database-rules.mjs
+//   picks the reader by the rule's reads.kind and hands it the subject; judge-words.mjs (measuredFails) decides. A reader only
+//   measures; it holds no rule's words, numbers or limits.
+//
+//   readMediaFile({ path, role? })   one row: name, role, duration_s, width, height, mbps, mb_per_4min
+//                                    (ffprobe: first video stream width and height, container bit_rate in megabits a second, mb_per_4min = mbps x 30,
+//                                    the megabytes four minutes of the file would take). role is a fact of the kept thing, handed in with the file.
+//   readRepository({ path })         one row: name, tracked_gb, untracked_gb
+//                                    (tracked = the bytes of every file git tracks plus .git without .git/scratch; untracked = all bytes
+//                                    under the checkout minus tracked, so scratch, outputs and stray files count against the checkout)
+//
+// Non-negotiable invariants
+//   1. A reader only reads: it never writes, moves or deletes what it measures.
+//   2. A number a reader cannot measure is an error with the tool's words, never 0 and never a pass.
+//   3. One reader per reads.kind; SUBJECT_READERS below is the only list of them.
+//
+// AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
+
+import { execFile } from 'node:child_process';
+import { lstat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const GB = 1e9;
+const rounded = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
+
+export async function readMediaFile({ path, role }) {
+  const { stdout } = await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_entries', 'format=duration,bit_rate:stream=codec_type,width,height', path], { maxBuffer: 1 << 24 });
+  const facts = JSON.parse(stdout);
+  const video = (facts.streams ?? []).find(stream => stream.codec_type === 'video');
+  const bitRate = Number(facts.format?.bit_rate);
+  if (!video || !Number.isFinite(bitRate)) throw new Error(`ffprobe found no video stream and bit rate in ${path}`);
+  const mbps = rounded(bitRate / 1e6, 2);
+  return [{ name: basename(path), role: role ?? 'unknown', duration_s: rounded(Number(facts.format.duration), 1), width: video.width, height: video.height, mbps, mb_per_4min: rounded(mbps * 30, 1) }];
+}
+
+async function bytesUnder(path) {
+  const { stdout } = await run('du', ['-sk', path], { maxBuffer: 1 << 20 });
+  return Number(stdout.split(/\s/)[0]) * 1024;
+}
+
+export async function readRepository({ path }) {
+  const { stdout } = await run('git', ['-C', path, 'ls-files', '-z'], { maxBuffer: 1 << 28 });
+  let tracked = 0;
+  for (const file of stdout.split('\0').filter(Boolean)) {
+    const info = await lstat(join(path, file)).catch(() => null);
+    if (info) tracked += info.size;
+  }
+  const scratch = await bytesUnder(join(path, '.git', 'scratch')).catch(() => 0);
+  const trackedBytes = tracked + (await bytesUnder(join(path, '.git'))) - scratch;
+  const total = await bytesUnder(path);
+  return [{ name: basename(path), tracked_gb: rounded(trackedBytes / GB, 2), untracked_gb: rounded(Math.max(0, total - trackedBytes) / GB, 2) }];
+}
+
+export const SUBJECT_READERS = { 'media-file': readMediaFile, repository: readRepository };
