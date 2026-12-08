@@ -29,7 +29,7 @@ fn quote_rule() -> EffectRule {
     EffectRule {
         rule_id: "take-payments:quote-reserved".into(),
         selectors: vec![selector("quote", QUOTE_RELATION)], predicates: Vec::new(),
-        effects: vec![EffectTemplate {
+        effects: vec![EffectTemplate { material_merge: Vec::new(),
             effect_id: vec![literal(json!("quote_reservation")), attribute("quote", "quote_item_key")],
             kind: "quote_reservation".into(), subject: Some(field("quote", FactField::Subject)),
             object: Some(field("quote", FactField::Object)), material,
@@ -83,7 +83,7 @@ fn payment_rule(row: &Value) -> Result<EffectRule> {
     let prefix = row.get("effect_id_prefix").and_then(Value::as_str).unwrap_or(kind);
     Ok(EffectRule {
         rule_id: format!("take-payments:{id}"), selectors: vec![selector("payment", relation)], predicates,
-        effects: vec![EffectTemplate {
+        effects: vec![EffectTemplate { material_merge: Vec::new(),
             effect_id: vec![literal(json!(clean(prefix))), attribute("payment", "event_id"), attribute("payment", "fact_id")],
             kind: kind.into(), subject: Some(field("payment", FactField::Subject)),
             object: Some(field("payment", FactField::Object)), material,

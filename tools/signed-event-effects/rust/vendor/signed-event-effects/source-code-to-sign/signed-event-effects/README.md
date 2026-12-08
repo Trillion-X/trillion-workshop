@@ -43,6 +43,15 @@ errors behind projection-local status.
 - `sign_rule_graph` signs a rule graph's canonical bytes; `verify_rule_graph`
   returns it only when the signature matches the owner public key the caller
   names (`SIGNED_EVENT_EFFECTS_RULE_GRAPH_SIGNATURE_INVALID` otherwise).
+- Rule values: a predicate compares fact fields (`subject`, `relation`,
+  `object`, `fact_id`, an attribute) with `equal`, `not_equal`,
+  `value_equals`, `value_not_equals`, `value_in` (one of a list) or
+  `present` (exists, not null, not blank text), combined by `all`, `any`,
+  `not`. An effect value comes from a `literal`, a fact `field`, the fact's
+  whole `attributes` object, or a field of the carrying `event`
+  (`event_id`, `namespace`, `occurred_at`, `idempotency_key`). A template's
+  `material_merge` objects are merged into the material in order, then its
+  `material` keys are set.
 - Every error has a stable code (`EventEffectError::code`), which also begins
   its text.
 

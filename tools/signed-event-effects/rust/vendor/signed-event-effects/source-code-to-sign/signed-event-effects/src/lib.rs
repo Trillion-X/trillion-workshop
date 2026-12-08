@@ -223,13 +223,40 @@ pub struct EffectRule {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Predicate {
-    All { predicates: Vec<Predicate> },
-    Any { predicates: Vec<Predicate> },
-    Not { predicate: Box<Predicate> },
-    Equal { left: ValueRef, right: ValueRef },
-    NotEqual { left: ValueRef, right: ValueRef },
-    ValueEquals { left: ValueRef, value: Value },
-    ValueNotEquals { left: ValueRef, value: Value },
+    All {
+        predicates: Vec<Predicate>,
+    },
+    Any {
+        predicates: Vec<Predicate>,
+    },
+    Not {
+        predicate: Box<Predicate>,
+    },
+    Equal {
+        left: ValueRef,
+        right: ValueRef,
+    },
+    NotEqual {
+        left: ValueRef,
+        right: ValueRef,
+    },
+    ValueEquals {
+        left: ValueRef,
+        value: Value,
+    },
+    ValueNotEquals {
+        left: ValueRef,
+        value: Value,
+    },
+    /// True when the value equals one of `values`.
+    ValueIn {
+        left: ValueRef,
+        values: Vec<Value>,
+    },
+    /// True when the value exists, is not null and is not blank text.
+    Present {
+        left: ValueRef,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,7 +271,18 @@ pub enum FactField {
     Subject,
     Relation,
     Object,
+    FactId,
     Attribute { key: String },
+}
+
+/// A field of the event that carries a bound fact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventField {
+    EventId,
+    Namespace,
+    OccurredAt,
+    IdempotencyKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -255,6 +293,10 @@ pub struct EffectTemplate {
     pub subject: Option<ValueSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<ValueSource>,
+    /// Objects merged into the material in order, before `material`'s own
+    /// keys; a later object's key replaces an earlier one's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub material_merge: Vec<ValueSource>,
     #[serde(default)]
     pub material: BTreeMap<String, ValueSource>,
 }
@@ -262,8 +304,21 @@ pub struct EffectTemplate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ValueSource {
-    Literal { value: Value },
-    Field { value_ref: ValueRef },
+    Literal {
+        value: Value,
+    },
+    Field {
+        value_ref: ValueRef,
+    },
+    /// The whole attribute map of the bound fact, as one object.
+    Attributes {
+        alias: String,
+    },
+    /// A field of the event that carries the bound fact.
+    Event {
+        alias: String,
+        field: EventField,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -338,6 +393,12 @@ pub enum EventEffectError {
 
     #[error("SIGNED_EVENT_EFFECTS_RULE_GRAPH_SIGNATURE_INVALID: signer={signer_id}")]
     RuleGraphSignatureInvalid { signer_id: String },
+
+    #[error("SIGNED_EVENT_EFFECTS_EVENT_FIELD_MISSING: alias={alias}")]
+    EventFieldMissing { alias: String },
+
+    #[error("SIGNED_EVENT_EFFECTS_EFFECT_MATERIAL_NOT_OBJECT: rule={rule_id}")]
+    EffectMaterialNotObject { rule_id: String },
 }
 
 impl EventEffectError {
@@ -356,6 +417,10 @@ impl EventEffectError {
             Self::EffectIdEmpty { .. } => "SIGNED_EVENT_EFFECTS_EFFECT_ID_EMPTY",
             Self::RuleGraphSignatureInvalid { .. } => {
                 "SIGNED_EVENT_EFFECTS_RULE_GRAPH_SIGNATURE_INVALID"
+            }
+            Self::EventFieldMissing { .. } => "SIGNED_EVENT_EFFECTS_EVENT_FIELD_MISSING",
+            Self::EffectMaterialNotObject { .. } => {
+                "SIGNED_EVENT_EFFECTS_EFFECT_MATERIAL_NOT_OBJECT"
             }
         }
     }
@@ -803,6 +868,7 @@ fn index_lifecycle_projection_facts(facts: &[EventFact]) -> Vec<IndexedFact> {
         .cloned()
         .map(|fact| IndexedFact {
             source_event_id: fact.fact_id.clone(),
+            event: None,
             fact,
         })
         .collect()
@@ -985,7 +1051,16 @@ fn supersede_map(admitted: &[SignedEvent]) -> BTreeMap<String, String> {
 #[derive(Debug, Clone, PartialEq)]
 struct IndexedFact {
     source_event_id: String,
+    /// The carrying event's fields; facts given without an event have none.
+    event: Option<EventHeader>,
     fact: EventFact,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct EventHeader {
+    namespace: String,
+    occurred_at: DateTime<Utc>,
+    idempotency_key: String,
 }
 
 type Bindings<'a> = BTreeMap<&'a str, &'a IndexedFact>;
@@ -999,6 +1074,11 @@ fn active_facts(
         .flat_map(|event| {
             event.payload.facts.iter().cloned().map(|fact| IndexedFact {
                 source_event_id: event.payload.event_id.clone(),
+                event: Some(EventHeader {
+                    namespace: event.payload.namespace.clone(),
+                    occurred_at: event.payload.occurred_at,
+                    idempotency_key: event.payload.idempotency_key.clone(),
+                }),
                 fact,
             })
         })
@@ -1168,6 +1248,19 @@ fn predicate_match(predicate: &Predicate, bindings: &Bindings) -> Result<bool> {
         Predicate::ValueNotEquals { left, value } => {
             Ok(resolve_value_ref(left, bindings)?.as_ref() != value)
         }
+        Predicate::ValueIn { left, values } => {
+            let value = resolve_value_ref(left, bindings)?;
+            Ok(values.iter().any(|candidate| candidate == value.as_ref()))
+        }
+        Predicate::Present { left } => match resolve_value_ref(left, bindings) {
+            Ok(value) => Ok(match value.as_ref() {
+                Value::Null => false,
+                Value::String(text) => !text.trim().is_empty(),
+                _ => true,
+            }),
+            Err(EventEffectError::FactAttributeMissing { .. }) => Ok(false),
+            Err(error) => Err(error),
+        },
     }
 }
 
@@ -1190,11 +1283,20 @@ fn effect_from_template(
         .into_iter()
         .collect::<Vec<_>>();
     source_event_ids.sort();
-    let material = template
-        .material
-        .iter()
-        .map(|(key, source)| Ok((key.clone(), value_source(source, bindings)?)))
-        .collect::<Result<Attributes>>()?;
+    let mut material = Attributes::new();
+    for source in &template.material_merge {
+        match value_source(source, bindings)? {
+            Value::Object(entries) => material.extend(entries),
+            _ => {
+                return Err(EventEffectError::EffectMaterialNotObject {
+                    rule_id: rule.rule_id.clone(),
+                });
+            }
+        }
+    }
+    for (key, source) in &template.material {
+        material.insert(key.clone(), value_source(source, bindings)?);
+    }
     let mut record = EffectRecord {
         effect_id,
         rule_id: rule.rule_id.clone(),
@@ -1266,18 +1368,49 @@ fn value_source(source: &ValueSource, bindings: &Bindings) -> Result<Value> {
         ValueSource::Field { value_ref } => {
             Ok(resolve_value_ref(value_ref, bindings)?.into_owned())
         }
+        ValueSource::Attributes { alias } => Ok(Value::Object(
+            bound(alias, bindings)?
+                .fact
+                .attributes
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        )),
+        ValueSource::Event { alias, field } => {
+            let indexed = bound(alias, bindings)?;
+            let event = || {
+                indexed
+                    .event
+                    .as_ref()
+                    .ok_or_else(|| EventEffectError::EventFieldMissing {
+                        alias: alias.clone(),
+                    })
+            };
+            Ok(match field {
+                EventField::EventId => Value::String(indexed.source_event_id.clone()),
+                EventField::Namespace => Value::String(event()?.namespace.clone()),
+                EventField::IdempotencyKey => Value::String(event()?.idempotency_key.clone()),
+                EventField::OccurredAt => serde_json::to_value(event()?.occurred_at)
+                    .map_err(|error| EventEffectError::CanonicalBytesFailed(error.to_string()))?,
+            })
+        }
     }
+}
+
+fn bound<'a>(alias: &str, bindings: &'a Bindings<'_>) -> Result<&'a IndexedFact> {
+    bindings
+        .get(alias)
+        .copied()
+        .ok_or_else(|| EventEffectError::FactAliasMissing {
+            alias: alias.to_string(),
+        })
 }
 
 fn resolve_value_ref<'a>(
     value_ref: &ValueRef,
     bindings: &'a Bindings<'_>,
 ) -> Result<std::borrow::Cow<'a, Value>> {
-    let indexed = bindings.get(value_ref.alias.as_str()).ok_or_else(|| {
-        EventEffectError::FactAliasMissing {
-            alias: value_ref.alias.clone(),
-        }
-    })?;
+    let indexed = bound(&value_ref.alias, bindings)?;
     match &value_ref.field {
         FactField::Subject => Ok(std::borrow::Cow::Owned(Value::String(
             indexed.fact.subject.clone(),
@@ -1287,6 +1420,9 @@ fn resolve_value_ref<'a>(
         ))),
         FactField::Object => Ok(std::borrow::Cow::Owned(Value::String(
             indexed.fact.object.clone(),
+        ))),
+        FactField::FactId => Ok(std::borrow::Cow::Owned(Value::String(
+            indexed.fact.fact_id.clone(),
         ))),
         FactField::Attribute { key } => indexed
             .fact

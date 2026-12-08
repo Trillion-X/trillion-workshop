@@ -1,0 +1,507 @@
+{
+  "about": "Example rule graph for op admit/verify of built/native/signed-event-effects. Converted from tools/run-a-signed-events-effects-once/records.json descriptor signed-event-effects.owner-action-accepted.v1 (its effect rules, unchanged in meaning); authorities are the caller's own signers and are empty here. Where effects are written and how they are listed is the caller's storage.",
+  "rules": {
+    "authorities": [],
+    "reject": [],
+    "emit": [
+      {
+        "rule_id": "accepted-owner-create",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "owner-action.accepted"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "value_in",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "object"
+              }
+            },
+            "values": [
+              "group-page.create-group-page"
+            ]
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "subject_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_revision"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "idempotency_ref"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "accepted_owner_create"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "accepted_owner_action",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "attribute",
+                  "key": "subject_ref"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "literal",
+                "value": {
+                  "formula_ref": "progression-formula:weighted-accepted-events",
+                  "weight_ref": "progression-weight:owner-create",
+                  "window_ref": "progression-window:all-accepted-events",
+                  "progression_ref": "progression:open-participation"
+                }
+              },
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "accepted-subject-join",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "owner-action.accepted"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "value_in",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "object"
+              }
+            },
+            "values": [
+              "subject-participant.join-subject"
+            ]
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "subject_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_revision"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "idempotency_ref"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "accepted_subject_join"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "accepted_owner_action",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "attribute",
+                  "key": "subject_ref"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "literal",
+                "value": {
+                  "formula_ref": "progression-formula:weighted-accepted-events",
+                  "weight_ref": "progression-weight:subject-join",
+                  "window_ref": "progression-window:all-accepted-events",
+                  "progression_ref": "progression:open-participation"
+                }
+              },
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "rule_id": "accepted-shared-item",
+        "selectors": [
+          {
+            "alias": "fact",
+            "relation": "owner-action.accepted"
+          }
+        ],
+        "predicates": [
+          {
+            "op": "value_in",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "object"
+              }
+            },
+            "values": [
+              "group-page.share-item"
+            ]
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "subject_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_ref"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "owner_revision"
+              }
+            }
+          },
+          {
+            "op": "present",
+            "left": {
+              "alias": "fact",
+              "field": {
+                "field": "attribute",
+                "key": "idempotency_ref"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "effect_id": [
+              {
+                "source": "literal",
+                "value": "accepted_shared_item"
+              },
+              {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              }
+            ],
+            "kind": "accepted_owner_action",
+            "subject": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "subject"
+                }
+              }
+            },
+            "object": {
+              "source": "field",
+              "value_ref": {
+                "alias": "fact",
+                "field": {
+                  "field": "attribute",
+                  "key": "subject_ref"
+                }
+              }
+            },
+            "material_merge": [
+              {
+                "source": "literal",
+                "value": {
+                  "formula_ref": "progression-formula:weighted-accepted-events",
+                  "weight_ref": "progression-weight:shared-item",
+                  "window_ref": "progression-window:all-accepted-events",
+                  "progression_ref": "progression:open-participation"
+                }
+              },
+              {
+                "source": "attributes",
+                "alias": "fact"
+              }
+            ],
+            "material": {
+              "event_id": {
+                "source": "event",
+                "alias": "fact",
+                "field": "event_id"
+              },
+              "occurred_at": {
+                "source": "event",
+                "alias": "fact",
+                "field": "occurred_at"
+              },
+              "idempotency_key": {
+                "source": "event",
+                "alias": "fact",
+                "field": "idempotency_key"
+              },
+              "fact_id": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "fact_id"
+                  }
+                }
+              },
+              "relation": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "relation"
+                  }
+                }
+              },
+              "object": {
+                "source": "field",
+                "value_ref": {
+                  "alias": "fact",
+                  "field": {
+                    "field": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

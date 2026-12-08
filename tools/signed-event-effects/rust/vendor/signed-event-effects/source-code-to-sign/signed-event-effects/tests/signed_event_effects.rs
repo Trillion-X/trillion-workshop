@@ -8,8 +8,8 @@ use signed_event_effects::{
     CapabilityEffectLifecycleDependency, CapabilityEffectLifecycleGraph,
     CapabilityEffectLifecycleNode, CapabilityEffectLifecycleProjectionDescriptor,
     CapabilityEffectLifecycleProofDescriptor, ContentRef, EffectRule, EffectTemplate,
-    EventEffectError, EventFact, EventPayload, FactField, FactSelector, Predicate, RejectionRule,
-    RuleGraph, SignerAuthority, ValueRef, ValueSource, canonical_hash,
+    EventEffectError, EventFact, EventField, EventPayload, FactField, FactSelector, Predicate,
+    RejectionRule, RuleGraph, SignerAuthority, ValueRef, ValueSource, canonical_hash,
     evaluate_signed_event_effects, project_capability_effect_lifecycle_graph,
     project_capability_effect_lifecycle_graph_with_facts, sign_event_payload, sign_rule_graph,
     validate_capability_effect_lifecycle_graph, verify_rule_graph,
@@ -138,6 +138,7 @@ fn literal(value: impl Into<Value>) -> ValueSource {
 
 fn effect(effect_id: &str, kind: &str) -> EffectTemplate {
     EffectTemplate {
+        material_merge: Vec::new(),
         effect_id: vec![literal(effect_id), source_field("edge", FactField::Subject)],
         kind: kind.to_string(),
         subject: Some(source_field("edge", FactField::Subject)),
@@ -159,6 +160,7 @@ fn effect(effect_id: &str, kind: &str) -> EffectTemplate {
 
 fn terminal_effect(effect_id: &str, kind: &str) -> EffectTemplate {
     EffectTemplate {
+        material_merge: Vec::new(),
         effect_id: vec![
             literal(effect_id),
             source_field("terminal", FactField::Subject),
@@ -601,6 +603,186 @@ fn an_effect_kept_before_rule_set_hashes_reads_back_with_none() {
     let effect: signed_event_effects::EffectRecord = serde_json::from_value(kept.clone()).unwrap();
     assert_eq!(effect.proof.rule_set_hash, None);
     assert_eq!(serde_json::to_value(&effect).unwrap(), kept);
+}
+
+fn copied_fact() -> EventFact {
+    EventFact {
+        fact_id: "fact-a".to_string(),
+        subject: "node-a".to_string(),
+        relation: "relates".to_string(),
+        object: "node-b".to_string(),
+        attributes: BTreeMap::from([
+            ("token".to_string(), json!("code-a")),
+            ("blank".to_string(), json!("  ")),
+            ("nothing".to_string(), Value::Null),
+            ("formula".to_string(), json!("from-the-fact")),
+        ]),
+    }
+}
+
+fn copying_graph(predicates: Vec<Predicate>) -> RuleGraph {
+    let mut graph = graph();
+    graph.reject.clear();
+    graph.emit = vec![EffectRule {
+        rule_id: "copy".to_string(),
+        selectors: vec![selector("edge", "relates")],
+        predicates,
+        effects: vec![EffectTemplate {
+            effect_id: vec![
+                literal("copy"),
+                ValueSource::Event {
+                    alias: "edge".to_string(),
+                    field: EventField::EventId,
+                },
+                source_field("edge", FactField::FactId),
+            ],
+            kind: "copied".to_string(),
+            subject: Some(source_field("edge", FactField::Subject)),
+            object: Some(source_field("edge", FactField::Object)),
+            material_merge: vec![
+                literal(json!({"formula": "constant", "weight": "constant"})),
+                ValueSource::Attributes {
+                    alias: "edge".to_string(),
+                },
+            ],
+            material: BTreeMap::from([
+                (
+                    "event_id".to_string(),
+                    ValueSource::Event {
+                        alias: "edge".to_string(),
+                        field: EventField::EventId,
+                    },
+                ),
+                (
+                    "occurred_at".to_string(),
+                    ValueSource::Event {
+                        alias: "edge".to_string(),
+                        field: EventField::OccurredAt,
+                    },
+                ),
+                (
+                    "idempotency_key".to_string(),
+                    ValueSource::Event {
+                        alias: "edge".to_string(),
+                        field: EventField::IdempotencyKey,
+                    },
+                ),
+                (
+                    "namespace".to_string(),
+                    ValueSource::Event {
+                        alias: "edge".to_string(),
+                        field: EventField::Namespace,
+                    },
+                ),
+                (
+                    "fact_id".to_string(),
+                    source_field("edge", FactField::FactId),
+                ),
+            ]),
+        }],
+    }];
+    graph
+}
+
+#[test]
+fn an_effect_copies_whole_attributes_and_event_fields_into_flat_material() {
+    let graph = copying_graph(Vec::new());
+    let evaluation =
+        evaluate_signed_event_effects(&graph, &[signed(event("event-a", 1, vec![copied_fact()]))])
+            .unwrap();
+
+    assert_eq!(evaluation.effects.len(), 1);
+    let effect = &evaluation.effects[0];
+    assert_eq!(effect.effect_id, "copy:event-a:fact-a");
+    assert_eq!(
+        serde_json::to_value(&effect.material).unwrap(),
+        json!({
+            "token": "code-a",
+            "blank": "  ",
+            "nothing": null,
+            "formula": "from-the-fact",
+            "weight": "constant",
+            "event_id": "event-a",
+            "occurred_at": "2026-05-14T00:00:01Z",
+            "idempotency_key": "idem-event-a",
+            "namespace": "edge-case",
+            "fact_id": "fact-a"
+        })
+    );
+}
+
+#[test]
+fn a_material_merge_source_that_is_not_an_object_is_refused() {
+    let mut graph = copying_graph(Vec::new());
+    graph.emit[0].effects[0].material_merge = vec![literal("not-an-object")];
+
+    assert!(matches!(
+        evaluate_signed_event_effects(&graph, &[signed(event("event-a", 1, vec![copied_fact()]))]),
+        Err(EventEffectError::EffectMaterialNotObject { rule_id }) if rule_id == "copy"
+    ));
+}
+
+#[test]
+fn value_in_matches_any_listed_value() {
+    let pick = |values: Value| {
+        let graph = copying_graph(vec![Predicate::ValueIn {
+            left: field("edge", FactField::Object),
+            values: serde_json::from_value(values).unwrap(),
+        }]);
+        evaluate_signed_event_effects(&graph, &[signed(event("event-a", 1, vec![copied_fact()]))])
+            .unwrap()
+            .effects
+            .len()
+    };
+    assert_eq!(pick(json!(["node-x", "node-b"])), 1);
+    assert_eq!(pick(json!(["node-x"])), 0);
+    assert_eq!(pick(json!([])), 0);
+}
+
+#[test]
+fn present_is_false_for_missing_null_and_blank_values() {
+    let present = |key: &str| {
+        let graph = copying_graph(vec![Predicate::Present {
+            left: attribute("edge", key),
+        }]);
+        evaluate_signed_event_effects(&graph, &[signed(event("event-a", 1, vec![copied_fact()]))])
+            .unwrap()
+            .effects
+            .len()
+    };
+    assert_eq!(present("token"), 1);
+    assert_eq!(present("missing"), 0);
+    assert_eq!(present("nothing"), 0);
+    assert_eq!(present("blank"), 0);
+}
+
+#[test]
+fn rule_values_round_trip_through_their_json_names() {
+    let rule = json!({
+        "rule_id": "r",
+        "selectors": [{"alias": "a", "relation": "x"}],
+        "predicates": [
+            {"op": "value_in", "left": {"alias": "a", "field": {"field": "object"}}, "values": ["o"]},
+            {"op": "present", "left": {"alias": "a", "field": {"field": "attribute", "key": "k"}}}
+        ],
+        "effects": [{
+            "effect_id": [{"source": "event", "alias": "a", "field": "event_id"}, {"source": "field", "value_ref": {"alias": "a", "field": {"field": "fact_id"}}}],
+            "kind": "k",
+            "material_merge": [{"source": "attributes", "alias": "a"}],
+            "material": {"at": {"source": "event", "alias": "a", "field": "occurred_at"}}
+        }]
+    });
+    let parsed: EffectRule = serde_json::from_value(rule.clone()).unwrap();
+    let back = serde_json::to_value(&parsed).unwrap();
+    assert_eq!(back["predicates"], rule["predicates"]);
+    assert_eq!(
+        back["effects"][0]["material_merge"],
+        rule["effects"][0]["material_merge"]
+    );
+    assert_eq!(
+        back["effects"][0]["effect_id"],
+        rule["effects"][0]["effect_id"]
+    );
 }
 
 #[test]

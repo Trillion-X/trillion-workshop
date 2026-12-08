@@ -48,3 +48,35 @@ test('a bound seed file and a bound field sign identically, and a key that did n
   await assert.rejects(reader.run({ op: 'admit', rules, events: [signed_event] }),
     { code: 'SIGNED_EVENT_EFFECTS_EVENT_SIGNATURE_INVALID' });
 });
+
+test('the example rule sets in read-data turn a matching fact into one effect with flat material, and nothing else', { skip }, async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createPrivateKey, createPublicKey } = await import('node:crypto');
+  const folder = mkdtempSync(join(tmpdir(), 'signed-event-effects-'));
+  const seedFile = join(folder, 'seed');
+  writeFileSync(seedFile, '09'.repeat(32), { mode: 0o600 });
+  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.from('09'.repeat(32), 'hex')]);
+  const publicKeyHex = createPublicKey(createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' }))
+    .export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
+  const run = bindSignedEventEffectsProgram({ program, signingSeedFile: seedFile }).run;
+  for (const file of ['owner-actions-accepted.rules.json', 'payment-provider-events-accepted.rules.json']) {
+    const { rules } = JSON.parse(readFileSync(new URL(`../read-data/${file}`, import.meta.url), 'utf8'));
+    for (const rule of rules.emit) {
+      const object = rule.predicates.find(p => p.op === 'value_in')?.values[0] ?? 'any-object';
+      const required = rule.predicates.filter(p => p.op === 'present').map(p => p.left.field.key);
+      const attributes = Object.fromEntries(required.map(key => [key, `v-${key}`]));
+      const fact = (id, attrs) => ({ fact_id: `f-${id}`, subject: 'person-a', relation: rule.selectors[0].relation, object, attributes: attrs });
+      const payload = { event_id: `e-${rule.rule_id}`, namespace: 'space', occurred_at: '2026-11-01T10:00:00Z',
+        idempotency_key: `k-${rule.rule_id}`, supersedes: [],
+        facts: [fact('match', attributes), fact('blank', { ...attributes, [required[0]]: ' ' })] };
+      const { signed_event } = await run({ op: 'sign', signer_id: 's', payload });
+      const { effects } = await run({ op: 'admit', rules: { ...rules, authorities: [{ signer_id: 's', public_key_hex: publicKeyHex, namespaces: [] }] }, events: [signed_event] });
+      const mine = effects.filter(effect => effect.rule_id === rule.rule_id);
+      assert.equal(mine.length, 1, `${file} ${rule.rule_id}`);
+      assert.equal(mine[0].effect_id, `${rule.effects[0].effect_id[0].value}:${payload.event_id}:f-match`);
+      assert.deepEqual(Object.fromEntries(required.map(key => [key, mine[0].material[key]])), attributes);
+      assert.equal(mine[0].material.occurred_at, '2026-11-01T10:00:00Z');
+      assert.equal(mine[0].material.fact_id, 'f-match');
+    }
+  }
+});

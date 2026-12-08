@@ -341,7 +341,6 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `retire-a-copied-ai-reply` | `tool:retire-a-copied-ai-reply` |
 | `revenue-ledger` | `tool:add-up-revenue` |
 | `review-what-a-list-says` | `tool:find-cold-rows`, `tool:find-rows-needing-review`, `tool:heat-of-a-row` |
-| `run-a-signed-events-effects-once` | `tool:turn-signed-events-into-effects-once` |
 | `run-a-typescript-program-with-no-build` | `tool:run-a-typescript-program-with-no-build` |
 | `run-an-installed-apps-command-line` | `tool:run-an-installed-apps-command-line` |
 | `run-experiments` | `tool:choose-what-a-visitor-sees`, `tool:credit-outcomes-to-candidates`, `tool:read-experiment-results` |

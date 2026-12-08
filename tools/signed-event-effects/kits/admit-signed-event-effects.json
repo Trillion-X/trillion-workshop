@@ -14,8 +14,9 @@
   ],
   "instructions": [
     "1. Read the actual tool with tools:list, then write one request with op bytes-to-sign, sign, admit or verify.",
-    "2. For op sign, name a seed file or one environment field you already hold; never put a seed value in the request.",
-    "3. Run tools/signed-event-effects/built/native/signed-event-effects < request.json and read the one answer line: result, or error with its code."
+    "2. For example rules, read read-data/owner-actions-accepted.rules.json or read-data/payment-provider-events-accepted.rules.json, add your own signers to rules.authorities, and give that rules object.",
+    "3. For op sign, name a seed file or one environment field you already hold; never put a seed value in the request.",
+    "4. Run tools/signed-event-effects/built/native/signed-event-effects < request.json and read the one answer line: result, or error with its code."
   ],
   "worked_examples": [
     {
