@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
@@ -6,9 +7,14 @@ import { workshopShellImportsPlugin } from './workshop-shell-imports.mjs';
 import { partsAreToolsPlugin } from '../../workspace-screens/web/scripts/parts-are-tools.mjs';
 import { classCandidates, workspaceUtilitiesOnlySource } from '../../screen-look/do-work/workspace-utility-source.mjs';
 
+/** The file that makes a folder under tools/ a tool. A folder without one is a part (part.json, files other tools use). */
+export const TOOL_CARD = 'what-this-tool-does-and-how-to-run-it.json';
+
 /**
  * Build the requested Workshop pages in a staging directory. Every output is
  * under its own tool, including the browser modules other tools load by URL.
+ * A part has no page address, so a file of a part is compiled into the page
+ * of the tool that imports it, and a part never owns an output.
  * The inputs here are explicit entry points, never the Workshop's screen offers.
  */
 export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage) {
@@ -48,6 +54,12 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const noScreenImport = new Set(sources.map(([, , source]) => join(tools, source)));
   const pathsInside = (root, file) => file.startsWith(root + sep);
   const ownFolder = name => join(tools, name);
+  // A file of a folder under tools/ that has no tool card: a part's file, compiled into the page that imports it.
+  const partFile = file => {
+    if (!pathsInside(tools, file)) return false;
+    const [folder, ...path] = relative(tools, file).split(sep);
+    return path.length > 0 && !existsSync(join(tools, folder, TOOL_CARD));
+  };
   const sourceOwner = file => {
     if (!pathsInside(tools, file)) throw new Error('No Workshop tool owns ' + file);
     const [owner, ...path] = relative(tools, file).split(sep);
@@ -139,6 +151,7 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
         }
         if (noScreenImport.has(requested) && requested !== source) throw new Error('Open the other screen by address: ' + requested);
         if (pathsInside(scope, requested) && !fixedShared.has(requested)) return undefined;
+        if (partFile(requested)) return { compile: requested };
         return linkFile(requested);
       },
     }).catch(error => { throw new Error(address + ': ' + error.message, { cause: error }); });
