@@ -9,7 +9,7 @@
   "instructions": [
     "1. Say to your AI: \"Take one test payment through its life in Stripe test mode, one step at a time, to watch what my own webhook keeps at each step before a real buyer pays\", and give it step pay with product_name, amount_cents, and interval for a repeat (card declines for a first invoice that fails), plus the metadata your own checkout puts on a sale.",
     "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:rehearse-a-payment-in-stripe-test-mode and its input (the worked example shows one); after each step, read what your own webhook kept.",
-    "3. Go on one step at a time: advance with the clock_id and days (a repeat renews or fails), refund with a payment_intent_id, cancel with a subscription_id, and last remove with the clock_id, which deletes the test customers and subscriptions made on it."
+    "3. Go on one step at a time: advance with the clock_id and days (a repeat renews or fails), refund with a payment_intent_id, cancel with a subscription_id, and last remove with the clock_id, which deletes the test customers and subscriptions made on it, and archive with the product_id pay answered for a repeat, so nothing stays offered."
   ],
   "worked_examples": [
     {

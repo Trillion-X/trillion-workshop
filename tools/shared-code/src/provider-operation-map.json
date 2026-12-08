@@ -500,6 +500,20 @@
       "endpoint": "https://api.stripe.com/v1/subscriptions",
       "subject_key": "operation_subject",
       "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:create-payment-method",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/payment_methods",
+      "subject_key": "operation_subject",
+      "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:attach-payment-method",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/payment_methods/{provider_object_ref}/attach",
+      "subject_key": "operation_subject",
+      "object_ref_key": "provider_object_ref"
     }
   ]
 }
