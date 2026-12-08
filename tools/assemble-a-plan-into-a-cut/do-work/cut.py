@@ -1277,9 +1277,8 @@ def build(req, plan_file, make=True):
         return result
     od = renderer.render(work / 'gfx', spec['for_render'], oid)
     took('overlay_render')
-    # every video made is kept; the overlay is not read after the cut, so it uploads while the edit renders and the checks run
+    # the cut is kept; the overlay is made from the plan and the recordings, so it is recorded as made-from, never uploaded
     keeper = scratch.Keeper(req, p.slug)
-    keeper.start(overlay)
     if sound and not sound.is_file():
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
@@ -1308,7 +1307,8 @@ def build(req, plan_file, make=True):
     # diagnosed from them
     shutil.rmtree(work / 'eyes', ignore_errors=True)
     shutil.rmtree(work / 'edit', ignore_errors=True)
-    result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None)
+    result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None,
+                                   inputs=[p.source(c) for c in srcs])
     took('keep')
     result['took_s'] = took.seconds
     result['keep_files'] = keeper.files

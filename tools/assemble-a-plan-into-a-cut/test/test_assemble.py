@@ -861,7 +861,7 @@ class World(unittest.TestCase):
         self.assertEqual(quiet, {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'wordless': True}, 'no tolerance, so no refusal for gain, and no floor cap')
         self.assertEqual(cut.wordless_level(speech, {**au, 'room_floor_db': -55})['room_floor_db'], -55)
 
-    def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
+    def test_2b_the_cut_is_kept_and_the_videos_beside_it_are_recorded_as_made_from(self):
         req = self.fresh('kept')
         run_tool('voice-lines', req)
         code, out = run_tool('build', req, 'chain-fixture')
@@ -869,10 +869,11 @@ class World(unittest.TestCase):
         kept = out['result']['kept']
         self.assertEqual([k['role'] for k in kept].count('deliverable'), 1)
         self.assertEqual(kept[-1]['path'], str(Path(req['folders']['work']).resolve() / 'chain-fixture' / 'chain-fixture.mp4'))
-        self.assertTrue(all(k['kept'].startswith('1f:') for k in kept))
-        self.assertTrue(any(k['role'] == 'intermediate' and k['path'].endswith('.mov') for k in kept), kept)
+        self.assertEqual(len(kept), 1, 'only the cut is kept; the overlay beside it is recorded, not sent')
+        self.assertTrue(kept[0]['kept'].startswith('1f:'))
         lines = (Path(req['scratch']) / 'kept.log').read_text().splitlines()
-        self.assertEqual(sorted(line.split('\t')[1] for line in lines[-len(kept):]), sorted(k['path'] for k in kept), 'kept at once, every one logged')
+        self.assertEqual([line.split('\t')[1] for line in lines[-1:]], [kept[0]['path']])
+        self.assertTrue(list(Path(req['folders']['work']).rglob('*.mov')), 'the overlay stays in the run scratch to drain')
 
     def test_2d_the_edit_records_each_clips_source_crop_output_scale_and_bitrate(self):
         req = self.fresh('geometry')
