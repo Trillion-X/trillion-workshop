@@ -11,23 +11,11 @@
     {
       "id": "character-transform-model-free",
       "run": [
-        "uv",
-        "run",
-        "--no-project",
-        "--isolated",
-        "--python",
-        "3.11",
-        "--with",
-        "pytest",
-        "--with",
-        "pillow",
-        "python",
-        "-m",
-        "pytest",
-        "-q",
-        "tools/animate-a-character-from-a-reference-video/test"
+        "python3",
+        "-c",
+        "import os, sys; sys.path.insert(0, 'tools/animate-a-character-from-a-reference-video/do-work'); from tool_python import tool_python; python=tool_python(); os.execv(python, [python, '-m', 'unittest', 'discover', '-v', '-s', 'tools/animate-a-character-from-a-reference-video/test'])"
       ],
-      "seconds": 300
+      "seconds": 120
     },
     {
       "id": "motion-evidence",
