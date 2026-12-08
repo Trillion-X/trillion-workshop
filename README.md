@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1799 tools in 419 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1800 tools in 420 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -386,6 +386,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `show-what-a-tool-would-give-members` | `tool:show-what-a-tool-would-give-members` |
 | `show-where-each-phrase-came-from` | `tool:show-where-each-phrase-came-from` |
 | `sign-a-mac-app-update` | `tool:sign-a-mac-app-update` |
+| `sign-bytes-with-a-held-key` | `tool:sign-bytes-with-a-held-key` |
 | `sign-in-with-a-passkey` | `tool:judge-a-new-sign-in-password` |
 | `signed-event-effects` | `tool:admit-signed-event-effects`, `tool:audit-retained-signed-events` |
 | `site-head-from-its-rows` | `tool:read-the-site-head` |
