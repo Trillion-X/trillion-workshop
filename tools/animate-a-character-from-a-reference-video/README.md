@@ -28,4 +28,6 @@ Afterwards, measure the output's pose with the same pose model and check it with
 
 ## Measured on an M5 Max (128 GB), Dec 8 2026
 
-Wan 2.1 VACE 1.3B, bf16 transformer, fp32 VAE, device `mps`: loading from an external SSD about 90 to 110 s; 21 frames at 384x608 with 12 steps in 75 s; peak memory about 30 GB.
+21 frames at 384x608 with 12 steps took 75 s.
+
+Wan 2.1 VACE 1.3B, bf16 transformer, fp32 VAE, device `mps`: loading from an external SSD about 80 to 110 s; peak memory about 30 to 34 GB. The 96-frame forehand (1080x1920, 24000/1001): one 81-frame segment plus a 25-frame one took 753 s + 183 s, but the 81-frame segment drew the pose skeleton itself instead of a body. Six 21-frame segments (follow crop 755x1118, model grid 400x592, 25 steps) took about 145 s each, 15 min in all. Carrying made frames into the next segment made later segments drift into a dark figure with skeleton lines, so segments are made fresh by default (`carry_made_frames: false`, one seed). That run gave a plain mannequin in every sampled frame, but the pose model read it as a person in only 71 of 96 frames, with median joint errors of 1 to 8% of frame height, so it failed the same-time pose check (limit 2%).

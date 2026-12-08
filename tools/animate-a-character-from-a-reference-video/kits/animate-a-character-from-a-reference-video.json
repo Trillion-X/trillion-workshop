@@ -31,8 +31,8 @@
           }
         }
       },
-      "given": "A 1080x1920 clip at 24000/1001 fps with 96 frames, its yolo11x-pose track, person masks from analyze, the drawn mannequin, Wan2.1-VACE-1.3B-diffusers weights, settings steps 25.",
-      "hands_back": "{\"result\": {\"frames\": 96, \"source_frames\": 96, \"rate\": \"24000/1001\", \"segments\": [{\"start\": 0, \"frames\": 81, \"kept\": 0}, {\"start\": 71, \"frames\": 25, \"kept\": 10}], \"region\": \"person silhouette\"}}"
+      "given": "A 1080x1920 clip at 24000/1001 fps with 96 frames, its yolo11x-pose track, person masks from analyze, the drawn mannequin, Wan2.1-VACE-1.3B-diffusers weights, settings steps 25 (segments of 21 frames, made fresh, follow crop).",
+      "hands_back": "{\"result\": {\"frames\": 96, \"source_frames\": 96, \"rate\": \"24000/1001\", \"model_grid\": [400, 592], \"segments\": [{\"start\": 0, \"frames\": 21, \"kept\": 0, \"seconds\": 148.1}, ...6 segments], \"region\": \"person silhouette\"}} after about 16 minutes; the pose check on that clip then failed (the mannequin read as a person in 71 of 96 frames)."
     }
   ]
 }

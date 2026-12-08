@@ -31,8 +31,8 @@ REQUEST.json:
   "model_dir": "/path/Wan2.1-VACE-1.3B-diffusers",   weights fetched by set_up_the_environment.sh
   "work": "/path/work-folder",                       frames and segments are written here
   "out": "/path/out.mp4",
-  "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 81,
-               "overlap_frames": 8, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
+  "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
+               "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
                "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null}
 }
 The last line printed is {"result": {...}} or {"error": "..."}; exit 0 or 2.
@@ -53,11 +53,17 @@ DEFAULTS = {
     "guidance": 5.0,
     "seed": 0,
     "pixels": 480 * 480,
-    "segment_frames": 81,
-    "overlap_frames": 8,
+    "segment_frames": 21,
+    "overlap_frames": 4,
     "box_margin": 0.35,
     "feather": 4,
     "mask_grow": 0.04,
+    "crop": "follow",
+    "carry_made_frames": False,   # True: a segment's first frames are the made ones (measured Dec 8 2026: later
+                                  # segments then drifted to a dark figure with skeleton lines); False: every segment
+                                  # is made fresh from the pose and the reference, and the overlap keeps the earlier one
+    "seed_per_segment": False,
+    "follow_smooth": 6,
     "device": "mps",
     "conditioning_scale": 1.0,
     "max_frames": None,
@@ -137,6 +143,34 @@ def crop_window(box, frame_w, frame_h, aspect):
     left = min(max(cx - w / 2.0, 0.0), frame_w - w)
     top = min(max(cy - h / 2.0, 0.0), frame_h - h)
     return int(round(left)), int(round(top)), int(round(w)), int(round(h))
+
+
+def crop_windows(boxes, frame_w, frame_h, pixels, mode="follow", smooth=6):
+    """One crop window (left, top, width, height) per frame, all the same size. "fixed": one window round everywhere
+    the person goes. "follow": a window the size of the person's largest single region, centred on their region in
+    each frame (centres averaged over +-smooth frames so the window glides), so the body fills the model's grid."""
+    if mode == "fixed":
+        whole = union_box(boxes)
+        gw, gh = model_grid(whole[2] - whole[0], whole[3] - whole[1], pixels)
+        return [crop_window(whole, frame_w, frame_h, gw / gh)] * len(boxes)
+    if mode != "follow":
+        raise Refusal('crop must be "follow" or "fixed"')
+    bw = max(b[2] - b[0] for b in boxes)
+    bh = max(b[3] - b[1] for b in boxes)
+    gw, gh = model_grid(bw, bh, pixels)
+    aspect = gw / gh
+    w, h = (bh * aspect, bh) if bw / bh < aspect else (bw, bw / aspect)
+    w, h = int(round(min(w, frame_w))), int(round(min(h, frame_h)))
+    centres = [((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0) for b in boxes]
+    out = []
+    for i in range(len(boxes)):
+        near = centres[max(0, i - smooth): i + smooth + 1]
+        x = sum(c[0] for c in near) / len(near)
+        y = sum(c[1] for c in near) / len(near)
+        left = int(round(min(max(x - w / 2.0, 0.0), frame_w - w)))
+        top = int(round(min(max(y - h / 2.0, 0.0), frame_h - h)))
+        out.append((left, top, w, h))
+    return out
 
 
 def segment_plan(frames, segment_frames, overlap):
@@ -277,12 +311,11 @@ def run(request):
         if boxes[i] is None:
             near = min((j for j in range(n) if boxes[j]), key=lambda j: abs(j - i))
             boxes[i] = boxes[near]
-    whole = union_box(boxes)
-    gw0, gh0 = model_grid(whole[2] - whole[0], whole[3] - whole[1], s["pixels"])
-    cx, cy, cw, ch = crop_window(whole, fw, fh, gw0 / gh0)
+    windows = crop_windows(boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
+    cw, ch = windows[0][2], windows[0][3]
     gw, gh = model_grid(cw, ch, s["pixels"])
     sx, sy = gw / cw, gh / ch
-    log(f"{n} frames {fw}x{fh} @ {rate}; crop {cw}x{ch}+{cx}+{cy} -> model {gw}x{gh}")
+    log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
 
     masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
     if masks_dir and not (masks_dir / "person-00000.png").exists():
@@ -290,6 +323,7 @@ def run(request):
     controls, masks, crops = [], [], []
     stick = max(2, int(round(4 * gw / 512)))
     for i in range(n):
+        cx, cy = windows[i][0], windows[i][1]
         frame = Image.open(frames[i]).convert("RGB")
         crop = frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS)
         crops.append(crop)
@@ -333,7 +367,7 @@ def run(request):
         idx = list(range(start, start + length))
         video, mask = [], []
         for j, i in enumerate(idx):
-            if j < keep:
+            if j < keep and s["carry_made_frames"]:
                 video.append(made[i])
                 mask.append(Image.new("L", (gw, gh), 0))
             else:
@@ -343,7 +377,7 @@ def run(request):
                       negative_prompt=s["negative_prompt"], height=gh, width=gw, num_frames=length,
                       num_inference_steps=int(s["steps"]), guidance_scale=float(s["guidance"]),
                       conditioning_scale=float(s["conditioning_scale"]),
-                      generator=torch.Generator(device="cpu").manual_seed(int(s["seed"]) + k),
+                      generator=torch.Generator(device="cpu").manual_seed(int(s["seed"]) + (k if s["seed_per_segment"] else 0)),
                       output_type="pil").frames[0]
         if len(result) != length:
             raise Refusal(f"segment {k} returned {len(result)} frames for {length}")
@@ -364,7 +398,7 @@ def run(request):
         frame = Image.open(frames[i]).convert("RGB")
         patch = made[i].resize((cw, ch), Image.LANCZOS)
         alpha = masks[i].resize((cw, ch), Image.BILINEAR).filter(ImageFilter.GaussianBlur(s["feather"]))
-        frame.paste(patch, (cx, cy), alpha)
+        frame.paste(patch, (windows[i][0], windows[i][1]), alpha)
         frame.save(outdir / f"{i + 1:05d}.png")
     encode(outdir, rate, out)
     ow, oh, orate, oframes = probe(out)
@@ -372,10 +406,11 @@ def run(request):
         raise Refusal(f"output is {oframes} frames {ow}x{oh} @ {orate}; source is {n} frames {fw}x{fh} @ {rate}")
     return {"out": str(out), "frames": oframes, "source_frames": nframes, "size": [ow, oh], "rate": orate,
             "model": Path(request["model_dir"]).name, "device": s["device"], "model_grid": [gw, gh],
-            "crop": [cx, cy, cw, ch], "segments": segments, "load_seconds": round(load_s, 1),
+            "crop": {"mode": s["crop"], "size": [cw, ch], "first": list(windows[0][:2]), "last": list(windows[-1][:2])}, "segments": segments, "load_seconds": round(load_s, 1),
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
-                                           "overlap_frames", "box_margin", "mask_grow", "conditioning_scale")},
+                                           "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
+                                           "carry_made_frames", "seed_per_segment")},
             "region": "person silhouette" if masks_dir else "joint box"}
 
 

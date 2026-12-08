@@ -70,3 +70,14 @@ def test_person_box_grows_by_body_heights():
     x0, y0, x1, y1 = a.person_box(kp, 0.3, 0.5)
     assert (y0, y1) == (100 - 80, 260 + 80)
     assert a.person_box([[0, 0, 0.0]] * 17, 0.3, 0.5) is None
+
+
+def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box():
+    boxes = [(100 + 20 * i, 700, 400 + 20 * i, 1400) for i in range(30)]
+    wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 3)
+    assert len({(w, h) for _, _, w, h in wins}) == 1
+    for (x, y, w, h), b in zip(wins, boxes):
+        assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+        assert x <= b[0] + 30 and x + w >= b[2] - 30  # smoothing may lag a moving box by a little
+    fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+    assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
