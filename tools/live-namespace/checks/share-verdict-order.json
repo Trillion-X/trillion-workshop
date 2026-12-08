@@ -13,7 +13,10 @@
         "--test",
         "share_batch"
       ],
-      "seconds": 480
+      "seconds": 480,
+      "env": {
+        "TMPDIR": "/tmp"
+      }
     }
   ]
 }
