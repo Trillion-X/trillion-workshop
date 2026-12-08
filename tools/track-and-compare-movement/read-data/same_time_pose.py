@@ -69,7 +69,7 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                            source_size, derivative_size, joints,
                            min_confidence, min_coverage, max_time_error_s,
                            max_joint_error_fraction, min_frames, expected_frames, expected_fps,
-                           required_frame_indices=()):
+                           required_frame_indices=(), coverage_of="all_frames"):
     """Return evidence and pass/fail. Frame timestamps use the same clip origin.
 
     Sizes are (width, height); joint error is screen distance / frame height.
@@ -79,7 +79,13 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
     different aspect ratios and timing mismatches fail rather than get aligned.
     Required frame indices identify moments at which all named joints must be
     visible, independently of the general joint coverage threshold.
+    coverage_of: "all_frames" (default) counts a joint's compared frames against every frame; "source_seen_frames"
+    counts them against the frames where the source itself shows the joint, for an edit that cannot show what the
+    source hides (Dec 8 2026: the re-encoded forehand source compared with itself failed "all_frames" on r_wrist,
+    0.667, and r_elbow, 0.781, because the racket arm is hidden behind the body in a third of the frames).
     """
+    if coverage_of not in ("all_frames", "source_seen_frames"):
+        raise ValueError('coverage_of must be "all_frames" or "source_seen_frames"')
     confidence = _number(min_confidence, "confidence", 1e-12, 1)
     coverage = _number(min_coverage, "coverage", 1e-12, 1)
     tolerance = _number(max_time_error_s, "time tolerance")
@@ -117,7 +123,7 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
         return report
     for name in joints:
         idx = COCO.index(name)
-        observed_frames = 0
+        observed_frames = source_seen = 0
         worst = worst_frame = None
         missing_required = []
         missing_source, missing_derivative, over_limit = [], [], []
@@ -128,6 +134,8 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
             derivative_ok = confidence <= bc <= 1 and 0 <= bx <= dw and 0 <= by <= dh
             if not source_ok:
                 _add_frame(missing_source, frame_index)
+            else:
+                source_seen += 1
             if not derivative_ok:
                 _add_frame(missing_derivative, frame_index)
             if not (source_ok and derivative_ok):
@@ -140,8 +148,10 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                 worst, worst_frame = error, frame_index
             if error > limit:
                 _add_frame(over_limit, frame_index)
-        observed = observed_frames/len(a)
+        basis = len(a) if coverage_of == "all_frames" else source_seen
+        observed = observed_frames/basis if basis else 0.0
         report["joints"][name] = {"observed_frames": observed_frames, "coverage": observed,
+                                  "coverage_of": coverage_of, "source_seen_frames": source_seen,
                                   "max_error_fraction": worst,
                                   "missing_required_frames": missing_required,
                                   "max_error_frame_index": worst_frame,
