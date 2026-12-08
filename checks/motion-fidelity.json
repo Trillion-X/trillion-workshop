@@ -11,13 +11,23 @@
     {
       "id": "character-transform-model-free",
       "run": [
-        "python3",
+        "uv",
+        "run",
+        "--no-project",
+        "--isolated",
+        "--python",
+        "3.11",
+        "--with",
+        "pytest",
+        "--with",
+        "pillow",
+        "python",
         "-m",
         "pytest",
         "-q",
         "tools/animate-a-character-from-a-reference-video/test"
       ],
-      "seconds": 120
+      "seconds": 300
     },
     {
       "id": "motion-evidence",
