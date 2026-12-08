@@ -9,6 +9,17 @@
       "seconds": 120
     },
     {
+      "id": "character-transform-model-free",
+      "run": [
+        "python3",
+        "-m",
+        "pytest",
+        "-q",
+        "tools/animate-a-character-from-a-reference-video/test"
+      ],
+      "seconds": 120
+    },
+    {
       "id": "motion-evidence",
       "run": [
         "python3",
