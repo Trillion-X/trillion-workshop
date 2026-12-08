@@ -14,7 +14,7 @@
         "git",
         "diff",
         "--check",
-        "HEAD~3",
+        "ee3b127631843e14a68ccd001f20cac992364105",
         "HEAD"
       ],
       "seconds": 30
@@ -24,13 +24,9 @@
       "run": [
         "npm",
         "ci",
-        "--ignore-scripts",
         "--no-audit",
         "--no-fund"
       ],
-      "env": {
-        "NODE_OPTIONS": "--max-old-space-size=8192"
-      },
       "seconds": 900
     },
     {
