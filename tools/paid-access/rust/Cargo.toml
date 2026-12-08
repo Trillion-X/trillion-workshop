@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "paid-access"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[[bin]]
+name = "paid-access"
+path = "src/bin/paid_access.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The access fold orders effects as the previous owner's String.localeCompare did.
+# Exact ICU versions, as pinned by check-license-online/Cargo.toml.
+icu_collator = { version = "=2.2.1", default-features = false, features = ["compiled_data"] }
+icu_locale_core = { version = "=2.2.0", default-features = false }
+# Content identity of the commerce contract: canonical CBOR bytes, BLAKE3, "1f:<hex>",
+# the same identity signed-event-effects' canonical_hash gives (test pinned).
+blake3 = "1"
+ciborium = "0.2"
+hex = "0.4"

@@ -51,6 +51,105 @@
       { "effect_kind": "subscription.renewed", "to": "active" },
       { "effect_kind": "subscription.ended", "to": "ended" },
       { "effect_kind": "payment.refunded", "to": "ended" }
+    ],
+    "grants_access_kinds": ["license_access"],
+    "ends_access_kinds": ["revoke", "refund", "supersede"],
+    "once_payment_timings": ["one_time", "one-time", "free"]
+  },
+  "commerce_terms_comment": "The names the commerce contract (rust/src/contract.rs) writes and reads for these events, moved out of code from check-license-online commerce_contract.rs (lines 12-28, 117, 147, 151-152, 225, 305, 321, 369, 386-388, 398). Another seller or provider passes its own terms.",
+  "commerce_terms": {
+    "contract": "take-payments.signed-commerce",
+    "quote_relation": "checkout.quote_reserved",
+    "quote_effect_kind": "quote_reservation",
+    "quote_fields": [
+      "commerce_contract",
+      "checkout_attempt_id",
+      "quote_reservation_id",
+      "quote_item_key",
+      "offer_id",
+      "price_option_id",
+      "amount_due_today_cents",
+      "recurring_amount_cents",
+      "validated_amount_cents",
+      "currency",
+      "cadence",
+      "payment_mode",
+      "billing_mode",
+      "quantity",
+      "unit_count",
+      "access_refs",
+      "trial_days",
+      "canonical_plan_id",
+      "installment_count",
+      "schedule_json",
+      "order_amount_due_today_cents",
+      "order_recurring_amount_cents",
+      "email_proof_hash"
+    ],
+    "payment_fields": [
+      "commerce_contract",
+      "provider_event_id",
+      "provider_object_ref",
+      "subscription_id",
+      "payment_intent_ref",
+      "offer_id",
+      "price_option_id",
+      "amount_due_today_cents",
+      "recurring_amount_cents",
+      "validated_amount_cents",
+      "currency",
+      "payment_status",
+      "cadence",
+      "payment_mode",
+      "billing_mode",
+      "checkout_attempt_id",
+      "quantity",
+      "unit_count",
+      "installment_count",
+      "full_reversal",
+      "order_episode_ref",
+      "order_line_key",
+      "account_subject",
+      "email_proof_hash",
+      "event_id",
+      "occurred_at",
+      "fact_id",
+      "relation"
+    ],
+    "relations": {
+      "purchase": "payment.confirmed",
+      "renewal": "subscription.renewed",
+      "cancellation": "subscription.ended",
+      "refund": "payment.refunded"
+    },
+    "account_id_prefix": "bitfield-account-",
+    "payment_intent_prefixes": [
+      "pi_"
+    ],
+    "reservation_id_prefix": "quote-reserved-",
+    "guest_subject_prefix": "checkout-attempt-",
+    "provider_ref_fields": [
+      "subscription_id",
+      "payment_intent_ref",
+      "provider_object_ref",
+      "completion_ref"
+    ],
+    "quote_owned_fields": [
+      "offer_id",
+      "price_option_id",
+      "recurring_amount_cents",
+      "validated_amount_cents",
+      "cadence",
+      "payment_mode",
+      "billing_mode",
+      "quantity",
+      "unit_count",
+      "installment_count"
+    ],
+    "quote_checked_counts": [
+      "quantity",
+      "unit_count",
+      "installment_count"
     ]
   }
 }
