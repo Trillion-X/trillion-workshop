@@ -41,6 +41,41 @@ class SameTimePoseTests(unittest.TestCase):
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][0] += 25
         self.assertIn("joint_error:r_wrist", self.compare()["reasons"])
 
+    def test_review_ranges_distinguish_source_and_derivative_gaps(self):
+        idx = COCO.index("r_wrist")
+        for i in (0, 1):
+            self.a["persons"][0]["frames"][i]["kp"][idx][2] = 0
+        self.b["persons"][0]["frames"][1]["kp"][idx][2] = 0
+        self.b["persons"][0]["frames"][3]["kp"][idx][0] += 25
+        report = self.compare()
+        joint = report["joints"]["r_wrist"]
+        self.assertFalse(report["passed"])
+        self.assertEqual(joint["missing_source_frame_ranges"], [[0, 1]])
+        self.assertEqual(joint["missing_derivative_frame_ranges"], [[1, 1]])
+        self.assertEqual(joint["over_limit_frame_ranges"], [[3, 3]])
+        self.assertEqual(joint["max_error_frame_index"], 3)
+        self.assertEqual(joint["observed_frames"], 2)
+
+    def test_review_ranges_keep_contiguous_errors_and_first_maximum(self):
+        idx = COCO.index("r_wrist")
+        for i in (1, 2):
+            self.b["persons"][0]["frames"][i]["kp"][idx][1] += 25
+        joint = self.compare()["joints"]["r_wrist"]
+        self.assertEqual(joint["over_limit_frame_ranges"], [[1, 2]])
+        self.assertEqual(joint["max_error_frame_index"], 1)
+
+    def test_review_ranges_do_not_invent_a_maximum_without_evidence(self):
+        idx = COCO.index("r_wrist")
+        for f in self.b["persons"][0]["frames"]:
+            f["kp"][idx][2] = 0
+        report = self.compare()
+        joint = report["joints"]["r_wrist"]
+        self.assertFalse(report["passed"])
+        self.assertIsNone(joint["max_error_fraction"])
+        self.assertIsNone(joint["max_error_frame_index"])
+        self.assertEqual(joint["missing_derivative_frame_ranges"], [[0, 3]])
+        self.assertEqual(joint["over_limit_frame_ranges"], [])
+
     def test_time_shift(self):
         for f in self.b["persons"][0]["frames"]:
             f["t"] += .03
