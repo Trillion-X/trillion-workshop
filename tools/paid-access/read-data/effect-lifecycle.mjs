@@ -55,12 +55,13 @@ function transitionFor(effect, lifecycle) {
 
 // A transition row that `reverses` a payment (it names the attribute that says which one, such as the payment's own
 // reference) moves an episode only when that payment is the episode's latest start: a reversal of an earlier start, while a
-// later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is. When either
-// the reversal or the latest start names no payment, nobody can say they differ, and the reversal moves the episode.
-function reversesAnEarlierStart(transition, material, latestStart) {
+// later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is, and so does a
+// reversal that names no payment while the latest start names one (nobody can say it reverses that payment). Only a start
+// that names no payment (a purchase kept before payments were named) is moved by a reversal that names none either.
+function reversesAnotherStart(transition, material, latestStart) {
   const key = transition.reverses;
-  if (!present(key) || !latestStart || !present(material?.[key]) || !present(latestStart[key])) return false;
-  return String(material[key]) !== String(latestStart[key]);
+  if (!present(key) || !latestStart || !present(latestStart[key])) return false;
+  return !present(material?.[key]) || String(material[key]) !== String(latestStart[key]);
 }
 
 const occurredAt = effect => String(effect.material?.occurred_at ?? '');
@@ -77,7 +78,7 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     const ref = episodeOf(effect, lifecycle);
     const transition = transitionFor(effect, lifecycle);
     if (!ref || !transition) continue;
-    if (reversesAnEarlierStart(transition, effect.material, latestStarts.get(ref))) continue;
+    if (reversesAnotherStart(transition, effect.material, latestStarts.get(ref))) continue;
     if (transition.to === 'active') latestStarts.set(ref, object(effect.material) ? effect.material : {});
     const episode = episodes.get(ref) ?? { episode_ref: ref, offer_id: null, subject: effect.subject, state: null, started_at: null, events: [] };
     // The offer is named by the effect that starts the episode; a later effect may not know it (a renewal of a

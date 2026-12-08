@@ -115,4 +115,5 @@ behaviours!(
     a_partial_refund_of_a_subscription_payment_changes_nothing,
     a_full_refund_of_an_earlier_period_while_a_later_paid_one_runs_changes_nothing,
     a_full_refund_of_the_renewed_periods_payment_ends_it_now,
+    a_refund_naming_no_payment_leaves_a_start_that_names_one,
 );
