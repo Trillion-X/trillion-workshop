@@ -13,8 +13,8 @@
  * 3. Unusable layers are refused with every reason at once, before anything renders.
  *
  * Usage: node layer-over-video.mjs --video FILE [--sounds JSON] [--pictures JSON] [--loudness LUFS] --output FILE
- * Output (stdout, JSON, last line): { duration_seconds, expected_duration_seconds, width, height, has_audio, bytes,
- *   sounds, pictures }
+ * Output (stdout, JSON, last line): { result: { duration_seconds, expected_duration_seconds, width, height, has_audio,
+ *   bytes, sounds, pictures } }
  */
 import { execFileSync } from 'node:child_process';
 import { layerProblems, layersToEdit } from '../read-data/layers-to-edit.mjs';
@@ -80,7 +80,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const pictures = withMeasuredPictures(jsonArg(args.get('pictures'), 'pictures'), video.duration);
     const edl = layeredEdit({ video: args.get('video'), videoSeconds: video.duration, frameWidth: video.width, sounds, pictures, loudness });
     const result = renderEdl(edl, args.get('output'));
-    process.stdout.write(`${JSON.stringify({ ...result, expected_duration_seconds: Math.round(video.duration * 1000) / 1000, sounds: sounds.length, pictures: pictures.length })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { ...result, expected_duration_seconds: Math.round(video.duration * 1000) / 1000, sounds: sounds.length, pictures: pictures.length } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

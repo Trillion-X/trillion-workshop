@@ -2014,6 +2014,14 @@
         "placements": [
           "placement:your-computer"
         ],
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "a computer with an AI program installed (the claude or codex the person grants under computer.start-a-program, with its settings folder and the one work folder), the person's AI login values held in the vault (descriptor 5), and an engine door serving the tasks store and tool:take-a-task, tool:change-a-task, tool:finish-a-task and tool:run-sql-in-my-database: the run is a kept-open session (invoke.session.keep_open) that starts that AI headless on each task it takes and ends only when the engine stops it, so no sample of it exits 0",
+            "proved_on": null
+          }
+        ],
         "needs": {
           "expected_seconds": 0,
           "network_egress": true,

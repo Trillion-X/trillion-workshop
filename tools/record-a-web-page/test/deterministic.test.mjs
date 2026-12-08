@@ -38,7 +38,7 @@ async function record(url, out) {
   child.stderr.on('data', (chunk) => { stderr += chunk; });
   const status = await new Promise((done) => child.on('close', done));
   assert.equal(status, 0, stderr);
-  const result = JSON.parse(stdout.trim().split('\n').at(-1));
+  const { result } = JSON.parse(stdout.trim().split('\n').at(-1));
   const cover = createHash('sha256').update(readFileSync(join(out, 'step-pictures', 'cover.png'))).digest('hex');
   return { result, cover };
 }

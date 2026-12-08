@@ -76,7 +76,7 @@ test('a recording has the asked size, a ripple where the pointer clicked, and ev
       };
     });
     assert.equal(ran.status, 0, ran.stderr);
-    const result = JSON.parse(ran.stdout.trim().split('\n').at(-1));
+    const { result } = JSON.parse(ran.stdout.trim().split('\n').at(-1));
     assert.equal(result.width, 960);
     assert.equal(result.height, 540);
     assert.equal(result.fps, 30);

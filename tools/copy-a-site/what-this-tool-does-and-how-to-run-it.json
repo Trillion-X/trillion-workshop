@@ -237,8 +237,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -426,9 +425,48 @@
      "placement:deployed-container"
     ],
     "maker": "maker:copy-a-site",
+    "result_selector": "$",
     "verify": [
      {
       "kind": "output-number-within",
+      "output_selector": "$.result.files",
+      "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "browser_environment": true,
+      "input": { "url": "https://copy.example/", "max_pages": 2 },
+      "replies": [
+       {
+        "request": { "method": "GET", "url": "https://copy.example/" },
+        "status": 200,
+        "headers": { "content-type": "text/html" },
+        "body": "<!doctype html><html><head><title>Home</title></head><body><h1>Fresh bread daily</h1></body></html>"
+       },
+       {
+        "request": { "method": "GET", "url": "https://copy.example/sitemap.xml" },
+        "status": 404,
+        "headers": { "content-type": "text/plain" },
+        "body": "none"
+       },
+       {
+        "request": { "method": "GET", "url": "https://copy.example/favicon.ico" },
+        "status": 404,
+        "headers": { "content-type": "text/plain" },
+        "body": "none"
+       },
+       {
+        "request": { "method": "GET", "url": "http://connectivitycheck.gstatic.com/generate_204" },
+        "status": 204,
+        "body": ""
+       },
+       {
+        "request": { "method": "GET", "url": "http://clients2.google.com/time/1/current" },
+        "status": 200,
+        "body": ")]}'\n{\"current_time_millis\":1762214400000,\"server_nonce\":0}"
+       }
+      ],
+      "shape_read_at": "2026-12-08",
       "output_selector": "$.result.files",
       "at_least": 1
      }

@@ -7,7 +7,7 @@
  * render code (L069). The scene threshold (0..1, higher = fewer/harder cuts) is DATA.
  *
  * Usage: node detect-scenes.mjs <video-path> [threshold=0.3]
- * Output (stdout, JSON): { cuts: [<seconds>, ...], threshold, count }
+ * Output (stdout, JSON, last line): { result: { cuts: [<seconds>, ...], threshold, count } }
  */
 import { spawnSync } from 'node:child_process';
 
@@ -36,4 +36,4 @@ for (const m of out.matchAll(/pts_time:([0-9]+\.?[0-9]*)/g)) {
 // dedupe near-identical timestamps (within a frame)
 const deduped = cuts.filter((t, i) => i === 0 || Math.abs(t - cuts[i - 1]) > 0.04);
 
-process.stdout.write(`${JSON.stringify({ cuts: deduped, threshold, count: deduped.length })}\n`);
+process.stdout.write(`${JSON.stringify({ result: { cuts: deduped, threshold, count: deduped.length } })}\n`);

@@ -13,7 +13,7 @@
  *
  * Usage: node change-speed-over-a-range.mjs --video VIDEO --from S --to S --speed X --output FILE
  *          [--keep-from S] [--keep-to S]
- * Output (stdout, JSON): { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments }
+ * Output (stdout, JSON, last line): { result: { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments } }
  */
 import { execFileSync } from 'node:child_process';
 import { renderEdl } from './render-an-edit.mjs';
@@ -55,7 +55,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const keepFrom = Math.max(0, number('keep-from', 0));
     const keepTo = Math.min(duration, number('keep-to', duration));
     const { edl, expected_duration_seconds } = speedRangeEdl({ video, from: number('from'), to: number('to'), speed: number('speed'), keepFrom, keepTo });
-    process.stdout.write(`${JSON.stringify({ expected_duration_seconds, ...renderEdl(edl, output) })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds, ...renderEdl(edl, output) } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

@@ -23,7 +23,7 @@ Records a web page as a demo for an article or post: a headless Chromium plays a
 | events.json | `{ started_at, ended_at, frames[{t,file}], pointer[{t,x,y}], clicks[{t,x,y}], steps[{index,do,caption,began,acted,ended,target,still}], view, render }` | The one timeline both scripts read; times are seconds since 1970. |
 | `Demo` (python) | `Demo(recording, out)` then `encode()`, `mark_steps()` | Camera plan from the steps, frame drawing (`draw_frame`), idle shortening (`plan_idle_cuts`, `real_time`, `video_time`), GIF, marked pictures. |
 | `make_pointer` | `(height_px, ink, edge) -> (image, hotspot)` | The arrow pointer drawn as a shape at four times its size and reduced, with an edge and a soft shadow. |
-| result line | `{ seconds, frames, width, height, fps, video_bytes, gif_bytes, steps[{index, do, caption, found, at_seconds, picture}] }` | What the Workshop returns at `$.result`. |
+| result line | `{ result: { seconds, frames, width, height, fps, video_bytes, gif_bytes, steps[{index, do, caption, found, at_seconds, picture}] } }` | What the program prints; the row's `result_selector` is `$`, and the engine adds `files` from the row's outputs, so the Workshop returns `$.result` and `$.files`. |
 
 With `--deterministic true` the page's own clock is moved one frame at a time (`tools/headless-browser/virtual-clock.mjs`, started with `deterministic-switches.json`) instead of being watched live, so the same steps give the same frames whatever load the machine is under (`test/record-a-web-page-deterministic.test.mjs`).
 

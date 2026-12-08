@@ -2283,6 +2283,26 @@
         "kind": "ai-tool-descriptor",
         "status": "active",
         "id": "tool:keep-transcript",
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "identity": "1f:0000000000000000000000000000000000000000000000000000000000000001",
+              "transcript": {
+                "text": "Hello there.",
+                "language": "en",
+                "segments": [
+                  {
+                    "start": 0,
+                    "end": 1.2,
+                    "text": "Hello there."
+                  }
+                ]
+              }
+            }
+          }
+        ],
         "listed_on": "2026-11-20T11:00:00Z",
         "label": "Keep a transcript beside its recording",
         "job": "Keep the transcript tool:transcribe-file answered, so the next ask finds the words without hearing again",

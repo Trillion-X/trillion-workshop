@@ -78,7 +78,7 @@ async function critique(path) {
       child.once('error', error => { clearTimeout(timer); reject(error); });
       child.once('close', (code, signal) => { clearTimeout(timer); if (code === 0) resolve(output); else reject(new Error(`the critic exited ${code ?? signal}: ${errors}`)); });
     });
-    return JSON.parse(stdout.trim().split('\n').at(-1));
+    return JSON.parse(stdout.trim().split('\n').at(-1)).result;
   } finally {
     rmSync(out, { recursive: true, force: true });
     await new Promise(done => server.close(done));

@@ -183,7 +183,7 @@ test('the public critic reads named top-frame and empty same-origin iframe contr
    child.once('error',error=>{clearTimeout(timer);reject(error);});
    child.once('close',(code,signal)=>{clearTimeout(timer);if(code===0)resolve(output);else reject(new Error(`public critic exited ${code ?? signal}: ${errors}`));});
   });
-  const report=JSON.parse(stdout.trim());
+  const report=JSON.parse(stdout.trim()).result;
   assert.ok(report.findings.some(item=>item.rule==='control_name'&&item.selector?.includes('iframe:nth-of-type(1)')),'the ordinary critic finds the unnamed same-origin child-frame control');
   assert.ok(report.findings.some(item=>item.rule==='control_name'&&item.selector?.includes('iframe:nth-of-type(2)')),'the ordinary critic finds the unnamed srcdoc control');
   assert.ok(!report.findings.some(item=>item.rule==='control_name'&&!item.selector?.includes('iframe')),'the named top-frame control remains accepted');

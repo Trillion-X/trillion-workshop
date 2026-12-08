@@ -1562,8 +1562,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1657,6 +1656,7 @@
      ],
      "per": "run"
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": false,
@@ -1672,6 +1672,17 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "at": 1
+      },
+      "stand_in_programs": {
+       "ffmpeg": "for last; do :; done; printf \"stand-in frame\" > \"$last\"",
+       "python3": "printf \"stand-in picture\" > \"$3\""
+      }
      }
     ],
     "provenance": {
@@ -1926,8 +1937,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1945,27 +1955,6 @@
         "made": {
          "type": "array",
          "minItems": 1
-        }
-       }
-      },
-      "files": {
-       "type": "object",
-       "required": [
-        "made"
-       ],
-       "properties": {
-        "made": {
-         "type": "array",
-         "minItems": 1,
-         "items": {
-          "type": "object",
-          "required": [
-           "identity",
-           "bytes",
-           "media_type",
-           "name"
-          ]
-         }
         }
        }
       }
@@ -2021,6 +2010,7 @@
      ],
      "per": "run"
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 1800,
      "network_egress": false
@@ -2035,6 +2025,23 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "sound": "a tiny short crisp tick click",
+       "recipe": "click",
+       "alts": [
+        "a wooden knock"
+       ],
+       "count": 1,
+       "settings": {
+        "earshot": "sound-model"
+       }
+      },
+      "stand_in_programs": {
+       "sound-model": "dir=; while [ $# -gt 0 ]; do if [ \"$1\" = --dir ]; then dir=$2; fi; shift; done; printf RIFF > \"$dir/s000001.wav\""
+      }
      }
     ],
     "provenance": {
@@ -2269,8 +2276,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2288,27 +2294,6 @@
         "made": {
          "type": "array",
          "minItems": 1
-        }
-       }
-      },
-      "files": {
-       "type": "object",
-       "required": [
-        "made"
-       ],
-       "properties": {
-        "made": {
-         "type": "array",
-         "minItems": 1,
-         "items": {
-          "type": "object",
-          "required": [
-           "identity",
-           "bytes",
-           "media_type",
-           "name"
-          ]
-         }
         }
        }
       }
@@ -2364,6 +2349,7 @@
      ],
      "per": "run"
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 1800,
      "network_egress": false
@@ -2378,6 +2364,21 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "sound": "one laptop key press",
+       "seconds": 1,
+       "count": 1,
+       "settings": {
+        "python": "sound-model",
+        "weights": "weights"
+       }
+      },
+      "stand_in_programs": {
+       "sound-model": "dir=; while [ $# -gt 0 ]; do if [ \"$1\" = --dir ]; then dir=$2; fi; shift; done; printf RIFF > \"$dir/s000001.wav\""
+      }
      }
     ],
     "provenance": {
@@ -2612,8 +2613,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2631,27 +2631,6 @@
         "made": {
          "type": "array",
          "minItems": 1
-        }
-       }
-      },
-      "files": {
-       "type": "object",
-       "required": [
-        "made"
-       ],
-       "properties": {
-        "made": {
-         "type": "array",
-         "minItems": 1,
-         "items": {
-          "type": "object",
-          "required": [
-           "identity",
-           "bytes",
-           "media_type",
-           "name"
-          ]
-         }
         }
        }
       }
@@ -2707,6 +2686,7 @@
      ],
      "per": "run"
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 1800,
      "network_egress": false
@@ -2721,6 +2701,21 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "sound": "a soft tick",
+       "seconds": 1,
+       "count": 1,
+       "settings": {
+        "python": "sound-model",
+        "weights": "weights"
+       }
+      },
+      "stand_in_programs": {
+       "sound-model": "dir=; while [ $# -gt 0 ]; do if [ \"$1\" = --dir ]; then dir=$2; fi; shift; done; printf RIFF > \"$dir/s000001.wav\""
+      }
      }
     ],
     "provenance": {
@@ -2963,8 +2958,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2982,27 +2976,6 @@
         "made": {
          "type": "array",
          "minItems": 1
-        }
-       }
-      },
-      "files": {
-       "type": "object",
-       "required": [
-        "made"
-       ],
-       "properties": {
-        "made": {
-         "type": "array",
-         "minItems": 1,
-         "items": {
-          "type": "object",
-          "required": [
-           "identity",
-           "bytes",
-           "media_type",
-           "name"
-          ]
-         }
         }
        }
       }
@@ -3058,6 +3031,7 @@
      ],
      "per": "run"
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 1800,
      "network_egress": false
@@ -3072,6 +3046,24 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "sounds": "soft clicks",
+       "section_starts": [
+        1.5
+       ],
+       "settings": {
+        "python": "sound-model",
+        "code": "code",
+        "weights": "weights"
+       }
+      },
+      "stand_in_programs": {
+       "sound-model": "dir=; while [ $# -gt 0 ]; do if [ \"$1\" = --dir ]; then dir=$2; fi; shift; done; printf RIFF > \"$dir/s000001.wav\""
+      }
      }
     ],
     "provenance": {

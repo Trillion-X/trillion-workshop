@@ -56,7 +56,7 @@ test('the critic finds the small field and the unguarded hover, and passes the r
       child.once('error', error => { clearTimeout(timer); reject(error); });
       child.once('close', (code, signal) => { clearTimeout(timer); if (code === 0) resolve(output); else reject(new Error(`the critic exited ${code ?? signal}: ${errors}`)); });
     });
-    const report = JSON.parse(stdout.trim().split('\n').at(-1));
+    const report = JSON.parse(stdout.trim().split('\n').at(-1)).result;
     const of = rule => report.findings.filter(finding => finding.rule === rule);
     assert.deepEqual(of('input_zoom').map(finding => [finding.width, finding.text]), [['390', 'Small search']]);
     assert.match(of('input_zoom')[0].says, /14px text; a phone zooms the whole page/);

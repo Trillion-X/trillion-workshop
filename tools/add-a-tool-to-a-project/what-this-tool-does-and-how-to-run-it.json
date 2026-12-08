@@ -383,26 +383,12 @@
             ]
           }
         },
+        "result_selector": "$",
         "verify": [
           {
-            "kind": "sample-run",
-            "input": {
-              "project": ".",
-              "tool": "content-identity",
-              "from": "tools-in-this-registry.json"
-            },
-            "files": [
-              {
-                "grant": "use-git-in-a-folder",
-                "path": "package.json",
-                "text": "{\"name\":\"a-sample-project\",\"private\":true}\n"
-              },
-              {
-                "grant": "use-git-in-a-folder",
-                "path": "tools-in-this-registry.json",
-                "text": "{\"_what\": \"A stand-in registry with one real pointer: the content-identity folder of the public Workshop at one commit.\", \"tools\": {\"content-identity\": {\"repo\": \"https://github.com/Trillion-X/trillion-workshop.git\", \"path\": \"tools/content-identity\", \"commit\": \"01c2cc3a271f56ae6799b20501ab6153057aeb69\", \"files_blake3\": \"7d9e45feea11f2842e6c49bc282d9a14bcacb09879865edaf2c167d99ce50428\", \"what_it_does\": \"The one BLAKE3 content-identity owner every Workshop tool hashes through.\"}}}\n"
-              }
-            ]
+            "kind": "needs-a-machine",
+            "requires": "a computer with the system git reaching github.com and codeload.github.com, holding a git project folder with an origin remote and a registry file beside it: the sample's old failure was the missing origin (bad-from), and with an origin and the pointer's what_it_does a direct run adds the tool (read back: 10 files, identity 7d9e45fe...), but only by fetching the pinned commit over git smart-HTTP (depth-1, blob-less binary packs), which the sample runner's recorded text replies cannot stand in for, and a local clone holding the commit cannot be laid from text files",
+            "proved_on": null
           }
         ]
       }
