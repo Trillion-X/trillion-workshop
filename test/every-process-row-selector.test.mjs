@@ -22,8 +22,14 @@ import { staleReplies } from '../test-helpers/stand-in-egress.mjs';
 import { readFileSync } from 'node:fs';
 
 const unit = process.env.WORKSHOP_UNIT_FOLDER ? basename(process.env.WORKSHOP_UNIT_FOLDER) : null;
+// A row that prints its answer as JSON (invoke.stdout "json") or requires a result in its output_schema must name where its
+// answer is: a row with no result_selector is read at "$", so a program that prints { result } under a schema that
+// requires `result` (or the reverse) is refused by the engine as answer-shape-mismatch on someone's computer.
+export const namesItsAnswer = row => Array.isArray(row.invoke?.run)
+  && (typeof row.result_selector === 'string' || row.invoke.stdout === 'json' || (row.output_schema?.required ?? []).includes('result'));
 const processRows = readRows().filter(({ folder }) => unit === null || folder === unit).map(({ payload }) => payload)
-  .filter(row => Array.isArray(row.invoke?.run) && typeof row.result_selector === 'string');
+  .filter(namesItsAnswer);
+const unnamedAnswers = processRows.filter(row => typeof row.result_selector !== 'string').map(row => row.id).sort();
 // The rows unproved when the list was made (Dec 3 2026), with why: the only rows that may stay unproved. It only shrinks.
 export const unprovedAllowed = JSON.parse(readFileSync(new URL('./unproved-process-rows.json', import.meta.url), 'utf8')).rows;
 
@@ -116,6 +122,10 @@ function selectedAnswerProblem(row, last) {
   }
   return null;
 }
+
+test('every process row that prints JSON or requires a result names its result_selector', () => {
+  assert.deepEqual(unnamedAnswers, [], `a process row with stdout json or a required result that names no result_selector (name where the program's answer is, "$" or "$.result"):\n${unnamedAnswers.join('\n')}`);
+});
 
 test('a selected answer is checked against the declared shape after selection', () => {
   const output_schema = {

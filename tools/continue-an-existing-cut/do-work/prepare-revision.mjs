@@ -642,7 +642,7 @@ export function continueByOperations({ operationsFile, out }) {
     writeFileSync(join(out, 'render-stderr.txt'), ran.stderr ?? '');
     if (ran.status !== 0 || !existsSync(output)) refuse(`The render failed (exit ${ran.status}); its words are in ${join(out, 'render-stderr.txt')}.`);
     const identity = identityOfFile(output);
-    rendered = { file: output, identity, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()), renderer: { file: renderer, identity: identityOfFile(renderer) } };
+    rendered = { file: output, identity, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
     made = [{ file_identity: identity, kind: operations.kind, piece: operations.piece }];
   }
   const helper = fileURLToPath(import.meta.url);

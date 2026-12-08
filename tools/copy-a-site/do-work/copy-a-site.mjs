@@ -21,7 +21,7 @@ import { realpathSync } from 'node:fs';
 //     [--width 1280] [--height 900] [--max-file-bytes 20000000] [--browser chromium, or BROWSER_EXECUTABLE]
 //
 // Leaves <out>/site.json: { files: { "<path>": "<text>" | "data:<type>;base64,..." } }, the input publish takes as
-// it is, and prints one JSON line: { origin, pages[], viewports[], files, bytes, skipped[] }. On failure prints the reason on
+// it is, and prints one JSON line: { result: { origin, pages[], viewports[], files, bytes, skipped[] } }. On failure prints the reason on
 // standard error and exits 1.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -362,10 +362,10 @@ async function main() {
   }
   if (!files['index.html']) throw new BrowserProblem(`The start page ${start.href} could not be copied: ${skipped.map(s => s.reason).join('; ') || 'it answered no page'}.`);
   writeFileSync(join(out, 'site.json'), JSON.stringify({ files }));
-  process.stdout.write(`${JSON.stringify({ origin, pages: [...pages.keys()], remaining_paths, redirects,
+  process.stdout.write(`${JSON.stringify({ result: { origin, pages: [...pages.keys()], remaining_paths, redirects,
     viewports: [...pages].map(([path, page]) => ({ path, ...page.viewport })),
     asset_paths: [...assets].map(([address, kept]) => ({ address, file: kept.file })),
-    files: Object.keys(files).length, bytes, skipped: reportedSkipped(skipped, origin), all_skipped: skipped })}\n`);
+    files: Object.keys(files).length, bytes, skipped: reportedSkipped(skipped, origin), all_skipped: skipped } })}\n`);
 }
 
 // Run as a script (the Workshop row runs it); imported, it only lends its naming rules (pageFile, assetFile).

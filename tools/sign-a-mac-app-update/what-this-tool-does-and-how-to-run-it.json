@@ -84,10 +84,39 @@
                   "do-work"
                 ],
                 "at": "/opt/sign-a-mac-app-update"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
               }
             ]
           }
         },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "payload": "version=1.2.3\nurl=https://example.com/app-1.2.3.zip"
+            },
+            "doorOptions": {
+              "signingKeys": {
+                "mac-app-update-signing-key": "0707070707070707070707070707070707070707070707070707070707070707"
+              }
+            }
+          }
+        ],
         "provenance": {
           "source": "New: the secrets:sign operation (trillion-rust src/secrets.rs, 24a83bb98), the one way the Mac app's update record is signed without reading the key out of the vault."
         }

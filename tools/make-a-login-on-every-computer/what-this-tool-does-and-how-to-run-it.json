@@ -13,6 +13,14 @@
         "licence_class": "licence:maker-own",
         "maker": "maker:make-a-login-on-every-computer",
         "id": "tool:make-a-login-on-every-computer",
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "this computer's own vault and engine door answering secrets:put and secrets:names for the held login name (the stand-in door answers only secrets:sign), plus a reachable PostgreSQL whose operator login holds CREATEROLE: the run puts the generated connection, reads the name back, then makes the role through tool:run-sql-in-my-database, so a made-up door and connection cannot answer it and no sample can exit 0",
+            "proved_on": null
+          }
+        ],
         "placements": [
           "placement:your-computer"
         ],

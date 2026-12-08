@@ -218,8 +218,37 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "The value the script returned, bounded by the script sandbox's result_chars."
+          "oneOf": [
+            {
+              "required": [
+                "result"
+              ]
+            },
+            {
+              "required": [
+                "error"
+              ]
+            }
+          ],
+          "properties": {
+            "result": {
+              "description": "The value the script returned, bounded by the script sandbox's result_chars."
+            },
+            "error": {
+              "type": "string",
+              "description": "What to change, in words, when the script was refused or failed."
+            }
+          },
+          "description": "{ result } with the value the script returned, or { error } in words (the Mac helper's runAScript answer)."
         },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "a Mac running the person's helper host (mac-tools.json names run-a-script.mjs's runAScript export, which the file does not run as a standalone process, so a sample that starts the file prints nothing), with the Seatbelt sandbox for confined-run's read-only tier, the pinned Node 25.3.0 (macos-aarch64, checked by its BLAKE3 before the script starts), and the person's door key for the tools:run calls a script's call() makes",
+            "proved_on": null
+          }
+        ],
         "invoke": {
           "max_run_ms": 60000,
           "kind": "computer",

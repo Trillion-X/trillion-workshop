@@ -31,7 +31,7 @@ test('a 70 s follow crop renders through video-compose', () => {
     const track = Array.from({ length: 560 }, (_, i) => ({ t: i * 0.125, cx: 0.5 + 0.4 * Math.sin(i / 20), cy: 0.5 }));
     const edl = { encode: { width: 90, height: 160 }, spine: { segments: [{ kind: 'clip', id: 'r', source, reframe: { aspect_w: 9, aspect_h: 16, track } }] } };
     const out = execFileSync(process.execPath, [fileURLToPath(new URL('../do-work/render-an-edit.mjs', import.meta.url)), '--edl', JSON.stringify(edl), '--output', join(dir, 'tall.mp4')], { encoding: 'utf8' });
-    const made = JSON.parse(out.trim().split('\n').pop());
+    const made = JSON.parse(out.trim().split('\n').pop()).result;
     assert.equal(made.width, 90);
     assert.equal(made.height, 160);
     assert.ok(Math.abs(made.duration_seconds - 70) < 0.5);

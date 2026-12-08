@@ -392,11 +392,11 @@ def main() -> int:
     frames = demo.encode()
     steps = demo.mark_steps()
     events_file.unlink()
-    print(json.dumps({
+    print(json.dumps({"result": {
         "seconds": round(frames / demo.fps, 2), "frames": frames, "width": demo.output_size[0], "height": demo.output_size[1],
         "fps": demo.fps, "video_bytes": os.path.getsize(out / "demo.mp4"), "gif_bytes": os.path.getsize(out / "demo.gif"),
         "steps": steps,
-    }))
+    }}))
     return 0
 
 

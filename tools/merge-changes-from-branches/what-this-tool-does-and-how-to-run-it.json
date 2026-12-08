@@ -9,6 +9,7 @@
         "licence_class": "licence:maker-own",
         "maker": "maker:merge-changes-from-branches",
         "id": "tool:merge-changes-from-branches",
+        "result_selector": "$",
         "placements": [
           "placement:your-computer"
         ],

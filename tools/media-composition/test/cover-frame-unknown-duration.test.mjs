@@ -29,7 +29,7 @@ test('an unknown-duration WebM chooses a readable scene after its black opening'
     assert.ok(frames.some(frame => frame.t > 0 && frame.score > 0));
     assert.ok(bestPosterTime(fixture).t > 0);
     const output = join(directory, 'cover.jpg');
-    const made = JSON.parse(execFileSync(process.execPath, [maker, '--video', fixture, '--output', output, '--width', '160'], { encoding: 'utf8' }));
+    const made = JSON.parse(execFileSync(process.execPath, [maker, '--video', fixture, '--output', output, '--width', '160'], { encoding: 'utf8' })).result;
     const jpeg = readFileSync(output);
     assert.ok(made.time > 0, 'the black opening frame was not chosen');
     assert.equal(made.chosen_by, 'sharpness and exposure');

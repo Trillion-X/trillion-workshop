@@ -13,7 +13,7 @@
  *
  * Usage: node render-an-edit.mjs --edl JSON --output FILE [--workdir DIR]
  * --workdir names an existing folder video-compose makes its pieces in (kept after the render); without it a new temporary folder.
- * Output (stdout, JSON, last line): { duration_seconds, width, height, has_audio, bytes, segments }
+ * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }
  */
 import { execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
@@ -89,7 +89,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     let files = [];
     try { files = args.get('files') ? JSON.parse(args.get('files')) : []; } catch { throw new Error('The files are not JSON.'); }
     edl = withFilePaths(edl, files, '/input');
-    process.stdout.write(`${JSON.stringify(renderEdl(edl, args.get('output'), { workdir: args.get('workdir') }))}\n`);
+    process.stdout.write(`${JSON.stringify({ result: renderEdl(edl, args.get('output'), { workdir: args.get('workdir') }) })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message} [/input listing: ${inputListing}]\n`);
     process.exit(1);

@@ -15,7 +15,7 @@
  *
  * Usage: node grade-a-video.mjs --video VIDEO --output FILE [--looks "id,id" or a JSON list] [--brightness N] [--contrast N]
  *          [--saturation N] [--exposure N] [--warmth N] [--vibrance N] [--match-to VIDEO] [--match-at SECONDS]
- * Output (stdout, JSON): { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments, looks }
+ * Output (stdout, JSON, last line): { result: { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments, looks } }
  */
 import { execFileSync } from 'node:child_process';
 import { LOOKS, chooseLooks, clipColourFields } from '../read-data/looks.mjs';
@@ -52,7 +52,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     if (!(duration > 0)) throw new Error('The video has no length ffprobe can read.');
     const choice = colourChoice(args);
     const edl = { spine: { segments: [{ kind: 'clip', id: 'graded', source: video, ...clipColourFields(choice) }] } };
-    process.stdout.write(`${JSON.stringify({ expected_duration_seconds: Math.round(duration * 1000) / 1000, ...renderEdl(edl, output), looks: chooseLooks(choice.looks).map(look => look.id) })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round(duration * 1000) / 1000, ...renderEdl(edl, output), looks: chooseLooks(choice.looks).map(look => look.id) } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

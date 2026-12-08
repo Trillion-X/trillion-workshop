@@ -106,7 +106,7 @@ function lay(specs, there) {
       for (const pinned of spec.packages) {
         const library = String(pinned).replace(/^node_modules\//, '');
         if (library === pinned) continue;
-        lay([{ module: library, paths: spec.paths, at: spec.at }], there);
+        lay([{ module: library, paths: spec.paths ?? ['.'], at: spec.at }], there);
       }
       continue;
     }
@@ -335,7 +335,7 @@ export async function runRow(row, sampleInput, sample = {}) {
     }
     const workdir = invoke.workdir ? join(there, invoke.workdir) : there;
     mkdirSync(workdir, { recursive: true });
-    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path)), { recursive: true });
+    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path ?? output.folder)), { recursive: true });
     const stdio = ['pipe', 'pipe', 'pipe'];
     if (fake) stdio[invoke.records.fd ?? 3] = openSync(fake.descriptor, 'r');
     for (const [fd, read] of piped) stdio[fd] = read;

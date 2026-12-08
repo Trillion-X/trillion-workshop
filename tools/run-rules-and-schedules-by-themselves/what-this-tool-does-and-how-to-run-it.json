@@ -329,6 +329,7 @@
     "placements": [
      "placement:this-account"
     ],
+    "result_selector": "$",
     "verify": [
      {
       "kind": "sample-run",
@@ -602,6 +603,7 @@
     "maker": "maker:run-rules-and-schedules-by-themselves",
     "licence_class": "licence:maker-own",
     "placements": ["placement:this-account"],
+    "result_selector": "$",
     "verify": [
      {
       "kind": "sample-run",
@@ -841,6 +843,7 @@
     "maker": "maker:run-rules-and-schedules-by-themselves",
     "licence_class": "licence:maker-own",
     "placements": ["placement:this-account"],
+    "result_selector": "$",
     "verify": [
      {
       "kind": "sample-run",
@@ -1060,9 +1063,9 @@
      "properties": {
       "sources": { "type": "array" },
       "periods": { "type": "array" },
-      "runs_counted_over": { "type": "object" },
-      "states": { "type": "array" },
-      "results": { "type": "array" }
+      "runs_counted_over": { "type": "string" },
+      "states": { "type": "object" },
+      "results": { "type": "object" }
      }
     },
     "invoke": {
@@ -1081,7 +1084,27 @@
     "maker": "maker:run-rules-and-schedules-by-themselves",
     "licence_class": "licence:maker-own",
     "placements": ["placement:this-account"],
-    "verify": []
+    "result_selector": "$",
+    "verify": [
+     {
+      "kind": "sample-run",
+      "input": {
+       "now": "2026-12-08T12:00:00Z",
+       "sources": [
+        {
+         "source_id": "carrier:mail",
+         "kind": "carrier",
+         "label": "Mail",
+         "connected": true,
+         "arrived": [ { "id": "a1", "at": "2026-12-08T10:00:00Z", "title": "Hello" } ],
+         "rules": []
+        }
+       ]
+      },
+      "output_selector": "$.sources[0].state",
+      "equals": "healthy"
+     }
+    ]
    }
   }
  ]
