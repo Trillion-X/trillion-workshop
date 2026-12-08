@@ -589,3 +589,11 @@ test('a kernel-confirmed absent process is excluded but a live unknown remains a
   assert.deepEqual(moversRunning('pin',{list_complete:true,programs:[p]}),[]);
   assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[{...p,exited:false}]}),/complete process snapshot/);
 });
+
+test('a live process libproc will not describe is ruled out by the name the kernel gave it at exec, never by a display name',()=>{
+  // Dec 7 2026: pid 14881, root's com.apple.NRD.UpdateBrainService, gave no name, path or argv, and every move refused.
+  const p={pid:14881,name:null,executable:null,argv:null,command_complete:false,exited:false};
+  assert.deepEqual(moversRunning('pin',{list_complete:true,programs:[{...p,exec_name:'com.apple.NRD.Up'}]}),[]);
+  for(const q of [{exec_name:'node'},{exec_name:null},{},{exec_name:'system',name:'node'},{exec_name:'move-a-workshop-'}])
+    assert.throws(()=>moversRunning('pin',{list_complete:true,programs:[{...p,...q}]}),/complete process snapshot/);
+});
