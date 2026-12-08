@@ -4,7 +4,7 @@ import { realpathSync } from 'node:fs';
 // Purpose: asks one public HTTP or HTTPS address and says whether the answer meets the expectations given with it. Any check
 // that needs a public page or a public JSON answer uses this one tool; it names no product and no person.
 //
-//   input  { url, expect?: { status?, contains?: [..], json_path?, equals? } }
+//   input  { url, user_agent?, expect?: { status?, contains?: [..], json_path?, equals? } }
 //   answer { url, status, content_type, body_bytes, excerpt, ok, failed: [..], error? }
 //
 // The request goes through the public-address guard (tools/http-client/do-work/node-public-fetch.mjs): a private, loopback,
@@ -53,7 +53,12 @@ export async function checkAddress({ input, fetchImpl = nodePublicFetch() }) {
   const expect = input.expect ?? {};
   let response;
   try {
-    response = await fetchImpl(input.url, { redirect: 'follow' });
+    // Some public sources require the caller's actual, identifiable client name and contact.
+    // This is only a non-secret User-Agent; the same public-address and redirect guard still owns every request.
+    const agent = input.user_agent;
+    if (agent !== undefined && (typeof agent !== 'string' || agent.length < 3 || agent.length > 256 || !/^[\x20-\x7e]+$/.test(agent) || !agent.trim()))
+      throw new Error('user_agent must be a descriptive public client identity, 3 to 256 printable ASCII characters.');
+    response = await fetchImpl(input.url, { redirect: 'follow', ...(agent === undefined ? {} : { headers: { 'user-agent': agent } }) });
   } catch (error) {
     return { url: input.url, status: null, content_type: null, body_bytes: 0, excerpt: '', ok: false, failed: ['request'],
       error: error instanceof Error ? error.message : String(error) };
