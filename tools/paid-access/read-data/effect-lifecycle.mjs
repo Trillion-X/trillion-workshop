@@ -39,10 +39,28 @@ function episodeOf(effect, lifecycle) {
   return null;
 }
 
+// A transition row's `when` names one attribute of the effect and the values it must be among (`in`) or must not be among
+// (`not_in`, which an absent attribute is never among); a `when` that gives neither list holds for no effect.
+function whenHolds(when, material) {
+  const value = material[when.attribute];
+  if (Array.isArray(when.in) && !when.in.includes(value)) return false;
+  if (Array.isArray(when.not_in) && when.not_in.includes(value)) return false;
+  return Array.isArray(when.in) || Array.isArray(when.not_in);
+}
+
 function transitionFor(effect, lifecycle) {
   const material = object(effect.material) ? effect.material : {};
-  return (lifecycle.transitions ?? []).find(row => row.effect_kind === effect.kind
-    && (!row.when || (row.when.in ?? []).includes(material[row.when.attribute]))) ?? null;
+  return (lifecycle.transitions ?? []).find(row => row.effect_kind === effect.kind && (!row.when || whenHolds(row.when, material))) ?? null;
+}
+
+// A transition row that `reverses` a payment (it names the attribute that says which one, such as the payment's own
+// reference) moves an episode only when that payment is the episode's latest start: a reversal of an earlier start, while a
+// later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is. When either
+// the reversal or the latest start names no payment, nobody can say they differ, and the reversal moves the episode.
+function reversesAnEarlierStart(transition, material, latestStart) {
+  const key = transition.reverses;
+  if (!present(key) || !latestStart || !present(material?.[key]) || !present(latestStart[key])) return false;
+  return String(material[key]) !== String(latestStart[key]);
 }
 
 const occurredAt = effect => String(effect.material?.occurred_at ?? '');
@@ -54,10 +72,13 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
   const orders = new Map();
   const reversals = new Map();
   const reversedItems = new Map();
+  const latestStarts = new Map();
   for (const effect of [...(effects ?? [])].filter(object).sort(order)) {
     const ref = episodeOf(effect, lifecycle);
     const transition = transitionFor(effect, lifecycle);
     if (!ref || !transition) continue;
+    if (reversesAnEarlierStart(transition, effect.material, latestStarts.get(ref))) continue;
+    if (transition.to === 'active') latestStarts.set(ref, object(effect.material) ? effect.material : {});
     const episode = episodes.get(ref) ?? { episode_ref: ref, offer_id: null, subject: effect.subject, state: null, started_at: null, events: [] };
     // The offer is named by the effect that starts the episode; a later effect may not know it (a renewal of a
     // subscription bought before its offer was recorded), and then the episode keeps the one it has.

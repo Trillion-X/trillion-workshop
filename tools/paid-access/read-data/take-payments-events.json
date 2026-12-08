@@ -44,13 +44,13 @@
   ],
   "lifecycle": {
     "id": "payment-events",
-    "comment": "One purchase is one episode, found by the first of episode_keys present on the effect; later effects on the same episode (a renewal, a cancellation, a refund) move that episode's state. Adding an effect kind is one transition row.",
+    "comment": "One purchase is one episode, found by the first of episode_keys present on the effect; later effects on the same episode (a renewal, a cancellation, a refund) move that episode's state. A refund ends what the payment it names bought: a full one (full_reversal not false) of the episode's latest payment (reverses: payment_intent_ref) ends it now; a partial one, or one of an earlier payment while a later paid one runs, changes nothing. Adding an effect kind is one transition row.",
     "episode_keys": ["order_episode_ref", "subscription_id", "payment_intent_ref", "episode_ref", "provider_object_ref"],
     "transitions": [
       { "effect_kind": "payment.confirmed", "to": "active", "when": { "attribute": "payment_status", "in": ["paid", "no_payment_required"] } },
       { "effect_kind": "subscription.renewed", "to": "active" },
       { "effect_kind": "subscription.ended", "to": "ended" },
-      { "effect_kind": "payment.refunded", "to": "ended" }
+      { "effect_kind": "payment.refunded", "to": "ended", "when": { "attribute": "full_reversal", "not_in": [false] }, "reverses": "payment_intent_ref" }
     ],
     "grants_access_kinds": ["license_access"],
     "ends_access_kinds": ["revoke", "refund", "supersede"],
