@@ -1,0 +1,13 @@
+# The Python packages animate_a_character.py imports. Installed into the tool's own environment by
+# set_up_the_environment.sh (never into the computer's shared Python).
+torch>=2.6
+diffusers>=0.35
+transformers>=4.51
+accelerate>=1.6
+sentencepiece
+ftfy
+protobuf
+safetensors
+huggingface_hub>=0.30
+numpy
+pillow

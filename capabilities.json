@@ -3052,6 +3052,24 @@
                 "why": "that scores any served page against check rows; this makes the article, runs those rows over its own fields before it is published, and publishes it"
             }
         ]
+    },
+    {
+        "capability": "make a new video of a reference character (a picture, such as a plain grey mannequin) doing the same movement as the person in a source video, frame for frame, with a pose-driven video model running on this computer",
+        "owner": [
+            "tools/animate-a-character-from-a-reference-video/"
+        ],
+        "entry": "tools/animate-a-character-from-a-reference-video/what-this-tool-does-and-how-to-run-it.json",
+        "evidence": "test/test_animate_a_character.py: control frames drawn from a pose.keypoints.v1 track, segment plan covering every source frame exactly once, one output frame per source frame",
+        "distinct_from": [
+            {
+                "job": "measure whether a video moves about as much as the reference video it copies",
+                "why": "that measures two existing videos; this makes the new video"
+            },
+            {
+                "job": "make images from a prompt with a provider command",
+                "why": "that makes still pictures from words; this makes a video whose body follows a source video's measured pose"
+            }
+        ]
     }
   ]
 }
