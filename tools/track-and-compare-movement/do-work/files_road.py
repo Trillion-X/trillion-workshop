@@ -156,8 +156,8 @@ def send_direct(direct, items, timeout=3600):
     """Keep many local files in one run of the direct send road (live-namespace send-files on this computer): each file
     is named by Files' rule from its original name and the day it was last modified (/{day}/{original}, -8 hex of the
     identity when other bytes hold that name), sent once by identity, and read back before it is answered.
-    direct: {"sender": send-files-from-this-computer.mjs, "reader": the vault reader, "program": the Files program,
-    "state": its state folder}; items: [(local path, original name)]. {local path: (identity, name)} for those kept;
+    direct: {"sender": send-files-from-this-computer.mjs, "program": the Files program, "state": its state folder}
+    (a "reader" there is not passed: the sender names this computer's vault reader from its own settings); items: [(local path, original name)]. {local path: (identity, name)} for those kept;
     a refused file is missing from the answer. Each file is linked under its original name in its own folder, so the
     name carries no local organisation and the day is the file's own."""
     out = {}
@@ -171,7 +171,9 @@ def send_direct(direct, items, timeout=3600):
                 os.link(path, link)
                 identities[path] = blake3_identity(link)
                 f.write(json.dumps({"path": link, "identity": identities[path], "bytes": os.path.getsize(link)}) + "\n")
-        cmd = ["node", direct["sender"], "--reader", direct["reader"], "--program", direct["program"],
+        # the sender reads this computer's vault reader itself and refuses --reader (live-namespace 87c35684b, Dec 4
+        # 2026); passing it made every measure of make-matched-movement-clips keep nothing (run 1796725221, Dec 8)
+        cmd = ["node", direct["sender"], "--program", direct["program"],
                "--state", direct["state"], "--list", listing, "--priority", direct.get("priority", "bulk")]
         ran = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         for line in ran.stdout.splitlines():
