@@ -33,6 +33,19 @@ def blake3_identity(path):
     return "1f:" + subprocess.run(["b3sum", "--no-names", path], capture_output=True, text=True).stdout.strip()
 
 
+def find_names(call, names):
+    """[{name, identity}] for each of names that Files holds, asked of tool:your-files find_file one name at a time.
+    A file kept since the dated names (/{YYYY-MM-DD}/{original name}, Dec 1 2026) is not in the old name table the
+    workflow's find step reads (Dec 8 2026: /2026-09-10/clip-publish__made__jibran-forehand-side-2026-09-10-25_02s.mp4
+    found 0 rows there, so prepare had no target). A name Files does not hold is left out, as the SQL step leaves it."""
+    found = []
+    for name in names or []:
+        got = _op(call, "find_file", {"name_or_identity": name})
+        if str(got.get("identity", "")).startswith("1f:"):
+            found.append({"name": name, "identity": got["identity"]})
+    return found
+
+
 def fetch(call, identity, dest, seconds=1800, tries=4):
     """The file's bytes at dest, trusted only when their BLAKE3 is the identity. A transfer that breaks (measured
     Nov 28 2026: an HTTP/2 stream reset 71 files into a 250-file fetch) resumes from the bytes already here; a whole

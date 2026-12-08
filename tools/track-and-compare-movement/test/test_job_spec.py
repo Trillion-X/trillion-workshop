@@ -3,6 +3,7 @@ missing key instead of dropping it (eight settings never reached the job on Dec 
 import os
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
 import make_matched_clips as m  # noqa: E402
@@ -36,6 +37,36 @@ class JobSpec(unittest.TestCase):
 
     def test_without_a_whole_input_it_is_the_spec(self):
         self.assertEqual(m.job_spec(dict(FOUND)), FOUND)
+
+
+class NamedTargets(unittest.TestCase):
+    """A dated Files name is not in the old name table the find step reads (Dec 8 2026: 0 rows, no target)."""
+
+    def test_a_name_the_find_step_missed_is_asked_of_files(self):
+        asked = []
+
+        def find(call, names):
+            asked.append((call, names))
+            return [{"name": n, "identity": "1f:d"} for n in names if n == "/2026-09-10/b.mp4"]
+        spec = {"call": ["cli"], "targets": [{"name": "/Recordings/a.mp4", "identity": "1f:a"}],
+                "target_names": ["/Recordings/a.mp4", "/2026-09-10/b.mp4", "/2026-09-11/gone.mp4x"]}
+        got = m.with_named_targets(spec, find)
+        self.assertEqual(got, [{"name": "/Recordings/a.mp4", "identity": "1f:a"}, {"name": "/2026-09-10/b.mp4", "identity": "1f:d"}])
+        self.assertEqual(asked, [(["cli"], ["/2026-09-10/b.mp4", "/2026-09-11/gone.mp4x"])])
+
+    def test_nothing_is_asked_when_the_find_step_found_every_name(self):
+        spec = {"call": ["cli"], "targets": [{"name": "/a", "identity": "1f:a"}], "target_names": ["/a"]}
+        self.assertEqual(m.with_named_targets(spec, lambda c, n: self.fail("asked")), spec["targets"])
+
+    def test_no_names_keeps_the_found_targets(self):
+        self.assertEqual(m.with_named_targets({"call": [], "targets": None}, lambda c, n: self.fail("asked")), [])
+
+    def test_find_names_keeps_only_what_files_holds(self):
+        import files_road
+        answers = {"/2026-09-10/b.mp4": {"identity": "1f:b"}, "/x": {"code": "namespace_not_found"}}
+        with unittest.mock.patch.object(files_road, "_op", side_effect=lambda c, op, a: answers[a["name_or_identity"]]):
+            self.assertEqual(files_road.find_names(["cli"], ["/2026-09-10/b.mp4", "/x"]),
+                             [{"name": "/2026-09-10/b.mp4", "identity": "1f:b"}])
 
 
 if __name__ == "__main__":
