@@ -271,13 +271,13 @@ fn transition_for<'a>(effect: &Effect, lifecycle: &'a Value) -> Option<&'a Value
 
 /// A transition row that `reverses` a payment (it names the attribute that says which one, such as the payment's own
 /// reference) moves an episode only when that payment is the episode's latest start: a reversal of an earlier start, while
-/// a later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is. When either
-/// the reversal or the latest start names no payment, nobody can say they differ, and the reversal moves the episode.
-fn reverses_an_earlier_start(transition: &Value, effect: &Effect, latest_start: Option<&Map<String, Value>>) -> bool {
+/// a later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is, and so does
+/// a reversal that names no payment while the latest start names one (nobody can say it reverses that payment). Only a start
+/// that names no payment (a purchase kept before payments were named) is moved by a reversal that names none either.
+fn reverses_another_start(transition: &Value, effect: &Effect, latest_start: Option<&Map<String, Value>>) -> bool {
     let Some(key) = transition.get("reverses").and_then(Value::as_str).filter(|key| !key.is_empty()) else { return false; };
-    let Some(latest) = latest_start else { return false; };
-    if !present(effect.material.get(key)) || !present(latest.get(key)) { return false; }
-    js_string(effect.material.get(key)) != js_string(latest.get(key))
+    let Some(latest) = latest_start.filter(|latest| present(latest.get(key))) else { return false; };
+    !present(effect.material.get(key)) || js_string(effect.material.get(key)) != js_string(latest.get(key))
 }
 
 fn observed_lifecycle(effects: &[Effect], lifecycle: &Value) -> Result<Vec<Episode>> {
@@ -298,7 +298,7 @@ fn observed_lifecycle(effects: &[Effect], lifecycle: &Value) -> Result<Vec<Episo
         let Some(reference) = episode_of(effect, lifecycle) else { continue; };
         let Some(transition) = transition_for(effect, lifecycle) else { continue; };
         let Some(to) = transition.get("to").and_then(Value::as_str) else { bail!("A lifecycle transition must name its destination state."); };
-        if reverses_an_earlier_start(transition, effect, latest_starts.get(&reference)) { continue; }
+        if reverses_another_start(transition, effect, latest_starts.get(&reference)) { continue; }
         if to == "active" { latest_starts.insert(reference.clone(), effect.material.clone()); }
         let at = occurred_at(effect);
         let index = if let Some(index) = indexes.get(&reference) { *index } else {
