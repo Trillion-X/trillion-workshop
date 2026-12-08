@@ -157,6 +157,30 @@ class FetchSurvivesABrokenTransfer(unittest.TestCase):
             files_road.fetch(["engine"], "1f:good", self.dest)
 
 
+class SendDirectNamesNoReader(unittest.TestCase):
+    """The direct sender refuses --reader (it reads the vault reader from this computer's settings): send_direct never
+    passes one, even when the job's files_direct still names a reader."""
+
+    def test_the_sender_is_run_without_a_reader(self):
+        seen = []
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "a.json")
+        open(path, "w").write("{}")
+
+        def run(cmd, **kw):
+            seen.append(cmd)
+            listing = cmd[cmd.index("--list") + 1]
+            identity = json.loads(open(listing).readline())["identity"]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"identity": identity, "name": "/2026-12-08/a.json", "held": True}) + "\n", "")
+        with mock.patch.object(files_road.subprocess, "run", run), \
+                mock.patch.object(files_road, "blake3_identity", lambda p: "1f:abc"):
+            got = files_road.send_direct({"sender": "s.mjs", "reader": "r.sh", "program": "p", "state": "st"}, [(path, "a.json")])
+        self.assertEqual(got, {path: ("1f:abc", "/2026-12-08/a.json")})
+        self.assertNotIn("--reader", seen[0])
+        self.assertEqual(seen[0][:4], ["node", "s.mjs", "--program", "p"])
+
+
 class AShareFilesCannotGiveNowIsAskedAgain(unittest.TestCase):
     """Files answering "unavailable" (or not answering) to a share is asked again after a pause; any other refusal, or
     unavailable on every try, fails by name (Dec 8 2026: one "record supply unavailable" failed run 1796722437)."""
