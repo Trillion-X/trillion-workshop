@@ -282,7 +282,8 @@ function definitionProblems(definition, vocabulary) {
     if (step.kind === 'ask' && !named(step.config?.name)) problems.push(`${name}.config.name must say who answers: a tool id, or a binding such as the run's own actor {"$kind":"binding","select":{"from":"context","path":"actor.user_id"}}.`);
     if (step.kind === 'ask' && step.config?.name === RUN_SQL_TOOL && !hasConnectionName(step.config.input)) problems.push(noConnectionProblem(`${name}.config.input`));
     if (step.kind === 'ask') problems.push(...pinProblems(step.config?.context?.pinned, `${name}.config.context.pinned`));
-    if (step.kind === 'ask' && !toolNamed(step.config?.name) && !(nonempty(step.config.input?.do) && object(step.config.input?.submit) && step.config.input.submit.type === 'object')) problems.push(`${name}.config.input must say what is done (do) and the shape it hands back (submit, a JSON Schema with "type": "object").`);
+    // A supplied call can bind both its method and input; the execution owner checks their resolved values.
+    if (step.kind === 'ask' && !toolNamed(step.config?.name) && !(object(step.config?.name) && step.config.name.$kind === 'binding' && object(step.config.input) && step.config.input.$kind === 'binding') && !(nonempty(step.config.input?.do) && object(step.config.input?.submit) && step.config.input.submit.type === 'object')) problems.push(`${name}.config.input must say what is done (do) and the shape it hands back (submit, a JSON Schema with "type": "object").`);
     if (step.kind === 'check') {
       if (!nonempty(step.config?.subject)) problems.push(`${name}.config.subject must name the step whose output is checked.`);
       if (!Array.isArray(step.config?.rules)) problems.push(`${name}.config.rules must list the checks.`);
