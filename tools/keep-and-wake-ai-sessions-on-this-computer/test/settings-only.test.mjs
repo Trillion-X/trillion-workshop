@@ -62,3 +62,11 @@ test('the registry removes exactly the retired tool and legacy wake while preser
   const handlers=read('../harness/wake-sessions.json').handlers;
   assert.deepEqual(handlers,['./wake-handlers/keep-every-message.mjs','./wake-handlers/keep-web-chats.mjs','../../run-on-a-persons-computer/read-this-computer.mjs','../../run-on-a-persons-computer/report-progress.mjs','../../run-on-a-persons-computer/watch-this-mac.mjs','../../run-on-a-persons-computer/mac-tools.mjs']);
 });
+
+test('the retired tool has no executable package closure; unrelated shared closures remain',()=>{
+  const map=read('../../../package-files.json');
+  assert.ok(!Object.hasOwn(map,'tool:take-given-tasks-on-this-computer'));
+  for(const id of ['tool:find-stopped-ai-chats-on-this-computer','tool:answer-the-calendar-page-route','tool:render-an-edit']) {
+    assert.ok(Array.isArray(map[id]) && map[id].some(row=>row.package==='keep-and-wake-ai-sessions-on-this-computer'),id);
+  }
+});
