@@ -51,6 +51,7 @@ import { listStripeEvents } from './list-stripe-events.mjs';
 import { heldKey, makeStripeSender, StripeError } from './stripe-send.mjs';
 import { assertTestKey, rehearseAPaymentSchedule } from './rehearse-a-payment-schedule.mjs';
 import { rehearseABillingPage } from './rehearse-a-billing-page.mjs';
+import { rehearseAPayment } from './rehearse-a-payment.mjs';
 import { readStripeObjects } from './read-stripe-objects.mjs';
 export { manageUsagePricing, priceResourceUsage, keepResourceUsageObservation, settleSharedResourceCost, correctResourceUsageSettlement, readResourceUsageSettlement } from './resource-usage.mjs';
 
@@ -479,6 +480,15 @@ export async function rehearseASchedule(input, context = {}) {
  */
 export async function rehearseABillingPageInTestMode(input, context = {}) {
   return rehearseABillingPage(input, testSender(context));
+}
+
+/**
+ * Drive one payment through its life in Stripe TEST MODE, one step per run (pay, advance the clock, refund, cancel,
+ * remove), so the seller's own webhook can be watched at each step. The key is the person's held test key; anything that
+ * is not a test key is refused first.
+ */
+export async function rehearseAPaymentInTestMode(input, context = {}) {
+  return rehearseAPayment(input, testSender(context));
 }
 
 // `seller_connection` and `secret_name` are the engine's: they name the key the row mounts, and are not inputs of the read,
