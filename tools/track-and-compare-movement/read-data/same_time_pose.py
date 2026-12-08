@@ -27,8 +27,10 @@ def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
         raise ValueError("pose track needs decoded video metadata")
     if video.get("frames") != expected_frames:
         raise ValueError("decoded frame count does not match independently measured grid")
+    # Pose producers keep fps to 4 decimals (estimate_pose.py round(fps, 4)): a 24000/1001 camera file is written 23.976,
+    # 1.0e-6 from its grid, and every real NTSC-rate clip was refused (Dec 7 2026). Each frame's time is still held to the grid below.
     if not math.isclose(_number(video.get("fps"), "decoded fps", 1e-12),
-                        expected_fps, rel_tol=1e-6):
+                        expected_fps, rel_tol=1e-5):
         raise ValueError("decoded frame rate does not match independently measured grid")
     if (video.get("width"), video.get("height")) != tuple(size):
         raise ValueError("pose track frame size does not match measured video")

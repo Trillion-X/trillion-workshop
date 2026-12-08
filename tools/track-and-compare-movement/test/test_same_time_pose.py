@@ -28,6 +28,15 @@ class SameTimePoseTests(unittest.TestCase):
     def test_identical(self):
         self.assertTrue(self.compare()["passed"])
 
+    def test_ntsc_rate_written_to_four_decimals(self):
+        fps = 24000 / 1001
+        for track in (self.a, self.b):
+            track["video"]["fps"] = round(fps, 4)
+            for f in track["persons"][0]["frames"]:
+                f["t"] = round(f["i"] / fps, 4)
+        self.options["expected_fps"] = fps
+        self.assertTrue(self.compare()["passed"])
+
     def test_changed_joint(self):
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][0] += 25
         self.assertIn("joint_error:r_wrist", self.compare()["reasons"])
