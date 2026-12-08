@@ -10,7 +10,8 @@
   "no_lists_because": "This item takes existing owner inputs and returns or writes its declared artifacts; it does not maintain its own account list.",
   "workflows": [],
   "tools": [
-    "tool:prepare-a-corrected-cut-revision"
+    "tool:prepare-a-corrected-cut-revision",
+    "tool:continue-an-existing-cut"
   ],
   "instructions": [
     "1. Review original source and target continuation jobs, raw pins for edit, timeline, specification, and exact accepted source and scope corrections. Use a fresh receipt folder outside scratch. Inspect-companions only inventories; repair-companions appends an absent pinned bundle.",
