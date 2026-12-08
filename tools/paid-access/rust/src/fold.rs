@@ -251,14 +251,33 @@ fn episode_of(effect: &Effect, lifecycle: &Value) -> Option<String> {
         .find_map(|key| present(effect.material.get(key)).then(|| js_string(effect.material.get(key))))
 }
 
+/// A transition row's `when` names one attribute of the effect and the values it must be among (`in`) or must not be
+/// among (`not_in`, which an absent attribute is never among); a `when` that gives neither list holds for no effect.
+fn when_holds(when: &Value, effect: &Effect) -> bool {
+    let value = when.get("attribute").and_then(Value::as_str).and_then(|key| effect.material.get(key));
+    let among = |list: &Vec<Value>| value.map(|value| list.contains(value)).unwrap_or(false);
+    let within = when.get("in").and_then(Value::as_array);
+    let outside = when.get("not_in").and_then(Value::as_array);
+    if within.is_some_and(|list| !among(list)) || outside.is_some_and(among) { return false; }
+    within.is_some() || outside.is_some()
+}
+
 fn transition_for<'a>(effect: &Effect, lifecycle: &'a Value) -> Option<&'a Value> {
     lifecycle.get("transitions").and_then(Value::as_array)?.iter().find(|row| {
         if row.get("effect_kind").and_then(Value::as_str) != Some(effect.kind.as_str()) { return false; }
-        let Some(when) = row.get("when").filter(|when| truthy(when)) else { return true; };
-        let material = when.get("attribute").and_then(Value::as_str).and_then(|key| effect.material.get(key));
-        when.get("in").and_then(Value::as_array)
-            .map(|allowed| material.map(|value| allowed.contains(value)).unwrap_or(false)).unwrap_or(false)
+        row.get("when").filter(|when| truthy(when)).map(|when| when_holds(when, effect)).unwrap_or(true)
     })
+}
+
+/// A transition row that `reverses` a payment (it names the attribute that says which one, such as the payment's own
+/// reference) moves an episode only when that payment is the episode's latest start: a reversal of an earlier start, while
+/// a later one runs (a refund of last month's invoice after this month's was paid), leaves the episode as it is. When either
+/// the reversal or the latest start names no payment, nobody can say they differ, and the reversal moves the episode.
+fn reverses_an_earlier_start(transition: &Value, effect: &Effect, latest_start: Option<&Map<String, Value>>) -> bool {
+    let Some(key) = transition.get("reverses").and_then(Value::as_str).filter(|key| !key.is_empty()) else { return false; };
+    let Some(latest) = latest_start else { return false; };
+    if !present(effect.material.get(key)) || !present(latest.get(key)) { return false; }
+    js_string(effect.material.get(key)) != js_string(latest.get(key))
 }
 
 fn observed_lifecycle(effects: &[Effect], lifecycle: &Value) -> Result<Vec<Episode>> {
@@ -274,10 +293,13 @@ fn observed_lifecycle(effects: &[Effect], lifecycle: &Value) -> Result<Vec<Episo
     let mut orders = Vec::<(String, PaidOrder)>::new();
     let mut reversals = HashMap::<String, Vec<Reversal>>::new();
     let mut reversed_items = Vec::<(String, String)>::new();
+    let mut latest_starts = HashMap::<String, Map<String, Value>>::new();
     for effect in ordered {
         let Some(reference) = episode_of(effect, lifecycle) else { continue; };
         let Some(transition) = transition_for(effect, lifecycle) else { continue; };
         let Some(to) = transition.get("to").and_then(Value::as_str) else { bail!("A lifecycle transition must name its destination state."); };
+        if reverses_an_earlier_start(transition, effect, latest_starts.get(&reference)) { continue; }
+        if to == "active" { latest_starts.insert(reference.clone(), effect.material.clone()); }
         let at = occurred_at(effect);
         let index = if let Some(index) = indexes.get(&reference) { *index } else {
             let index = episodes.len();

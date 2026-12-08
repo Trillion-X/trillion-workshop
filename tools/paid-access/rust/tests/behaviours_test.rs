@@ -111,4 +111,8 @@ behaviours!(
     blank_subject_is_refused,
     lifecycle_without_its_kind_lists_is_refused,
     ends_access_kinds_is_read_from_the_lifecycle_row,
+    a_full_refund_of_a_subscriptions_latest_payment_ends_it_now,
+    a_partial_refund_of_a_subscription_payment_changes_nothing,
+    a_full_refund_of_an_earlier_period_while_a_later_paid_one_runs_changes_nothing,
+    a_full_refund_of_the_renewed_periods_payment_ends_it_now,
 );
