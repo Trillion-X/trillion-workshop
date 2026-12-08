@@ -73,6 +73,9 @@ DEFAULTS = {
                                   # "depth" (the source's own depth there, so the body keeps the person's shape and
                                   # limb widths) or "depth_pose" (that depth with the skeleton drawn over it)
     "conditioning_scale": 1.0,
+    "pose_opacity": 1.0,          # "depth_pose" only: how strongly the skeleton shows over the depth (0..1); below 1
+                                  # the limbs' direction and left/right colours guide the model while the depth keeps
+                                  # the body's shape, and the lines are less likely to be painted onto the body
     "max_frames": None,
     "prompt": ("A smooth matte grey mannequin with a featureless oval head, no face, no hair and no clothes, "
                "the same plain grey all over its body, moving exactly as posed. Natural daylight, sharp, realistic."),
@@ -233,6 +236,17 @@ def draw_skeleton(draw, pts, offset, scale, stick):
         x, y = (p[0] - ox) * scale[0], (p[1] - oy) * scale[1]
         r = max(2, stick // 2 + 1)
         draw.ellipse([x - r, y - r, x + r, y + r], fill=COLORS[i])
+
+
+def pose_over(picture, pts, offset, scale, stick, opacity=1.0):
+    """The skeleton drawn over a picture at `opacity` (1: the plain drawing; 0: the picture unchanged)."""
+    from PIL import Image, ImageDraw
+
+    drawn = picture.copy()
+    draw_skeleton(ImageDraw.Draw(drawn), pts, offset, scale, stick)
+    if opacity >= 1.0:
+        return drawn
+    return Image.blend(picture, drawn, max(0.0, float(opacity)))
 
 
 def draw_skeleton_mask(draw, pts, offset, scale, width):
@@ -410,7 +424,8 @@ def run(request):
         control = crop.copy()
         control.paste(depths[i] if depths else Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
         if i in by_index and s["control"] != "depth":
-            draw_skeleton(ImageDraw.Draw(control), openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick)
+            opacity = float(s["pose_opacity"]) if s["control"] == "depth_pose" else 1.0
+            control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
         controls.append(control)
         masks.append(mask)
     (work / "control").mkdir(parents=True, exist_ok=True)
@@ -474,7 +489,7 @@ def run(request):
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
                                            "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
-                                           "carry_made_frames", "seed_per_segment", "control")},
+                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity")},
             "region": "person silhouette" if masks_dir else "joint box"}
 
 

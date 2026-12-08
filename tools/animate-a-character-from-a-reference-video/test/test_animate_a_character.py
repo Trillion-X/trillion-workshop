@@ -119,3 +119,33 @@ class CharacterTransformTests(unittest.TestCase):
                     assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
                     assert x <= max(0, b[0]) and x + w >= min(1080, b[2])
                     assert y <= max(0, b[1]) and y + h >= min(1920, b[3])
+
+    def test_the_face_gives_the_head_a_front_and_the_side_cue_darkens_only_the_left_limbs(self):
+        import make_a_mannequin_picture as m
+        w, h = 256, 416
+        side = min(w, h * 0.62)
+
+        def at(name):
+            return int((w - side) / 2 + m.JOINTS[name][0] * side), int(m.JOINTS[name][1] * h)
+
+        def mid(a_, b_):
+            return tuple((p + q) // 2 for p, q in zip(at(a_), at(b_)))
+
+        plain, faced = m.draw(w, h, 150), m.draw(w, h, 150, face=True)
+        eye = (at("head")[0] - int(0.028 * side), at("head")[1])
+        assert sum(faced.getpixel(eye)) < sum(plain.getpixel(eye)) - 60      # an eye socket
+        cued = m.draw(w, h, 150, side_cue=True)
+        assert sum(cued.getpixel(mid("r_hip", "r_knee"))) < sum(plain.getpixel(mid("r_hip", "r_knee"))) - 60
+        assert cued.getpixel(mid("l_hip", "l_knee")) == plain.getpixel(mid("l_hip", "l_knee"))
+
+    def test_pose_opacity_blends_the_skeleton_over_the_depth(self):
+        from PIL import Image
+        grey = Image.new("RGB", (64, 64), (100, 100, 100))
+        kp = [[0, 0, 0]] * 17
+        kp[5], kp[7] = [10, 32, 1], [54, 32, 1]  # left shoulder to left elbow, a horizontal limb
+        pts = a.openpose_points(kp, 0.3)
+        full, faint = a.pose_over(grey, pts, (0, 0), (1, 1), 4, 1.0), a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.4)
+        assert full.getpixel((32, 32)) != (100, 100, 100)
+        for f, g in zip(full.getpixel((32, 32)), faint.getpixel((32, 32))):
+            assert abs(g - (100 + 0.4 * (f - 100))) <= 1
+        assert a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.0).getpixel((32, 32)) == (100, 100, 100)
