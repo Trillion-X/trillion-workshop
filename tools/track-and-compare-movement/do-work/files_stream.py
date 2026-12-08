@@ -6,6 +6,7 @@ import select
 import shutil
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
@@ -86,11 +87,35 @@ class FilesStreams:
                 answer = self.process.stdout.readline().strip()
                 if answer.startswith("http://127.0.0.1:") and answer.endswith("/"):
                     self.base = answer
+                    self.refused_before_reading()
                     return self
             raise StreamFailure("The local Files stream reader did not start")
         except Exception:
             self.__exit__()
             raise
+
+    def refused_before_reading(self):
+        """Ask for one byte of the first recording under the job's caller label. The stream refuses a label no lead has
+        released (caller_not_released) or one released to another run (caller_not_yours) with a 403 before any byte is
+        read. Every read in the stage would get the same refusal, and the decoders only saw an unreadable address: the
+        forehand run of Dec 8 2026 (label "nxn", never released) failed as "stream probe failed to read valid video
+        metadata". So the refusal is raised here once, by name, and is final for the stage like SourceDenied. A released
+        label reads the first block, which the decode reads next anyway; no answer at all is left to the readers."""
+        if not self.clips:
+            return
+        identity = next(iter(self.clips.values()))
+        request = urllib.request.Request(self.base + identity, headers={"Range": "bytes=0-0"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as reply:
+                reply.read()
+        except urllib.error.HTTPError as error:
+            if error.code != 403:
+                return
+            code = error.headers.get("x-files-refusal") or "refused"
+            raise SourceDenied(f"{code}: the Files stream refuses the caller label {self.job.get('stream_caller')!r} "
+                               "(a lead releases a label with live-namespace caller-read-budget.mjs release)") from None
+        except (OSError, ValueError):
+            return
 
     def read_so_far(self):
         """Bytes this run has read from Files: earlier stages plus this stage's stream."""
