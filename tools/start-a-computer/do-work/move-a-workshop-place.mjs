@@ -503,8 +503,14 @@ export function moversRunning(pin, listed = readProcessSnapshotSync()) {
     const evidence=program ? `; pid=${program.pid}; executable_known=${Boolean(program.executable)}; argv_complete=${program.command_complete}; uid=${Number.isSafeInteger(program.uid)&&program.uid>=0?program.uid:'unknown'}` : '';
     throw refused(`A complete process snapshot is unavailable, so another mover of this place cannot be ruled out. [${reason}${evidence}]`);
   };
+  // Keep the canonical reader's bounded failure category before validation replaces it.
+  const readerReasons=new Set(['argument_bound_invalid','process_reader_missing','process_reader_failed','process_reader_invalid','process_list_unreadable','process_self_missing','process_list_incomplete','process_snapshot_invalid']);
+  const readerReason=readerReasons.has(listed?.reason)?listed.reason:null;
   listed=checkedSnapshot(listed);
-  if(listed?.list_complete!==true||!Array.isArray(listed.programs))uncertain('process_snapshot_incomplete');
+  if(listed?.list_complete!==true||!Array.isArray(listed.programs)) {
+    const reason=readerReason??(readerReasons.has(listed?.reason)?listed.reason:null);
+    uncertain(reason?`process_snapshot_incomplete; reader=${reason}`:'process_snapshot_incomplete');
+  }
   const node=program=>/^node(\.exe)?$/.test(String(program??'').replace(/ \(deleted\)$/,'').split('/').pop());
   const movers=[];
   for(const program of listed.programs) {
