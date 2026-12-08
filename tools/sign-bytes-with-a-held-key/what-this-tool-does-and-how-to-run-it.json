@@ -58,9 +58,6 @@
         },
         "invoke": {
           "kind": "computer",
-          "capabilities": [
-            "start-a-program"
-          ],
           "may_reach": [],
           "workdir": "/opt/sign-bytes-with-a-held-key",
           "stdout": "json",
