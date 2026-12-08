@@ -1,21 +1,30 @@
-// A pass of take-open-work over a store that keeps the tasks as rows reads only the tasks this worker may act on, filtered
-// by the store (take-open-work.mjs invariant 8), not every open task. A real Postgres (PGlite) keeps 3,000+ open tasks handed
-// to other agents or to nobody; the worker's own assigned, held, resumable, turn and declared-shape tasks are still found,
-// and the statements a pass sends grow with those tasks, not with the thousands. All records are synthetic.
+// Preserve the shared row-store filtering checks independently of the retired task worker.
+// All data is synthetic; no account calls, claims or worker launches occur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { listOpenWork, takesUnassigned, takerCard, taskCaller, tasksThisWorkerMayTake } from '../harness/take-open-work.mjs';
-import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
+import { takesUnassigned, takerCard, taskCaller, tasksThisWorkerMayTake } from '../harness/take-open-work.mjs';
+import { recordsInTables } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
 import base from '../harness/take-open-work.json' with { type: 'json' };
 
 const NOW = new Date('2026-11-24T08:00:00.000Z');
 const ENGINE_STEPS = [{ 'told_as.source': ['workflow-step-answered'], for: ['anyone', 'ai'], 'asks.submit': true, 'asks.checks': false }];
-const settingsFor = (take_unassigned_when = []) => ({ ...base, computer_name: 'Reads Fixture', tasks_store: 'tasks-store', state_folder: tempFolder(join(tmpdir(), 'reads-own-tasks-')), working_folder: tmpdir(),
+const settingsFor = (take_unassigned_when = []) => ({ ...base, computer_name: 'Reads Fixture', tasks_store: 'tasks-store', 
   triage: undefined, work_mcp: undefined, tasks: { ...base.tasks, take_unassigned_when } });
-const meOf = settings => `ai:${takerCard(settings, 'Fixture').agent_id}`;
+const meOf = () => 'ai:synthetic-direct-actor';
+async function readMatching(direct, settings) {
+  const work = [];
+  for (const status of ['To do', 'In progress', 'Waiting']) {
+    let after = null;
+    do {
+      const page = await direct('@own-records', 'records:list', { type: 'calendar-task', where: { status },
+        matching: tasksThisWorkerMayTake(settings, [meOf()]), limit: 50, ...(after ? { after } : {}) });
+      work.push(...page.records.map(row => ({ handoff_id: row.id })));
+      after = page.next ?? null;
+    } while (after);
+  }
+  return { work };
+}
 
 async function store() {
   const db = new PGlite();
@@ -23,15 +32,13 @@ async function store() {
     sent_by text, sent_at text, taken_by text, taken_at text, finished_by text, finished_at text, outcome text, result text, summary text,
     details jsonb, plain_title text, made_at timestamptz, changed_at timestamptz);`);
   const statements = [];
-  const resource = async (address, method, input) => {
-    assert.equal(method, 'tools:run', `${method} at ${address} is not an operation this fixture serves`);
-    statements.push(input.input.sql);
-    const answer = await db.query(input.input.sql, input.input.params);
-    return { exit_code: 0, result: { rows: answer.rows } };
-  };
+  const direct = recordsInTables(async (sql, params) => {
+    statements.push(sql);
+    return (await db.query(sql, params)).rows;
+  });
   const add = (id, status, { assignees = [], taken_by = null, sent_by = null, details = {} } = {}) => db.query(
     'insert into calendar_tasks (id, title, status, assignees, taken_by, sent_by, details) values ($1, $1, $2, $3::jsonb, $4, $5, $6::jsonb)', [id, status, JSON.stringify(assignees), taken_by, sent_by, JSON.stringify(details)]);
-  const caller = settings => taskCaller(Object.assign(async () => { throw new Error('no legacy HTTP here'); }, { resource }), settings, { now: () => NOW, computer: 'Fixture' });
+  const caller = settings => readMatching(direct, settings);
   return { db, add, statements, caller };
 }
 
@@ -47,7 +54,7 @@ async function crowd(db, others) {
 
 const step = (extra = {}) => ({ told_as: { source: 'workflow-step-answered' }, for: 'anyone', asks: { do: 'Say ready', submit: { type: 'object' }, checks: [] }, ...extra });
 
-test('a pass over 3,000 open tasks handed to others reads only this worker\'s own tasks, in a few statements', async () => {
+test('the shared store filters 3,000 unrelated tasks from the synthetic direct actor, in a few statements', async () => {
   const settings = settingsFor();
   const me = meOf(settings);
   const { db, add, statements, caller } = await store();
@@ -59,7 +66,7 @@ test('a pass over 3,000 open tasks handed to others reads only this worker\'s ow
   await add('calendar-task:parked', 'Waiting', { assignees: [me], details: { continuation: { owner: me, after: '2026-11-25T08:00:00.000Z' } } });
   await add('calendar-task:turn', 'To do', { details: { source: { kind: 'chat', ref: 'claude-code:abc' } } });
 
-  const { work } = await listOpenWork(caller(settings));
+  const { work } = await caller(settings);
   assert.deepEqual(work.map(task => task.handoff_id).sort(), ['calendar-task:assigned-1', 'calendar-task:assigned-2', 'calendar-task:held', 'calendar-task:held-unnamed', 'calendar-task:parked', 'calendar-task:turn']);
   assert.ok(statements.length <= 8, `${statements.length} statements for 6 own tasks among 3,006`);
   assert.ok(statements.every(sql => /where /.test(sql) && /@>/.test(sql)), 'every read is filtered by the store');
@@ -74,6 +81,7 @@ test('a pass over 3,000 open tasks handed to others reads only this worker\'s ow
     after = rows.length > 100 ? rows[99].id : null;
   } while (after);
   assert.ok(unfiltered.length >= 20, `${unfiltered.length} pages without the filter`);
+  await db.close();
 });
 
 test('tasks that name nobody are read only when a shape of tasks.take_unassigned_when fits them (and the shipped list reads none)', async () => {
@@ -86,10 +94,11 @@ test('tasks that name nobody are read only when a shape of tasks.take_unassigned
   await add('calendar-task:step-checked', 'To do', { details: step({ asks: { do: 'x', submit: { type: 'object' }, checks: [{ id: 'c' }] } }) });
   await add('calendar-task:step-person', 'To do', { details: step({ for: 'person' }) });
   await add('calendar-task:plain', 'To do', { details: {} });
-  assert.deepEqual((await listOpenWork(caller(shipped))).work, []);
+  assert.deepEqual((await caller(shipped)).work, []);
   const declared = settingsFor(ENGINE_STEPS);
-  const { work } = await listOpenWork(caller(declared));
+  const { work } = await caller(declared);
   assert.deepEqual(work.map(task => task.handoff_id).sort(), ['calendar-task:step-a', 'calendar-task:step-b']);
+  await db.close();
 });
 
 test('the store\'s filter is the rule plan() applies: a model of it over varied tasks reads the same ids', async () => {
@@ -117,13 +126,13 @@ test('the store\'s filter is the rule plan() applies: a model of it over varied 
     return task.assignees.includes(me) || task.taken_by === me || task.continuation?.owner === me || (nobody && (turn || takesUnassigned(task, shapes)));
   };
   const expected = cases.map(valueOf).filter(model).map(task => task.id).sort();
-  const { work } = await listOpenWork(caller(settings));
+  const { work } = await caller(settings);
   assert.deepEqual(work.map(task => task.handoff_id).sort(), expected);
   assert.ok(expected.length > 8 && expected.length < cases.length, 'the cases include some read and some left');
   await db.close();
 });
 
-test('the tasks addressed to the actors this computer acts for are read, and the shared take takes them acting for that actor', async () => {
+test('the shared store filters explicitly declared actor shapes without claiming any task', async () => {
   const STEPS = { 'told_as.source': ['wf-step-answered', 'workflow-step-answered'] };
   const settings = { ...settingsFor(), tasks: { ...base.tasks, take_unassigned_when: [], acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4', when: STEPS }] } };
   const { db, add, caller } = await store();
@@ -134,7 +143,7 @@ test('the tasks addressed to the actors this computer acts for are read, and the
   await add('calendar-task:step-nobody', 'To do', { details: step() });
   await add('calendar-task:handed-between-chats', 'To do', { assignees: ['ai:codex-899639754521-on-macbook-pro-4'] });
   const tasks = caller(settings);
-  const { work } = await listOpenWork(tasks);
+  const { work } = await tasks;
   assert.deepEqual(work.map(task => task.handoff_id).sort(), ['calendar-task:step-chat', 'calendar-task:step-person']);
   await db.close();
 });
@@ -147,4 +156,9 @@ test('the alternatives name every way a worker acts on a task, and refuse a shap
   assert.deepEqual(tasksThisWorkerMayTake({ tasks: {} }, ['ai:a']).length, 3, 'with no turns and no shapes only its own tasks are read');
   assert.throws(() => tasksThisWorkerMayTake({ tasks: { take_unassigned_when: [{ for: 'anyone' }] } }, ['ai:a']), /for must be a list of values, true or false/);
   assert.throws(() => tasksThisWorkerMayTake({ tasks: { take_unassigned_when: { for: ['anyone'] } } }, ['ai:a']), /must be a list of task shapes/);
+});
+
+ test('retired identity and task adapter cannot access even the synthetic inputs', () => {
+  const trap = new Proxy({}, { get() { assert.fail('retired adapter accessed input'); } });
+  for (const fn of [taskCaller, takerCard]) assert.throws(() => fn(trap, trap), /Dedicated task taker retired/);
 });
