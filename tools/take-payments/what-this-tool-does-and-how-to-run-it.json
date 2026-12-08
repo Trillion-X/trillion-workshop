@@ -10556,7 +10556,7 @@
         "id": "tool:rehearse-a-payment-in-stripe-test-mode",
         "label": "Rehearse a payment in Stripe test mode",
         "job": "Take one test payment through its life in Stripe test mode, one step at a time, to watch what my own webhook keeps at each step before a real buyer pays",
-        "description": "Give step: pay, advance, refund, cancel or remove. pay makes a test customer on a new test clock who pays amount_cents once (a PaymentIntent) or, with interval, on a repeat (a subscription), with Stripe's test card that pays or, with card declines and an interval, the one whose charges are declined; metadata (text values) is put on the payment or the subscription as given, so your own webhook reads what it would read from a real sale. advance moves that clock on by days and answers once Stripe has finished (a repeat renews or fails as it would on that day). refund refunds a payment in full, cancel ends a subscription now, and remove deletes the clock with its customers and subscriptions. Only a Stripe test key is accepted (it must start with a test prefix, checked before anything is built); it is the test key of the seller connection that seller_connection names. Makes test objects only; no real money moves.",
+        "description": "Give step: pay, advance, refund, cancel, remove or archive. pay makes a test customer on a new test clock who pays amount_cents once (a PaymentIntent) or, with interval, on a repeat (a subscription), with a card made from Stripe's test token that pays or, with card declines and an interval, the one whose charges are declined; the card's billing email is customer_email, so the charge and any refund name the buyer as a real card would; metadata (text values) is put on the payment or the subscription as given, so your own webhook reads what it would read from a real sale. advance moves that clock on by days and answers once Stripe has finished (a repeat renews or fails as it would on that day). refund refunds a payment in full, cancel ends a subscription now, remove deletes the clock with its customers and subscriptions, and archive sets a product a repeat made to inactive (pay answers its product_id), so the rehearsal leaves nothing offered behind. Only a Stripe test key is accepted (it must start with a test prefix, checked before anything is built); it is the test key of the seller connection that seller_connection names. Makes test objects only; no real money moves.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -10568,7 +10568,8 @@
                 "advance",
                 "refund",
                 "cancel",
-                "remove"
+                "remove",
+                "archive"
               ]
             },
             "product_name": {
@@ -10630,6 +10631,10 @@
               "type": "string",
               "description": "cancel: the subscription to end now"
             },
+            "product_id": {
+              "type": "string",
+              "description": "archive: the product a repeat made (pay answers it)"
+            },
             "seller_connection": {
               "type": "string",
               "pattern": "^service_connection:stripe(:[^:]+)?$",
@@ -10669,6 +10674,15 @@
               "type": "integer"
             },
             "deleted": {
+              "type": "boolean"
+            },
+            "product_id": {
+              "type": "string"
+            },
+            "price_id": {
+              "type": "string"
+            },
+            "active": {
               "type": "boolean"
             }
           }
