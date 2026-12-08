@@ -81,3 +81,37 @@ def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box():
         assert x <= b[0] + 30 and x + w >= b[2] - 30  # smoothing may lag a moving box by a little
     fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
     assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
+
+
+def test_parts_missing_from_the_model_folder_are_read_from_components_dir(tmp_path):
+    big, small = tmp_path / "14B", tmp_path / "1.3B"
+    (big / "transformer").mkdir(parents=True)
+    for name in ("vae", "text_encoder", "tokenizer"):
+        (small / name).mkdir(parents=True)
+    assert a.component_folder(big, small, "transformer") == (big, "transformer")
+    assert a.component_folder(big, small, "vae") == (small, "vae")
+    assert a.component_folder(small, None, "vae") == (small, "vae")
+    with pytest.raises(a.Refusal):
+        a.component_folder(big, tmp_path / "empty", "vae")
+
+
+@pytest.mark.parametrize("settings, request_extra, why", [
+    ({"control": "edges"}, {}, "control must be"),
+    ({"control": "depth"}, {}, "needs depth_model_dir"),
+    ({"control": "depth_pose"}, {}, "needs depth_model_dir"),
+])
+def test_control_is_checked_before_any_work(tmp_path, settings, request_extra, why):
+    request = {"source_video": str(tmp_path / "missing.mp4"), "pose_track": "x", "reference_image": "x",
+               "model_dir": "x", "work": str(tmp_path), "out": str(tmp_path / "o.mp4"), "settings": settings,
+               **request_extra}
+    with pytest.raises(a.Refusal, match=why):
+        a.run(request)
+
+
+def test_the_jointed_mannequin_is_darker_at_each_joint():
+    import make_a_mannequin_picture as m
+    plain, jointed = m.draw(256, 416, 150), m.draw(256, 416, 150, joints=True)
+    x, y = m.JOINTS["l_knee"]
+    side = min(256, 416 * 0.62)
+    at = (int((256 - side) / 2 + x * side), int(y * 416))
+    assert sum(jointed.getpixel(at)) < sum(plain.getpixel(at)) - 60

@@ -29,6 +29,10 @@ REQUEST.json:
                                                      region is that silhouette plus the posed limbs, grown by
                                                      mask_grow body heights. Without it, the joint box is the region.
   "model_dir": "/path/Wan2.1-VACE-1.3B-diffusers",   weights fetched by set_up_the_environment.sh
+  "components_dir": "/path/other-Wan-VACE",          optional: text_encoder, tokenizer and vae read from here when
+                                                     model_dir has none (the 1.3B and 14B ship the same files)
+  "depth_model_dir": "/path/Depth-Anything-V2",      needed for control "depth" or "depth_pose" (transformers
+                                                     depth estimation, run on the same crops the model sees)
   "work": "/path/work-folder",                       frames and segments are written here
   "out": "/path/out.mp4",
   "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
@@ -65,6 +69,9 @@ DEFAULTS = {
     "seed_per_segment": False,
     "follow_smooth": 6,
     "device": "mps",
+    "control": "pose",            # what the masked region shows the model: "pose" (an OpenPose skeleton on black),
+                                  # "depth" (the source's own depth there, so the body keeps the person's shape and
+                                  # limb widths) or "depth_pose" (that depth with the skeleton drawn over it)
     "conditioning_scale": 1.0,
     "max_frames": None,
     "prompt": ("A smooth matte grey mannequin with a featureless oval head, no face, no hair and no clothes, "
@@ -271,13 +278,55 @@ def encode(folder, rate, out):
 
 # ---------- the model ----------
 
-def load_pipeline(model_dir, device):
+def component_folder(model_dir, components_dir, name):
+    """Where a pipeline part is read: model_dir/name, else components_dir/name (the 14B download leaves out the text
+    encoder, tokenizer and VAE, which are byte-identical to the 1.3B's)."""
+    own = Path(model_dir) / name
+    if own.is_dir() or not components_dir:
+        return Path(model_dir), name
+    if not (Path(components_dir) / name).is_dir():
+        raise Refusal(f"neither model_dir nor components_dir has {name}")
+    return Path(components_dir), name
+
+
+def load_pipeline(model_dir, device, components_dir=None):
     import torch
     from diffusers import AutoencoderKLWan, WanVACEPipeline
+    from transformers import AutoTokenizer, UMT5EncoderModel
 
-    vae = AutoencoderKLWan.from_pretrained(model_dir, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16)
+    root, sub = component_folder(model_dir, components_dir, "vae")
+    vae = AutoencoderKLWan.from_pretrained(root, subfolder=sub, torch_dtype=torch.float32)
+    extra = {}
+    if components_dir and not (Path(model_dir) / "text_encoder").is_dir():
+        root, sub = component_folder(model_dir, components_dir, "text_encoder")
+        extra["text_encoder"] = UMT5EncoderModel.from_pretrained(root, subfolder=sub, torch_dtype=torch.bfloat16)
+        root, sub = component_folder(model_dir, components_dir, "tokenizer")
+        extra["tokenizer"] = AutoTokenizer.from_pretrained(root, subfolder=sub)
+    pipe = WanVACEPipeline.from_pretrained(model_dir, vae=vae, torch_dtype=torch.bfloat16, **extra)
     return pipe.to(device)
+
+
+def depth_pictures(crops, model_dir, device):
+    """The depth of each crop as a grey picture (near is light), each scaled to its own 1st..99th percentile."""
+    import numpy as np
+    import torch
+    from PIL import Image
+    from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+
+    processor = AutoImageProcessor.from_pretrained(model_dir)
+    model = AutoModelForDepthEstimation.from_pretrained(model_dir).to(device).eval()
+    out = []
+    for crop in crops:
+        inputs = {k: v.to(device) for k, v in processor(images=crop, return_tensors="pt").items()}
+        with torch.no_grad():
+            depth = model(**inputs).predicted_depth
+        depth = torch.nn.functional.interpolate(depth[:, None], size=(crop.height, crop.width), mode="bicubic",
+                                                align_corners=False)[0, 0].float().cpu().numpy()
+        lo, hi = np.percentile(depth, 1), np.percentile(depth, 99)
+        grey = np.clip((depth - lo) / max(hi - lo, 1e-6), 0, 1)
+        out.append(Image.fromarray((grey * 255).astype(np.uint8)).convert("RGB"))
+    del model
+    return out
 
 
 def run(request):
@@ -287,6 +336,10 @@ def run(request):
     source = Path(request["source_video"])
     work = Path(request["work"])
     out = Path(request["out"])
+    if s["control"] not in ("pose", "depth", "depth_pose"):
+        raise Refusal('control must be "pose", "depth" or "depth_pose"')
+    if s["control"] != "pose" and not request.get("depth_model_dir"):
+        raise Refusal(f'control "{s["control"]}" needs depth_model_dir')
     for key in ("source_video", "pose_track", "reference_image", "model_dir"):
         if not Path(request[key]).exists():
             raise Refusal(f"{key} not found: {request[key]}")
@@ -325,8 +378,11 @@ def run(request):
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
         frame = Image.open(frames[i]).convert("RGB")
-        crop = frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS)
-        crops.append(crop)
+        crops.append(frame.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.LANCZOS))
+    depths = depth_pictures(crops, request["depth_model_dir"], s["device"]) if s["control"] != "pose" else None
+    for i in range(n):
+        cx, cy = windows[i][0], windows[i][1]
+        crop = crops[i]
         x0, y0, x1, y1 = boxes[i]
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
@@ -344,8 +400,8 @@ def run(request):
         else:
             ImageDraw.Draw(mask).rectangle(box, fill=255)
         control = crop.copy()
-        control.paste(Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
-        if i in by_index:
+        control.paste(depths[i] if depths else Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
+        if i in by_index and s["control"] != "depth":
             draw_skeleton(ImageDraw.Draw(control), openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick)
         controls.append(control)
         masks.append(mask)
@@ -356,7 +412,7 @@ def run(request):
     import torch
 
     t0 = time.time()
-    pipe = load_pipeline(request["model_dir"], s["device"])
+    pipe = load_pipeline(request["model_dir"], s["device"], request.get("components_dir"))
     load_s = time.time() - t0
     reference = Image.open(request["reference_image"]).convert("RGB")
     made = [None] * n
@@ -410,7 +466,7 @@ def run(request):
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
                                            "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
-                                           "carry_made_frames", "seed_per_segment")},
+                                           "carry_made_frames", "seed_per_segment", "control")},
             "region": "person silhouette" if masks_dir else "joint box"}
 
 
