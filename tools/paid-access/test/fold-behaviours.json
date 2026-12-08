@@ -1,5 +1,5 @@
 {
-  "what_this_is": "One case per behaviour of the paid-access fold: purchases, renewals, cancellations, refunds (full, above the amount paid, partial, other currency, explicit full reversal, single cart item), time windows (start + N days; valid_from <= now < expires_at), manual grants, trials, the kinds that end a grant, subject scope and refusals. Each case is the program's input (defaults below, then the case's own input) and the parts of the answer it must give. `expect` keys are compared exactly with the answer's keys of the same name; `episodes_include` matches the named fields of the episode with that episode_ref; `error` is the exact refusal. Read line by line from commerce_access.rs (check-license-online, Rust port of commit 6a1898260) and the JS owner read-data/effect-lifecycle.mjs + who-holds-access.mjs + read-granted-access-refs.ts at c4c779938.",
+  "what_this_is": "One case per behaviour of the paid-access fold (rust/tests/behaviours_test.rs runs each as its own test): purchases, renewals, cancellations, refunds (full, above the amount paid, partial, other currency, explicit full reversal, single cart item), time windows (start + N days; valid_from <= now < expires_at), manual grants, trials, the kinds that end a grant, subject scope and refusals. Each case is the program's input (defaults below, then the case's own input) and the parts of the answer it must give. `expect` keys are compared exactly with the answer's keys of the same name; `episodes_include` matches the named fields of the episode with that episode_ref; `error` is the exact refusal. Read line by line from commerce_access.rs (check-license-online, Rust port of commit 6a1898260) and the JS owner read-data/effect-lifecycle.mjs + who-holds-access.mjs + read-granted-access-refs.ts at c4c779938.",
   "defaults": {
     "subject": "member-a",
     "now_ms": 1796212800000,
@@ -27,7 +27,8 @@
         { "effect_kind": "payment.refunded", "to": "ended" }
       ],
       "grants_access_kinds": ["license_access"],
-      "ends_access_kinds": ["revoke", "refund", "supersede"]
+      "ends_access_kinds": ["revoke", "refund", "supersede"],
+      "once_payment_timings": ["one_time", "one-time", "free"]
     }
   },
   "effects": {
@@ -69,7 +70,8 @@
     { "name": "free_offer_is_held_by_everyone", "behaviour": "An offer whose every price option asks for no money is held by every buyer with no effect (commerce_access.rs 341-343).",
       "input": {}, "expect": { "held_access_refs": ["read"], "active_offers": ["club"], "capabilities": ["read"] } },
     { "name": "purchase_gives_the_offers_access", "behaviour": "A paid payment.confirmed starts an active episode; its offer's access_refs are held (247-253, 345-376).",
-      "input": { "effects": ["monthly_paid"] }, "expect": { "held_access_refs": ["coach", "drills", "read"], "active_offers": ["club", "monthly"] },
+      "input": { "effects": ["monthly_paid"] }, "expect": { "held_access_refs": ["coach", "drills", "read"], "active_offers": ["club", "monthly"],
+        "holds": [{ "access_ref": "coach", "until_ms": null }, { "access_ref": "drills", "until_ms": null }, { "access_ref": "read", "until_ms": null }], "next_change_ms": null },
       "episodes_include": [{ "episode_ref": "sub_1", "state": "active", "started_at": "2026-12-01T00:00:00Z", "offer_id": "monthly" }] },
     { "name": "unpaid_checkout_gives_nothing", "behaviour": "A payment.confirmed whose payment_status is not in the transition's `when.in` moves nothing (203-210).",
       "input": { "effects": [{ "use": "monthly_paid", "material": { "payment_status": "unpaid" } }] }, "expect": { "held_access_refs": ["read"], "episodes": [] } },
@@ -118,13 +120,14 @@
     { "name": "purchase_without_an_item_key_keeps_its_offer_access_when_its_option_is_gone", "behaviour": "A purchase that is not a cart item is held by its offer even when its price option is no longer listed (360-361).",
       "input": { "effects": [{ "use": "monthly_paid", "material": { "price_option_id": "gone-price" } }] }, "expect": { "held_access_refs": ["coach", "drills", "read"] } },
     { "name": "timed_ref_is_held_inside_its_days", "behaviour": "A price option's access_lasts_days holds that ref from the episode start for N days (308-319).",
-      "input": { "effects": ["course_paid"], "now_ms": 1796169600000 }, "expect": { "held_access_refs": ["course", "helper", "read"] } },
+      "input": { "effects": ["course_paid"], "now_ms": 1796169600000 }, "expect": { "held_access_refs": ["course", "helper", "read"],
+        "holds": [{ "access_ref": "course", "until_ms": null }, { "access_ref": "helper", "until_ms": 1796256000000 }, { "access_ref": "read", "until_ms": null }], "next_change_ms": 1796256000000 } },
     { "name": "timed_ref_ends_at_start_plus_days_exclusive", "behaviour": "now == start + N days is outside the window; the offer's other refs last with the purchase (line 317, now < started + days).",
-      "input": { "effects": ["course_paid"], "now_ms": 1796256000000 }, "expect": { "held_access_refs": ["course", "read"] } },
+      "input": { "effects": ["course_paid"], "now_ms": 1796256000000 }, "expect": { "held_access_refs": ["course", "read"], "next_change_ms": null } },
     { "name": "timed_ref_is_withheld_before_its_start", "behaviour": "now before the episode start is outside the window (line 317, now >= started).",
-      "input": { "effects": ["course_paid"], "now_ms": 1796083199999 }, "expect": { "held_access_refs": ["course", "read"] } },
+      "input": { "effects": ["course_paid"], "now_ms": 1796083199999 }, "expect": { "held_access_refs": ["course", "read"], "next_change_ms": 1796083200000 } },
     { "name": "timed_ref_is_withheld_without_a_clock", "behaviour": "With no now_ms nobody can say the window is open, so the timed ref is withheld (313, 317).",
-      "input": { "effects": ["course_paid"], "now_ms": null }, "expect": { "held_access_refs": ["course", "read"] } },
+      "input": { "effects": ["course_paid"], "now_ms": null }, "expect": { "held_access_refs": ["course", "read"], "next_change_ms": null } },
     { "name": "retired_option_keeps_the_days_it_was_sold_with", "behaviour": "A purchase under a retired price option reads that option's own days (289-294): 1 day, so day 1 is already outside.",
       "input": { "effects": ["course_paid_under_retired_option"], "now_ms": 1796169600000 }, "expect": { "held_access_refs": ["course", "read"] } },
     { "name": "allowance_rows_of_active_offers_are_the_limits", "behaviour": "A ref granted only within allowances is limited by every active offer's allowance row (378-392).",
@@ -139,13 +142,14 @@
       "expect": { "held_access_refs": ["read"], "granted_access_refs": [] } },
     { "name": "trial_pass_is_held_from_valid_from_inclusive", "behaviour": "A timed grant (a 7-day trial pass) is held when valid_from_ms <= now (line 512).",
       "input": { "manual_grant_subject": "member-a@example.test", "grants": [{ "kind": "license_access", "subject": "member-a@example.test", "object": "trial", "material": { "grant_ref": "trial-1", "valid_from_ms": 1796212800000, "expires_at_ms": 1796817600000 } }] },
-      "expect": { "held_access_refs": ["read", "trial"] } },
+      "expect": { "held_access_refs": ["read", "trial"],
+        "holds": [{ "access_ref": "read", "until_ms": null }, { "access_ref": "trial", "until_ms": 1796817600000 }], "next_change_ms": 1796817600000 } },
     { "name": "trial_pass_ends_at_expires_at_exclusive", "behaviour": "A timed grant is not held when now == expires_at_ms (line 512, now < expires).",
       "input": { "now_ms": 1796688000000, "manual_grant_subject": "member-a@example.test", "grants": [{ "kind": "license_access", "subject": "member-a@example.test", "object": "trial", "material": { "grant_ref": "trial-1", "valid_from_ms": 1796083200000, "expires_at_ms": 1796688000000 } }] },
       "expect": { "held_access_refs": ["read"] } },
     { "name": "timed_grant_is_withheld_before_valid_from", "behaviour": "A timed grant is not held before valid_from_ms (line 512).",
       "input": { "manual_grant_subject": "member-a@example.test", "grants": [{ "kind": "license_access", "subject": "member-a@example.test", "object": "trial", "material": { "grant_ref": "trial-1", "valid_from_ms": 1796212800001, "expires_at_ms": 1796817600000 } }] },
-      "expect": { "held_access_refs": ["read"] } },
+      "expect": { "held_access_refs": ["read"], "next_change_ms": 1796212800001 } },
     { "name": "timed_grant_is_withheld_without_a_clock_while_a_lasting_one_is_held", "behaviour": "With no now_ms a timed grant is withheld and a lasting grant is still held (502, 510-512).",
       "input": { "now_ms": null, "manual_grant_subject": "member-a@example.test", "grants": [
         { "kind": "license_access", "subject": "member-a@example.test", "object": "trial", "material": { "grant_ref": "trial-1", "valid_from_ms": 1796083200000, "expires_at_ms": 1796817600000 } },
@@ -200,8 +204,20 @@
       "input": { "effects": ["monthly_paid", { "use": "monthly_ended_day_2", "subject": "provider-subscription" }], "require_subject_scope": false, "now_ms": 1796342400000 },
       "expect": { "held_access_refs": ["read"] } },
     { "name": "lifecycle_without_transitions_is_refused", "behaviour": "A lifecycle row with no transitions refuses the fold (214-216).",
-      "input": { "lifecycle": { "grants_access_kinds": ["license_access"], "ends_access_kinds": ["revoke", "refund", "supersede"] } }, "error": "A lifecycle row with transitions is needed." },
+      "input": { "lifecycle": { "grants_access_kinds": ["license_access"], "ends_access_kinds": ["revoke", "refund", "supersede"], "once_payment_timings": ["one_time", "one-time", "free"] } }, "error": "A lifecycle row with transitions is needed." },
     { "name": "blank_subject_is_refused", "behaviour": "A blank subject refuses the fold (530-531).",
-      "input": { "subject": " " }, "error": "subject must name the buyer." }
+      "input": { "subject": " " }, "error": "subject must name the buyer." },
+    { "name": "lifecycle_without_its_kind_lists_is_refused", "behaviour": "Which kinds grant and end access are the lifecycle row's DATA; a row without them refuses the fold instead of guessing.",
+      "input": { "lifecycle": { "episode_keys": ["subscription_id"], "transitions": [], "grants_access_kinds": ["license_access"], "once_payment_timings": ["one_time"] } },
+      "error": "The lifecycle row must list ends_access_kinds." },
+    { "name": "ends_access_kinds_is_read_from_the_lifecycle_row", "behaviour": "A lifecycle row whose ends_access_kinds is [cancel] ends a grant by cancel and no longer by revoke.",
+      "input": { "manual_grant_subject": "member-a@example.test",
+        "lifecycle": { "episode_keys": ["subscription_id"], "transitions": [], "grants_access_kinds": ["license_access"], "ends_access_kinds": ["cancel"], "once_payment_timings": ["one_time"] },
+        "grants": [
+          { "kind": "license_access", "subject": "member-a@example.test", "object": "gift", "material": { "grant_ref": "gift-1" } },
+          { "kind": "license_access", "subject": "member-a@example.test", "object": "pass", "material": { "grant_ref": "pass-1" } },
+          { "kind": "cancel", "subject": "member-a@example.test", "material": { "revokes_grant_ref": "gift-1" } },
+          { "kind": "revoke", "subject": "member-a@example.test", "material": { "revokes_grant_ref": "pass-1" } }] },
+      "expect": { "held_access_refs": ["pass", "read"] } }
   ]
 }
