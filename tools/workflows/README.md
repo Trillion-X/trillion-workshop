@@ -138,7 +138,10 @@ step's receipt: the computer that answered it, its timing, and a pinned step's
 request key. A woken run's pinned tool step goes through its door with the pin
 (`Door::run_at`): the engine sends it to that computer by a run route made for
 that run alone by the optional managed host's run-route adapter, checked there against the
-person's held vault-receives-from. A pinned step that is not a tool step is refused.
+person's held vault-receives-from. In `wf` a door operation step (`secrets:seal-to`, `secrets:receive` and the
+like) that sets `config.computer` is met at that computer, so one run can seal a held value where it is held and
+keep it on another computer; a woken run refuses a pin on any step that is not a tool step, and `wf` refuses one on
+an ask of a person or an AI.
 
 ```sh
 cargo test --locked --manifest-path tools/workflows/crates/Cargo.toml

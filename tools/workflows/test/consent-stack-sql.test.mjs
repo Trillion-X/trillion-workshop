@@ -360,3 +360,69 @@ test('consent-stack makes a database that holds recipes refuse a loop binding of
   await client.query('INSERT INTO public.workflow_recipes (recipe, definition, input_schema) VALUES ($1, $2, $3)', ['workflow:required', recipe(bind('check.credential_name')), required]);
   assert.equal((await client.query('SELECT count(*)::int AS n FROM public.workflow_recipes')).rows[0].n, 2);
 });
+
+// A consent verdict is decided once, when the grants or the subjects change, and every read uses the saved answer (Brian, Dec 4
+// 2026: "its a one time check on the fresh"). Before, ethos_for_who_runs_it read use_grants in full 5,722,340 times in 41 hours
+// while it never changed: once per candidate checked.
+test('consent verdicts are decided when grants or subjects change, and a sweep of every material reads no grant', async (t) => {
+  const { main } = await fixture(t);
+  const grant = (id, subject, purpose, surface, effect, extra = '') => main.query(
+    `INSERT INTO use_grants (id, subject, purpose, surface, effect, evidence, given_at, recorded_by${extra ? ', holds_until' : ''})
+     VALUES ($1, $2, $3, $4, $5, 'fixture', now() - interval '1 day', 'fixture'${extra ? `, ${extra}` : ''})`, [id, subject, purpose, surface, effect]);
+  const subject = (id, material, who) => main.query(
+    `INSERT INTO material_subjects (id, material, subject, how, found_by) VALUES ($1, $2, $3, 'appears', 'fixture')`, [id, material, who]);
+  await grant('g1', 'person:ana', 'publish', '', 'allow');
+  await grant('g2', 'person:ben', '', '', 'allow');
+  await grant('g3', 'person:ben', 'publish', 'site/members-page', 'deny');
+  for (let i = 1; i <= 40; i += 1) await subject(i, `image/r${i}`, i % 3 === 0 ? 'person:cal' : i % 2 ? 'person:ana' : 'person:ben');
+  await subject(41, 'image/r2', 'person:ana');
+
+  const uses = [['publish', 'site'], ['publish', 'site/members-page'], ['members', 'members-page'], ['coach/review', ''], ['never', 'granted']];
+  const live = async (material, [purpose, surface]) => (await main.query(
+    `SELECT coalesce(bool_and(pair_decided(s.subject, s.how, $2, $3)), true) AS allowed FROM (
+       SELECT subject, how FROM material_subjects WHERE material = $1
+       UNION ALL SELECT 'unexamined', 'unexamined' WHERE NOT EXISTS (SELECT 1 FROM material_subjects WHERE material = $1)) s`,
+    [material, purpose, surface])).rows[0].allowed;
+  const saved = async (material, [purpose, surface]) => (await main.query('SELECT material_allowed($1, NULL, NULL, $2, $3) AS allowed', [material, purpose, surface])).rows[0].allowed;
+  const materials = [...Array.from({ length: 40 }, (_, i) => `image/r${i + 1}`), 'image/never-examined'];
+  for (const material of materials) for (const use of uses) assert.equal(await saved(material, use), await live(material, use), `${material} ${use}`);
+
+  const reads = async () => (await main.query(`SELECT coalesce(sum(seq_scan + coalesce(idx_scan, 0)), 0)::int AS n FROM pg_stat_xact_user_tables WHERE relname = 'use_grants'`)).rows[0].n;
+  await main.query('BEGIN');
+  const before = await reads();
+  const { rows: picked } = await main.query(`SELECT material FROM material_pickable(NULL, 'publish', 'site')`);
+  assert.equal(await reads() - before, 0, 'a sweep of every material reads the saved verdicts, never the grants');
+  await main.query('COMMIT');
+  assert.ok(picked.length > 0 && picked.length < 40);
+
+  assert.equal(await saved('image/r1', ['publish', 'site']), true);
+  const span = async (material) => (await main.query(`SELECT material_allowed($1, 0, 5, 'publish', 'site') AS allowed`, [material])).rows[0].allowed;
+  assert.equal(await span('image/r1'), false, 'a span nobody looked at is unexamined (the gap rule)');
+  await main.query(`INSERT INTO material_looked (material, span_start, span_end, looked_at, found_by) VALUES ('image/r1', 0, 5, '{0,1,2,3,4,5}', 'fixture')`);
+  assert.equal(await span('image/r1'), true, 'a span looked at with no gap over 2.1 s is decided from its people');
+  await grant('g4', 'person:ana', 'publish', 'site', 'deny');
+  assert.equal(await saved('image/r1', ['publish', 'site']), false, 'a new deny is decided as it is written');
+  await main.query(`UPDATE use_grants SET withdrawn_at = now() - interval '1 second' WHERE id = 'g4'`);
+  assert.equal(await saved('image/r1', ['publish', 'site']), true, 'a withdrawal is decided as it is written');
+
+  await grant('g5', 'person:cal', 'publish', '', 'allow', `now() + interval '1500 milliseconds'`);
+  assert.equal(await saved('image/r3', ['publish', 'site']), true);
+  const { rows: [held] } = await main.query(`SELECT valid_until IS NOT NULL AS ends FROM consent_material_verdicts WHERE material = 'image/r3' AND purpose = 'publish' AND surface = 'site'`);
+  assert.equal(held.ends, true, 'a verdict that rests on an expiring grant saves when it stops holding');
+  await main.query('SELECT pg_sleep(1.6)');
+  assert.equal(await saved('image/r3', ['publish', 'site']), false, 'past that moment the read decides again and the grant no longer counts');
+
+  await main.query(`INSERT INTO person_aliases (alias, person, source) VALUES ('dana', 'person:dana', 'fixture')`);
+  const { rows: [named] } = await main.query(`SELECT count(*)::int AS n FROM consent_pair_verdicts WHERE subject = 'person:dana' AND how IN ('named', 'quoted')`);
+  assert.ok(named.n > 0, 'a person a post may name is decided when the alias is written, not when each post is checked');
+  await main.query('BEGIN');
+  const beforePost = await reads();
+  await main.query(`SELECT * FROM consent_refusals('{"caption": "great rally from dana today", "media": ["image/r5"]}'::jsonb, 'publish', 'site')`);
+  assert.equal(await reads() - beforePost, 0, 'checking a post reads the saved verdicts, never the grants');
+  await main.query('COMMIT');
+
+  await main.query('DELETE FROM material_subjects WHERE id = 41');
+  assert.equal(await saved('image/r2', ['publish', 'site/members-page']), false);
+  await main.query('DELETE FROM material_subjects WHERE material = $1', ['image/r2']);
+  assert.equal(await saved('image/r2', ['publish', 'site']), await live('image/r2', ['publish', 'site']), 'a material left with no subject is unexamined again');
+});

@@ -1,0 +1,575 @@
+{
+  "about": "workflow:keep-each-held-name-on-its-computers: rendered from its workflow_recipes row.",
+  "records": [
+    {
+      "payload": {
+        "kind": "workflow-recipe",
+        "id": "workflow:keep-each-held-name-on-its-computers",
+        "label": "Keep each held name on the computers its rows say",
+        "job": "Make every computer's vault hold exactly the held names its held_name_places rows say (keep true: a copy there; false: none there; null or no row: left as it is), by name only: read what each named computer holds (secrets:names), decide in the rows' own database what to carry and what to remove, carry each missing copy sealed from a computer that holds it to the one that should (secrets:receiver, secrets:seal-to, secrets:receive), and remove an unwanted copy only where another computer keeps one (secrets:remove with kept_on). No value ever leaves a vault; the last copy anywhere is never removed.",
+        "produces": "Each carried and each removed held name with the computer that answered, and each name left alone with why (rows that disagree, held nowhere, the last copy).",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "store"
+          ],
+          "properties": {
+            "store": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "description": "The vault name of the login of the database that keeps held_name_places"
+                }
+              },
+              "description": "The person's own store that keeps held_name_places, reached with the login whose vault name is credential_name."
+            }
+          }
+        },
+        "definition": {
+          "id": "workflow:keep-each-held-name-on-its-computers",
+          "kind": "workflow",
+          "name": "Keep each held name on the computers its rows say",
+          "is_active": true,
+          "version": 1,
+          "uses": [
+            {
+              "id": "workflow:keep-each-held-name-on-its-computers:list-one",
+              "kind": "workflow",
+              "name": "List the held names one computer keeps",
+              "steps": [
+                {
+                  "id": "names",
+                  "kind": "ask",
+                  "config": {
+                    "name": "secrets:names",
+                    "input": {},
+                    "context": {
+                      "step_id": "names",
+                      "why": "Names only, never a value: what this computer's vault holds now."
+                    },
+                    "computer": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "computer"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "done",
+                  "kind": "return",
+                  "config": {
+                    "value": {
+                      "computer": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output.computer",
+                          "key": "names"
+                        }
+                      },
+                      "names": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output.names",
+                          "key": "names"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "from": "names",
+                  "to": "done",
+                  "kind": "always"
+                }
+              ]
+            },
+            {
+              "id": "workflow:keep-each-held-name-on-its-computers:carry-one",
+              "kind": "workflow",
+              "name": "Carry one held name sealed to one computer",
+              "steps": [
+                {
+                  "id": "receiver",
+                  "kind": "ask",
+                  "config": {
+                    "name": "secrets:receiver",
+                    "input": {},
+                    "context": {
+                      "step_id": "receiver",
+                      "why": "The receiving computer's id, which the seal names; its public receive key is not secret."
+                    },
+                    "computer": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "carry.to"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "seal",
+                  "kind": "ask",
+                  "config": {
+                    "name": "secrets:seal-to",
+                    "input": {
+                      "name": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "carry.name"
+                        }
+                      },
+                      "computer": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output.computer_id",
+                          "key": "receiver"
+                        }
+                      }
+                    },
+                    "context": {
+                      "step_id": "seal",
+                      "why": "Sealed where the value is held, to the receiving computer only; that computer's own install decides it may be sealed to (vault_seals_to)."
+                    },
+                    "computer": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "carry.from"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "keep",
+                  "kind": "ask",
+                  "config": {
+                    "name": "secrets:receive",
+                    "input": {
+                      "sealed": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output.sealed",
+                          "key": "seal"
+                        }
+                      }
+                    },
+                    "context": {
+                      "step_id": "keep",
+                      "why": "Kept create-only with the hosts it was sealed with, and only from a sender the receiving computer's held vault-receives-from lists."
+                    },
+                    "computer": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "carry.to"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "done",
+                  "kind": "return",
+                  "config": {
+                    "value": {
+                      "name": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "carry.name"
+                        }
+                      },
+                      "from": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "carry.from"
+                        }
+                      },
+                      "to": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "carry.to"
+                        }
+                      },
+                      "kept": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output",
+                          "key": "keep"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "from": "receiver",
+                  "to": "seal",
+                  "kind": "always"
+                },
+                {
+                  "from": "seal",
+                  "to": "keep",
+                  "kind": "always"
+                },
+                {
+                  "from": "keep",
+                  "to": "done",
+                  "kind": "always"
+                }
+              ]
+            },
+            {
+              "id": "workflow:keep-each-held-name-on-its-computers:remove-one",
+              "kind": "workflow",
+              "name": "Remove one held name where another computer keeps it",
+              "steps": [
+                {
+                  "id": "remove",
+                  "kind": "ask",
+                  "config": {
+                    "name": "secrets:remove",
+                    "input": {
+                      "name": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "gone.name"
+                        }
+                      },
+                      "kept_on": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "gone.kept_on"
+                        }
+                      }
+                    },
+                    "context": {
+                      "step_id": "remove",
+                      "why": "The value goes and this computer's secret row says which computers keep it, in one write; the plan never names the last copy."
+                    },
+                    "computer": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "loop",
+                        "path": "gone.on"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "done",
+                  "kind": "return",
+                  "config": {
+                    "value": {
+                      "name": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "gone.name"
+                        }
+                      },
+                      "on": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "gone.on"
+                        }
+                      },
+                      "kept_on": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "loop",
+                          "path": "gone.kept_on"
+                        }
+                      },
+                      "removed": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "path": "output",
+                          "key": "remove"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "from": "remove",
+                  "to": "done",
+                  "kind": "always"
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "id": "read-the-computers",
+              "kind": "ask",
+              "config": {
+                "name": "tool:run-sql-in-my-database",
+                "input": {
+                  "credential_name": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "store.credential_name"
+                    }
+                  },
+                  "sql": "select coalesce(jsonb_agg(distinct computer order by computer), '[]'::jsonb) as computers from held_name_places"
+                },
+                "context": {
+                  "step_id": "read-the-computers",
+                  "why": "Every computer a held_name_places row names is asked what it holds."
+                }
+              }
+            },
+            {
+              "id": "ask-each-computer",
+              "kind": "loop",
+              "config": {
+                "source": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "path": "output.rows.0.computers",
+                    "key": "read-the-computers"
+                  }
+                },
+                "item_var": "computer",
+                "parallel": true,
+                "definition_id": "workflow:keep-each-held-name-on-its-computers:list-one"
+              }
+            },
+            {
+              "id": "plan",
+              "kind": "ask",
+              "config": {
+                "name": "tool:run-sql-in-my-database",
+                "input": {
+                  "credential_name": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "store.credential_name"
+                    }
+                  },
+                  "sql": "with answered as (\n  select distinct on (got->>'computer') got->>'computer' as computer, got->'names' as names\n  from unnest($1::jsonb[]) as asked(answer),\n       jsonb_path_query(asked.answer, 'strict $.** ? (exists(@.computer) && exists(@.names))') as got\n),\nheld as (\n  select a.computer, n.name from answered a, jsonb_array_elements_text(a.names) as n(name)\n),\nnamed as (\n  select name from held\n  union select held_name from held_name_places where strpos(held_name, '*') = 0\n),\nmatched as (\n  select n.name, p.computer, p.keep, p.held_name, length(replace(p.held_name, '*', '')) as plain\n  from named n\n  join held_name_places p\n    on n.name like replace(replace(replace(replace(p.held_name, '\\', '\\\\'), '%', '\\%'), '_', '\\_'), '*', '%')\n),\ndecided as (\n  select m.name, m.computer, bool_and(m.keep) as keep,\n         count(distinct m.keep) + (bool_or(m.keep is null))::int as ways,\n         array_agg(m.held_name order by m.held_name) as rows\n  from matched m\n  where m.plain = (select max(o.plain) from matched o where o.name = m.name and o.computer = m.computer)\n  group by m.name, m.computer\n),\nholders as (\n  select h.name, h.computer, coalesce(d.ways = 1 and d.keep is false, false) as leaving, coalesce(d.ways = 1 and d.keep, false) as staying\n  from held h left join decided d on d.name = h.name and d.computer = h.computer\n),\nmissing as (\n  select d.name, d.computer as to_computer,\n         (select h.computer from holders h where h.name = d.name order by h.staying desc, h.leaving, h.computer limit 1) as from_computer\n  from decided d\n  where d.ways = 1 and d.keep and not exists (select 1 from held h where h.name = d.name and h.computer = d.computer)\n),\ngiving_up as (\n  select d.name, d.computer as on_computer,\n         array(select h.computer from holders h where h.name = d.name and h.computer <> d.computer and not h.leaving\n               order by h.staying desc, h.computer) as kept_on\n  from decided d\n  where d.ways = 1 and d.keep is false and exists (select 1 from held h where h.name = d.name and h.computer = d.computer)\n)\nselect\n  coalesce((select jsonb_agg(jsonb_build_object('name', name, 'from', from_computer, 'to', to_computer) order by name, to_computer)\n            from missing where from_computer is not null), '[]') as carry,\n  coalesce((select jsonb_agg(jsonb_build_object('name', name, 'on', on_computer, 'kept_on', to_jsonb(kept_on)) order by name, on_computer)\n            from giving_up where cardinality(kept_on) > 0), '[]') as remove,\n  coalesce((select jsonb_agg(left_alone order by left_alone->>'name', left_alone->>'computer') from (\n      select jsonb_build_object('name', name, 'computer', computer, 'why', 'its most specific rows disagree', 'rows', to_jsonb(rows)) as left_alone from decided where ways > 1\n      union all select jsonb_build_object('name', name, 'computer', to_computer, 'why', 'no computer asked holds it') from missing where from_computer is null\n      union all select jsonb_build_object('name', name, 'computer', on_computer, 'why', 'it is the last copy: no other computer keeps it') from giving_up where cardinality(kept_on) = 0\n  ) as not_done), '[]') as left_alone",
+                  "params": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "path": "output",
+                        "key": "ask-each-computer"
+                      }
+                    }
+                  ]
+                },
+                "context": {
+                  "step_id": "plan",
+                  "why": "The rows and what each computer holds decide, in the rows' own database: what to carry, what to remove, and what is left alone and why."
+                }
+              }
+            },
+            {
+              "id": "carry-each",
+              "kind": "loop",
+              "config": {
+                "source": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "path": "output.rows.0.carry",
+                    "key": "plan"
+                  }
+                },
+                "item_var": "carry",
+                "parallel": false,
+                "definition_id": "workflow:keep-each-held-name-on-its-computers:carry-one"
+              }
+            },
+            {
+              "id": "remove-each",
+              "kind": "loop",
+              "config": {
+                "source": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "path": "output.rows.0.remove",
+                    "key": "plan"
+                  }
+                },
+                "item_var": "gone",
+                "parallel": false,
+                "definition_id": "workflow:keep-each-held-name-on-its-computers:remove-one"
+              }
+            },
+            {
+              "id": "done",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "carried": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "path": "output",
+                      "key": "carry-each"
+                    }
+                  },
+                  "removed": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "path": "output",
+                      "key": "remove-each"
+                    }
+                  },
+                  "left_alone": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "steps",
+                      "path": "output.rows.0.left_alone",
+                      "key": "plan"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "edges": [
+            {
+              "from": "read-the-computers",
+              "to": "ask-each-computer",
+              "kind": "always"
+            },
+            {
+              "from": "ask-each-computer",
+              "to": "plan",
+              "kind": "always"
+            },
+            {
+              "from": "plan",
+              "to": "carry-each",
+              "kind": "always"
+            },
+            {
+              "from": "carry-each",
+              "to": "remove-each",
+              "kind": "always"
+            },
+            {
+              "from": "remove-each",
+              "to": "done",
+              "kind": "always"
+            }
+          ]
+        },
+        "fires_when": [
+          {
+            "label": "a held_name_places row was added, changed or removed",
+            "state": "On",
+            "made_by": "fires_when",
+            "evidence": "Brian, Dec 7 2026 ~9:40 PM CST: a key kept on the Mac and not on Elestio means the syncing is broken; which held names live on which computers is to be on, off or anything in between, kept so by itself.",
+            "condition": {
+              "tree": {
+                "kind": "group",
+                "combinator": "and",
+                "negate": false,
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "place",
+                    "operator": "is_any_of",
+                    "params": {
+                      "values": [
+                        "held_name_places"
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "rule",
+                    "field": "change",
+                    "operator": "is_any_of",
+                    "params": {
+                      "values": [
+                        "added",
+                        "changed",
+                        "removed"
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "rule",
+                    "field": "where",
+                    "operator": "is_any_of",
+                    "params": {
+                      "values": [
+                        "trillion_x_pursuits_for_who_runs_it-connection"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "id": "place",
+                  "kind": "choice",
+                  "path": [
+                    "place"
+                  ]
+                },
+                {
+                  "id": "change",
+                  "kind": "choice",
+                  "path": [
+                    "change"
+                  ]
+                },
+                {
+                  "id": "where",
+                  "kind": "choice",
+                  "path": [
+                    "where"
+                  ]
+                }
+              ]
+            },
+            "input": {
+              "store": {
+                "credential_name": "trillion_x_pursuits_for_who_runs_it-connection"
+              }
+            }
+          }
+        ],
+        "source": {
+          "from": "trillion_x_pursuits_for_who_runs_it.workflow_recipes",
+          "lane": "vault-held-name-places",
+          "made": "2026-12-07"
+        }
+      }
+    }
+  ]
+}
