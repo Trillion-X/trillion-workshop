@@ -167,15 +167,23 @@ def crop_windows(boxes, frame_w, frame_h, pixels, mode="follow", smooth=6):
     gw, gh = model_grid(bw, bh, pixels)
     aspect = gw / gh
     w, h = (bh * aspect, bh) if bw / bh < aspect else (bw, bw / aspect)
-    w, h = int(round(min(w, frame_w))), int(round(min(h, frame_h)))
+    # Round the visible region outwards; the crop must contain it even when
+    # its edges are fractional or the person's region crosses the frame edge.
+    visible = [(max(0, min(frame_w, math.floor(b[0]))), max(0, min(frame_h, math.floor(b[1]))),
+                max(0, min(frame_w, math.ceil(b[2]))), max(0, min(frame_h, math.ceil(b[3]))))
+               for b in boxes]
+    w = min(frame_w, max(math.ceil(w), max(b[2] - b[0] for b in visible)))
+    h = min(frame_h, max(math.ceil(h), max(b[3] - b[1] for b in visible)))
     centres = [((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0) for b in boxes]
     out = []
     for i in range(len(boxes)):
         near = centres[max(0, i - smooth): i + smooth + 1]
         x = sum(c[0] for c in near) / len(near)
         y = sum(c[1] for c in near) / len(near)
-        left = int(round(min(max(x - w / 2.0, 0.0), frame_w - w)))
-        top = int(round(min(max(y - h / 2.0, 0.0), frame_h - h)))
+        # Smoothing is a preference, not permission to cut off the person.
+        x0, y0, x1, y1 = visible[i]
+        left = min(max(round(x - w / 2.0), max(0, x1 - w)), min(frame_w - w, x0))
+        top = min(max(round(y - h / 2.0), max(0, y1 - h)), min(frame_h - h, y0))
         out.append((left, top, w, h))
     return out
 

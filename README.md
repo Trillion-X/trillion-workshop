@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1800 tools in 420 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1801 tools in 421 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -39,6 +39,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `admit-attachments-to-a-message` | `tool:admit-attachments-to-a-message` |
 | `ai-readiness` | `tool:check-a-page-for-search-and-answer-engines` |
 | `analyze-a-learners-swing` | `tool:ask-for-my-swing-analysis`, `tool:check-an-uploaded-swing`, `tool:link-lessons-to-my-swing-differences`, `tool:measure-an-asked-swing` |
+| `animate-a-character-from-a-reference-video` | `tool:animate-a-character-from-a-reference-video` |
 | `answer-questions-about-many-states` | `tool:answer-questions-about-many-states`, `tool:get-a-classifier-ready-on-this-mac` |
 | `app-release-access` | `tool:fulfill-setup-access`, `tool:read-app-distribution` |
 | `arrange-screens-in-panes` | `tool:read-pane-and-feel-settings` |
