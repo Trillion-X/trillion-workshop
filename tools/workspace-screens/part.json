@@ -4,9 +4,7 @@
   "imported_by": [
     "Trillion-X/trillion-apps"
   ],
-  "public": [
-    "web/src/"
-  ],
+  "public": [],
   "offers": [
     {
       "kind": "ai-tool-descriptor",
