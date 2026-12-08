@@ -1,0 +1,50 @@
+{
+  "drafted_from": "tool row in tools/work-on-connected-drives/what-this-tool-does-and-how-to-run-it.json, code in read-data/file-transfer.mjs (removeAFileFilesHolds), test/drives.test.mjs",
+  "start_here": "Say to your AI: \"Take the clips off my camera card that Files already holds.\" It reads each clip's identity with tool:identify-a-file-on-a-card, asks Files for that identity, and runs tool:remove-a-file-files-holds-from-a-card only for a card you granted by its volume identity.",
+  "lists": [],
+  "no_lists_because": "It removes the one file it is given and keeps no list of its own; the cards a person granted are data on the workflow that calls it.",
+  "workflows": [
+    "workflow:keep-each-clip-on-a-camera-card"
+  ],
+  "tools": [
+    "tool:remove-a-file-files-holds-from-a-card",
+    "tool:identify-a-file-on-a-card"
+  ],
+  "instructions": [
+    "1. Grant the card once: put an entry {volume_identity, granted_by, reason, granted_at} for it in the granted_cards data of the workflow that calls this tool. The volume identity is the text in the card's .fseventsd/fseventsd-uuid file; a card is never granted by its name or path.",
+    "2. Run tool:identify-a-file-on-a-card with {\"card\":\"/Volumes/CARD\",\"path\":\"/Volumes/CARD/M4ROOT/CLIP/C0001.MP4\"}; it answers identity, size, mtime_ns and ino and changes nothing.",
+    "3. Ask Files for that identity (find_file by the identity) and give its answer as held; then run tool:remove-a-file-files-holds-from-a-card with the card, path, the identify answer, held, granted_cards and computer {\"change-a-folder\":{\"folder\":\"/Volumes/CARD\"}}.",
+    "4. Read the answer: removed true with the path, identity, size, the card's volume identity and who granted it. A refusal (403 no grant, 409 Files does not hold these bytes or the file changed) means the file is still on the card."
+  ],
+  "worked_examples": [
+    {
+      "title": "A clip Files holds leaves a granted card",
+      "ask": "Take the clips off my camera card that Files already holds.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:remove-a-file-files-holds-from-a-card",
+            "input": {
+              "card": "/Volumes/CARD",
+              "path": "/Volumes/CARD/M4ROOT/CLIP/C0001.MP4",
+              "identity": "1f:0000000000000000000000000000000000000000000000000000000000000000",
+              "size": 1000,
+              "mtime_ns": "1790000000000000000",
+              "ino": "42",
+              "held": { "identity": "1f:0000000000000000000000000000000000000000000000000000000000000000", "byte_length": 1000 },
+              "granted_cards": [ { "volume_identity": "0A1B2C3D-0000-4000-8000-00000000CAFE", "granted_by": "the person", "reason": "their own card", "granted_at": "2026-01-01T00:00:00Z" } ],
+              "computer": { "change-a-folder": { "folder": "/Volumes/CARD" } }
+            }
+          }
+        }
+      },
+      "workflow": "workflow:keep-each-clip-on-a-camera-card",
+      "step": "remove",
+      "given": "Synthetic setup: the card's volume identity is in granted_cards, Files answers for the clip's identity with the same byte length, and the clip is unchanged since identify. test/drives.test.mjs runs it on a pretend card.",
+      "hands_back": "{\"removed\":true,\"path\":\"/Volumes/CARD/M4ROOT/CLIP/C0001.MP4\",\"identity\":\"1f:00...\",\"size\":1000,\"volume_identity\":\"0A1B2C3D-0000-4000-8000-00000000CAFE\",\"granted_by\":\"the person\",\"reason\":\"their own card\"}; the clip is gone from the card. A card with no grant answers 403 and every file stays."
+    }
+  ]
+}
