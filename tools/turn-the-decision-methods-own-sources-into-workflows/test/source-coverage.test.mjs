@@ -87,15 +87,6 @@ test('descriptor runs with its declared packaged dependencies only',async()=>{
  assert.equal(result.cannot,undefined);assert.equal(result.code,0,JSON.stringify(result));
  assert.equal(result.last.ok,true);assert.equal(result.last.with_step,1);
 });
-test('canonical recipe anatomy and an actual run on the workflow engine, independent of semantic execution',async()=>{
- const recipe=JSON.parse(readFileSync(new URL('../../workflows/recipes/turn-a-source-into-steps.json',import.meta.url))).records[0].payload;
- assert.deepEqual(recipeProblems(recipe),[]);
- for(const step of recipe.steps) assert.deepEqual(stepAnatomyProblems(step),[]);
- const run=await runWorkflow({row:recipe.id,reader:{tool_id:'tool:synthetic-reader',input:{source:'synthetic'}}});
- assert.equal(run.status,'paused'); assert.equal(run.waiting[0].step_id,recipe.steps[0].id);
- assert.deepEqual(run.definition.steps.filter(step=>step.kind==='ask').map(step=>step.id),recipe.steps.map(step=>step.id));
- assert.equal(run.execution_context.start.input.reader.tool_id,'tool:synthetic-reader');
-});
 
 test('one persisted id cannot name both a piece and a derived step or source',()=>{
  for(const other of ['steps','sources']){

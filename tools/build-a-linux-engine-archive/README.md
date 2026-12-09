@@ -12,7 +12,7 @@ The program steps of a workflow that keeps one prebuilt linux x86_64 engine arch
 | `build` | exports the commit, builds the cargo `package` and its `binary` in a `linux/amd64` container (`rust:1.93-bookworm`, caches in `cache_folder` under the home folder), packs the archive, hashes it and the program | a program whose bytes name a different commit than the asked one, or none (`embeddedCommitProblem`): the commit sits beside every refusal code of the program, so a stale program left by an earlier build is caught |
 | `verify` | reads the archive back from its public address: HEAD answers 200, the bytes' BLAKE3 equals the built one, the program inside has the built BLAKE3 and the asked commit | any difference |
 
-The upload (`tool:put-an-object-in-an-s3-store`) and the row (`engine_archives`: commit, status `kept` or `failed`, key, archive BLAKE3, binary BLAKE3, bytes, where built, seconds, run) are steps of the workflow, not of this program. Movers read `select binary_blake3, archive_blake3 from engine_archives where commit = X and status = 'kept'`.
+The upload (`tool:put-an-object-in-an-s3-store`) and the row (`engine_archives`: repository as computer rows name it, commit, status `kept` or `failed`, key, archive BLAKE3, binary BLAKE3, bytes, where built, seconds, run) are steps of the workflow, not of this program. Movers read `select binary_blake3, archive_blake3 from engine_archives where repository = R and commit = X and status = 'kept'`. A kept row is also the proof the contained start-a-computer owner reads that a pinned commit is in its repository, since this program builds only commits on that repository's main (`tools/start-a-computer/contained-deployment.md`).
 
 ## Where it builds
 
