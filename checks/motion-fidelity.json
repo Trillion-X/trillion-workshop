@@ -9,6 +9,15 @@
       "seconds": 120
     },
     {
+      "id": "character-transform-model-free",
+      "run": [
+        "python3",
+        "-c",
+        "import os, sys; sys.path.insert(0, 'tools/animate-a-character-from-a-reference-video/do-work'); from tool_python import tool_python; python=tool_python(); os.execv(python, [python, '-m', 'unittest', 'discover', '-v', '-s', 'tools/animate-a-character-from-a-reference-video/test'])"
+      ],
+      "seconds": 120
+    },
+    {
       "id": "motion-evidence",
       "run": [
         "python3",

@@ -1,4 +1,22 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "notification-panel.mjs",
+        "source": "show/coss/notification-panel.tsx"
+      },
+      {
+        "file": "card.mjs",
+        "source": "show/card/Card.tsx"
+      }
+    ],
+    "browser_dependencies": {
+      "folder": "dependencies",
+      "always": [
+        "zod"
+      ]
+    }
+  },
   "exports": {
     "LoadingMark": "show/loading-mark/LoadingMark.tsx",
     "command-history": "show/canvas-history/command-history.ts",

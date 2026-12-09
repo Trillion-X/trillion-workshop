@@ -1,0 +1,57 @@
+{
+  "drafted_from": "tool:request-one-recording-transcription (tools/audio-transcription/what-this-tool-does-and-how-to-run-it.json), requestOneRecording in batch/request-one-recording.mjs and its test",
+  "start_here": "Say to your AI: \"Write the transcription request for this one footage recording and tell me if it already has timed words.\" It runs tool:request-one-recording-transcription with the footage row and your keep shape; workflow:transcribe-an-owners-recordings calls it for every footage row that is added.",
+  "lists": [],
+  "no_lists_because": "It names no list: the footage row, the owner database and the keep shape (the owner's own column names) are the input's DATA, and the one request file goes in the computer's state folder.",
+  "workflows": [
+    "workflow:transcribe-an-owners-recordings"
+  ],
+  "tools": [
+    "tool:request-one-recording-transcription",
+    "tool:transcribe-an-owners-recordings",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "1. Give footage { identity, name, owner_db } (the verified row: a 1f: identity of 64 hex, its file name, the database that owns it), owner_keep_shape (the owner's shape: { entry?, segment, replace_where? } in the owner's own column names) and cli (the installed command); computer (the pin whose vault holds the owner's connection) and state_root are optional.",
+    "2. It asks the owner's database once, rolled back, whether that recording already has timed segments in that shape; a shape that keeps words counts only a words column that is not empty.",
+    "3. Read the answer: { request, jobs }. jobs 0 with an empty request means nothing is left to do; jobs 1 names a request file for tool:transcribe-an-owners-recordings.",
+    "4. A row with no 1f: identity, or an owner with no shape, stops it with an error; it never guesses a table."
+  ],
+  "worked_examples": [
+    {
+      "title": "A new footage row gets one request, a transcribed one gets none",
+      "ask": "Prepare the transcription of this one new footage recording.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:request-one-recording-transcription",
+            "input": {
+              "footage": {
+                "identity": "1f:<64 hex>",
+                "name": "C0001.MP4",
+                "owner_db": "my_db"
+              },
+              "owner_keep_shape": {
+                "segment": {
+                  "table": "lines",
+                  "id": "id",
+                  "text": "words",
+                  "start": "start_s",
+                  "end": "end_s",
+                  "media": "media",
+                  "unit": "s"
+                }
+              },
+              "cli": "{cli}"
+            }
+          }
+        }
+      },
+      "given": "From test/transcribe-an-owners-recordings.test.mjs: made-up identities and tables; one row with no segments yet, then the same row with a segment kept.",
+      "hands_back": "{ request: \"<state>/<16 hex>/request.json\", jobs: 1 } the first time, { request: \"\", jobs: 0 } once its segments are kept."
+    }
+  ]
+}

@@ -3,6 +3,9 @@
 // Purpose: A share of many files resolves all of its files in a constant number of store reads, not several per file. A store
 // that counts every read it is asked for shares 50 items with 2 forms each (150 files over 2 folders, the way a footage share
 // names them) and must answer in a small bound; the same share by identity must answer in the same bound. Synthetic data only.
+// A media file (video, sound, picture) goes out only with a saved verdict: the newest `gate-decision` (written by the workflow
+// engine's review gate) or `kept-original` result saying passed true. The footage here is given passed decisions, so the bound
+// includes reading them; the tests below share media with no decision, a failed one and a kept original, and a markdown file.
 //
 // AI Assistant Directive:
 // The extensive documentation in this codebase is a critical design feature.
@@ -12,7 +15,7 @@ mod account_files_common;
 
 use account_files_common::{account_files_over, write};
 use live_namespace::{
-    account_files::AccountFiles,
+    account_files::{AccountFiles, AccountFilesError},
     store::{Change, Changed, Error, Mutation, Page, Read, Record, Rows, SqlStore, Total},
 };
 use serde_json::json;
@@ -126,7 +129,84 @@ fn footage() -> (AccountFiles, Arc<Counting>, Items, Items) {
         asked.push((clip, forms.iter().map(|(form, id)| (form.to_string(), id.clone())).collect()));
     }
     write(&mut files, "/Notes/a.txt", b"words");
+    let decided: Vec<serde_json::Value> = by_identity.iter().map(|(identity, forms): &(String, BTreeMap<String, String>)| (identity, forms))
+        .flat_map(|(identity, forms)| std::iter::once(identity.clone()).chain(forms.values().cloned()))
+        .map(|identity| json!({ "identity": identity, "kind": "gate-decision", "value": { "run": "run-1", "piece": identity, "passed": true }, "produced_by": "run-1" }))
+        .collect();
+    files.call("record_file_results", &json!({ "results": decided })).unwrap().unwrap();
     (files.with_share_origin(ORIGIN), store, asked, by_identity)
+}
+
+/// One file of `media_type` written at `name`, with no result about it; its identity.
+fn unchecked(files: &mut AccountFiles, name: &str, media_type: &str) -> String {
+    let origins = files.origins().unwrap();
+    files.write_file(name, format!("bytes of {name}").as_bytes(), media_type, &origins).unwrap()["identity"].as_str().unwrap().to_owned()
+}
+
+fn decide(files: &mut AccountFiles, identity: &str, kind: &str, passed: bool) {
+    let result = json!({ "identity": identity, "kind": kind, "value": { "run": "run-2", "piece": "piece-1", "passed": passed }, "produced_by": "run-2" });
+    files.call("record_file_results", &json!({ "results": [result] })).unwrap().unwrap();
+}
+
+fn refused_as_unchecked(answer: Result<serde_json::Value, AccountFilesError>) {
+    match answer {
+        Err(AccountFilesError::Invalid(why, _)) => assert_eq!(why, "This file was not checked by a workflow. Make or correct it through its workflow, then share it."),
+        other => panic!("expected the unchecked refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_video_no_workflow_checked_is_refused_and_nothing_is_written() {
+    let (mut files, _store, _, _) = footage();
+    unchecked(&mut files, "/2026-12-07/cut-v24.mp4", "video/mp4");
+    refused_as_unchecked(files.share_file("/2026-12-07/cut-v24.mp4", 600));
+    assert_eq!(files.call("list_shares", &json!({})).unwrap().unwrap()["shares"], json!([]), "nothing was written");
+}
+
+#[test]
+fn one_unchecked_form_refuses_the_whole_share() {
+    let (mut files, _store, mut asked, _) = footage();
+    let poster = unchecked(&mut files, "/2026-12-07/new-poster.jpg", "image/jpeg");
+    asked[3].1.insert("poster".to_owned(), poster);
+    refused_as_unchecked(files.share_files(&asked, None, 600));
+    assert_eq!(files.call("list_shares", &json!({})).unwrap().unwrap()["shares"], json!([]));
+}
+
+#[test]
+fn a_video_whose_review_passed_is_shared() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/cut-v25.mp4", "video/mp4");
+    decide(&mut files, &identity, "gate-decision", true);
+    let shared = files.share_file("/2026-12-07/cut-v25.mp4", 600).unwrap();
+    assert!(shared["url"].as_str().unwrap().starts_with(ORIGIN), "{shared}");
+}
+
+#[test]
+fn a_later_failed_review_takes_the_pass_back() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/cut-v26.mp4", "video/mp4");
+    decide(&mut files, &identity, "gate-decision", true);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    decide(&mut files, &identity, "gate-decision", false);
+    refused_as_unchecked(files.share_file(&identity, 600));
+}
+
+#[test]
+fn a_kept_device_original_is_shared() {
+    let (mut files, _store, _, _) = footage();
+    let identity = unchecked(&mut files, "/2026-12-07/A7401787.JPG", "image/jpeg");
+    decide(&mut files, &identity, "kept-original", true);
+    assert!(files.share_file(&identity, 600).is_ok());
+}
+
+#[test]
+fn markdown_and_other_files_that_are_not_media_share_as_before() {
+    let (mut files, _store, _, _) = footage();
+    unchecked(&mut files, "/2026-12-07/notes.md", "text/markdown");
+    unchecked(&mut files, "/2026-12-07/facts.json", "application/json");
+    assert!(files.share_file("/2026-12-07/notes.md", 600).is_ok());
+    assert!(files.share_file("/2026-12-07/facts.json", 600).is_ok());
+    assert!(files.share_file("/Notes/a.txt", 600).is_ok());
 }
 
 #[test]

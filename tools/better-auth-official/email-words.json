@@ -1,5 +1,5 @@
 {
-  "_what": "The words of each email the sign-in sends, by the kind auth.mjs gives (otp-<type> for an email code, by Better Auth's emailOTP types; the link kinds by their callback). Each {field} is the message's own value: otp, url, newEmail, and minutes (settings.json email_code, the same minutes the pages say). send-email.mjs fills them; the provider gets them as subject, text and html. `text` is the plain part; the html says `markdown` (else `text`), drawn in email-look.json, with an `action` button ({label, href}) under it where the message is a link. Where the plain part holds a link, `markdown` leaves it to the button.",
+  "_what": "The words of each email the sign-in sends, by the kind auth.mjs gives (otp-<type> for an email code, by Better Auth's emailOTP types; the link kinds by their callback). Each {field} is the message's own value: otp, url, newEmail, inviter and team (an invitation: who invited and the team's name), and minutes (settings.json email_code, the same minutes the pages say). send-email.mjs fills them; the provider gets them as subject, text and html. `text` is the plain part; the html says `markdown` (else `text`), drawn in email-look.json, with an `action` button ({label, href}) under it where the message is a link. Where the plain part holds a link, `markdown` leaves it to the button.",
   "kinds": {
     "otp-sign-in": {
       "subject": "Your {name} sign-in code: {otp}",
@@ -32,6 +32,27 @@
         "",
         "It works for {minutes} minutes. If you did not ask for it, you can ignore this email."
       ]
+    },
+    "invitation": {
+      "subject": "{inviter} invited you to the team {team} on {name}",
+      "text": [
+        "{inviter} invited you to join the team {team} on {name}.",
+        "",
+        "Open this link and sign in with this email address to join:",
+        "",
+        "{url}",
+        "",
+        "If you do not want to join, you can ignore this email."
+      ],
+      "markdown": [
+        "{inviter} invited you to join the team **{team}** on {name}.",
+        "",
+        "Sign in with this email address to join. If you do not want to join, you can ignore this email."
+      ],
+      "action": {
+        "label": "See the invitation",
+        "href": "{url}"
+      }
     },
     "magic-link": {
       "subject": "Sign in to {name}",

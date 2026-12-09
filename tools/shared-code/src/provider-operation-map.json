@@ -463,6 +463,57 @@
       "endpoint": "https://api.stripe.com/v1/subscriptions",
       "subject_key": "operation_subject",
       "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:create-test-clock",
+      "comment": "Test mode only: a clock that customers and subscriptions made on it follow, so a renewal can be reached without waiting.",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/test_helpers/test_clocks",
+      "subject_key": "operation_subject",
+      "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:read-test-clock",
+      "method": "GET",
+      "endpoint": "https://api.stripe.com/v1/test_helpers/test_clocks/{provider_object_ref}",
+      "subject_key": null,
+      "object_ref_key": "provider_object_ref"
+    },
+    {
+      "operation_id": "operation:advance-test-clock",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/test_helpers/test_clocks/{provider_object_ref}/advance",
+      "subject_key": "operation_subject",
+      "object_ref_key": "provider_object_ref"
+    },
+    {
+      "operation_id": "operation:delete-test-clock",
+      "comment": "Deleting a test clock deletes the customers and subscriptions made on it.",
+      "method": "DELETE",
+      "endpoint": "https://api.stripe.com/v1/test_helpers/test_clocks/{provider_object_ref}",
+      "subject_key": null,
+      "object_ref_key": "provider_object_ref"
+    },
+    {
+      "operation_id": "operation:create-subscription",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/subscriptions",
+      "subject_key": "operation_subject",
+      "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:create-payment-method",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/payment_methods",
+      "subject_key": "operation_subject",
+      "object_ref_key": null
+    },
+    {
+      "operation_id": "operation:attach-payment-method",
+      "method": "POST",
+      "endpoint": "https://api.stripe.com/v1/payment_methods/{provider_object_ref}/attach",
+      "subject_key": "operation_subject",
+      "object_ref_key": "provider_object_ref"
     }
   ]
 }

@@ -16,7 +16,7 @@ backfill = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backfill)
 
 REQUEST = {"database": "owner_db", "pin": "p", "engine": ["engine", "op"], "cli": "/bin/engine", "prints_dir": "/p", "thing_id": "thing:o:footage:{identity}",
-           "tables": {"entries": "e_tab", "segments": "s_tab", "things": "t_tab"}}
+           "tables": {"entries": "e_tab", "segments": "s_tab", "things": "t_tab"}, "caller": "test-backfill"}
 IDENTITY = "1f:" + "b" * 64
 
 
@@ -32,6 +32,14 @@ def local_reader(module, reader):
 
 
 class Backfill(unittest.TestCase):
+    def test_the_connection_pause_counts_only_the_owners_database(self):
+        # Dec 8 2026: the server held 60 connections across its databases (11 on the owner's), the limit was 40, and the
+        # backfill paused 2 h with nothing running because it counted every database's connections.
+        source = (ROOT / "do-work" / "backfill-who-is-in-this.py").read_text()
+        counts = [line for line in source.splitlines() if "pg_stat_activity" in line and "select" in line]
+        self.assertTrue(counts)
+        self.assertTrue(all("datname = current_database()" in line for line in counts), counts)
+
     def test_local_sql_uses_the_given_reader_for_queries_and_commits(self):
         reader = ["local-sql", "--answer"]
         request = {"database": "owner_db"}

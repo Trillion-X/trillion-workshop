@@ -120,3 +120,38 @@ test('the tool row runs a function this module exports, from the connected-drive
   assert.equal(typeof module[fn], 'function');
   assert.deepEqual(row.input_schema.required, ['path']);
 });
+
+test('every clip on a card is listed with its recorded day, size and the facts its sidecar names in DATA; a clip with no sidecar takes its modified time', async () => {
+  const { clipsOfIndex, footageFactsOfSidecar } = await import('../read-data/camera-card-index.mjs');
+  const text = `<NonRealTimeMeta><Duration value="240"/><CreationDate value="2026-10-20T13:19:22-06:00"/>
+    <VideoFormat><VideoFrame videoCodec="AVC100_3840_2160_H422P@L51" captureFps="23.98p"/><VideoLayout pixel="3840" numOfVerticalLine="2160"/></VideoFormat>
+    <Device manufacturer="Sony" modelName="ILCE-7M4"/><Lens modelName="12mm"/>
+    <AcquisitionRecord><Item name="CaptureGammaEquation" value="s-log3-cine"/></AcquisitionRecord></NonRealTimeMeta>`;
+  assert.deepEqual(footageFactsOfSidecar(text), { camera_make: 'Sony', camera_model: 'ILCE-7M4', lens: '12mm', video_codec: 'AVC100_3840_2160_H422P@L51', frame_rate: '23.98p', width: 3840, height: 2160, duration_frames: 240, capture_gamma: 's-log3-cine' });
+  const mtime = new Date('2026-11-02T09:00:00Z');
+  const clips = clipsOfIndex({
+    names: ['C0001.MP4', 'C0001M01.XML', 'C0002.MP4', 'C0003.MP4', 'C0003M01.XML'],
+    readSidecar: name => (name === 'C0001M01.XML' ? text : 'not xml'),
+    statOf: name => ({ size: name === 'C0001.MP4' ? 100 : 5, mtime }),
+  });
+  assert.deepEqual(clips.map(c => c.day), ['2026-10-20', '2026-11-02', '2026-11-02']);
+  assert.deepEqual(clips.map(c => [c.name, c.recorded_at, c.bytes, c.sidecar]), [
+    ['C0001.MP4', '2026-10-20T19:19:22.000Z', 100, 'C0001M01.XML'],
+    ['C0002.MP4', '2026-11-02T09:00:00.000Z', 5, null],
+    ['C0003.MP4', '2026-11-02T09:00:00.000Z', 5, 'C0003M01.XML'],
+  ]);
+  assert.equal(clips[1].recorded_from, 'the media file\'s modified time');
+  assert.deepEqual(clips[1].facts, {});
+});
+
+test('the card read answers every clip in the index folder and nothing from any other folder', async () => {
+  const { root } = pretendCard({ 'C0001M01.XML': sidecar('2026-10-20T13:19:22-06:00', 240), 'C0001.MP4': 'x', 'C0002.MP4': 'y' });
+  mkdirSync(join(root, 'M4ROOT', 'SUB'));
+  writeFileSync(join(root, 'M4ROOT', 'SUB', 'C0001S03.MP4'), 'proxy');
+  const answer = await readCameraCardIndex({ target: root, devices: [{ mount: root, name: 'card', real: root }] });
+  rmSync(root, { recursive: true });
+  assert.deepEqual(answer.clips.map(c => c.name), ['C0001.MP4', 'C0002.MP4']);
+  assert.ok(answer.clips.every(c => c.path.includes('/M4ROOT/CLIP/') && c.folder.endsWith('/M4ROOT/CLIP')));
+  assert.equal(answer.clips[0].kept_name, '/2026-10-20/C0001.MP4');
+  assert.equal(answer.clips[0].key, '6C44E496-0C38-48BA-B9F3-52A1213FF8F9:C0001.MP4');
+});

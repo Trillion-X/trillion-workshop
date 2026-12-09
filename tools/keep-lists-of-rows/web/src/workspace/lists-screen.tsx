@@ -44,7 +44,7 @@ import {recordConfigurationSource} from './record-configurations';
 import {makeConfigurationController} from '../../../read-data/configuration-controller.mjs';
 import type {SavedRecordView} from '../../../../ui/show/record-views/record-views';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import type { RuleGroup } from '../../../../ui/show/rule-filter/rule-tree';
 import { goTo, openScreenOn, openAddress } from './open-screen';
 import { recordSource } from './record-source';

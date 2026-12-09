@@ -31,6 +31,11 @@
 // 6. Value is internal by default; a parent may control it (value +
 //    onValueChange) to host overlays such as the slash-command menu. The field
 //    element is exposed via fieldRef so those overlays can anchor to it.
+// 7. Given `attachments`, the composer takes any dragged placeable surface that
+//    carries a stored file (a Files row, an open file's tab): while one is over
+//    it the shared drop area says so, and the drop hands the file to
+//    `attachments.attach`; the files wait as chips until the parent sends them.
+//    The drag is read only through the shared placeable-surface readers.
 //
 // =============================================================================
 // =============================================================================
@@ -101,7 +106,20 @@ export function useChatDraft(scope?: string): [string, (text: string) => void] {
 }
 import { X, Sparkles, Paperclip } from 'lucide-react';
 import { Button, Icon, Badge, Text, Container, Textarea } from '../../ui';
+import {
+  hasPlaceableSurfaceFile,
+  PLACEABLE_SURFACE_FILE_DROP_OWNER,
+  readPlaceableSurfaceFile,
+  type PlaceableSurfaceFile,
+} from '#tools/ui/show/placeable-surface-intent/placeable-surface-intent.ts';
 import { pasteDecision } from '../read-data/paste-policy.mjs';
+
+/** Stored files attached to the next message, owned by the composer's parent (which sends them). */
+export interface ChatAttachments {
+  readonly files: readonly PlaceableSurfaceFile[];
+  readonly attach: (file: PlaceableSurfaceFile) => void;
+  readonly remove: (id: string) => void;
+}
 
 type PasteDecision =
   | { action: 'insert' }
@@ -116,6 +134,9 @@ import { SendButton } from './input/send-button';
 /** The field grows with content to this height, then scrolls (ChatGPT/Vibecode
  *  composer anatomy — the input is the hero, but never eats the transcript). */
 const MAX_INPUT_HEIGHT_PX = 180;
+
+/** What the drop area says while a file-carrying surface is over the composer (the shared Composer's words). */
+const DROP_HERE = 'Drop to add to your message';
 
 // ---------------------------------------------------------------------------
 // TYPES
@@ -160,6 +181,37 @@ export interface ChatInputProps {
   /** A composer that can hold attachments takes the paste policy's answer (tools/chat/read-data/paste-policy.json): a long
    *  paste or an image-only paste arrives here instead of filling the field. Without it every paste is a normal paste. */
   onPasteAttachment?: (decision: Exclude<PasteDecision, { action: 'insert' }>) => void;
+  /** Stored files for the next message: given, the composer takes a dragged surface that carries a file. */
+  attachments?: ChatAttachments;
+}
+
+/** A stored file's chip names it by its own name (the last part of a path), else by its identity. */
+function fileLabel(file: PlaceableSurfaceFile): string {
+  return file.name ? file.name.slice(file.name.lastIndexOf('/') + 1) || file.name : file.id;
+}
+
+/** One thing attached to the next message, drawn as a chip above the field. */
+function AttachedChip({ label, excerpt, removeLabel, onRemove }: { label: string; excerpt?: string; removeLabel: string; onRemove?: () => void }) {
+  return (
+    <Container role="listitem" layout="horizontal" gap="sm" alignItems="center" padding="xs" border="all" background="overlay">
+      <Icon icon={Paperclip} size="sm" color="muted" />
+      <Badge variant="muted" size="md">
+        {label}
+      </Badge>
+      {excerpt && (
+        <Container flex="1" minHeight="0" overflow="hidden">
+          <Text variant="caption" color="faint" title={excerpt}>
+            {excerpt}
+          </Text>
+        </Container>
+      )}
+      {onRemove && (
+        <Button variant="ghost" size="icon" onClick={onRemove} aria-label={removeLabel}>
+          <Icon icon={X} size="sm" />
+        </Button>
+      )}
+    </Container>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +236,7 @@ export function ChatInput({
   onStop,
   fieldRef,
   onPasteAttachment,
+  attachments,
 }: ChatInputProps) {
   const controlled = value !== undefined;
   const [internalValue, setInternalValue] = useChatDraft(draftScope);
@@ -252,11 +305,50 @@ export function ChatInput({
     [handleSend],
   );
 
+  // A drag over a child element fires leave on the one it left: count enters so the drop area stays while it is inside.
+  const [dropActive, setDropActive] = useState(false);
+  const dragDepth = useRef(0);
+  const attachFile = attachments?.attach;
+  const dropProps = attachFile ? {
+    [PLACEABLE_SURFACE_FILE_DROP_OWNER]: '',
+    onDragEnter: (event: React.DragEvent) => {
+      if (!hasPlaceableSurfaceFile(event.dataTransfer)) return;
+      event.preventDefault();
+      dragDepth.current += 1;
+      setDropActive(true);
+    },
+    onDragOver: (event: React.DragEvent) => {
+      if (!hasPlaceableSurfaceFile(event.dataTransfer)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    },
+    onDragLeave: (event: React.DragEvent) => {
+      if (!hasPlaceableSurfaceFile(event.dataTransfer)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (!dragDepth.current) setDropActive(false);
+    },
+    onDrop: (event: React.DragEvent) => {
+      if (!hasPlaceableSurfaceFile(event.dataTransfer)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragDepth.current = 0;
+      setDropActive(false);
+      const file = readPlaceableSurfaceFile(event.dataTransfer);
+      if (file) attachFile(file);
+    },
+  } : {};
+
   const canSend = text.trim().length > 0 && !disabled && !submitInFlight && !isStreaming;
   const inputDisabled = disabled || submitInFlight;
 
   return (
-    <Container layout="vertical" gap="sm" padding="md">
+    <Container layout="vertical" gap="sm" padding="md" data-dragging={dropActive ? 'true' : undefined} {...dropProps}>
+      {dropActive ? (
+        <Container alignItems="center" justifyContent="center" width="full" padding="md" rounded="lg" border="all" background="secondary">
+          <Text variant="label" role="status">{DROP_HERE}</Text>
+        </Container>
+      ) : null}
+
       {/* Active preset — a dismissible row above the field */}
       {activePreset && (
         <Container layout="horizontal" gap="sm" alignItems="center" padding="xs" border="all" background="overlay">
@@ -275,27 +367,18 @@ export function ChatInput({
         </Container>
       )}
 
-      {/* Attached context for the next message — a chip so the user can see it. */}
-      {selectedContext && (
-        <Container layout="horizontal" gap="sm" alignItems="center" padding="xs" border="all" background="overlay">
-          <Icon icon={Paperclip} size="sm" color="muted" />
-          <Badge variant="muted" size="md">
-            {selectedContext.label}
-          </Badge>
-          {selectedContext.excerpt && (
-            <Container flex="1" minHeight="0" overflow="hidden">
-              <Text variant="caption" color="faint" title={selectedContext.excerpt}>
-                {selectedContext.excerpt}
-              </Text>
-            </Container>
+      {/* What is attached to the next message (selected text, stored files): chips so the person can see it. */}
+      {selectedContext || attachments?.files.length ? (
+        <Container role="list" aria-label="Attached to your message" layout="vertical" gap="sm">
+          {selectedContext && (
+            <AttachedChip label={selectedContext.label} excerpt={selectedContext.excerpt} removeLabel="Remove attached context" onRemove={onSelectedContextDismiss} />
           )}
-          {onSelectedContextDismiss && (
-            <Button variant="ghost" size="icon" onClick={onSelectedContextDismiss} aria-label="Remove attached context">
-              <Icon icon={X} size="sm" />
-            </Button>
-          )}
+          {attachments?.files.map((file) => {
+            const label = fileLabel(file);
+            return <AttachedChip key={file.id} label={label} removeLabel={`Remove ${label}`} onRemove={() => attachments.remove(file.id)} />;
+          })}
         </Container>
-      )}
+      ) : null}
 
       {/* The composer field — seamless, growing (auto-grow owned by the primitive). */}
       <Textarea

@@ -1922,7 +1922,32 @@
     "placements": [
      "placement:your-computer"
     ],
-    "verify": [],
+    "result_selector": "$",
+    "verify": [
+     {
+      "kind": "sample-run",
+      "input": {
+       "account": "service_connection:x"
+      },
+      "replies": [
+       {
+        "request": {
+         "method": "GET",
+         "url": "https://api.x.com/2/users/me"
+        },
+        "status": 200,
+        "body": {
+         "data": {
+          "id": "1000000001",
+          "name": "Sample Maker",
+          "username": "sample_maker"
+         }
+        }
+       }
+      ],
+      "shape_read_at": "2026-11-03"
+     }
+    ],
     "listed_on": null
    }
   },
@@ -2118,6 +2143,7 @@
       ],
       "kind": "ai-tool-descriptor",
       "id": "tool:save-x-bookmarks",
+      "result_selector": "$",
       "label": "Save your X bookmarks to your files",
       "job": "Keep the posts the person bookmarked on X in their files, newest first, so their AI can use them",
       "description": "Reads the posts the person bookmarked on X, through the person's X account that Composio holds: Composio's X bookmarks action, run as the person. No X token is kept in the vault for this. It keeps them as one file in their files. Give since (the newest key the last read answered) to read only the new ones; the answer says how many were read, how many are not kept yet, the newest key and the file's name. It reads only: nothing is posted, liked or changed on X.",
@@ -2523,6 +2549,7 @@
       ],
       "kind": "ai-tool-descriptor",
       "id": "tool:save-x-likes",
+      "result_selector": "$",
       "label": "Save the posts you liked on X to your files",
       "job": "Keep the posts the person liked on X in their files, newest first, so their AI can use them",
       "description": "Reads the posts the person liked on their connected X account through X's API (the reader in save-what-you-watch-and-read) and keeps them as one file in their files. Give since (the newest key the last read answered) to read only the new ones; the answer says how many were read, how many are not kept yet, the newest key and the file's name. It reads only: nothing is posted, liked or changed on X.",
@@ -2687,7 +2714,68 @@
       "placements": [
         "placement:your-computer"
       ],
-      "verify": []
+      "verify": [
+        {
+          "kind": "sample-run",
+          "input": {
+            "account": "1000000001"
+          },
+          "replies": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.x.com/2/users/me"
+              },
+              "status": 200,
+              "body": {
+                "data": {
+                  "id": "1000000001",
+                  "username": "sample_maker",
+                  "name": "Sample Maker"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.x.com/2/users/1000000001/liked_tweets"
+              },
+              "status": 200,
+              "body": {
+                "data": [
+                  {
+                    "id": "2000000002",
+                    "text": "A liked sample post https://t.co/bbb",
+                    "author_id": "1000000001",
+                    "created_at": "2026-09-02T16:50:26.000Z",
+                    "entities": {
+                      "urls": [
+                        {
+                          "url": "https://t.co/bbb",
+                          "expanded_url": "https://example.org/sample-repo"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "includes": {
+                  "users": [
+                    {
+                      "id": "1000000001",
+                      "name": "Sample Maker",
+                      "username": "sample_maker"
+                    }
+                  ]
+                },
+                "meta": {
+                  "result_count": 1
+                }
+              }
+            }
+          ],
+          "shape_read_at": "2026-12-08"
+        }
+      ]
     }
   }
  ]

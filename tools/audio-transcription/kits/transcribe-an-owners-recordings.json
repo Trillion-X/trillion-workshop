@@ -7,6 +7,7 @@
     "workflow:transcribe-an-owners-recordings"
   ],
   "tools": [
+    "tool:request-one-recording-transcription",
     "tool:transcribe-an-owners-recordings",
     "tool:run-sql-in-my-database",
     "tool:your-files"

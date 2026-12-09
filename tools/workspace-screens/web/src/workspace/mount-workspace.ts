@@ -34,7 +34,7 @@ import { setNodeRulePath, setNodeRuleStore } from '../../../../ui/show/rule-filt
 import { useWindowArrangement } from './screen-own-arrangement';
 import focusWords from './focus.json';
 import starterLayouts from './starter-layouts.json';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { startingScreenIds } from './starting-screens.mjs';
 import { showRecords } from './records';
 import { createScreenCatalogPresence } from './screen-catalog.mjs';

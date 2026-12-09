@@ -171,6 +171,17 @@ class MeasureACut(unittest.TestCase):
         c = r['checks'][0]
         self.assertEqual((code, c['value'], c['passed'], c['detail']['script_from']), (0, 0, True, 'timeline'))
 
+    def test_a_timeline_given_as_an_object_is_read_from_its_segments(self):
+        # a continued cut hands {segments, audio_segments}; Dec 8 2026 its keys were read as segments and the run failed
+        check = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}]
+        code, listed = run(self.request(check, timeline=TIMELINE), self.folder / 'tl-list')
+        code2, whole = run(self.request(check, timeline={'segments': TIMELINE, 'audio_segments': [], 'length_s': 3.5}), self.folder / 'tl-object')
+        self.assertEqual((code, code2), (0, 0))
+        self.assertEqual(whole['checks'][0]['value'], listed['checks'][0]['value'])
+        self.assertEqual(whole['checks'][0]['detail']['script_from'], 'timeline')
+        code3, refused = run(self.request(check, timeline={'audio_segments': []}), self.folder / 'tl-bad')
+        self.assertNotEqual(code3, 0, 'an object with no segments list is refused, never measured on its keys')
+
     def test_loudness_within_a_target_and_tolerance(self):
         code, r = run(self.request([{'id': 'lufs', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 40]}]), self.folder / 'w3')
         self.assertEqual((code, r['checks'][0]['limit'], r['checks'][0]['passed']), (0, [-16, 40], True))

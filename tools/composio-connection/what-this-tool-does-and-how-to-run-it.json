@@ -178,6 +178,7 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:run-a-composio-action",
+        "result_selector": "$",
         "label": "Run one Composio action for a connected account",
         "job": "Do one thing in an app the person connected through Composio, as that account: run a Composio tool by its slug, or send one request to the app's own API for a field Composio's tools do not carry",
         "description": "Runs, with the vault's Composio key, either one Composio tool for one connected account ({action, arguments}) or one request to the connected app's own API that Composio sends with the account's held sign-in ({proxy: {endpoint, method, body, parameters}}), for example a post's trial settings that Composio's named tool has no field for. The account is named by its connection id, with the user id that owns it and, for a person's own user key, the project the connection lives in. Nothing here names an app, a tool or an account: the caller names them. The key goes only to Composio's own host and appears in no answer. What the action does is the action's: a publish publishes and a send sends, so a caller puts its own checks in front.",
@@ -354,6 +355,7 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:wait-for-a-composio-container",
+        "result_selector": "$",
         "label": "Wait until an app container is FINISHED",
         "job": "Wait until a media container an app created (an Instagram reel, for example) is FINISHED, so it can be published",
         "description": "Asks the app, through the connected account and the vault's Composio key, for one container's status_code every few seconds, up to max_tries (1 to 120, default 30) at every_seconds (1 to 60, default 5). It answers FINISHED with the number of tries. It refuses with the last status when the app says ERROR or EXPIRED, or when the container is not FINISHED after max_tries. It reads only: nothing is published, changed or removed.",
@@ -466,7 +468,41 @@
         "placements": [
           "placement:your-computer"
         ],
-        "verify": "[{\"kind\": \"unit-test\", \"file\": \"tools/composio-connection/test/wait-for-a-composio-container.test.mjs\", \"shape_read_at\": \"2026-11-21\", \"note\": \"stubbed app: FINISHED after 3 tries; ERROR/EXPIRED refused; cap refused; non-200 refused; bad input refused before any request\"}]"
+        "verify": [
+          {
+            "kind": "unit-test",
+            "file": "tools/composio-connection/test/wait-for-a-composio-container.test.mjs",
+            "shape_read_at": "2026-11-21",
+            "note": "stubbed app: FINISHED after 3 tries; ERROR/EXPIRED refused; cap refused; non-200 refused; bad input refused before any request"
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "account_id": "ca_sample",
+              "user_id": "sample-owner",
+              "container_id": "17841400000000001",
+              "max_tries": 1
+            },
+            "replies": [
+              {
+                "request": {
+                  "method": "POST",
+                  "url": "https://backend.composio.dev/api/v3/tools/execute/proxy"
+                },
+                "status": 200,
+                "body": {
+                  "successful": true,
+                  "status": 200,
+                  "data": {
+                    "id": "17841400000000001",
+                    "status_code": "FINISHED"
+                  }
+                }
+              }
+            ],
+            "shape_read_at": "2026-12-08"
+          }
+        ]
       }
     },
     {
@@ -479,6 +515,7 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:send-a-file-through-a-composio-upload",
+        "result_selector": "$",
         "label": "Send a file through an upload an app opens",
         "job": "Upload a large file (a video, for example) to a connected account by opening the upload and then sending the file from its share",
         "description": "Two requests through the connected account and the vault's Composio key: the first opens an upload with the file's facts and the app answers its upload address; the second hands Composio the file's share (binary_body) for that address, and Composio fetches the bytes and sends them on. The upload address is kept only in the run's memory and never answered; one on another host than the opening request is refused before any bytes leave. It answers the app's answer to the bytes request. It publishes whatever the opening request says (a private upload stays private).",
@@ -614,7 +651,53 @@
         "placements": [
           "placement:your-computer"
         ],
-        "verify": "[{\"kind\": \"unit-test\", \"file\": \"tools/composio-connection/test/send-a-file-through-a-composio-upload.test.mjs\", \"shape_read_at\": \"2026-12-03\", \"note\": \"stubbed proxy: open then binary_body PUT; upload address never answered; other-host address refused; no address or refused open sends no bytes; bad input refused before any request\"}]"
+        "verify": [
+          {
+            "kind": "unit-test",
+            "file": "tools/composio-connection/test/send-a-file-through-a-composio-upload.test.mjs",
+            "shape_read_at": "2026-12-03",
+            "note": "stubbed proxy: open then binary_body PUT; upload address never answered; other-host address refused; no address or refused open sends no bytes; bad input refused before any request"
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "account_id": "ca_sample",
+              "user_id": "sample-owner",
+              "open": {
+                "endpoint": "https://upload.example.com/v1/videos",
+                "method": "POST",
+                "body": {
+                  "title": "sample"
+                }
+              },
+              "file": {
+                "share_url": "https://files.example.com/share/sample",
+                "media_type": "video/mp4",
+                "byte_length": 1048576
+              }
+            },
+            "replies": [
+              {
+                "request": {
+                  "method": "POST",
+                  "url": "https://backend.composio.dev/api/v3/tools/execute/proxy"
+                },
+                "status": 200,
+                "body": {
+                  "successful": true,
+                  "status": 200,
+                  "data": {
+                    "ok": true
+                  },
+                  "headers": {
+                    "Location": "https://upload.example.com/up/sample"
+                  }
+                }
+              }
+            ],
+            "shape_read_at": "2026-12-08"
+          }
+        ]
       }
     }
   ]

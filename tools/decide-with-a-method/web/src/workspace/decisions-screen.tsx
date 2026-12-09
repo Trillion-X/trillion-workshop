@@ -12,12 +12,12 @@
 
 import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson, readCollectionJson } from './api';
 import { askFor, refusal } from './failure';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import surfaces from './screens.mjs';
-import { addressOf } from './addresses.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { addressOf } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { shareAction } from './sharing-sheet';
 import { addSelectedToTrayAction } from './tray';
 import { backingOn, withBacking } from './automation-preview-source';

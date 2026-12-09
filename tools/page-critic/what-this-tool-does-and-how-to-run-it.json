@@ -265,6 +265,9 @@
     },
     "output_schema": {
      "type": "object",
+     "required": [
+      "result"
+     ],
      "properties": {
       "result": {
        "type": "object",
@@ -377,6 +380,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "placements": [
      "placement:deployed-container"
     ],
@@ -387,6 +391,38 @@
       "kind": "output-number-within",
       "output_selector": "$.result.findings_count",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "browser_environment": true,
+      "input": { "url": "https://page.example/" },
+      "replies": [
+       {
+        "request": { "method": "GET", "url": "https://page.example/" },
+        "status": 200,
+        "headers": { "content-type": "text/html" },
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Bakery</title></head><body><main><h1>Fresh bread daily</h1><p>We bake every morning.</p></main></body></html>"
+       },
+       {
+        "request": { "method": "GET", "url": "https://page.example/favicon.ico" },
+        "status": 404,
+        "headers": { "content-type": "text/plain" },
+        "body": "none"
+       },
+       {
+        "request": { "method": "GET", "url": "http://connectivitycheck.gstatic.com/generate_204" },
+        "status": 204,
+        "body": ""
+       },
+       {
+        "request": { "method": "GET", "url": "http://clients2.google.com/time/1/current" },
+        "status": 200,
+        "body": ")]}'\n{\"current_time_millis\":1762214400000,\"server_nonce\":0}"
+       }
+      ],
+      "shape_read_at": "2026-12-08",
+      "output_selector": "$.result.pages",
+      "at_least": 1
      }
     ]
    }
@@ -1101,6 +1137,14 @@
     ],
     "licence_class": "licence:maker-own",
     "maker": "maker:page-critic",
+    "result_selector": "$",
+    "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "two PostgreSQL databases reached by held connection strings (the site's own database on descriptor 3, and the account's store holding the site's site_page_sets row and its grade_rule rows on descriptor 4): the run reads the rules from the store and upserts the words into the site's database, so a made-up connection cannot answer it and no sample can exit 0",
+      "proved_on": null
+     }
+    ],
     "needs": {
      "expected_seconds": 5,
      "memory_mb": 256

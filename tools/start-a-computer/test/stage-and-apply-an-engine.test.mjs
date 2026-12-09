@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { applyARow, checkApplyProtocol } from '../do-work/apply-a-computer-row.mjs';
 import { applyAComputerRow, checkScopedEngine, computerRowApplyFailure, computerRowApplyReceipt, prepareScopedEngine, readRequest, ROW_ENGINE_PREBUILT_PROTOCOL } from '../do-work/start-a-computer.mjs';
@@ -139,7 +140,7 @@ function fixture(t, options = {}) {
       write: async (_, row) => { f.row = copied(row); f.writes.push(copied(row)); await event(f.writes.length === 1 ? 'cas' : 'row-rollback'); return { read_back_equal: true }; } },
     holdRow: async () => { await event('hold'); return f.hold; },
     heldValues: () => assert.fail('scoped apply asks no held values'), addressesOf: () => assert.fail('scoped apply asks no DNS'),
-    isAncestor: async () => true, now: Date.now, sleep: async () => {}, runFolder: () => join(folder, 'apply'),
+    isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, now: Date.now, sleep: async () => {}, runFolder: () => join(folder, 'apply'),
     archive: async (_, tree) => { mkdirSync(tree, { recursive: true }); await event('archive'); },
     checkApplyProtocol: async () => ({ ROW_ENGINE_PREBUILT_PROTOCOL: options.oldRenderer ? undefined : ROW_ENGINE_PREBUILT_PROTOCOL, readRequest,
       prepareScopedEngine: request => prepareScopedEngine(request, { run, store }), checkScopedEngine: async request => { await event('preflight'); return checkScopedEngine(request, { run }); } }),
@@ -189,7 +190,7 @@ test('staging is explicit, real-apply-only and admitted by the renderer before a
     retained(f); noSwitch(f); assert.equal(f.writes.length, 0); assert.ok(!f.events.includes('stage'));
   });
   for (const mode of ['--make', '--dry-run', '--plan']) {
-    let error; try { execFileSync(process.execPath, ['tools/start-a-computer/do-work/apply-a-computer-row.mjs', '--stage-prebuilt', mode, '--targets', '/absent', '/absent'], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { error = e; }
+    let error; try { execFileSync(process.execPath, [fileURLToPath(new URL('../do-work/apply-a-computer-row.mjs', import.meta.url)), '--stage-prebuilt', mode, '--targets', '/absent', '/absent'], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { error = e; }
     assert.equal(error.status, 2); assert.match(error.stderr.toString(), /usage:/);
   }
 });

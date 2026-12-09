@@ -1098,6 +1098,12 @@ def run(req, work):
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     timeline = loaded(req.get('timeline'), 'timeline') or []
+    if isinstance(timeline, dict):
+        # a continued cut's timeline.json is {segments, audio_segments, length_s?}; its segments are this list (Dec 8 2026:
+        # handed whole, its keys were read as segments and checks#measure failed on 'str' object has no attribute 'get')
+        if not isinstance(timeline.get('segments'), list):
+            raise Refused('a timeline given as an object needs segments: [{seg, kind, text, start, dur}]')
+        timeline = timeline['segments']
     spec = loaded(req.get('spec'), 'spec') or {}
     if timeline:
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's

@@ -449,3 +449,97 @@ test('an overlay no operation names that changes anyway refuses, as does a chang
   assert.throws(() => carriedOver(base, { ...base, video_overlays: [base.video_overlays[0]] }, new Set(), new Set(), new Set([0])), /different number of video overlays/);
   assert.throws(() => carriedOver(base, moved, new Set(), new Set()), /overlay 1 changed/);
 });
+
+// ---- remove and add-overlay ------------------------------------------------------------------------------------------
+// The saved edit: 01 is 0-2 s, 02 is 2-3.5 s, 03 is 3.5-6.5 s, 04 is 6.5-7.5 s; narration row 0 starts at 0 s, row 1 at 3 s.
+
+test('remove takes a whole span out, removes the narration it names and starts later rows earlier', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'remove', span: '02', narration: [1], why: 'The rope part goes.' }]);
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01', '03', '04']);
+  assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s - 1.5);
+  assert.equal(edl.audio_graph.narration.length, 1);
+  assert.equal(textOf(edl.audio_graph.narration[0]), textOf(base.audio_graph.narration[0]));
+  assert.deepEqual(carried_over.spans.map(row => row.span), ['01', '03', '04']);
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+  assert.equal(changes[0].removed_seconds, 1.5);
+  assert.deepEqual(changes[0].target.narration_removed, [1]);
+});
+
+test('remove of a range splits the span, and a row after it keeps every byte but its earlier start', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'remove', span: '01', from: 0.5, to: 1.5, why: 'A dead second.' }]);
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01:before', '01:after', '02', '03', '04']);
+  assert.deepEqual(edl.spine.segments.slice(0, 2).map(s => [s.frames, s.in, s.out]), [[15, 0, 0.5], [15, 1.5, 2]]);
+  assert.equal(edl.audio_graph.narration[1].start, 2);
+  assert.equal(textOf({ ...edl.audio_graph.narration[1], start: 3 }), textOf(base.audio_graph.narration[1]));
+  assert.deepEqual(carried_over.narration, [
+    { narration: 0, identity: identityOfEntry(base.audio_graph.narration[0]) },
+    { narration: 1, identity: identityOfEntry(base.audio_graph.narration[1]), start: { before: 3, after: 2 } }]);
+  assert.deepEqual(changes[0].shifted.map(row => [row.row, row.before.start, row.after.start]), [[1, 3, 2]]);
+});
+
+test('after a remove, replace-narration names a row by its new place and is recorded as the prior row', t => {
+  const at = opsFolder(t), base = savedEdit(at), voice = media(at, 'line.wav', 'line');
+  base.audio_graph.narration.push({ artifact: join(at, 'three.wav'), start: 7, name: 'Follow.' });
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'remove', span: '02', narration: [1], why: 'Cut.' },
+    { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'New close.', why: 'New words.' }]);
+  assert.equal(changes[1].target.narration, 2);
+  assert.equal(edl.audio_graph.narration[1].name, 'New close.');
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+});
+
+test('remove refuses a narration row starting in the cut that it does not name, a named row outside it, and a bad range', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'remove', span: '02', why: 'w' }], /narration row\(s\) 1 start; name them/);
+  refuses([{ op: 'remove', span: '03', narration: [0], why: 'w' }], /names row 0, which starts at 0 s, outside/);
+  refuses([{ op: 'remove', span: '03', narration: [7], why: 'w' }], /distinct indexes of existing narration rows/);
+  refuses([{ op: 'remove', span: '01', from: 1, to: 9, why: 'w' }], /range inside span/);
+  refuses([{ op: 'remove', span: '01', from: 1, to: 1, why: 'w' }], /range inside span/);
+  refuses([{ op: 'remove', span: '01', narration: [0], why: 'w' }, { op: 'remove', span: '01:before', why: 'w' }], /does not have/);
+  refuses([{ op: 'remove', span: '03', why: 'w' }, { op: 'change-framing', span: '03', crop: { w: 1 }, why: 'w' }], /does not have|more than one/);
+});
+
+test('a narration row that disappears or changes with no operation naming it still refuses', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const lost = { ...base, audio_graph: { narration: [base.audio_graph.narration[0]] } };
+  assert.throws(() => carriedOver(base, lost, new Set(), new Set()), /different number of rows/);
+  assert.throws(() => carriedOver(base, lost, new Set(), new Set(), new Set(), { origin: [0], shifted: new Set(), added: 0 }), /row 1 is gone though no operation removes it/);
+  const nudged = { ...base, audio_graph: { narration: [base.audio_graph.narration[0], { ...base.audio_graph.narration[1], name: 'other' }] } };
+  assert.throws(() => carriedOver(base, nudged, new Set(), new Set(), new Set(), { origin: [0, 1], shifted: new Set([1]), added: 0 }), /row 1 changed/);
+});
+
+test('add-overlay adds one overlay from its start, leaves every other overlay the same bytes, and draws captions for the part after it', t => {
+  const at = opsFolder(t), base = twoOverlays(at), badge = media(at, 'new-badge.mov', 'badge two'), workshop = overlayWorkshop(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'add-overlay', artifact: badge.path, artifact_identity: badge.identity, start: 3, why: 'A label on the comparison.' }]);
+  assert.deepEqual(edl.video_overlays[2], { source_path: badge.path, start: 3 });
+  assert.deepEqual(carried_over.overlays.map(row => row.overlay), [0, 1]);
+  assert.deepEqual(changes[0].overlay_identity, { before: null, after: badge.identity });
+  const drawn = applyEditOperations(base, [{ op: 'add-overlay', start: 5, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 2.5 }) }, why: 'Captions for the new close.' }], { out: join(at, 'drawn') });
+  assert.equal(drawn.edl.video_overlays[2].source_path, join(at, 'drawn/overlay-0/drawn/overlay.mov'));
+  assert.equal(drawn.changes[0].overlay_identity.after, identityOfFile(drawn.edl.video_overlays[2].source_path));
+  const refuses = (op, pattern) => assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', why: 'w', ...op }], { out: join(at, 'drawn2') }), pattern);
+  refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine({ out: 1 })], { duration_s: 2.5 }) } }, /spec lasts 2.5 s from 6 s/);
+  refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 1 }) } }, /ends after the cut/);
+  refuses({ start: 9, artifact: badge.path, artifact_identity: badge.identity }, /at or after the end of the cut/);
+  refuses({ start: 1 }, /either artifact .* or captions/);
+  refuses({ artifact: badge.path, artifact_identity: badge.identity }, /start must be the cut second/);
+  assert.throws(() => carriedOver(base, edl, new Set(), new Set()), /different number of video overlays/);
+});
+
+test('remove-narration takes one row out and leaves the picture and every other row the same bytes', t => {
+  const at = opsFolder(t), base = savedEdit(at), voice = media(at, 'follow.wav', 'follow');
+  base.audio_graph.narration.push({ artifact: join(at, 'three.wav'), start: 7, name: 'Part two.' });
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'Follow for part 2.', start: 3, why: 'The follow line.' },
+    { op: 'remove-narration', row: 2, why: 'The old closer goes.' }]);
+  assert.equal(textOf(edl.spine), textOf(base.spine));
+  assert.deepEqual(edl.audio_graph.narration.map(row => row.name), ['Do you swing hard?', 'Follow for part 2.']);
+  assert.deepEqual(changes[1].target.narration_removed, [2]);
+  assert.equal(changes[1].before.name, 'Part two.');
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 9, why: 'w' }]), /index of an existing narration row/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 2, why: 'a' }, { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'x', why: 'b' }, { op: 'remove-narration', row: 1, why: 'c' }]), /narration row 1 is named by more than one operation/);
+});

@@ -11,7 +11,7 @@
  * 2. What the XML keeps and what it could not carry are returned (`retained`, `limitations`), never hidden.
  *
  * Usage: node export-editor-timeline.mjs --edl JSON --title TEXT --output FILE.xml [--source-metadata JSON]
- * Output (stdout, JSON): { sequence, retained, limitations, bytes }
+ * Output (stdout, JSON, last line): { result: { sequence, retained, limitations, bytes } }
  */
 import { statSync, writeFileSync, realpathSync } from 'node:fs';
 import { exportXmeml } from './export-xmeml.mjs';
@@ -29,7 +29,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     };
     const { xml, support } = exportXmeml({ title: args.get('title') ?? 'Edit', edl: parse('edl'), sourceMetadata: parse('source-metadata', {}) });
     writeFileSync(output, xml);
-    process.stdout.write(`${JSON.stringify({ sequence: support.sequence, retained: support.retained, limitations: support.limitations, bytes: statSync(output).size })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { sequence: support.sequence, retained: support.retained, limitations: support.limitations, bytes: statSync(output).size } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

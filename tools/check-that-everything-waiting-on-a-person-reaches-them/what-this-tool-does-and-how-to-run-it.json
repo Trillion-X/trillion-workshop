@@ -169,6 +169,7 @@
             }
           }
         },
+        "result_selector": "$",
         "verify": [
           {
             "kind": "sample-run",

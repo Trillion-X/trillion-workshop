@@ -56,7 +56,7 @@ test('the CLI renders the cut with its captions burned in', { skip: !ffmpeg && '
   const output = join(work, 'cut.mp4');
   const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'cut-and-caption.mjs');
   const printed = execFileSync(process.execPath, [script, '--video', source, '--from', '1', '--to', '4', '--output', output, '--transcript', JSON.stringify(whisperShape)], { encoding: 'utf8' });
-  const result = JSON.parse(printed.trim().split('\n').at(-1));
+  const result = JSON.parse(printed.trim().split('\n').at(-1)).result;
   assert.equal(result.captions > 0, true);
   assert.ok(Math.abs(result.duration_seconds - 3) < 0.2, `the cut is 3 seconds long, it was ${result.duration_seconds}`);
   assert.equal(result.expected_duration_seconds, 3);

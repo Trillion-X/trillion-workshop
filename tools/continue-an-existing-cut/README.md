@@ -51,8 +51,16 @@ When the cut already exists as a saved edit (the EDL the media-composition compo
     { "op": "stack", "span": "v24-opening", "position": "above", "clip": { "source": "/abs/hard-swing.mp4", "identity": "1f:...", "in": 2.0 }, "from": 0, "to": 3.3, "why": "..." },
     { "op": "replace-source", "span": "05", "source": "/abs/take.mp4", "identity": "1f:...", "in": 0, "out": 7.7333, "why": "..." },
     { "op": "change-framing", "span": "06", "framing": { "layout": "crop-to-fill", "source_crop_px": [560, 0, 608, 1080] }, "why": "..." },
-    { "op": "replace-overlay", "overlay": 0, "was_identity": "1f:...", "captions": { "workshop": "/abs/trillion-workshop", "request": "/abs/overlay-request.json", "request_identity": "1f:..." }, "why": "..." } ] }
+    { "op": "replace-overlay", "overlay": 0, "was_identity": "1f:...", "captions": { "workshop": "/abs/trillion-workshop", "request": "/abs/overlay-request.json", "request_identity": "1f:..." }, "why": "..." },
+    { "op": "remove", "span": "07", "from": 0, "to": 2.5, "narration": [3], "why": "..." },
+    { "op": "add-overlay", "start": 4.2, "captions": { "workshop": "/abs/trillion-workshop", "request": "/abs/part-request.json", "request_identity": "1f:..." }, "why": "..." } ] }
 ```
+
+`remove` takes a span, or the range `from`-`to` seconds inside it, out of the cut (cut on the span's own frames; what is left is `<id>:before` and `<id>:after`). A narration row that starts in the removed time must be named in `narration` (its index as the edit stands at that operation) and goes with it; an unnamed row starting there refuses. Every row that starts after the removed time starts that much earlier, and is measured to be the same bytes apart from its `start` (`carried_over.narration[].start`). A later `replace-narration` names a row by its place after the remove; the receipt names it by its place in the prior edit. Overlays do not move: cover the changed parts with `add-overlay` or redraw with `replace-overlay`.
+
+`remove-narration` (`row`) takes one narration row out (its index as the edit stands at that operation); the picture and every other row stay the same bytes. Use it with `replace-narration` to put a new line over pictures the cut keeps.
+
+`add-overlay` adds one entry to `video_overlays` that plays from cut second `start`: a finished file (`artifact`, `artifact_identity`) or `captions` drawn by the same installed renderer as `replace-overlay`, whose captions must end and whose `duration_s` must fit inside the cut after `start`. Every overlay that was there is measured to be the same bytes.
 
 Each operation names one span (a spine segment `id`), one narration row or one overlay, and says why. `stack` turns the span into up to three spans (`<id>:before`, `<id>:stacked`, `<id>:after`, cut on the span's own frames), the middle a vertical `split` with the brought-in clip above or below the span's own picture; a muted span stays muted. Every brought-in file must be the exact bytes its identity names, and the prior edit must still be the bytes `edl_identity` names. Every span, narration row, overlay and other field no operation names is measured to be the same bytes in the new edit (`carried_over` in the receipt), or the phase refuses. One operation per span, row or overlay.
 

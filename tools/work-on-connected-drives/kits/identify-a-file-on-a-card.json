@@ -1,0 +1,38 @@
+{
+  "drafted_from": "tool row in tools/work-on-connected-drives/what-this-tool-does-and-how-to-run-it.json, code in read-data/file-transfer.mjs (identifyAFileOnACard), test/drives.test.mjs",
+  "start_here": "Say to your AI: \"Say which bytes the clip C0001.MP4 on my card holds.\" It runs tool:identify-a-file-on-a-card and answers the clip's BLAKE3 identity, size, modified time and inode, reading the file and changing nothing.",
+  "lists": [],
+  "no_lists_because": "It reads one file and keeps nothing; the workflow that calls it keeps what it learns.",
+  "workflows": [
+    "workflow:keep-each-clip-on-a-camera-card"
+  ],
+  "tools": [
+    "tool:identify-a-file-on-a-card",
+    "tool:remove-a-file-files-holds-from-a-card"
+  ],
+  "instructions": [
+    "1. Connect the card and note its mount (for example /Volumes/CARD) and the file's full path on it.",
+    "2. Run tool:identify-a-file-on-a-card with {\"card\":\"/Volumes/CARD\",\"path\":\"/Volumes/CARD/M4ROOT/CLIP/C0001.MP4\"}. It reads the whole file in chunks, so a large clip takes minutes.",
+    "3. Read the answer: identity (1f: and 64 hex digits), size, mtime_ns and ino. A file that changed while it was read is refused with 409.",
+    "4. Ask Files for that identity; if Files holds it at the same size, the answer is what tool:remove-a-file-files-holds-from-a-card takes."
+  ],
+  "worked_examples": [
+    {
+      "title": "Identify one clip on a card",
+      "ask": "Say which bytes the clip C0001.MP4 on my card holds.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:identify-a-file-on-a-card",
+            "input": { "card": "/Volumes/CARD", "path": "/Volumes/CARD/M4ROOT/CLIP/C0001.MP4" }
+          }
+        }
+      },
+      "given": "Synthetic setup: the card CARD is mounted and holds the clip. test/drives.test.mjs runs it on a pretend card, and its answer was checked against b3sum on a real file.",
+      "hands_back": "{\"identity\":\"1f:<64 hex digits>\",\"size\":1000,\"mtime_ns\":\"1790000000000000000\",\"ino\":\"42\"}; nothing on the card changed."
+    }
+  ]
+}

@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { text as readAll } from 'node:stream/consumers';
 import { check } from '../../check-against-a-persons-rules-and-verdicts/do-work/rules-and-verdicts.mjs';
 import { SELECTOR_NAMES, makeJudge, stringsIn } from '../../judge-words/do-work/judge-words.mjs';
@@ -290,7 +290,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
     try {
       if (input.error) throw input.error;
       const { code, said, refused } = judgeACall({ rows: Array.isArray(input.rows) ? input.rows : [], event: input.event ?? {},
-        kind: option(args, '--kind'), root: option(args, '--root') ?? process.cwd() });
+        kind: option(args, '--kind'), root: option(args, '--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.') });
       if (code === 2) process.stderr.write(`${[...refused, ...said].join('\n')}\n`);
       else if (said.length) process.stdout.write(`${JSON.stringify({ systemMessage: said.join('\n') })}\n`);
       process.exit(code);

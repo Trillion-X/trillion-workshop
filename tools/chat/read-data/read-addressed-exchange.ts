@@ -73,6 +73,21 @@ export function decodeAddressedContextGrant(value: unknown): AddressedContextGra
   };
 }
 
+/** A stored file the person attached to their next message (dropped onto the composer) reaches the AI the way every
+ *  other context for a turn does: as a grant naming the file by its identity, with its name and media type. */
+export function contextGrantForAttachedFile(file: { readonly id: string; readonly name?: string; readonly type?: string }): AddressedContextGrant {
+  return {
+    grantRef: `attached-file:${file.id}`,
+    exchangeScopeRef: null,
+    participantRef: null,
+    contextRef: file.id,
+    label: file.name ?? file.id,
+    capabilityRefs: [],
+    payload: { file: { id: file.id, ...(file.name ? { name: file.name } : {}), ...(file.type ? { type: file.type } : {}) } },
+    evidenceRefs: [],
+  };
+}
+
 export function decodeAddressedContextGrantsFeed(
   raw: unknown,
   filter: {

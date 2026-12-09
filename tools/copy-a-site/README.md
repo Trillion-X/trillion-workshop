@@ -19,7 +19,7 @@ Copies a live website into the file map a public app is published from: each pag
 | `pageFile` | `(pathname: string) => string` | The file a page is kept as: `/` is `index.html`, `/a/b` is `a/b/index.html`, `/a.html` stays `a.html`. |
 | `assetFile` | `(url: URL, contentType: string) => string` | The file an asset is kept as, with the extension the host serves for the type the site answered, and a query string folded into the name. |
 | `sitemapPages` | `(origin, fetchPage = fetch) => Promise<string[]>` | Same-origin page paths a sitemap or sitemap index lists, at most 8 sitemap files and 1 MB each. |
-| command | `node do-work/copy-a-site.mjs --url <address> --out <folder> [--max-pages 60] [--paths '["/a"]'] [--exclude-paths '["/kept"]'] [--width 1280] [--height 900] [--browser <path>]` | Prints `{ origin, pages[], viewports[], remaining_paths[], redirects[], asset_paths[], files, bytes, skipped[], all_skipped[] }`; each viewport is `{ path, width, height, device_scale_factor }` measured in the page after drawing; `site.json` is `{ files: { path: text \| data URL } }`. |
+| command | `node do-work/copy-a-site.mjs --url <address> --out <folder> [--max-pages 60] [--paths '["/a"]'] [--exclude-paths '["/kept"]'] [--width 1280] [--height 900] [--browser <path>]` | Prints `{ result: { origin, pages[], viewports[], remaining_paths[], redirects[], asset_paths[], files, bytes, skipped[], all_skipped[] } }`; each viewport is `{ path, width, height, device_scale_factor }` measured in the page after drawing; `site.json` is `{ files: { path: text \| data URL } }`. |
 
 ## Dependencies
 

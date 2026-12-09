@@ -37,7 +37,7 @@ import providerNames from './activity-providers.json';
 import networkRules from '../network-settings.json';
 import { postJson, readJson } from './api';
 import { reasonOf, refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openAddress } from './open-screen';
 
 type Profile = { findable: boolean; name: string; given_name?: string; family_name?: string; handle: string; about: string; offering: string; seeking: string; contact: string; links: string[]; open_to_messages: boolean; show_ais: boolean; show_counts: boolean; show_pursuits: boolean; share_service_names: boolean };

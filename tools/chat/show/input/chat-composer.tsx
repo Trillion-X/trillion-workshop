@@ -35,7 +35,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Card } from '../../../ui';
-import { ChatInput, useChatDraft } from '../ChatInput';
+import { ChatInput, useChatDraft, type ChatAttachments } from '../ChatInput';
 import { SlashCommandMenu } from './slash-command-menu';
 import type { InputMode } from '../IdeaModePill';
 
@@ -71,6 +71,8 @@ export interface ChatComposerProps {
   onPresetDismiss?: () => void;
   /** Read-only chip for context attached to the next message (selected text). */
   selectedContext?: { label: string; excerpt?: string } | null;
+  /** Stored files for the next message; given, a dragged surface that carries a file can be dropped here (ChatInput). */
+  attachments?: ChatAttachments;
 }
 
 export function chatInputPlaceholderForMode(mode: InputMode): string {
@@ -118,6 +120,7 @@ export function ChatComposer({
   activePreset,
   onPresetDismiss,
   selectedContext,
+  attachments,
 }: ChatComposerProps) {
   // ChatComposer owns the text so it can drive slash detection over the value.
   const [value, setValue] = useChatDraft(draftScope);
@@ -181,6 +184,7 @@ export function ChatComposer({
         activePreset={activePreset}
         onPresetDismiss={onPresetDismiss}
         selectedContext={selectedContext}
+        attachments={attachments}
         value={value}
         onValueChange={handleValueChange}
         fieldRef={fieldRef}

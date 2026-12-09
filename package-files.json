@@ -5901,6 +5901,15 @@
    "at": "/opt/render-a-motion-graphics-overlay/do-work/overlay/helpers"
   }
  ],
+ "tool:build-a-linux-engine-archive": [
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:build-a-quoted-section-from-entries": [
   {
    "package": "document-sections",
@@ -17744,6 +17753,62 @@
   }
  ],
  "tool:export-records-as-list-rows": [],
+ "tool:export-saved-tool": [
+  {
+   "package": "list-and-run-my-tools-for-any-ai",
+   "paths": [
+    "do-work/export-saved-tool.mjs",
+    "do-work/save-tool.mjs"
+   ],
+   "at": "/opt/list-and-run-my-tools-for-any-ai"
+  },
+  {
+   "package": "ai-tool-catalog",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/ai-tool-catalog"
+  },
+  {
+   "package": "ui",
+   "paths": [
+    "read-data/declared-selector.ts"
+   ],
+   "at": "/opt/ui"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/tar-gz.mjs",
+    "src/public-app-run-permission.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/manifest.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:extract-sound": [
   {
    "package": "media-composition",
@@ -24114,6 +24179,79 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:identify-a-file-on-a-card": [
+  {
+   "package": "work-on-connected-drives",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/work-on-connected-drives"
+  },
+  {
+   "package": "connected-drives",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/connected-drives"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:import-conversation-exports-from-my-files": [
   {
    "package": "conversations",
@@ -25738,6 +25876,72 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:keep-a-screen-for-an-operation": [
+  {
+   "package": "ui",
+   "paths": [
+    "show/run-the-screen-an-ai-wrote/kept-screens"
+   ],
+   "at": "/opt/ui"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
   }
  ],
  "tool:keep-a-secret-by-name": [],
@@ -54847,6 +55051,72 @@
    "at": "/opt/read-the-menu-bar-settings"
   }
  ],
+ "tool:read-the-screen-kept-for-an-operation": [
+  {
+   "package": "ui",
+   "paths": [
+    "show/run-the-screen-an-ai-wrote/kept-screens"
+   ],
+   "at": "/opt/ui"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:read-the-site-head": [
   {
    "package": "site-head-from-its-rows",
@@ -58049,6 +58319,142 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:rehearse-a-payment-in-stripe-test-mode": [
+  {
+   "package": "take-payments",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/take-payments"
+  },
+  {
+   "package": "funnels-and-offers",
+   "paths": [
+    "read-data/read-offers.ts",
+    "read-data/offer-variants.mjs"
+   ],
+   "at": "/opt/funnels-and-offers"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "shared-code",
+   "paths": [
+    "src/build-provider-request.mjs",
+    "src/encode-provider-form.mjs",
+    "src/provider-operation-map.json",
+    "src/provider-request-mapper.mjs"
+   ],
+   "at": "/opt/shared-code"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "do-work/content-chunks.mjs",
+    "do-work/namespace-client.mjs",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "do-work/shared-file-reference.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "account-identity",
+   "paths": [
+    "do-work/derive-account-identity.ts",
+    "do-work/resolve-account-identity.ts",
+    "read-data/account-identity-materialization.ts"
+   ],
+   "at": "/opt/account-identity"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine/formula_engine.js",
+    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "package": "paid-access",
+   "paths": [
+    "read-data/order-facts.mjs",
+    "read-data/payment-effects.mjs",
+    "read-data/take-payments-events.json"
+   ],
+   "at": "/opt/paid-access"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "signed-event-effects",
+   "paths": [
+    "do-work/native-commerce-client.mjs"
+   ],
+   "at": "/opt/signed-event-effects"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "things-to-store-and-run.json"
+   ],
+   "at": "/opt/take-payments"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:rehearse-a-payment-schedule-in-stripe-test-mode": [
   {
    "package": "take-payments",
@@ -58244,6 +58650,79 @@
     "do-work/rent-a-machine.mjs"
    ],
    "at": "/opt/start-a-computer"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
+ "tool:remove-a-file-files-holds-from-a-card": [
+  {
+   "package": "work-on-connected-drives",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/work-on-connected-drives"
+  },
+  {
+   "package": "connected-drives",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/connected-drives"
   },
   {
    "package": "workflows",
@@ -60254,36 +60733,6 @@
  ],
  "tool:run-a-script": [
   {
-   "package": "bring-in-new-items-from-this-computer",
-   "paths": [
-    "computer/computer-sources.json"
-   ],
-   "at": "/opt/bring-in-new-items-from-this-computer"
-  },
-  {
-   "package": "browse-and-upload-my-files",
-   "paths": [
-    "built-stored-bytes/content-chunks/content_chunks.js",
-    "built-stored-bytes/content-chunks/content_chunks_bg.wasm",
-    "do-work/content-chunks.mjs",
-    "do-work/namespace-client.mjs",
-    "do-work/send-a-file-to-a-namespace.mjs",
-    "do-work/send-a-folder-to-a-namespace.mjs",
-    "do-work/send-retry.mjs",
-    "do-work/send-window.mjs",
-    "do-work/shared-file-reference.mjs",
-    "send-settings.json"
-   ],
-   "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "computer-programs",
-   "paths": [
-    "read-data/program-here.mjs"
-   ],
-   "at": "/opt/computer-programs"
-  },
-  {
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -60297,30 +60746,6 @@
     "do-work/same-origin.mjs"
    ],
    "at": "/opt/http-client"
-  },
-  {
-   "package": "keep-and-wake-ai-sessions-on-this-computer",
-   "paths": [
-    "harness/local-door.mjs"
-   ],
-   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
-  },
-  {
-   "package": "run-on-a-persons-computer",
-   "paths": [
-    "confined-run.mjs",
-    "file-type.json",
-    "file-type.mjs",
-    "helper-sandbox.mjs",
-    "keep-drive-files.mjs",
-    "observe-visual.mjs",
-    "run-a-script.mjs",
-    "script-sandbox.mjs",
-    "see-a-recording.mjs",
-    "side-files.json",
-    "side-files.mjs"
-   ],
-   "at": "/opt/run-on-a-persons-computer"
   },
   {
    "packages": [
@@ -60339,6 +60764,51 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "run-on-a-persons-computer",
+   "paths": [
+    "run-a-script.mjs",
+    "script-sandbox.mjs",
+    "script-sandbox.json",
+    "confined-run.mjs",
+    "confined-run.json"
+   ],
+   "at": "/opt/run-on-a-persons-computer"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
   }
  ],
  "tool:run-a-session-step": [
@@ -68202,6 +68672,63 @@
     "do-work"
    ],
    "at": "/opt/sign-a-mac-app-update"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:sign-bytes-with-a-held-key": [

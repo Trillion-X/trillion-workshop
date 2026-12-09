@@ -16,6 +16,7 @@
 //   { types: [type] }                 every record of these types (whoever may take work, as the caller's settings name them)
 // The bounds are the rows' own: at most `most` records are handed in (task-moves.json most_tasks_read).
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.url), 'utf8'));
 const RECORDS = '@own-records';
@@ -83,6 +84,7 @@ const changedError = () => Object.assign(new Error('original_command_conflict: t
 export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
   const tables = new Map(rules.rows_in_tables.tables.map(table => {
     for (const column of [table.table, table.rest, ...table.columns]) named(column);
+    if (table.history) for (const column of Object.values(table.history)) named(column);
     return [table.type, table];
   }));
   const valueOf = (table, row) => {
@@ -168,18 +170,24 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
     if (matching) conditions.push(matchingSql(table, matching, params));
     if (after) { params.push(after); conditions.push(`id > $${params.length}::text`); }
     params.push(order ? limit : limit + 1);
-    const rows = await runSql(`select ${['id', ...kept.columns, ...(kept.rest ? [kept.rest] : [])].join(', ')} from ${table.table}${conditions.length ? ` where ${conditions.join(' and ')}` : ''} order by ${sorted} limit $${params.length}`, params);
+    const rows = await runSql(`select ${['id', ...kept.columns, ...(kept.rest ? [kept.rest] : []), ...(table.changed_at ? [`${named(table.changed_at)}::text as ${table.changed_at}`] : [])].join(', ')} from ${table.table}${conditions.length ? ` where ${conditions.join(' and ')}` : ''} order by ${sorted} limit $${params.length}`, params);
     const page = rows.slice(0, limit);
-    return { records: page.map(row => ({ id: row.id, value: valueOf(kept, row) })), next: rows.length > limit ? page[page.length - 1].id : null };
+    return { records: page.map(row => ({ id: row.id, value: valueOf(kept, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) })), next: rows.length > limit ? page[page.length - 1].id : null };
   }
-  async function read({ id }) {
+  async function read({ id, with_metadata = false }) {
     for (const table of tables.values()) {
-      const [row] = await runSql(`select id, ${[...table.columns, table.rest].join(', ')} from ${table.table} where id = $1::text`, [id]);
-      if (row) return valueOf(table, row);
+      const [row] = await runSql(`select id, ${[...table.columns, table.rest, ...(table.changed_at ? [`${named(table.changed_at)}::text as ${table.changed_at}`] : [])].join(', ')} from ${table.table} where id = $1::text`, [id]);
+      if (row) return with_metadata ? { value: valueOf(table, row), ...(table.changed_at ? { changed_at: row[table.changed_at] } : {}) } : valueOf(table, row);
     }
     return null;
   }
-  async function write({ records }) {
+  async function write({ records, guards = [], history = null }) {
+    // A responsibility transfer may depend on an unchanged owner heartbeat as well as the task itself. These are
+    // read-only preconditions on this same existing conditional write, not edits to the predecessor's identity.
+    // Keep the guarded operation to one update so all its authority is decided in one database statement.
+    if (!Array.isArray(guards) || guards.length > rules.most_people_read) throw new Error('guards must be a bounded list of existing record preconditions.');
+    if (guards.length && (records.length !== 1 || !records[0].expected || records[0].value === null)) throw new Error('record guards require one conditional update.');
+    if (history && (!guards.length || typeof history.by !== 'string' || !history.by || typeof history.kind !== 'string' || !history.kind)) throw new Error('guarded history needs its actual actor and operation.');
     for (const { id, type, value, expected } of records) {
       const table = tableOf(type);
       const columns = [...table.columns, table.rest];
@@ -194,10 +202,64 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
         if (value === null) {
           rows = await runSql(`delete from ${table.table} where id = $1::text and ${keptObject(table)} = $2::jsonb returning id`, [id, was]);
         } else {
-          const row = rowOf(table, value);
-          const params = [id, was, ...columns.map(column => cell(table, column, row[column]))];
-          const stamp = table.changed_at ? `, ${named(table.changed_at)} = now()` : '';
-          rows = await runSql(`update ${table.table} set ${columns.map((column, at) => `${column} = ${cast(table, column, at + 3)}`).join(', ')}${stamp} where id = $1::text and ${keptObject(table)} = $2::jsonb returning id`, params);
+          // A claim changes a few fields even when its original keeps substantial evidence. Send the complete
+          // expected value once; change only differing cells under that same whole-row equality. This is a wire
+          // representation optimization, not a smaller authority check or a replacement for Files references.
+          const row = JSON.parse(JSON.stringify(rowOf(table, value))), before = JSON.parse(was);
+          const params = [id, was], assignments = [];
+          const equal = isDeepStrictEqual;
+          for (const column of columns) {
+            if (equal(row[column], before[column])) continue;
+            if (column === table.rest) {
+              const removed = Object.keys(before[column]).filter(key => !Object.hasOwn(row[column], key));
+              const changed = Object.fromEntries(Object.entries(row[column])
+                .filter(([key, next]) => !Object.hasOwn(before[column], key) || !equal(next, before[column][key])));
+              let expression = `coalesce(${column}, '{}'::jsonb)`;
+              if (removed.length) { params.push(JSON.stringify(removed)); expression = `(${expression} - array(select jsonb_array_elements_text($${params.length}::jsonb)))`; }
+              if (Object.keys(changed).length) { params.push(JSON.stringify(changed)); expression = `(${expression} || $${params.length}::jsonb)`; }
+              assignments.push(`${column} = ${expression}`);
+            } else {
+              params.push(cell(table, column, row[column]));
+              assignments.push(`${column} = ${cast(table, column, params.length)}`);
+            }
+          }
+          if (table.changed_at) assignments.push(`${named(table.changed_at)} = now()`);
+          if (!assignments.length) assignments.push('id = id');
+          const orderedGuards = [...guards].sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`));
+          const originalGuard = history ? orderedGuards.findIndex(guard => guard.id === id && guard.type === type) : -1;
+          if (history && (!table.history || originalGuard < 0)) throw new Error('guarded history needs the original task guard and its existing history table.');
+          const protectedRows = orderedGuards.map((guard, index) => {
+            if (typeof guard.id !== 'string' || !guard.id || !guard.value || typeof guard.value !== 'object') throw new Error('a record guard needs its exact existing id, type and value.');
+            const owner = tableOf(guard.type);
+            const guardRow = JSON.stringify(rowOf(owner, guard.value));
+            let guardId, guardValue;
+            if (guard.id === id && guard.type === type && equal(JSON.parse(guardRow), before)) {
+              guardId = 1; guardValue = 2;
+            } else {
+              params.push(guard.id, guardRow);
+              guardId = params.length - 1; guardValue = params.length;
+            }
+            let progress = '';
+            if (Object.hasOwn(guard, 'changed_at')) {
+              if (!owner.changed_at || !Number.isFinite(Date.parse(guard.changed_at))) throw new Error('a progress guard needs its original recorded timestamp.');
+              params.push(typeof guard.changed_at === 'string' ? guard.changed_at : new Date(guard.changed_at).toISOString());
+              progress = ` and ${named(owner.changed_at)} = $${params.length}::timestamptz`;
+            }
+            // The exact target is locked for its update from the start, so two successors cannot both hold
+            // SHARE and deadlock upgrading it. Other rows use SHARE to fence concurrent heartbeat/consumer
+            // changes. PostgreSQL rechecks a row changed by a writer that acquired its lock first.
+            const lock = guard.id === id && guard.type === type ? 'update' : 'share';
+            return `guard_${index} as materialized (select id${history && index === originalGuard ? `, to_jsonb(${owner.table}) as original` : ''} from ${owner.table} where id = $${guardId}::text and ${keptObject(owner)} = $${guardValue}::jsonb${progress} for ${lock})`;
+          });
+          const prefix = protectedRows.length ? `with ${protectedRows.join(', ')} ` : '';
+          const checked = guards.map((_, index) => ` and exists (select 1 from guard_${index})`).join('');
+          const update = `update ${table.table} set ${assignments.join(', ')} where id = $1::text and ${keptObject(table)} = $2::jsonb${checked} returning id`;
+          if (history) {
+            const kept = table.history;
+            params.push(JSON.stringify(history));
+            const meta = `$${params.length}::jsonb`;
+            rows = await runSql(`with ${protectedRows.join(', ')}, changed as (${update}, to_jsonb(${table.table}) as original), saved as (insert into ${kept.table} (${kept.task_id}, ${kept.at}, ${kept.kind}, ${kept.status}, ${kept.title}, ${kept.evidence}) select changed.id, now(), ${meta}->>'kind', changed.original->>'status', changed.original->>'title', (${meta} || jsonb_build_object('before', guard_${originalGuard}.original, 'after', changed.original))::text from changed cross join guard_${originalGuard} returning ${kept.task_id}) select changed.id from changed join saved on saved.${kept.task_id} = changed.id`, params);
+          } else rows = await runSql(`${prefix}${update}`, params);
         }
       }
       if (!rows.length) throw changedError();
@@ -260,13 +322,23 @@ export function tasksIn(resource, store, { rules = RULES } = {}) {
   return recordsInTables(runSql, { rest: resource, rules });
 }
 
-export async function runTaskMove(resource, { tool, input = {}, key, read = {}, rules = RULES, reads = 5, waitSeconds = 10 }) {
-  const records = await readFor(resource, read, { rules });
-  const result = await toolResult(resource, tool, { ...input, records }, key, { reads, waitSeconds });
+export async function runTaskMove(resource, { tool, input = {}, key, read = {}, rules = RULES, reads = 5, waitSeconds = 10, guards = [], history = null, prepared = null, onPrepared = null }) {
+  // A caller recovering an uncertain take keeps this exact request in its existing receipt before sending it.
+  // Rereading records under the old engine key changes that request; replay the original records AND conditional
+  // write guards instead. The same write either was kept already or still has to satisfy its original conditions.
+  if (prepared) {
+    const { records, ...given } = prepared.input ?? {};
+    if (!key || prepared.key !== key || prepared.tool !== tool || !Array.isArray(records)
+      || !Array.isArray(prepared.guards) || !isDeepStrictEqual(given, input))
+      throw new Error('The kept task-move request does not name this exact tool, input and request key.');
+  }
+  const request = structuredClone(prepared ?? { tool, key, input: { ...input, records: await readFor(resource, read, { rules }) }, guards, history });
+  if (!prepared && onPrepared) await onPrepared(request);
+  const result = await toolResult(resource, tool, request.input, key, { reads, waitSeconds });
   const keep = Array.isArray(result?.keep) ? result.keep : [];
   if (!keep.length) return { result, kept: true };
   try {
-    await resource(RECORDS, 'records:write', { records: keep }, key && `${key}:keep`);
+    await resource(RECORDS, 'records:write', { records: keep, ...(request.guards.length ? { guards: request.guards } : {}), ...(request.history ? { history: request.history } : {}) }, key && `${key}:keep`);
   } catch (error) {
     if (error?.code === 'original_command_conflict' || String(error?.message ?? '').includes('original_command_conflict')) return { result, kept: false, reason: 'changed' };
     throw error;

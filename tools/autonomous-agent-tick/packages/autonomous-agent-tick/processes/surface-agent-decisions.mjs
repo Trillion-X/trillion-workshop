@@ -50,7 +50,7 @@ const CARRIER_URL = resolveCarrier();
 const PARTITION_LABEL = resolvePartition();
 const AGENT_REF = process.env.BITFIELD_DISPATCH_AGENT_REF || '';
 const RESULT_PREFIX = process.env.BITFIELD_DISPATCH_RESULT_PREFIX || 'package::ai-records-producer::result::';
-const STATE_FILE = path.join(process.cwd(), '.surface-agent-decisions-state.json');
+const STATE_FILE = path.join(process.env.WF_WORK_PLACE ?? '.', '.surface-agent-decisions-state.json');
 
 if (!CARRIER_URL || !PARTITION_LABEL) {
   console.error(CARRIER_AND_PARTITION_REQUIRED);

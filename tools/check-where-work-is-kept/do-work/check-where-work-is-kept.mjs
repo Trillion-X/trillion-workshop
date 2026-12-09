@@ -601,7 +601,7 @@ const isEntry = () => { try { return realpathSync(process.argv[1]) === realpathS
 
 if (process.argv[1] && isEntry()) {
   const args = process.argv.slice(2);
-  const root = option(args, '--root') || process.cwd();
+  const root = option(args, '--root') || resolve(process.env.WF_WORK_PLACE ?? '.');
   const home = process.env.HOME || homedir();
   if (args.includes('--input-on-stdin')) {
     try {

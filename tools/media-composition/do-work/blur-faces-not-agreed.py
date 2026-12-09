@@ -24,8 +24,8 @@ Reads the tool's input as one JSON object on stdin:
   match          optional cosine similarity a face must reach to be kept
   out, models    optional, for running it by hand: where to write the copy and { detector, recognizer, voice } model paths
 Writes the copy to OUT (the tool's output) unless `out` says otherwise.
-Prints one JSON line, which the tool keeps as its result: { frames, seconds, width, height, faces, blurred, kept,
-agreed_faces, pictures_without_a_face, agreed_voices, silenced, silenced_seconds, video_bytes }.
+Prints one JSON line, { result: { frames, seconds, width, height, faces, blurred, kept,
+agreed_faces, pictures_without_a_face, agreed_voices, silenced, silenced_seconds, video_bytes } }, which the tool keeps as its result.
 """
 import importlib.util
 import json
@@ -345,13 +345,13 @@ def main():
     writer.stdin.close()
     if writer.wait() != 0:
         raise SystemExit('The blurred copy could not be written.')
-    print(json.dumps({
+    print(json.dumps({'result': {
         'frames': frames, 'seconds': seconds or frames / fps, 'width': width, 'height': height,
         'faces': len(seen_ids), 'blurred': len(blurred_ids), 'kept': len(kept_ids - blurred_ids),
         'agreed_faces': int(len(agreed)), 'pictures_without_a_face': without, 'agreed_voices': voices_used,
         'silenced': len(silenced), 'silenced_seconds': round(sum(last - first for first, last in silenced), 2), 'video_bytes': os.path.getsize(out),
         'blurred_spans': spans_of(blurred_at, 1 / fps), 'unknown_spans': [[first, last] for first, last in unknown],
-    }))
+    }}))
 
 
 def agreed_prints(faces, paths):
@@ -393,12 +393,12 @@ def main_picture():
     if unknown:
         blur(picture, [0, 0, width, height])
     Image.fromarray(picture).save(out, quality=95)
-    print(json.dumps({
+    print(json.dumps({'result': {
         'width': width, 'height': height, 'faces': len(found), 'blurred': blurred, 'kept': kept,
         'agreed_faces': int(len(agreed)), 'pictures_without_a_face': without,
         'blurred_spans': [[0, 0]] if (blurred or unknown) else [], 'unknown_spans': [[0, 0]] if unknown else [],
         'picture_bytes': os.path.getsize(out),
-    }))
+    }}))
 
 
 if __name__ == '__main__':

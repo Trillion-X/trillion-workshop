@@ -150,11 +150,11 @@ export function findMissingExports({ metafile, bundleRoot, readSource = file => 
   return findings;
 }
 
-export function describeMissingExport(finding, bundleRoot = process.cwd()) {
+export function describeMissingExport(finding, bundleRoot = resolve(process.env.WF_WORK_PLACE ?? '.')) {
   return `${relative(bundleRoot, finding.importer)} names ${finding.missing.join(', ')} from '${finding.specifier}', which ${relative(bundleRoot, finding.target)} does not export`;
 }
 
-export function assertBundleExports({ metafile, bundleRoot = process.cwd() }) {
+export function assertBundleExports({ metafile, bundleRoot = resolve(process.env.WF_WORK_PLACE ?? '.') }) {
   const findings = findMissingExports({ metafile, bundleRoot });
   if (findings.length) throw new Error(`Names missing from their modules (the bundle would drop them silently):\n${findings.map(finding => `  ${describeMissingExport(finding, bundleRoot)}`).join('\n')}`);
   return findings;

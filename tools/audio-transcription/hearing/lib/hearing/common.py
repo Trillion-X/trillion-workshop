@@ -578,7 +578,7 @@ def output_dir(name: str, base: Optional[PathLike] = None, create: bool = True) 
     base defaults to $SHOWTIME_OUT or the current directory. A numeric
     suffix is added if the folder already exists (two runs in one second).
     """
-    root = Path(base) if base else Path(os.environ.get("SHOWTIME_OUT") or Path.cwd())
+    root = Path(base) if base else Path(os.environ.get("SHOWTIME_OUT") or os.environ.get("WF_WORK_PLACE") or ".")
     if root.name != "showtime-out":
         root = root / "showtime-out"
     stem = "%s-%s" % (slugify(name), timestamp())
@@ -739,7 +739,7 @@ def _plog_write(obj: Dict[str, Any]) -> None:
                     os.replace(str(f), str(f) + ".1")
             except OSError:
                 pass
-        rec = {"ts": int(time.time() * 1000), "pid": os.getpid(), "cmd": _PLOG["cmd"], "cwd": os.getcwd()}
+        rec = {"ts": int(time.time() * 1000), "pid": os.getpid(), "cmd": _PLOG["cmd"], "cwd": os.path.abspath(os.environ.get("WF_WORK_PLACE") or ".")}
         rec.update(obj)
         with open(f, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")

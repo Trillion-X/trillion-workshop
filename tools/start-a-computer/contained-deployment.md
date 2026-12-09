@@ -44,6 +44,10 @@ For `apply`, provide `artifact` and `artifact_identity` as the same immutable Fi
 
 Each source bundle and executable is limited to 512 MiB. Source preparation has a fifteen-minute native limit. A large or incomplete repository is refused; no shallow or guessed ancestry is substituted. Only source preparation needs `git-remote-https`. Other authorities use offline Git builtins. The fixed program declarations select an installed Git implementation and its HTTPS companion, plus the installed SSH/nc binaries where needed. Availability must be checked on the chosen executor; these declarations do not claim universal pinned binary portability.
 
+## Pin-in-repository check here
+
+Every plan and apply refuses a unit whose pinned commit is not in the repository its row names (`checkPinsAreTheirRepositories`). The direct program keeps a commits-only copy of each repository and fetches to refresh it. The contained owner declares `may_reach: []`, so it cannot fetch: it shows a Workshop pin from the source bundle it was given (a commit the bundle's renderer descends from), reads any copy already kept beside the prebuilt store as it stands, makes none, and otherwise answers "could not be read", which the check refuses by name. A container keeps no copy between runs, so a pin of another repository (trillion-rust, trillion-x) is refused here until a way to deliver its membership is chosen; the direct program (`apply-a-computer-row.mjs --plan`, on a computer that can fetch) shows it.
+
 ## Inspect input
 
 Read the current infrastructure row and its actual incumbent identity first. Use the existing credential **names**, the public pinned SSH host key, the source bundle receipt, and the exact row baseline:

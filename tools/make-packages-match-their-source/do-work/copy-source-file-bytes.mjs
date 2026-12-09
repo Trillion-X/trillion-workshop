@@ -97,7 +97,7 @@ async function main() {
     throw new TypeError('package_root is retired; the process owner supplies the workspace cwd');
   }
   await copySourceFileBytes({
-    packageRoot: process.cwd(),
+    packageRoot: path.resolve(process.env.WF_WORK_PLACE ?? '.'),
     sourceFile: request.source_file,
     outputFile,
     receiptFile: process.env.BITFIELD_PACKAGE_BUILD_RECEIPT ?? null,

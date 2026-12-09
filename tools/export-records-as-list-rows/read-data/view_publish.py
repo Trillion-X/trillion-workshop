@@ -24,6 +24,7 @@ view keeps in the view's order, each with its whole value (media addresses rewri
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from record_write_plan import blake3_hex, canonical
@@ -83,7 +84,7 @@ def publish(read: dict, config: dict, out: Path, base: Path | None = None) -> di
     """`read` is tools/read-a-list-view's answer for the config's view; `base` is the folder the config's media folders are relative to
     (the config file's own folder)."""
     config = checked(config)
-    base = base or Path.cwd()
+    base = base or Path(os.environ.get('WF_WORK_PLACE') or '.').resolve()
     if not isinstance(read, dict) or not isinstance(read.get('list'), str) or not isinstance(read.get('fields'), list) \
             or not isinstance(read.get('rows'), list):
         raise ValueError('The read is { list, fields, rows: [{ id, values }], next, complete }: read-a-list-view\'s answer.')

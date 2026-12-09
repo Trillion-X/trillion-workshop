@@ -23,6 +23,7 @@
     "result_conflict": "Another writer changed this file's result of that kind each time it was written; nothing of these results was kept. Read it, then send it again.",
     "result_not_written": "The results could not be written (the cause says why); nothing of these results was kept. Send them again.",
     "result_outcome_unknown": "The results were sent and no answer came back, each time they were sent. Send them again as they were: the ones kept are answered as kept, and the others are written.",
-    "result_busy": "This caller is already reading several results. Try again in a second, or ask for many files at once with read_file_results_many."
+    "result_busy": "This caller is already reading several results. Try again in a second, or ask for many files at once with read_file_results_many.",
+    "share_not_checked": "This file was not checked by a workflow. Make or correct it through its workflow, then share it."
   }
 }

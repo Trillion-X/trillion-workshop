@@ -14,7 +14,7 @@
         "id": "tool:read-lesson-video-links",
         "label": "Share one lesson video from Files",
         "job": "Give a site a short link to one lesson video kept in Files, only when a lesson_videos row lists that file",
-        "description": "Shares the file whose identity is input.identity, for input.seconds (default 3600), and answers its short https link and when it ends. The file is shared only when a row of the lesson_videos table in input.database lists it in sources as {kind: files, ref: identity}; any other identity is refused and nothing is shared. The run reads that one row through the database's reader login under the use the site declares, and holds a files right that can only share. No name, path or key is answered.",
+        "description": "Shares the file whose identity is input.identity, for input.seconds (default 3600), and answers its short https link and when it ends. The file is shared only when a row of the lesson_videos table in input.database lists it in sources as {kind: files, ref: identity}; any other identity is refused and nothing is shared. The run reads that one row through the database's reader login under the use the site declares, and holds a files right that can only share. Files makes the link only when the file's saved verdict lets it go out (a passed gate-decision or kept-original result); otherwise its refusal words are answered and no link is made. No name, path or key is answered.",
         "status": "active",
         "input_schema": {
           "type": "object",

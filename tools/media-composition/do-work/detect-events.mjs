@@ -13,7 +13,7 @@
  * is dropped, never repaired. 3. A detector that fails is an error in words; there is no silent empty answer.
  *
  * Usage: node detect-events.mjs VIDEO [--detector ID] [--from S] [--to S]
- * Output (stdout, JSON): { detector, from, to, events: [{ kind, time, confidence }] }
+ * Output (stdout, JSON, last line): { result: { detector, from, to, events: [{ kind, time, confidence }] } }
  */
 import settings from '../read-data/detect-events.json' with { type: 'json' };
 import { run as runStream } from './stream-core.mjs';
@@ -64,7 +64,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const from = number('from') ?? 0;
     const to = number('to');
     const events = await detectEvents({ detector, video, from, to });
-    process.stdout.write(`${JSON.stringify({ detector, from, to: to ?? null, events })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { detector, from, to: to ?? null, events } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

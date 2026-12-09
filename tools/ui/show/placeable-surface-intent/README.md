@@ -21,6 +21,15 @@ browser exposes readable item bytes. Drop admission still uses
 `admitPlaceableSurfaceEntry(...)`, so there is one subject-backed pathway from
 carrier to placeable payload.
 
+A surface that shows a stored file carries it as `file` (`{ id, name?, type? }`) on its payload; the Files screen's
+rows and open file tabs do (workspace-screens `fileTab`). `setPlaceableSurfaceDragData(...)` then also sets
+`PLACEABLE_SURFACE_FILE_MIME`, so a place that takes files can tell during the drag (`hasPlaceableSurfaceFile`) and
+read the file at the drop (`readPlaceableSurfaceFile`). Such a place marks itself with the
+`PLACEABLE_SURFACE_FILE_DROP_OWNER` attribute; inside its bounds `isOverPlaceableSurfaceFileDropOwner(...)` is true,
+and the screen arrangement (`isOverChildDropOwner`) leaves the drop to it instead of opening a tab. The chat composer
+(tools/chat ChatInput) is one: a dropped file waits as a chip and goes to the AI with the next message
+(test/chat-composer-takes-a-dragged-file.test.mjs).
+
 `placeable-surface-record.ts` is the canonical parser for `kind:
 placeable-surface` records in maintained `placeable-surfaces` /
 `placeable-surface-list::*` array values, package-set record wrappers with a

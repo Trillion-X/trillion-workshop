@@ -11,7 +11,7 @@
 //   2. An address opens its screens once. A later offer never opens them again, so a screen the person closed stays closed.
 //   3. The resolution is addresses.mjs (screenAt, screensAtAddress), the same one the Worker answers the address with.
 
-import { screenAt, screensAtAddress } from './addresses.mjs';
+import { screenAt, screensAtAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const openRequest = ({ row, input }) => (input ? { id: row.id, surfaceInput: { ...row.surface_input, ...input } } : row);
 

@@ -1,117 +1,151 @@
 """The model-free pieces of animate_a_character.py: every source frame is made exactly once, segments are 4k+1 and
 fit the model, the crop stays inside the frame on the model's grid, and COCO-17 joints become the OpenPose drawing.
 
-Run: python3 -m pytest tools/animate-a-character-from-a-reference-video/test -q   (no model, no torch needed)
+Run: <tool env>/bin/python -m unittest discover -s tools/animate-a-character-from-a-reference-video/test   (no model, no torch needed)
 """
 import os
 import sys
 
-import pytest
+import tempfile
+import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
 
 import animate_a_character as a  # noqa: E402
 
 
-@pytest.mark.parametrize("frames,length,overlap", [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8),
-                                                    (5, 81, 2), (82, 81, 8), (150, 49, 12)])
-def test_every_frame_made_once_in_model_sized_segments(frames, length, overlap):
-    plan = a.segment_plan(frames, length, overlap)
-    made = []
-    for start, seg, keep in plan:
-        assert (seg - 1) % 4 == 0 and 5 <= seg <= length
-        assert start >= 0 and start + seg <= frames
-        assert 0 <= keep < seg
-        assert made == [] or keep >= 1  # a later segment always carries made frames into its start
-        assert made[start:start + keep] == list(range(start, start + keep))
-        made.extend(range(start + keep, start + seg))
-    assert made == list(range(frames))
+class CharacterTransformTests(unittest.TestCase):
+    def test_every_frame_made_once_in_model_sized_segments(self):
+        for frames, length, overlap in [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8), (5, 81, 2), (82, 81, 8), (150, 49, 12)]:
+            with self.subTest(frames=frames, length=length, overlap=overlap):
+                plan = a.segment_plan(frames, length, overlap)
+                made = []
+                for start, seg, keep in plan:
+                    assert (seg - 1) % 4 == 0 and 5 <= seg <= length
+                    assert start >= 0 and start + seg <= frames
+                    assert 0 <= keep < seg
+                    assert made == [] or keep >= 1  # a later segment always carries made frames into its start
+                    assert made[start:start + keep] == list(range(start, start + keep))
+                    made.extend(range(start + keep, start + seg))
+                assert made == list(range(frames))
 
+    def test_the_forehand_clip_is_two_segments(self):
+        assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
 
-def test_the_forehand_clip_is_two_segments():
-    assert a.segment_plan(96, 81, 8) == [(0, 81, 0), (71, 25, 10)]
+    def test_bad_segment_sizes_are_refused(self):
+        for length in (80, 3):
+            with self.assertRaises(a.Refusal):
+                a.segment_plan(96, length, 4)
+        with self.assertRaises(a.Refusal):
+            a.segment_plan(4, 81, 2)
 
+    def test_model_grid_keeps_shape_on_multiples_of_16(self):
+        w, h = a.model_grid(700, 820, 480 * 480)
+        assert w % 16 == 0 and h % 16 == 0
+        assert abs(w / h - 700 / 820) < 0.05
+        assert abs(w * h - 480 * 480) / (480 * 480) < 0.1
 
-def test_bad_segment_sizes_are_refused():
-    for length in (80, 3):
-        with pytest.raises(a.Refusal):
-            a.segment_plan(96, length, 4)
-    with pytest.raises(a.Refusal):
-        a.segment_plan(4, 81, 2)
+    def test_crop_window_holds_the_box_and_stays_in_frame(self):
+        x, y, w, h = a.crop_window((900, 1500, 1200, 2100), 1080, 1920, 0.85)
+        assert x >= 0 and y >= 0 and x + w <= 1080 and y + h <= 1920
+        assert abs(w / h - 0.85) < 0.01
+        x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
+        assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
 
+    def test_openpose_points_neck_and_unseen_joints(self):
+        kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
+        kp[0][2] = 0.1  # the nose unseen
+        pts = a.openpose_points(kp, 0.3)
+        assert pts[0] is None
+        assert pts[1] == ((kp[5][0] + kp[6][0]) / 2, (kp[5][1] + kp[6][1]) / 2)
+        assert pts[2] == (kp[6][0], kp[6][1]) and pts[5] == (kp[5][0], kp[5][1])  # right shoulder, left shoulder
+        assert len(pts) == 18
 
-def test_model_grid_keeps_shape_on_multiples_of_16():
-    w, h = a.model_grid(700, 820, 480 * 480)
-    assert w % 16 == 0 and h % 16 == 0
-    assert abs(w / h - 700 / 820) < 0.05
-    assert abs(w * h - 480 * 480) / (480 * 480) < 0.1
+    def test_person_box_grows_by_body_heights(self):
+        kp = [[100.0, 100.0 + 10 * i, 0.9] for i in range(17)]
+        x0, y0, x1, y1 = a.person_box(kp, 0.3, 0.5)
+        assert (y0, y1) == (100 - 80, 260 + 80)
+        assert a.person_box([[0, 0, 0.0]] * 17, 0.3, 0.5) is None
 
+    def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box(self):
+        boxes = [(100 + 20 * i, 700, 400 + 20 * i, 1400) for i in range(30)]
+        wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 3)
+        assert len({(w, h) for _, _, w, h in wins}) == 1
+        for (x, y, w, h), b in zip(wins, boxes):
+            assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+            assert x <= b[0] and x + w >= b[2]
+            assert y <= b[1] and y + h >= b[3]
+        fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+        assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
 
-def test_crop_window_holds_the_box_and_stays_in_frame():
-    x, y, w, h = a.crop_window((900, 1500, 1200, 2100), 1080, 1920, 0.85)
-    assert x >= 0 and y >= 0 and x + w <= 1080 and y + h <= 1920
-    assert abs(w / h - 0.85) < 0.01
-    x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
-    assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
+    def test_parts_missing_from_the_model_folder_are_read_from_components_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp_path = Path(directory)
+            big, small = tmp_path / "14B", tmp_path / "1.3B"
+            (big / "transformer").mkdir(parents=True)
+            for name in ("vae", "text_encoder", "tokenizer"):
+                (small / name).mkdir(parents=True)
+            assert a.component_folder(big, small, "transformer") == (big, "transformer")
+            assert a.component_folder(big, small, "vae") == (small, "vae")
+            assert a.component_folder(small, None, "vae") == (small, "vae")
+            with self.assertRaises(a.Refusal):
+                a.component_folder(big, tmp_path / "empty", "vae")
 
+    def test_control_is_checked_before_any_work(self):
+        for settings, request_extra, why in [({'control': 'edges'}, {}, 'control must be'), ({'control': 'depth'}, {}, 'needs depth_model_dir'), ({'control': 'depth_pose'}, {}, 'needs depth_model_dir')]:
+            with self.subTest(settings=settings), tempfile.TemporaryDirectory() as directory:
+                tmp_path = Path(directory)
+                request = {"source_video": str(tmp_path / "missing.mp4"), "pose_track": "x", "reference_image": "x",
+                           "model_dir": "x", "work": str(tmp_path), "out": str(tmp_path / "o.mp4"), "settings": settings,
+                           **request_extra}
+                with self.assertRaisesRegex(a.Refusal, why):
+                    a.run(request)
 
-def test_openpose_points_neck_and_unseen_joints():
-    kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
-    kp[0][2] = 0.1  # the nose unseen
-    pts = a.openpose_points(kp, 0.3)
-    assert pts[0] is None
-    assert pts[1] == ((kp[5][0] + kp[6][0]) / 2, (kp[5][1] + kp[6][1]) / 2)
-    assert pts[2] == (kp[6][0], kp[6][1]) and pts[5] == (kp[5][0], kp[5][1])  # right shoulder, left shoulder
-    assert len(pts) == 18
+    def test_the_jointed_mannequin_is_darker_at_each_joint(self):
+        import make_a_mannequin_picture as m
+        plain, jointed = m.draw(256, 416, 150), m.draw(256, 416, 150, joints=True)
+        x, y = m.JOINTS["l_knee"]
+        side = min(256, 416 * 0.62)
+        at = (int((256 - side) / 2 + x * side), int(y * 416))
+        assert sum(jointed.getpixel(at)) < sum(plain.getpixel(at)) - 60
 
+    def test_follow_crop_never_clips_visible_region_when_smoothing_lags(self):
+        for boxes in [[(100, 100, 400, 600), (650, 300, 950, 800), (100, 100, 400, 600)], [(-10.4, 90.5, 285.3, 590.8), (780.2, 1300.4, 1090.4, 1930.3)]]:
+            with self.subTest(boxes=boxes):
+                wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 6)
+                assert len({(w, h) for _, _, w, h in wins}) == 1
+                for (x, y, w, h), b in zip(wins, boxes):
+                    assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
+                    assert x <= max(0, b[0]) and x + w >= min(1080, b[2])
+                    assert y <= max(0, b[1]) and y + h >= min(1920, b[3])
 
-def test_person_box_grows_by_body_heights():
-    kp = [[100.0, 100.0 + 10 * i, 0.9] for i in range(17)]
-    x0, y0, x1, y1 = a.person_box(kp, 0.3, 0.5)
-    assert (y0, y1) == (100 - 80, 260 + 80)
-    assert a.person_box([[0, 0, 0.0]] * 17, 0.3, 0.5) is None
+    def test_the_face_gives_the_head_a_front_and_the_side_cue_darkens_only_the_left_limbs(self):
+        import make_a_mannequin_picture as m
+        w, h = 256, 416
+        side = min(w, h * 0.62)
 
+        def at(name):
+            return int((w - side) / 2 + m.JOINTS[name][0] * side), int(m.JOINTS[name][1] * h)
 
-def test_follow_windows_are_one_size_inside_the_frame_and_hold_each_box():
-    boxes = [(100 + 20 * i, 700, 400 + 20 * i, 1400) for i in range(30)]
-    wins = a.crop_windows(boxes, 1080, 1920, 480 * 480, "follow", 3)
-    assert len({(w, h) for _, _, w, h in wins}) == 1
-    for (x, y, w, h), b in zip(wins, boxes):
-        assert 0 <= x and 0 <= y and x + w <= 1080 and y + h <= 1920
-        assert x <= b[0] + 30 and x + w >= b[2] - 30  # smoothing may lag a moving box by a little
-    fixed = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
-    assert len(set(fixed)) == 1 and fixed[0][2] > wins[0][2]
+        def mid(a_, b_):
+            return tuple((p + q) // 2 for p, q in zip(at(a_), at(b_)))
 
+        plain, faced = m.draw(w, h, 150), m.draw(w, h, 150, face=True)
+        eye = (at("head")[0] - int(0.028 * side), at("head")[1])
+        assert sum(faced.getpixel(eye)) < sum(plain.getpixel(eye)) - 60      # an eye socket
+        cued = m.draw(w, h, 150, side_cue=True)
+        assert sum(cued.getpixel(mid("r_hip", "r_knee"))) < sum(plain.getpixel(mid("r_hip", "r_knee"))) - 60
+        assert cued.getpixel(mid("l_hip", "l_knee")) == plain.getpixel(mid("l_hip", "l_knee"))
 
-def test_parts_missing_from_the_model_folder_are_read_from_components_dir(tmp_path):
-    big, small = tmp_path / "14B", tmp_path / "1.3B"
-    (big / "transformer").mkdir(parents=True)
-    for name in ("vae", "text_encoder", "tokenizer"):
-        (small / name).mkdir(parents=True)
-    assert a.component_folder(big, small, "transformer") == (big, "transformer")
-    assert a.component_folder(big, small, "vae") == (small, "vae")
-    assert a.component_folder(small, None, "vae") == (small, "vae")
-    with pytest.raises(a.Refusal):
-        a.component_folder(big, tmp_path / "empty", "vae")
-
-
-@pytest.mark.parametrize("settings, request_extra, why", [
-    ({"control": "edges"}, {}, "control must be"),
-    ({"control": "depth"}, {}, "needs depth_model_dir"),
-    ({"control": "depth_pose"}, {}, "needs depth_model_dir"),
-])
-def test_control_is_checked_before_any_work(tmp_path, settings, request_extra, why):
-    request = {"source_video": str(tmp_path / "missing.mp4"), "pose_track": "x", "reference_image": "x",
-               "model_dir": "x", "work": str(tmp_path), "out": str(tmp_path / "o.mp4"), "settings": settings,
-               **request_extra}
-    with pytest.raises(a.Refusal, match=why):
-        a.run(request)
-
-
-def test_the_jointed_mannequin_is_darker_at_each_joint():
-    import make_a_mannequin_picture as m
-    plain, jointed = m.draw(256, 416, 150), m.draw(256, 416, 150, joints=True)
-    x, y = m.JOINTS["l_knee"]
-    side = min(256, 416 * 0.62)
-    at = (int((256 - side) / 2 + x * side), int(y * 416))
-    assert sum(jointed.getpixel(at)) < sum(plain.getpixel(at)) - 60
+    def test_pose_opacity_blends_the_skeleton_over_the_depth(self):
+        from PIL import Image
+        grey = Image.new("RGB", (64, 64), (100, 100, 100))
+        kp = [[0, 0, 0]] * 17
+        kp[5], kp[7] = [10, 32, 1], [54, 32, 1]  # left shoulder to left elbow, a horizontal limb
+        pts = a.openpose_points(kp, 0.3)
+        full, faint = a.pose_over(grey, pts, (0, 0), (1, 1), 4, 1.0), a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.4)
+        assert full.getpixel((32, 32)) != (100, 100, 100)
+        for f, g in zip(full.getpixel((32, 32)), faint.getpixel((32, 32))):
+            assert abs(g - (100 + 0.4 * (f - 100))) <= 1
+        assert a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.0).getpixel((32, 32)) == (100, 100, 100)

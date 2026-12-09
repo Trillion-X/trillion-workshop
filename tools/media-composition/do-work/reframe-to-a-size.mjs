@@ -19,7 +19,7 @@
  *
  * Usage: node reframe-to-a-size.mjs --video VIDEO --output FILE [--aspect-w 9] [--aspect-h 16] [--fill crop|blur|COLOR]
  *          [--width PX --height PX] [--follow motion|brightness]
- * Output (stdout, JSON): { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments }
+ * Output (stdout, JSON, last line): { result: { expected_duration_seconds, duration_seconds, width, height, has_audio, bytes, segments } }
  */
 import { execFileSync } from 'node:child_process';
 import { autoReframe, trackToReframe } from './auto-reframe.mjs';
@@ -65,7 +65,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     if (!follow) throw new Error(`--follow is one of ${Object.keys(followers).join(', ')}.`);
     const reframe = follow();
     const edl = { encode: size, spine: { segments: [{ kind: 'clip', id: 'reframed', source: video, reframe }] } };
-    process.stdout.write(`${JSON.stringify({ expected_duration_seconds: Math.round(duration * 1000) / 1000, ...renderEdl(edl, output) })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round(duration * 1000) / 1000, ...renderEdl(edl, output) } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

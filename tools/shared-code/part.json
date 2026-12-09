@@ -1,4 +1,9 @@
 {
+  "workspace_pages": {
+    "root_files": [
+      "json-expansion.mjs"
+    ]
+  },
   "exports": {
     "activity": "src/activity.mjs",
     "agent-delivery": "src/agent-delivery.mjs",

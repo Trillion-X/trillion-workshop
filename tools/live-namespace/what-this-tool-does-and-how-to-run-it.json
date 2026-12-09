@@ -352,26 +352,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
-                  "bytes": 5191812,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106e9fb0f8094129_d20261208_m143426_c005_v0501052_t0012_u01796740466762",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a",
+                  "bytes": 5185590,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc369ca9f9_d20261208_m143430_c005_v0501049_t0026_u01796740470723"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
-                  "bytes": 5728821,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1153db9854281c63_d20261208_m143433_c005_v0501018_t0006_u01796740473754",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa",
+                  "bytes": 5757652,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019d2c9e46ca60c_d20261208_m143436_c005_v0501028_t0005_u01796740476588"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -644,26 +644,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
-                  "bytes": 5191812,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106e9fb0f8094129_d20261208_m143426_c005_v0501052_t0012_u01796740466762",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a",
+                  "bytes": 5185590,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc369ca9f9_d20261208_m143430_c005_v0501049_t0026_u01796740470723"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
-                  "bytes": 5728821,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1153db9854281c63_d20261208_m143433_c005_v0501018_t0006_u01796740473754",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa",
+                  "bytes": 5757652,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019d2c9e46ca60c_d20261208_m143436_c005_v0501028_t0005_u01796740476588"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -890,6 +890,14 @@
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:send-a-local-file-to-files",
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "the live-namespace program (the pinned macos-aarch64 or linux-x86_64 build, or one made with cargo from this folder) on the computer's PATH, the five held files-store values (secret, key id, bucket, endpoint, region) naming a reachable S3-compatible byte store the file's bytes are put to and read back from, and an engine door answering tool:your-files-names: a made-up value cannot answer the byte store, so no sample can exit 0",
+            "proved_on": null
+          }
+        ],
         "label": "Send a file on this computer to Files",
         "job": "Keep one file of this computer (a card or drive under /Volumes, or a scratch folder) in the person's Files, sent once by its BLAKE3 identity, and say its identity, length and name.",
         "description": "Runs `live-namespace send-files --one` on the computer that holds the file (src/serve/send_files.rs `one`). The file is hashed there; when Files already holds its identity nothing is sent (`held`). Otherwise its bytes go to the byte store in chunks (src/account_files/keep_bytes.rs): each chunk's PUT is tried again on 408, 429, 500-599, a broken send or a stall (DATA src/account_files/settings.json `transfer`, honouring Retry-After), and each chunk's row is written the moment it lands, so a send stopped by the store, a stop or a card taken out is sent again from its first chunk not kept. One such send runs on a computer at a time: a second waits for the first (it says queued, and answers queued_seconds). A file whose length or modified time changes while it is read or sent is refused still_being_written; a file gone or unreadable (a card taken out) is refused source_went_away. The name is /{YYYY-MM-DD}/{original name} (the day it was last modified; -<8 hex> on a clash). The byte store's key is held here; the rows are reached through tool:your-files-names, which alone holds the database's login. Grant the folder that holds the file as computer.read-a-folder.folder; the file must also lie under a permitted send root, such as /Volumes or a repository's .git/scratch. owner is said back as given: who owns a kept thing is a fact on the owner's things rows (workflow:keep-a-thing).",
@@ -1022,26 +1030,26 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1030b624b3ec59b7_d20261205_m072115_c005_v0501053_t0019_u01796455275093",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "38c2dc2125155215f83014dffe743e5f1e26a556d722a165f7094a16f1b8db81",
-                  "bytes": 5191812,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106e9fb0f8094129_d20261208_m143426_c005_v0501052_t0012_u01796740466762",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "da7b48aa602e40c5f4428248f3c85bf76dde650998c0af3bff678dc54ee5f33a",
+                  "bytes": 5185590,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11950c89f83c6b46_d20261205_m072152_c005_v0501039_t0038_u01796455312026"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc369ca9f9_d20261208_m143430_c005_v0501049_t0026_u01796740470723"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f102bddbcea3842c2_d20261205_m071811_c005_v0501002_t0001_u01796455091049",
-                  "version": "0.1.35-name-once-c408f9a7",
-                  "blake3": "cba3e16d523e60e273fd29f39b6f5c04693b9a2f7dd7e3d27a8d6bb17affa864",
-                  "bytes": 5728821,
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1153db9854281c63_d20261208_m143433_c005_v0501018_t0006_u01796740473754",
+                  "version": "0.1.36-share-verdict-4ea8ead2",
+                  "blake3": "8b45ffe741cbd6ad98dbd2851e3e4b8a5c77324aa34a6c36d25113d418ac24aa",
+                  "bytes": 5757652,
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1090cecc35d13042_d20261205_m071817_c005_v0501049_t0001_u01796455097643"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1019d2c9e46ca60c_d20261208_m143436_c005_v0501028_t0005_u01796740476588"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.35-name-once-c408f9a7 in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.36-share-verdict-4ea8ead2 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -1117,6 +1125,25 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:send-verified-local-files-through-files",
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "check_only": true,
+              "computer": {
+                "read-a-folder": {
+                  "folder": "{grant:read-a-folder}"
+                }
+              }
+            },
+            "file_answers": {
+              "bounds": {
+                "most_write_bytes": 67108864
+              }
+            }
+          }
+        ],
         "label": "Save verified local files through Files",
         "job": "Keep granted local files through the existing Files write protocol and independently confirm their actual names, identities and lengths.",
         "description": "Keeps one file or a bounded list through the existing Files tool's write protocol. Grant only the containing read-a-folder. Each opened regular file is hashed with BLAKE3 and checked against optional expected identity and bytes before any write; it must stay unchanged through finish and readback. A file already held sends no bytes. Names are set once, with the Files owner's collision rule, and every success has read_back:true after find_file confirms the exact identity and length at the actual returned name. The run holds no byte-store or database key and reaches no external host: its records door grants only the named Files operations. This is a managed session; tools:run returns its run, and tools:read follows that same run to its final {answers,confirmed} (or one-file answer). Recover the same run after a lost caller connection; do not start a duplicate batch. An unconfirmed outcome is unknown and is never a kept receipt. Ownership and workflow provenance are recorded separately by workflow:keep-a-thing. check_only asks only the Files bounds. Batch width and buffer budget follow the native sender DATA (currently up to12 files and96MiB of raw bodies); the existing raw-road byte pace is shared across workers. Equal identities are serialized after each source is independently hashed. Files at most40KiB use the existing whole-file call; larger files use raw pieces up to32MiB. progress:true emits per-file progress JSON lines followed by the final aggregate answer.",

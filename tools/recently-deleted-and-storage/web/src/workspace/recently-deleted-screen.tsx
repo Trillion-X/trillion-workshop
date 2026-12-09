@@ -27,7 +27,7 @@ import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { formatBytes } from '../../../../ui/show/notifications/notification-center';
 import type { ActionMenuItem } from '../../../../ui/show/action-menu';
 import { familyOf, previewFor } from './file-picture';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { refusal } from './failure';
 import { openScreen } from './open-screen';

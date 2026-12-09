@@ -1,0 +1,35 @@
+{
+  "drafted_from": "tool:read-the-screen-kept-for-an-operation's own row (its words, input schema and sample run) and what its test run answered here; read it before relying on it",
+  "start_here": "Say to your AI: \"Show the screen kept for this kind of operation\", with {\"operation\":\"tools:list tool:example\"}. It runs tool:read-the-screen-kept-for-an-operation and answers rows: the newest screen kept for that operation as { id, code, made_by, kept_at }, or no rows when none was kept.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it takes its input and the kept-screen rows of yours it is given, and answers what they hold.",
+  "workflows": [],
+  "tools": [
+    "tool:read-the-screen-kept-for-an-operation"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Show the screen kept for this kind of operation\", with the same operation words the screen was kept under.",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:read-the-screen-kept-for-an-operation and its input (the worked example shows one).",
+    "3. Read what comes back: rows holds the newest kept screen whoever made it, or nothing; made_by says who made it.",
+    "4. It is given only the kept-screen rows of the person's, read by the AI from the person's own store. It reads only and writes nothing."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the screen kept for an operation on its own sample",
+      "ask": "Show the screen kept for this kind of operation",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-the-screen-kept-for-an-operation",
+            "input": { "operation": "tools:list tool:example" }
+          }
+        }
+      },
+      "given": "The input {\"operation\":\"tools:list tool:example\"} and no kept screens.",
+      "hands_back": "It answered {\"operation\":\"tools:list tool:example\",\"rows\":[]}: no screen was kept for it."
+    }
+  ]
+}

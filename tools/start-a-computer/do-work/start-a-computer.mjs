@@ -51,6 +51,8 @@ const SETTINGS = JSON.parse(readFileSync(new URL('../read-data/settings.json', i
 const q = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
 const CONTAINER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+/** A systemd unit's file, as a row's `absent` names it: the unit's own folder, or the one a one-off `systemd-run` unit lives in. */
+const SYSTEMD_UNIT_FILE = /^\/(?:etc\/systemd\/system|run\/systemd\/transient)\/([A-Za-z0-9@._-]+\.(?:service|timer|path|socket))$/;
 /** The `then` of every row file that names `then_when_units`, for each file whose patterns match a unit in `started`. */
 export function thensForStartedUnits(runs, started) {
   const matches = (pattern, unit) => new RegExp(`^${String(pattern).split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(unit);
@@ -156,10 +158,16 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   const runs = withSlots(await withPrepared(given, { pages })), units = runs.units;
   const rendered = renderWhatItRuns(runs);
   namedAndAbsent(runs, rendered);
-  // The files of a folder a unit owns whole are read in one command (files-in-one-go.mjs); every other file one by one.
+  // The files of a folder a unit owns whole are read in one command (files-in-one-go.mjs); every other file by its own command.
+  // The reads below do not depend on each other, so each loop asks all of its commands at once and onMachine's turn limit
+  // (AT_ONCE) runs them side by side on the one SSH connection; answers keep the row's order. Why (Dec 8 2026): asked one after
+  // another, Elestio's ~360 reads took 14 min 51 s, past the place mover's 600 s plan limit, and every move that day was
+  // refused "apply-a-computer-row --plan refused: no answer within 600 s" (place_moves 6239, 6241).
   const inOwned = ownedFolders(runs);
   const live = await readAll(machine, run, rendered.filter(({ path }) => inOwned(path)));
-  for (const { path, binary } of rendered.filter(({ path }) => !inOwned(path))) live[path] = await readIfPresent(machine, run, path, binary);
+  const each = rendered.filter(({ path }) => !inOwned(path));
+  const texts = await Promise.all(each.map(({ path, binary }) => readIfPresent(machine, run, path, binary)));
+  each.forEach(({ path }, at) => { live[path] = texts[at]; });
   const found = [];
   // A file the row gives a `mode` (a program git or another program runs, such as a repository's hook) is written with it, and
   // one whose mode on the computer is another is a difference the apply writes again. Every other file is 0644.
@@ -174,9 +182,13 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
   // A drop-in the row declares is one of the unit's `drop_ins` or any file the row renders into the unit's drop-in folder (a unit's
   // `files` can place one there; Dec 4 2026, a server's placed drop-in was reported as not in the row).
   const declared = new Set(rendered.map(({ path }) => path));
-  for (const unit of units) {
+  const listings = await Promise.all(units.map(unit => {
     const dir = `/etc/systemd/system/${unit.unit}.d`;
-    const names = (await run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`)).split('\n').filter(Boolean);
+    return run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`);
+  }));
+  for (const [at, unit] of units.entries()) {
+    const dir = `/etc/systemd/system/${unit.unit}.d`;
+    const names = listings[at].split('\n').filter(Boolean);
     found.push(...names.filter(name => !(unit.drop_ins ?? []).map(dropInName).includes(name.replace(/\.conf$/, '')) && !declared.has(`${dir}/${name}`))
       .map(name => ({ path: `${dir}/${name}`, reason: 'not in the computer row' })));
   }
@@ -190,10 +202,18 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     if (!present) found.push(gone);
   }
   // A file the row says is absent (a secret it once kept in the clear, say) is a difference while it is there.
-  const present = [];
-  for (const path of runs.absent ?? []) {
-    if (await run(machine, `test -e ${q(path)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) present.push(path);
+  const absent = runs.absent ?? [];
+  const there = await Promise.all(absent.map(path => run(machine, `test -e ${q(path)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })));
+  const present = absent.filter((path, at) => there[at]);
+  // A unit file the row says is absent, already gone, can still be a failed unit systemd remembers (`systemctl --failed` lists it
+  // "not-found"): that is a difference too, and the apply forgets it (Dec 8 2026: a site's pages unit, failed Nov 25 and its
+  // file removed since, was listed failed for 13 days because nothing ever reset it).
+  const remembered = [];
+  for (const path of absent.filter((_, at) => !there[at])) {
+    const unit = path.match(SYSTEMD_UNIT_FILE)?.[1];
+    if (unit && await run(machine, `systemctl is-failed --quiet ${q(unit)} || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; })) remembered.push(path);
   }
+  present.push(...remembered);
   // A folder a unit owns whole (`owned_folders`: a web server's pages, say) holds only the files the row renders: a file left
   // there by an earlier row (a page that left the pages folder) is a difference, and the apply removes it.
   const renderedPaths = new Set(rendered.map(({ path }) => path));
@@ -203,7 +223,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     strays.push(...listed.filter(file => !renderedPaths.has(file)));
   }
   present.push(...strays);
-  found.push(...present.map(path => ({ path, reason: strays.includes(path) ? 'in a folder the row owns, and not rendered by it' : 'present; the computer row says absent' })));
+  found.push(...present.map(path => ({ path, reason: strays.includes(path) ? 'in a folder the row owns, and not rendered by it' : remembered.includes(path) ? 'its file is gone, and systemd still lists it failed; the computer row says absent' : 'present; the computer row says absent' })));
   // A user the row says is absent (`absent_users`, a tunnel user an old setup made) is a difference while the computer has it.
   const usersPresent = [];
   for (const user of runs.absent_users ?? []) {
@@ -304,7 +324,7 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
       }
     }
   }
-  return { runs, rendered, live, found, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
+  return { runs, rendered, live, found, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff };
 }
 
 /** A unit's `source` with its fields filled from the unit: the git `repository` address the computer fetches from (any host;
@@ -368,6 +388,10 @@ export async function buildOnTheComputer(machine, unit, held = {}, run = onMachi
 /** Where the computer running the apply keeps programs built elsewhere, each file named by the BLAKE3 of its bytes
  * (settings.json `prebuilt_store`, `~` being this computer's home). */
 export const prebuiltStore = () => SETTINGS.prebuilt_store.replace(/^~(?=\/)/, homedir());
+
+/** Where the computer running an apply keeps its commits-only copy of each repository a row's unit names: the folder `repositories`
+ * beside its prebuilt store, read to see that a pinned commit is in the repository its row names. */
+export const repositoryCache = () => resolvePath(dirname(prebuiltStore()), 'repositories');
 
 /** Place a program built elsewhere: the file named by its BLAKE3 in this computer's store is checked against that name, sent on
  * the SSH channel's standard input and kept at `builds/<commit>/<program>` once its sha256 there is the sent bytes' (a cut-off
@@ -601,7 +625,7 @@ export async function applyWhatItRuns(machine, given, run = onMachine, held = {}
 
 async function applyMarked(machine, given, run, held, deps, mark) {
   const applyStarted = Date.now();
-  const { runs, rendered, live, modesOff, present, strays, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
+  const { runs, rendered, live, modesOff, present, strays, remembered, usersPresent, containersPresent, journalUncapped, portsClosed, builds, stale, switches, keys, surplus, linksOff } = await runsState(machine, given, run, deps);
   // A sealed key the computer lacks is made, and a plain key it still holds is removed once its unit runs from the sealed one: that unit restarts.
   const keysOwed = keys.filter(({ sealed, plain }) => !sealed || plain).map(({ unit }) => unit.unit);
   const writes = rendered.filter(file => !isAsRendered(file, live[file.path]) || modesOff.has(file.path));
@@ -705,7 +729,9 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // with its file. A folder the row says is absent (a program an old set-up left) goes with everything in it.
   // A stray in a folder a unit owns whole goes only after the new files are written (below): a page served now may still name it.
   for (const path of present.filter(path => !strays.includes(path))) {
-    const unit = path.match(/^\/etc\/systemd\/system\/([A-Za-z0-9@._-]+\.(?:service|timer|path|socket))$/)?.[1];
+    const unit = path.match(SYSTEMD_UNIT_FILE)?.[1];
+    // A remembered failure and a failed one-off (transient) unit have no unit file to disable: systemd forgets them (and its file).
+    if (unit && (remembered.includes(path) || path.startsWith('/run/systemd/transient/'))) { await run(machine, `systemctl reset-failed ${q(unit)}`); continue; }
     if (unit) await run(machine, `systemctl disable --now ${q(unit)} && rm -rf -- ${q(`${path}.d`)}`);
     await run(machine, `rm -rf -- ${q(path)}`);
   }

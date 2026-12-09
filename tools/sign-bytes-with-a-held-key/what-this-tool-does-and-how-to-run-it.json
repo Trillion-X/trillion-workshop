@@ -57,9 +57,7 @@
           }
         },
         "invoke": {
-          "kind": "computer",
-          "capabilities": [],
-          "may_reach": [],
+          "kind": "container",
           "workdir": "/opt/sign-bytes-with-a-held-key",
           "stdout": "json",
           "run": [
@@ -103,6 +101,14 @@
             ]
           }
         },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "an engine door that grants the person's own listed row its right (invoke.records.from_listed_row: this shared row holds none, so the sample runner's door, which gives rights only from the row's own records.rights, refuses every sign with current_workspace_rights_refused), with an Ed25519 key held in the vault under the name that right names",
+            "proved_on": null
+          }
+        ],
         "provenance": {
           "source": "New: secrets:sign payload_hex (trillion-x tools/managed-runtime src/secrets.rs held_sign_input, Dec 8 2026), for signatures over bytes that are not text."
         }

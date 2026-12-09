@@ -58,6 +58,11 @@ fn footage(clips: usize) -> (AccountFiles, Log, Vec<String>, Items) {
         identities.push(identity.clone());
         items.push((identity, forms));
     }
+    // A media file shares only with a saved passed verdict (settings.json share): every clip and form here passed its review.
+    let decided: Vec<Value> = items.iter().flat_map(|(identity, forms)| std::iter::once(identity.clone()).chain(forms.values().cloned()))
+        .map(|identity| json!({ "identity": identity, "kind": "gate-decision", "value": { "run": "run-1", "piece": identity, "passed": true }, "produced_by": "run-1" }))
+        .collect();
+    files.call("record_file_results", &json!({ "results": decided })).unwrap().unwrap();
     (files.with_share_origin("https://shares.example.test"), log, identities, items)
 }
 

@@ -116,12 +116,12 @@ class TheRenderedSync(unittest.TestCase):
             done = subprocess.run(["node", str(RENDER), "--edl", json.dumps(one), "--output", str(out), "--workdir", str(tmp)], capture_output=True, text=True, timeout=600)
             if done.returncode != 0:
                 raise AssertionError(done.stdout + done.stderr)
-            cls.pieces.append((segment, out, json.loads(done.stdout.strip().splitlines()[-1])))
+            cls.pieces.append((segment, out, json.loads(done.stdout.strip().splitlines()[-1])["result"]))
         whole = tmp / "whole.mp4"
         done = subprocess.run(["node", str(RENDER), "--edl", json.dumps(cls.edl), "--output", str(whole), "--workdir", str(tmp)], capture_output=True, text=True, timeout=600)
         if done.returncode != 0:
             raise AssertionError(done.stdout + done.stderr)
-        cls.whole = (whole, json.loads(done.stdout.strip().splitlines()[-1]))
+        cls.whole = (whole, json.loads(done.stdout.strip().splitlines()[-1])["result"])
 
     @classmethod
     def tearDownClass(cls):

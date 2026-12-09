@@ -288,6 +288,31 @@ test('a renewal the meeting point gives no answer to keeps the link, and an unan
   assert.equal(asked.length, 7, 'the renewals after the unanswered ones were still asked');
 });
 
+test('an announcing command that ends with its own refusal is said with its words, never as a meeting point that gave no answer', async t => {
+  // A Linux carrier on Dec 8 2026: its kept announcement named the command word `op`, which the command
+  // renamed on Dec 1 2026. The command ended at once with status 2 and "Unknown command op. It was renamed: ...", and the carrier
+  // threw that away and said "the meeting point did not answer the announcement" every 2 s, with nothing said.
+  const state = folder(t);
+  const words = 'Unknown command op. It was renamed: use example run-an-engine-operation or example print-an-engine-request-without-sending-it. Run example help.\n';
+  const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'linux-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+    announce: { argv: ['/bin/announce', 'op', '{"carried": {carried}}'], every_seconds: 10, gives: { remote_port: 'port', certificate: 'certificate' } } };
+  const controller = new AbortController();
+  const rows = [];
+  const spawnImpl = () => {
+    const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough(); child.kill = () => {};
+    setTimeout(() => { child.stderr.write(words); child.stdout.end(''); child.emit('exit', 2); }, 2);
+    return child;
+  };
+  let waits = 0;
+  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => { waits += 1; if (waits === 2) controller.abort(); }, signal: controller.signal, report: row => rows.push(row) });
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.why, 'the announcing command ended without an answer');
+    assert.equal(row.exit_code, 2);
+    assert.equal(row.said, words.trim());
+  }
+});
+
 test('a client that ignores the ask to end is made to end end_seconds later', async t => {
   const state = folder(t);
   const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
