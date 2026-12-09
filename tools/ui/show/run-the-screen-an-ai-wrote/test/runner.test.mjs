@@ -110,7 +110,7 @@ test('a run the door refuses is said on the screen and still rejects to the code
   } finally { await browser.close(); }
 });
 
-test('a call with no code opens the kept screen; with none kept, the answer is text', async () => {
+test('a call with no code opens the kept screen; with none kept, the answer is drawn as the shared view, never JSON', async () => {
   const browser = await launchChromium();
   try {
     const kept = await app(browser, words, params => params.arguments.input.sql ? { structuredContent: { rows: [{ code: '<p id="k">kept one</p>', made_by: 'ai:chat' }] }, content: [] } : { structuredContent: {}, content: [] });
@@ -123,7 +123,8 @@ test('a call with no code opens the kept screen; with none kept, the answer is t
     await none.say('ui/notifications/tool-input', { arguments: callArgs });
     await none.say('ui/notifications/tool-result', { structuredContent: { dinners: [] }, content: [{ type: 'text', text: 'no dinners' }] });
     await none.tab.waitForTimeout(200);
-    assert.equal(await none.frame().textContent('#screen'), 'no dinners');
+    const drawn = await none.frame().textContent('#screen');
+    assert.equal(drawn, 'Nothing came back.', 'an answer with nothing in it is the shared empty state');
   } finally { await browser.close(); }
 });
 
@@ -283,7 +284,7 @@ test('a press on the screen is said in the conversation as the person, so the AI
   } finally { await browser.close(); }
 });
 
-test('opened as a page, the answer in the address fragment is shown as text', async () => {
+test('opened as a page, the answer in the address fragment is drawn as the shared view', async () => {
   const browser = await launchChromium();
   try {
     const html = page({ ...words, fragment_answer: 'v' });
@@ -294,6 +295,7 @@ test('opened as a page, the answer in the address fragment is shown as text', as
     await tab.goto(`file://${file}#v=${answer}`);
     await tab.waitForTimeout(200);
     assert.match(await tab.textContent('#screen'), /soup/);
+    assert.doesNotMatch(await tab.textContent('#screen'), /[{}"]/);
   } finally { await browser.close(); }
 });
 
@@ -301,6 +303,7 @@ test('opened as a page, the answer in the address fragment is shown as text', as
 // is in the call, the door's requests that list a tool's pages and read one, and the entry file.
 const toolWords = {
   ...words,
+  order: ['kept', 'tool_screen'],
   tool_screen: {
     method: 'tools:run', tool_at: '/input/tool', pages_at: '/pages', entry: 'index.html', made_by: 'tool:page',
     list: { method: 'tools:list', input: { tool: '{tool}' } },
@@ -333,13 +336,14 @@ test('a tool that declares a screen: its entry is read through the door, checked
     await child.getByText('total 42', { exact: true }).waitFor();
     assert.equal(await child.locator('#who').textContent(), 'with-screen:nov', 'the screen is given the call\'s input');
     const asked = (await one.calls()).map(call => [call.arguments.method, call.arguments.input]);
-    assert.deepEqual(asked, [['tools:list', { tool: 'with-screen' }], ['tools:page', { tool: 'with-screen', path: 'index.html' }]]);
+    assert.deepEqual(asked.filter(([method]) => method !== 'tools:run'), [['tools:list', { tool: 'with-screen' }], ['tools:page', { tool: 'with-screen', path: 'index.html' }]]);
+    assert.deepEqual(asked.filter(([method]) => method === 'tools:run'), [['tools:run', { sql: 'select code', params: ['tools:run with-screen'] }]], 'the kept screen was asked first, and none was kept');
     assert.ok(!(await one.frame().textContent('body')).includes('ran fine'), 'the result is drawn by the tool\'s screen, not as text');
     assert.deepEqual(one.errors, []);
   } finally { await browser.close(); }
 });
 
-test('a tool with no screen: the page asks once and draws the result as it always does', async () => {
+test('a tool with no screen: the page asks once and draws the result as the shared view', async () => {
   const browser = await launchChromium();
   try {
     const one = await app(browser, toolWords, toolDoor({}));
@@ -347,13 +351,13 @@ test('a tool with no screen: the page asks once and draws the result as it alway
     await one.say('ui/notifications/tool-input', { arguments: toolCall('plain-tool') });
     await one.say('ui/notifications/tool-result', result);
     await one.tab.waitForTimeout(250);
-    assert.match(await one.frame().textContent('#screen'), /ran fine/);
+    assert.match(await one.frame().textContent('#screen'), /Total\s*42/);
     assert.deepEqual((await one.calls()).map(call => call.arguments.method).filter(method => method !== 'tools:run'), ['tools:list'], 'one look for the tool, and no page read (the kept-screen lookup is the page\'s own fallback)');
     assert.deepEqual(one.errors, []);
   } finally { await browser.close(); }
 });
 
-test('a screen whose bytes do not match the door\'s BLAKE3 is refused and said, and the result is drawn as text', async () => {
+test('a screen whose bytes do not match the door\'s BLAKE3 is refused and said, and the result is drawn as the shared view', async () => {
   const browser = await launchChromium();
   try {
     const one = await app(browser, toolWords, toolDoor({ 'tampered': pageAnswer(toolScreen, '<h1>Other bytes</h1>') }));
@@ -362,8 +366,45 @@ test('a screen whose bytes do not match the door\'s BLAKE3 is refused and said, 
     await one.tab.waitForTimeout(250);
     const shown = await one.frame().textContent('body');
     assert.match(shown, /did not match/);
-    assert.match(shown, /ran fine/);
+    assert.match(shown, /Total\s*42/);
     assert.equal(await one.frame().locator('#screen iframe').count(), 0, 'nothing of the refused page was mounted');
+    assert.deepEqual(one.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a screen kept for the operation is mounted before the tool\'s own screen', async () => {
+  const browser = await launchChromium();
+  try {
+    const served = toolDoor({ 'with-screen': pageAnswer(toolScreen) });
+    const one = await app(browser, toolWords, params => params.arguments.input.sql
+      ? { structuredContent: { rows: [{ code: '<p id="k">kept for this tool</p>', made_by: 'ai:chat' }] }, content: [] }
+      : served(params));
+    await one.say('ui/notifications/tool-input', { arguments: toolCall('with-screen') });
+    await one.say('ui/notifications/tool-result', result);
+    await one.frame().locator('#k').waitFor();
+    assert.equal(await one.frame().textContent('#k'), 'kept for this tool');
+    assert.equal(await one.frame().locator('#screen iframe').count(), 0, 'the tool\'s own screen was not mounted');
+    assert.deepEqual(one.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('an answer no screen came for: a list is drawn as rows with their labels, and a read-only press pages it', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, words, () => ({ structuredContent: { rows: [] }, content: [] }));
+    const tools = Array.from({ length: 9 }, (_, at) => ({ id: `tool:t${at}`, label: `Tool number ${at}`, job: `Does job ${at}, a sentence long enough that the rows are a list of cards and not a table`, runs_here: at % 2 === 0, score: at }));
+    await one.say('ui/notifications/tool-input', { arguments: { method: 'tools:list', request_key: 'k', input: { words: 'jobs' } } });
+    await one.say('ui/notifications/tool-result', { structuredContent: { more: 3, next: null, tools }, content: [{ type: 'text', text: JSON.stringify({ tools }) }] });
+    const screen = one.frame().locator('#screen');
+    await screen.getByText('Tool number 0', { exact: true }).waitFor();
+    const first = await screen.textContent();
+    assert.match(first, /Does job 0/, 'each row shows its words');
+    assert.doesNotMatch(first, /Tool number 6/, 'a long list shows its first page');
+    assert.doesNotMatch(first, /[{}"]|tool:t0/, 'no JSON and no ids are shown');
+    await screen.getByRole('button', { name: 'Next' }).click();
+    await screen.getByText('Tool number 6', { exact: true }).waitFor();
+    assert.doesNotMatch(await screen.textContent(), /Tool number 0\b/, 'the press showed the next rows');
+    assert.deepEqual((await one.calls()).map(call => call.arguments.method), ['tools:run'], 'paging asks the door nothing');
     assert.deepEqual(one.errors, []);
   } finally { await browser.close(); }
 });
