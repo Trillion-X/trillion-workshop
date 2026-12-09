@@ -1,0 +1,45 @@
+// tools/workflows/test/correct-added-steps-and-edges.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { correctedDefinition, correction, hash } from '../do-work/correct-checks-read-bindings.mjs';
+
+const keep = () => ({ id: 'keep', kind: 'ask', config: { name: 'python3', input: { argv: ['-I', 'keep.py'] } } });
+const into = { from: 'made', kind: 'always', to: 'review' };
+const definition = () => ({ steps: [{ id: 'made', kind: 'ask' }, { id: 'review', kind: 'ask' }], edges: [{ ...into }] });
+const record = () => ({ steps: [
+  { step: 'keep', added_step: keep(), corrected_step_sha256: hash(keep()) },
+  { edges_changed: [{ before: into, after: { ...into, to: 'keep' } }, { after: { from: 'keep', kind: 'always', to: 'review' } }] }] });
+
+test('a reviewed step is added and its edges are moved once; a second apply changes nothing', () => {
+  const answer = correctedDefinition(definition(), record());
+  assert.equal(answer.changed, true);
+  assert.deepEqual(answer.definition, { steps: [...definition().steps, keep()],
+    edges: [{ from: 'made', kind: 'always', to: 'keep' }, { from: 'keep', kind: 'always', to: 'review' }] });
+  assert.equal(correctedDefinition(answer.definition, record()).changed, false, 'a corrected recipe is left alone');
+});
+
+test('a step of that id that is not the reviewed one, an edge in another state, or an added step that is not its hash is refused', () => {
+  const other = definition(); other.steps.push({ id: 'keep', kind: 'return' });
+  assert.throws(() => correctedDefinition(other, record()), /step_changed/);
+  const moved = definition(); moved.edges[0].to = 'elsewhere';
+  assert.throws(() => correctedDefinition(moved, record()), /edge_changed/);
+  const half = definition(); half.edges.push({ from: 'keep', kind: 'always', to: 'review' });
+  assert.throws(() => correctedDefinition(half, record()), /edge_changed/, 'an after already there while its before remains is refused');
+  const lying = record(); lying.steps[0].added_step.config.input.argv[1] = 'other.py';
+  assert.throws(() => correctedDefinition(definition(), lying), /added_step_differs/);
+  assert.throws(() => correctedDefinition(definition(), { steps: [{ edges_changed: [] }] }), /edges_changed_required/);
+});
+
+test('the landed records that add the keep after each handed-in cut and the no-kept-cut refusal carry both hashes', () => {
+  for (const name of ['edit-keeps-the-cut-it-hands-in', 'checks-refuse-a-cut-no-one-kept', 'fix-once-keeps-the-cut-it-hands-in']) {
+    const rule = correction(name);
+    assert.match(rule.recipe, /^workflow:make-one-piece-/);
+    assert.ok(rule.why.length > 80 && rule.source_key);
+    for (const part of rule.steps) {
+      if (part.edges_changed) { assert.ok(part.edges_changed.length > 0); continue; }
+      assert.match(part.corrected_step_sha256, /^[0-9a-f]{64}$/);
+      if (part.added_step) assert.equal(hash(part.added_step), part.corrected_step_sha256);
+      else assert.match(part.original_step_sha256, /^[0-9a-f]{64}$/);
+    }
+  }
+});

@@ -108,3 +108,23 @@ with Ming and no reference only when a Voices row names the engine; a request na
 refuses a delivery style (measured Dec 9 2026 with `sayHere`). The step DATA `stock_voice` therefore holds that row (`voice_row`,
 engine `ming3-tts-tiny`) and the step hands the tool `voices`, `voice` and `delivery` from it; said that way the line came out as the
 5.84 s clip of the trial and the tool's answer held `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`.
+
+The step that hands in a cut keeps it, with the recipe it can be made again from (Dec 9 2026). Two record forms are added
+to `correctedDefinition`, each applied once by the same rule as a step change: `added_step` (a part whose `step` is a new
+step id, with the whole reviewed step and its `corrected_step_sha256`; a step of that id that is not exactly it is refused)
+and `edges_changed` (a list of `{before?, after?}`: an edge `before` found exactly once is replaced by `after` or removed, an
+`after` with no `before` is added; a record already applied changes nothing, and an edge in any other state is refused).
+- `edit-keeps-the-cut-it-hands-in.json` (workflow:make-one-piece-edit): `edit#keep` runs after `edit`, `edit#again` and
+  `edit#continue` and before `review`. It is a program step (`python3 -I .claude/hooks/lib/keep_a_handed_cut.py` in the
+  ai-command-center checkout, stdin the run, the owner database and the handed answers) that keeps, through keep_first and
+  workflow:keep-a-thing, every recipe file the answer names and every source its edit names in Files by identity (a held
+  source sends no byte) and the cut as the owner's deliverable with `facts.made_by_run` naming the step that handed it in
+  and `facts.recipe` (`cut-recipe/1`: made_by, root, files, sources, not_found, renderer). `edit#continue` no longer asks
+  its answerer to keep the cut by hand (its command named `--role final`, which keep_first refuses).
+- `fix-once-keeps-the-cut-it-hands-in.json` (workflow:make-one-piece-checks-fix-once): `edit#fix#keep` does the same after
+  `edit#fix` and before `checks#regather`; the re-gather refuses a cut no one kept as below.
+- `checks-refuse-a-cut-no-one-kept.json` (workflow:make-one-piece-checks): when no kept thing names this run's edit step,
+  `checks#gather` routes `no-kept-cut` to `checks#gather#no-kept-cut`, which fails with "no kept cut for <identity>: <why>"
+  instead of `checks#after-lips` failing on a missing `clip_quality_ready` binding.
+Why: run 1796769923 (Dec 9 2026) waited at its checks until its corrected cut was kept by hand, and a kept cut named only
+its own bytes, so its inputs were lost when its run's scratch drained after the run completed.
