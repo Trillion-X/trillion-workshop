@@ -52,7 +52,11 @@ async function start(keys, { engine, lay = () => {} } = {}) {
   child.stdout.on('data', part => { log += part; });
   child.stderr.on('data', part => { log += part; });
   for (let tries = 0; !/joining port/.test(log); tries += 1) {
-    if (tries > 100 || child.exitCode !== null) throw new Error(`the starter did not join: ${log}`);
+    if (tries > 100 || child.exitCode !== null) {
+      // A starter that did not join is stopped here: no test holds it to stop, and left running it outlived the test run.
+      child.kill('SIGTERM');
+      throw new Error(`the starter did not join: ${log}`);
+    }
     await new Promise(done => setTimeout(done, 50));
   }
   return { port, log: () => log, stop: () => new Promise(done => { child.once('exit', done); child.kill('SIGTERM'); }) };
