@@ -528,3 +528,18 @@ test('add-overlay adds one overlay from its start, leaves every other overlay th
   refuses({ artifact: badge.path, artifact_identity: badge.identity }, /start must be the cut second/);
   assert.throws(() => carriedOver(base, edl, new Set(), new Set()), /different number of video overlays/);
 });
+
+test('remove-narration takes one row out and leaves the picture and every other row the same bytes', t => {
+  const at = opsFolder(t), base = savedEdit(at), voice = media(at, 'follow.wav', 'follow');
+  base.audio_graph.narration.push({ artifact: join(at, 'three.wav'), start: 7, name: 'Part two.' });
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'Follow for part 2.', start: 3, why: 'The follow line.' },
+    { op: 'remove-narration', row: 2, why: 'The old closer goes.' }]);
+  assert.equal(textOf(edl.spine), textOf(base.spine));
+  assert.deepEqual(edl.audio_graph.narration.map(row => row.name), ['Do you swing hard?', 'Follow for part 2.']);
+  assert.deepEqual(changes[1].target.narration_removed, [2]);
+  assert.equal(changes[1].before.name, 'Part two.');
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 9, why: 'w' }]), /index of an existing narration row/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 2, why: 'a' }, { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'x', why: 'b' }, { op: 'remove-narration', row: 1, why: 'c' }]), /narration row 1 is named by more than one operation/);
+});

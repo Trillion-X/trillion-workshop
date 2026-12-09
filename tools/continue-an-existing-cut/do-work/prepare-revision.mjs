@@ -572,6 +572,18 @@ const EDIT_OPERATIONS = {
         before: span, after: replaced, removed_seconds: Math.round(removed * 1e6) / 1e6, removed_narration: removedRows, shifted };
     },
   },
+  /** Take one narration row out of the cut (its index as the edit stands at this op); the picture and every other row stay. */
+  'remove-narration': {
+    fields: ['op', 'why', 'row'],
+    apply(edl, op, index, context) {
+      const rows = edl.audio_graph?.narration;
+      if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
+      const before = rows[op.row], prior = context.origin[op.row];
+      rows.splice(op.row, 1);
+      context.origin.splice(op.row, 1);
+      return { target: { narration_removed: [prior] }, before, after: null };
+    },
+  },
   /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
   'add-overlay': {
     fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'captions'],
@@ -638,8 +650,10 @@ export function applyEditOperations(base, ops, context = {}) {
     const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
       : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay'] : [rows, change.target.narration, 'narration row'];
-    if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
-    seen.add(key);
+    if (key !== undefined) {
+      if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
+      seen.add(key);
+    }
     for (const row of change.target.narration_removed ?? []) {
       if (rows.has(row)) refuse(`narration row ${row} is named by more than one operation; give one operation each.`);
       rows.add(row);
