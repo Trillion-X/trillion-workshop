@@ -40,7 +40,9 @@ Pins name files by Files identity, `"identity": "1f:<BLAKE3>"` (the declared ide
 
 ### Correct a cut by edit operations on its saved edit
 
-When the cut already exists as a saved edit (the EDL the media-composition compositor rendered), a correction is a list of operations on that edit, not a new build. Run `continue-cut.mjs --job OPERATIONS_JSON --phase apply-operations --out NEW_FOLDER` (or `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase apply-operations`). The operations file:
+When the cut already exists as a saved edit (the EDL the media-composition compositor rendered), a correction is a list of operations on that edit, not a new build. Run `continue-cut.mjs --job OPERATIONS_JSON --phase apply-operations --out NEW_FOLDER` (or `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase apply-operations`). Before the batch is kept, read what it would do: `prepare-revision.mjs --settings OPERATIONS_JSON --out NEW_FOLDER --phase dry-run-operations` applies every operation to a copy in memory and writes nothing (NEW_FOLDER is not made). It answers `{status: "dry_run", written: false, changes, carried_over, diff}`: `diff` is play-an-edit-from-its-recipe's `dryRunDiff` of the prior edit against the edit the batch would make (each operation's time range, the fields that differ, the layer items added, removed or changed, and which preview segments would render again), with cut times read from media-composition's `edit-cuts.mjs`. A caption the batch would draw is checked and named, not drawn. A batch that changes nothing answers an empty diff, not a refusal. The batch is atomic: a refusal by any operation, in a dry run or an apply, leaves nothing in NEW_FOLDER, a caption an earlier operation drew included. A dry run does not check the render Workshop and limits an apply that renders names.
+
+The operations file:
 
 ```json
 { "version": 1, "piece": "ep1-forehands", "kind": "Video",
