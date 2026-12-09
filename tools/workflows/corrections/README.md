@@ -275,3 +275,13 @@ rule at index i of step S and of its correction round S#again: the rule in `conf
 `S#checks` `config.value.held.i` and its `wrong` binding in `S#wrong` `config.value.problems.i.wrong`, both made by checkBindings; the
 bindings each row held were recomputed from the old rule and matched before any record was written. Proved on the engine: the
 calendar workflow's corrected prove checks pass the expected outcomes and refuse the same outcomes with two swapped.
+
+The render check judges each part of a cut the content pipeline makes (Dec 9 2026). tool:check-a-rendered-video serves-about
+judges a cut's parts only from the spec's `clarity` parts with their spine `segments`, and the pipeline handed it none, so it found
+an empty set. Four records: `make-one-piece-edit-names-each-parts-segments-for-the-render-check` (edit, edit#again, edit#continue)
+and `make-one-piece-film-names-each-parts-segments-for-the-render-check` (film, film#again) add `segments` (the ids of the spine
+segments that show the part) to each clarity part, required, and keep the answer beside the cut as cuts/clarity/<cut>.json;
+`make-one-piece-checks-hands-the-clarity-parts-to-the-render-check` (checks, checks#again) and
+`make-one-piece-checks-fix-once-hands-the-clarity-parts-to-the-render-check` (checks#recheck) put that answer and the cut's edit
+into the spec the render check reads, so a serves or told-apart FAIL is a failed check. Each changes its recipe once and nothing on a
+second apply.
