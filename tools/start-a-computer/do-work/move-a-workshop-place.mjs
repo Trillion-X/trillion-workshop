@@ -242,14 +242,25 @@ function installed(folder, modules, locks = lockFolders(folder)) {
   if (existsSync(home)) return { identity, home, made: false };
   mkdirSync(modules, { recursive: true });
   const making = mkdtempSync(join(modules, `.making-${identity.slice(0, 12)}-`));
-  for (const lock of locks) {
-    const into = join(making, lock);
-    mkdirSync(into, { recursive: true });
-    for (const name of ['package.json', 'package-lock.json']) {
-      if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
-      copyFileSync(join(folder, lock, name), join(into, name));
+  try {
+    for (const lock of locks) {
+      const into = join(making, lock);
+      mkdirSync(into, { recursive: true });
+      for (const name of ['package.json', 'package-lock.json']) {
+        if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
+        copyFileSync(join(folder, lock, name), join(into, name));
+      }
+      try {
+        execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: into, stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (error) {
+        // npm prints its usage after the cause, and a caller keeps only the end of this text: say which lock and what npm said first.
+        const said = String(error.stderr).split('\n').filter(line => line.startsWith('npm error') && !/^npm error\s*$/.test(line)).slice(0, 4).join(' ');
+        throw refused(`npm ci failed for the lock in ${lock || 'the top folder'}: ${said.slice(0, 500)}`);
+      }
     }
-    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: into, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    rmSync(making, { recursive: true, force: true });
+    throw error;
   }
   renameSync(making, home);
   return { identity, home, made: true };
