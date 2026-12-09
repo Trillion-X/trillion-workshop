@@ -27,6 +27,10 @@ const PRUNE_BUDGET_MS = 20_000;
 const STATE_FILE = 'keep-the-shared-checkout-current.json';
 const INDEX_FILE = 'keep-the-shared-checkout-current.index';
 const REMOVAL_FILE = 'keep-the-shared-checkout-current.removal.json';
+// A file of folder prefixes (a JSON array of repository-relative paths) whose untracked files are never named stale copies,
+// for a folder a lane keeps on purpose beside the moved copy (a running app still opens the old path).
+const HOLD_FILE = 'keep-the-shared-checkout-current.hold.json';
+const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
 const TIMING_FILE ='keep-the-shared-checkout-current.timing';
 const HISTORY_FILE = 'keep-the-shared-checkout-current.history.json';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
@@ -51,6 +55,16 @@ function reasonToKeep({ head, origin, work, clash }) {
 // rescue of this pass saved it first).
 function rescueHolds(root, ref, p, oid) {
   return ref !== null && gitOrNull(root, ['rev-parse', '-q', '--verify', `${ref}:${p}`])?.trim() === oid;
+}
+
+function readHeld(holdFile) {
+  if (!existsSync(holdFile)) return [];
+  try {
+    const held = JSON.parse(readFileSync(holdFile, 'utf8'));
+    return Array.isArray(held) ? held.filter((prefix) => typeof prefix === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function readMarker(stateFile) {
@@ -341,6 +355,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const versions = historyVersions(root, origin, gitPath(HISTORY_FILE));
   lap('history read');
   const plan = { update: [], removal: [], keep: [], skip: [], marker: {} };
+  // Where origin holds each blob now: an untracked file whose bytes are one of these is a stale copy left by a move.
+  const originPathOfBlob = new Map();
+  for (const [q, oid] of originBlobs) if (!originPathOfBlob.has(oid)) originPathOfBlob.set(oid, q);
+  const held = readHeld(gitPath(HOLD_FILE));
   for (const p of candidates) {
     const headOid = headBlobs.get(p) ?? null;
     const originOid = originBlobs.get(p) ?? null;
@@ -360,6 +378,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       plan.update.push({ path: p, was: work });
     } else if (originOid === null && work !== null && versions.get(p)?.has(work) === true && (clean || rescueHolds(root, result.rescue_ref, p, work))) {
       plan.removal.push({ path: p, was: work });
+    } else if (headOid === null && originOid === null && work !== null && work !== EMPTY_BLOB && !recent && originPathOfBlob.has(work)
+      && !held.some((prefix) => p.startsWith(prefix)) && rescueHolds(root, result.rescue_ref, p, work)) {
+      // An untracked file whose bytes origin holds at another path, saved in this pass's rescue ref: a copy a move left behind.
+      plan.removal.push({ path: p, was: work, holder: { path: originPathOfBlob.get(work), commit: origin } });
     } else {
       const clash = headOid === null && originOid !== null;
       plan.keep.push({ path: p, why: `${reasonToKeep({ head: headOid, origin: originOid, work, clash })}${recent ? ' (edited in the last 120 s)' : ''}` });
@@ -407,12 +429,12 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       result.kept.push({ path: r.path, why: 'changed while the pass was running' });
       continue;
     }
-    const commit = versions.get(r.path)?.get(r.was);
-    if (!commit) {
+    const holder = r.holder ?? { path: r.path, commit: versions.get(r.path)?.get(r.was) };
+    if (!holder.commit) {
       result.kept.push({ path: r.path, why: 'no commit of origin holds these bytes at this path' });
       continue;
     }
-    result.removal_entries.push(removalEntry(root, join(root, r.path), r.path, r.was, commit));
+    result.removal_entries.push(removalEntry(root, join(root, r.path), holder.path, r.was, holder.commit));
   }
   // disk-guard reads this file for every shared checkout and removes each entry after proving it against origin itself.
   writeFileSync(gitPath(REMOVAL_FILE), `${JSON.stringify(result.removal_entries)}\n`);
