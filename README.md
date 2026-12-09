@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1228 tools in 424 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1230 tools in 425 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -284,6 +284,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `plan-my-time` | `tool:plan-my-time` |
 | `plan-tasks-and-todo-lists` | `tool:change-a-task`, `tool:finish-a-task`, `tool:give-a-task`, `tool:see-tasks`, `tool:see-who-can-take-work`, `tool:sort-mail-into-built-in-task-lists`, `tool:take-a-task` |
 | `plan-trips` | `tool:measure-a-checklist`, `tool:rank-open-trip-things` |
+| `play-an-edit-from-its-recipe` | `tool:play-an-edit-from-its-recipe`, `tool:preview-an-edit-by-its-changed-segments` |
 | `pointillist-film` | `tool:render-a-pointillist-frame`, `tool:render-a-pointillist-target-animation`, `tool:render-pointillist-frames-over-time` |
 | `poker` | `tool:rank-poker-hands`, `tool:run-a-poker-table`, `tool:view-a-poker-table-for-a-player` |
 | `pour-example-rows-into-my-list` | `tool:pour-example-rows-into-my-list` |
