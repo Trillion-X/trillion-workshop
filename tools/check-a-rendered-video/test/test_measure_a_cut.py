@@ -448,6 +448,35 @@ class BarFill(unittest.TestCase):
         self.assertEqual(measure_a_cut.bar_fill({'fill': '#20170f'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 0)
 
 
+class AtStage(unittest.TestCase):
+    """rows.stages (limits.stages of the format's render-check limits row) says, per check id, the stage it runs at; none named runs at both."""
+    CHECKS = [{'id': 'loudness'}, {'id': 'render-width'}, {'id': 'captions-follow-the-speech'}]
+    ROWS = {'stages': {'loudness': 'preview', 'render-width': 'final'}}
+
+    def test_each_stage_takes_its_checks_and_the_ones_naming_none(self):
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'preview')
+        self.assertEqual(([c['id'] for c in shown], later), (['loudness', 'captions-follow-the-speech'], ['render-width']))
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'final')
+        self.assertEqual(([c['id'] for c in shown], later), (['render-width', 'captions-follow-the-speech'], ['loudness']))
+
+    def test_no_stage_asked_runs_every_check_and_a_wrong_one_is_refused(self):
+        self.assertEqual(measure_a_cut.at_stage(self.CHECKS, self.ROWS, None), (self.CHECKS, []))
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'stage must be preview or final'):
+            measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'someday')
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'rows.stages must be'):
+            measure_a_cut.at_stage(self.CHECKS, {'stages': {'loudness': 'later'}}, 'final')
+
+    def test_a_run_at_a_stage_measures_only_that_stages_checks_and_names_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            request = {'cut': str(made_cut(folder)), 'rows': {**ROWS, 'stages': {'loudness': 'final', 'true-peak': 'preview'}}, 'stage': 'preview',
+                       'checks': [{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, {'row': 'loudness.tolerance_lu'}]},
+                                  {'id': 'true-peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}}]}
+            result = measure_a_cut.run(request, folder)
+        self.assertEqual([c['id'] for c in result['checks']], ['true-peak'])
+        self.assertEqual((result['stage'], result['left_for_the_other_stage']), ('preview', ['loudness']))
+
+
 if __name__ == '__main__':
     unittest.main()
 
