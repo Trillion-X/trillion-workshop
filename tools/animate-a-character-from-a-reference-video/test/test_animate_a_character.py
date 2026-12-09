@@ -7,6 +7,9 @@ import os
 import sys
 
 import tempfile
+import hashlib
+import json
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -149,3 +152,40 @@ class CharacterTransformTests(unittest.TestCase):
         for f, g in zip(full.getpixel((32, 32)), faint.getpixel((32, 32))):
             assert abs(g - (100 + 0.4 * (f - 100))) <= 1
         assert a.pose_over(grey, pts, (0, 0), (1, 1), 4, 0.0).getpixel((32, 32)) == (100, 100, 100)
+
+    def test_source_pose_binding_and_no_overwrite_before_decoding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, pose, reference, model, out = (root / name for name in
+                ("source.mp4", "pose.json", "reference.png", "model", "result.mp4"))
+            source.write_bytes(b"source video fixture")
+            reference.write_bytes(b"reference fixture")
+            model.mkdir()
+            request = {"source_video": str(source), "pose_track": str(pose),
+                       "reference_image": str(reference), "model_dir": str(model),
+                       "work": str(root / "work"), "out": str(out)}
+            digest = "blake2b:" + hashlib.blake2b(source.read_bytes(), digest_size=32).hexdigest()
+            good = {"schema": "pose.keypoints.v1", "video": {"content_digest": digest},
+                    "persons": [{"track_id": 1, "frames": []}]}
+            for invalid in ({}, {**good, "schema": "wrong"}, {**good, "video": {}},
+                            {**good, "video": {"content_digest": "blake2b:" + "0" * 64}}):
+                with self.subTest(invalid=invalid), patch.object(a, "probe") as probe:
+                    pose.write_text(json.dumps(invalid))
+                    with self.assertRaisesRegex(a.Refusal, "not bound"):
+                        a.run(request)
+                    probe.assert_not_called()
+            pose.write_text(json.dumps(good))
+            self.assertEqual(a.read_bound_pose(source, pose), good)
+            with patch.object(a, "probe", side_effect=RuntimeError("reached probe")):
+                with self.assertRaisesRegex(RuntimeError, "reached probe"):
+                    a.run(request)
+            out.write_bytes(b"existing derivative")
+            with patch.object(a, "probe") as probe:
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.run(request)
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.run({**request, "out": str(source)})
+                probe.assert_not_called()
+            self.assertEqual(out.read_bytes(), b"existing derivative")
+            self.assertEqual(source.read_bytes(), b"source video fixture")
+            self.assertFalse((root / "work").exists())
