@@ -134,3 +134,6 @@ per video (`voice_design` says `stock_voice.reference_text` with the style and s
 that Ming-made sound: likeness 0.80 to 0.89 on the six lines, 0.917 through `sayHere` with a Voices row holding the reference, its
 answer holding `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`. The same style, seed and words make byte-identical sound (two
 runs, one PCM hash), so the reference is the same in every video. No real person's voice is used.
+`explainer-personalised-ming-stock-voice-tempo-from-reference.json` (the same two steps): said from the Ming-made reference, Ming
+speaks at about 265 words a minute, so tempo 0.70 left six lines at 150 to 214. Tempo 0.60 gives 128 to 184, mean 159, every word of
+the six lines read back (whisper-small; only "seven" written as 7), -19.9 to -20.2 LUFS.
