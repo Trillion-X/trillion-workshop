@@ -308,7 +308,7 @@ def decode(video, folder):
 
 def encode(folder, rate, out):
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+    subprocess.run(["ffmpeg", "-v", "error", "-n", "-framerate", rate, "-i", str(folder / "%05d.png"),
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, str(out)], check=True)
 
 
