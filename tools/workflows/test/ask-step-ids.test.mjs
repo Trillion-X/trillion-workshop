@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { askStepIdProblems } from '../read-data/ask-step-ids.mjs';
 import { recipeProblems } from '../read-data/recipe-problems.mjs';
-import { recipeProblems as writtenProblems } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { recipeProblems as writtenProblems } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 
 const ask = (id, step_id) => ({ id, kind: 'ask', config: { name: 'anyone', context: step_id === undefined ? {} : { step_id }, input: { do: 'x', submit: { type: 'object' } } } });
 // The put-a-sites-commit-live recipe as written Nov 24 2026 at 9:31 PM CST: two new asks copied from prove with its step_id.

@@ -331,7 +331,30 @@ CREATE OR REPLACE FUNCTION public.stands(id bigint, known timestamp with time zo
 AS $function$
   SELECT NOT EXISTS (SELECT 1 FROM statements x WHERE x.retracts = stands.id AND x.recorded_at <= stands.known) $function$;
 
-CREATE OR REPLACE FUNCTION public.pair_allowed(s text, h text, pu text, su text)
+-- A consent verdict is decided once, when what it is decided from changes, and every read uses the saved answer (Brian, Dec 4
+-- 2026: "its a one time check on the fresh"). Measured before: use_grants (41 rows) was read in full 5,722,340 times and
+-- material_subjects (95 rows) 5,075,137 times in the 41 hours to 11:16 AM CST Dec 4, once per candidate checked, while neither
+-- table changed. pair_decided is the decision; pair_allowed and material_allowed read consent_pair_verdicts and
+-- consent_material_verdicts, which refresh_consent_verdicts rewrites in one statement whenever use_grants, material_subjects or
+-- consent_uses change. A verdict holds until the first time a grant that covers it starts, is withdrawn or runs out
+-- (valid_until); past that, and for a use or material nobody has decided yet, the read decides it live, so no answer is ever
+-- older than its facts. consent_uses names the uses decided ahead besides those the grants name.
+CREATE TABLE IF NOT EXISTS public.consent_uses (purpose text NOT NULL, surface text NOT NULL, CONSTRAINT consent_uses_pkey PRIMARY KEY (purpose, surface));
+INSERT INTO public.consent_uses (purpose, surface) VALUES
+  ('publish', 'site'), ('members', 'members-page'), ('publish', 'social/instagram'), ('publish', 'social/youtube'), ('coach/review', '')
+ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS public.consent_pair_verdicts (
+  subject text NOT NULL, how text NOT NULL, purpose text NOT NULL, surface text NOT NULL, allowed boolean NOT NULL,
+  decided_at timestamp with time zone NOT NULL DEFAULT now(), valid_until timestamp with time zone,
+  CONSTRAINT consent_pair_verdicts_pkey PRIMARY KEY (subject, how, purpose, surface));
+CREATE TABLE IF NOT EXISTS public.consent_material_verdicts (
+  material text NOT NULL, purpose text NOT NULL, surface text NOT NULL, allowed boolean NOT NULL,
+  decided_at timestamp with time zone NOT NULL DEFAULT now(), valid_until timestamp with time zone,
+  CONSTRAINT consent_material_verdicts_pkey PRIMARY KEY (material, purpose, surface));
+CREATE INDEX IF NOT EXISTS material_subjects_material_idx ON public.material_subjects (material);
+
+-- The decision itself, from the grants as they stand now.
+CREATE OR REPLACE FUNCTION public.pair_decided(s text, h text, pu text, su text)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -347,6 +370,95 @@ AS $function$
                    and (g.holds_until is null or g.holds_until > now()))
 $function$;
 
+-- The first future moment a grant covering the pair starts, is withdrawn or runs out: when the saved verdict stops holding.
+CREATE OR REPLACE FUNCTION public.pair_valid_until(s text, h text, pu text, su text)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select min(t) from use_grants g, unnest(array[g.given_at, g.withdrawn_at, g.holds_until]) t
+   where t > now() and covers(g.subject, s) and covers(g.how, h) and covers(g.purpose, pu) and surface_covers(g.surface, g.covers_below, su)
+$function$;
+
+-- Decide every verdict again from the current facts, in one statement: every subject a material, a grant or a person alias
+-- names (plus 'unexamined') with every way a material or a grant names (plus the ways a post's text is checked: named,
+-- quoted, appears), for each use a grant or consent_uses names; then each material for each of those uses. A subject first
+-- seen in a post's words is decided live, once, as the fresh fact it is.
+CREATE OR REPLACE FUNCTION public.refresh_consent_verdicts()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  DELETE FROM consent_pair_verdicts;
+  INSERT INTO consent_pair_verdicts (subject, how, purpose, surface, allowed, valid_until)
+  SELECT p.subject, p.how, u.purpose, u.surface, pair_decided(p.subject, p.how, u.purpose, u.surface),
+         pair_valid_until(p.subject, p.how, u.purpose, u.surface)
+    FROM (SELECT s.subject, h.how
+            FROM (SELECT subject FROM material_subjects UNION SELECT subject FROM use_grants WHERE subject <> ''
+                  UNION SELECT person FROM person_aliases UNION SELECT 'unexamined') s
+           CROSS JOIN (SELECT how FROM material_subjects UNION SELECT how FROM use_grants WHERE how <> ''
+                       UNION VALUES ('named'), ('quoted'), ('appears'), ('unexamined'), ('gap')) h) p
+   CROSS JOIN (SELECT purpose, surface FROM consent_uses UNION SELECT DISTINCT purpose, surface FROM use_grants) u;
+  DELETE FROM consent_material_verdicts;
+  INSERT INTO consent_material_verdicts (material, purpose, surface, allowed, valid_until)
+  SELECT s.material, v.purpose, v.surface, bool_and(v.allowed), min(v.valid_until)
+    FROM (SELECT DISTINCT material, subject, how FROM material_subjects) s
+    JOIN consent_pair_verdicts v ON v.subject = s.subject AND v.how = s.how
+   GROUP BY s.material, v.purpose, v.surface;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.refresh_consent_verdicts_on_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$ BEGIN PERFORM refresh_consent_verdicts(); RETURN NULL; END $function$;
+
+CREATE OR REPLACE TRIGGER use_grants_decide_verdicts AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.use_grants
+  FOR EACH STATEMENT EXECUTE FUNCTION refresh_consent_verdicts_on_change();
+CREATE OR REPLACE TRIGGER material_subjects_decide_verdicts AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.material_subjects
+  FOR EACH STATEMENT EXECUTE FUNCTION refresh_consent_verdicts_on_change();
+CREATE OR REPLACE TRIGGER consent_uses_decide_verdicts AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.consent_uses
+  FOR EACH STATEMENT EXECUTE FUNCTION refresh_consent_verdicts_on_change();
+
+-- The saved verdict while it holds, else the decision made now.
+CREATE OR REPLACE FUNCTION public.pair_allowed(s text, h text, pu text, su text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce((select v.allowed from consent_pair_verdicts v
+                    where v.subject = s and v.how = h and v.purpose = pu and v.surface = su
+                      and (v.valid_until is null or v.valid_until > now())),
+                  pair_decided(s, h, pu, su))
+$function$;
+
+-- material_looked: the moments of a material someone looked at for people (workflow:find-who-is-in-a-clip writes one row per
+-- look). A span of a material with a stretch longer than 2.1 s that nobody looked at counts as unexamined. Taken into this
+-- source on Dec 4 2026 from ethos_for_who_runs_it, where it ran with no source (rows from 4:59 PM CST Dec 2).
+CREATE SEQUENCE IF NOT EXISTS public.material_looked_id_seq;
+CREATE TABLE IF NOT EXISTS public.material_looked (
+  id bigint NOT NULL DEFAULT nextval('material_looked_id_seq'::regclass), material text NOT NULL, span_start numeric NOT NULL,
+  span_end numeric NOT NULL, looked_at numeric[] NOT NULL, seen_seconds numeric, max_gap_s numeric, found_by text NOT NULL,
+  found_at timestamp with time zone NOT NULL DEFAULT now(), derived_from text, made_by text,
+  CONSTRAINT material_looked_pkey PRIMARY KEY (id));
+CREATE INDEX IF NOT EXISTS material_looked_material ON public.material_looked (material);
+
+-- The longest stretch of the span a..b of material m that nobody looked at; a material never looked at is all gap.
+CREATE OR REPLACE FUNCTION public.material_gap_s(m text, a numeric, b numeric)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with pts as (select distinct x from material_looked l, unnest(l.looked_at) x where l.material = m and x >= a and x <= b),
+  edges as (select a as x union select b union select x from pts),
+  ord as (select x, lag(x) over (order by x) p from edges)
+  select case when not exists (select 1 from material_looked where material = m) then 1000000000 else coalesce(max(x - p), 0) end from ord $function$;
+
 CREATE OR REPLACE FUNCTION public.material_refusals(m text, a numeric, b numeric, pu text, su text)
  RETURNS TABLE(refused_subject text, refused_how text)
  LANGUAGE sql
@@ -360,6 +472,8 @@ AS $function$
        and (b is null or s.span_start is null or s.span_start < b)
     union all
     select 'unexamined', 'unexamined' where not exists (select 1 from material_subjects s where s.material = m)
+    union all
+    select 'unexamined', 'gap' where a is not null and b is not null and material_gap_s(m, a, b) > 2.1
   )
   select distinct sb.subject, sb.how from subjects sb where not pair_allowed(sb.subject, sb.how, pu, su)
 $function$;
@@ -370,15 +484,21 @@ CREATE OR REPLACE FUNCTION public.material_allowed(m text, a numeric, b numeric,
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  with subjects as (
-    select s.subject, s.how from material_subjects s
-     where s.material = m
-       and (a is null or s.span_end is null or s.span_end > a)
-       and (b is null or s.span_start is null or s.span_start < b)
-    union all
-    select 'unexamined', 'unexamined' where not exists (select 1 from material_subjects s where s.material = m)
-  )
-  select coalesce(bool_and(pair_allowed(subject, how, pu, su)), true) from subjects
+  select coalesce(
+    (select v.allowed from consent_material_verdicts v
+      where a is null and b is null and v.material = m and v.purpose = pu and v.surface = su
+        and (v.valid_until is null or v.valid_until > now())),
+    (with subjects as (
+       select s.subject, s.how from material_subjects s
+        where s.material = m
+          and (a is null or s.span_end is null or s.span_end > a)
+          and (b is null or s.span_start is null or s.span_start < b)
+       union all
+       select 'unexamined', 'unexamined' where not exists (select 1 from material_subjects s where s.material = m)
+       union all
+       select 'unexamined', 'gap' where a is not null and b is not null and material_gap_s(m, a, b) > 2.1
+     )
+     select coalesce(bool_and(pair_allowed(subject, how, pu, su)), true) from subjects))
 $function$;
 
 CREATE OR REPLACE FUNCTION public.material_pickable(candidates text[], pu text, su text)
@@ -603,6 +723,12 @@ BEGIN
   END IF;
 END
 $seed$;
+
+-- person_aliases names people a post's words are checked against: a change to it decides the verdicts again. Then every saved
+-- verdict is decided now from the facts as they stand; the triggers keep them decided after each change.
+CREATE OR REPLACE TRIGGER person_aliases_decide_verdicts AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.person_aliases
+  FOR EACH STATEMENT EXECUTE FUNCTION refresh_consent_verdicts_on_change();
+PERFORM public.refresh_consent_verdicts();
 
 CREATE OR REPLACE FUNCTION public.quote_attributed(p_value jsonb, p_subject text)
  RETURNS boolean
