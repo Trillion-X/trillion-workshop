@@ -1,9 +1,13 @@
-// The one typed sync status record (do-work/drive-sync-status.mjs) from its DATA rules. Moved from old trillion
-// test/drive-sync-status.test.mjs: the first two tests one to one; the two that started the old Drive on its loopback
-// port went with that Drive (the record's reader at GET /?sync and the Drives screen are not moved).
+// The one typed sync status record from the files' DATA rules: the generic where-sync-stands
+// (tools/keep-named-things-in-step-between-places) given sync-files.json `sync_status`, and the tool seam
+// (do-work/say-where-file-sync-stands.mjs). Moved from old trillion test/drive-sync-status.test.mjs: the first two tests one
+// to one; the two that started the old Drive on its loopback port went with that Drive (the record's reader at GET /?sync and
+// the Drives screen are not moved). Dec 7 2026: the state and cause rows are the formula engine's classify rules; the
+// custom-state row below is written in that shape, with the same assertion.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { causeOf, driveSyncStatus, sayWhereFileSyncStands, settingsOf as settings } from '../do-work/drive-sync-status.mjs';
+import { causeOf, whereSyncStands as driveSyncStatus } from '../../keep-named-things-in-step-between-places/do-work/where-sync-stands.mjs';
+import { sayWhereFileSyncStands, settingsOf as settings } from '../do-work/say-where-file-sync-stands.mjs';
 
 const rules = settings().sync_status;
 const at = Date.parse('2026-10-19T10:00:00.000Z');
@@ -22,7 +26,7 @@ test('each state comes from the first DATA row whose conditions hold', () => {
   assert.deepEqual(offline.error.cause, 'no_network');
   assert.match(offline.said, /cannot reach Trillion\. 1 saves wait/);
   assert.equal(driveSyncStatus({ rules, feed: feed({ failure: { at: at - 1 } }) }).state, 'synced', 'a failure before the last answer is over');
-  const custom = { ...rules, states: [{ state: 'quiet', when: [{ fact: 'moving', at_least: 0 }], said: 'q' }] };
+  const custom = { ...rules, states: [{ key: 'quiet', label: 'q', requires: [{ fact: 'moving', op: 'gte', value: 0 }] }] };
   assert.equal(driveSyncStatus({ rules: custom, feed: feed() }).state, 'quiet', 'a new state is a DATA row');
 });
 

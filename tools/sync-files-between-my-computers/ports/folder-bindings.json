@@ -36,7 +36,8 @@
  "allowed_deltas": [
   "BLAKE3 comes from @noble/hashes/blake3.js instead of the deleted Worker hot-path subclass parts/live-namespace/do-work/blake3.mjs (same digests)",
   "the header names the tool folder and whoever keeps the files on this computer instead of computer/trillion-drive.mjs",
-  "the DATA block is read from sync-files.json instead of trillion-drive.json"
+  "the DATA block is read from sync-files.json instead of trillion-drive.json",
+  "Dec 7 2026 (plan /2026-12-07/trillion-sync-blind-generic-parts-plan.md, thing:trillion_x_pursuits:plan:dab6faa5e03f888e4e07d3a02f2b7b0c): the run's loop (the size and modified-time memo, the throttle, the per-run cap, the compare with Trillion's current identity and the write through its compare-and-set gate) moved on to tools/keep-named-things-in-step-between-places/do-work/bring-up-to-date.mjs; run composes it with the folder walk, links, ignored names, empty files and folders in the way, which stay here. identityOfFile is local-file-identity.mjs, shared with keep-a-local-file."
  ],
  "banned_substitutions": [
   "a second binding store",
@@ -60,10 +61,12 @@
    "async function run",
    "async function proveStored",
    "async function redirect",
-   "async function restore"
+   "async function restore",
+   "bringUpToDate({"
   ],
   "test_refs": [
-   "tools/sync-files-between-my-computers/test/folder-bindings.test.mjs"
+   "tools/sync-files-between-my-computers/test/folder-bindings.test.mjs",
+   "tools/keep-named-things-in-step-between-places/test/bring-up-to-date.test.mjs"
   ]
  }
 }

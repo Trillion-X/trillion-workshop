@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { createFolderBindings } from '../do-work/folder-bindings.mjs';
-import { settingsOf as settings } from '../do-work/drive-sync-status.mjs';
+import { settingsOf as settings } from '../do-work/say-where-file-sync-stands.mjs';
 
 const identityOf = bytes => makeHashCodeHexFromBytes(bytes);
 const text = value => Buffer.from(value);

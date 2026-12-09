@@ -18,6 +18,8 @@
 //      other special files are counted and left alone; empty files are counted (Trillion keeps no empty file).
 //   3. A file is read again only when its size or modified time changed since the run that stored it (`seen`, bounded by
 //      `most_seen_entries`); a file that fails is put on a throttle list for `throttle_seconds` instead of retried every run.
+//      The run itself is the generic bring-up-to-date (tools/keep-named-things-in-step-between-places), which keeps these
+//      two lists; the binding keeps them in its record.
 //   4. `redirect` is off unless `folder_bindings.redirect.enabled`. It moves nothing until a fresh pass proves, for every
 //      file the run would send, that its BLAKE3 identity is the one Trillion lists now and that it has not changed since it
 //      was stored; any empty file, link, special file, unsent file or mismatch refuses the redirect and changes nothing. The
@@ -30,17 +32,12 @@ import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
+import { bringUpToDate } from '../../keep-named-things-in-step-between-places/do-work/bring-up-to-date.mjs';
+import { identityOfLocalFile as identityOfFile } from './local-file-identity.mjs';
 
 const typed = (status, code, message, extra = {}) => Object.assign(new Error(message), { status, code, ...extra });
 const contains = (outer, inner) => inner === outer || inner.startsWith(outer.endsWith(path.sep) || outer.endsWith('/') ? outer : `${outer}${outer === '/' ? '' : path.sep}`);
 const trimTarget = target => String(target).replace(/\/+$/, '') || '/';
-
-async function identityOfFile(file) {
-  const hasher = makeHashCodeHasher();
-  for await (const piece of createReadStream(file)) hasher.update(piece);
-  return hasher.identity();
-}
 
 /**
  * `ops` is the Drive's own surface: { entryOf, keepFile, writeRefusal }. `config` is the `folder_bindings` DATA block.
@@ -146,53 +143,47 @@ export function createFolderBindings({ ops, config, file, stateDir, home, ignore
   }
   const targetName = (binding, relative) => `${binding.target === '/' ? '' : binding.target}/${relative}`;
 
-  /** Reads a stored file's identity, using what the last run saw while the size and modified time still hold. */
-  async function localIdentity(binding, relative, full, stat) {
-    const seen = binding.seen[relative];
-    if (seen && seen.size === stat.size && seen.mtime_ms === stat.mtimeMs) return seen.identity;
-    return identityOfFile(full);
-  }
-  function remember(binding, relative, size, mtime_ms, identity) {
-    delete binding.seen[relative];
-    binding.seen[relative] = { size, mtime_ms, identity };
-    const keys = Object.keys(binding.seen);
-    for (const old of keys.slice(0, Math.max(0, keys.length - config.most_seen_entries))) delete binding.seen[old];
-  }
-
   // ---- run ---------------------------------------------------------------------------------------------------------
+  // The generic bring-up-to-date (tools/keep-named-things-in-step-between-places) does the run: the binding gives it each
+  // regular file of the local folder as a unit (its name in Trillion, its path in the folder as the key, its size and
+  // modified time as the stamp) and the keeper as the destination. What is the files' own stays here: links and special
+  // files are counted and left alone, ignored names are counted, an empty file is not kept, and a folder at a file's name in
+  // Trillion is in the way.
+  async function* filesOf(binding, tally) {
+    for await (const { full, relative, entry } of walk(binding.local)) {
+      const name = targetName(binding, relative);
+      if (ignored(name)) { tally.ignored += 1; continue; }
+      if (!entry.isFile()) { tally.links_left += 1; continue; }
+      yield {
+        name, key: relative,
+        stamp: async () => { const stat = await fs.stat(full); return { size: stat.size, mtime_ms: stat.mtimeMs }; },
+        identity: () => identityOfFile(full),
+        open: () => createReadStream(full),
+      };
+    }
+  }
+  const keeper = {
+    keeps: stamp => stamp.size !== 0,
+    entryOf: async name => {
+      const there = await ops.entryOf(name, { fresh: true });
+      if (there?.folder) throw typed(409, 'folder_in_the_way', `${name} is a folder in Trillion.`);
+      return there;
+    },
+    keep: (unit, stamp, expected) => ops.keepFile(unit.name, unit.open(), stamp.size, null, Math.floor(stamp.mtime_ms), expected),
+  };
+  const limits = () => ({ most_units: config.most_files_per_run, most_memo_entries: config.most_seen_entries, hold_ms: config.throttle_seconds * 1000,
+    most_reason_characters: config.most_reason_characters, conflict: config.conflict });
+
   async function run(id) {
     const binding = await find(id);
     if (!binding.enabled) throw typed(409, 'paused', 'This binding is paused.');
     if (binding.redirect) throw typed(409, 'redirected', 'This folder is redirected into Trillion; there is nothing local to send.');
     if (running.has(id)) return running.get(id);
     const work = (async () => {
-      const tally = { uploaded: 0, unchanged: 0, ignored: 0, links_left: 0, empty: 0, throttled: 0, failed: [], conflicts: [], capped: false };
-      let seen = 0;
-      for await (const { full, relative, entry } of walk(binding.local)) {
-        const name = targetName(binding, relative);
-        if (ignored(name)) { tally.ignored += 1; continue; }
-        if (!entry.isFile()) { tally.links_left += 1; continue; }
-        if ((seen += 1) > config.most_files_per_run) { tally.capped = true; break; }
-        const hold = binding.throttled[relative];
-        if (hold && hold.until_ms > now()) { tally.throttled += 1; continue; }
-        try {
-          const stat = await fs.stat(full);
-          if (stat.size === 0) { tally.empty += 1; continue; }
-          const identity = await localIdentity(binding, relative, full, stat);
-          const there = await ops.entryOf(name, { fresh: true });
-          if (there && !there.folder && there.identity === identity) { remember(binding, relative, stat.size, stat.mtimeMs, identity); delete binding.throttled[relative]; tally.unchanged += 1; continue; }
-          if (there?.folder) throw typed(409, 'folder_in_the_way', `${name} is a folder in Trillion.`);
-          const sent = await ops.keepFile(name, createReadStream(full), stat.size, null, Math.floor(stat.mtimeMs), there ? there.identity ?? undefined : null);
-          remember(binding, relative, stat.size, stat.mtimeMs, sent?.identity ?? identity);
-          delete binding.throttled[relative];
-          tally.uploaded += 1;
-        } catch (error) {
-          if (error.status === 409) tally.conflicts.push({ name, code: error.code ?? 'stale_version' });
-          else tally.failed.push({ name, error: String(error.message ?? error) });
-          binding.throttled[relative] = { until_ms: now() + config.throttle_seconds * 1000, reason: String(error.message ?? error).slice(0, 200) };
-        }
-      }
-      binding.last_run = { at_ms: now(), ...tally };
+      const local = { ignored: 0, links_left: 0 };
+      const sent = await bringUpToDate({ units: filesOf(binding, local), destination: keeper, memo: binding.seen, held: binding.throttled, limits: limits(), now });
+      binding.last_run = { at_ms: now(), uploaded: sent.sent, unchanged: sent.unchanged, ignored: local.ignored, links_left: local.links_left, empty: sent.not_kept,
+        throttled: sent.held, failed: sent.failed, conflicts: sent.conflicts, capped: sent.capped };
       await save();
       return binding.last_run;
     })().finally(() => running.delete(id));
