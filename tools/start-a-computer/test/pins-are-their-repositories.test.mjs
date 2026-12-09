@@ -6,10 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyARow, checkPinsAreTheirRepositories, commitIsInRepository } from '../do-work/apply-a-computer-row.mjs';
+import { keptCopies, membershipFrom } from '../do-work/contained-row-owner.mjs';
+import { WORKSHOP_REPOSITORY } from '../do-work/contained-source.mjs';
 
 const git = (folder, ...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim();
 const repository = name => {
@@ -65,4 +67,32 @@ test('an apply, a plan and a dry run of such a row are all refused before anythi
     await assert.rejects(applyARow({ computer: 'example-gateway', workshop_commit: 'b'.repeat(40), edits: [] }, mode, deps), /not in .*the repository its row names/);
   }
   assert.deepEqual(writes, []);
+});
+
+// The contained owner reaches no network (`may_reach` is empty in its declaration), so it cannot fetch a repository: it reads the
+// copy as it stands, makes none, and never answers false from a copy it could not refresh.
+test('a place that fetches nothing reads the kept copy as it stands, makes none, and never answers false', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'pins-offline-cache-'));
+  const online = commitIsInRepository(cache), offline = keptCopies(cache);
+  const empty = mkdtempSync(join(tmpdir(), 'pins-offline-empty-'));
+  assert.equal(await keptCopies(empty)(X.folder, X.commit), null);
+  assert.deepEqual(readdirSync(empty), [], 'no copy is made');
+  assert.equal(await offline(X.folder, X.commit), null, 'not yet kept: cannot be read here');
+  assert.equal(await online(X.folder, X.commit), true);
+  assert.equal(await offline(X.folder, X.commit), true, 'kept by a place that can fetch');
+  assert.equal(await offline(X.folder, RUST.commit), null, 'a commit the kept copy lacks is unknown here, not false');
+  await assert.rejects(checkPinsAreTheirRepositories(rowOf({ commit: RUST.commit, repository: X.folder }), { commitIsIn: offline, programBytes: async () => null }), /could not be read/);
+});
+
+test('the contained owner shows a Workshop pin from the bundle it was given, and asks the kept copies for any other repository', async () => {
+  const asked = [], renderer = 'c'.repeat(40), inHistory = 'd'.repeat(40);
+  const source = { isAncestor: async (older, newer) => { asked.push([older, newer]); return older === inHistory && newer === renderer ? true : null; } };
+  const copies = async (repository, commit) => (repository === X.folder && commit === X.commit ? true : null);
+  const member = membershipFrom(source, renderer, copies);
+  assert.equal(await member(WORKSHOP_REPOSITORY, inHistory), true);
+  assert.deepEqual(asked, [[inHistory, renderer]]);
+  assert.equal(await member(WORKSHOP_REPOSITORY, 'e'.repeat(40)), null, 'a Workshop commit the bundle lacks cannot be shown');
+  assert.equal(await member(X.folder, X.commit), true);
+  assert.equal(await member(RUST.folder, X.commit), null);
+  assert.equal(asked.length, 2, 'only the Workshop repository reads the bundle');
 });

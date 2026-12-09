@@ -81,6 +81,7 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { readProcessSnapshotSync, checkedSnapshot } from '../../running-programs/read-data/process-snapshot.mjs';
+export { readProcessSnapshotSync };
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const ORDINARY = text => typeof text === 'string' && text !== '' && !isAbsolute(text) &&
@@ -595,7 +596,7 @@ export function move(options) {
   // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
-  const use = processesUse();
+  const use = (options.processes ?? processesUse)();
   if (use.unknown) summary.trees_kept_because = use.unknown;
   // A folder a running process uses stays, with what uses it; with no whole list of what processes use, nothing goes.
   const free = folder => {

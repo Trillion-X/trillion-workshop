@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,7 +22,7 @@ function snapshots() {
 const makeRequest = snapshot => ({ machine: { address: snapshot.after.address }, computer_row: structuredClone(snapshot.after), scope: engineScopeForEdit(snapshot.before, snapshot.after, publicScope) });
 
 function world(t, { gate = true } = {}) {
-  const folder = mkdtempSync(join(tmpdir(), 'contained-worker-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = mkdtempSync(join(realpathSync(tmpdir()), 'contained-worker-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const tree = join(folder, 'tree'), entry = join(tree, 'tools/start-a-computer/do-work/start-a-computer.mjs'); mkdirSync(dirname(entry), { recursive: true });
   const canonical = new URL('../do-work/start-a-computer.mjs', import.meta.url).href, slots = new URL('../do-work/render-what-a-computer-runs.mjs', import.meta.url).href;
   // The approved renderer boundary is injected by trusted test code. The actual

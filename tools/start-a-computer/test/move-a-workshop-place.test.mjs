@@ -19,7 +19,12 @@ import { join } from 'node:path';
 import { liveTrees, moversRunning, processesUse, usersOf } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
+// The mover's lock is the list of running processes of this computer, so a pin shared by two test runs (two agents, two
+// terminals) would make each refuse the other's moves. This run's pin names its own process.
+const PIN = `test-pin-${process.pid}`;
 const PROGRAM = fileURLToPath(new URL('../do-work/move-a-workshop-place.mjs', import.meta.url));
+// The moves that must remove old folders run over the processes this computer can read whole (see that file).
+const MOVER = fileURLToPath(new URL('./move-with-the-processes-this-computer-can-read.mjs', import.meta.url));
 const RESOLVER = fileURLToPath(new URL('../do-work/workshop-tree.mjs', import.meta.url));
 
 // The made-up engine: keeps the last place in a file beside it, answers like account_sources.rs `set`.
@@ -109,7 +114,7 @@ console.log(JSON.stringify({ owners: ['say'] }));`);
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, ENGINE_STATE: join(base, 'engine.json') };
   const run = (commit, { mode, repository = repo, wf } = {}) => {
     try {
-      return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit,
+      return { summary: JSON.parse(execFileSync('node', [MOVER, '--command', 'engine-cli', '--pin', PIN, '--commit', commit,
         '--repo', repository, '--trees', TREES, '--place', PLACE, '--modules', MODULES, '--check-import', CHECK,
         '--check-run', RUN, '--check-says', 'run: hello', '--move-variable', 'PLACE_PIN_MOVE', ...(wf ? ['--wf', wf] : [])],
       { encoding: 'utf8', env: { ...env, ...(process.env.LIVE_TREES && { LIVE_TREES: process.env.LIVE_TREES }),
@@ -482,21 +487,21 @@ test('a second mover for the same pin is refused by name, whoever started either
     mkdirSync(folder);
     const other = join(folder, 'move-a-workshop-place.mjs');
     writeFileSync(other, 'setTimeout(() => {}, 60_000);\n');
-    const hand = spawn('/bin/sh', ['-c', `exec node ${other} --command engine-cli --pin test-pin --commit ${two}`], { stdio: 'ignore' });
+    const hand = spawn('/bin/sh', ['-c', `exec node ${other} --command engine-cli --pin ${PIN} --commit ${two}`], { stdio: 'ignore' });
     try {
-      for (let tries = 0; tries < 100 && !moversRunning('test-pin').length; tries += 1) spawnSync('sleep', ['0.1']);
+      for (let tries = 0; tries < 100 && !moversRunning(PIN).length; tries += 1) spawnSync('sleep', ['0.1']);
       const before = calls().length;
       const second = run(two);
       assert.equal(second.status, 4, second.stderr);
       assert.deepEqual(JSON.parse(second.stdout).a_mover_is_running, { pid: hand.pid, target: two });
-      assert.match(second.stderr, /a mover for test-pin is running \(pid \d+, moving to [0-9a-f]{40}\)/);
+      assert.match(second.stderr, new RegExp(`a mover for ${PIN} is running \\(pid \\d+, moving to [0-9a-f]{40}\\)`));
       assert.equal(says(), 'one\n', 'the place stays');
       assert.equal(calls().length, before, 'nothing was kept');
       assert.deepEqual(moversRunning('another-pin'), [], 'a mover of another computer holds nothing');
     } finally {
       hand.kill();
     }
-    for (let tries = 0; tries < 100 && moversRunning('test-pin').length; tries += 1) spawnSync('sleep', ['0.1']);
+    for (let tries = 0; tries < 100 && moversRunning(PIN).length; tries += 1) spawnSync('sleep', ['0.1']);
     assert.equal(moved(two).commit, two, 'with the first mover gone, the move goes');
   } finally {
     done();
