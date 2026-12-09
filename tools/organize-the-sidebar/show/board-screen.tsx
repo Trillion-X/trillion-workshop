@@ -91,7 +91,7 @@ import settings from './board-screen.json';
 import { uploadFiles } from '#workspace/upload.ts';
 import { FRAME_KIND, drawFrame, frameOf, type Frame } from '#workspace/put-sizes-on-board.ts';
 import { postJson, readJson } from '#workspace/api.ts';
-import { publishMediaFiles } from '#workspace/media-publication.ts';
+import { publishMediaFiles } from './workspace/media-publication.ts';
 import { isShareLink, readSharedText, shareText, shareThing, stopSharing } from '#workspace/share-anything.ts';
 
 type BoardRecord = { address: string; value: unknown };

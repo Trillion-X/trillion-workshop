@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1420,
+  "total": 1418,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -3618,11 +3618,6 @@
       "to": "tools/make-a-video-playable-at-ingest/src/ingest-normalization.json"
     },
     {
-      "from": "tools/organize-the-sidebar/do-work/request-board-output.ts",
-      "spec": "../../workspace-screens/web/src/workspace/process-result",
-      "to": "tools/workspace-screens/web/src/workspace/process-result.ts"
-    },
-    {
       "from": "tools/organize-the-sidebar/packages/vision-board/show/mount-vision-board.tsx",
       "spec": "../../../../see-what-my-ais-did/packages/activity-feed/show/ActivityIndicator",
       "to": "tools/see-what-my-ais-did/packages/activity-feed/show/ActivityIndicator.tsx"
@@ -3646,11 +3641,6 @@
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
       "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace/media-publication.ts",
-      "to": "tools/workspace-screens/web/src/workspace/media-publication.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -7122,11 +7112,6 @@
     },
     {
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "spec": "../graph-board-source.mjs",
-      "to": "tools/workspace-screens/web/src/graph-board-source.mjs"
-    },
-    {
-      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "../work-title.mjs",
       "to": "tools/workspace-screens/web/src/work-title.mjs"
     },
@@ -7149,11 +7134,6 @@
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "./failure",
       "to": "tools/workspace-screens/web/src/workspace/failure.ts"
-    },
-    {
-      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "spec": "./job-run.json",
-      "to": "tools/workspace-screens/web/src/workspace/job-run.json"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
