@@ -16,7 +16,7 @@ Otherwise, in order:
    - bytes already equal to origin: nothing to do;
    - clean (bytes equal HEAD) and edited in the last 120 seconds: skipped this pass, and remembered in `.git/keep-the-shared-checkout-current.json`;
    - clean and origin has a version: updated from origin;
-   - a tracked path missing from disk whose bytes HEAD and origin share: written from origin (nothing wrote it; the pass's rescue ref saved the state with it missing);
+   - a tracked path missing from disk that origin still holds, whether or not origin changed it since HEAD: written from origin (nothing wrote it; the pass's rescue ref saved the state with it missing);
    - a dirty file whose bytes are one of its versions in origin's history (a stale copy left by a reset, e.g. the old HEAD's): origin's version is written over it, after the rescue ref saved it;
    - origin deleted it and its bytes are one of its versions in origin's history: a removal entry with a proof (the file is left in place; disk-guard removes it);
    - untracked, origin has nothing at the path, and its bytes (not empty, not edited in the last 120 seconds, saved in the rescue ref) equal a blob origin holds at another path (a stale copy left by a move): a removal entry naming that other path, for disk-guard; a path under a prefix listed in `.git/keep-the-shared-checkout-current.hold.json` (a JSON array) is never named;
@@ -63,6 +63,8 @@ The pass's JSON line gains `place` (right after `outcome`): `{outcome: kept | al
 ## Output
 
 One JSON line on stdout: `outcome` (`ran`, `refused`, `stopped`, or `error`), `why`, `behind_before`, `behind_after`, `head_before`, `head_after`, `origin`, `local_commits`, `rescue_ref`, `updated`, `removal_entries`, `kept` and `skipped` (each with `why`).
+
+The pass's output line is one JSON line on stdout, and the launchd job reads only its first characters; the pass ignores `EPIPE` on stdout, so a reader that has gone away does not turn a finished pass into exit status 1.
 
 ## The timing record
 
