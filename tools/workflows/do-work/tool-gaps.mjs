@@ -4,7 +4,7 @@
 // The output is the list of tools to build or port next, and which recipes wait for each. It reads the recipe files and the
 // workflow rows (read-data/public-recipes.mjs; each file is rendered from its workflow_recipes row) and writes nothing.
 //
-//   node tools/workflows/do-work/tool-gaps.mjs TOOLS_FOLDER
+//   node tools/workflows/do-work/tool-gaps.mjs TOOLS_FOLDER RECIPES_FOLDER
 //     -> { missing: { "tool:x": ["workflow:a", ...] }, by_recipe: { "workflow:a": ["tool:x"] } }
 //
 // TOOLS_FOLDER is the Workshop's tools folder (the one holding every tools/<name>/what-this-tool-does-and-how-to-run-it.json).
@@ -29,6 +29,6 @@ export function toolGaps(recipes, tools) {
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
-  if (!process.argv[2]) { console.error('Give the Workshop tools folder: node tool-gaps.mjs TOOLS_FOLDER'); process.exit(2); }
-  console.log(JSON.stringify(toolGaps(publicRecipes(), process.argv[2]), null, 2));
+  if (!process.argv[2] || !process.argv[3]) { console.error('Give the tools and publication folders: node tool-gaps.mjs TOOLS_FOLDER RECIPES_FOLDER'); process.exit(2); }
+  console.log(JSON.stringify(toolGaps(publicRecipes(process.argv[3]), process.argv[2]), null, 2));
 }
