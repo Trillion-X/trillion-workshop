@@ -1,0 +1,53 @@
+// Source program projection uses the existing committed-tree layout walk, not a second dependency list.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { tempFolder } from '../test-helpers/temp-folder.mjs';
+import { toolRowFindings, programUsesByRow } from '../test-helpers/tool-row-imports.mjs';
+
+function fixture() {
+  const repo = tempFolder(join(tmpdir(), 'source-program-uses-'));
+  const put = (file, content) => {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), typeof content === 'string' ? content : JSON.stringify(content));
+  };
+  const pinned = { search: 'example' };
+  const invoke = {kind:'container', run:['node','do-work/entry.mjs'], workdir:'/opt/user',
+    files:{package_files:[{package:'user', paths:['do-work'], at:'/opt/user'},
+      {package:'helper',paths:['read-data'],at:'/opt/helper'}]}};
+  const row = (id, changes={}) => ({payload:{kind:'ai-tool-descriptor',id,status:'live',invoke:{...invoke,...changes}}});
+  put('tools/user/what-this-tool-does-and-how-to-run-it.json',{records:[
+    row('tool:user'), row('tool:explicit',{programs:{probe:pinned}}),
+    row('tool:conditional',{programs_named_by_input:true}),
+    row('tool:variant',{by_input:{variants:{}}}),
+  ]});
+  put('tools/user/do-work/entry.mjs', "import { go } from '../../helper/read-data/helper.mjs';\nimport type { T } from './types.ts';\ngo();");
+  put('tools/helper/read-data/helper.mjs', "import {execFileSync} from 'node:child_process';\nexport const go = () => { execFileSync('probe', []); execFileSync('unknown', []); execFileSync(chosen, []); };");
+  put('tools/user/do-work/unrelated.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('unrelated', []);");
+  put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
+  put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
+  put('package-lock.json',{packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,unrelated:pinned,'type-only':pinned},packages:{}});
+  const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
+  git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
+  return repo;
+}
+
+test('source references follow actual entry imports; unused neighbors and type-only imports cannot add programs', () => {
+  const repo=fixture();
+  const {results}=toolRowFindings({repo,discoverPrograms:true});
+  const row=results.find(row=>row.id==='tool:user');
+  assert.deepEqual(row.programReferences.uses,['probe']);
+  assert.deepEqual(row.programReferences.refs.map(({source,name,deferred})=>({source,name,deferred})),[
+    {source:'tools/helper/read-data/helper.mjs',name:'probe',deferred:null},
+    {source:'tools/helper/read-data/helper.mjs',name:'unknown',deferred:'no-shared-program-pin'},
+    {source:'tools/helper/read-data/helper.mjs',name:null,deferred:'computed-executable'},
+  ]);
+  for (const id of ['tool:explicit','tool:conditional','tool:variant'])
+    assert.deepEqual(results.find(row=>row.id===id).programReferences.uses,[]);
+  assert.deepEqual(programUsesByRow({repo}),{'tool:user':['probe']});
+  assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
+});
