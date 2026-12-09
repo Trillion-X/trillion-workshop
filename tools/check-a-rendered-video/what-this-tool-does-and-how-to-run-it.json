@@ -1023,7 +1023,10 @@
               "description": "The cutter's timeline.json: a path or the list [{seg, kind, text, start, dur}]."
             },
             "spec": {
-              "description": "The overlay spec the cutter wrote: a path or the object {events: [...]}."
+              "description": "The overlay spec the cutter wrote: a path or the object {events: [...]}; or the overlay renderer's request that drew the cut's overlay, {spec: that spec or its path, settings, ...}. Any other shape makes the overlay checks not run, named."
+            },
+            "cut_words": {
+              "description": "The edit's own words in the cut's seconds: a path or the JSON, [{text, start, end, line_db?}] or the cutter's words.json {words: [...]}; read by caption_sync, breath_s and room_join. words_vs_script always hears the cut. A word without text, start and end makes those checks not run, named."
             },
             "word_timer": {
               "type": "object",
