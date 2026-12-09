@@ -398,11 +398,14 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   if (git(root, ['rev-parse', 'HEAD']).trim() !== head) return refuse('HEAD moved during the pass; nothing was reset, the next pass retries', 'stopped');
   // The git-level guard against destructive ref moves in a shared checkout (the control plane's git-ref-guard) lets this one move through
   // by the name it is given here.
+  lap(`index moving to ${origin.slice(0, 9)}`);
   git(root, ['reset', '-q', '--mixed', origin], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
+  lap('index moved');
 
   // Step 4: a clean path takes the classified commit's bytes, if it still holds the bytes classified above. The paths go to git
   // in groups, one checkout per group: each checkout runs the repository's post-checkout gate chain, and one process per path
   // took a minute each at load 26 (Dec 9 2026: 38 paths, one per minute, while the checkout stayed dirty).
+  lap(`write-back of ${plan.update.length} paths starting`);
   for (let from = 0; from < plan.update.length; from += WRITE_GROUP) {
     const group = plan.update.slice(from, from + WRITE_GROUP);
     const states = workingState(root, group.map((u) => u.path), new Date());
@@ -415,6 +418,8 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
     git(root, ['checkout', origin, '--', ...unchanged]);
     result.updated.push(...unchanged);
   }
+
+  lap(`write-back done: ${result.updated.length} written, ${result.kept.length} kept`);
 
   // Step 5: a clean file origin deleted is not removed here: the pass names it with its removal proof, and disk-guard's
   // removal list removes it after reading the proof back. Nothing is moved or deleted by this pass.
@@ -451,6 +456,9 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   const root = argument('--root');
   try {
     if (!root) throw new Error('--root <checkout folder> is required');
+    // The last line of every pass's timing record says how the process ended; a kill by a signal cannot be caught here, and the
+    // launchd job's wrapper records that from the exit status.
+    process.on('exit', (code) => appendFileSync(gitPathIn(root, TIMING_FILE), `${stampWords(new Date())} node exit code ${code}\n`));
     const result = keepCurrent(root);
     // With --keep-place-command (the engine command) and --keep-place-entry (the file of the engine's kept entry for the
     // label), a pass that left the checkout on origin/main keeps the engine's place when nothing unmerged is in it.

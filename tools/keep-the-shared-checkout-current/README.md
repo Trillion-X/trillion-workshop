@@ -63,6 +63,10 @@ The pass's JSON line gains `place` (right after `outcome`): `{outcome: kept | al
 
 One JSON line on stdout: `outcome` (`ran`, `refused`, `stopped`, or `error`), `why`, `behind_before`, `behind_after`, `head_before`, `head_after`, `origin`, `local_commits`, `rescue_ref`, `updated`, `removal_entries`, `kept` and `skipped` (each with `why`).
 
+## The timing record
+
+`.git/keep-the-shared-checkout-current.timing` holds one line per stage of the pass in progress or the last one: `<ms>: <stage>` for origin read, fetched, rescue ref, rescue refs judged, files read, history read, paths classified, `index moving to <commit>`, `index moved`, `write-back of N paths starting`, `write-back done: N written, M kept` and `paths written`, and at the end `<time> node exit code <code>`. A pass that stops after `index moving` and has no exit line was killed by a signal; the launchd job's wrapper then adds `<time> node ended by signal <number>` (or its exit status) from the exit status the shell reads.
+
 ## Files
 
 | File | Purpose |
