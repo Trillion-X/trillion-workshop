@@ -295,7 +295,7 @@ function toWorkshop(installed, covers) {
   // that root is: an entry whose `at` is a subfolder of the package maps through its own paths, not the package root.
   let best = null;
   for (const c of covers) {
-    const root = c.at + '/' + c.rel;
+    const root = path.posix.join(c.at, c.rel);
     if ((installed === root || installed.startsWith(root + '/')) && (!best || root.length > best.root.length)) best = { ...c, root };
   }
   if (best) return { pkg: best.pkg, ws: path.posix.join('tools', best.pkg, best.rel, installed.slice(best.root.length)), declared: true };
@@ -817,7 +817,10 @@ function checkRow(rowFile, desc) {
     if (existing) items[items.indexOf(existing)] = { ...existing, packages: [...existing.packages, ...missing] };
     else items.push({ packages: missing, at });
   }
-  return { findings, items: layOnce(items), ...(discoverPrograms ? { programReferences: programReferencesOf(desc, covers) } : {}) };
+  const laid = layOnce(items);
+  // Derive executable references from the same completed layout the publisher uses.
+  // Generated sibling mounts and whole-folder roots may differ from authored roots.
+  return { findings, items: laid, ...(discoverPrograms ? { programReferences: programReferencesOf(desc, coverageOf(laid).covers) } : {}) };
 }
 
 const results = [];
