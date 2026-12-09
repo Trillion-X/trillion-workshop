@@ -99,30 +99,59 @@ const scaledPixels = (value, factor) => {
   return value;
 };
 
+// The pixel lengths a text layer keeps in the edit's own pixels (video-compose's drawtextFilter and card builder): a label's or text
+// overlay's type size and padding, a card line's type size and outline. A text layer's x and y are shares of the frame (0 to 1), not
+// pixels, so they are never scaled.
+const TEXT_PIXELS = ['size', 'pad', 'border_px'];
+
+/** `layer` with each pixel length of TEXT_PIXELS it names moved to the preview's scale; the layer itself when it names none. */
+function textAtPreviewScale(layer, factor) {
+  if (!layer || typeof layer !== 'object') return layer;
+  const keys = TEXT_PIXELS.filter(key => Number.isFinite(layer[key]));
+  return keys.length === 0 ? layer : { ...layer, ...Object.fromEntries(keys.map(key => [key, scaledPixels(layer[key], factor)])) };
+}
+
 /**
- * One overlay at the preview's scale. A layer drawn at the picture's own size (a caption or mark overlay) is laid on a picture that is
- * `factor` as large, so it is made `factor` as large too: its width, its scale (or, with neither, a scale of factor on the size it has),
- * its position and a text overlay's type size all move by the same factor as the picture. A blend overlay is scaled to the whole frame
+ * One picture overlay (video or image) at the preview's scale. A layer drawn at the picture's own size (a caption or mark overlay) is
+ * laid on a picture that is `factor` as large, so it is made `factor` as large too: its width, its scale (or, with neither, a scale of
+ * factor on the size it has) and its position all move by the same factor as the picture. A blend overlay is scaled to the whole frame
  * by the render itself, so it is left alone.
  */
-function overlayAtPreviewScale(overlay, factor, { text = false } = {}) {
+function overlayAtPreviewScale(overlay, factor) {
   if (!overlay || typeof overlay !== 'object' || overlay.blend) return overlay;
   const scaled = { ...overlay };
   for (const key of ['x', 'y']) if (key in scaled) scaled[key] = scaledPixels(scaled[key], factor);
-  if (text) {
-    if (Number.isFinite(scaled.size)) scaled.size = scaledPixels(scaled.size, factor);
-    return scaled;
-  }
   if (Number.isFinite(scaled.width)) scaled.width = scaledPixels(scaled.width, factor);
   else if (Number.isFinite(scaled.scale) && scaled.scale > 0) scaled.scale = Math.round(scaled.scale * factor * 1e6) / 1e6;
   else scaled.scale = factor;
   return scaled;
 }
 
+/** A spine segment with the text it draws (its own label, each source cell's label, a card's lines) at the preview's scale; the
+ * segment itself when it draws none with a pixel length. */
+function segmentAtPreviewScale(segment, factor) {
+  if (!segment || typeof segment !== 'object') return segment;
+  const changes = {};
+  const label = textAtPreviewScale(segment.label, factor);
+  if (label !== segment.label) changes.label = label;
+  const cell = source => {
+    const cellLabel = textAtPreviewScale(source?.label, factor);
+    return cellLabel === source?.label ? source : { ...source, label: cellLabel };
+  };
+  for (const [key, each] of [['lines', line => textAtPreviewScale(line, factor)], ['sources', cell]]) {
+    if (!Array.isArray(segment[key])) continue;
+    const items = segment[key].map(each);
+    if (items.some((item, i) => item !== segment[key][i])) changes[key] = items;
+  }
+  return Object.keys(changes).length === 0 ? segment : { ...segment, ...changes };
+}
+
 /**
- * The same edit at the preview budget: the picture's size, rate and audio rate change, and the layers drawn over the picture (video
- * overlays, image overlays, text overlays) change with the picture's scale, so a caption, a mark or a label is the same share of the
- * frame as in the final. Every span, sound and time stays as written.
+ * The same edit at the preview budget: the picture's size, rate and audio rate change, and everything drawn over the picture changes
+ * with the picture's scale, so a caption, a mark or a label is the same share of the frame as in the final: video and image overlays
+ * (width, scale, position), text overlays (type size, padding), and the labels and card lines of the spine. The safe zone and every
+ * other frame-relative number (x and y of a text, an expression) are read against the render's own frame size and are left as written.
+ * Every span, sound and time stays as written.
  */
 export function previewEdl(edl, crf = PREVIEW_CRF) {
   const { width, height } = sizeOfEdit(edl);
@@ -132,8 +161,13 @@ export function previewEdl(edl, crf = PREVIEW_CRF) {
   const factor = shown.height / height;
   const out = { ...edl, encode };
   if (factor === 1) return out;
-  for (const [key, text] of [['video_overlays', false], ['image_overlays', false], ['text_overlays', true]]) {
-    if (Array.isArray(edl[key])) out[key] = edl[key].map(overlay => overlayAtPreviewScale(overlay, factor, { text }));
+  for (const key of ['video_overlays', 'image_overlays']) {
+    if (Array.isArray(edl[key])) out[key] = edl[key].map(overlay => overlayAtPreviewScale(overlay, factor));
+  }
+  if (Array.isArray(edl.text_overlays)) out.text_overlays = edl.text_overlays.map(overlay => textAtPreviewScale(overlay, factor));
+  if (Array.isArray(edl.spine?.segments)) {
+    const segments = edl.spine.segments.map(segment => segmentAtPreviewScale(segment, factor));
+    if (segments.some((segment, i) => segment !== edl.spine.segments[i])) out.spine = { ...edl.spine, segments };
   }
   return out;
 }
