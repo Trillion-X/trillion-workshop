@@ -2,13 +2,15 @@
 // command (a stand-in here that lands the named files on main exactly as given, the way land_paths does from an export).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
+import { adopt } from '../../add-a-tool-to-a-project/do-work/adopt.ts';
 import { scratch } from '../../add-a-tool-to-a-project/test/fixtures.ts';
 import { follow, remoteOf } from '../do-work/follow.ts';
-import { commitUpstream, git, makeUpstream } from './fixtures.ts';
+import { plan } from '../do-work/sync.ts';
+import { commitUpstream, git, makeUpstream, projectWith, writeRegistry } from './fixtures.ts';
 
 const name = 'example-screen';
 const folder = `tools/${name}`;
@@ -212,6 +214,45 @@ test('a tool the source newly publishes arrives in the copy as a new line, then 
   assert.deepEqual([line.at, line.copied_at_commit, line.projection], [`tools/${fresh}`, landed, { list }]);
   assert.match(git(workshop.bare, 'show', `${tip}:tools-files.txt`), /tools\/new-screen\/show\/card\.mjs/u);
   assert.equal(git(workshop.bare, 'log', '-1', '--format=%s', `${tip}^`), `${fresh}: copied from ${source.bare.replace(/\.git$/u, '')}, which publishes it from ${landed}`);
+});
+
+test('a tool the copy holds as its own, adopted by the source and published, comes back to the copy as a line whose files are all the same, and its downstream copies say none-changed', async () => {
+  const { source, workshop, state, settings } = copies();
+  const moving = 'home-moves';
+  const own = { [`tools/${moving}/what-this-tool-does-and-how-to-run-it.json`]: '{"records":[]}\n',
+    [`tools/${moving}/do-work/run.mjs`]: 'export const home = "here";\n', [`tools/${moving}/test/run.test.mjs`]: "import '../do-work/run.mjs';\n" };
+  const before = commitUpstream(workshop, own);
+  // A project copies the tool from a registry that points at the Workshop, as the registry and Ethos do today.
+  const downstream = await projectWith(workshop, [moving]);
+
+  // The source repository becomes the tool's source: adopt by the registry's pointer (its files_blake3 is checked), then
+  // publish it in its list with its imports manifest.
+  const adopted = await adopt({ project: source.work, tool: moving, from: downstream.registry, clones: downstream.clones, record_at: 'tools', prepare: false });
+  assert.deepEqual(adopted.refused, [], JSON.stringify(adopted));
+  const record = JSON.parse(readFileSync(join(source.work, 'tools', 'where-each-tool-comes-from.json'), 'utf8'));
+  assert.equal(record.tools[moving].from, 'made-here');
+  const published2 = JSON.parse(git(source.work, 'show', `HEAD:${list}`));
+  const landed = commitUpstream(source, { [`tools/${moving}/workshop-imports.json`]: manifest.replace('"paths":["tools/ui/show/controls.mjs"]', '"paths":[]'),
+    [list]: JSON.stringify({ ...published2, tools: [...published2.tools, { folder: `tools/${moving}` }] }) });
+
+  const done = await follow({ state, ...settings, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.refused, [], JSON.stringify(done));
+  const tip = git(workshop.bare, 'rev-parse', 'main');
+  // No file of the tool moved in the Workshop; its record now names the source, and every file is the same as the source's.
+  assert.equal(git(workshop.bare, 'diff', '--name-only', before, tip, '--', `tools/${moving}`), '');
+  const line = JSON.parse(git(workshop.bare, 'show', `${tip}:tools/where-each-tool-comes-from.json`)).tools[moving];
+  assert.deepEqual([line.from.repo, line.from.path, line.projection], [source.bare, `tools/${moving}`, { list }]);
+  assert.deepEqual(line.files, Object.fromEntries(Object.entries(own).map(([path, text]) => [path.slice(`tools/${moving}/`.length), fileDigest(Buffer.from(text))])));
+  const offered = await plan({ repo: workshop.bare, state: scratch('workshop-plan'), only: [moving] });
+  assert.equal(offered.tools[moving].state, 'none-changed', JSON.stringify(offered.tools[moving]));
+
+  // Downstream copies keep taking the Workshop's copy (the registry copies the Workshop, a project copies the registry): before
+  // and after the registry's pointer advances to the Workshop's commit that took the new source, they have nothing to take.
+  // (Pointing them at the new source's folder itself would bring its workshop-imports.json, which the projection leaves behind.)
+  assert.equal((await plan({ ...downstream.at, clones: downstream.clones })).tools[moving].state, 'none-changed');
+  git(workshop.work, 'fetch', '-q', 'upstream', 'main');
+  writeRegistry(downstream.registry, workshop, [moving], tip);
+  assert.equal((await plan({ ...downstream.at, clones: downstream.clones })).tools[moving].state, 'none-changed');
 });
 
 test('an edit in a configured copy never creates an upstream offer outside the authorized copies', async () => {
