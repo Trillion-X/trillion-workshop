@@ -65,7 +65,7 @@ import { takeSpaceInviteAfterCheckout } from './pending-space-invite.mjs';
 import { offeredScreens, startScreenRecords, type ScreenRow as Row } from '../../../../screens/web/src/workspace/offered-screens';
 import { onFocusChange } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS, screenCatalogWords } from './screen-catalog.mjs';
-import { aloneRow, startAlone } from './alone-page';
+import { aloneRow, startAlone } from '../../../../screens/web/src/workspace/alone-page';
 import { leaveHost, standForHost } from '../../../../screens/web/src/workspace/host-channel';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecords } from '../../../../records-door/show/records';

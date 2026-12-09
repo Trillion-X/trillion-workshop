@@ -6278,7 +6278,7 @@
       "to": "tools/render-a-workflow-file-from-its-row/read-data/render.mjs"
     },
     {
-      "from": "tools/workspace-screens/show/menu-bar-boot.ts",
+      "from": "tools/screens/show/menu-bar-boot.ts",
       "spec": "../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
     },
@@ -6323,7 +6323,7 @@
       "to": "tools/keep-and-wake-ai-sessions-on-this-computer/parts/live-namespace/do-work/blake3.mjs"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/alone-page.tsx",
+      "from": "tools/screens/web/src/workspace/alone-page.tsx",
       "spec": "../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
       "to": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx"
     },

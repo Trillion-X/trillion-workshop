@@ -27,7 +27,8 @@
     "web/src/workspace/screen-runner.ts",
     "web/src/workspace/tool-inputs.ts",
     "web/src/workspace/tool-screen-requests.mjs",
-    "web/src/workspace/tool-screen.tsx"
+    "web/src/workspace/tool-screen.tsx",
+    "web/src/workspace/alone-page.tsx"
   ],
   "workspace_pages": {
     "outputs": [
@@ -38,6 +39,15 @@
       {
         "file": "screens-together.mjs",
         "source": "web/src/workspace/screen-own-arrangement.ts"
+      },
+      {
+        "file": "menu-bar.mjs",
+        "source": "web/src/workspace/alone-page.tsx",
+        "page": true
+      },
+      {
+        "file": "menu-bar-boot.mjs",
+        "source": "show/menu-bar-boot.ts"
       }
     ],
     "page_compiler": {
