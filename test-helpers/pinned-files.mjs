@@ -103,7 +103,7 @@ export function manifestProblems(manifest, lock) {
 }
 
 /** The manifest for `lock`, given the one before it and a function that reads an address's bytes. */
-export async function writePinnedFiles({ lock, previous, fetchBytes }) {
+export async function writePinnedFiles({ lock, previous, fetchBytes, deriveProgramUses }) {
   const packages = {};
   for (const [name, row] of Object.entries(previous.packages ?? {})) if (!name.startsWith(MODULES)) packages[name] = row;
   for (const [key, entry] of Object.entries(lock.packages ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -116,5 +116,13 @@ export async function writePinnedFiles({ lock, previous, fetchBytes }) {
     packages[key] = { version: entry.version, archive: 'tgz', fetch: { any: pinOf(entry, key, bytes) } };
   }
   const sorted = Object.fromEntries(Object.entries(packages).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  return { ...previous, packages: sorted };
+  const next = { ...previous, packages: sorted };
+  // An absent field is the legacy reader contract. Only the compatible-reader
+  // rollout may introduce it; an ordinary lockfile refresh must not do so.
+  // Once introduced, retain even an empty projection so subsequent refreshes
+  // continue deriving it from source rather than requiring manual tool lists.
+  if (Object.hasOwn(previous, 'program_uses') && deriveProgramUses) {
+    next.program_uses = await deriveProgramUses();
+  }
+  return next;
 }
