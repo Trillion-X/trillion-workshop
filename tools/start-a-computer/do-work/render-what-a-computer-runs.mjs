@@ -135,6 +135,7 @@ const withCredentials = (unit, where) => {
 };
 
 const q = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
+const ROW_DOCKERFILE = 'Dockerfile.from-the-row';
 const ARG_NAME = /^[A-Z][A-Z0-9_]*$/, FIELD_NAME = /^[a-z][a-z0-9_]*$/, COMPOSE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/, ARG_VALUE = /^[A-Za-z0-9._-]{1,200}$/;
 
 /** The build of a program a container stack builds on the computer from a checkout (`runs.engine_build`, Elestio's engine
@@ -142,8 +143,9 @@ const ARG_NAME = /^[A-Z][A-Z0-9_]*$/, FIELD_NAME = /^[a-z][a-z0-9_]*$/, COMPOSE_
  * `service`, the running `container`, `args` (each Docker build argument's name, mapped to the field of this same object that
  * holds its value) and `verify_in_container` (each { argv, output_starts_with: a field }, a command run in the container whose
  * first word of output must be that field's value). The file written is the stack's `docker-compose.override.yml`, which
- * compose reads beside the checkout's own compose file, so a build argument the row gives wins over the Dockerfile's default
- * and a branch push is no road to a pin. Its `then` builds, recreates the container and reads each check back: an apply whose
+ * compose reads beside the checkout's own compose file, and names a Dockerfile copy (`Dockerfile.from-the-row`) in which each
+ * of those arguments has no default, so the Dockerfile on the branch holds no pin that matters and a branch push is no road to
+ * one. Its `then` makes that copy, builds, recreates the container and reads each check back: an apply whose
  * build fails or whose container does not hold the row's value fails, and the file it wrote is put back (T26, Dec 9 2026:
  * three pins reached the build by direct pushes to the branch while the row recorded the same pins and nothing built from it). */
 export function engineBuildFile(build) {
@@ -161,8 +163,16 @@ export function engineBuildFile(build) {
     if (!Array.isArray(argv) || !argv.length || argv.some(word => typeof word !== 'string') || typeof build[field] !== 'string' || !ARG_VALUE.test(build[field])) throw new Error('engine_build.verify_in_container takes { argv, output_starts_with: a field of engine_build }');
     return `[ "$(docker exec ${q(container)} ${argv.map(q).join(' ')} | cut -d' ' -f1)" = ${q(build[field])} ] || { echo ${q(`${container}: ${argv.join(' ')} does not give ${build[field]}`)} >&2; exit 1; }`;
   });
-  const script = ['set -eu', `cd ${q(directory)}`, 'docker compose up -d --build', ...checks].join('\n');
-  const text = `# Written from this computer's row (runs.engine_build). It gives the build arguments of the ${service} image, which win over the\n# defaults in the Dockerfile of the checkout, so the row is the source of what is built and a branch push is not.\nservices:\n  ${service}:\n    build:\n      args:\n${lines.join('\n')}\n`;
+  // The image is built from a copy of the checkout's Dockerfile with each of the row's arguments declared without a default
+  // (`ARG NAME`), so the Dockerfile holds no second source of a pin: an argument the row does not give builds empty and the build
+  // fails, and `docker compose up -d --build` builds before it recreates, so the container that ran keeps serving. The copy is
+  // made from the checkout's own text each time, so a branch's Dockerfile can never put a default back. An argument the Dockerfile
+  // does not declare, or still gives a default in the copy, stops the apply before any build.
+  const names = entries.map(([arg]) => arg);
+  const strip = `sed -E 's/^ARG (${names.join('|')})=.*$/ARG \\1/' Dockerfile > ${q(ROW_DOCKERFILE)}.new`;
+  const declared = names.map(arg => `grep -qx ${q(`ARG ${arg}`)} ${q(ROW_DOCKERFILE)}.new || { echo ${q(`the Dockerfile declares no ARG ${arg}, which engine_build.args gives`)} >&2; exit 1; }`);
+  const script = ['set -eu', `cd ${q(directory)}`, strip, ...declared, `mv -f ${q(ROW_DOCKERFILE)}.new ${q(ROW_DOCKERFILE)}`, 'docker compose up -d --build', ...checks].join('\n');
+  const text = `# Written from this computer's row (runs.engine_build). It gives the build arguments of the ${service} image and the Dockerfile copy\n# that declares them with no default (${ROW_DOCKERFILE}, made from the checkout's Dockerfile when this file changes), so the row is\n# the only source of what is built and a branch push is not.\nservices:\n  ${service}:\n    build:\n      dockerfile: ${ROW_DOCKERFILE}\n      args:\n${lines.join('\n')}\n`;
   return { path: `${directory}/docker-compose.override.yml`, text, then: [['sh', '-c', script]] };
 }
 

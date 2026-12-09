@@ -17,6 +17,8 @@ import { applyAComputerRow, applyWhatItRuns, computerRowApplyExit, computerRowAp
 import { renderWhatItRuns, withSlots } from '../do-work/render-what-a-computer-runs.mjs';
 import { checkScopedEngine, engineScopeForEdit, startAComputer } from '../do-work/start-a-computer.mjs';
 import { blake3 } from '@noble/hashes/blake3.js';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, readFileSync } from 'node:fs';
 
 const machine = { address: '192.0.2.9', ssh: { known_hosts: '/dev/null' } };
 const runs = {
@@ -1449,9 +1451,10 @@ const engineBuild = {
 test('the row\'s engine_build renders the compose override that gives the image its build arguments, and a build with a check', () => {
   const file = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
   assert.equal(file.path, '/opt/app/trillion-engine/docker-compose.override.yml');
-  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}args:\n {8}ENGINE_COMMIT: "1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741"\n {8}WF_REVISION: "61b12030/);
+  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n {8}ENGINE_COMMIT: "1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741"\n {8}WF_REVISION: "61b12030/);
   assert.equal(file.then.length, 1);
-  assert.match(file.then[0][2], /cd '\/opt\/app\/trillion-engine'\ndocker compose up -d --build\n\[ "\$\(docker exec 'trillion-engine-engine-1' 'sha256sum' '\/usr\/local\/bin\/wf' \| cut -d' ' -f1\)" = '3c5bf547/);
+  assert.match(file.text, /build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n/);
+  assert.match(file.then[0][2], /cd '\/opt\/app\/trillion-engine'\nsed -E 's\/\^ARG \(ENGINE_COMMIT\|WF_REVISION\|WF_BLAKE3\)=\.\*\$\/ARG \\1\/' Dockerfile > 'Dockerfile\.from-the-row'\.new\n[\s\S]*docker compose up -d --build\n\[ "\$\(docker exec 'trillion-engine-engine-1' 'sha256sum' '\/usr\/local\/bin\/wf' \| cut -d' ' -f1\)" = '3c5bf547/);
   // Another pin gives another file: the row, not the Dockerfile, decides.
   const other = renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, wf_revision: 'a'.repeat(40) } }).find(({ path }) => path.endsWith('.yml'));
   assert.match(other.text, /WF_REVISION: "a{40}"/);
@@ -1493,4 +1496,38 @@ test('a build whose container does not hold the row\'s value fails the apply, an
   assert.deepEqual(failure.rolled_back.removed, ['/opt/app/trillion-engine/docker-compose.override.yml']);
   assert.equal(builds, 2, 'the removed file\'s build ran again');
   assert.ok(commands.some(({ command }) => command.includes('rm -f')), 'the override was removed');
+});
+
+// The `then` of the override, run for real in a folder with a Dockerfile and a stand-in `docker`: the Dockerfile copy it builds from
+// holds no default for the row's arguments, and an argument the Dockerfile does not declare stops it before any build.
+const runThen = (dockerfile, build = engineBuild) => {
+  const folder = mkdtempSync(join(tmpdir(), 'engine-build-'));
+  const bin = join(folder, 'bin'), log = join(folder, 'docker.log'), checkout = join(folder, 'checkout');
+  mkdirSync(bin); mkdirSync(checkout);
+  writeFileSync(join(checkout, 'Dockerfile'), dockerfile);
+  writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "$@" >> '${log}'\nif [ "$1" = exec ]; then echo '${engineBuild.wf_sha256}  /usr/local/bin/wf'; fi\n`);
+  chmodSync(join(bin, 'docker'), 0o755);
+  const file = renderWhatItRuns({ ...runs, engine_build: { ...build, directory: checkout } }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  try { execFileSync('sh', ['-c', file.then[0][2]], { env: { PATH: `${bin}:/usr/bin:/bin` }, stdio: 'pipe' }); return { code: 0, checkout, log }; }
+  catch (error) { return { code: error.status, stderr: String(error.stderr), checkout, log }; }
+};
+const dockerfile = 'ARG APT_FAST="-o x"\nARG ENGINE_COMMIT=1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741\nARG WF_REVISION=1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741\nARG WF_BLAKE3=705352c6c717112bc4fd41dd042ccb65b4ebd0e8855161e0a9ff688e1619ad11\nFROM ubuntu AS release\nARG ENGINE_COMMIT\nARG WF_REVISION\nARG WF_BLAKE3\n';
+
+test('the Dockerfile copy the row builds from declares each of the row\'s arguments with no default, and other arguments keep theirs', () => {
+  const { code, checkout, log } = runThen(dockerfile);
+  assert.equal(code, 0);
+  const copy = readFileSync(join(checkout, 'Dockerfile.from-the-row'), 'utf8');
+  assert.doesNotMatch(copy, /ARG (ENGINE_COMMIT|WF_REVISION|WF_BLAKE3)=/);
+  assert.match(copy, /^ARG WF_BLAKE3$/m);
+  assert.match(copy, /^ARG APT_FAST="-o x"$/m);
+  assert.equal(readFileSync(join(checkout, 'Dockerfile'), 'utf8'), dockerfile, 'the branch\'s own Dockerfile is not changed');
+  assert.match(readFileSync(log, 'utf8'), /compose up -d --build/);
+});
+
+test('an argument the Dockerfile does not declare stops the apply before any build, and the container that ran keeps serving', () => {
+  const { code, stderr, checkout, log } = runThen(dockerfile.replace(/ARG WF_BLAKE3.*\n/g, ''));
+  assert.notEqual(code, 0);
+  assert.match(stderr, /declares no ARG WF_BLAKE3/);
+  assert.throws(() => readFileSync(log), 'docker was never called, so nothing was rebuilt or recreated');
+  assert.throws(() => readFileSync(join(checkout, 'Dockerfile.from-the-row')), 'no copy was left to build from');
 });
