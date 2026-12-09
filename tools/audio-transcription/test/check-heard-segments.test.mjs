@@ -34,3 +34,12 @@ test('offset and overlapping words retain measured times within the segment', ()
   const segments = checkHeardSegments({segments:[{start:100,end:101.5,text:'hello world',words}]},true);
   assert.deepEqual(segments[0].words.map(({start,end})=>[start,end]), [[100,101.5],[101,101.25]]);
 });
+
+test('partial ranged hearing cannot replace the whole recording', () => {
+  assert.throws(() => checkHeardSegments({range:[0,2],duration:2,segments:[segment]}), /Incomplete hearing/);
+});
+test('the actual hearing duration bounds the segment without using video duration', () => {
+  for (const duration of [null,0,-1,NaN,Infinity,'2']) assert.throws(() => checkHeardSegments({duration,segments:[segment]}), /Invalid measured hearing duration/);
+  assert.throws(() => checkHeardSegments({duration:1,segments:[segment]}), /exceeds measured hearing duration/);
+  assert.equal(checkHeardSegments({duration:1.5,segments:[segment]},true).length,1);
+});

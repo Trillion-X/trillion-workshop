@@ -95,7 +95,8 @@ def hear(audio, model="auto", language=None, work_dir=None, *, allow_silence=Fal
                 raise
             return {"text": "", "language": language, "model": model, "engine": "hearing:silence", "segments": []}
     return {"text": heard.get("text", ""), "language": heard.get("language"), "model": heard.get("model"),
-            "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or [])}
+            "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or []),
+            **{k: heard[k] for k in ("duration", "range", "heard_whole") if k in heard}}
 
 
 def hearing_model(repo):

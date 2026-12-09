@@ -4,8 +4,12 @@ const span = (start, end, positive = false) => Number.isFinite(start) && Number.
   && start >= 0 && (positive ? end > start : end >= start);
 
 export function checkHeardSegments(heard, requireWords = false) {
-  if (heard?.heard_whole === false || !Array.isArray(heard?.segments)) {
+  if (heard?.heard_whole === false || heard?.range != null || !Array.isArray(heard?.segments)) {
     throw new Error('Incomplete hearing result; existing transcript left unchanged.');
+  }
+  // The hearing road reports duration on the timeline of the audio it actually heard, not the video's timeline.
+  if (Object.hasOwn(heard, 'duration') && (!Number.isFinite(heard.duration) || heard.duration <= 0)) {
+    throw new Error('Invalid measured hearing duration; existing transcript left unchanged.');
   }
   const segments = [];
   for (const segment of heard.segments) {
@@ -13,6 +17,7 @@ export function checkHeardSegments(heard, requireWords = false) {
     const text = segment.text.trim();
     if (!text) continue;
     if (!span(segment.start, segment.end, true)) throw new Error('Invalid hearing segment timing; existing transcript left unchanged.');
+    if (Object.hasOwn(heard, 'duration') && segment.end > heard.duration) throw new Error('Hearing segment exceeds measured hearing duration; existing transcript left unchanged.');
     if (segment.words != null && !Array.isArray(segment.words)) throw new Error('Invalid hearing word array; existing transcript left unchanged.');
     const words = [];
     for (const word of segment.words ?? []) {

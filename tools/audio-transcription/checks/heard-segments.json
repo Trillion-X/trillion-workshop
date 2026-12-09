@@ -9,6 +9,16 @@
         "tools/audio-transcription/test/transcribe-an-owners-recordings.test.mjs"
       ],
       "seconds": 90
+    },
+    {
+      "id": "check-hearing-coverage-propagation",
+      "run": [
+        "python3",
+        "tools/audio-transcription/test/test_hearing_queue.py",
+        "HearingQueue.test_hear_preserves_source_coverage_fields_without_inventing_them",
+        "HearingQueue.test_queue_preserves_source_coverage_fields_without_inventing_them"
+      ],
+      "seconds": 30
     }
   ]
 }

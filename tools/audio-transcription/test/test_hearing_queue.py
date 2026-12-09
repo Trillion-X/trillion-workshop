@@ -69,6 +69,37 @@ class HearingQueue(unittest.TestCase):
             heard = whisper_here.hear('silent.wav', language='en', allow_silence=True)
         self.assertEqual((heard['text'], heard['segments'], heard['engine']), ('', [], 'hearing:silence'))
 
+    def test_hear_preserves_source_coverage_fields_without_inventing_them(self):
+        from types import SimpleNamespace
+        source = {'text':'yes', 'words':[{'text':'yes','start':0.1,'end':0.2}], 'duration':0.5,
+                  'range':[0.0,0.5], 'heard_whole':False}
+        fake = SimpleNamespace(transcribe=lambda *a, **k: (source, None))
+        with mock.patch.dict(sys.modules, {'hearing':SimpleNamespace(), 'hearing.footage':SimpleNamespace(transcribe=fake)}):
+            result = whisper_here.hear('a.wav')
+            self.assertEqual((result['duration'], result['range'], result['heard_whole']), (0.5,[0.0,0.5],False))
+            del source['range'], source['heard_whole']
+            result = whisper_here.hear('a.wav')
+            self.assertEqual(result['duration'],0.5)
+            self.assertNotIn('range', result)
+            self.assertNotIn('heard_whole', result)
+
+    def test_queue_preserves_source_coverage_fields_without_inventing_them(self):
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as d:
+            first, second = os.path.join(d,'first.json'), os.path.join(d,'second.json')
+            jobs = ''.join(json.dumps({'wav':'a.wav','out':p})+'\\n' for p in (first,second))
+            with mock.patch.object(sys,'stdin',io.StringIO(jobs)), redirect_stdout(io.StringIO()), \\
+                 mock.patch.object(whisper_here,'hear',side_effect=[{'duration':0.5,'range':[0,0.5],'heard_whole':False,'segments':[]}, {'segments':[]}]):
+                hearing_queue.main()
+            with open(first) as f:
+                saved = json.load(f)
+            self.assertEqual((saved['duration'], saved['range'], saved['heard_whole']), (0.5,[0,0.5],False))
+            with open(second) as f:
+                saved = json.load(f)
+            for field in ('duration','range','heard_whole'):
+                self.assertNotIn(field,saved)
+
     def test_the_one_snapper_lands_on_known_edges(self):
         import numpy as np
         from hearing.footage.refine import snap_on_levels
