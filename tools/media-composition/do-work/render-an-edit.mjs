@@ -91,12 +91,51 @@ function sizeOfEdit(edl) {
   return { width: picture.width, height: picture.height };
 }
 
-/** The same edit at the preview budget: only its picture size, rate and audio rate change; every span, overlay and sound stays as written. */
+// A pixel length in an overlay (a number, or text that is only a number) moved to the preview's scale. An ffmpeg expression
+// ("(W-w)/2", "W-w-24") is left as written: it reads the frame's own size, and a number inside it is not a length to scale.
+const scaledPixels = (value, factor) => {
+  if (typeof value === 'number') return Math.round(value * factor * 100) / 100;
+  if (typeof value === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(value)) return Math.round(Number(value) * factor * 100) / 100;
+  return value;
+};
+
+/**
+ * One overlay at the preview's scale. A layer drawn at the picture's own size (a caption or mark overlay) is laid on a picture that is
+ * `factor` as large, so it is made `factor` as large too: its width, its scale (or, with neither, a scale of factor on the size it has),
+ * its position and a text overlay's type size all move by the same factor as the picture. A blend overlay is scaled to the whole frame
+ * by the render itself, so it is left alone.
+ */
+function overlayAtPreviewScale(overlay, factor, { text = false } = {}) {
+  if (!overlay || typeof overlay !== 'object' || overlay.blend) return overlay;
+  const scaled = { ...overlay };
+  for (const key of ['x', 'y']) if (key in scaled) scaled[key] = scaledPixels(scaled[key], factor);
+  if (text) {
+    if (Number.isFinite(scaled.size)) scaled.size = scaledPixels(scaled.size, factor);
+    return scaled;
+  }
+  if (Number.isFinite(scaled.width)) scaled.width = scaledPixels(scaled.width, factor);
+  else if (Number.isFinite(scaled.scale) && scaled.scale > 0) scaled.scale = Math.round(scaled.scale * factor * 1e6) / 1e6;
+  else scaled.scale = factor;
+  return scaled;
+}
+
+/**
+ * The same edit at the preview budget: the picture's size, rate and audio rate change, and the layers drawn over the picture (video
+ * overlays, image overlays, text overlays) change with the picture's scale, so a caption, a mark or a label is the same share of the
+ * frame as in the final. Every span, sound and time stays as written.
+ */
 export function previewEdl(edl, crf = PREVIEW_CRF) {
   const { width, height } = sizeOfEdit(edl);
-  const encode = { ...edl.encode, ...previewEncode(width, height, crf) };
+  const shown = previewEncode(width, height, crf);
+  const encode = { ...edl.encode, ...shown };
   delete encode.resolution;
-  return { ...edl, encode };
+  const factor = shown.height / height;
+  const out = { ...edl, encode };
+  if (factor === 1) return out;
+  for (const [key, text] of [['video_overlays', false], ['image_overlays', false], ['text_overlays', true]]) {
+    if (Array.isArray(edl[key])) out[key] = edl[key].map(overlay => overlayAtPreviewScale(overlay, factor, { text }));
+  }
+  return out;
 }
 
 /**
