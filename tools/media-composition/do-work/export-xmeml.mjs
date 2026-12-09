@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {visualOverlayOrder} from './visual-overlay-order.mjs';
+import {layersOf} from './edit-layers.mjs';
 
 // A source is named as the editor's computer names it: a POSIX path (Mac, Linux) or a Windows drive path (a mapped
 // network drive such as Z:\Footage\clip.mp4). Each form keeps its own separators in the name and the file address.
@@ -19,11 +19,6 @@ function rate(value){
 }
 const rateXml=r=>`<rate><timebase>${r.timebase}</timebase><ntsc>${r.ntsc?'TRUE':'FALSE'}</ntsc></rate>`;
 const dimension=n=>Number.isInteger(n)&&n>0&&n<=16384;
-function audioGain(value,fallback){
-  const gain=value??fallback;
-  if(!Number.isFinite(gain)||gain<0)throw new Error('Use a finite nonnegative audio volume.');
-  return gain;
-}
 // XMEML Audio Levels/Level is linear gain, not dB. Preserve zero explicitly.
 const gainXml=gain=>`<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><value>${gain}</value></parameter></effect></filter>`;
 
@@ -85,54 +80,29 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
   const spineExtra=Object.keys(edl.spine).filter(key=>key!=='segments');if(spineExtra.length)note('spine-fields-not-translated',{fields:spineExtra});
   const encodeExtra=Object.keys(edl.encode).filter(key=>!['width','height','fps'].includes(key));if(encodeExtra.length)note('render-settings-not-translated',{fields:encodeExtra});
   const totalFrames=Math.round(elapsed*sequenceRate.fps),audio=edl.audio_graph||edl.audio||{};
-  let music=null;
-  if(audio.music_bed){
-    const bed=audio.music_bed,media=source(bed.artifact,true),from=bed.trim?.[0]??0;
-    let to=Math.min(bed.trim?.[1]??elapsed,from+elapsed);
-    if(Number.isFinite(media.metadata.duration))to=Math.min(to,media.metadata.duration);
-    if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to<=from)throw new Error('Use a valid music source range.');
-    const end=Math.min(totalFrames,Math.round((to-from)*sequenceRate.fps));
-    if(end<1)throw new Error('Music is shorter than one exportable frame.');
-    music={id:'music-1',media,start:0,end,inFrame:Math.round(from*sequenceRate.fps),outFrame:Math.round(to*sequenceRate.fps),gain:audioGain(bed.volume,.9)};
-    // The renderer applies default fades/gain even when these fields are absent.
-    note('music-mix-not-translated',{fields:['fades','ducking','padding'],message:'Music timing and scalar volume are retained. Recreate fades, ducking and padding in the editor.'});
-  }
-  const placements=[];
-  if(Array.isArray(audio.narration))for(const [index,item]of audio.narration.entries()){
-    if(!item.artifact){note('generated-audio-not-translated',{index});continue;}
-    const media=source(item.artifact,true),from=item.in??0,startSeconds=item.start??0,to=item.out??media.metadata.duration;
-    if(!Number.isFinite(from)||!Number.isFinite(to)||!Number.isFinite(startSeconds)||from<0||to<=from||startSeconds<0||startSeconds>=elapsed||Number.isFinite(media.metadata.duration)&&to>media.metadata.duration+.05)throw new Error('Use valid added audio ranges and placement times.');
-    const start=Math.round(startSeconds*sequenceRate.fps),end=Math.min(totalFrames,Math.round((startSeconds+to-from)*sequenceRate.fps));
-    if(end<=start)throw new Error('Added audio is shorter than one exportable frame.');
-    placements.push({id:'placement-'+(index+1),media,start,end,inFrame:Math.round(from*sequenceRate.fps),outFrame:Math.round(from*sequenceRate.fps)+end-start,gain:audioGain(item.volume,1)});
-    const fields=Object.keys(item).filter(key=>!['artifact','start','in','out','volume'].includes(key));
-    if(fields.length)note('audio-placement-mix-not-translated',{index,fields,message:'Added audio timing and scalar volume are retained. Other audio effects require editor work.'});
-  }
+  const layers=layersOf(edl,{elapsed,sourceMetadata});
+  const unknown=layers.unplaced.find(row=>row.reason==='length-unknown');
+  if(unknown)throw new Error(unknown.kind==='video'?'Use valid added video ranges and placement times.':'Use valid added audio ranges and placement times.');
+  const place=(layer,audioOnly)=>({id:layer.id,media:source(layer.source,audioOnly),start:layer.start_frame,end:layer.end_frame,inFrame:layer.in_frame,outFrame:layer.out_frame,...(layer.gain!==undefined?{gain:layer.gain}:{}),...(layer.still?{still:true}:{})});
+  const music=layers.music?place(layers.music,true):null;
+  // The renderer applies default fades/gain even when these fields are absent.
+  if(music)note('music-mix-not-translated',{fields:['fades','ducking','padding'],message:'Music timing and scalar volume are retained. Recreate fades, ducking and padding in the editor.'});
+  for(const row of layers.unplaced)if(row.reason==='generated-audio')note('generated-audio-not-translated',{index:row.index});
+  const placements=layers.narration.map(layer=>{
+    const fields=Object.keys(layer.item).filter(key=>!['artifact','start','in','out','volume'].includes(key));
+    if(fields.length)note('audio-placement-mix-not-translated',{index:layer.index,fields,message:'Added audio timing and scalar volume are retained. Other audio effects require editor work.'});
+    return place(layer,true);
+  });
   const audioExtra=Object.keys(audio).filter(key=>!['music_bed','narration'].includes(key));if(audioExtra.length)note('audio-layers-not-translated',{fields:audioExtra});
-  const visualPlacements=[];
-  // Sort both media kinds together after preserving their validation and identities.
-  for(const [index,item]of (edl.image_overlays||[]).entries()){
-    const media=source(item.image_path),startSeconds=item.start??0,finish=item.end??elapsed;
-    if(!Number.isFinite(startSeconds)||!Number.isFinite(finish)||startSeconds<0||startSeconds>=elapsed||finish<=startSeconds)throw Error('Use valid image placement times.');
-    const start=Math.round(startSeconds*sequenceRate.fps),end=Math.min(totalFrames,Math.round(finish*sequenceRate.fps));
-    if(end<=start)throw Error('An image is shorter than one exportable frame.');
-    visualPlacements.push({id:'image-placement-'+(index+1),media,start,end,inFrame:0,outFrame:end-start,still:true});
-    const fields=Object.keys(item).filter(key=>!['image_path','start','end','layer_order'].includes(key));
-    if(fields.length)note('image-placement-transforms-not-translated',{index,fields,message:'Image files and timing are retained. Position, size, opacity and effects require editor work.'});
+  // Sources are named in the order images then video overlays; the tracks follow the edit's paint order.
+  const placed=new Map();
+  for(const layer of [...layers.visual].sort((a,b)=>(a.kind===b.kind?a.index-b.index:a.kind==='image'?-1:1))){
+    const owned=layer.kind==='image'?['image_path','start','end','layer_order']:['source_path','start','end','in','out','layer_order'];
+    const fields=Object.keys(layer.item).filter(key=>!owned.includes(key));
+    if(fields.length)note(layer.kind==='image'?'image-placement-transforms-not-translated':'video-placement-transforms-not-translated',{index:layer.index,fields,message:layer.kind==='image'?'Image files and timing are retained. Position, size, opacity and effects require editor work.':'Added video cuts and timing are retained. Position, size, opacity and effects require editor work.'});
+    placed.set(layer.id,place(layer,false));
   }
-  for(const [index,item]of (edl.video_overlays||[]).entries()){
-    const media=source(item.source_path),from=item.in??0,to=item.out??media.metadata.duration,startSeconds=item.start??0;
-    if(!Number.isFinite(from)||!Number.isFinite(to)||!Number.isFinite(startSeconds)||from<0||to<=from||startSeconds<0||startSeconds>=elapsed||Number.isFinite(media.metadata.duration)&&to>media.metadata.duration+.05)throw Error('Use valid added video ranges and placement times.');
-    const finish=item.end??startSeconds+to-from;
-    if(!Number.isFinite(finish)||finish<=startSeconds||finish>startSeconds+to-from+.05)throw Error('Added video placement exceeds its selected source range.');
-    const start=Math.round(startSeconds*sequenceRate.fps),end=Math.min(totalFrames,Math.round(finish*sequenceRate.fps));
-    if(end<=start)throw Error('Added video is shorter than one exportable frame.');
-    visualPlacements.push({id:'visual-placement-'+(index+1),media,start,end,inFrame:Math.round(from*sequenceRate.fps),outFrame:Math.round(from*sequenceRate.fps)+end-start});
-    const fields=Object.keys(item).filter(key=>!['source_path','start','end','in','out','layer_order'].includes(key));
-    if(fields.length)note('video-placement-transforms-not-translated',{index,fields,message:'Added video cuts and timing are retained. Position, size, opacity and effects require editor work.'});
-  }
-  const placementOrder=new Map(visualOverlayOrder(edl).map((row,index)=>[(row.kind==='image'?'image-placement-':'visual-placement-')+(row.index+1),index]));
-  visualPlacements.sort((a,b)=>placementOrder.get(a.id)-placementOrder.get(b.id));
+  const visualPlacements=layers.visual.map(layer=>placed.get(layer.id));
   const writtenFiles=new Set();
   const fileXml=media=>{
     if(writtenFiles.has(media.id))return `<file id="${media.id}"/>`;writtenFiles.add(media.id);
