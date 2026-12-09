@@ -158,13 +158,15 @@ export function sqlRoad({ cli, computer, home }) {
 }
 
 // A worker exit or broken response must fail every waiting recording, not leave lanes waiting forever.
-export function hearingWorkerRequests(worker) {
+// The existing individual hearing tool has a 20-minute run limit; use that same bound for one active queue job.
+export function hearingWorkerRequests(worker, { timeoutMs = 1_200_000 } = {}) {
   let pending = null, stopped = null, chain = Promise.resolve();
   const stop = error => {
     if (stopped) return;
     stopped = error;
     const job = pending;
     pending = null;
+    if (job) clearTimeout(job.timer);
     job?.reject(error);
   };
   worker.once('error', stop);
@@ -178,13 +180,20 @@ export function hearingWorkerRequests(worker) {
     if (!pending || result?.out !== pending.out) { stop(new Error('Unexpected hearing worker result path.')); return; }
     const job = pending;
     pending = null;
+    clearTimeout(job.timer);
     if (result.error) job.reject(new Error(result.error));
     else job.resolve(result);
   });
   return (wav, out) => {
     const task = chain.then(() => new Promise((resolve, reject) => {
       if (stopped) { reject(stopped); return; }
-      pending = { out, resolve, reject };
+      const job = pending = { out, resolve, reject };
+      job.timer = setTimeout(() => {
+        if (pending !== job || stopped) return;
+        stop(new Error(`Hearing worker deadline exceeded (${timeoutMs} ms).`));
+        // This is the exact child spawned for this batch. Do not send another job to it or wait for cooperation.
+        worker.kill('SIGKILL');
+      }, timeoutMs);
       try { worker.stdin.write(JSON.stringify({ wav, out }) + '\n', error => { if (error) stop(error); }); }
       catch (error) { stop(error); }
     }));

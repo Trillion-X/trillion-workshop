@@ -342,6 +342,26 @@ test('unproven hearing neither replaces existing transcript rows nor records com
 
 const hearingFixture = script => spawn(process.execPath, ['-e', script], {stdio:['pipe','pipe','ignore']});
 const hearingFixtureQueue = `require('node:readline').createInterface({input:process.stdin}).on('line', l=>{const j=JSON.parse(l);`;
+test('a live but unresponsive hearing worker has a bounded active request and fails queued recordings', {timeout:3000}, async () => {
+  const child=hearingFixture('process.stdin.resume(); setInterval(()=>{},1000);');
+  const closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));
+  try {
+    const hear=hearingWorkerRequests(child,{timeoutMs:100});
+    const results=await Promise.allSettled([hear('a','a'),hear('b','b')]);
+    assert.ok(results.every(r=>r.status==='rejected' && /deadline exceeded/.test(r.reason.message)));
+    assert.deepEqual(await closed,{code:null,signal:'SIGKILL'});
+    await assert.rejects(hear('c','c'),/deadline exceeded/);
+  } finally {if (child.exitCode===null && child.signalCode===null) child.kill('SIGKILL');}
+});
+test('a completed hearing request cancels its timer and the next request receives a fresh deadline', {timeout:5000}, async () => {
+  const child=hearingFixture(hearingFixtureQueue+`console.log(JSON.stringify({out:j.out,seconds:1}));});`);
+  try {
+    const hear=hearingWorkerRequests(child,{timeoutMs:1000});
+    assert.deepEqual(await hear('a','a'),{out:'a',seconds:1});
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    assert.deepEqual(await hear('b','b'),{out:'b',seconds:1});
+  } finally {child.stdin.end();}
+});
 test('a dead hearing worker rejects current and queued recordings instead of leaving them hanging', {timeout:3000}, async () => {
   const child=hearingFixture('process.exit(7)'); const hear=hearingWorkerRequests(child);
   const results=await Promise.allSettled([hear('a','a'),hear('b','b')]);
