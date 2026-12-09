@@ -26,14 +26,19 @@ function parseSource(text) {
   }
 }
 
-export function requestsIn(text, { runtimeOnly = false } = {}) {
+export function requestsIn(text, { runtimeOnly = false, includeComputed = false } = {}) {
   const ast = parseSource(text);
   const found = [];
   const literal = node => node?.type === 'StringLiteral' ? node.value
     : node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
   const add = (node, value, how) => {
     const specifier = literal(value);
-    if (typeof specifier !== 'string') return;
+    if (typeof specifier !== 'string') {
+      // Only actual module loading expressions are deferred, not URL construction or resolve-only queries.
+      if (includeComputed && value && ['dynamic', 'require'].includes(how))
+        found.push({ specifier: null, start: value.start, end: value.end, how, whole: [node.start, node.end] });
+      return;
+    }
     // Nor with a template placeholder: such a match is text a template fills at run time (from '${root}parts/x'), a
     // request of the page being built, not of this file.
     if (specifier.startsWith('${')) return;
