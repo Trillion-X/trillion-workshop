@@ -1,43 +1,59 @@
 /**
  * file: tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs
  *
- * PURPOSE: Show a person an iteration of an edit without exporting a video. This serves one page that reads the edit
- * (edit.json). The picture and the narration are one joined 540p preview built from the segment cache (preview-segments.mjs):
- * only the segments whose recipe changed are rendered, the rest are reused, and the join is stream copy. The page plays that
- * one file, so the picture and the sound share one clock and a seek moves both. The captions and labels are drawn over it
- * from their own layers. A reload re-reads the edit.
+ * PURPOSE: Show a person a piece's timeline head without exporting a video, and follow the head as it moves. The input is a
+ * piece and a ref (`main`, or a version id to compare); the edit is read from the piece's version layer (head.mjs), its sources
+ * are read from Files as byte ranges through the Files stream (files-road.mjs) and never copied, and the page plays one small
+ * 540p preview built from the segment cache (preview-segments.mjs): only segments whose recipe changed since a version already
+ * made are rendered, the join is stream copy, the sound is the final renderer's own. The picture and the sound are one file,
+ * so one clock drives both and a seek moves both; captions and labels are drawn over it at the picture's time.
+ *
+ * Following the head: when a ref moves, the notice engine's row-changes waiter tells the engine, and a workflow whose
+ * `fires_when` matches the piece's ref move calls this server's POST /head. The server prepares the new head and pushes it to
+ * every open page over server-sent events; the page swaps to it, keeps its play position and names what landed. Nothing polls.
  *
  * NON-NEGOTIABLE INVARIANTS:
  * 1. No full video is exported: the only video bytes written are the changed segments (540p, kept by recipe key), the joined
  *    preview (stream copy, kept by key) and a small proxy of a caption layer a browser cannot play (a ProRes alpha .mov becomes
- *    a VP9 alpha .webm, once, named by the layer's size and time).
- * 2. The grade is the real one: each segment is rendered by video-compose with the edit's own grade.
- * 3. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
+ *    a VP9 alpha .webm, once, named by its Files identity or its size and time).
+ * 2. The grade is the real one: each segment is rendered by video-compose with the edit's own grade tables, read from the version.
+ * 3. A source the version does not hold in Files (an absolute path on this computer) is used from that path and said to be
+ *    "local only" on the page and in the plan; it is never presented as kept.
+ * 4. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
+ *    POST /head is answered only to this computer.
  *
- * Usage: node play-an-edit.mjs --edit EDIT.json --cache DIR [--root DIR] [--parent PARENT_EDIT.json] [--port N]
- * Output (stdout, first line): {"result": {"url": "http://127.0.0.1:PORT/", ...}}; the server then runs until stopped.
+ * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]
+ * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped.
  */
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { readSmall, startStream } from './files-road.mjs';
+import { EDIT_PATH, readHead } from './head.mjs';
 import { previewSegments } from './preview-segments.mjs';
-import { diffEdits, mediaOf, pathResolver, playPlan, previewEdit } from './recipe.mjs';
+import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 
 const refuse = message => { throw new Error(message); };
+/** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
+export const readLabel = piece => `play-an-edit-from-its-recipe:${piece}`;
+const hexOf = identity => identity.replace(':', '-');
 
-/** A caption layer a browser cannot play (ProRes with alpha) as a VP9 alpha proxy, made once per layer size and time. */
-function playableOverlay(path, proxies) {
-  if (extname(path).toLowerCase() !== '.mov') return { path, made: false };
-  const stat = statSync(path);
-  const proxy = join(proxies, `overlay-${stat.size}-${Math.round(stat.mtimeMs)}.webm`);
+/** A caption layer a browser cannot play (ProRes with alpha) as a VP9 alpha proxy, made once per layer identity, size and time. */
+function playableOverlay(source, cache, identity) {
+  const remote = /^https?:\/\//.test(source);
+  if (!remote && extname(source).toLowerCase() !== '.mov') return { path: source, made: false };
+  if (remote && !identity) return { path: source, made: false };
+  const stamp = remote ? identity.replace(':', '-') : `${statSync(source).size}-${Math.round(statSync(source).mtimeMs)}`;
+  const proxy = join(cache, `overlay-${stamp}.webm`);
   if (existsSync(proxy)) return { path: proxy, made: false };
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path, '-an', '-vf', 'scale=540:-2', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8', proxy]);
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-an', '-vf', 'scale=540:-2', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8', proxy]);
   return { path: proxy, made: true };
 }
 
@@ -62,48 +78,158 @@ export function sendFile(request, response, path) {
   createReadStream(path, { start, end }).pipe(response);
 }
 
-/** Build everything the page needs from the edit: the preview, the plan and the id of every layer file it may fetch. */
-export async function loadPlayer({ editFile, root, cache, parentFile }) {
+/** Every name in a value that a grade filter reads a table from (`lut3d=file=a.cube`). */
+function tableNames(value, found = new Set()) {
+  if (typeof value === 'string') for (const match of value.matchAll(/file=([^,:\s"]+)/g)) found.add(match[1]);
+  else if (Array.isArray(value)) value.forEach(item => tableNames(item, found));
+  else if (value && typeof value === 'object') Object.values(value).forEach(item => tableNames(item, found));
+  return found;
+}
+
+/** Every string in a value, for finding which names the version holds in Files. */
+function allStrings(value, found = new Set()) {
+  if (typeof value === 'string') found.add(value);
+  else if (Array.isArray(value)) value.forEach(item => allStrings(item, found));
+  else if (value && typeof value === 'object') Object.values(value).forEach(item => allStrings(item, found));
+  return found;
+}
+
+const IDENTITY = /^1f:[0-9a-f]{64}$/;
+
+/** A saved file written once under the identity it is named by. */
+function keepOnce(file, identity, readBytes) {
+  if (existsSync(file)) return;
+  mkdirSync(dirname(file), { recursive: true });
+  const bytes = readBytes(identity);
+  if (makeHashCodeHexFromBytes(bytes) !== identity) refuse(`The bytes read for ${identity} are not that file.`);
+  writeFileSync(file, bytes);
+}
+
+/**
+ * Everything the page needs for one version of the piece: the edit and its tables read from the version, the sources' stream
+ * addresses, the preview made from the segment cache, the dry-run diff against the parent, and the plan. `reads` are the
+ * readers (the defaults are the real ones; a test hands in its own).
+ */
+export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, startStream, previewSegments }) {
+  const started = Date.now();
+  const head = reads.readHead({ database, piece, ref });
+  const dir = join(cache, 'heads', hexOf(head.head));
+  const editFile = join(dir, 'edit.json');
+  keepOnce(editFile, head.editIdentity, reads.readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
-  const resolveFile = pathResolver(editFile, root);
+  let parentFile = null;
+  if (head.parentEditIdentity) {
+    parentFile = join(dir, 'parent-edit.json');
+    keepOnce(parentFile, head.parentEditIdentity, reads.readSmall);
+  }
+  const root = join(dir, 'root');
+  mkdirSync(root, { recursive: true });
+  for (const name of tableNames(edit)) {
+    const held = head.files[name];
+    if (typeof held !== 'string') continue;
+    const file = join(root, name);
+    if (!existsSync(file)) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, IDENTITY.test(held) ? reads.readSmall(held) : held);
+    }
+  }
+  const tables = tableNames(edit);
+  const remote = new Map();
+  const wanted = [];
+  for (const name of allStrings(edit)) {
+    const held = head.files[name];
+    if (typeof held === 'string' && IDENTITY.test(held) && !tables.has(name) && name !== EDIT_PATH) { wanted.push([name, held]); }
+  }
+  const stream = wanted.length ? await reads.startStream([...new Set(wanted.map(([, identity]) => identity))], readLabel(piece)) : null;
+  for (const [name, identity] of wanted) remote.set(name, { identity, url: stream.address(identity) });
+  const read = Date.now();
+
+  const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
+  const resolveFile = pathResolver(editFile, root, remote);
+  let operations = [];
+  let dry = null;
+  if (parentFile) {
+    const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
+    const made = new Set(segmentKeys(previewEdit(edit, previewEncode), resolveFile).filter(item => existsSync(join(cache, cacheFileOf(item.key)))).map(item => item.key));
+    dry = dryRunDiff(parent, edit, resolveFile, previewEncode, made);
+    operations = dry.operations;
+  }
+
+  // The layer files the page draws over the picture: a remote one is read from the stream, a local one is served by id.
   const files = new Map();
-  const missing = [];
-  const ids = new Map();
+  const localOnly = [];
+  const layerAddress = new Map();
   let captionProxiesMade = 0;
   for (const item of mediaOf(edit, resolveFile)) {
-    if (!item.path) { missing.push(item.name); continue; }
+    if (!item.path) { localOnly.push({ name: item.name, missing: true }); continue; }
     const isCaptionLayer = (edit.video_overlays ?? []).some(row => row.source_path === item.name);
-    const served = isCaptionLayer ? playableOverlay(item.path, cache) : { path: item.path, made: false };
+    const identity = resolveFile.identityOf(item.name);
+    if (!identity) localOnly.push({ name: item.name });
+    const served = isCaptionLayer ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
     if (served.made) captionProxiesMade += 1;
-    ids.set(item.name, `m${ids.size}`);
-    files.set(ids.get(item.name), served.path);
+    if (/^https?:\/\//.test(served.path)) layerAddress.set(item.name, served.path);
+    else { const id = `m${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `/m/${id}`); }
   }
-  const prepared = await previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null });
-  const diff = prepared.version?.operations ?? (parentFile ? diffEdits(previewEdit(JSON.parse(readFileSync(parentFile, 'utf8')), previewEncode), previewEdit(edit, previewEncode), resolveFile) : []);
-  const plan = playPlan(edit, name => ids.get(name) ?? null, diff);
+  const plan = playPlan(edit, name => layerAddress.get(name) ?? null, operations);
+  for (const segment of edit.spine?.segments ?? []) {
+    for (const name of [segment.source, ...(segment.sources ?? []).map(part => part.source)]) {
+      if (typeof name === 'string' && name && !resolveFile.identityOf(name) && !localOnly.some(entry => entry.name === name)) localOnly.push({ name });
+    }
+  }
+  const finished = Date.now();
   return {
-    plan: { ...plan, missing, diff, edit: resolve(editFile), parent: parentFile ? resolve(parentFile) : null, prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, seconds: prepared.render_seconds, bytes: prepared.bytes, mbps: prepared.mbps } },
+    head: head.head,
+    plan: {
+      ...plan,
+      piece: head.thing,
+      ref: head.ref,
+      head: head.head,
+      generation: head.generation,
+      parent: head.parent,
+      operations,
+      dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
+      local_only: localOnly,
+      prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, bytes: prepared.bytes, mbps: prepared.mbps },
+      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started },
+    },
     files,
     preview: prepared.out,
     captionProxiesMade,
+    stop: () => stream?.stop(),
   };
 }
 
-export async function startPlayer({ editFile, root, cache, parentFile, port = 0 }) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0 }, reads) {
   mkdirSync(cache, { recursive: true });
   const page = readFileSync(join(HERE, 'player.html'));
-  let state = null;
-  let loading = null;
-  let loadedFor = '';
-  const current = () => {
-    const stamp = [editFile, parentFile].filter(Boolean).map(file => `${statSync(file).mtimeMs}:${statSync(file).size}`).join('|');
-    if (stamp !== loadedFor || !loading) {
-      loadedFor = stamp;
-      loading = loadPlayer({ editFile, root, cache, parentFile }).then(next => { state = next; return next; });
-      loading.catch(() => { loading = null; });
-    }
-    return loading;
-  };
+  let state = await loadHead({ database, piece, ref, cache }, reads);
+  const watchers = new Set();
+  let working = null;
+  let again = null;
+
+  const tell = (event, data) => { for (const response of watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  const landed = () => ({ head: state.head, generation: state.plan.generation, parent: state.plan.parent, operations: state.plan.operations, prepared: state.plan.prepared, timing_ms: state.plan.timing_ms, at: new Date().toISOString() });
+
+  /** Move to the head the ref is at now (or the version named), once at a time; a move asked for while one runs is made after it. */
+  async function follow(version) {
+    if (working) { again = version ?? null; return working; }
+    working = (async () => {
+      try {
+        const next = await loadHead({ database, piece, ref: version ?? ref, cache }, reads);
+        if (next.head === state.head) { next.stop(); return { moved: false, head: state.head }; }
+        const old = state;
+        state = next;
+        tell('head', landed());
+        old.stop();
+        return { moved: true, head: state.head };
+      } finally {
+        working = null;
+        if (again !== null) { const queued = again; again = null; follow(queued).catch(() => {}); }
+      }
+    })();
+    return working;
+  }
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     try {
@@ -111,12 +237,25 @@ export async function startPlayer({ editFile, root, cache, parentFile, port = 0 
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
       } else if (url.pathname === '/plan.json') {
-        const ready = await current();
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(ready.plan));
-      } else if (url.pathname === '/preview.mp4' && state) {
+        response.end(JSON.stringify(state.plan));
+      } else if (url.pathname === '/events') {
+        response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+        response.write(`event: head\ndata: ${JSON.stringify(landed())}\n\n`);
+        watchers.add(response);
+        request.on('close', () => watchers.delete(response));
+      } else if (url.pathname === '/head' && request.method === 'POST') {
+        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) { response.writeHead(403); response.end(); return; }
+        let body = '';
+        for await (const chunk of request) body += chunk;
+        let asked = null;
+        try { asked = body ? JSON.parse(body).head ?? null : null; } catch { response.writeHead(400); response.end(JSON.stringify({ error: 'The body is JSON: {"head": "1f:..."} or nothing.' })); return; }
+        const done = await follow(asked);
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify(done));
+      } else if (url.pathname === '/preview.mp4') {
         sendFile(request, response, state.preview);
-      } else if (/^\/m\/m\d+$/.test(url.pathname) && state?.files.has(url.pathname.slice(3))) {
+      } else if (/^\/m\/m\d+$/.test(url.pathname) && state.files.has(url.pathname.slice(3))) {
         sendFile(request, response, state.files.get(url.pathname.slice(3)));
       } else {
         response.writeHead(404);
@@ -127,24 +266,16 @@ export async function startPlayer({ editFile, root, cache, parentFile, port = 0 
       response.end(JSON.stringify({ error: error.message }));
     }
   });
-  const first = await current();
-  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first })));
+  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state, follow })));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['edit', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --edit EDIT.json --cache DIR [--root DIR] [--parent PARENT_EDIT.json] [--port N]');
-    const editFile = resolve(args.get('edit'));
-    const { url, state } = await startPlayer({
-      editFile,
-      root: resolve(args.get('root') ?? dirname(dirname(editFile))),
-      cache: resolve(args.get('cache')),
-      parentFile: args.get('parent') ? resolve(args.get('parent')) : null,
-      port: Number(args.get('port') ?? 0),
-    });
-    process.stdout.write(`${JSON.stringify({ result: { url, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, caption_proxies_made: state.captionProxiesMade, missing: state.plan.missing } })}\n`);
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]');
+    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0) });
+    process.stdout.write(`${JSON.stringify({ result: { url, piece: state.plan.piece, ref: state.plan.ref, head: state.head, generation: state.plan.generation, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, local_only: state.plan.local_only, caption_proxies_made: state.captionProxiesMade, timing_ms: state.plan.timing_ms } })}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
     process.exit(1);

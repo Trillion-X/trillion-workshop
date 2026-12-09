@@ -104,40 +104,45 @@
       "payload": {
         "kind": "ai-tool-descriptor",
         "id": "tool:play-an-edit-from-its-recipe",
-        "label": "Show a person an edit in their browser without exporting it (runs on your computer)",
-        "job": "Show my edit to the person on their screen, playing it from its edit list, without rendering a full video for each new version",
-        "description": "Reads an edit (edit.json) and serves one page on this computer that plays it. The picture and the narration are one small 540p file built by tool:preview-an-edit-by-its-changed-segments (only the segments that changed since the last version are made; the join is stream copy), so one clock drives both and a seek moves both; the grade is the real one because each segment is rendered by the final's own renderer. The captions (a ProRes alpha layer becomes a small VP9 alpha proxy once, named by its size and time) and the still-image labels are drawn over the picture by the page, at the picture's own time. The page lists the segments with what changed since the parent edit and what was removed. A reload re-reads the edit. Only the preview and the layer files the edit names are served, by id, with HTTP byte ranges. It writes no full video.",
+        "label": "Show a person a piece's newest edit in their browser, following it as it changes (runs on your computer)",
+        "job": "Show the person the newest version of a piece's edit on their screen, without rendering a full video, and swap to each new version the moment it is recorded",
+        "description": "Takes a piece and a ref (main, or a version id to compare) and plays that version of the piece's timeline in a page on this computer. The version is read from the piece's version layer the way the edit step reads its prior cut: the version a ref of project_folder:PIECE is at, its saved edit (src/rebuild/timeline/edit.json) by Files identity, and its parent's saved edit. The grade tables the edit names are written into the cache from the version. Sources the version holds in Files are read as byte ranges through the Files stream (never copied); a source it does not hold (an absolute path on this computer) is used from that path and shown as local only. The page plays one small 540p preview built by the segment cache (tool:preview-an-edit-by-its-changed-segments): only segments whose recipe changed are rendered, the join is stream copy, and the sound is the final renderer's own, so the picture and sound share one clock. Captions and still labels are drawn over it. POST /head (this computer only) tells the server the ref has moved; it prepares the new head, and every open page swaps to it over server-sent events, keeps its play position and lists the operations that landed. Nothing polls. Each piece reads Files under its own label, play-an-edit-from-its-recipe:PIECE, which a lead releases once with a byte allowance; an unreleased label is refused by name. Writes no full-size video.",
         "status": "active",
         "result_selector": "$.result",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "edit",
+            "piece",
+            "database",
             "cache"
           ],
           "properties": {
-            "edit": {
+            "piece": {
               "type": "string",
-              "description": "The edit file (edit.json), the edit list the compositor renders: spine segments, audio graph, image and caption layers."
+              "description": "The piece id, the part after project_folder: (for example effortless-forehands-series-part-1)."
+            },
+            "database": {
+              "type": "string",
+              "description": "The held database name that keeps the piece's versions (for example ethos_for_who_runs_it)."
             },
             "cache": {
               "type": "string",
-              "description": "A folder this tool keeps its segment files, joined previews and caption proxies in. Keep one per film; a segment already made for the same recipe is reused from it."
+              "description": "A folder this tool keeps its heads, segment files, joined previews and caption proxies in. One per film."
             },
-            "root": {
+            "ref": {
               "type": "string",
-              "description": "Optional (add --root DIR): the folder the edit's relative paths and grade tables are read from. Left out, the edit's parent folder."
+              "description": "Optional (add --ref REF): main by default, another ref name, or a version id (1f:...) to compare."
             },
-            "parent": {
-              "type": "string",
-              "description": "Optional (add --parent PARENT_EDIT.json): the edit this one continues; the answer names the operations from it to this edit."
+            "port": {
+              "type": "integer",
+              "description": "Optional (add --port N): the port on this computer; any free one when left out."
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "The first line printed: {\"result\": {url, segments, seconds, prepared: {segments, rendered, reused, flat_reused, seconds, bytes, mbps}, caption_proxies_made, missing}} or {\"error\": \"what to change\"}. The server then keeps running until it is stopped; the url is the answer."
+          "description": "The first line printed: {\"result\": {url, piece, ref, head, generation, segments, seconds, prepared, local_only, caption_proxies_made, timing_ms}} or {\"error\": \"what to change\"}. The server then keeps running until stopped; the url is the answer."
         },
         "invoke": {
           "kind": "on-your-computer",
@@ -145,14 +150,15 @@
             "clone the Workshop repository (package.json repository.url)",
             "brew install ffmpeg"
           ],
-          "run": "node tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs --edit {edit} --cache {cache}",
+          "run": "node tools/play-an-edit-from-its-recipe/do-work/play-an-edit.mjs --piece {piece} --database {database} --cache {cache}",
           "needs": [
             "node 22 or later",
             "ffmpeg and ffprobe",
-            "a web browser that plays H.264 and VP9 with alpha",
-            "the edit's source files at the paths it names"
+            "this computer's held connection to the piece's database",
+            "the Files stream program and a released Files read label for the piece",
+            "a web browser that plays H.264 and VP9 with alpha"
           ],
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line, and put the url on the person's screen through the screen route (workflow:do-a-thing-on-the-macs-screen); do not hand them a link they have to find. Give --parent with the edit this one continues so the page marks what changed. Tell the person the picture and sound are a 540p preview and that captions and labels are drawn over it; the full size is made once, when they accept. When the edit changes, tell them to reload the page."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, and keeps running: start it in the background, read the first line for the url, and put the url on the person's screen only from the workflow's person-sees step, after the checks stamp passes. A new version reaches the open page by POST /head on that url, called by the workflow whose fires_when matches the piece's ref move; never poll. Tell the person the picture and sound are a 540p preview, that a source shown as local only is not kept in Files, and that the full size is made once, when they accept."
         },
         "verify": [
           {

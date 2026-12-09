@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
-import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys } from './recipe.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
 const SEGMENTS_AT_ONCE = 4;
@@ -42,10 +42,10 @@ function probe(file) {
 }
 
 /** Render one segment alone into `file`; the pieces video-compose makes are in a folder removed after. */
-function renderSegment(edl, segment, file, root) {
+function renderSegment(edl, segment, file, root, resolveFile) {
   const work = `${file}.work`;
   mkdirSync(work, { recursive: true });
-  const one = { encode: edl.encode, spine: { segments: [segment] } };
+  const one = { encode: edl.encode, spine: { segments: [withStreamAddresses(segment, resolveFile)] } };
   const started = Date.now();
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${file}.part.mp4`, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -101,7 +101,7 @@ async function soundOf(edit, edl, seconds, resolveFile, cache, root) {
     ...master,
     encode: { width: 64, height: 112, fps: edl.encode.fps ?? fps, crf: 40, preset: 'ultrafast', audio_bitrate: '96k' },
     spine: { segments: [{ id: 'sound', kind: 'clip', source: tiny, in: 0, out: frames / fps, frames, muted: true }] },
-    audio_graph: graph,
+    audio_graph: withStreamAddresses(graph, resolveFile),
   };
   await new Promise((done, fail) => {
     const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', join(work, 'sound.mp4'), '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -131,9 +131,9 @@ export function dryRunOfFiles({ editFile, parentFile, cache = null, root }) {
   return dryRunDiff(parent, child, pathResolver(editFile, root), previewEncode, cached);
 }
 
-export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut }) {
+export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut, remote = null }) {
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
-  const resolveFile = pathResolver(editFile, root);
+  const resolveFile = pathResolver(editFile, root, remote);
   const edl = previewEdit(edit, previewEncode);
   const segments = edl.spine?.segments ?? [];
   if (!segments.length) refuse('The edit has no spine segments to preview.');
@@ -148,7 +148,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   });
   const rendered = [];
   await inParallel(state.filter(item => !item.reused).map(item => async () => {
-    const seconds = await renderSegment(edl, segments[item.index], item.file, root);
+    const seconds = await renderSegment(edl, segments[item.index], item.file, root, resolveFile);
     rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds });
   }), SEGMENTS_AT_ONCE);
 
