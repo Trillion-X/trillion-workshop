@@ -153,3 +153,26 @@ test('the checker proxy admits only its existing public hosts and three exact lo
   assert.equal(card.input_schema.properties.private_targets, undefined);
   assert.equal(card.input_schema.properties.steps, undefined);
 });
+
+test('steps share private short scratch even under a deep inherited TMPDIR, and it is removed after the check', async () => {
+  const p = project();
+  const previous = process.env.TMPDIR;
+  const long = join(p.out, 'a'.repeat(140));
+  mkdirSync(long, { recursive: true });
+  process.env.TMPDIR = long;
+  try {
+    const commit = p.commit('scratch\n', [
+      { id: 'first', run: node("const fs=require('fs');const d=process.env.TMPDIR;fs.writeFileSync(d+'/owned','yes');console.log(JSON.stringify({path:d,mode:fs.statSync(d).mode & 511,bytes:Buffer.byteLength(d)}))") },
+      { id: 'second', run: node("console.log(require('fs').readFileSync(process.env.TMPDIR+'/owned','utf8'))") },
+    ]);
+    const got = await run(p, commit);
+    assert.equal(got.ok, true, JSON.stringify(got));
+    const owned = JSON.parse(got.steps[0].last_lines[0]);
+    if (process.platform !== 'win32') { assert.equal(owned.mode, 0o700); assert.ok(owned.bytes < 64); }
+    assert.deepEqual(got.steps[1].last_lines, ['yes']);
+    assert.equal(existsSync(owned.path), false);
+    assert.ok(existsSync(long));
+  } finally {
+    if (previous === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = previous;
+  }
+});
