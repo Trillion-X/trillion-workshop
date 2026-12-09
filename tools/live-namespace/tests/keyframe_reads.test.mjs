@@ -1,17 +1,11 @@
-// A seek that lands on a key frame of the picture reads its group of pictures at once (files-stream.mjs `groupEnd`,
-// audio-only.mjs `keyframesOf`): a one-frame grab gets the same frame as ffmpeg on the file, its group is asked at once as runs,
-// and it reads no more than that group past what it needs to open the recording.
+// The key frames of a recording's picture are read from its index (audio-only.mjs `keyframesOf`) where ffprobe finds them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { streamServer } from '../do-work/files-stream.mjs';
 import { indexOf, keyframesOf } from '../do-work/audio-only.mjs';
-import { released } from './released-callers.mjs';
-released(['unnamed']);
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const folder = ffmpeg ? mkdtempSync(join(tmpdir(), 'keyframe-reads-')) : null;
@@ -26,13 +20,6 @@ function recording() {
   return file;
 }
 
-const frameOf = (input, at) => new Promise(resolve => {
-  const run = spawn('ffmpeg', ['-v', 'error', '-ss', at, '-i', input, '-frames:v', '1', '-f', 'md5', '-']);
-  let out = '';
-  run.stdout.on('data', part => { out += part; });
-  run.on('close', () => resolve(out.trim()));
-});
-
 test('the key frames are where ffprobe finds the key frame packets', { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
   const file = recording();
   const source = readFileSync(file);
@@ -43,40 +30,6 @@ test('the key frames are where ffprobe finds the key frame packets', { skip: !ff
   assert.equal(probed.length, 4);
 });
 
-test('a one-frame grab seeked into a long group reads that group at once, in a call or two, and the same frame',
-  { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
-    const file = recording();
-    const source = readFileSync(file);
-    const identity = '1f:' + createHash('sha256').update(source).digest('hex');
-    const { moov } = await indexOf(async (at, length) => source.subarray(at, at + length), source.length);
-    const keys = keyframesOf(moov);
-    let bytes = 0, inFlight = 0, most = 0;
-    const calls = [];
-    const read = async (id, offset, length) => {
-      bytes += length;
-      calls.push(offset);
-      inFlight++;
-      most = Math.max(most, inFlight);
-      // Files waits before its first byte; each call then moves at its own pace.
-      await new Promise(resolve => setTimeout(resolve, 100 + length / 30000));
-      inFlight--;
-      return { total: source.length, bytes: Buffer.from(source.subarray(offset, offset + length)) };
-    };
-    const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 30 });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    try {
-      const url = 'http://127.0.0.1:' + server.address().port + route + identity;
-      // 12.5 s is in the group from the key frame at 10 s to the one at 15 s.
-      assert.equal(await frameOf(url, '12.5'), await frameOf(file, '12.5'));
-      const group = keys[3] - keys[2];
-      // The group is asked at once, as runs of up to 32 MiB (one call for these 19 MB), not earned a call at a time.
-      const inGroup = calls.filter(offset => offset >= keys[2] - 4 * 1024 * 1024 && offset < keys[3]);
-      assert.ok(inGroup.length <= 2, `the group took ${inGroup.length} calls: ${inGroup}`);
-      assert.ok(most >= 1);
-      // The recording's opening (its first bytes and index) and the group, block-aligned: never a second group.
-      assert.ok(bytes <= group + 8 * 1024 * 1024, `read ${bytes} for a group of ${group}`);
-    } finally {
-      server.closeAllConnections();
-      server.close();
-    }
-  });
+// "a one-frame grab seeked into a long group reads that group at once, in a call or two" went with that behaviour: 2c8e20c
+// (Dec 3 2026) made a seek read its first bytes and earn more by what the decoder takes, not its whole group (test
+// files-stream-ramp.test.mjs holds the new rule; dec8-g10 lead's rule b).

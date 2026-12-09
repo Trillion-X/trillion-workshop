@@ -47,15 +47,15 @@ import { lockArrangement, type LockedScreen } from '../../../../screen-arrangeme
 import { addressOpensOneOfSurfaces, placeOfAddress, watchWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { HOLD_API, primeHold, readCurrentPersonalHold, useHold, type HoldView } from './hold-ways-out';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import type { ScreenRow } from './offered-screens';
-import waitingOnYou from '../waiting-on-you.json';
+import type { ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
+import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import { setupScreenComplete } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
-import { postNothingRead, readJson } from './api';
+import { postNothingRead, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreHeadChange } from '../../../../records-door/show/store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
 import { thisDeviceId } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
-import { heldGetStarted } from './get-started-hold.mjs';
+import { heldGetStarted } from '../../../../set-up-my-account/show/workspace/get-started-hold.mjs';
 import { readInitialPersonalHold as readInitial } from './initial-personal-hold.mjs';
 import firstAnswers from './first-answers.json';
 

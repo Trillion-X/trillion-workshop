@@ -6,6 +6,8 @@
     "namespace-store": "namespace-store.mjs"
   },
   "public": [
-    "file-type.mjs"
+    "file-type.mjs",
+    "workspace/file-previews.json",
+    "set-aside.ts"
   ]
 }

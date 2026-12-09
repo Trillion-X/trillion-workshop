@@ -3,5 +3,5 @@
  "imported_by": [
   "Trillion-X/trillion-rust"
  ],
- "public": []
+ "public": ["show/workspace/account-pass.ts"]
 }

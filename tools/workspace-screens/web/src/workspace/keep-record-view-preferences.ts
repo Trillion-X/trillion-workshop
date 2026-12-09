@@ -8,7 +8,7 @@ keepRecordViewPreferencesIn({ use: useWorkspacePreference, write: writeWorkspace
 // A chat may draw one list without mounting the whole workspace. It receives
 // the same recursive account filter owner, including the legacy migration.
 import { setNodeRuleStore, setNodeRulePath } from '../../../../ui/show/rule-filter/focus-records'
-import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from './scope-focus'
+import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus'
 const loadFilters = () => { void loadScopeFocus().catch(() => {}) }
 setNodeRuleStore({
   read: () => { loadFilters(); return scopeFocus.read() },

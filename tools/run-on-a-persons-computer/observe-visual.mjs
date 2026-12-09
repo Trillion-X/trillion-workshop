@@ -9,8 +9,8 @@ import { confined } from './helper-sandbox.mjs';
 import { localPortOf } from '../keep-and-wake-ai-sessions-on-this-computer/harness/local-door.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const run = (program, args, { input = null, timeout = 90_000, maxBuffer = 24 * 1024 * 1024 } = {}) => new Promise((resolve, reject) => {
-  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+export const run = (program, args, { input = null, timeout = 90_000, maxBuffer = 24 * 1024 * 1024, env } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(env ? { env } : {}) });
   const chunks = [], errors = [];
   let bytes = 0;
   const timer = setTimeout(() => child.kill('SIGTERM'), timeout);
@@ -75,8 +75,8 @@ export function visualObservation(frames, source = 'mac-vision-ocr', caption = n
 
 /** Recognized text with normalized bounds (and the decoded image's own size) from image bytes: the one reader of pixels on this Mac. */
 export const ocrPixels = bytes => {
-  const { program, args } = confined('image-text', '/usr/bin/swift', [path.join(HERE, 'observe-visual.swift')]);
-  return run(program, args, { input: bytes }).then(value => JSON.parse(value));
+  const { program, args, env } = confined('image-text', '/usr/bin/swift', [path.join(HERE, 'observe-visual.swift')]);
+  return run(program, args, { input: bytes, env }).then(value => JSON.parse(value));
 };
 
 export async function observeVisual(file, type, { ocr = ocrPixels,

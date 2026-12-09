@@ -3,7 +3,8 @@
     "read-data/catch-up.mjs",
     "read-data/catch-up.json",
     "read-data/copies-rows.json",
-    "read-data/catch-up-content.mjs"
+    "read-data/catch-up-content.mjs",
+    "web/src/workspace/catch-up.tsx"
   ],
   "offers": [
     {

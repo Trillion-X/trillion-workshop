@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import limits from '../web/src/workspace/space-target-page.json' with { type: 'json' };
 import { readSpaceListPage } from '../web/src/workspace/space-target-page.mjs';
-import { MAX_ORIGINAL_COVER_BYTES, MAX_PREVIEW_COVER_BYTES, rasterImageTypeFor, savedImageCover } from '../web/src/share-image-cover.mjs';
+import { MAX_ORIGINAL_COVER_BYTES, MAX_PREVIEW_COVER_BYTES, rasterImageTypeFor, savedImageCover } from '../../show-any-file-as-itself/web/src/share-image-cover.mjs';
 
 const row = n => ({ item_id: `item-${n}`, kind: 'file', provenance: { added_at: '2026-11-20T00:00:00Z' } });
 const pageOf = (count, extra = '') => ({ items: Array.from({ length: count }, (_, n) => row(n)), next_before: null, pad: extra });

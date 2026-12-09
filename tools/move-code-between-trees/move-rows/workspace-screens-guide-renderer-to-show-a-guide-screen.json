@@ -1,0 +1,19 @@
+{
+  "id": "move:workspace-screens-guide-renderer-to-show-a-guide-screen",
+  "about": "The generic guide renderer of the retired workspace app (it reads a screen's description and draws it with the shared guide, and does what each action's DATA says) moves once, by job, to tool:show-a-guide-screen-from-its-description, the tool whose job is showing a guide. The files only the renderer draws with move with it (dec8-d6, Dec 9 2026).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/guide-screen.ts",
+      "to": "tools/screens/web/src/workspace/guide-screen.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/guide-screens.tsx",
+      "to": "tools/screens/web/src/workspace/guide-screens.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/guide-refresh.mjs",
+      "to": "tools/screens/web/src/workspace/guide-refresh.mjs"
+    }
+  ],
+  "replaces": []
+}

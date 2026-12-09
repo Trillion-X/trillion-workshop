@@ -40,5 +40,7 @@ test('the row runs this function, reads only, and packs what it reads', () => {
   assert.equal(row.read_only, true);
   assert.equal(row.invoke.may_reach, undefined);
   const packed = JSON.parse(readFileSync(new URL('../../../package-files.json', import.meta.url), 'utf8'))['tool:find-the-account-of-a-service'];
-  assert.deepEqual(packed, row.invoke.files.package_files);
+  // package-files.json lays a row out with its own declared items first, then every file its entry programs reach
+  // (test-helpers/write-package-files.mjs), so the row's declared items are its start.
+  assert.deepEqual(packed.slice(0, row.invoke.files.package_files.length), row.invoke.files.package_files);
 });

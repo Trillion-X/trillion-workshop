@@ -10,7 +10,10 @@
 //   writeUses(top)            rewrites every what-this-tool-does-and-how-to-run-it.json under <top>/tools whose text changes; returns the folders changed
 //   usesProblems(top)         one line for each what-this-tool-does-and-how-to-run-it.json that is not what writeUses would write (none: they agree)
 //
-// A folder needs another folder when one of its files (code, build files, and json that holds relative paths) names it:
+// A folder needs another folder when one of its files (code, build files, and json that holds relative paths) names a file in it,
+// and then the folders of the files THAT file names, and so on: the need follows files, never whole folders, so a tool that imports
+// one file of another tool does not need that tool's other imports, and adding a tool changes only the cards of the tools that reach it. A path
+// names a file in the other folder as:
 //   - a relative path (`../../ui/show/x`) that resolves into the other folder;
 //   - a package path (`trillion-workshop/tools/ui/...`, `tools/ui/...`) in a code or build file;
 //   - a package_files item of its what-this-tool-does-and-how-to-run-it.json whose `package` is the other folder.
@@ -23,7 +26,7 @@
 //   2. Same source only: nothing outside the tree at `top` is read; no clock, no environment.
 //   3. Deterministic bytes: sorted lists; the rest of a row file is left exactly as it was (a line is added or removed).
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { CARD as ROWS_FILE } from './tool-rows.mjs';
 
@@ -51,32 +54,38 @@ function* filesUnder(dir, tests) {
   }
 }
 
-/** The other tool folders one file names. */
+const ABSOLUTE_PATH = /(?:^|[^A-Za-z0-9_-])tools\/([a-z0-9][a-z0-9-]*)\/([A-Za-z0-9_@.\-/]*)/g;
+const EXTENSIONS = ['.mjs', '.js', '.ts', '.tsx', '.jsx', '.cjs', '.mts', '.cts', '.json', '.py', '.css', '.html'];
+
+/** The paths (absolute, inside another tool folder) one file names: a relative path, or a package path `tools/<name>/<path>`. */
 function namedIn(file, source, folder, toolsDir, folders) {
   const found = new Set();
   const extension = extname(file);
   const asCode = CODE.has(extension);
   if (!asCode && extension !== '.json') return found;
-  for (const [spec] of source.matchAll(RELATIVE)) {
-    const into = relative(toolsDir, resolve(dirname(file), spec));
-    if (into.startsWith('..')) continue;
+  const keep = abs => {
+    const into = relative(toolsDir, abs);
+    if (into.startsWith('..')) return;
     const name = into.split(sep)[0];
-    if (name && name !== folder && folders.has(name)) found.add(name);
-  }
-  if (asCode) {
-    for (const [, name] of source.matchAll(ABSOLUTE)) if (name !== folder && folders.has(name)) found.add(name);
-  }
+    if (name && name !== folder && folders.has(name)) found.add(abs);
+  };
+  for (const [spec] of source.matchAll(RELATIVE)) keep(resolve(dirname(file), spec));
+  if (asCode) for (const [, name, path] of source.matchAll(ABSOLUTE_PATH)) keep(join(toolsDir, name, path));
   return found;
 }
 
-/** The package items of one what-this-tool-does-and-how-to-run-it.json that name another tool folder. */
-function packagesIn(source, folder, folders) {
+/** The paths the package items of one what-this-tool-does-and-how-to-run-it.json name in other tool folders. */
+function packagesIn(source, folder, folders, toolsDir) {
   const found = new Set();
   const walk = value => {
     if (Array.isArray(value)) value.forEach(walk);
     else if (value && typeof value === 'object') {
       if (Array.isArray(value.package_files)) {
-        for (const item of value.package_files) if (item && typeof item.package === 'string' && item.package !== folder && folders.has(item.package)) found.add(item.package);
+        for (const item of value.package_files) {
+          if (!item || typeof item.package !== 'string' || item.package === folder || !folders.has(item.package)) continue;
+          const paths = Array.isArray(item.paths) && item.paths.length ? item.paths : ['.'];
+          for (const path of paths) if (typeof path === 'string') found.add(resolve(toolsDir, item.package, path));
+        }
       }
       Object.values(value).forEach(walk);
     }
@@ -85,35 +94,86 @@ function packagesIn(source, folder, folders) {
   return found;
 }
 
+/**
+ * The tool folders each tool folder needs, transitively, by the files it reaches. A folder's own files are the roots. A
+ * path one of them names reaches that file (a name without its extension, or a folder holding an index file, reaches the file
+ * it resolves to), every file under it when it is a folder, and the whole tool folder when it names nothing that exists
+ * (complete over small). The need is the folders of every file reached, so a tool that imports one file of another tool needs
+ * that file's own imports and no more: adding a tool changes the card of a tool that reaches it and of no other.
+ */
 export function toolClosures(top) {
   const toolsDir = resolve(top, 'tools');
   const folders = new Set(subfolders(toolsDir).map(entry => entry.name));
   const tests = testNamesOf(top);
-  const direct = new Map();
+  const filesOf = new Map();
+  const folderOfFile = new Map();
+  const sources = new Map();
   for (const folder of [...folders].sort()) {
-    const needs = new Set();
+    const files = [];
     for (const file of filesUnder(join(toolsDir, folder), tests)) {
       const extension = extname(file);
       if (!CODE.has(extension) && extension !== '.json') continue;
       const source = readFileSync(file, 'utf8');
       if (source.includes('\0')) continue;
-      for (const name of namedIn(file, source, folder, toolsDir, folders)) needs.add(name);
-      if (file === join(toolsDir, folder, ROWS_FILE)) for (const name of packagesIn(source, folder, folders)) needs.add(name);
+      files.push(file);
+      folderOfFile.set(file, folder);
+      sources.set(file, source);
     }
-    direct.set(folder, needs);
+    filesOf.set(folder, files);
+  }
+  const underCache = new Map();
+  const under = (folder, abs) => {
+    const key = `${folder}\0${abs}`;
+    if (!underCache.has(key)) underCache.set(key, filesOf.get(folder).filter(file => file.startsWith(abs + sep)));
+    return underCache.get(key);
+  };
+  /** The files one named path reaches in `folder`; the folder's files all when it names nothing that exists. */
+  const reached = abs => {
+    const folder = relative(toolsDir, abs).split(sep)[0];
+    const trimmed = abs.replace(/[.\-/]+$/, '');
+    for (const candidate of [abs, ...EXTENSIONS.map(extension => abs + extension), ...EXTENSIONS.map(extension => join(abs, `index${extension}`))]) {
+      if (folderOfFile.has(candidate)) return [candidate];
+      if (existsSync(candidate) && statSync(candidate).isFile()) return [];
+    }
+    if (trimmed !== abs && trimmed !== join(toolsDir, folder)) return reached(trimmed);
+    const inside = under(folder, abs);
+    if (inside.length) return inside;
+    if (existsSync(abs) && statSync(abs).isDirectory()) return [];
+    return filesOf.get(folder);
+  };
+  const edges = new Map();
+  const reachedFolders = new Map();
+  for (const folder of [...folders].sort()) {
+    for (const file of filesOf.get(folder)) {
+      const named = namedIn(file, sources.get(file), folder, toolsDir, folders);
+      if (file === join(toolsDir, folder, ROWS_FILE)) for (const abs of packagesIn(sources.get(file), folder, folders, toolsDir)) named.add(abs);
+      const targets = new Set();
+      for (const abs of named) {
+        const files = reached(abs);
+        for (const target of files) targets.add(target);
+        // A path that exists but is not a code or json file (an image, a font) still needs its tool folder.
+        if (!files.length) reachedFolders.set(file, new Set([...(reachedFolders.get(file) ?? []), relative(toolsDir, abs).split(sep)[0]]));
+      }
+      edges.set(file, [...targets]);
+    }
   }
   const tools = {};
   for (const folder of [...folders].sort()) {
     const seen = new Set();
-    const queue = [...direct.get(folder)];
+    const needs = new Set();
+    const queue = [...filesOf.get(folder)];
     while (queue.length) {
-      const next = queue.pop();
-      if (seen.has(next)) continue;
-      seen.add(next);
-      queue.push(...direct.get(next));
+      const file = queue.pop();
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const name of reachedFolders.get(file) ?? []) needs.add(name);
+      for (const target of edges.get(file)) {
+        needs.add(folderOfFile.get(target));
+        queue.push(target);
+      }
     }
-    seen.delete(folder);
-    tools[folder] = [...seen].sort();
+    needs.delete(folder);
+    tools[folder] = [...needs].sort();
   }
   return tools;
 }
@@ -173,6 +233,17 @@ function payloadOpens(text) {
     i = valueEnd(text, i);
   }
 }
+
+/**
+ * One tool row as its tool asks for things: the payload without its generated `uses_tools`. The closure is complete over
+ * small (invariant 1), so it names every folder any file of the tool reaches, transitively; a test of what the tool itself
+ * mounts, names or runs reads this, never the closure line.
+ */
+export function ownAsk(payload) {
+  const { [USES_TOOLS]: _closure, ...own } = payload;
+  return own;
+}
+
 
 /** The text of one what-this-tool-does-and-how-to-run-it.json with each tool row's `uses_tools` (ids "<source>/<tool>") set to `uses`. */
 export function rowsWithUses(text, uses) {

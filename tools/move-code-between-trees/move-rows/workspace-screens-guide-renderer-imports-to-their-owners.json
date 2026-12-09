@@ -1,0 +1,21 @@
+{
+  "id": "move:workspace-screens-guide-renderer-imports-to-their-owners",
+  "about": "Five of the private files the guide renderer imports leave the retired workspace app by job, so the renderer can move once (dec8-d5 for dec8-d6, Dec 9 2026): the passkey step and its words to tool:sign-in-with-a-passkey, whose passkey.mjs already imports it; passkey-authority.json folds onto the byte-identical copy tool:decide-who-may-change-a-cap already holds; the settings page request to tool:settings; the get-started hold to tool:set-up-my-account; a screen shown in place to tool:screens. Each is named public where another tool imports it. The rest of the private files the guide renderer imports leave the retired workspace app by job, so the renderer can move once (dec8-d5 for dec8-d6, Dec 9 2026): a list's kept configurations to tool:keep-lists-of-rows; adding pages to the sidebar, with its words, to tool:organize-the-sidebar; the feel settings and the presentation rows they read and start from to tool:feel; the tour words they show to tool:tours-screen. Each is named public where another tool imports it.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/passkey-step.mjs", "to": "tools/sign-in-with-a-passkey/passkey-step.mjs" },
+    { "from": "tools/workspace-screens/web/src/passkey-step.json", "to": "tools/sign-in-with-a-passkey/passkey-step.json" },
+    { "from": "tools/workspace-screens/web/src/passkey-authority.json", "to": "tools/decide-who-may-change-a-cap/src/passkey-authority.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/settings-page-request.ts", "to": "tools/settings/web/src/workspace/settings-page-request.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/get-started-hold.mjs", "to": "tools/set-up-my-account/show/workspace/get-started-hold.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/screen-in-place.tsx", "to": "tools/screens/web/src/workspace/screen-in-place.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/record-configurations.ts", "to": "tools/keep-lists-of-rows/show/workspace/record-configurations.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/add-pages.tsx", "to": "tools/organize-the-sidebar/show/workspace/add-pages.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/add-pages.json", "to": "tools/organize-the-sidebar/show/workspace/add-pages.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/feel-settings.tsx", "to": "tools/feel/show/workspace/feel-settings.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/presentation-rows.mjs", "to": "tools/feel/show/workspace/presentation-rows.mjs" },
+    { "from": "tools/workspace-screens/web/src/presentation-bootstrap.mjs", "to": "tools/feel/show/workspace/presentation-bootstrap.mjs" },
+    { "from": "tools/workspace-screens/web/src/tour-word-content.mjs", "to": "tools/tours-screen/web/src/workspace/tour-word-content.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/tour-words.json", "to": "tools/tours-screen/web/src/workspace/tour-words.json" }
+  ],
+  "replaces": ["tools/decide-who-may-change-a-cap/src/passkey-authority.json"]
+}

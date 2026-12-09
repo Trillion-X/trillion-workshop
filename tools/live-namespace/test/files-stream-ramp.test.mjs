@@ -25,7 +25,10 @@ test('seeks and probes read about what they take; a sequential decode reads the 
   assert.ok(bytes.length > 64 * MiB, 'the file is longer than a whole read-ahead window (' + bytes.length + ' bytes)');
   const read = async (id, offset, length) => ({ total: bytes.length, bytes: bytes.subarray(offset, Math.min(bytes.length, offset + length)) });
   const log = join(folder, 'ranges.jsonl');
-  const { server, route } = streamServer({ identities: [identity], read, caller: 'test', proxy_folder: folder, backfill: () => {}, range_log: log });
+  // The test starts the stream, so it releases its own caller as the lead of its own work (files-stream.mjs `release`, since
+  // Files stream version 7 refuses a caller no lead released).
+  const { server, route } = streamServer({ identities: [identity], read, caller: 'test', proxy_folder: folder, backfill: () => {}, range_log: log,
+    release: { lane: 'files-stream-ramp-test', lead: 'the test' } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = 'http://127.0.0.1:' + server.address().port + route + identity;
   try {

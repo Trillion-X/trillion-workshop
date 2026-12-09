@@ -146,3 +146,9 @@ test('a supplied saved-row snapshot uses the same verified folder exporter witho
   assert.throws(() => exportSavedToolSnapshot(snapshot, toolsFolder), { code: 'EEXIST' });
   assert.equal(readFileSync(join(result.folder, 'main.sh'), 'utf8'), main);
 });
+
+test('export-saved-tool.mjs reaches no database driver: only export-saved-tool-from-database.mjs calls the code that loads pg', () => {
+  const importsOf = name => [...readFileSync(new URL(`../do-work/${name}`, import.meta.url), 'utf8').matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.ok(!importsOf('export-saved-tool.mjs').some(spec => spec === 'pg' || spec.includes('publish-tool-in-database')));
+  assert.ok(importsOf('export-saved-tool-from-database.mjs').includes('./publish-tool-in-database.mjs'));
+});

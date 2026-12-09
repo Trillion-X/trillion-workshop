@@ -48,27 +48,27 @@ import '../../../../ui/show/record-views/designs/offer-designed-views';
 import './offer-chart';
 import './keep-record-view-preferences';
 import settings from '../screen-view.json';
-import { PlanNeeded, readJson } from './api';
+import { PlanNeeded, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { addressForScreen, screensFromAddress, screensForWorkspace, workspaceInputFor } from './screen-view-navigation.mjs';
-import { failedState } from './failure';
+import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { retryQuietly } from '../../../../ui/show/request/quiet-retry';
 import { textAfter } from '../view-patch.mjs';
 import { sayAskedAgain } from '../../../../ui/show/still-working/still-working';
 import firstAnswers from './first-answers.json';
-import { keepShowRules, type AppliedShowRules } from './show-rules-live';
-import { offeredScreens, startScreenRecords, type ScreenRow } from './offered-screens';
+import { keepShowRules, type AppliedShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
+import { offeredScreens, startScreenRecords, type ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS } from './screen-catalog.mjs';
 import { addressLabelForInput, readStartupRecords, showRecords } from '../../../../records-door/show/records';
 import { onStoreChange, readEveryScreenAgain, AI_MESSAGES } from '../../../../records-door/show/store-changes';
 import { screens } from './screen-mounts';
-import { installScreenRunner, mountScreen } from './screen-runner';
-import { preserveScreenInputs } from './lazy-screen';
+import { installScreenRunner, mountScreen } from '../../../../screens/web/src/workspace/screen-runner';
+import { preserveScreenInputs } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { focusedSurfaceHost } from '../../../../ui/show/focused-surface-host/focused-surface-host.mjs';
 import { mountWorkspace, newWorkspaceRoot, openScreens, type Workspace } from './mount-workspace';
-import surfaces from './surfaces.json';
+import surfaces from '../../../../organize-the-sidebar/show/workspace/surfaces.json';
 import { answerTargets } from './targets';
-import { installResourcePresentationHost, requestResourcePresentationHost } from './resource-presentation-host.mjs';
-import type { PartsScreenHandle } from './parts-screen';
+import { installResourcePresentationHost, requestResourcePresentationHost } from '../../../../screens/web/src/workspace/resource-presentation-host.mjs';
+import type { PartsScreenHandle } from '../../../../screens/web/src/workspace/parts-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Words = typeof settings.words & { origin: string };
@@ -117,7 +117,7 @@ let wholeCatalogStarted = false;
 // its lines), so a view that shows an existing screen never carries it.
 let streamed: PartsScreenHandle | null = null;
 let streamedRequests: Record<string, unknown> = {};
-let partsCode: Promise<[typeof import('./parts-screen'), typeof import('./declared-request')]> | null = null;
+let partsCode: Promise<[typeof import('../../../../screens/web/src/workspace/parts-screen'), typeof import('../../../../screens/web/src/workspace/declared-request')]> | null = null;
 let waitingLines: { text: string; finished: boolean } | null = null;
 
 function clear() {
@@ -143,7 +143,7 @@ showState({ status: 'loading', label: words.opening, layout: 'rows' });
 const app = connectToAiApp(window, {
   appName: 'trillion-screen', content: frame, displayModes: ['inline', 'fullscreen'],
   onToolInput: (args, { partial }) => {
-    partsCode ??= Promise.all([import('./parts-screen'), import('./declared-request')]);
+    partsCode ??= Promise.all([import('../../../../screens/web/src/workspace/parts-screen'), import('../../../../screens/web/src/workspace/declared-request')]);
     if (typeof args.parts === 'string') drawParts(args.parts, !partial, args.requests);
   },
   onToolResult: ({ meta, structuredContent, isError }) => {

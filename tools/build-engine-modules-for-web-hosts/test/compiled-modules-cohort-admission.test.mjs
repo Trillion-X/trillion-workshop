@@ -17,7 +17,7 @@ const cacheRule = fileURLToPath(new URL('../../process-session/do-work/computer-
 const TOOL = 'tools/build-engine-modules-for-web-hosts';
 const CRATES = 'tools/made-up-crates/crates';
 const BUILD = `${TOOL}/build`;
-const crateNames = ['http-client', 'workflow-engine', 'screen-arrangement', 'composition-engine', 'workflow-component'];
+const crateNames = ['http-client', 'workflow-engine', 'screen-arrangement', 'composition-engine'];
 // One build runs the compiler once for each crate row and once more, so a count follows the rows (never a fixed number).
 const perBuild = crateNames.length + 1;
 const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
@@ -208,7 +208,7 @@ test('revision-only engine projection refresh records every workspace and preser
     const members = {
       crates: ['http-client'],
       'tools/shared-code/crates': ['screen-arrangement', 'composition-engine'],
-      'tools/workflows/crates': ['workflow-engine', 'workflow-component'],
+      'tools/workflows/crates': ['workflow-engine'],
     };
     f.env.FAKE_WORKSPACES = JSON.stringify(Object.fromEntries(Object.entries(members).map(([path, names]) => [join(engine, path), names])));
     for (const [path, names] of Object.entries(members)) {
@@ -250,10 +250,9 @@ const [mode,destination,,source]=process.argv.slice(2);assert.equal(mode,'--chec
       ['composition-engine/composition_engine.js', 'export function initSync() { return "A"; }\n'],
       ['composition-engine/composition_engine.wasm', wasm],
       ['composition-engine/composition_engine_bg.wasm', wasm],
-      ['workflow-component/workflow_component.wasm', wasm],
     ].map(([file, bytes]) => [file, Buffer.from(bytes).toString('hex')]));
     const outputBytes = generation => Object.fromEntries(Object.entries(generation).filter(([file]) => file !== 'fingerprint.json'));
-    assert.deepEqual(outputBytes(generationA), expectedOutputs, 'all ten fake outputs have their complete expected bytes');
+    assert.deepEqual(outputBytes(generationA), expectedOutputs, 'all nine fake outputs have their complete expected bytes');
 
     // These two changed inputs belong to projection/data, outside every selected crate and compiler configuration.
     const data = 'tools/formula-engine/rules/evaluation-guards.json';

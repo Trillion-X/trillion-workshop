@@ -8,7 +8,6 @@
     "height": 108,
     "overlay_width": 480,
     "overlay_height": 270,
-    "timeline_name": "timeline.json",
     "timeline_id_aliases": {
       "cover_c": "backdrop"
     }
@@ -187,10 +186,6 @@
       "box_h",
       "box_h2"
     ],
-    "timeline_box_types": [
-      "box_j",
-      "box_k"
-    ],
     "bad_trailing_chars": ",;:-—–…",
     "dangling_words": [
       "and",
@@ -267,6 +262,12 @@
     "edge_tolerance_px": 3,
     "erase_area_frac": 0.7,
     "erase_inside_frac": 0.85
+  },
+  "caption_tail": {
+    "hold_to_end_s": 2,
+    "tolerance_s": 0.05,
+    "alpha_threshold": 230,
+    "min_cover_frac": 0.5
   },
   "dwell": {
     "min_cover_frac": 0.002,
@@ -353,7 +354,6 @@
       "chars_per_s"
     ],
     "step_frames": 2,
-    "stem_name": "sfx-only.wav",
     "box": {
       "pad_px": 12,
       "w_per_char_em": 0.62,
@@ -669,7 +669,8 @@
     "inward_kinds": [
       "slide_in",
       "card_in"
-    ]
+    ],
+    "missing_blur_fails": true
   },
   "sound_sync": {
     "sr": 16000,
@@ -703,11 +704,7 @@
   "sound_mix": {
     "duration_tolerance_s": 0.05,
     "gain_window_s": 0.5,
-    "min_residual_below_db": 6,
-    "stem_names": [
-      "sfx-only.wav",
-      "sound.wav"
-    ]
+    "min_residual_below_db": 6
   },
   "math_shown": {
     "tolerance": 0.02,

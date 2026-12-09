@@ -1,0 +1,51 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-1",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 1 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/attachment-admission.json",
+      "to": "tools/admit-attachments-to-a-message/src/attachment-admission.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/native-collection-continuation.mjs",
+      "to": "tools/send-requests-to-an-engine/show/native-collection-continuation.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/native-own-home-projection.mjs",
+      "to": "tools/send-requests-to-an-engine/show/native-own-home-projection.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/queued-work.json",
+      "to": "tools/turn-a-button-press-like-ask-my-ai/src/queued-work.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/reactions.json",
+      "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/reactions.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/read-fingerprint.json",
+      "to": "tools/send-requests-to-an-engine/show/read-fingerprint.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/record-reference.mjs",
+      "to": "tools/see-what-my-ais-did/web/src/record-reference.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/share-image-cover.mjs",
+      "to": "tools/show-any-file-as-itself/web/src/share-image-cover.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/shared-record-references.json",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-references.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/take-me-there.json",
+      "to": "tools/tours-screen/web/src/take-me-there.json"
+    }
+  ],
+  "replaces": [
+    "tools/admit-attachments-to-a-message/src/attachment-admission.json",
+    "tools/turn-a-button-press-like-ask-my-ai/src/queued-work.json",
+    "tools/keep-and-wake-ai-sessions-on-this-computer/src/reactions.json"
+  ]
+}

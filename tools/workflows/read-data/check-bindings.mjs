@@ -16,6 +16,9 @@
 //     the list of those answers (a failed lookup is {"tolerated_error": {"item": <the value>, ...}}). The definition
 //     is named by the BLAKE3 of its steps, so the same lookup is one definition wherever it is used. A catalog with no
 //     reader yet is `read` at the address the kind's `from` builds, as before readers, its answer the thing itself.
+//   - A kind with `runs` is judged by a program: {"$ran": <field>, "transform"?} is that field of the program's answer, and
+//     {"$fill": <field>, "else": <template>} is the rule's field, or the template when the rule leaves the field out. The
+//     program's failure is a refusal of the step, never a pass (checkSteps).
 //   - A kind with no `wrong` binding is refused, by name, never passed.
 //   - withCorrections gives every checked step one correction round: a refused answer becomes a task anyone takes,
 //     checked by the same rules, and later steps read the answer that held (S#answer).
@@ -84,13 +87,14 @@ export function checkProblems(checks, name, stepId, earlier, vocabulary = CHECK_
     if (!row) { problems.push(`${where}.kind must be one of: ${[...kinds.keys()].join(', ')}.`); continue; }
     if (!nonempty(check.says)) problems.push(`${where}.says must say, in plain words, what the check asks for.`);
     const refused = (field, refusal) => `${where}.${field} ${(refusal ?? 'is not the right shape.').replace('{catalogs}', vocabulary.catalogs.map(entry => entry.catalog).join(', '))}`;
-    for (const { field, shape, required, refusal } of row.fields) {
+    for (const { field, shape, required, refusal, pattern } of row.fields) {
       const value = check[field];
       if (value === undefined) { if (required) problems.push(refused(field, refusal)); continue; }
       if (shape === 'path') problems.push(...pathProblems(value, where, field, stepId, earlier, vocabulary, schemas));
-      else if (!SHAPES[shape](value, vocabulary)) problems.push(refused(field, refusal));
+      else if (!SHAPES[shape](value, vocabulary) || (pattern && !new RegExp(pattern).test(value))) problems.push(refused(field, refusal));
     }
-    for (const { fields, refusal } of row.one_of ?? []) if (fields.every(field => !(field in check))) problems.push(`${where} ${refusal}`);
+    for (const { fields, refusal } of row.one_of ?? []) if (fields.every(field => check[field] === undefined)) problems.push(`${where} ${refusal}`);
+    for (const { fields, refusal } of row.only_one_of ?? []) if (fields.filter(field => check[field] !== undefined).length > 1) problems.push(`${where} ${refusal}`);
   }
   return problems;
 }
@@ -107,30 +111,45 @@ function pathsOf(field, subject) {
   return field.map(path => rooted(path, subject));
 }
 
-function filled(template, rule, subject, read = null) {
-  if (Array.isArray(template)) return template.map(item => filled(item, rule, subject, read));
+function filled(template, rule, subject, read = null, ran = null) {
+  if (Array.isArray(template)) return template.map(item => filled(item, rule, subject, read, ran));
   if (!template || typeof template !== 'object') return template;
-  if ('$fill' in template) return rule[template.$fill];
+  if ('$fill' in template) return rule[template.$fill] ?? ('else' in template ? filled(template.else, rule, subject, read, ran) : undefined);
   if ('$read' in template) {
-    const transform = template.transform ? filled(template.transform, rule, subject, read) : undefined;
+    const transform = template.transform ? filled(template.transform, rule, subject, read, ran) : undefined;
     return { $kind: 'binding', select: { from: 'steps', key: read, path: 'output' }, ...(transform ? { transform } : {}) };
   }
+  if ('$ran' in template) {
+    const transform = template.transform ? filled(template.transform, rule, subject, read, ran) : undefined;
+    return { $kind: 'binding', select: { from: 'steps', key: ran, path: `output.${template.$ran}` }, ...(transform ? { transform } : {}) };
+  }
   if ('$values' in template) {
-    const transform = template.transform ? filled(template.transform, rule, subject, read) : undefined;
+    const transform = template.transform ? filled(template.transform, rule, subject, read, ran) : undefined;
     const field = rule[template.$values];
     if (field === undefined && template.$values === 'of' && Array.isArray(rule.values)) {
       return { $kind: 'binding', select: { from: 'literal', value: rule.values }, ...(transform ? { transform } : {}) };
     }
     return { $kind: 'binding', values: pathsOf(field ?? [], subject), take: 'all', ...(transform ? { transform } : {}) };
   }
-  return Object.fromEntries(Object.entries(template).map(([key, value]) => [key, filled(value, rule, subject, read)]));
+  return Object.fromEntries(Object.entries(template).map(([key, value]) => [key, filled(value, rule, subject, read, ran)]));
 }
 
-/** { holds, wrong, reads } for rule number `index` of the step `subject`: `holds` is null when the kind judges by
- *  `wrong` alone; `reads` (when the kind looks things up) is the loop step and the one-step definition it runs. */
+/** { holds, wrong, reads, runs } for rule number `index` of the step `subject`: `holds` is null when the kind judges by
+ *  `wrong` alone; `reads` (when the kind looks things up) is the loop step and the one-step definition it runs; `runs`
+ *  (when the kind is judged by a program) is the ask `<subject>#run-<index>` of that program and the fail step
+ *  `<subject>#unjudged-<index>` its failure reaches, so a program that does not answer refuses the step, never passes it. */
 export function checkBindings(rule, subject, index = 0) {
   const row = byKind.get(rule.kind);
   if (!row?.wrong) throw new Error(`A ${rule.kind} check has no binding in recipe-check-kinds.json, so it cannot be judged.`);
+  if (row.runs) {
+    const ran = `${subject}#run-${index}`;
+    const runs = {
+      step: { id: ran, kind: 'ask', config: { name: row.runs.name, input: filled(row.runs.input, rule, subject), context: { step_id: ran, title: rule.says ?? rule.kind, checks_for: subject } } },
+      unjudged: { id: `${subject}#unjudged-${index}`, kind: 'fail', config: { error: { $kind: 'binding', select: { from: 'literal', value: 0 }, resolve_nested_bindings: true,
+        transform: [op('concat', { values: [...[].concat(filled(row.runs.unanswered, rule, subject)), binding({ from: 'steps', key: ran, path: 'error' }, [op('stringify', { format: 'json' })])] })] } } },
+    };
+    return { holds: row.holds ? filled(row.holds, rule, subject, null, ran) : null, wrong: filled(row.wrong, rule, subject, null, ran), reads: null, runs };
+  }
   let reads = null;
   if (row.reads) {
     const loop = `${subject}#read-${index}`;
@@ -146,9 +165,9 @@ export function checkBindings(rule, subject, index = 0) {
       steps, edges: reader ? [{ from: 'read', to: 'found', kind: 'always' }] : [],
     };
     reads = { definition, step: { id: loop, kind: 'loop', config: { source: filled(row.reads.each, rule, subject), item_var: 'item', definition_id: definition.id, tolerate_item_errors: true } } };
-    return { holds: row.holds ? filled(row.holds, rule, subject, loop) : null, wrong: filled(row.wrong, rule, subject, loop), reads };
+    return { holds: row.holds ? filled(row.holds, rule, subject, loop) : null, wrong: filled(row.wrong, rule, subject, loop), reads, runs: null };
   }
-  return { holds: row.holds ? filled(row.holds, rule, subject) : null, wrong: filled(row.wrong, rule, subject), reads };
+  return { holds: row.holds ? filled(row.holds, rule, subject) : null, wrong: filled(row.wrong, rule, subject), reads, runs: null };
 }
 
 /** The values that break a rule, each as the words a refusal shows: as it is when the kind says them in words
@@ -167,13 +186,19 @@ const op = (name, args) => ({ op: `op:core.${name}`, ...(args ? { args } : {}) }
  * A step's checks as ordinary engine steps, so the engine needs no check kind: `<subject>#checks` is a `return` step
  * whose output `held` says, rule by rule, whether it holds; only when one does not, `<subject>#wrong` (a `return`
  * step) lists the values that break each rule and `<subject>#refused` (a `fail` step) names each rule that does not
- * hold with up to eight of them. `onwards(to)` is the edge the next step
+ * hold with up to eight of them. A kind judged by a program (`runs`) first asks it as `<subject>#run-<n>`, the programs one
+ * after another between the subject and `<subject>#checks`, and a program that fails reaches `<subject>#unjudged-<n>` (a
+ * `fail` step in its own words and the program's error). `onwards(to)` is the edge the next step
  * is reached by: only when every rule holds. `uses` are the one-step definitions its lookups run, which go to the engine
  * with the definition.
  */
 export function checkSteps(subject, rules) {
   const judged = rules.map((rule, index) => ({ rule, ...checkBindings(rule, subject, index) }));
   const reads = judged.map(({ reads: lookups }) => lookups).filter(Boolean);
+  const runs = judged.map(({ runs: program }) => program).filter(Boolean);
+  // The programs that judge run one after another after the subject; the reads (or the checks) follow the last of them.
+  const chain = [subject, ...runs.map(({ step }) => step.id)];
+  const after = chain[chain.length - 1];
   const held = judged.map(({ holds, wrong }) => holds ?? { ...wrong, transform: [...(wrong.transform ?? []), op('array_length'), op('eq', { value: 0 })] });
   const checks = `${subject}#checks`;
   const wrong = `${subject}#wrong`;
@@ -192,15 +217,18 @@ export function checkSteps(subject, rules) {
   }));
   return {
     steps: [
+      ...runs.map(({ step }) => step),
       ...reads.map(({ step }) => step),
       { id: checks, kind: 'return', config: { value: { held } } },
       { id: wrong, kind: 'return', config: { value: { problems } } },
       { id: refused, kind: 'fail', config: { error: said } },
+      ...runs.map(({ unjudged }) => unjudged),
     ],
     edges: [
+      ...runs.flatMap(({ step, unjudged }, at) => [{ from: chain[at], to: step.id, kind: 'always' }, { from: step.id, to: unjudged.id, kind: 'on_failure' }]),
       ...(reads.length
-        ? reads.flatMap(({ step }) => [{ from: subject, to: step.id, kind: 'always' }, { from: step.id, to: checks, kind: 'always' }])
-        : [{ from: subject, to: checks, kind: 'always' }]),
+        ? reads.flatMap(({ step }) => [{ from: after, to: step.id, kind: 'always' }, { from: step.id, to: checks, kind: 'always' }])
+        : [{ from: after, to: checks, kind: 'always' }]),
       { from: checks, to: wrong, kind: 'on_result', config: binding({ from: 'input', path: 'output.held' }, [op('array_contains', { value: false })]) },
       { from: wrong, to: refused, kind: 'always' },
     ],

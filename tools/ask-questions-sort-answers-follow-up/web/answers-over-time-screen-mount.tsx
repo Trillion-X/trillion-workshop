@@ -31,7 +31,7 @@ import { Badge, Button, Card, Container, DisclosureSection, ErrorBoundary, Float
 import { EmptyState } from '../../ui/show/empty-state';
 import { Skeleton } from '../../ui/show/shadcn/skeleton';
 import { Sparkline } from '../../ui/show/sparkline/Sparkline';
-import { listRecords, readRecord } from '#workspace/records-door';
+import { listRecords, readRecord } from '../../records-door/show/workspace/records-door';
 import { answersOverTime } from '../read-data/answers-over-time.mjs';
 import WORDS from '../read-data/answers-over-time-words.json';
 

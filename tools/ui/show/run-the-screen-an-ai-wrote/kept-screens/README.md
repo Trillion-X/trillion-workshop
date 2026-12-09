@@ -19,15 +19,7 @@ The older `kept_screen` table the Files index holds (22 rows, `ai:chat`, Nov 18 
 
 ## The page's words
 
-The page's owner (the computer row that fills its words) names these as `keep` and as a request in `order`. Example, with the operation words as `{for_operation}`:
-
-```json
-{
-  "keep": { "method": "tools:run", "input": { "tool": "tool:keep-a-screen-for-an-operation", "input": { "operation": "{for_operation}", "code": "{code}", "made_by": "{made_by}", "id": "{id}" } } },
-  "order": ["kept"],
-  "kept": { "method": "tools:run", "input": { "tool": "tool:read-the-screen-kept-for-an-operation", "input": { "operation": "{for_operation}" } }, "code_at": "/result/rows" }
-}
-```
+The page that runs screens holds no store and is handed none of the person's rows, so it cannot hand these rows their `stored` values or keep the row `keep` answers: through the page, `tool:read-the-screen-kept-for-an-operation` always answered no rows, and a screen kept with `tool:keep-a-screen-for-an-operation` was kept nowhere (calendar task dec8-c11, Dec 9 2026: the `tools:list` screen `1f:00bedfda...` ChatGPT kept at 9:13 PM CST Dec 8 lived only in that chat's answer). These two rows are for a caller that reads and writes the person's own store itself (an AI with a shell or a database reader). The page's owner words read and keep screens in the person's own database instead, in its own language, through `tool:run-sql-in-my-database` as the person (the `kept_screens` table; see `../README.md`, "The owner's words").
 
 ## Run the tests
 

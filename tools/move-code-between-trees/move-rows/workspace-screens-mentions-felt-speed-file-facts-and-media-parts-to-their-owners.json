@@ -1,0 +1,21 @@
+{
+  "id": "move:workspace-screens-mentions-felt-speed-file-facts-and-media-parts-to-their-owners",
+  "about": "The parts Find and the media layers import leave the retired workspace app by job (dec8-d5, Dec 9 2026): the mentions, the search words and the search results to tool:find-anything-from-one-box, whose box offers them; felt speed, its rows and its words to tool:measurement-workspace, which measures how a page feels. Each is named public where another tool imports it. The parts the media library imports leave the retired workspace app by job (dec8-d5, Dec 9 2026): the facts kept about each file, their store and a container's facts to tool:browse-and-upload-my-files, whose Files shows them (file-facts.json folds onto the byte-identical copy tool:find-pictures-by-colour-and-likeness already holds); setting a file aside to tool:recently-deleted-and-storage, where namespace-set-aside.json folds onto its own copy; transcribing media and a note's actions to tool:show-the-media-library-and-search-what-was. Each is named public where another tool imports it.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/mentions.ts", "to": "tools/find-anything-from-one-box/show/workspace/mentions.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/search-words.json", "to": "tools/find-anything-from-one-box/show/workspace/search-words.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/search-results.ts", "to": "tools/find-anything-from-one-box/show/workspace/search-results.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/felt-speed.ts", "to": "tools/measurement-workspace/show/workspace/felt-speed.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/felt-speed-rows.mjs", "to": "tools/measurement-workspace/show/workspace/felt-speed-rows.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/felt-speed.json", "to": "tools/measurement-workspace/show/workspace/felt-speed.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/file-facts.mjs", "to": "tools/browse-and-upload-my-files/web/src/workspace/file-facts.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/file-facts-store.ts", "to": "tools/browse-and-upload-my-files/web/src/workspace/file-facts-store.ts" },
+    { "from": "tools/workspace-screens/web/src/container-facts.mjs", "to": "tools/browse-and-upload-my-files/web/src/workspace/container-facts.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/file-facts.json", "to": "tools/find-pictures-by-colour-and-likeness/src/workspace/file-facts.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/set-aside.ts", "to": "tools/recently-deleted-and-storage/set-aside.ts" },
+    { "from": "tools/workspace-screens/web/src/namespace-set-aside.json", "to": "tools/recently-deleted-and-storage/namespace-set-aside.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/media-transcribe.ts", "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-transcribe.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/note-actions.ts", "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-actions.ts" }
+  ],
+  "replaces": ["tools/find-pictures-by-colour-and-likeness/src/workspace/file-facts.json", "tools/recently-deleted-and-storage/namespace-set-aside.json"]
+}

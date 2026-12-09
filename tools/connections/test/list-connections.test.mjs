@@ -11,6 +11,7 @@
 // row the list answers from the facts (here: what the held names say), never leaving a connection out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { listConnections } from '../do-work/list-connections.mjs';
 import { needingYouOf, connectedVendorsOf } from '../../find-and-keep-my-connections/src/connection-summaries.mjs';
@@ -113,7 +114,7 @@ test('the row runs the way the engine runs it, over its sample', async () => {
 test('the row runs the workflows runner over this module, with no records door and no records right', async () => {
   assert.equal(ROW.invoke.records, undefined, 'the row declares no records door');
   assert.equal(ROW.invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs');
-  assert.ok(!JSON.stringify(ROW).includes('records-door'), 'no records-door mount or use is left in the row');
+  assert.ok(!JSON.stringify(ownAsk(ROW)).includes('records-door'), 'no records-door mount or use is left in the row');
   const { connections } = await listWith({ records: [stripe()], held: heldOf('service_connection:stripe') });
   assert.equal(connections.length, 1);
   assert.equal(connections[0].connection_id, 'service_connection:stripe');

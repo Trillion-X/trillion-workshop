@@ -31,8 +31,8 @@ import { decodeMeetingCaptureStartPolicy, decideMeetingCaptureStart } from '../.
 import type { CalendarAccount, CalendarControlSource } from '../../../../ui';
 import formsData from './calendar-event-forms.json';
 import screenData from './shared-calendar.json';
-import { postJson } from './api';
-import { openScreenOn } from './open-screen';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { COLOUR_NAMES, readColourNames, withColourNames } from './colour-names.mjs';
 import { readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { calendarWrite, fill, itemActions, localInput, runRoad, sourceFor, sourceLabel, whenWords, type Action, type EventPropertyDraft, type EventPropertyName, type Item, type Road, type Source, type SourceState } from './calendar-screen-core';

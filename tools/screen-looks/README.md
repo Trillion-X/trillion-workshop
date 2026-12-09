@@ -21,6 +21,7 @@ A look is tokens; this resolves them into concrete colours and fonts and one sty
 | `part.json` | Public palette, stylesheet and look DATA for other tools to import. |
 | `test/resolve-a-look.test.mjs` | A made-up look and made-up face bytes: concrete values, only the named faces, unsafe values refused. |
 | `test/read-current-worn-look.test.mjs` | Record identities, native token payload, absent-versus-unavailable behavior, matching rules and scheduled blends. |
+| `test/is-a-time-zone.test.mjs` | `isTimeZone` answers from the platform's Intl (a valid name, an invalid name, empty and non-text values), and `look-over-time.mjs` imports no scheduling engine, so a page that reads a look plan stays under the page budget. |
 | `test/colour-ladder.test.ts`, `test/tint-look.test.ts`, `test/type-register.test.ts`, `test/theme-from-inputs.test.ts` | The moved look modules' own tests (the `save_look` cases stay with their caller in old trillion). |
 | `test/focus-ring.test.mjs` | The resolver's focus ring: a page-coloured gap, an ink ring and a soft accent glow, with a danger twin of the same shape. |
 

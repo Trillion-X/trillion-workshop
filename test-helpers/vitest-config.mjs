@@ -11,26 +11,7 @@
 // Every name is read from those files, so this file names none.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-
-const root = new URL('../', import.meta.url);
-const SHELL = 'tools/workspace-screens/web/';
-const json = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
-const at = (path, folder) => fileURLToPath(new URL(path, new URL(folder, root)));
-
-// Each `imports` entry of the package.json in `folder` as [name, the file it names]; a `*` in both stands for the rest.
-const importsOf = folder => Object.entries(json(`${folder}package.json`).imports ?? {})
-  .map(([name, target]) => [name, at(typeof target === 'string' ? target : target.default ?? target.node, folder)]);
-const sharedNames = [...importsOf(''), ...importsOf(SHELL)];
-const clientNames = new Map(Object.entries(json(`${SHELL}scripts/parts-are-tools.json`).client_names).map(([name, file]) => [name, at(file, SHELL)]));
-
-const sharedFileFor = source => {
-  for (const [name, file] of sharedNames) {
-    if (name === source) return file;
-    const [head, tail] = name.split('*');
-    if (tail !== undefined && source.startsWith(head) && source.endsWith(tail)) return file.replace('*', source.slice(head.length, source.length - tail.length));
-  }
-  return null;
-};
+import { clientNames, sharedFileFor } from './page-builder-names.mjs';
 
 const pageBuilderNames = {
   name: 'page-builder-names',

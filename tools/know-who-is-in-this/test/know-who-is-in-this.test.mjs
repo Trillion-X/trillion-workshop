@@ -33,7 +33,8 @@ test('the recording tool can hear a file alone through its existing audio owner'
   assert.deepEqual(row.input_schema.required, ['file']);
   assert.equal(row.input_schema.properties.segments.minItems, 1);
   assert.deepEqual(row.input_schema.properties.segments.items.required, ['start', 'end']);
-  assert.equal(row.screen.inputs.file.file.takes, 'seen-or-heard');
+  // Its screen is gone (48da049bf1, Nov 14 2026: it needs timed segments as well as the file, so no file card runs it alone).
+  assert.equal(row.screen, undefined);
   assert.ok(row.invoke.files.package_files.some(part => part.package === 'audio-transcription'
     && part.paths.includes('do-work/whisper_here.py') && part.at === '/opt/audio-transcription'));
   assert.equal(row.needs.network_egress, true);

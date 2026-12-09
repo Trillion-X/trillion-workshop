@@ -30,7 +30,7 @@ export async function keepBackgroundPicture(request: unknown) {
   if (!Array.isArray(source?.bytes) || !source.media_type || !source.display_name) throw new Error('The picture could not be read.');
   const bytes = Uint8Array.from(source.bytes);
   // The upload and file-reading code is fetched the first time a background is kept or drawn, never with the page.
-  const { uploadFiles } = await import('./upload');
+  const { uploadFiles } = await import('../../../../browse-and-upload-my-files/web/src/workspace/upload');
   const [kept] = await uploadFiles([new File([bytes], source.display_name, { type: source.media_type, lastModified: Date.now() })], FOLDER);
   if (!kept) throw new Error('The picture is empty.');
   return {
@@ -47,7 +47,7 @@ export async function keepBackgroundPicture(request: unknown) {
 export async function readBackgroundPicture(request: unknown) {
   const relation = String((request as { relation_ref?: unknown })?.relation_ref ?? '');
   if (!relation.startsWith(FILE)) throw new Error('This background is not one of your files.');
-  const { bytesAddress } = await import('./file-picture');
+  const { bytesAddress } = await import('../../../../show-any-file-as-itself/web/src/workspace/file-picture');
   const answer = await fetch(bytesAddress(relation.slice(FILE.length)));
   if (!answer.ok) throw new Error('The background picture could not be read.');
   const bytes = new Uint8Array(await answer.arrayBuffer());

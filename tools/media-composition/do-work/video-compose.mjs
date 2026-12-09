@@ -2205,7 +2205,10 @@ function buildSplit(segment) {
     fc += `;${audioSources.map((a) => `[${a.i}:a]`).join('')}amix=inputs=${audioSources.length}:duration=longest:normalize=0[aout]`;
     audioMap = '[aout]';
   } else {
-    inputs.push('-f', 'lavfi', ...(exactFrames ? ['-t', String(exactFrames / fpsNum)] : []), '-i', 'anullsrc=r=48000:cl=stereo');
+    // The silence lasts as long as the picture. Unbounded, -shortest let it run on: a muted 0.6 s cut-away split (18 frames)
+    // came out with 0.98 s of silence, and the joined cut grew from 35.20 to 35.57 s (Dec 9 2026).
+    const silence = exactFrames ? exactFrames / fpsNum : Number.isFinite(timing[0]?.seconds) ? timing[0].seconds : null;
+    inputs.push('-f', 'lavfi', ...(silence ? ['-t', String(+silence.toFixed(6))] : []), '-i', 'anullsrc=r=48000:cl=stereo');
     audioMap = `${sources.length}:a`;
   }
   ff([...inputs, '-filter_complex', fc, '-map', '[vcolour]', '-map', audioMap,

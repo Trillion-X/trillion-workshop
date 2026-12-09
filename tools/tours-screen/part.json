@@ -15,7 +15,12 @@
     "show/walkthrough-events.ts",
     "do-work/walkthrough-progress.ts",
     "show/step-card.ts",
-    "do-work/tours.mjs"
+    "do-work/tours.mjs",
+    "web/src/take-me-there.json",
+    "web/src/workspace/first-use-tour.mjs",
+    "web/src/workspace/tour-words.json",
+    "web/src/workspace/tour-word-content.mjs",
+    "web/src/workspace/tours-screen.ts"
   ],
   "offers": [
     {

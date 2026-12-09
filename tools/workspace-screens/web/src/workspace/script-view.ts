@@ -14,7 +14,7 @@
 //   2. A browser that keeps nothing still switches; only the remembering is lost.
 
 import * as React from 'react';
-import { scriptViews } from './recording.mjs';
+import { scriptViews } from '../../../../record-voice-and-meetings/web/src/workspace/recording.mjs';
 
 export type ScriptView = ReturnType<typeof scriptViews>[number];
 

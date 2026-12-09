@@ -1,0 +1,15 @@
+{
+  "id": "move:workspace-screens-door-grant-screen-to-share-anything",
+  "about": "The grants screen (/grants: keep, list and stop the grants that let people or AIs run some of the person's tools at their door) moves from the retired workspace app to tool:share-anything, whose sharing.keep, sharing.list and sharing.withdraw it calls, as that tool's own screen with its offer row (tool:screen-door-grant); share-anything names the screen public for the page's screen mounts. The records place it reads (account-records.json, the signed-in page's saved records table) moves to tool:records-door, the records client, and is public there (dec8-d7, Dec 9 2026).",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/door-grant-screen.tsx", "to": "tools/share-anything/show/workspace/door-grant-screen.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/door-grant.mjs", "to": "tools/share-anything/show/workspace/door-grant.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/door-grant-words.json", "to": "tools/share-anything/show/workspace/door-grant-words.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/door-grant-approval.ts", "to": "tools/share-anything/show/workspace/door-grant-approval.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/door-grant-approval.json", "to": "tools/share-anything/show/workspace/door-grant-approval.json" },
+    { "from": "tools/workspace-screens/test/door-grant.test.mjs", "to": "tools/share-anything/test/door-grant.test.mjs" },
+    { "from": "tools/workspace-screens/test/door-grant-approval.test.ts", "to": "tools/share-anything/test/door-grant-approval.test.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/account-records.json", "to": "tools/records-door/show/workspace/account-records.json" }
+  ],
+  "replaces": []
+}

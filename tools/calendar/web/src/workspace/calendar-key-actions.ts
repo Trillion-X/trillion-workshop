@@ -18,8 +18,8 @@
 
 import type { NodeActionCapability, NodeRef } from '../../../../ui/show/node-actions';
 import { addDays } from '../../../../ui';
-import { KEYMAP, onMac, type EffectiveRow } from './keymap-runtime';
-import { shownChord } from './keymap.mjs';
+import { KEYMAP, onMac, type EffectiveRow } from '../../../../settings/web/src/workspace/keymap-runtime';
+import { shownChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import data from './calendar-key-actions.json';
 

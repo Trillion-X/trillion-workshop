@@ -5,6 +5,6 @@
     { "file": "scripts/screen-modules.mjs", "text": "\\b(?:screenModuleSpecs|buildScreenModules)\\b" },
     { "file": "scripts/workspace-pages.mjs", "text": "\\b(?:toolScreenSurfaces|readScreenModules)\\(" },
     { "file": "members-page/build.mjs", "text": "\\bregistryTextOf\\(screenModulesOf\\(" },
-    { "file": "examples/standalone-workspace/entry.ts", "text": "\\bimport .*?-screen-mount" }
+    { "file": "examples/standalone-workspace/entry.ts", "text": "\\bimport \\{ mount as \\w+ \\} from .*?-screen-mount" }
   ]
 }

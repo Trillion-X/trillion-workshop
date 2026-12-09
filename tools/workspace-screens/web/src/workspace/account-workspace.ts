@@ -20,32 +20,32 @@
 //   5. A catalogue row's screen is what its tool declares: the list answer's own, else the one this computer kept from
 //      the tool's last description (tool-catalogue-rows.mjs).
 
-import { keptAnswerOf, readJson, setPageDoor } from './api';
+import { keptAnswerOf, readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { answerAtTheDoor } from './account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
-import { keepPersonNotifications } from './person-notifications';
-import { pass, takeCallback } from './account-pass';
+import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
+import { pass, takeCallback } from '../../../../sign-in/show/workspace/account-pass';
 import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { sqlRecordsTransport } from './sql-records';
-import { runWorkshopTool } from './workshop-tool-api';
-import kept from './account-records.json' with { type: 'json' };
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import kept from '../../../../records-door/show/workspace/account-records.json' with { type: 'json' };
 import { answerTargets } from './targets';
-import { installScreenRunner } from './screen-runner';
+import { installScreenRunner } from '../../../../screens/web/src/workspace/screen-runner';
 import { screens } from './screen-mounts';
-import { offeredScreens, startScreenRecords, type ScreenRow } from './offered-screens';
+import { offeredScreens, startScreenRecords, type ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
 import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace';
 import { openRouted, routedRequests } from './routed-open.mjs';
 import { readStartupRecords, showRecords } from '../../../../records-door/show/records';
-import { keepShowRules } from './show-rules-live';
+import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
-import { toolScreenRequest } from './tool-screen-requests.mjs';
+import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers.ts';
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer } from 'offered-screen-rows';
-import { setOfferedRows } from './offered-rows';
+import { setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
 
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;

@@ -1,0 +1,2504 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner",
+  "why": "The spoken-output check on speak and speak#again was a sentence in the step's checks that nothing ran (T12, Dec 9 2026). It is now a grade-rule check (tools/workflows/recipe-check-kinds.json): after the step answers, the engine runs the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs) on grade_rule:one-voice-model-is-ming-tiny-with-sound-tags over exactly the rows the step names in its new speech answer (the database it kept them in and each take's Files identity), with no AI turn. A take with another voice model, or one no row holds, refuses the step; a judge that does not answer refuses it too. The step's words now say to keep each take as a thing row with its voice_model and to answer speech.",
+  "source_key": "explainer_personalised_enforces_the_voice_model_rule",
+  "steps": [
+    {
+      "step": "speak",
+      "original_step_sha256": "d67fcb040d11f36ad057f7c547d5945a840ad12c490b5ae165c6b518e8f132eb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every written line has its own audio file",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Every written line has its own audio file",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "voice_used",
+            "tool",
+            "audio"
+          ],
+          "value_after": [
+            "voice_used",
+            "tool",
+            "audio",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "voice_used",
+            "tool",
+            "audio"
+          ],
+          "value_after": [
+            "voice_used",
+            "tool",
+            "audio",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "c58cee13a751d3d06b50a9f4af231bc80b0fa6aa7031c4c7eee49ef10c2bce23"
+    },
+    {
+      "step": "speak#checks",
+      "original_step_sha256": "bff22d050d22fe1f6f8800f7a88f06e2e93370a5ef328ecc004334cace40225b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "speak",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "write-the-lines#answer",
+                        "lines",
+                        "*",
+                        "id"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak",
+                        "audio",
+                        "*",
+                        "line_id"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "speak",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "write-the-lines#answer",
+                        "lines",
+                        "*",
+                        "id"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak",
+                        "audio",
+                        "*",
+                        "line_id"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "speak#run-1",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "fc26b4bcfe49ad23ea988a8766466b1044dc6c51843240b5b79be3171bc35b09"
+    },
+    {
+      "step": "speak#wrong",
+      "original_step_sha256": "977d2e7cd20d83adfc77a1002bb6c183c44e3462aadff7d4aa997bab9d9cb39b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "speak#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Every written line has its own audio file",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "write-the-lines#answer",
+                  "lines",
+                  "*",
+                  "id"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "speak",
+                                "audio",
+                                "*",
+                                "line_id"
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Every written line has its own audio file",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "write-the-lines#answer",
+                  "lines",
+                  "*",
+                  "id"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "speak",
+                                "audio",
+                                "*",
+                                "line_id"
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#run-1",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "b057d09cc54684ecae8cd7171ef6618a6302ba0da3e2d72994007721d0cab862"
+    },
+    {
+      "step": "speak#again",
+      "original_step_sha256": "c3a2cd3773f0b295da3398dc5c72882c08576a98d93706aaab643170a80b27af",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every written line has its own audio file",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Every written line has its own audio file",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "voice_used",
+            "tool",
+            "audio"
+          ],
+          "value_after": [
+            "voice_used",
+            "tool",
+            "audio",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke.",
+          "value_after": "Pick the voice. Every voice of this video is made by one speech model, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the model of the owner's grade rule grade_rule:one-voice-model-is-ming-tiny-with-sound-tags), run on the person's computer through tool:say-with-a-voice-model, one sentence a call; no other speech model speaks. If input voice is 'stock-voice' (or left out), first make the voice's reference once: say stock_voice.reference_text with no reference, giving the tool the input voices [stock_voice.voice_row], voice stock_voice.voice_row.id and delivery {\"style\": stock_voice.style, \"seed\": stock_voice.seed}, and keep the sound in this run's folder as the reference (the same style, seed and words always make the same sound, byte for byte, measured Dec 9 2026). Then say every line of the video with that reference: give the tool the input voices [{id: stock_voice.voice_row.id, values: {engine: stock_voice.voice_row.values.engine, reference: that file, reference_text: stock_voice.reference_text}}], voice stock_voice.voice_row.id and delivery {\"seed\": stock_voice.seed}, so one fixed voice speaks the whole piece (likeness between lines 0.80 to 0.89, where the style alone gave 0.28 to 0.71). Never pick the voice by listening to candidates and never use a built-in speaker. If input voice is 'my-own-voice', say every line through the same tool with input own_voice_reference as the reference and the exact words said in it (the one clone engine, Ming), phrase by phrase so a long line cannot drift; this clones only the voice of the person running the workflow from their own recording, never anyone else's, and each result is compared to the reference voice with a speaker-embedding check before it is kept. Ming speaks faster than a learner follows, so slow every kept line with ffmpeg atempo set to stock_voice.tempo (the pitch is kept) and keep the loudness the tool made. Read every kept line back with tool:transcribe-file and say it again when its words differ from the line's 'spoken' text. Cap any silence longer than 0.24 seconds to 0.24 seconds, but only where a loudness check in 0.03-second windows confirms it is silent. Save each line as an audio file and record its path and length; the answer's voice_used and tool name the Ming model that spoke. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "write-the-lines#answer",
+                "lines",
+                "*",
+                "id"
+              ],
+              "kind": "covers",
+              "path": [
+                "this",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "says": "Every written line has its own audio file"
+            },
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "voice_used",
+            "tool",
+            "audio"
+          ],
+          "value_after": [
+            "voice_used",
+            "tool",
+            "audio",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "cd3965f0018719e9d6f184d1e12a385c28f402312297b5edad2aa1a6696c17de"
+    },
+    {
+      "step": "speak#again#checks",
+      "original_step_sha256": "0bf316228ca54fe50e981f934daf011cf5451785141256b39cc870566fd86f6f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "speak#again",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "write-the-lines#answer",
+                        "lines",
+                        "*",
+                        "id"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak#again",
+                        "audio",
+                        "*",
+                        "line_id"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "speak#again",
+                "audio",
+                "*",
+                "line_id"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "write-the-lines#answer",
+                        "lines",
+                        "*",
+                        "id"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak#again",
+                        "audio",
+                        "*",
+                        "line_id"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "speak#again#run-1",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "abf42d128223bc923259808e84537d2fe1220927cefc9276f4fc4a4d24303900"
+    },
+    {
+      "step": "speak#again#wrong",
+      "original_step_sha256": "7247e9f5390f8f98169cdf9bc74f1b3898a569646fbdf8b34c9d55e774a78454",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "speak#again#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Every written line has its own audio file",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "write-the-lines#answer",
+                  "lines",
+                  "*",
+                  "id"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "speak#again",
+                                "audio",
+                                "*",
+                                "line_id"
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Every written line has its own audio file",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#again#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "write-the-lines#answer",
+                  "lines",
+                  "*",
+                  "id"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "speak#again",
+                                "audio",
+                                "*",
+                                "line_id"
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#again#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "speak#again#run-1",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "1c6d42d23f184784cc1a4eafe15119db2fffb756b8bc11353282c2f25efe593a"
+    },
+    {
+      "step": "speak#unjudged-1",
+      "added_step": {
+        "id": "speak#unjudged-1",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "speak#run-1",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "4c730072eba426b2a982bbcd8aa7e90750ff0cf2fab02ec9a800aecff305ffc8"
+    },
+    {
+      "step": "speak#run-1",
+      "added_step": {
+        "id": "speak#run-1",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "speak",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "speak#run-1",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "speak"
+          }
+        }
+      },
+      "corrected_step_sha256": "33c46e06eeede0f30266ede06a003b5ea181d30efe38c5ba22c0c1f5bd0cd3a9"
+    },
+    {
+      "step": "speak#again#unjudged-1",
+      "added_step": {
+        "id": "speak#again#unjudged-1",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "speak#again#run-1",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "e082f317dcd46cd1bbe5a7f34219d9d5b1b7f98d25417b3cfbf6ef19eedc35f8"
+    },
+    {
+      "step": "speak#again#run-1",
+      "added_step": {
+        "id": "speak#again#run-1",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "speak#again",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "speak#again",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "speak#again#run-1",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "speak#again"
+          }
+        }
+      },
+      "corrected_step_sha256": "799d3997998d91415716a1b650619d722cf1b9bcf10de631f1734d891d3220b4"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "speak#checks",
+            "from": "speak",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "speak#again#checks",
+            "from": "speak#again",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "speak",
+            "to": "speak#run-1",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "speak#run-1",
+            "to": "speak#unjudged-1",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "speak#run-1",
+            "to": "speak#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "speak#again",
+            "to": "speak#again#run-1",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "speak#again#run-1",
+            "to": "speak#again#unjudged-1",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "speak#again#run-1",
+            "to": "speak#again#checks",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

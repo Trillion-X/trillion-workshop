@@ -1,0 +1,47 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-3",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 3 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/keymap.json",
+      "to": "tools/settings/web/src/workspace/keymap.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/keymap.mjs",
+      "to": "tools/settings/web/src/workspace/keymap.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/lazy-screen.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/lazy-screen.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/linked-ask.ts",
+      "to": "tools/what-is-waiting-on-me/web/src/workspace/linked-ask.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/memory-budget.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/memory-budget.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/message-files.json",
+      "to": "tools/messages-screen/web/src/workspace/message-files.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/owner-places.json",
+      "to": "tools/settings/web/src/workspace/owner-places.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/owner-routes.json",
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/pdf-reader-served.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/pdf-reader-served.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/quiet-send-check.json",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json"
+    }
+  ],
+  "replaces": []
+}

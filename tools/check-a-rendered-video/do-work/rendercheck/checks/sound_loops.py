@@ -46,7 +46,7 @@ def runs(evs, max_gap):
 def run(ctx):
     c = ctx.cfg['sound_loops']
     x, sr = sfx.samples(ctx)
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     purposes = (ctx.spec or {}).get(c['purpose_key'], {}) or {}
     out, checked = [], 0
     for r in runs(sfx.events(ctx), c['max_gap_s']):

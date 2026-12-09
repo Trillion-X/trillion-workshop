@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderAView } from './render-a-view.ts';
+import { renderAView, showInABrowser } from './render-a-view.ts';
 
 const entry = new URL('../show/PairShowcase.tsx', import.meta.url).pathname;
 const whole = (id: string, place: number, featured = false) => ({ id, place, title: `Pair ${id}`, caption: '', featured, video: { label: '', video: `${id}.mp4`, start_s: 0 } });
@@ -13,11 +13,13 @@ test('the featured pair is large and every other pair is in the carousel: all fi
   assert.match(html, /src="\/files\/c\.mp4#t=0\.1"/);
 });
 
-test('the carousel has its arrows and dots', async () => {
-  const html = await renderAView(entry, { pairs: five });
-  assert.match(html, /data-direction="previous"/);
-  assert.match(html, /data-direction="next"/);
-  assert.match(html, /bf-media-carousel__dots/);
+// The shared carousel (tools/ui/show/media-carousel/MediaCarousel.tsx) draws its arrows and dots once it has measured that its
+// cards overflow the rail, so they are looked for in a browser page 1100px wide, after the page has drawn.
+test('the carousel has its arrows and dots', async t => {
+  const page = await showInABrowser(t, entry, { pairs: five });
+  for (const selector of ['[data-direction="previous"]', '[data-direction="next"]', '.bf-media-carousel__dots']) {
+    assert.ok(await page.until(`document.querySelector(${JSON.stringify(selector)}) !== null`), selector);
+  }
 });
 
 test('with no marked pair the first is featured; with one pair there is no carousel; with none nothing is drawn', async () => {

@@ -32,7 +32,7 @@ import data from '../../../../set-up-my-account/read-data/show-rules.json';
 import sharing from '../record-sharing.json';
 import { typesOf } from './show-rules.mjs';
 import { readSavedRecordFromOwner, updateSavedLabelValueDurably } from '../../../../records-door/show/records';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 
 type Preset = { id: string; label: string; inherits?: string[]; rules?: unknown[] };
 type Person = { principal: string; key_blake3: string };

@@ -25,7 +25,7 @@ import { formatBytes } from '../../../../ui/show/notifications/notification-cent
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import operators from '../../../../formula-engine/rules/rule-operators.json';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 export type ReleaseRule = { id: string; label: string; on: boolean; when: RuleGroup | null; after_days: number | null; storage_above_bytes: number | null; order: string };
 type Fact = { id: string; label: string; kind: string; icon?: string };

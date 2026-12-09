@@ -3,7 +3,7 @@
 // Purpose
 //   Says many lines in the person's voice in one run on this computer, with the speech model loaded once per warm
 //   program (read-data/speak.mjs sayLines). The request is JSON on standard input:
-//     { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, lanes?, speech_python?, models? }
+//     { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, speech_python?, models? }
 //   and { result: { said: [...] } } (or { error }) is printed on the last line. A workflow step on this computer runs it
 //   directly (code on this computer runs directly; no engine call).
 //

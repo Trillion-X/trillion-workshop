@@ -13,6 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'do-work'))
 
+import drawn_spec  # noqa: E402
 import measure_a_cut  # noqa: E402
 
 STAND_IN = HERE / 'fixtures' / 'stand_in_word_timer.py'
@@ -308,6 +309,25 @@ class MeasureACut(unittest.TestCase):
                 self.assertEqual((got['read']['value'], got['read']['detail']['overlays']), (2.85, 1))
                 self.assertEqual((got['captions']['value'], got['captions']['detail']['groups']), (0, 2))
                 self.assertEqual(got['zone']['value'], 1)
+
+    def test_a_cut_with_none_of_a_kind_meets_its_check_once_its_spec_is_read_and_is_not_run_without_one(self):
+        # Dec 9 2026: a cut with no timed text overlay came back passed null; its verdict was written failed and the piece gate refused it
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]
+        captions_only = {'events': [SPEC['events'][1]]}
+        nothing_on_it = {'settings': {}, 'spec': {'id': 'cut', 'events': []}, 'out': '/o'}
+        for spec, met in ((captions_only, {'read'}), (nothing_on_it, {'read', 'captions'})):
+            with self.subTest(events=len(drawn_spec.drawn_spec(spec)['events'])):
+                code, r = run(self.request(checks, spec=spec), self.folder / 'w18')
+                got = {c['id']: c for c in r['checks']}
+                for name in met:
+                    self.assertEqual((got[name]['passed'], got[name]['value']), (True, None))
+                    self.assertIn('nothing of this kind', got[name]['empty_set'])
+                self.assertEqual((code, r['not_run'], r['passed']), (0, [], True))
+        self.assertEqual(got['read']['detail'], {'overlays': 0, 'events_in_spec': 0, 'follows_speech': False})
+        code, r = run(self.request(checks, spec=None), self.folder / 'w19')
+        self.assertEqual((sorted(r['not_run']), r['passed']), (['captions', 'read'], False), 'no spec handed: what is on screen was never read')
+        self.assertTrue(all('no overlay spec was handed' in c['not_run'] and c['passed'] is None for c in r['checks']))
 
     def test_a_spec_or_words_in_a_shape_it_does_not_read_are_refused_by_name_and_only_their_checks_are_not_run(self):
         # Dec 9 2026, cut 1f:a4f6a8bc: a spec read as "nothing of this kind in the cut" and words read as none failed nothing honestly

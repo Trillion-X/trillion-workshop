@@ -7,7 +7,7 @@ A pass starts with two cheap reads: origin's main (`git ls-remote`, no fetch) an
 
 ## What one pass does
 
-It refuses and touches nothing when the checkout is not on branch `main`, when `.git/index.lock` exists, when a merge, rebase, cherry-pick or revert is in progress, or when `git fetch origin` fails.
+It refuses and touches nothing when the checkout is not on branch `main`, when `.git/index.lock` exists, when a merge, cherry-pick or revert is in progress, when a rebase is in progress that the section below does not end, or when `git fetch origin` fails.
 
 Otherwise, in order:
 
@@ -21,9 +21,41 @@ Otherwise, in order:
    - anything else (someone's edit, an untracked file, a local deletion): kept, with the reason.
 3. **Move.** HEAD and the index go to `origin/main` with `git reset --mixed`. The working tree is not touched by this step. HEAD is re-read just before it; if it moved, the pass stops and the next one retries.
 4. **Write.** Clean paths take origin's bytes with `git checkout origin/main -- <path>`, only if the bytes still match what step 2 saw.
-5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, proof}` (the proof is the sha256 of its whole bytes from that history). This pass removes nothing: disk-guard's removal list does, reading the proof back first. Untracked files origin deleted also need their bytes in this pass's rescue ref.
+5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, origin: {repo, commit, path}}` (a commit of origin's history that holds its bytes at that path), and the same list is written to `.git/keep-the-shared-checkout-current.removal.json`. This pass removes nothing: disk-guard's checkout removal pass reads that file for every shared checkout and removes each entry after reading the blob itself and comparing it with the file.
+
+The pass adds the working state with `diff.ignoreSubmodules=all`: a repository nested in an untracked folder is added as one entry and git does not run `git status` inside it on every pass (Dec 9 2026: four nested Workshop clones made `git add -A` take 702 s of a 719 s pass). Untracked files origin deleted also need their bytes in this pass's rescue ref.
 
 It never runs `git reset --hard`, `git clean`, `git push`, `git gc`, or `rm`.
+
+## Ending a stuck rebase
+
+A rebase left in the shared checkout (it stopped, and nobody continued it) held every later pass off, and `git rebase --quit` is refused there for every lane because it writes `refs/stash` for an autostash. `do-work/end-a-redundant-rebase.mjs` ends it when nothing it still has to do is missing from origin. After `git fetch origin`, the rebase is ended only when all of these hold; any other rebase is refused as before, with the reason after "not ended:":
+
+- the rebase is a merge-backend rebase (`rebase-merge/`) of `refs/heads/main`, and no merge, cherry-pick, revert or `rebase-apply` is also in progress;
+- every line of `rebase-merge/git-rebase-todo` is a pick, reword, edit, squash or fixup of a commit, or a drop, noop or break (an exec, label, reset, merge or update-ref refuses);
+- each of those commits, and the commit the rebase stopped on (`rebase-merge/stopped-sha`, else `REBASE_HEAD`), is an ancestor of origin/main or has a patch id origin/main already holds (`git cherry origin/main COMMIT COMMIT^` marks it `-`); a merge commit, a root commit or a commit missing from the repository refuses;
+- the autostash, when `rebase-merge/autostash` names one, is a commit in this repository.
+
+Then, in this order, and each read back before the next step:
+
+1. The index is kept as a commit under `refs/rescue/keeper-rebase-<YYYYMMDD-HHMMSS>/index`, and the working tree (untracked files included, ignored files not) as a commit on it under `.../tree`. Both are built in a private copy of the index; the real index is not written. A path a conflict left unmerged is left out of the index commit and named in its message; its bytes are in the `tree` commit. A file git cannot read refuses the ending, since a rescue that misses bytes is not a rescue.
+2. The commit HEAD is on is kept as `.../head` (a commit the rebase made and no branch holds).
+3. The autostash commit is kept as `.../autostash`.
+4. `rebase-merge/` and `REBASE_HEAD` are removed from the git folder (what `git rebase --quit` removes, without its `refs/stash`), and HEAD is made `refs/heads/main` again with `git symbolic-ref`. The working tree is not touched.
+5. The pass goes on as normal: rescue ref, `reset --mixed` to origin/main, clean paths written. Other lanes' edits stay in the working tree as uncommitted changes.
+
+The pass's JSON line has `rebase_ended`: `{refs: {head, index, tree, autostash?}, commits, head}`, or null. It never runs `reset --hard`, `clean`, `stash` or `rebase --quit`.
+
+## Keeping the engine's place
+
+The engine hands a held value to a tool of a place it keeps only when the tool's code is the code its owner kept (`tools:place` seals each tool's code digest). A checkout that is itself the place serves new code as soon as a pass moves it to origin/main, and every keyed tool is refused (`tools_tool_place_code_not_approved`) until the place is kept again. So, when the command line gives `--keep-place-command CMD` (the engine's command) and the pass ends `ran` or `current`, `do-work/keep-the-place-at-the-checkout.mjs` keeps the place when the checkout holds nothing unmerged:
+
+- HEAD is origin's main, and `git status --porcelain --untracked-files=all` under the folder of tool folders (`--keep-place-packages`, default `tools`) is empty: no changed, deleted, staged or untracked path.
+- Then it runs `CMD run-an-engine-operation tools:place '{"source":LABEL,"place":PLACE}' --address @tools [--pin PIN]`, where LABEL is `--keep-place-label` (default `workshop`) and PLACE is the `place` of the engine's kept entry, the file `--keep-place-entry` names (the engine's own name for the folder; with no entry yet, `{"at": ROOT}`). An entry whose place is another folder than `--root` is refused: moving a place is the place mover's work. The answer must name HEAD and be sealed, and the tree is read again afterwards: a path edited during the keeping is reported as held back.
+- Otherwise nothing is kept, and the first 20 paths that hold it back are recorded with their count.
+- A checkout already kept at this commit, with the digest recorded here still the engine's entry's, is not kept again.
+
+The pass's JSON line gains `place` (right after `outcome`): `{outcome: kept | already-kept | held-back | refused | error, head, kept?: {commit, digest}, held_back?: {count, paths}, why?}`. The same is recorded in `.git/keep-the-shared-checkout-current.place.json`, rewritten only when it changes. Without `--keep-place-command` nothing is kept and `place` is absent.
 
 ## Output
 
@@ -34,7 +66,11 @@ One JSON line on stdout: `outcome` (`ran`, `refused`, `stopped`, or `error`), `w
 | File | Purpose |
 |------|---------|
 | `do-work/keep-the-shared-checkout-current.mjs` | `keepCurrent(root, { now, beforeReset })` and its command line `--root <checkout>`. |
-| `do-work/git-in-a-declared-folder.mjs` | The one way a Workshop tool runs git in a granted folder: `git`, `gitOrNull`, `refusingState` (index lock, merge, rebase, cherry-pick, revert), `blobsAt`, `workingState`, `dirtyPaths`, `gitPathIn`. Any tool that runs git from a scheduled wake imports it (`../../keep-the-shared-checkout-current/do-work/git-in-a-declared-folder.mjs`). |
+| `do-work/end-a-redundant-rebase.mjs` | `endRedundantRebase(root, { stamp })`: the ending above; null when the state is not a lone merge-backend rebase, `{refused}` or `{ended}`. |
+| `test/end-a-redundant-rebase.test.mjs` | A fixture repository (bare origin, publisher, shared checkout) with a stuck rebase: redundant picks end it with the index, tree and head kept and an untracked file, an unstaged edit and a staged file still in place; a pick not on origin refuses and saves nothing; an exec line refuses; an autostash is kept under refs/rescue with nothing in refs/stash; a rebase of another branch refuses. |
+| `do-work/keep-the-place-at-the-checkout.mjs` | `keepThePlace(root, { command, entry, label, packages, pin, origin })`: the keeping above. |
+| `test/keep-the-place-at-the-checkout.test.mjs` | Temporary repositories and a stand-in engine command: clean kept, already kept, kept again after a new commit or another digest, a changed, deleted, staged or untracked path held back (first 20 named), HEAD not origin's held back, an entry at another folder refused, a wrong or unsealed answer refused, an edit during the keeping held back, and the pass's command line. |
+| `do-work/git-in-a-declared-folder.mjs` | The one way a Workshop tool runs git in a granted folder: `git`, `gitOrNull`, `refusingState` (index lock, merge, rebase, cherry-pick, revert), `blobsAt`, `workingState`, `dirtyPaths`, `gitPathIn`, `addWorkingState` (the working tree into a private index) and `GIT_AUTHOR` (the identity rescue commits carry). Any tool that runs git from a scheduled wake imports it (`../../keep-the-shared-checkout-current/do-work/git-in-a-declared-folder.mjs`). |
 | `test/keep-the-shared-checkout-current.test.mjs` | Temporary repositories (a bare origin, a publisher, the shared checkout): a dirty overlap kept, an untracked clash kept with origin's version not written, an origin delete of a dirty file kept, an origin delete of a clean file moved to the Trash, HEAD moving mid-pass stops it, unpushed commits saved and reported, a recently edited file skipped and then written by the next pass, and `index.lock` a no-op. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:keep-the-shared-checkout-current`, a `computer` run with `use-git-in-a-folder` (the granted checkout folder; the wake's switch input names it under `computer`), and its wake `every-five-minutes` (every 5 minutes, UTC). |
 | `part.json` | The pass is public. |

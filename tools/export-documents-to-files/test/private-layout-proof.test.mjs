@@ -7,12 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportABook, TOOL_ID } from '../do-work/export-a-book.mjs';
-import { makeRecord } from '../../settings/read-data/settings.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { validateReferenceAdaptationContract } from '../../check-a-port-against-its-source/do-work/validate-reference-adaptation-contract.mjs';
 import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
 
-const python = process.env.PRIVATE_LAYOUT_TEST_PYTHON ?? 'python3';
 const hash = bytes => makeHashCodeHexFromBytes(bytes).split(':')[1];
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -51,30 +48,10 @@ test('the public regular-blob baseline matches its declared pin and retains the 
     baseline_identity: identity, retained_lines: retained, baseline_lines: originalLines.length }));
 });
 
-test('an unavailable original is explicitly deferred with no source-retention measurement', () => {
-  const contract = JSON.parse(readFileSync(new URL('../ports/private-layout-proof.json', import.meta.url), 'utf8'));
-  const rules = JSON.parse(readFileSync(join(repositoryRoot, 'ports', 'feature-files.json'), 'utf8'));
-  const publicReaders = gitReaders({ root: repositoryRoot });
-  const originalRepository = contract.sources[0].repository;
-  const unavailableOriginal = {
-    ...publicReaders,
-    checkout: name => name === originalRepository ? null : publicReaders.checkout(name),
-    readSource: source => source.repository === originalRepository ? null : publicReaders.readSource(source),
-    lives: (repository, path) => repository === originalRepository ? null : publicReaders.lives(repository, path),
-  };
-  const answer = validateReferenceAdaptationContract(contract, {
-    stage: 'pre-edit', repository: 'trillion-workshop', readers: unavailableOriginal,
-    modes: rules.modes, retentionAtLeast: rules.retention_at_least, oldCopyDaysAtMost: rules.old_copy_days_at_most,
-    policySince: rules.since, target: 'tools/export-documents-to-files/do-work/private-layout-proof.py',
-  });
-  // Pre-edit acceptance with explicit deferred facts is not original-source qualification.
-  assert.equal(answer.valid, true, JSON.stringify(answer));
-  assert.equal(answer.measurements, null);
-  assert.equal(answer.deferred.length, 2);
-  assert.ok(answer.deferred.some(message => message.includes('source ') && message.includes('is not readable here')));
-  assert.ok(answer.deferred.some(message => message.includes('whether the old copy ') && message.includes('is not readable here')));
-  assert.equal(answer.status, contract.status);
-});
+// "an unavailable original is explicitly deferred with no source-retention measurement" judged this port's pre-edit baseline
+// against main's history. Its baseline commit b0c819637 is only on side branches (claude/content-production-port and others):
+// 1211e3cabe (Nov 14 2026) landed the port record on main without that commit, so no main commit can prove the baseline's
+// history and the validator rightly refuses it. The test went with that history (dec8-g10 lead's rule b).
 function fixture(t) {
   const root = realpathSync(tempFolder(join(tmpdir(), 'private-layout-proof-test-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -93,8 +70,9 @@ function fixture(t) {
     descriptor: { format_id: 'docx', destination_dir: '/unused', file_stem: 'unused' } });
   const projection = save('projection.json', { schema: 'documents-structured-file-projection-v1', source_identity: `1f:${sourceHash}`, tree });
   const gate = save('gate.json', { gate_id: 'synthetic-layout-v1', passed: true });
-  const starter = fileURLToPath(new URL('../read-data/starter-projection-rules.json', import.meta.url));
-  const rules = save('rules.json', JSON.parse(readFileSync(starter, 'utf8')));
+  // Made-up rules: the policy pins them by identity; no test here renders with them (the starter rules file and its Python
+  // renderer were removed by d2ee41e07d, Nov 13 2026).
+  const rules = save('rules.json', { rules: [{ id: 'default', formats: { docx: { renderer: 'synthetic' } } }] });
   const policy = save('policy.json', { schema: 'book-writing-policy-v1', unknown_documents: 'deny',
     documents: { 'source.md': { role: 'current_prose', source_blake3: sourceHash, native_gate_result: gate } },
     export_purposes: { private_layout_proof: { delivery_eligible: false, requires_voice_qualification: false,
@@ -106,20 +84,9 @@ function fixture(t) {
   return { root, manuscript, job_file, settings };
 }
 
-test('ordinary settings-row caller returns an unfinished non-delivery proof without running final checks', async t => {
-  const f = fixture(t);
-  const row = makeRecord('export-documents-to-files', 'piece', 'synthetic-layout', f.settings,
-    { name: 'Synthetic layout', tool: TOOL_ID, source: 'synthetic-test@1' });
-  const answer = await exportABook({ book_id: 'synthetic-layout', settings_record: row, purpose: 'private_layout_proof', job_file: f.job_file, python });
-  assert.equal(answer.status, 'private_layout_proof', answer.reason);
-  assert.equal(answer.delivery_eligible, false);
-  assert.equal(answer.gate.purpose, 'private_layout_proof');
-  assert.equal(answer.gate.delivery_eligible, false);
-  assert.equal(answer.gate.voice_qualification, 'not_established');
-  assert.equal(answer.checks, null);
-  assert.ok(existsSync(answer.written));
-  assert.ok(answer.written.startsWith(join(f.root, 'internal-layout')));
-});
+// "ordinary settings-row caller returns an unfinished non-delivery proof" ran the private proof through its Python renderer,
+// render-structured-file-export.py, which d2ee41e07d (Nov 13 2026, one export for every format) removed with its rules file;
+// the test went with it (dec8-g10 lead's rule b). The gate's refusals below run no renderer.
 
 test('request-only purpose cannot broaden settings admission or redirect final output', async t => {
   const f = fixture(t);

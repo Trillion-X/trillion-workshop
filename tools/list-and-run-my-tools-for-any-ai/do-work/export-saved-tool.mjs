@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs';
@@ -138,9 +137,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
       const input = JSON.parse(readFileSync(0, 'utf8'));
       console.log(JSON.stringify({ result: exportSavedToolSnapshot(input, process.argv[3]) }));
     } else {
-      const { runInDatabase } = await import('./publish-tool-in-database.mjs');
-      const requirePostgres = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
-      console.log(JSON.stringify(await runInDatabase(exportSavedTool, () => ({ default: requirePostgres('pg') }))));
+      throw new Error('Supply --from-snapshot and the tools folder; exporting from a database is export-saved-tool-from-database.mjs.');
     }
   } catch (error) {
     console.log(JSON.stringify({ error: error.message }));

@@ -1167,7 +1167,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows",
-        "commit": "7d28782744bde73c89ca6394f4cbe199e1069d7a"
+        "commit": "2e8d05c095813b70c0d66d0e230790dcf7efbab7"
       },
       "synced": true,
       "projection": {
@@ -1177,10 +1177,10 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows"
       },
-      "copied_at_commit": "7d28782744bde73c89ca6394f4cbe199e1069d7a",
-      "copied_at_files_blake3": "1ed021d513709a96a1c093f5aea44583730973a0b461232c6683127f35097f29",
+      "copied_at_commit": "2e8d05c095813b70c0d66d0e230790dcf7efbab7",
+      "copied_at_files_blake3": "160b9797d5cc1a8798cc4ff7f4b77496d66d213a9421e7f9d6870ecf4b76c463",
       "files": {
-        "README.md": "a1c025c8ab9bbccdd1657c67a2e73fe263bd0eb46a499cbf5af807b39a3e7aaf",
+        "README.md": "b8bbaae21497e0e592cb01d511efa3af6a1218e98d16fbf56f1733f3ab940412",
         "branches/fires-when.json": "86f03c10c22560f4ef9f610ee0f5d06a51c837f887561ccdedea494293614db7",
         "citation-resolvers.json": "5553e3cd7f3e56263f0532c16aff8ced0283ef5508ee8cefb9692b9eb2aa42e2",
         "do-work/cancel-a-workflow-run.mjs": "b59cc91915a228af45de543df9e4e895672126d6894499bf4b59ec4d7b214e00",
@@ -1220,7 +1220,7 @@
         "read-data/ask-step-ids.mjs": "c5f05f30d3e9d87fb2407ebb830900c6dfdc1208d319da8efccfeb219a597460",
         "read-data/asked-steps.mjs": "36f5bb752285b66ef5d08d37df670530d0f35eb33056443ab18ba54742deb551",
         "read-data/candidate-rules.json": "a327b856b3ade0a57ee653c3535f372d5e725aa1e0598e8612a9bbf67b2efaac",
-        "read-data/check-bindings.mjs": "d08ca12a890c0e56d57cd3a3cd1c316db6e126125fbf93dbb915a2dba4a5f787",
+        "read-data/check-bindings.mjs": "9f872704cf4ddc3f04a24acb15277643676a551c734792b9b7f918a02ace1702",
         "read-data/checklist_rows.py": "d943c544b9f652d4774c4904dfa9334d1ac7b7339ddda56cd65a4035e24ecf11",
         "read-data/choose-the-workflows-that-fire.mjs": "48c666dd4c72dd40a20c9204d57286d44fd9f84c80f9e63a4c482d94e144f1e3",
         "read-data/citation-coverage.mjs": "a6ea35b31353cf40489cde1bd0d2c144b65c408a5212d60fee46cc3ac3d48110",
@@ -1260,9 +1260,9 @@
         "read-data/workflow-run-holder.mjs": "43c3fd282d1635b788dc4497c665c285f92be44fdb05d1cb5e241ed265101247",
         "read-data/workshop-tool-ids.mjs": "a540cd02ff43f5b1570b2724c8b373b5d95e111bdb29a12f1011fabde05855f1",
         "read-data/write-a-source-copy.mjs": "b65a4bcc4278a6915b867a58745aa8d6d0f234ce56457006379cd27c0500fe66",
-        "recipe-check-kinds.json": "bf0ee396f6fc089b54d0e8f6fe93e09cdfb0c58d92122d51d531ba0605ab017e",
+        "recipe-check-kinds.json": "bdd3e0bb2f06751bfa129e01e7a62f754d251c0e31e11e437da288c22abede7f",
         "recipe-wake-causes.json": "37ba5ace4fb10e057d83ec57606e7b07b972b9a6ca7af491ec6245c508be0ed1",
-        "sql/consent-stack.sql": "20249be69bb6e5b7f4608d626ab672791f25a35e9001ca0b8c7d445f7aefa377",
+        "sql/consent-stack.sql": "e425b0cd319bcb427eafb5fbe60525e6a2865773ded0c389632d646038fb1cc2",
         "sql/kept-schema-carries-a-fill.sql": "02ae19ea347563f4ec699ab335813ece8211445efd248c5373648268a2f514d7",
         "sql/piece-gate-tables.sql": "25d430ed80441212e4bf276b5b5dc46674d95f51cc476a6681a460ea1a95ec7d",
         "sql/piece-may-go-out.sql": "b84d6008b96eca1d34e37c298afdc63e5cd80471c6999874ab1d3bb3a255f80b",
@@ -1277,7 +1277,7 @@
         "test/cancel-a-workflow-run.test.mjs": "b663069fa18e005993625378ffa110ba51bf740cf6636fcf7d32ec8cdc790b53",
         "test/checklist-gate.test.mjs": "2672de291d643091133949c534329c138425664be353485878f3c0b776c3bb46",
         "test/citation-coverage.test.mjs": "237d345881b790917dce1f82ef6c0138fab36bda30614bd1a99d4285b9619e0c",
-        "test/consent-stack-sql.test.mjs": "04bea309e183a2f8646741bf5a183c97220a13b3646f415ab727a39df8d475ea",
+        "test/consent-stack-sql.test.mjs": "5999b2e06c6ed885fe8e15a070235572cc958f8c0856e5be00194c863af34df6",
         "test/correction-round.test.mjs": "5e18f65cf08511fbffd918a8771a48fc4bc90bd009042f295b431719291ab6e0",
         "test/derived-records.test.mjs": "bf4ae7e5219811a3aaf032b3168c51b02929b54cc97c6993b39be1debb94b503",
         "test/door-fake.mjs": "10d56e6324d1d717bc394738208c9363b8f883c051701fa4a272741dc1547dbe",
@@ -1292,6 +1292,7 @@
         "test/fixtures/postgres-workflow-reader.mjs": "1409c0f15b47bcf6a77c28a78cfe04e1557fdb70b746f83829e316ab019fc98d",
         "test/fixtures/run-one-enrolled-gauntlet-case.json": "0aee242d8ab108482fc39a511e8345193533ff98ad169dcb4777b8a80209ab3a",
         "test/given-exactly-when-empty.test.mjs": "3e9935d7d332f80e5da0c1327af9dc33e55b5d2449a7c7288451d3cc24cafe8c",
+        "test/grade-rule-check.test.mjs": "195f47cccce52226dd7575070c8e859e40b354abf1ef683da0b452abd51ff357",
         "test/host-actions-run-and-files.test.mjs": "489e8400b10d21021595d2a4fbefc475a2adb529d8921678038c9f6b4c7d0cfd",
         "test/host-actions.test.mjs": "05ea92a6c7bc0f4c6aba300047bb11cd3cfb7eb198cd70f5bf15ff2921163be0",
         "test/keep-tasks-stores.test.mjs": "256c88b7a21ce7744d973593b1a04dc98a8ac767dcb2dc1c77975bda9c6515e4",
@@ -1330,9 +1331,9 @@
         "use-case-catalog/do-work/render-public-catalog.mjs": "9da733f3e62d2a58b7254f1d723bbbc9a85d511d78b85c48876bd2a30e02c974",
         "use-case-catalog/test/render-public-catalog.test.mjs": "830b8dadc75d695bf500937f35c1729d7f1d11ac16ea4c9eac0da28d8fad868e",
         "what-this-tool-does-and-how-to-run-it.json": "a8def509e76673e4876f6384a3f6661b906b5bb2729b11b18b651f235d6063fb",
-        "ask-rights.json": "5287f0a338dcf8005a93063c4742da69189150af51769012b2bfa17caca2c53d",
+        "ask-rights.json": "25cb58db98c2fbe7c5607f58b5675989f2a22eb56b6b408311a7ba648b6a3a93",
         "ask-words.json": "6d27c69c37c9d6938e285ca9834bdd8d95f0654d6adc1e070df3e24221fef22d",
-        "run-end.json": "f29f447312067c8832fdd1f284d5be9965f062be74d20db24d3cc67c5e70c679"
+        "run-end.json": "cc153f4c2ccac416259d0d48625b1231518ad08c010ca26855d9993557e73e5b"
       },
       "needs_tools": [],
       "executable_files": []

@@ -5,8 +5,8 @@ import { Button, Input, Select, SelectItem, SelectPopup, SelectTrigger, SelectVa
 import { sourceProjectSelection, type VisualSelectionRef } from '../../../../ui/show/public-app-editor/selection-ref';
 import { FramesCanvas, type CanvasFrame } from '../../../../ui/show/frames-canvas/FramesCanvas';
 import BREAKPOINTS from '../../../../ui/show/public-app-editor/breakpoints.json';
-import { readJson } from './api';
-import { putSizesOnBoard, type BoardSpace } from './put-sizes-on-board';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { putSizesOnBoard, type BoardSpace } from '../../../../keep-a-space-board/src/put-sizes-on-board';
 import { nativeProjectFromXcodeDescriptor } from '../native-xcode-project.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

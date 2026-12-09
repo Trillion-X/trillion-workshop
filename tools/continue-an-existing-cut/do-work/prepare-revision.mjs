@@ -477,6 +477,79 @@ const EDIT_OPERATIONS = {
       return { target: { span: span.id }, before: span, after: replaced };
     },
   },
+  /**
+   * Cut away for a range inside a span and come back, the cut keeping its length: the span becomes up to three spans
+   * (`<id>:before`, `<id>:cut-away`, `<id>:after`, cut on the span's own frames). The middle shows `clip` for exactly the
+   * range's frames: another file (source with its identity, and in), or, with no source, the span's own file on the span's
+   * own clock (in defaults to where the range starts in it) framed anew by the clip's crop, reframe, framing and grade.
+   * With `fit` (the compositor's fitted cell: {fill: 'blur', cell: [W, H], inner: {x, y, w, h}, sigma?, dim?}) the middle is
+   * a one-cell split that lays the cropped picture at `inner` over a blurred copy of itself, so a picture can stay exactly
+   * where it already sat on screen (one panel of a stacked comparison shown alone).
+   * Narration, overlays and every other span are untouched, so the words and their times stay where they were.
+   */
+  'cut-away': {
+    fields: ['op', 'why', 'span', 'from', 'to', 'clip'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
+      if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can cut away (${op.span} is ${span.kind}).`);
+      const look = ['crop', 'reframe', 'framing', 'grade', 'flip', 'fit'];
+      // How another file's recording was encoded (recording-colour facts), so its grade reads it as the cut's other spans of it are read.
+      const colour = ['transfer', 'gamut', 'matrix', 'range', 'bits'];
+      fields(op.clip, ['source', 'identity', 'in', ...look, ...colour], `ops[${index}].clip`);
+      for (const key of colour) if (op.clip[key] !== undefined && !(key === 'bits' ? Number.isInteger(op.clip[key]) : typeof op.clip[key] === 'string')) refuse(`ops[${index}].clip.${key} must be ${key === 'bits' ? 'a whole number' : 'a word'}.`);
+      for (const key of look) if (op.clip[key] !== undefined && !['grade', 'flip'].includes(key) && !object(op.clip[key])) refuse(`ops[${index}].clip.${key} must be an object.`);
+      if (op.clip.grade !== undefined && typeof op.clip.grade !== 'string') refuse(`ops[${index}].clip.grade must be a filter string.`);
+      if (op.clip.flip !== undefined && !['h', 'v', 'hv'].includes(op.clip.flip)) refuse(`ops[${index}].clip.flip must be h, v or hv.`);
+      if (op.clip.fit !== undefined && op.clip.reframe !== undefined) refuse(`ops[${index}].clip gives fit or reframe, not both: a fitted cell places its own picture.`);
+      const own = op.clip.source === undefined;
+      if (own && op.clip.identity !== undefined) refuse(`ops[${index}].clip.identity goes with clip.source.`);
+      if (own && !look.some(key => op.clip[key] !== undefined)) refuse(`ops[${index}].clip shows the span's own picture unchanged; give a source or a new crop, reframe, framing or grade.`);
+      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      seconds(op, ['from', 'to'], index);
+      seconds(op.clip, ['in'], index);
+      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
+      const length = lengthOfSpan(span, rate);
+      if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
+      const from = op.from ?? 0, to = op.to ?? length;
+      if (to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
+      if (from <= 1e-9 && to >= length - 1e-9) refuse(`ops[${index}] cuts away for the whole of span ${op.span}; use replace-source or change-framing.`);
+      const frameOf = s => counted ? Math.round(s * rate) : null;
+      const timeOf = (f, s) => counted ? f / rate : s;
+      const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
+      if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
+      if (!own && !finite(op.clip.in)) refuse(`ops[${index}].clip.in must be the source second the cut-away starts at.`);
+      const start = finite(op.clip.in) ? op.clip.in : spanIn + a;
+      const source = own ? span.source : media.path;
+      let away;
+      if (op.clip.fit !== undefined) {
+        // A fitted cell: one source of a split, which the compositor draws full frame (its cell is the whole canvas).
+        const cell = { source, ...(media ? { identity: media.identity } : {}), in: start, out: start + duration };
+        for (const key of ['crop', 'flip', 'fit', 'grade']) if (op.clip[key] !== undefined) cell[key] = op.clip[key];
+        away = { id: `${span.id}:cut-away`, kind: 'split', layout: 'v', duration, sources: [cell], ...(span.muted === true ? { muted: true } : {}) };
+        if (op.clip.framing !== undefined) away.framing = op.clip.framing;
+      } else {
+        // The span's own file keeps the span's own fields (its look, bits, colour facts) under the new framing; another file starts bare.
+        away = own ? clone(span) : { kind: 'clip', ...(span.muted === true ? { muted: true } : {}) };
+        Object.assign(away, { id: `${span.id}:cut-away`, source, in: start, out: start + duration });
+        if (media) away.source_identity = media.identity;
+        for (const key of [...look, ...colour]) if (op.clip[key] !== undefined) away[key] = op.clip[key];
+      }
+      if (counted) away.frames = toF - fromF; else delete away.frames;
+      const part = (suffix, f0, f1, s0, s1) => {
+        const piece = clone(span);
+        Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
+        if (counted) piece.frames = f1 - f0;
+        return piece;
+      };
+      const replaced = [];
+      if (a > 1e-9) replaced.push(part('before', 0, fromF, 0, from));
+      replaced.push(away);
+      if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
+      segments.splice(at, 1, ...replaced);
+      return { target: { span: span.id }, before: span, after: replaced };
+    },
+  },
   /** Show a different recording in a span: its source file and, when given, its in and out. */
   'replace-source': {
     fields: ['op', 'why', 'span', 'source', 'identity', 'in', 'out'],
@@ -723,6 +796,29 @@ export function timelineOfEdit(edl) {
   return { segments, audio_segments, length_s: Math.round(at * 1000) / 1000 };
 }
 
+const rendererOf = (workshop, label) => {
+  const renderer = join(absoluteFile(workshop, label), 'tools', 'media-composition', 'do-work', 'render-an-edit.mjs');
+  if (!existsSync(renderer)) refuse(`The Workshop named to render has no media-composition renderer: ${renderer}`);
+  return renderer;
+};
+
+/**
+ * Render one edit into `out` with the named media-composition renderer and measure it. Not final: out/preview.mp4 at the preview
+ * budget (the renderer's --preview, which refuses a file over 2 Mbps). Final: out/cut.mp4 at the edit's own size.
+ * The answer names the file, its identity, the edit identity it came from and what the renderer measured.
+ */
+function renderEdit({ edl, renderer, out, final }) {
+  const output = join(out, final ? 'cut.mp4' : 'preview.mp4'), work = join(out, final ? 'render-work' : 'preview-work');
+  mkdirSync(work);
+  const started = Date.now();
+  const ran = spawnSync(process.execPath, [renderer, '--edl', JSON.stringify(edl), '--output', output, '--workdir', work, ...(final ? [] : ['--preview', 'true'])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(join(out, final ? 'render-stdout.txt' : 'preview-stdout.txt'), ran.stdout ?? '');
+  writeFileSync(join(out, final ? 'render-stderr.txt' : 'preview-stderr.txt'), ran.stderr ?? '');
+  if (ran.status !== 0 || !existsSync(output)) refuse(`The ${final ? 'render' : 'preview'} failed (exit ${ran.status}); its words are in ${join(out, final ? 'render-stderr.txt' : 'preview-stderr.txt')}.`);
+  return { file: output, identity: identityOfFile(output), role: final ? 'final' : 'preview', edl_identity: makeHashCodeHexFromBytes(Buffer.from(`${JSON.stringify(edl, null, 2)}\n`)),
+    seconds: Math.round((Date.now() - started) / 10) / 100, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
+}
+
 /**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
@@ -740,9 +836,9 @@ export function continueByOperations({ operationsFile, out }) {
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
   let renderer = null;
   if (operations.render !== undefined) {
-    fields(operations.render, ['workshop'], 'operations.render');
-    renderer = join(absoluteFile(operations.render.workshop, 'operations.render.workshop'), 'tools', 'media-composition', 'do-work', 'render-an-edit.mjs');
-    if (!existsSync(renderer)) refuse(`The Workshop named to render has no media-composition renderer: ${renderer}`);
+    fields(operations.render, ['workshop', 'final'], 'operations.render');
+    if (operations.render.final !== undefined && typeof operations.render.final !== 'boolean') refuse('operations.render.final must be true or false.');
+    renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
   }
   fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
   absoluteFile(operations.base.edl, 'operations.base.edl');
@@ -756,36 +852,55 @@ export function continueByOperations({ operationsFile, out }) {
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
   const timeline = timelineOfEdit(edl);
   writeFileSync(join(out, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`, { flag: 'wx' });
-  let rendered = null, made = [];
-  if (renderer) {
-    const output = join(out, 'cut.mp4'), work = join(out, 'render-work');
-    mkdirSync(work);
-    const ran = spawnSync(process.execPath, [renderer, '--edl', JSON.stringify(edl), '--output', output, '--workdir', work], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    writeFileSync(join(out, 'render-stdout.txt'), ran.stdout ?? '');
-    writeFileSync(join(out, 'render-stderr.txt'), ran.stderr ?? '');
-    if (ran.status !== 0 || !existsSync(output)) refuse(`The render failed (exit ${ran.status}); its words are in ${join(out, 'render-stderr.txt')}.`);
-    const identity = identityOfFile(output);
-    rendered = { file: output, identity, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
-    made = [{ file_identity: identity, kind: operations.kind, piece: operations.piece }];
-  }
+  // A revision is shown as a preview (540 rows, at most 2 Mbps; grade_rule:previews-are-played-not-exported) and is not kept in Files:
+  // its recipe is the edit. The full-size cut is made once, when the person accepts, by render-final (or render.final: true here).
+  const final = operations.render?.final === true;
+  const rendered = renderer ? renderEdit({ edl, renderer, out, final }) : null;
+  const made = final && rendered ? [{ file_identity: rendered.identity, kind: operations.kind, piece: operations.piece }] : [];
   const helper = fileURLToPath(import.meta.url);
   const receipt = {
-    protocol: 'cut-edit-operations/1', status: rendered ? 'rendered' : 'edit_written', ok: true, applied_at: new Date().toISOString(), applied_by: process.env.WF_ACTOR ?? null,
+    protocol: 'cut-edit-operations/1', status: !rendered ? 'edit_written' : final ? 'rendered' : 'preview_rendered', ok: true, applied_at: new Date().toISOString(), applied_by: process.env.WF_ACTOR ?? null,
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, rendered, made, approved: false,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
 }
 
+/**
+ * Accept a previewed revision: render its saved edit once at the edit's own size. The input is that revision's
+ * operations-applied.json; its edit is checked against the identity the receipt recorded, nothing is applied again. Writes
+ * cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity, kind, piece}] for the step that keeps it.
+ */
+export function renderFinalOfRevision({ receiptFile, out }) {
+  absoluteFile(receiptFile, 'the revision receipt');
+  absoluteFile(out, 'the output folder');
+  const finalPath = join(out, 'final-rendered.json');
+  if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const raw = readFileSync(receiptFile), receipt = JSON.parse(raw.toString('utf8'));
+  if (receipt.protocol !== 'cut-edit-operations/1' || !object(receipt.edl) || typeof receipt.render_workshop !== 'string') refuse('The file is not a revision receipt that named a Workshop to render with.');
+  const edlBytes = readFileSync(receipt.edl.file), edlIdentity = makeHashCodeHexFromBytes(edlBytes);
+  if (edlIdentity !== receipt.edl.identity) refuse(`The revision's edit changed: ${receipt.edl.file} is ${edlIdentity}, not ${receipt.edl.identity}.`);
+  mkdirSync(out, { recursive: true });
+  const rendered = renderEdit({ edl: JSON.parse(edlBytes.toString('utf8')), renderer: rendererOf(receipt.render_workshop, 'the receipt render_workshop'), out, final: true });
+  const result = {
+    protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: receipt.piece, kind: receipt.kind,
+    revision: { receipt: receiptFile, identity: makeHashCodeHexFromBytes(raw) }, edl: receipt.edl, rendered,
+    made: [{ file_identity: rendered.identity, kind: receipt.kind, piece: receipt.piece }], approved: false,
+  };
+  writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+  return { ...result, receipt: finalPath };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
-    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations]');
+    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations', 'render-final'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations|render-final]');
     const options = { settingsFile: resolve(args[1]), out: resolve(args[3]) };
     const result = args[5] === 'apply-operations' ? continueByOperations({ operationsFile: options.settingsFile, out: options.out })
+      : args[5] === 'render-final' ? renderFinalOfRevision({ receiptFile: options.settingsFile, out: options.out })
       : args.length === 4 || args[5] === 'prepare' ? prepareRevision(options) : revisionCompanions({ ...options, repair: args[5] === 'repair-companions' });
     console.log(JSON.stringify({ result }));
   } catch (error) { console.log(JSON.stringify({ error: error.message })); process.exitCode = 1; }

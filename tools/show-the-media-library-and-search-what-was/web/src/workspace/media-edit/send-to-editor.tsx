@@ -12,13 +12,13 @@
 //      store changes and only an accepted, saved Filmcraft project offers Open. Retries reuse the same press.
 //   4. Every control is a shared part (Container, Text, Button, Select, Input, Dropzone).
 
-import { openFile } from '../../../../../workspace-screens/web/src/workspace/open-screen';
+import { openFile } from '../../../../../organize-the-sidebar/show/workspace/open-screen';
 import React from 'react';
 import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text, downloadBlob } from '../../../../../ui';
 import { LazyDropzone as Dropzone, LazyDropzoneEmptyState as DropzoneEmptyState } from '../../../../../ui/show/kibo/LazyDropzone';
 import handoff from '../../../../../send-a-saved-edit-from-the-media-editor/src/editor-handoff.json';
-import { postJson, readFileBytes, readJson } from '../../../../../workspace-screens/web/src/workspace/api';
-import { uploadFiles } from '../../../../../workspace-screens/web/src/workspace/upload';
+import { postJson, readFileBytes, readJson } from '../../../../../send-requests-to-an-engine/show/workspace/api';
+import { uploadFiles } from '../../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import type { MediaEditPanelProps } from './panel-types';
 import { AI_WORK, onStoreChange } from '../../../../../records-door/show/store-changes';
 

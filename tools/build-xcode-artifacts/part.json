@@ -1,3 +1,6 @@
 {
-  "public": ["build/build-an-xcode-artifact.mjs"]
+  "public": [
+    "part.json",
+    "build/build-an-xcode-artifact.mjs"
+  ]
 }

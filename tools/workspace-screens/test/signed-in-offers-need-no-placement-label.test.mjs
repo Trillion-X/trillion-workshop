@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { surfaceOfScreenTool } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { sidebarCollections } from '../web/src/workspace/sidebar-lists.ts';
-import surfaces from '../web/src/workspace/surfaces.json' with { type: 'json' };
+import { sidebarCollections } from '../../organize-the-sidebar/show/workspace/sidebar-lists.ts';
+import surfaces from '../../organize-the-sidebar/show/workspace/surfaces.json' with { type: 'json' };
 import looks from '../../keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json' with { type: 'json' };
 
 const offer = (id, surface) => ({ id, label: `Screen ${id}`, screen: { kind: 'module', icon: 'Hand', surface: { sidebar_collection: 'everyday', ...surface } } });
