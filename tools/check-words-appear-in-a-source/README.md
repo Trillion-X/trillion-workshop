@@ -31,4 +31,4 @@ The last line is `{"result": {"checks": [{"id", "found", "speaker_seen", "verifi
 ## Dependencies
 
 **Depends on:** Python 3 standard library only (`urllib`, `html`, `re`, `json`).
-**Depended on by:** `tools/workflows/recipes/make-a-quote-card-deck.json` (its `check` step).
+**Depended on by:** `workflow:make-a-quote-card-deck` (its `check` step).

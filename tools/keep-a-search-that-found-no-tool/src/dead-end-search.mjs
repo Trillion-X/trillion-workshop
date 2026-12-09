@@ -4,7 +4,7 @@
 // This file is the rule only, values in and values out: which answer is a dead end, what job it counts as, and the
 // one record name a job is kept under. The record itself (the job, how many times it was asked, first and last time,
 // the refresh window and the sweep) is kept in the person's own store by workflow:keep-a-search-that-found-no-tool
-// (tools/workflows/recipes/keep-a-search-that-found-no-tool.json), so no store is named here.
+// (workflow:keep-a-search-that-found-no-tool), so no store is named here.
 //
 // Non-negotiable invariants:
 //   1. The shortest job worth keeping, the cut, the ignored jobs and the words are DATA (./dead-end-search.json).

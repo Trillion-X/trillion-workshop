@@ -7,9 +7,12 @@ Only the voice of the reference is ever cloned, and the reference must be a clea
 agreed to be cloned. A span whose speaker does not match the reference (speaker_check.py, the settings'
 speaker_similarity_min) is refused and keeps its best remaster. A span needs its words with times (spans.json `words`).
 
-Model: the voice-cloning text-to-speech model named in the settings' clone_model (any model mlx-audio loads that takes a reference recording), run locally.
-What the model's generate call takes beyond the recording is the settings' clone_generate (Qwen3-TTS: {"ref_text": "{reference_text}"}), never a branch on the
-model's name; the sample rate is read from the model (sr, else sample_rate).
+Model: the voice-cloning text-to-speech model named in the settings' clone_model, run locally through mlx-audio: the speech tool's one clone
+engine, Ming-3.0-TTS Tiny BF16 (mlx-community/Ming-3.0-tts-tiny-bf16, the engine of tools/generate-speech/read-data/speak.json that takes a
+reference). What the model's generate call takes beyond the recording is the settings' clone_generate (Ming Tiny: {"ref_text":
+"{reference_text}", "lang_code": "en", "max_tokens": 500}), never a branch on the model's name; the sample rate is read from the model (sr, else
+sample_rate). Every text is said one sentence a generate call, the sentences joined by a pause (phrases.PAUSE) of quiet: Ming Tiny ends a call at
+its first sentence end, so a second sentence said in the same call is lost (measured Dec 8 2026).
 Lines with no graded recording (a bridge line has only its words): "lines": [{"id", "text"}] in the request clones each from its words alone, whisper-read
 to zero word errors, finished like a span (loudnorm) and written to <output>/lines/<id>.wav, its likeness to the reference measured over its speech; answered
 in <output>/lines/lines.json. No spans file or grade is needed for them.
@@ -27,6 +30,7 @@ span with the same reference and settings reads it back instead of cloning again
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -44,13 +48,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
 import grade_and_repair_speech as grader  # noqa: E402
 import kept_grades  # noqa: E402
 import measure  # noqa: E402
-from phrases import phrases  # noqa: E402
+from phrases import PAUSE, phrases  # noqa: E402
 import reading  # noqa: E402
 import speaker_check  # noqa: E402
 import settings as settings_file  # noqa: E402
 import spans as spans_file  # noqa: E402
 
 SR = 48000
+SENTENCE_ENDS = re.compile(r"(?<=[.!?])\s+")
 
 
 def model_rate(model):
@@ -68,10 +73,17 @@ def generate_args(t, reference, reference_text):
 
 
 def synth(model, text, args, seed):
+    """`text` said with the seed's temperature, one sentence a generate call, each trimmed and joined by PAUSE seconds of quiet"""
     temperature = (0.8, 0.6, 1.0)[seed % 3]
     mx.random.seed(seed)
-    x = np.concatenate([np.array(r.audio).reshape(-1) for r in model.generate(text=text, temperature=temperature, **args)])
-    return librosa.effects.trim(x, top_db=35, frame_length=1024, hop_length=128)[0], model_rate(model)
+    rate = model_rate(model)
+    pieces = []
+    for sentence in [s for s in SENTENCE_ENDS.split(text.strip()) if s]:
+        if pieces:
+            pieces.append(np.zeros(int(PAUSE * rate), np.float32))
+        x = np.concatenate([np.array(r.audio, np.float32).reshape(-1) for r in model.generate(text=sentence, temperature=temperature, **args)])
+        pieces.append(librosa.effects.trim(x, top_db=35, frame_length=1024, hop_length=128)[0])
+    return np.concatenate(pieces), rate
 
 
 def stretched(x, sr, seconds, tmp):

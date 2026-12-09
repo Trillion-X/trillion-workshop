@@ -1497,7 +1497,7 @@ export function computerRowApplyFailure(error, { ordinary = false } = {}) {
  * apply's reads and names no writing verb, no redirect into a file and no download; a read it cannot tell from a write is held
  * back too, so the plan may show more than the apply would do, never less. The computer-vault read (onComputerState: the value
  * kept in a shell variable there, only an exit code answered) is sent, so a credential is sealed in the plan as it would be. */
-const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
+const PLAN_READS = /^(test |cat |ls |ufw status |if \[ -[df] |\[ "\$\(id -u |\[ "\$\(cat |getent passwd |dpkg -s |systemctl (is-active|is-enabled|is-failed|show) |docker inspect |readlink |stat |sha256sum |while IFS= read -r p; do if \[ -f "\$p" \]; then sha256sum |v=\$\()/;
 const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\b|\bcp\b|\bdd\b|\btouch\b|\bmkdir\b|\bsed -i|\buser(add|del|mod)\b|\bencrypt\b|\bpsql\b|\bkill|\bdocker\b(?! inspect )|\bapt(-get)? +(install|remove|purge|upgrade|update)|\bwget\b|\bsh -s\b|\bsystemctl +(start|stop|restart|reload|enable|disable|daemon-reload|try-|mask|unmask|reset-failed)|\bjournalctl +--(vacuum|rotate)|>(?!\s*\/dev\/null|&[12])/;
 export function readsOnly(run = onMachine) {
   const notRun = [];

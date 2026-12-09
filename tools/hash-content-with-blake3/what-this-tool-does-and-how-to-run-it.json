@@ -62,6 +62,7 @@
         },
         "invoke": {
           "kind": "computer",
+          "capabilities": [],
           "may_reach": [],
           "workdir": "/opt/hash-content-with-blake3",
           "stdout": "json",

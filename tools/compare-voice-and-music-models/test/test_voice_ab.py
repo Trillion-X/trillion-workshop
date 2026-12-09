@@ -172,7 +172,7 @@ class Settings(unittest.TestCase):
     def test_take_rows_and_chain_are_what_render_takes_reads(self):
         rows = kt.take_rows(kt.settings())
         self.assertEqual(len(rows), 6)
-        self.assertEqual(rows[1], 'qwen3|3 Qwen3-TTS clone|say_a_line_in_a_cloned_voice.py qwen3')
+        self.assertEqual(rows[1], 'ming|3 Ming-3.0-TTS Tiny clone|say_a_line_in_a_cloned_voice.py ming')
         self.assertEqual(kt.chain(kt.settings()), ['', 'showtime voice master', '', ''])
         for bad in ({'work': 'x', 'name': 'y', 'maker': 'clone'}, {'work': 'a|b', 'name': 'y', 'maker': 'kokoro', 'voice': 'bm_lewis'}):
             with self.assertRaises(kt.Refusal):
@@ -211,17 +211,22 @@ class Clone(unittest.TestCase):
         self.assertEqual(log[0]['kept_errors'], 0)
         self.assertEqual(log[2]['text'], "Aren't you, Morwenna?")
 
+    def test_the_cloned_voice_arm_is_ming_tiny_with_the_references_words_and_no_qwen_engine(self):
+        self.assertEqual(ct.ENGINES['ming'], ('mlx-community/Ming-3.0-tts-tiny-bf16', True))
+        self.assertFalse([name for name, (model, _) in ct.ENGINES.items() if 'qwen' in (name + model).lower()])
+        self.assertEqual([t['engine'] for t in kt.settings()['takes'] if t['maker'] == 'clone'], ['ming', 'pocket', 'chatterbox'])
+
     def test_refusals_come_before_any_model_loads(self):
         script = os.path.join(WORK, 'say_a_line_in_a_cloned_voice.py')
         done, last = run(sys.executable, '-I', script, LINE, 'nope', '/tmp/x.wav')
         self.assertEqual(done.returncode, 2)
         self.assertIn('nope is not an engine here', last['error'])
-        done, last = run(sys.executable, '-I', script, LINE, 'qwen3', '/tmp/x.wav')
+        done, last = run(sys.executable, '-I', script, LINE, 'ming', '/tmp/x.wav')
         self.assertIn('no reference is not there', last['error'])
         d = tempfile.mkdtemp()
         try:
             ref = os.path.join(d, 'ref.wav'); open(ref, 'wb').close()
-            done, last = run(sys.executable, '-I', script, LINE, 'qwen3', '/tmp/x.wav', '--ref', ref)
+            done, last = run(sys.executable, '-I', script, LINE, 'ming', '/tmp/x.wav', '--ref', ref)
             self.assertIn('needs the exact words of the reference', last['error'])
         finally:
             shutil.rmtree(d)
