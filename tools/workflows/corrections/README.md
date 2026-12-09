@@ -299,3 +299,11 @@ the embedded copy in workflow:make-one-piece-of-content-from-audience-to-publish
   and effects are placements of their own; the step names each placement lacking a role, since continue-an-existing-cut writes none yet.
 - `edit-prior-cut-reads-the-timeline-the-piece-names` (edit#prior-cut): the head is read from the thing the piece row names in
   facts.timeline, never from an id built from the piece id. Measured by grade_rule:a-piece-names-its-timeline-as-a-fact.
+
+Animated explainers are judged part by part too (Dec 9 2026). Their kits render with no composition edit, so serves-about could
+not place their parts. Four records, `<workflow>-judges-each-part-by-its-span` (make-a-2d-explainer-video: build, check;
+make-a-stickman-explainer-video: build, check; make-a-map-explainer-short: beats, check, check#again;
+make-a-personalised-explainer-video: draw-the-scenes, draw-the-scenes#again, check-it): the planning step gives, for a part
+that shows several things at once, its span and cells in the rendered video and the marks laid over them (optional fields of
+each clarity part), and the check step after the render runs tool:check-a-rendered-video serves-about on that answer; a
+told-apart FAIL is a failed law. Each changes its recipe once and nothing on a second apply.
