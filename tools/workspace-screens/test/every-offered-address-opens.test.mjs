@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { offeredRows } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 import { surfaceOfScreenTool } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import screens from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { screenAt } from '../web/src/workspace/addresses.mjs';
+import { screenAt } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { readFileSync } from 'node:fs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));

@@ -2,11 +2,11 @@
 // Array positions and record identities remain exact. A stored boolean, relation or
 // anchor is never promoted to an observed action or a verified outcome.
 import momentWords from './say-about-this.json' with { type: 'json' };
-import scopeData from '../record-scope.json' with { type: 'json' };
+import scopeData from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import reactions from '../reactions.json' with { type: 'json' };
 import { refOf } from '../record-reference.mjs';
 import { partFrom } from '../responses.mjs';
-import { placeOfAddress } from './addresses.mjs';
+import { placeOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.length ? value : null;

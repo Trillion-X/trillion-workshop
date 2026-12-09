@@ -47,7 +47,7 @@ import type { WalkthroughDefinition, WalkthroughStep } from '../../../../guided-
 import { NavItem, type NavItemData } from '../../../../sidebar/show/SidebarContent';
 import { useBitfieldData } from './records';
 import { screens } from './screen-mounts';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { queueJobProps } from './queue-job';
 import { refusal } from './failure';
 import { withChanges } from './show-rules.mjs';

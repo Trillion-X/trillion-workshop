@@ -34,7 +34,7 @@ import {recordConfigurationSource} from './record-configurations';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { AI_WORK, onStoreChange } from './store-changes';
@@ -48,7 +48,7 @@ import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/sho
 import { openAddress } from './open-screen';
 import { yourFiles } from './your-files';
 import { AddPages } from './add-pages';
-import { pushWorkspaceAddress } from './addresses.mjs';
+import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenInPlace } from './screen-in-place';
 import { guideRefresh } from './guide-refresh.mjs';
 import { heldGetStarted } from './get-started-hold.mjs';

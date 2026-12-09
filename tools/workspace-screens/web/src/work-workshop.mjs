@@ -37,7 +37,7 @@
 import looks from './workshop-looks.json' with { type: 'json' };
 import { personReportVerified } from './check-uses.mjs';
 import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
-import workspaceScreens, { SCREEN_TOOL_ROWS } from './workspace/screens.mjs';
+import workspaceScreens, { SCREEN_TOOL_ROWS } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { passing } from './cut-off.mjs';
 import { takesFile, takesOf } from '../../../ui/show/file-field/takes-file.mjs';
 

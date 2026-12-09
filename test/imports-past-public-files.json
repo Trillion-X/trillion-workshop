@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1586,
+  "total": 1581,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -1144,18 +1144,8 @@
     },
     {
       "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/do-work/controls-check.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
-    },
-    {
-      "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/do-work/controls-check.mjs",
       "spec": "../../shared-code/src/workspace/screens.mjs",
       "to": "tools/shared-code/src/workspace/screens.mjs"
-    },
-    {
-      "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/scripts/waiting-controls.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
     },
     {
       "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/scripts/waiting-controls.mjs",
@@ -1889,11 +1879,6 @@
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/addresses.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/addresses.mjs"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -1931,11 +1916,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/records",
       "to": "tools/workspace-screens/web/src/workspace/records.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/screens.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/screens.mjs"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
@@ -7061,11 +7041,6 @@
       "from": "tools/tell-ais-how-to-act/packages/ai-instruction-blocks/show/InstructionBlockList.tsx",
       "spec": "../../../../ui/show/status-vocabulary/StatusVocabulary",
       "to": "tools/ui/show/status-vocabulary/StatusVocabulary.ts"
-    },
-    {
-      "from": "tools/tell-one-person-something-through-every-way-they/read-data/tell-the-person.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
     },
     {
       "from": "tools/tell-one-person-something-through-every-way-they/read-data/tell-the-person.mjs",

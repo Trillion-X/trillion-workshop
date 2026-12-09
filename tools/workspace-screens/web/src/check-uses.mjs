@@ -9,7 +9,7 @@
 // failure or uncertainty is never hidden behind an earlier check; historical evidence stays in its original owner.
 import words from '../../../decide-with-a-method/read-data/what-helped-words.json' with { type: 'json' };
 import handling from '../../../keep-and-wake-ai-sessions-on-this-computer/records/outcome-handling.json' with { type: 'json' };
-import precedence from './outcome-precedence.json' with { type: 'json' };
+import precedence from '../../../keep-and-wake-ai-sessions-on-this-computer/src/outcome-precedence.json' with { type: 'json' };
 import * as outcome from '../../../decide-with-a-method/read-data/decision-outcome.mjs';
 
 const numbers = usage => Object.fromEntries(Object.entries(usage ?? {}).filter(([, value]) => typeof value === 'number' && Number.isFinite(value)));

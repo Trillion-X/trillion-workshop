@@ -57,7 +57,7 @@ import { runAddressedResourceAction } from './resource-target';
 import { guideScreen, LOCAL, type Act } from './guide-screen';
 import { communityPlacesOf, toolPlace, type Post, type Event, type TribeMember, type Tribe, type FoundTool, type CommunityView } from './community-places';
 import { goTo, openScreen } from './open-screen';
-import { replaceWorkspaceAddress } from './addresses.mjs';
+import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenState, type EmptyScreenState } from '../../../../ui/show/screen-state';
 
 /** Where the reader is among the places: the chosen place, the course open in Classroom, and the last search for a
