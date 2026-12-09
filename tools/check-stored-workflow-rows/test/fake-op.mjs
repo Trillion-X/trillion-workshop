@@ -66,7 +66,7 @@ if (method === 'wake:list') {
       else if (sql.startsWith('with r as')) {
         // The keyset page: rows after params[0] in recipe order while the costs before a row are under the budget (the first row always); only the first listing of the database sees the text before the change.
         const listed = readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(first).length;
-        const rest = [...database.rows].sort((a, b) => (a.recipe < b.recipe ? -1 : 1)).filter(row => params[0] === null || row.recipe > params[0]);
+        const rest = [...database.rows].sort((a, b) => (a.recipe < b.recipe ? -1 : 1)).filter(row => (params[0] === null || row.recipe > params[0]) && (params[2] === null || params[2].includes(row.recipe)));
         const page = [];
         let before = 0;
         for (const row of rest) {
@@ -77,7 +77,7 @@ if (method === 'wake:list') {
         }
         if (page.length) page.forEach(row => { row.more = page.length < rest.length; });
         answer = { rows: page };
-      } else if (sql.startsWith('select md5')) answer = { rows: database.rows.filter(row => params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
+      } else if (sql.startsWith('select md5')) answer = { rows: database.rows.filter(row => (params[1] === null || params[1].includes(row.recipe)) && params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
       else if (sql.startsWith('select substr')) answer = { rows: database.rows.filter(row => row.recipe === params[0]).map(row => ({ body: [...after(row)].slice(params[1] - 1, params[1] - 1 + params[2]).join('') })) };
       if (answer) {
         // What one door message carries (the real one is three times this: a session answers its rows twice, the text copy escaped again).

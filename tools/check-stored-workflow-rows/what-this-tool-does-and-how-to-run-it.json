@@ -140,6 +140,15 @@
               },
               "description": "Only these connection names are read."
             },
+            "recipes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Only these workflow rows (recipes such as workflow:the-row) are listed, fetched and judged, the database filtering each page, so the cost is the named rows' and not the table's. The kept roads are neither read nor written with it, so it cannot be given with roads_kept_hours."
+            },
             "rows": {
               "type": "array",
               "items": {
