@@ -224,4 +224,8 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
 - `fix-once-keeps-the-fix-on-the-piece-history.json` (workflow:make-one-piece-checks-fix-once, `edit#fix#keep`): the program
   answers `version`, the version its keep recorded (read back from the ref's head, which must hold the cut and name the given
   parent), and edit#fix#keep hands that as the parent of the fixed cut, so a fix is the next version of the piece, never a cut row.
+- `keep-a-thing-passes-the-version-run.json` (workflow:keep-a-thing, `keep` and `record` of `workflow:keep-a-thing:record-one`): a
+  keep that gives `facts.version_run` hands it to the record as `run`, so the version names the run that made it
+  (`versions.made_by_run`) and a render's review note (`facts.version_note.review`, whose run must be the record's) is kept with
+  it. edit#keep's keeper gives both. `test/keep-passes-the-version-run.test.mjs` proves the note refused without the run and kept with it.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").

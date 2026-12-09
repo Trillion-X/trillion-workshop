@@ -1,0 +1,48 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_passes_the_version_run",
+  "why": "A version could not name the run that made it: the record step was given no run, so versions.made_by_run stayed empty and the merge tool refused every review note (its run must be the record's). A keep that gives facts.version_run now hands it to the record as run (One History plan V4, Dec 9 2026). A keep without it behaves as before.",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "442de1aa825c525182b5470885c8c0a8a8ebf05dddf27c5bbee2b48e61b88792",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end) as one",
+          "text_after": "case when c.x->'facts' ? 'version_expected' then jsonb_build_object('expected', c.x->'facts'->'version_expected') else '{}'::jsonb end || case when c.x->'facts' ? 'version_run' then jsonb_build_object('run', c.x->'facts'->'version_run') else '{}'::jsonb end) as one"
+        }
+      ],
+      "corrected_step_sha256": "7e9845fb2fcbfb149e32d8531145c6ab74ca92412d546061e91f524d0046428c"
+    },
+    {
+      "inside": "workflow:keep-a-thing:record-one",
+      "step": "record",
+      "original_step_sha256": "7fa212a7f18ab35ddfa9512f10de1ee2c394644b810311684b2b1a51489e9276",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "run"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "loop",
+              "path": "rec.run"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "corrected_step_sha256": "c08258cf592456cdee269b3df382a56dfacf9e024ab452f7c65db20b9ef26e80"
+    }
+  ]
+}
