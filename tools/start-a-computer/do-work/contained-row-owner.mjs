@@ -1,6 +1,7 @@
 // Container adapter for the existing owner. Its only mounted value is the row
 // database connection. applyARow and its session-owned lock remain unchanged.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -11,10 +12,10 @@ import { openBearerDoor, openRecordsDoor } from '../../records-door/read-data/re
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
-import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, commitIsInRepository, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
+import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
 import { engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache } from './start-a-computer.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
-import { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
+import { IDENTITY, WORKSHOP_REPOSITORY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
 import { requestIdentity } from './contained-ssh-worker.mjs';
 import { SESSION_MS } from './contained-session.mjs';
 import { connectRowClient, rowStatementQuery } from './contained-row-client.mjs';
@@ -85,6 +86,22 @@ function bindRow(input, computer) {
   return host;
 }
 
+/** Whether a pinned commit is in the repository its row names, read the way this place can: it reaches no network (its
+ *  declaration `may_reach` is empty), so it holds no fetch. The Workshop's own history is in the source bundle it was given
+ *  (a commit the bundle's renderer descends from is in the repository); any repository's copy already kept beside the prebuilt
+ *  store is read as it stands. Anything else answers null, which the pin check refuses by name rather than guessing. */
+/** A repository's commits-only copy kept beside the prebuilt store (the direct program's `commitIsInRepository` keeps it), read as it
+ *  stands: true when a branch holds the commit, null when it does not or there is no copy: this place cannot fetch, so a copy that
+ *  lacks a commit proves nothing. The canonical apply file is hash-pinned, so this reader is its own and makes no copy. */
+export const keptCopies = cache => (repository, commit) => new Promise(done => {
+  const folder = join(cache, createHash('sha256').update(repository).digest('hex').slice(0, 24));
+  execFile('git', ['-C', folder, 'for-each-ref', '--count=1', '--contains', commit, 'refs/remotes/origin'],
+    { env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } }, (error, stdout) => done(!error && stdout.trim() !== '' ? true : null));
+});
+
+export const membershipFrom = (source, renderer, copies) => async (repository, commit) =>
+  (repository === WORKSHOP_REPOSITORY && (await source.isAncestor(commit, renderer)) === true) || copies(repository, commit);
+
 /** Pure orchestration seams let tests prove ordering without a real host. */
 export async function runContainedOwner(input, { store, connect, door, inspectionCall, source: givenSource, sourceOptions, now = Date.now, wait = sleep,
   hold = holdComputerRow, apply = applyARow, checkProtocol = checkApplyProtocol, newFolder = runFolder } = {}) {
@@ -140,7 +157,7 @@ export async function runContainedOwner(input, { store, connect, door, inspectio
       source_identity: input.source_identity, inspection, probe: measured };
   }
   const deps = { store: boundStore, targets, isAncestor: source.isAncestor, archive: source.archive,
-    commitIsIn: commitIsInRepository(repositoryCache()),
+    commitIsIn: membershipFrom(source, input.renderer_commit, keptCopies(repositoryCache())),
     programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
     runFolder: newFolder, now, sleep: wait,
     heldValues: async () => { throw refuse('The contained engine scope never reads whole-computer unit credentials.'); },

@@ -1435,7 +1435,7 @@
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
@@ -4865,7 +4865,7 @@
     {
       "from": "tools/saved-examples/web/src/workspace/saved-examples-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/say-for-each-step-of-a-plan-who-should-do/src/who-does-it.mjs",
@@ -5090,7 +5090,7 @@
     {
       "from": "tools/screen-look/show/use-look-rule.ts",
       "spec": "#workspace/record-filter.ts",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/screen-look/show/use-look-rule.ts",
@@ -5245,7 +5245,7 @@
     {
       "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
       "spec": "#workspace/record-filter.ts",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
@@ -6525,7 +6525,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -7520,7 +7520,7 @@
     {
       "from": "tools/work-map/show/work-map-screen.tsx",
       "spec": "#workspace/record-filter.ts",
-      "to": "tools/workspace-screens/web/src/workspace/record-filter.ts"
+      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/work-map/show/work-map-screen.tsx",

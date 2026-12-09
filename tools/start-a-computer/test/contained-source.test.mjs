@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
@@ -9,7 +9,7 @@ import { checkedCommits, git, gitEnvironment, openSource, prepareSource, verifie
 
 const actualPin = 'cd412189c5a1a2720305752170beaf90f79e57fe';
 function repository(t) {
-  const folder = mkdtempSync(join(tmpdir(), 'contained-source-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = mkdtempSync(join(realpathSync(tmpdir()), 'contained-source-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const repo = join(folder, 'original'); mkdirSync(repo);
   const run = args => execFileSync('git', ['-C', repo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], { encoding: 'utf8', env: gitEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   run(['init']); writeFileSync(join(repo, 'source.txt'), 'baseline\n'); run(['add', '.']); run(['commit', '-m', 'baseline']); const baseline = run(['rev-parse', 'HEAD']);
@@ -47,7 +47,7 @@ test('a caller-controlled commit cannot approve executable renderer code, even w
 });
 
 test('changed immutable bytes fail before Git or renderer loading', async t => {
-  const folder = mkdtempSync(join(tmpdir(), 'immutable-source-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = mkdtempSync(join(realpathSync(tmpdir()), 'immutable-source-test-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, 'bundle'); writeFileSync(file, 'original'); const identity = await identityOf(file);
   assert.equal((await verifiedFile(file, identity)).bytes, 8);
   writeFileSync(file, 'replaced'); let called = false;

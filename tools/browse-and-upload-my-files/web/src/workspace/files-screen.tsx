@@ -45,7 +45,7 @@ import { mediaPreviewContent, madeMediaPreviewContent, settledPreview, type Made
 import { previewStore } from './made-previews';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import { baseName, bytesAddress, contentTypeOf, extensionOf, familyOf, previewFor, type FilePreviewRow } from './file-picture';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { readListing } from './api';
 import { refusal } from './failure';

@@ -29,7 +29,7 @@ import { openSettingsPage } from './settings-page-request';
 import { confirmWithPasskey, makePasskey, passkeyStepEnded } from '../passkey-step.mjs';
 import passkeyAuthority from '../passkey-authority.json';
 import { guideReveals, mountGuide, type GuideAction, type GuideDescription, type GuideOptions, type GuideReveal } from '../../../../ui/show/coss/guide';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import {recordConfigurationSource} from './record-configurations';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';

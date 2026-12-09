@@ -176,6 +176,8 @@
   "teams": {
     "claim": "team_ids",
     "most": 100,
+    "owners_claim": "team_owners",
+    "_owners_claim_why": "The claim that lists the user ids of the owners of the organizations of the teams in `claim` (teams-claim.mjs teamOwnersOf): the people who shared with the team. A meeting point carries the member's calls to those people's computers as well as the member's own, and each computer admits the member only by a grant it keeps for one of the teams. Null: no such claim, and a member's calls reach only their own computers.",
     "invitation_url": null,
     "_invitation_url_why": "The address of the screen where an invited person accepts (tools/invite-people-to-a-space-by-link-email-address, route /teams): each invitation's email links to it with ?invitation=<id>. Null: no invitation email is sent, and the inviter copies the accept link from that screen. The computer running the sign-in names its own."
   },

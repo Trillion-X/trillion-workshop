@@ -5901,6 +5901,15 @@
    "at": "/opt/render-a-motion-graphics-overlay/do-work/overlay/helpers"
   }
  ],
+ "tool:build-a-linux-engine-archive": [
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:build-a-quoted-section-from-entries": [
   {
    "package": "document-sections",
@@ -17744,6 +17753,62 @@
   }
  ],
  "tool:export-records-as-list-rows": [],
+ "tool:export-saved-tool": [
+  {
+   "package": "list-and-run-my-tools-for-any-ai",
+   "paths": [
+    "do-work/export-saved-tool.mjs",
+    "do-work/save-tool.mjs"
+   ],
+   "at": "/opt/list-and-run-my-tools-for-any-ai"
+  },
+  {
+   "package": "ai-tool-catalog",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/ai-tool-catalog"
+  },
+  {
+   "package": "ui",
+   "paths": [
+    "read-data/declared-selector.ts"
+   ],
+   "at": "/opt/ui"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "src/tar-gz.mjs",
+    "src/public-app-run-permission.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/manifest.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:extract-sound": [
   {
    "package": "media-composition",

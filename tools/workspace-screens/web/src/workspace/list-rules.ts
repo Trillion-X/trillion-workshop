@@ -14,7 +14,7 @@
 
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { decideSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
-import { filterRowsByRules } from './record-filter';
+import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';
 import { readInputValue } from './records';
 import type { DecidedListRules, RuleList } from '../../../../organize-the-sidebar/read-data/apply-list-rules';
 

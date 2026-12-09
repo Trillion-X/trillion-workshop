@@ -95,7 +95,7 @@ import { SharedRecordPreview } from './shared-record-preview';
 import spaceSettings from '../space-settings.json';
 import reactionChoices from '../reactions.json';
 import type { Reaction } from '../../../../ui/show/reactions/ReactionRow';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { focusOn } from './scope-focus';
 import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, readListing } from './api';
 import { sendQuietly } from './quiet-writes';

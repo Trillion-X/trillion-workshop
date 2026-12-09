@@ -40,7 +40,7 @@ import providerNames from '#workspace/activity-providers.json';
 import { readJson } from '#workspace/api.ts';
 import { refusal } from '#workspace/failure.ts';
 import { openScreen, openScreenOn } from '#workspace/open-screen.ts';
-import { recordFilter } from '#workspace/record-filter.ts';
+import { recordFilter } from '../../formula-engine/show/record-filter.ts';
 import { AI_WORK, onStoreChange } from '#workspace/store-changes.ts';
 
 type Source = { id: string; icon?: string; start_from?: boolean; opens?: { surface: string; input?: Record<string, string[]> } };

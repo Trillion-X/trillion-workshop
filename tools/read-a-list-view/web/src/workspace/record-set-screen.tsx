@@ -29,7 +29,7 @@ import { keepInPlacement, keptIn } from '../../../../ui/show/placement-kept/plac
 import { readJson } from './api';
 import { refusal } from './failure';
 import { goTo } from './open-screen';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { AI_WORK, onStoreChange } from './store-changes';
 import type { ScreenProps } from './lazy-screen';
 import { AddressedRecordSet, type ResourcePresentationBinding } from './addressed-record-set';

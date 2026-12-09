@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1808 tools in 423 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1810 tools in 424 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -59,6 +59,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `browse-public-page` | `tool:list-the-videos-a-site-plays`, `tool:read-a-link`, `tool:read-public-web-page` |
 | `browser-saved-items` | `tool:organize-saved-browser-tabs` |
 | `build-a-docs-site` | `tool:build-docs-site` |
+| `build-a-linux-engine-archive` | `tool:build-a-linux-engine-archive` |
 | `build-a-screen-from-patches` | `tool:apply-a-view-patch`, `tool:build-a-screen-spec-from-a-patch-stream`, `tool:make-a-view-patch` |
 | `build-and-send-a-sales-contract` | `tool:plan-what-a-sent-deal-sets-up`, `tool:sales-contracts` |
 | `calendar` | `tool:lay-out-a-calendar-view`, `tool:read-calendar-events`, `tool:read-time-blocks` |
@@ -227,7 +228,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `lessons-and-learning-paths` | `tool:list-the-courses-a-learner-is-on`, `tool:mark-a-lesson-done`, `tool:plan-an-evaluation-write`, `tool:read-a-course`, `tool:read-a-learners-done-lessons`, `tool:read-a-lesson`, `tool:read-the-courses`, `tool:show-the-courses-a-learner-is-on`, `tool:work-out-where-a-learner-stands` |
 | `list-a-repositorys-place-inputs` | `tool:list-a-repositorys-place-inputs` |
 | `list-a-stores-file-versions` | `tool:list-a-stores-file-versions` |
-| `list-and-run-my-tools-for-any-ai` | `tool:publish-tool`, `tool:save-tool`, `tool:unpublish-tool` |
+| `list-and-run-my-tools-for-any-ai` | `tool:export-saved-tool`, `tool:publish-tool`, `tool:save-tool`, `tool:unpublish-tool` |
 | `list-clips-that-are-parts-of-a-series` | `tool:list-clips-that-are-parts-of-a-series` |
 | `list-tools-for-an-ai` | `tool:fit-a-tool-list-in-a-budget`, `tool:pick-the-release-a-host-runs`, `tool:say-a-tools-hints-in-its-description`, `tool:tell-if-a-tool-changes-anything` |
 | `listen-for-a-while` | `tool:ask-what-was-said`, `tool:caption-what-is-heard`, `tool:hear-for-a-device`, `tool:hear-sources`, `tool:keep-hearing-session`, `tool:listen`, `tool:listen-for-a-while`, `tool:name-a-heard-voice` |
