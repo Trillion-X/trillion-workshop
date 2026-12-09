@@ -2195,7 +2195,11 @@ function buildSplit(segment) {
   const audioSources = anySped || segment.muted === true || segment.silent_audio === true
     ? []
     : sources.map((src, i) => ({ i, has: fileHasAudio(src) })).filter((a) => a.has);
-  let fc = layout.filter;
+  // The stacked picture leaves in the same colour form as every clip segment (SEGMENT_COLOUR): segments are joined by stream
+  // copy, so a split tagged with its first cell's colour (an iPhone HLG/bt2020 cell, or none) changes the joined stream's
+  // properties mid-way; Dec 8 2026 a stacked opener tagged bt2020nc lost its last 10 frames at the join and the cut failed
+  // the bt709 format check.
+  let fc = `${layout.filter};[${layout.videoLabel}]${SEGMENT_COLOUR}[vcolour]`;
   let audioMap;
   if (audioSources.length > 0) {
     fc += `;${audioSources.map((a) => `[${a.i}:a]`).join('')}amix=inputs=${audioSources.length}:duration=longest:normalize=0[aout]`;
@@ -2204,7 +2208,7 @@ function buildSplit(segment) {
     inputs.push('-f', 'lavfi', ...(exactFrames ? ['-t', String(exactFrames / fpsNum)] : []), '-i', 'anullsrc=r=48000:cl=stereo');
     audioMap = `${sources.length}:a`;
   }
-  ff([...inputs, '-filter_complex', fc, '-map', `[${layout.videoLabel}]`, '-map', audioMap,
+  ff([...inputs, '-filter_complex', fc, '-map', '[vcolour]', '-map', audioMap,
     ...(exactFrames ? ['-frames:v', String(exactFrames)] : ['-shortest']), ...V, ...A, out], `split ${segment.id}`);
   push(out);
 }
