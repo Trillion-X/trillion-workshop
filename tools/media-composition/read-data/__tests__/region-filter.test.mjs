@@ -60,7 +60,9 @@ before(async () => {
   work = tempFolder(join(tmpdir(), 'rf-render-'));
   src = join(work, 'detail.mp4');
   // testsrc2 has high-frequency detail everywhere, so a blur drops local stddev sharply.
-  ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=1:r=24', '-pix_fmt', 'yuv420p', src]);
+  // Tagged as a camera clip is (limited range, bt709), the colour form every segment leaves in (video-compose.mjs SEGMENT_COLOUR).
+  ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=1:r=24', '-pix_fmt', 'yuv420p',
+    '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', src]);
 });
 
 const view = (decisions) => ({
