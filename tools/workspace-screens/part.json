@@ -30,7 +30,7 @@
   "imported_by": [
     "Trillion-X/trillion-apps"
   ],
-  "public": ["web/src/workspace/files-door.mjs", "web/src/workspace/first-answers.json"],
+  "public": [],
   "offers": [
     {
       "kind": "ai-tool-descriptor",
