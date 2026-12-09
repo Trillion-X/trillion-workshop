@@ -1,7 +1,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -279,6 +279,28 @@ test('an untracked file edited in the last 120 seconds is not named stale', () =
   write(env.shared, { 'dup/a.txt': 'a one\n' });
   const result = keepCurrent(env.shared, { now: new Date() });
   assert.deepEqual(result.removal_entries, []);
+});
+
+test('a tracked path missing from disk that origin changed since is written with origin\'s version', () => {
+  // Dec 9 2026: 7 stranded files that later commits had changed read as "deleted here" and stayed missing after the pass.
+  const env = setup();
+  publish(env, { 'tools/new/part.json': 'new one\n' }, 'add new tool');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  publish(env, { 'tools/new/part.json': 'new two\n' }, 'change new tool');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['tools/new/part.json']);
+  assert.equal(read(env, 'tools/new/part.json'), 'new two\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a reader that stops reading the output line does not make the finished pass exit with an error', () => {
+  const env = setup();
+  publish(env, { 'late.txt': 'late\n' }, 'add late');
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  const run = spawnSync('sh', ['-c', `("$1" --no-warnings "$2" --root "$3"; echo "status=$?" >&2) | true`, 'sh', process.execPath, tool, env.shared], { encoding: 'utf8' });
+  assert.match(run.stderr, /status=0/);
+  assert.equal(read(env, 'late.txt'), 'late\n');
 });
 
 test('paths that need no history are written before the history is read', () => {
