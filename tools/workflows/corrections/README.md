@@ -228,4 +228,7 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   keep that gives `facts.version_run` hands it to the record as `run`, so the version names the run that made it
   (`versions.made_by_run`) and a render's review note (`facts.version_note.review`, whose run must be the record's) is kept with
   it. edit#keep's keeper gives both. `test/keep-passes-the-version-run.test.mjs` proves the note refused without the run and kept with it.
+- `keep-a-thing-records-a-keep-that-names-its-ref.json` (workflow:keep-a-thing, `keep`): a keep that names `facts.version_ref` takes
+  the record route even when its thing has no history yet, so the first cut of a new piece starts its main (before, three keeps of
+  a new piece wrote its row three times and no version). `test/keep-records-a-keep-that-names-its-ref.test.mjs`.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
