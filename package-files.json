@@ -3461,6 +3461,60 @@
     "."
    ],
    "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "keep-a-caddy-front-door-on-a-computer",
+   "paths": [
+    "prepare-a-caddy-site.mjs",
+    "routes",
+    "sites",
+    "storage.conf"
+   ],
+   "at": "/opt/keep-a-caddy-front-door-on-a-computer"
+  },
+  {
+   "package": "keep-a-postgres-database-on-a-computer",
+   "paths": [
+    "do-work",
+    "pool-drop-in.conf",
+    "prepare-a-database-unit.mjs",
+    "prepare-a-pool-unit.mjs",
+    "read-data",
+    "reads-copies-first.conf",
+    "scripts",
+    "serve-postgres.service"
+   ],
+   "at": "/opt/keep-a-postgres-database-on-a-computer"
+  },
+  {
+   "package": "keep-an-engine-on-a-computer",
+   "paths": [
+    "caddy-route-engine-at-names.caddy",
+    "caddy-route-engine.caddy",
+    "serve-computer-key-sealed.service",
+    "serve-computer.service"
+   ],
+   "at": "/opt/keep-an-engine-on-a-computer"
+  },
+  {
+   "package": "move-a-place-to-a-commit",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/move-a-place-to-a-commit"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/run-sql.mjs",
+    "package.json",
+    "read-data/page-words-door.json",
+    "read-data/role-recipes.json",
+    "read-data/sql-here.json",
+    "read-data/time-limits.json",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:apply-a-pair-state-message": [
