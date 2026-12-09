@@ -791,6 +791,85 @@ class SchemaReading(GateCase):
         return self.cli('answers-from-report', self.piece, '--json', report)[0]
 
 
+class AddItem(GateCase):
+    """A cut handed in after the piece began is an item only once a glob of the piece matches it (Dec 9 2026: two sweeps ran every check of a
+    handed-in cut and stopped at "unknown option cut-20b", so no answer was ever recorded). add-item writes that glob."""
+
+    def piece_with_no_config(self):
+        piece = self.lib / 'pieces' / 'short'
+        bakery.header(piece)
+        return piece
+
+    def cut(self, piece, name, folder='cuts'):
+        return bakery.write(piece / folder / f'{name}.txt', 'plain loaf')
+
+    def test_a_cut_no_glob_matches_is_refused_by_every_answer_until_it_is_offered(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut-20b')
+        code, _, err = self.answer('B1.R1', option='cut-20b', piece=piece)
+        self.assertEqual(code, 2)
+        self.assertIn('unknown option cut-20b', err)
+        code, out, _ = self.cli('add-item', piece, '--file', cut)
+        self.assertEqual(code, 0)
+        self.assertEqual([(i['item'], i['added'], i['glob']) for i in out['items']], [('cut-20b', True, 'cuts/cut-20b.txt')])
+        self.assertEqual(json.loads((piece / 'batch.json').read_text())['item_globs'], ['cuts/cut-20b.txt'])
+        code, _, err = self.answer('B1.R1', option='cut-20b', piece=piece)
+        self.assertEqual((code, err), (0, ''))
+        rows = [json.loads(x) for x in (piece / 'answers.jsonl').read_text().splitlines()]
+        self.assertEqual([(r['check_id'], r['option_id'], r['answer']) for r in rows], [('B1.R1', 'cut-20b', 'pass')])
+
+    def test_the_gate_asks_the_offered_cut_and_a_later_cut_joins_it(self):
+        piece = self.piece_with_no_config()
+        first, second = self.cut(piece, 'cut-20b'), self.cut(piece, 'cut-21')
+        self.cli('add-item', piece, '--file', first)
+        _, out, _ = self.gate('cut-20b', piece=piece)
+        self.assertIn(('B1.R1', 'cut-20b'), self.ids(out))
+        code, _, err = self.gate('cut-21', piece=piece)
+        self.assertEqual(code, 2)
+        self.assertIn('unknown option cut-21', err)
+        self.cli('add-item', piece, '--file', second)
+        self.assertEqual(json.loads((piece / 'batch.json').read_text())['item_globs'], ['cuts/cut-20b.txt', 'cuts/cut-21.txt'])
+        self.assertEqual(self.answer('B1.R1', option='cut-21', piece=piece)[0], 0)
+
+    def test_offering_a_cut_twice_or_one_a_glob_already_matches_changes_nothing(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut-20b')
+        self.cli('add-item', piece, '--file', cut)
+        before = (piece / 'batch.json').read_text()
+        _, out, _ = self.cli('add-item', piece, '--file', cut)
+        self.assertEqual([(i['added'], i['glob']) for i in out['items']], [(False, None)])
+        self.assertEqual((piece / 'batch.json').read_text(), before)
+        _, out, _ = self.cli('add-item', self.piece, '--file', next(self.piece.glob('lane-a/previews-round-*/m2.txt')))
+        self.assertEqual([i['added'] for i in out['items']], [False])
+        self.assertFalse((self.piece / 'batch.json').exists(), 'a piece the schema defaults already cover gets no config of its own')
+
+    def test_a_piece_the_defaults_cover_keeps_them_when_it_takes_a_cut(self):
+        cut = self.cut(self.piece, 'cut-20b', folder='cuts')
+        self.cli('add-item', self.piece, '--file', cut)
+        globs = json.loads((self.piece / 'batch.json').read_text())['item_globs']
+        self.assertEqual(globs, ['lane-*/previews-round-*/*.txt', 'lane-*/previews-round-*/*.wav', 'cuts/cut-20b.txt'])
+        self.assertEqual(self.answer('B1.R1', option='cut-20b')[0], 0)
+        self.assertEqual(self.answer('B1.R1', option='m2')[0], 0)
+
+    def test_a_path_with_glob_characters_is_matched_as_written(self):
+        piece = self.piece_with_no_config()
+        cut = self.cut(piece, 'cut [20b]*')
+        self.cli('add-item', piece, '--file', cut)
+        self.cut(piece, 'cut 2')
+        self.assertEqual(self.answer('B1.R1', option='cut [20b]*', piece=piece)[0], 0)
+        self.assertEqual(self.answer('B1.R1', option='cut 2', piece=piece)[0], 2)
+
+    def test_a_file_outside_the_piece_a_work_folder_a_compilation_or_nothing_is_refused(self):
+        piece = self.piece_with_no_config()
+        outside = bakery.write(self.lib / 'elsewhere' / 'cut.txt', 'x')
+        for file, words in ((outside, 'is not inside the piece'), (self.cut(piece, 'cut-1', folder='scratch-1'), 'does not take deliverables'),
+                            (self.cut(piece, '_ALL-cuts'), 'stands for every item'), (piece / 'cuts' / 'missing.txt', 'is not a file')):
+            code, _, err = self.cli('add-item', piece, '--file', file)
+            self.assertEqual(code, 2)
+            self.assertIn(words, err)
+        self.assertFalse((piece / 'batch.json').exists())
+
+
 class NativeAdapter(GateCase):
     def test_native_entrypoint_loads_the_packaged_cli_with_isolated_python(self):
         request = {'library': str(self.lib), 'schema': 'schema.json', 'command': 'scope batches/monday'}
