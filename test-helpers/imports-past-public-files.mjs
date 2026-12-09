@@ -16,9 +16,15 @@
 //      page address (/pages/tool:...) and a path that reaches no file are not judged.
 //
 //   importsPastPublicFiles({ repo, ref }) -> { byOwner: { owner: count }, edges: [{ from, spec, to, owner }], total }
+//   baselineEdges({ repo, ref, mainRef }) -> { base, edges }: the exact imports test/imports-past-public-files.json lists
+//     at the merge-base of `ref` with `mainRef` (origin/main), never at `ref`, so a change cannot raise its own allowance.
+//     When `ref` is that merge-base (it is main's tip) or main is not known, the baseline is `ref`'s parent. A baseline
+//     commit that keeps no list is judged by its own scan.
+//   edgesBeyond(edges, baseline) -> the edges whose (from, to) pair the baseline does not list. One dropped and one added
+//     is one beyond, whatever the counts; a removal is never beyond.
 //
 // Run `node test-helpers/imports-past-public-files.mjs [ref] [--write]` to print the counts, or (--write) to rewrite
-// test/imports-past-public-files.json from them.
+// test/imports-past-public-files.json (the exact list) from them.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -83,6 +89,26 @@ function namedImport(map, folder, spec) {
   return null;
 }
 
+export const BASELINE_FILE = 'test/imports-past-public-files.json';
+
+const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const edgeKey = edge => `${edge.from}\0${edge.to}`;
+
+export function baselineEdges({ repo, ref = 'HEAD', mainRef = 'origin/main' }) {
+  const tip = git(repo, 'rev-parse', `${ref}^{commit}`);
+  let base;
+  try { base = git(repo, 'merge-base', ref, mainRef); } catch { base = tip; }
+  if (base === tip) base = git(repo, 'rev-parse', `${ref}^`);
+  let kept;
+  try { kept = JSON.parse(git(repo, 'show', `${base}:${BASELINE_FILE}`)).edges; } catch { kept = undefined; }
+  return { base, edges: Array.isArray(kept) ? kept : importsPastPublicFiles({ repo, ref: base }).edges };
+}
+
+export function edgesBeyond(edges, baseline) {
+  const listed = new Set(baseline.map(edgeKey));
+  return edges.filter(edge => !listed.has(edgeKey(edge)));
+}
+
 /** `texts` gives a path's text in place of its bytes at `ref` (a test's own case, or a change not yet committed). */
 export function importsPastPublicFiles({ repo, ref = 'HEAD', texts = {} }) {
   const listing = execFileSync('git', ['-C', repo, 'ls-tree', '-r', ref, '--', 'tools', 'package.json'], { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -143,12 +169,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const named = at < 0 ? [] : process.argv.slice(at + 1).filter(argument => !argument.startsWith('--'));
   const ref = (at < 0 ? process.argv.slice(2) : process.argv.slice(2, at)).find(argument => !argument.startsWith('--')) ?? 'HEAD';
   const texts = Object.fromEntries(named.map(path => [path, existsSync(join(repo, path)) ? readFileSync(join(repo, path), 'utf8') : null]));
-  const { byOwner, total } = importsPastPublicFiles({ repo, ref, texts });
+  const { byOwner, edges, total } = importsPastPublicFiles({ repo, ref, texts });
   if (process.argv.includes('--write')) {
     writeFileSync(new URL('../test/imports-past-public-files.json', import.meta.url), JSON.stringify({
-      _what: 'For each tool, how many imports from other tools reach one of its files that its part.json does not name public (test-helpers/imports-past-public-files.mjs). A count may only go down; the outcome is none. A file another tool needs is named in its owner\'s part.json, or moves to the owner whose job it is.',
+      _what: 'Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner\'s part.json, or moves to the owner whose job it is.',
       total,
-      by_owner: byOwner,
+      edges: edges.map(({ from, spec, to }) => ({ from, spec, to })).sort((a, b) => edgeKey(a).localeCompare(edgeKey(b))),
     }, null, 2) + '\n');
   }
   const top = Object.entries(byOwner).sort(([, a], [, b]) => b - a).slice(0, 25);
