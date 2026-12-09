@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openTreeAt } from '../read-data/code-tree.mjs';
-import { movedText, planInsideOneTree } from '../read-data/move-inside-one-tree.mjs';
+import { movedPackageFiles, movedText, planInsideOneTree } from '../read-data/move-inside-one-tree.mjs';
 
 const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
 const made = [];
@@ -113,4 +113,19 @@ test('a file the row names in replaces is written over by the moved file, and wr
   writeFileSync(rowFile, JSON.stringify(over));
   const bytes = execFileSync('node', [join(import.meta.dirname, '..', 'do-work', 'move-inside-one-tree.mjs'), rowFile, 'write', 'tools/screens/show/what-every-screen-uses/words.json', 'HEAD'], { cwd: folder, input: '', encoding: 'utf8' });
   assert.equal(bytes, '{"words":"kept"}\n');
+});
+
+test('package-files.json lays a moved file out from the tool that now holds it', () => {
+  const text = `${JSON.stringify({
+    'tool:a': [{ package: 'old-app', paths: ['web/src/words.json', 'web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts'], at: '/opt/screens' }],
+    'tool:b': [{ package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }],
+    'tool:c': [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }],
+  }, null, 1)}\n`;
+  const out = JSON.parse(movedPackageFiles(text, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])));
+  assert.deepEqual(out['tool:a'], [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts', 'show/words.json'], at: '/opt/screens' }]);
+  assert.deepEqual(out['tool:b'], [{ package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
+  assert.deepEqual(out['tool:c'], JSON.parse(text)['tool:c']);
+  assert.equal(movedPackageFiles(text, new Map([['tools/old-app/web/src/none.ts', 'tools/screens/show/none.ts']])), text);
+  const folder = JSON.stringify({ 'tool:d': [{ package: 'old-app', paths: ['web/src'], at: '/opt/old-app' }] });
+  assert.throws(() => movedPackageFiles(folder, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])), { code: 'folder_laid_out' });
 });
