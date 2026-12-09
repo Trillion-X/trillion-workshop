@@ -316,6 +316,43 @@ test('each operation kind changes only its own span or row, recorded before and 
   assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s);
 });
 
+test('cut-away shows another framing or file for a range inside a span and keeps the cut, its words and every other span', t => {
+  const at = opsFolder(t), base = savedEdit(at), other = media(at, 'own-swing.mp4', 'own swing bytes');
+  const panel = { crop: { w: 1080, h: 960, x: 0, y: 960 }, reframe: { fill_mode: 'blur', fill_blur: 40, fill_dim: 0.45 } };
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'cut-away', span: '02', from: 0.5, to: 1.1, clip: panel, why: 'Show only the lower panel for 18 frames.' },
+    { op: 'cut-away', span: '03', from: 1, to: 1.5, clip: { source: other.path, identity: other.identity, in: 7, framing: { layout: 'crop-to-fill' }, transfer: 's-log3', range: 'pc', bits: 8 }, why: 'His own swing.' },
+  ]);
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01', '02:before', '02:cut-away', '02:after', '03:before', '03:cut-away', '03:after', '04']);
+  const [, before, away, after, , other3] = edl.spine.segments;
+  assert.deepEqual([before.frames, away.frames, after.frames], [15, 18, 12]);
+  assert.deepEqual([before.in, before.out, away.in, away.out, after.in, after.out], [0, 0.5, 0.5, 1.1, 1.1, 1.5]);
+  assert.deepEqual([away.source, away.crop, away.reframe], [base.spine.segments[1].source, panel.crop, panel.reframe]);
+  assert.deepEqual([other3.source, other3.source_identity, other3.in, other3.out, other3.frames, other3.muted], [other.path, other.identity, 7, 7.5, 15, true]);
+  assert.deepEqual([other3.transfer, other3.range, other3.bits], ['s-log3', 'pc', 8]);
+  assert.equal('crop' in before || 'crop' in after, false);
+  assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s);
+  assert.equal(textOf(edl.audio_graph), textOf(base.audio_graph));
+  assert.deepEqual(carried_over.spans.map(row => row.span), ['01', '04']);
+  assert.deepEqual(changes.map(c => c.op), ['cut-away', 'cut-away']);
+  const fit = { fill: 'blur', cell: [1080, 1920], inner: { x: 0, y: 960, w: 1080, h: 960 } };
+  const fitted = applyEditOperations(base, [{ op: 'cut-away', span: '02', from: 0.5, to: 1.1, clip: { crop: panel.crop, fit, framing: { layout: 'contain-over-blur' } }, why: 'The lower panel stays where it sat.' }]).edl;
+  const cell = fitted.spine.segments[2];
+  assert.deepEqual([cell.id, cell.kind, cell.layout, cell.frames, cell.muted, cell.framing.layout], ['02:cut-away', 'split', 'v', 18, true, 'contain-over-blur']);
+  assert.equal(Math.abs(cell.duration - 0.6) < 1e-9, true);
+  assert.deepEqual(cell.sources, [{ source: base.spine.segments[1].source, in: 0.5, out: cell.sources[0].out, crop: panel.crop, fit }]);
+  assert.equal(Math.abs(cell.sources[0].out - 1.1) < 1e-9, true);
+  assert.equal(timelineOfEdit(fitted).length_s, timelineOfEdit(base).length_s);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'cut-away', span: '02', from: 0.5, to: 1, clip: { fit, reframe: panel.reframe }, why: 'w' }], /fit or reframe/);
+  refuses([{ op: 'cut-away', span: '02', from: 0.5, to: 1, clip: {}, why: 'w' }], /unchanged/);
+  refuses([{ op: 'cut-away', span: '02', from: 0.5, to: 1, clip: { crop: panel.crop, bits: '8' }, why: 'w' }], /whole number/);
+  refuses([{ op: 'cut-away', span: '02', clip: panel, why: 'w' }], /whole of span/);
+  refuses([{ op: 'cut-away', span: '02', from: 1, to: 9, clip: panel, why: 'w' }], /range inside span/);
+  refuses([{ op: 'cut-away', span: '02', from: 0, to: 1, clip: { source: other.path, identity: other.identity }, why: 'w' }], /clip.in/);
+  refuses([{ op: 'cut-away', span: '02', from: 0, to: 1, clip: { identity: other.identity, crop: panel.crop }, why: 'w' }], /goes with clip.source/);
+});
+
 test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
   const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'x.mp4', 'x');
   const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
