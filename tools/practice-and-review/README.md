@@ -88,3 +88,9 @@ The record half of `tool:practice` left this folder for `workflow:keep-practice-
 The scheduling (`review-schedule.mjs`, `tool:schedule-next-review`, `tool:list-what-is-due`) is unchanged, except that `tool:list-what-is-due` now also returns each item's `lapse_count`.
 
 Four things the first tool did that the first move left out are in the recipe again, each proved by its prove step: a daily 09:00 reminder (the recipe's `daily-reminder` wake) and a remind that tells the person once a day through `workflow:tell-the-person` (key `practice:<date>`), the mean mastery in a cards read with mastery 0 for a card that just lapsed, a card added again keeping its `source_ref` unless given null, and an optional `max_cards` cap (the old tool's 2000 was a fixed number; here it is the person's input).
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.
