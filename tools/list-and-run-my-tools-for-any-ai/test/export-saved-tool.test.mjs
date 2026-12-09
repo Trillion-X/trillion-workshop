@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs';
 import { tarGz } from '../../keep-and-wake-ai-sessions-on-this-computer/src/tar-gz.mjs';
-import { exportSavedTool } from '../do-work/export-saved-tool.mjs';
+import { exportSavedTool, exportSavedToolSnapshot } from '../do-work/export-saved-tool.mjs';
 import { MAX_SAVED_BYTES, saveTool } from '../do-work/save-tool.mjs';
 import { savedAndListedDatabase } from './saved-and-listed-database.mjs';
 
@@ -127,4 +127,22 @@ test('variant file declarations retain other folders and inherit the base packag
   assert.deepEqual(card.invoke.by_input.variants.more.files.package_files, [invoke.by_input.variants.more.files.package_files[0], own]);
   assert.deepEqual(card.invoke.by_input.variants.inherited, invoke.by_input.variants.inherited);
   assert.equal(card.invoke.by_input.variants.disabled.files, null);
+});
+
+test('a supplied saved-row snapshot uses the same verified folder exporter without a database credential', async () => {
+  const { db, row, toolsFolder } = await saved({ 'main.sh': main, 'lib/result.json': output });
+  const original = db.saved[0];
+  const snapshot = { tool_id: row.id, fingerprint: row.fingerprint, descriptor: original.descriptor,
+    bytes_base64: Buffer.from(original.files).toString('base64'), status: null };
+  assert.throws(() => exportSavedToolSnapshot({ ...snapshot, fingerprint: '1f:' + '0'.repeat(64) }, toolsFolder), /exact fingerprint/);
+  assert.throws(() => exportSavedToolSnapshot({ ...snapshot, status: 'deleted' }, toolsFolder), /non-deleted/);
+  assert.throws(() => exportSavedToolSnapshot({ ...snapshot, bytes_base64: snapshot.bytes_base64 + '!' }, toolsFolder), /base64 archive/);
+  assert.throws(() => exportSavedToolSnapshot({ ...snapshot, descriptor: { ...snapshot.descriptor, id: 'tool:another' } }, toolsFolder), /valid card/);
+  assert.deepEqual(readdirSync(toolsFolder), []);
+  const result = exportSavedToolSnapshot(snapshot, toolsFolder);
+  assert.equal(result.fingerprint, row.fingerprint);
+  assert.equal(result.files_blake3, manifestIdentity([cardName, 'main.sh', 'lib/result.json'].map(name => [name, readFileSync(join(result.folder, name))])));
+  assert.deepEqual(JSON.parse(execFileSync('sh', ['main.sh'], { cwd: result.folder })), { echo: 'from the saved tool' });
+  assert.throws(() => exportSavedToolSnapshot(snapshot, toolsFolder), { code: 'EEXIST' });
+  assert.equal(readFileSync(join(result.folder, 'main.sh'), 'utf8'), main);
 });
