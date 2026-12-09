@@ -245,7 +245,9 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
          start_first_record: bool = True) -> dict:
     """Every routed MUST check of the stages must hold a `pass` row (per item for per-item checks), asked at one delivery stage (the checklist's
     delivery_stages; none named is its default). An `advisory` row passes only at a stage its check lists in advisory_passes_at, and is then returned in
-    `advisory` with the line to show beside the item; at any other stage it fails. A row that no longer answers for the files it covers (stale_reason)
+    `advisory` with the line to show beside the item; at any other stage it fails. A check that names required_at (the delivery stages it is required
+    at, such as a check only the person answers once they have seen the item) and has no row is carried to those stages in `waits_for_a_later_stage`
+    at any other stage, not a miss there; a row it has is judged as any other. A row that no longer answers for the files it covers (stale_reason)
     counts as unanswered, for per-item and piece-level rows alike. Runs the schema's on_first_gate command when the piece has no record yet."""
     piece = piece.expanduser().resolve()
     if not piece.is_dir():
@@ -273,7 +275,7 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
     answers = read_answers(lib, piece)
     machine_rows = read_answers(lib, piece, True)
     machine = machine_checks(lib)
-    unanswered, failed, unanswered_optional, per_option_skipped, waits_for_person, advisory = [], [], [], [], [], []
+    unanswered, failed, unanswered_optional, per_option_skipped, waits_for_person, advisory, carried = [], [], [], [], [], [], []
     judgment = set(lib.section('items').get('judgment_rules', []))
     rule_checks_routed = 0
     library_evaluated = set()
@@ -314,7 +316,10 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
                     need = required_pin(lib, piece, c['id'])
                     if need is None or row.get('check_pin') != need:
                         row = None
-                if row is None:
+                if row is None and c.get('required_at') and at not in c['required_at']:
+                    # required only at a later delivery stage (one only the person can answer once they have seen the item): carried there, not a miss here
+                    carried.append({**item, 'required_at': c['required_at']})
+                elif row is None:
                     (unanswered if c['must'] else unanswered_optional).append(item)
                 elif row['answer'] == 'advisory':
                     if at in c.get('advisory_passes_at', []):
@@ -353,6 +358,7 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
     return {'all_passed': not (problems or unanswered or failed or must_scope_missing), 'per_option_rule_checks_routed': rule_checks_routed, 'piece': str(piece), 'stages': stages, 'options': options,
             'at': at, 'tags': sorted(tags), 'flags_unknown': flags_unknown, 'investigation_started': started, 'problems': problems,
             'unanswered_must': unanswered, 'failed_must': failed, 'waits_for_person_picked_design': waits_for_person, 'advisory': advisory,
+            'waits_for_a_later_stage': carried,
             'unanswered_optional_count': len(unanswered_optional),
             'per_option_checks_not_evaluated': per_option_skipped,
             **({'library_evaluation': {'evaluated': sorted(library_evaluated), 'not_evaluated': library_not_evaluated, 'required_checks': expected_library_checks},

@@ -767,7 +767,8 @@
               {
                 "package": "check-a-rendered-video",
                 "paths": [
-                  "do-work/measure_a_cut.py"
+                  "do-work/measure_a_cut.py",
+                  "do-work/drawn_spec.py"
                 ],
                 "at": "/opt/check-a-rendered-video"
               },
@@ -787,7 +788,7 @@
               }
             ]
           },
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Tell the person each failed check with its number and its limit; a check with passed null was measured but not judged (its row holds no limit yet, or nothing of that kind is in the cut): say so."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Tell the person each failed check with its number and its limit; a check with nothing of its kind in the cut (empty_set) is met, and a check in not_run was not measured (its row holds no limit yet, or no overlay spec was handed): say so."
         },
         "result_selector": "$.result",
         "licence_class": "licence:maker-own",

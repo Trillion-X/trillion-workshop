@@ -138,7 +138,9 @@ Measures (the field each reads):
 
 Each check is measured on its own: a check that cannot be measured (a field it lacks, a row the rows do not hold, words never
 heard) comes back with passed null and not_run naming why, and every other check is still measured (Dec 2 2026: one breath
-check without a threshold refused a whole cut, loudness and true peak with it). passed is true only when every check was
+check without a threshold refused a whole cut, loudness and true peak with it). A check whose kind the cut holds none of (no
+timed overlay, no caption), its overlay spec read, is met: passed true, value null, and empty_set saying so (an empty set breaks
+no limit); handed no spec, it is not run, because what the cut holds was never read. passed is true only when every check was
 measured and none failed; not_run lists the checks that were not. Exit 0 whenever it measured the cut, whether the checks
 passed or failed (a failed check is an answer about the cut, for the step after it to route); exit 2 only when it could not
 measure the cut at all (a request it cannot read, a cut it cannot open, a stream that did not start). The last line is
@@ -167,6 +169,7 @@ QUIET = TOOLS / 'audio-transcription' / 'do-work' / 'room_and_quiet.py'
 sys.path.insert(0, str(QUIET.parent))
 from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
+from drawn_spec import NotASpec, drawn_spec  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -215,6 +218,10 @@ class Refused(Exception):
     pass
 
 
+# a measure's value when the cut holds nothing of the kind it measures, its spec read: the check is met with nothing to measure
+NONE_OF_THIS_KIND = object()
+
+
 def loaded(value, what):
     """a field given as a path or as the JSON itself"""
     if value is None or isinstance(value, (list, dict)):
@@ -226,19 +233,26 @@ def loaded(value, what):
 
 
 def overlay_events(value):
-    """the overlay events the cut was drawn with: from the cutter's overlay spec ({events: [...]}) or from the overlay renderer's request that
-    drew them ({spec: the spec or its path, settings, ...}, render-a-motion-graphics-overlay); [] when no spec is handed. A spec in any other
-    shape is refused by name, never read as a cut with nothing on it (Dec 9 2026: cut 1f:a4f6a8bc's edit handed its renderer request, whose
-    events sit under spec, and its 10 caption events (41 word groups) were read as "0 overlays / 0 captions found")"""
-    spec = loaded(value, 'spec')
-    if spec is None:
+    """the overlay events the cut was drawn with, read by drawn_spec (the cutter's overlay spec or the overlay renderer's request that drew
+    it); [] when no spec is handed. A spec in any other shape is refused by name, never read as a cut with nothing on it (Dec 9 2026: cut
+    1f:a4f6a8bc's edit handed its renderer request, whose events sit under spec, and its 10 caption events (41 word groups) were read as
+    "0 overlays / 0 captions found")"""
+    if value is None:
         return []
-    if isinstance(spec, dict) and 'events' not in spec and 'spec' in spec:
-        spec = loaded(spec['spec'], 'spec.spec')
-    if not isinstance(spec, dict) or not isinstance(spec.get('events'), list) or not all(isinstance(e, dict) for e in spec['events']):
-        raise Refused('spec is the overlay spec {events: [{type, at, out, ...}]} or the overlay renderer\'s request that drew it {spec: ...}; '
-                      f'this one holds {sorted(spec)[:8] if isinstance(spec, dict) else type(spec).__name__}')
-    return spec['events']
+    try:
+        return drawn_spec(value)['events']
+    except NotASpec as err:
+        raise Refused(str(err))
+
+
+def none_of_this_kind(ctx, detail):
+    """the answer of a measure whose set is empty on this cut: met (an empty set breaks no limit), when the spec that would hold the set was
+    read; a cut handed no spec has not shown that it holds none, so the check is not run (Dec 9 2026: a cut with no timed text overlay came
+    back passed null, its verdict was written failed and the piece gate refused a cut that broke nothing)"""
+    handed(ctx, 'events')
+    if not ctx['spec_handed']:
+        raise Refused('no overlay spec was handed, so what the cut holds on screen was not read')
+    return NONE_OF_THIS_KIND, detail
 
 
 def edit_words(value):
@@ -1010,8 +1024,8 @@ def measure(c, cut, ctx):
         unmarked = [e.get('id') for e in events if not follows_speech(e)[1] and follows_speech(e)[0]]
         if not shown:
             # nothing of this kind: say what the spec did hold, so "no read text" is never mistaken for "no spec read"
-            return None, {'overlays': 0, 'events_in_spec': len(events), **({'follows_speech': follows} if follows is not None else {}),
-                          **({'unmarked': unmarked} if unmarked else {})}
+            return none_of_this_kind(ctx, {'overlays': 0, 'events_in_spec': len(events), **({'follows_speech': follows} if follows is not None else {}),
+                                           **({'unmarked': unmarked} if unmarked else {})})
         least = min(x[1] for x in shown)
         limit = c.get('at_least')
         return least, {'overlays': len(shown), 'shorter': [[i, s, round(a, 3), round(b, 3)] for i, s, a, b in shown if limit is not None and s < limit],
@@ -1019,7 +1033,7 @@ def measure(c, cut, ctx):
     if kind == 'caption_sync':
         events = [e for e in handed(ctx, 'events') if follows_speech(e)[0] and e.get('times') and 'out' in e]
         if not events:
-            return None, {'captions': 0}
+            return none_of_this_kind(ctx, {'captions': 0, 'events_in_spec': len(handed(ctx, 'events'))})
         fps = cut.probe()['fps'] or 30
         tol = c.get('tolerance_s', round(1 / fps, 4))
         # the words a caption is held to: the edit's own kept word times (cut_words: each word's source times, bounded by its own
@@ -1185,7 +1199,7 @@ def run(req, work):
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
-           'edit': req.get('edit')}
+           'edit': req.get('edit'), 'spec_handed': req.get('spec') is not None}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1218,10 +1232,16 @@ def run(req, work):
                             'value': None, 'relation': rel[0] if len(rel) == 1 else None, 'limit': None, 'passed': None,
                             'not_run': why, 'took_s': round(time.monotonic() - started, 3)})
                 continue
-            ok = judged(value, rel[0], c[rel[0]])
-            out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
+            empty = value is NONE_OF_THIS_KIND
+            ok = True if empty else judged(value, rel[0], c[rel[0]])
+            if ok is None:
+                # a measure that gave no value measured nothing: not run, named, never counted as met
+                out.append({'id': c['id'], 'measure': c['measure'], 'value': None, 'relation': rel[0], 'limit': c[rel[0]], 'passed': None,
+                            'detail': detail, 'not_run': 'the measure gave no value for this cut', 'took_s': round(time.monotonic() - started, 3)})
+                continue
+            out.append({'id': c['id'], 'measure': c['measure'], 'value': None if empty else value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
-                        **({'not_judged': 'nothing of this kind in the cut'} if ok is None else {})})
+                        **({'empty_set': 'nothing of this kind in the cut: met, with nothing to measure'} if empty else {})})
             if ok is False:
                 # a failed check says where: the measure's own places, else the whole cut
                 try:
@@ -1239,9 +1259,10 @@ def run(req, work):
 
 # The measure's answers as a checker report, for a gate that takes a checker's report and nothing typed by hand. The report is
 # {"_check": {check_pins: {check: pin}, config_overridden: false}, "<the cut's path>": {"<check id>": [{status, message, t?, t_end?, data?}]}}:
-# a failed check is a FAIL finding (value, limit, and where in the cut when the measure knows), a check that did not run or had
-# nothing to judge is a WARN finding with data.not_measured (the gate then lists its rule as unanswered, never as passed), a passed
-# check is an INFO note. A check's pin is the BLAKE3 of its definition as the request gives it and with its rows read, the word
+# a failed check is a FAIL finding (value, limit, and where in the cut when the measure knows), a check that did not run is a WARN
+# finding with data.not_measured (the gate then lists its rule as unanswered, never as passed), a check with nothing of its kind in
+# the cut is an INFO finding with data.empty_set (the gate passes it, as it does the render check's empty sets), a passed check is
+# an INFO note. A check's pin is the BLAKE3 of its definition as the request gives it and with its rows read, the word
 # timer's settings for a check that hears the cut, and the bytes of this program (and of the word timer for such a check), so a
 # changed limit, a changed row or a changed measure gives a new pin.
 META_KEY = '_check'
@@ -1364,9 +1385,8 @@ def checker_report(req, result, pins):
         base = {'check': name, 'measure': x['measure'], 'value': x['value'], 'limit': x['limit'], 'relation': x['relation']}
         if 'not_run' in x:
             out = [{'status': 'WARN', 'message': f"{name}: not measured: {x['not_run']}", 'data': {'not_measured': True, 'why': x['not_run'], **base}}]
-        elif x['passed'] is None:
-            why = x.get('not_judged', 'nothing was measured')
-            out = [{'status': 'WARN', 'message': f'{name}: not measured: {why}', 'data': {'not_measured': True, 'not_judged': why, **base}}]
+        elif x.get('empty_set'):
+            out = [{'status': 'INFO', 'message': f"{name}: {x['empty_set']}", 'data': {'empty_set': True, **base}}]
         elif x['passed']:
             out = [{'status': 'INFO', 'message': shown, 'data': base}]
         else:
