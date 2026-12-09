@@ -15,7 +15,7 @@ import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/wo
 import { answerTarget, readInputValue, useBitfieldData } from '../../../../records-door/show/records';
 import type { Mount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { activeRecordsSource } from '../../../../records-door/show/records-source';
-import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from './sidebar-lists';
+import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from '../../../../organize-the-sidebar/show/workspace/sidebar-lists';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** One screen this person is offered, as its row reads (src/workspace/screens.mjs `surfaceOfScreenTool`). */

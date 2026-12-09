@@ -14,7 +14,7 @@ import type { FileFieldEntry, FileFieldSource } from '../../../../ui/show/file-f
 import { files, readJson, readListing } from './api';
 import { baseName } from './file-picture';
 import { uploadFiles } from './upload';
-import { shareKeptFiles } from './share-kept-files.mjs';
+import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { filePages, sharedFileSource } from './shared-file-source.mjs';
 
 type Listed = { name: string; identity: string | null; stored: boolean | null; media_type?: string | null; version?: { latest: boolean } };

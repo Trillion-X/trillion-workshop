@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1399,
+  "total": 1397,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -6778,16 +6778,6 @@
       "to": "tools/starting-set/read-data/shipped-default.mjs"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/show-rules-map.mjs",
-      "spec": "../../../../run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs",
-      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
-    },
-    {
-      "from": "tools/workspace-screens/web/src/workspace/show-rules.mjs",
-      "spec": "../../../../run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs",
-      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
-    },
-    {
       "from": "tools/workspace-screens/web/src/workspace/snippets.ts",
       "spec": "../../../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
@@ -7074,16 +7064,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./workshop-tool-api",
       "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
-      "from": "tools/keep-lists-of-rows/read-data/saved-view-engine.mjs",
-      "spec": "../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs",
-      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
-    },
-    {
-      "from": "tools/screen-looks/read-data/look-over-time.mjs",
-      "spec": "../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs",
-      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
     }
   ]
 }

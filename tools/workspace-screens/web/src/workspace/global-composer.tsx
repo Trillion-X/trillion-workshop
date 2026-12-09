@@ -31,7 +31,7 @@ import { useMentions } from './mentions';
 import { useSnippets } from './snippets';
 import { readPastedLink } from './send-message';
 import { sendNoteAbout, momentWords, type PlayClock } from './say-about-this';
-import sayWords from './say-about-this.json';
+import sayWords from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';

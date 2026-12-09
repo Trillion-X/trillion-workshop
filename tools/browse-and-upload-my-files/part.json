@@ -31,7 +31,9 @@
     "send-settings.json",
     "do-work/shared-file-reference.mjs",
     "web/src/workspace/documents-words.json",
-    "web/src/workspace/file-input-bindings.mjs"
+    "web/src/workspace/file-input-bindings.mjs",
+    "web/src/workspace/share-kept-files.mjs",
+    "web/src/workspace/upload-progress.json"
   ],
   "offers": [
     {

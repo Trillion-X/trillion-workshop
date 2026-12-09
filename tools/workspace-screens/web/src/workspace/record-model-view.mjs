@@ -1,7 +1,7 @@
 // Read-only presentation of the existing EEAF facts/parts/holders contract.
 // Array positions and record identities remain exact. A stored boolean, relation or
 // anchor is never promoted to an observed action or a verified outcome.
-import momentWords from './say-about-this.json' with { type: 'json' };
+import momentWords from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json' with { type: 'json' };
 import scopeData from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import reactions from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json' with { type: 'json' };
 import { refOf } from '../../../../see-what-my-ais-did/web/src/record-reference.mjs';

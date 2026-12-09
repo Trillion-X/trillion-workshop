@@ -102,7 +102,7 @@ import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { mountSpacesPlanGate } from './spaces-plan-gate';
 import { askFor, failedState, planState } from './failure';
 import { keepFiles, readPastedLink, wordsWithLinks } from './send-message';
-import { shareKeptFiles } from './share-kept-files.mjs';
+import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from './queue-job';
 import { partPlacesOf, type CommunityView, type TurnedOn } from './community-places';
 import { rememberParts } from './pursuit-parts';

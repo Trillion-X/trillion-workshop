@@ -26,7 +26,7 @@
 import { answerTarget, readInputValue, readInputValueFromOwner, updateInputValueDurably } from '../../../../records-door/show/records';
 import { postJson, fileResults } from './api';
 import { keptNames, recordingJob, transcriptFileText, type scriptFor } from './recording.mjs';
-import settings from './recording.json';
+import settings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json';
 import { currentLiveRecording, subscribeToLiveRecording } from '../../../../record-video/show/live-recording';
 import { MEETING_RESULT_KIND, meetingResultOf, readMeetingCalendarContext, type MeetingCalendarContext } from '../../../../record-voice-and-meetings/do-work/meeting-join-recording.ts';
 import { readMeetingApplicationInputContext } from '../../../../record-audio/do-work/meeting-application-recording';

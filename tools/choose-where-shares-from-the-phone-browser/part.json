@@ -3,7 +3,8 @@
     "Trillion-X/trillion"
   ],
   "public": [
-    "read-data/share-starting-action.mjs"
+    "read-data/share-starting-action.mjs",
+    "web/src/workspace/shared-item-looks.json"
   ],
   "offers": [
     {

@@ -3,7 +3,7 @@
 // message sent again is the same row, and a refusal is said in its own words.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import seeds from '../web/src/workspace/send-to-seeds.json' with { type: 'json' };
+import seeds from '../../messages-screen/web/src/workspace/send-to-seeds.json' with { type: 'json' };
 import { keepComposerSeed, seedRoute, type ComposerSeed } from '../web/src/workspace/send-to-seeds.ts';
 
 const body: ComposerSeed = { client_id: 'draft-1', text: 'Plan the Friday call', at: '2026-11-21T20:14:00.000Z', files: [{ identity: 'file-a' }] };

@@ -40,7 +40,7 @@ import { openScreenOn } from './open-screen';
 import { writeInputValue } from '../../../../records-door/show/records';
 import { recordFrom } from './recordings';
 import { mirroredView, scriptFor, scriptFromWords, takeScript, viewSegments } from './recording.mjs';
-import recordingSettings from './recording.json';
+import recordingSettings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json';
 import { useScriptView, type ScriptView } from './script-view';
 import { useWriteWithMyAI } from './write-with-my-ai';
 import { readStarterLayouts } from '../../../../arrange-screens-in-panes/read-data/starter-layouts.ts';

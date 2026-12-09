@@ -200,6 +200,7 @@
     }
   ],
   "public": [
-    "show/workspace/lazy-screen.ts"
+    "show/workspace/lazy-screen.ts",
+    "show/workspace/sidebar-lists.ts"
   ]
 }

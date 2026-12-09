@@ -24,7 +24,7 @@
 //   8. A take (`takeScript`) is a script like any other, read from a list row: the teleprompter, the kept name and the
 //      job handed on read it the same way, and only `take` tells the job which row it came from.
 
-import settings from './recording.json' with { type: 'json' };
+import settings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json' with { type: 'json' };
 import { isMostlyRepeated } from '../../../../record-voice-and-meetings/read-data/heard-words.mjs';
 
 const clean = value => (typeof value === 'string' ? value.trim() : '');

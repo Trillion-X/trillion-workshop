@@ -78,7 +78,7 @@ import {
   wordsOfEdit,
 } from './recording.mjs';
 import { useScriptView } from './script-view';
-import settings from './recording.json';
+import settings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // Record's own row, read from this tool's own offer (part.json tool:screen-record): its address, and the query field

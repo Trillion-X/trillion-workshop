@@ -23,7 +23,7 @@ import mountSidebar from '../../../../sidebar/show/mount-sidebar';
 import mountArrangement from '../../../../screen-arrangement/show/mount-screen-arrangement';
 import mountScreenLook from '../../../../screen-look/show/mount-screen-look-surface';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { sidebarCollections } from './sidebar-lists';
+import { sidebarCollections } from '../../../../organize-the-sidebar/show/workspace/sidebar-lists';
 import { keepSidebarNotes } from './sidebar-notes';
 import { showChanged } from '../../../../ui/show/show-rules/show-of';
 import { keepSidebarLooks, SCREEN_SUBJECT } from './sidebar-looks';

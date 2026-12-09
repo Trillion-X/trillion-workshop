@@ -38,7 +38,7 @@ import { JobRuns, type RunRef } from '../../../../hand-work-to-ais/web/src/works
 import { keepFiles, postToAllAis, wordsWithLinks } from './send-message';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { momentInWords } from '../../../../ui/show/relative-time/relative-time';
-import words from './say-about-this.json';
+import words from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
 
 /** Whether a file of this type plays over time, so a note about it is kept at a moment. */
 export const isRecording = (contentType: string) => /^(audio|video)\//i.test(contentType);
