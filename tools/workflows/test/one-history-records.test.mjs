@@ -15,6 +15,7 @@ const changeAt = (rule, step, ...keys) => rule.steps.find(part => part.step === 
 function fits(schema, value) {
   if (schema.anyOf && !schema.anyOf.some(branch => fits(branch, value))) return false;
   if (schema.enum) return schema.enum.includes(value);
+  if (Array.isArray(schema.type) && schema.type.includes('null') && value === null) return true;
   if (schema.type === 'string' || schema.pattern) {
     if (typeof value !== 'string') return false;
     if (schema.pattern && !new RegExp(schema.pattern).test(value)) return false;
@@ -104,7 +105,7 @@ test('publish keeps the accepted release, the variants and the tries as refs; le
 test('every record names its recipe, a source key and the hashes of the steps it was reviewed against', () => {
   for (const name of ['keep-media-edits-and-versions-keeps-each-snapshot-as-a-version', 'person-sees-names-the-version-shown', 'publish-and-learn-keep-the-piece-history',
     'edit-keep-records-the-cut-on-the-piece-history', 'edit-keep-records-the-cut-on-the-piece-history-standalone',
-    'fix-once-keeps-the-fix-on-the-piece-history']) {
+    'fix-once-keeps-the-fix-on-the-piece-history', 'a-correction-names-the-version-it-corrects']) {
     const rule = JSON.parse(fs.readFileSync(new URL(`../corrections/${name}.json`, import.meta.url), 'utf8'));
     assert.match(rule.recipe, /^workflow:/);
     assert.ok(rule.source_key);
@@ -135,4 +136,22 @@ test('edit#fix#keep keeps the fix on top of the version edit#keep recorded', () 
   const stdin = ['config', 'input', 'stdin', 'transform', '0', 'args', 'values', '0'];
   assert.deepEqual(changeAt(rule, 'edit#fix#keep', ...stdin, 'piece_id').value_after.select, { from: 'input', path: 'piece_id' });
   assert.deepEqual(changeAt(rule, 'edit#fix#keep', ...stdin, 'prior').value_after.head.select, { key: 'edit#keep', from: 'steps', path: 'output.version' });
+});
+
+test('a correction names the version the person saw: a kept thing by its version id, anything else by null, never left out', () => {
+  const rule = record('a-correction-names-the-version-it-corrects');
+  for (const where of ['context', 'input']) {
+    const bad = ['config', where, 'submit', 'properties', 'rules', 'items', 'properties', 'bad'];
+    const schema = {
+      type: 'object',
+      required: changeAt(rule, 'say-each-rule', ...bad, 'required').value_after,
+      properties: { where: { type: 'string', minLength: 3 }, shows: { type: 'string', minLength: 3 }, version: changeAt(rule, 'say-each-rule', ...bad, 'properties', 'version').value_after },
+    };
+    const seen = { where: 'a piece, its 25th cut', shows: 'a removed sound came back' };
+    assert.equal(fits(schema, { ...seen, version }), true);
+    assert.equal(fits(schema, { ...seen, version: null }), true);
+    assert.equal(fits(schema, seen), false, 'the version is never left out');
+    assert.equal(fits(schema, { ...seen, version: 'v25' }), false, 'a label is not a version id');
+    assert.match(changeAt(rule, 'say-each-rule', 'config', where, 'do').text_after, /bad\.version is the version id they saw/);
+  }
 });
