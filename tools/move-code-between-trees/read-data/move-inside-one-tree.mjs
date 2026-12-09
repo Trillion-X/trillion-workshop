@@ -25,7 +25,9 @@ export function movesOf(tree, row) {
   for (const { from, to } of row.moves) {
     if (typeof from !== 'string' || typeof to !== 'string' || !from || !to || from === to) throw new MoveRefusal('move_unclear', `A move needs a from and a different to: ${JSON.stringify({ from, to })}.`);
     if (!tree.exists(from)) throw new MoveRefusal('file_missing', `${from} is not in the tree at ${tree.commit.slice(0, 10)}.`);
-    if (tree.exists(to)) throw new MoveRefusal('place_taken', `${to} is already in the tree: a move does not write over a file.`);
+    // A file the move writes over is named by the row (`replaces`), never found by accident: it is the owner's shim or
+    // earlier copy of the same file, and the move leaves the moved file's bytes at its place.
+    if (tree.exists(to) && !row.replaces?.includes(to)) throw new MoveRefusal('place_taken', `${to} is already in the tree: a move does not write over a file unless the row names it in replaces.`);
     if (forward.has(from) || back.has(to)) throw new MoveRefusal('move_repeated', `${from} or ${to} is named by two moves.`);
     forward.set(from, to);
     back.set(to, from);
@@ -87,7 +89,7 @@ export function planInsideOneTree({ tree, row }) {
   // Every new place is written; a file that stays is written when the move changes its bytes.
   const write = [...moves.back.keys()];
   const unread = [];
-  const paths = [...tree.files].filter(path => !moves.forward.has(path) && (isCode(path) || TEXT.test(path))
+  const paths = [...tree.files].filter(path => !moves.forward.has(path) && !moves.back.has(path) && (isCode(path) || TEXT.test(path))
     && !/(?:^|\/)(?:node_modules|built|built-stored-bytes)\//.test(path));
   tree.readMany(paths);
   for (const path of paths) {

@@ -102,3 +102,15 @@ test('apply makes the move in the folder it runs from: new places and importers 
   assert.equal(readFileSync(join(folder, 'tools/screens/show/what-every-screen-uses/words.json'), 'utf8'), '{"words":"kept"}\n');
   assert.match(readFileSync(join(folder, 'tools/find/show/screen.ts'), 'utf8'), /screens\/show\/what-every-screen-uses\/records\.ts/);
 });
+
+test('a file the row names in replaces is written over by the moved file, and write needs no bytes for it', () => {
+  const folder = repository({ ...files, 'tools/screens/show/what-every-screen-uses/words.json': '{"words":"shim"}\n' });
+  assert.throws(() => planInsideOneTree({ tree: openTreeAt(folder, 'HEAD'), row }), { code: 'place_taken' });
+  const over = { ...row, replaces: ['tools/screens/show/what-every-screen-uses/words.json'] };
+  const plan = planInsideOneTree({ tree: openTreeAt(folder, 'HEAD'), row: over });
+  assert.equal(plan.write.filter(path => path.endsWith('words.json')).length, 1);
+  const rowFile = join(folder, 'row.json');
+  writeFileSync(rowFile, JSON.stringify(over));
+  const bytes = execFileSync('node', [join(import.meta.dirname, '..', 'do-work', 'move-inside-one-tree.mjs'), rowFile, 'write', 'tools/screens/show/what-every-screen-uses/words.json', 'HEAD'], { cwd: folder, input: '', encoding: 'utf8' });
+  assert.equal(bytes, '{"words":"kept"}\n');
+});

@@ -1,6 +1,10 @@
 {
   "id": "move:workspace-screens-leaves-to-their-owners",
   "about": "The leaves of the retired workspace app that already had an owner by job: check-uses (the owner already held a copy that differed only in its import paths) to tool:keep-and-wake-ai-sessions-on-this-computer; plan-needs to tool:compare-plans-side-by-side-and-tell-a-person; the failure contract (failure.mjs, which the owner held only as a one-line shim, and failure-codes, platform-failures, effect-outcomes) to tool:say-why-a-call-failed. Made with tool:move-code-between-trees (move-inside-one-tree), Dec 8 2026, dec8-d4.",
+  "replaces": [
+    "tools/keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs",
+    "tools/say-why-a-call-failed/failure.mjs"
+  ],
   "moves": [
     { "from": "tools/workspace-screens/web/src/check-uses.mjs", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs" },
     { "from": "tools/workspace-screens/web/src/plan-needs.mjs", "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs" },

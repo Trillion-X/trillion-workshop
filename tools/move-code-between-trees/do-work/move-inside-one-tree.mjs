@@ -44,8 +44,12 @@ try {
     const [path, commit] = rest;
     if (!path) throw new MoveRefusal('path_missing', 'Name the PATH whose bytes after the move are wanted.');
     const tree = openTreeAt(process.cwd(), commit ?? 'origin/main');
+    // A landing's --edit gives origin's bytes of PATH on standard input, empty for a new place or one the move replaces:
+    // those are written from the file's old place, read from the same commit, never from a working copy.
+    const { back } = movesOf(tree, row);
     let text = '';
     for await (const chunk of process.stdin) text += chunk;
+    if (back.has(path)) text = tree.read(back.get(path)).toString('utf8');
     process.stdout.write(movedText({ tree, row, path, text }));
   }
 } catch (error) {
