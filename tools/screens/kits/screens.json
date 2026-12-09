@@ -16,7 +16,7 @@
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
-        "input": { "method": "tools:read", "input": { "tool": "tool:screens" } }
+        "input": { "method": "tools:list", "input": { "tool": "tool:screens" } }
       },
       "given": "The app has the optional screen tool installed.",
       "hands_back": "The card declares package screens and folder show. GET /pages/tool:screens/load-screen.mjs answers 200 with the loader as JavaScript."

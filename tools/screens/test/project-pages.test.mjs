@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { mkdtemp, mkdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,7 +48,7 @@ test('a standalone host serves a customer’s built screen and admits their AI-w
   const sharedPart = await openProjectPage(owner, address, ['part.wasm']);
   assert.equal(sharedPart.headers.get('content-type'), 'application/wasm');
   assert.deepEqual(Buffer.from(await sharedPart.arrayBuffer()), wasm);
-  const approved = createHash('sha256').update(custom).digest('hex');
+  const approved = `1f:${bytesToHex(blake3(Buffer.from(custom)))}`;
   assert.equal((await openProjectPage(owner, address, ['ai-summary.html'])).status, 404);
   for (const [file, shown] of [
     ['index.html', 'John’s invoices'],
@@ -55,7 +56,7 @@ test('a standalone host serves a customer’s built screen and admits their AI-w
   ]) {
     const response = await openProjectPage(owner, address, [file], {
       acceptCustomScreen: screen => screen.tool === address && screen.path === 'ai-summary.html'
-        && screen.madeBy === 'ai:writer' && screen.sha256 === approved,
+        && screen.madeBy === 'ai:writer' && screen.blake3 === approved,
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
@@ -129,11 +130,11 @@ test('C10–C11: three owning tools can open their screens directly without an a
     }));
     const id = `tool:${name}`;
     if (screen.level === 3) assert.equal((await openProjectPage(owner, id, [file])).status, 404);
-    const allowed = createHash('sha256').update(body).digest('hex');
+    const allowed = `1f:${bytesToHex(blake3(Buffer.from(body)))}`;
     const response = await openProjectPage(owner, id, [file], {
       partsFor: address => address.tool === 'tool:balance' ? '/pages/tool:balance/boot.mjs' : undefined,
       acceptCustomScreen: candidate => candidate.tool === id && candidate.path === file
-        && candidate.madeBy === 'ai:writer' && candidate.sha256 === allowed,
+        && candidate.madeBy === 'ai:writer' && candidate.blake3 === allowed,
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
