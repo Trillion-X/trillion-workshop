@@ -727,8 +727,7 @@
                 "package": "workflows",
                 "paths": [
                   "do-work/run-a-function.mjs",
-                  "read-data/public-recipes.mjs",
-                  "recipes"
+                  "read-data/public-recipes.mjs"
                 ],
                 "at": "/opt/workflows"
               },
