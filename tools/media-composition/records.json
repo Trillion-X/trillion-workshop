@@ -109,7 +109,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -136,7 +141,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -548,7 +558,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -575,7 +590,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -763,7 +783,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -790,7 +815,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -975,7 +1005,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1002,7 +1037,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1308,7 +1348,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1335,7 +1380,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1611,7 +1661,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -1638,7 +1693,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2143,7 +2203,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2170,7 +2235,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2999,7 +3069,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3026,7 +3101,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3384,7 +3464,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3411,7 +3496,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3600,7 +3690,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3627,7 +3722,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3810,7 +3910,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -3837,7 +3942,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4545,7 +4655,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4787,7 +4902,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -4814,7 +4934,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5122,7 +5247,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5149,7 +5279,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5459,7 +5594,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5486,7 +5626,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5902,7 +6047,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -5929,7 +6079,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6274,7 +6429,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6301,7 +6461,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6954,7 +7119,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -6981,7 +7151,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -7392,7 +7567,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "0e1a22e7d316ac32df7b816027b64b3aceb93a89303ec2813a41fbf6ec87cc81",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -7419,7 +7599,12 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip",
+         "version": "9.1",
+         "archive": "zip",
+         "blake3": "ec22d33546308ea5cd92980f08e6d9720b0085e4fd5ff37c7b34d559a8a8a4c0",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
