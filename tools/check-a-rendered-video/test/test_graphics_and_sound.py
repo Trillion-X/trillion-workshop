@@ -167,6 +167,24 @@ class SoundSync(Base):
         self.assertEqual(verdict(early), 'FAIL')
         self.assertIn('early', early[0].message)
 
+    def test_an_overlay_drawn_with_no_sound_effects_is_an_empty_set_even_when_the_spec_gives_no_overlay_start(self):
+        ctx = self.option(3.0)
+        with open(self.path('timeline.json'), 'w') as f:
+            json.dump({'sounds': [], 'elements': [], 'boxes': []}, f)
+        os.remove(self.path('sfx-only.wav'))
+        bare = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'boxed_words', 'at': 0.0}]}, overlay=self.path('o.mov'))
+        self.assertIsNone(bare.overlay_t0)
+        self.assertFalse(bare.plain)
+        self.assertTrue(sound_sync.needs(bare).startswith(sound_sync.EMPTY_SET))
+
+    def test_sound_effects_with_no_overlay_start_in_the_spec_are_not_measured_and_an_unreadable_overlay_is_not_measured(self):
+        self.option(3.0)
+        nostart = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}]}, overlay=self.path('o.mov'))
+        self.assertIn('does not say where its overlay starts', sound_sync.needs(nostart))
+        os.remove(self.path('timeline.json'))
+        notimeline = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}], 'edit': {'overlay': {'at': 3.0}, 'preview': [0, 9.0]}}, overlay=self.path('o.mov'))
+        self.assertEqual(sound_sync.needs(notimeline), 'no overlay.mov and timeline.json')
+
     def test_a_stem_two_frames_late_fails_and_one_frame_passes(self):
         self.assertEqual(verdict(sound_sync.run(self.option(3.0 + 2.2 / FPS))), 'FAIL')
         self.assertEqual(verdict(sound_sync.run(self.option(3.0 + 0.9 / FPS))), 'PASS')
