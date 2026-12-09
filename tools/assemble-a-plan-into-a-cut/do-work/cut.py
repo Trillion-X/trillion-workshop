@@ -764,8 +764,22 @@ def check_exit(row, completed):
     return code, None
 
 
+CHECK_STAGES = ('preview', 'final')
+
+
+def checks_at(rows, stage):
+    """the rows that run at `stage` ('preview': the cut the person looks at, 540 rows at most; 'final': the cut as delivered). A row
+    names its stage in `stage`: 'preview' runs only on the preview (it does not depend on the picture's size or the delivery encode),
+    'final' only on the final (clip sharpness, file size and rate, encode settings, text size in pixels). A row naming none runs at
+    both, so no row is silently skipped; any other value is refused."""
+    for row in rows:
+        if row.get('stage') not in (None, *CHECK_STAGES):
+            raise Refused(f"check {row.get('id')}: stage must be one of {', '.join(CHECK_STAGES)}, not {row.get('stage')!r}")
+    return [row for row in rows if row.get('stage') in (None, stage)]
+
+
 def run_checks(rows, values, work):
-    """every check row run on the made cut (all of them, so every report is complete): passed when its exit code is in
+    """every check row given run on the made cut (all of them, so every report is complete): passed when its exit code is in
     pass_exit_codes (default [0]) and no line of its output holds fail_line_contains; advisory when its exit code is in
     advisory_exit_codes"""
     out = []
@@ -1107,6 +1121,12 @@ def build(req, plan_file, make=True):
                                       moment='plan', devices=devices)]
     took('layout_check_plan')
     final = seen / (req.get('cut_file') or f'{p.slug}.mp4')
+    # a build is the final cut unless the request says preview: true: then it is what the person looks at (540 rows, at most 2 Mbps),
+    # checked at the preview stage and never kept or moved; the final is this plan built again without it, after the person accepts
+    if not isinstance(req.get('preview', False), bool):
+        raise Refused('preview must be true or false')
+    is_final = not req.get('preview', False)
+    stage = 'final' if is_final else 'preview'
     grades = p.grades()
     fr, au = media.frame_s(rules), rules['audio']
     # where each clip's sound is read from, settled before any picture is laid out
@@ -1278,12 +1298,12 @@ def build(req, plan_file, make=True):
     od = renderer.render(work / 'gfx', spec['for_render'], oid)
     took('overlay_render')
     # the cut is kept; the overlay is made from the plan and the recordings, so it is recorded as made-from, never uploaded
-    keeper = scratch.Keeper(req, p.slug)
+    keeper = scratch.Keeper(req, p.slug) if is_final else None
     if sound and not sound.is_file():
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
-    unfinished = work / final.name
-    media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit')
+    unfinished = work / (final.name if is_final else f'{final.stem}.preview{final.suffix}')
+    rendered = media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit', preview=not is_final)
     took('edit_render')
     Path(f'{unfinished}.result.json').unlink(missing_ok=True)
     whole = media.end_sound_with_picture(unfinished, t_start, rules)
@@ -1293,13 +1313,18 @@ def build(req, plan_file, make=True):
     values = {'cut': str(unfinished), 'spec': spec['file'], 'overlay': str(overlay), 'timeline': str(od / outs['timeline']),
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
               'cut_timeline': str(work / 'timeline.json')}
-    checks = run_checks(req.get('checks', []), values, work)
+    checks = run_checks(checks_at(req.get('checks', []), stage), values, work)
     took('checks')
     result['checks'] = checks
     failed = [c for c in checks if not c['passed']]
     if failed:
-        raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
+        raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not {"moved to " + str(final) if is_final else "shown"}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
+    result['stage'] = stage
+    if not is_final:
+        # a preview is the edit's recipe made visible: nothing is kept in Files or moved; the final is this plan built again without preview: true
+        result.update({'preview': str(unfinished), 'preview_measured': rendered, 'seconds_made': round(media.probe_dur(unfinished), 3), 'took_s': took.seconds})
+        return result
     # the bytes this build asked Files for and handed to its readers, read from its streams before they close
     result['files_bytes'] = streams.read_so_far()
     took.also('files_bytes', result['files_bytes'])
