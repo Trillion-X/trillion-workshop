@@ -1,0 +1,263 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_keeps_the_cut_it_hands_in",
+  "why": "A cut handed in by edit#continue was never kept: the step asked its answerer to run keep_first.py with --role final, which the keeper refuses (its roles are intermediate and deliverable), so checks#gather found no kept thing naming this run's edit step and the cut waited on a hand keep (run 1796769923, Dec 9 2026). And a kept cut named only its own bytes, so its recipe and inputs were lost once its run completed and the scratch drained (the owner's rule of Dec 8 2026: every video made is kept as its recipe and inputs). The step after every step that hands in a cut now keeps it with its recipe, through the one keeper.",
+  "steps": [
+    {
+      "step": "edit#keep",
+      "added_step": {
+        "id": "edit#keep",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "context": {
+            "step_id": "edit#keep",
+            "title": "Keep the cut the edit step handed in, with the recipe it can be made again from"
+          },
+          "input": {
+            "do": "Keep each cut the step that handed it in made (edit#continue, edit#again, edit: the first with an answer), through the one keeper (keep_first: the Files sender, then workflow:keep-a-thing): every recipe file the answer names (edit, plan_file, receipt, timeline, words, geometry, spec, lut_file) and every source file its edit names go to Files by identity (a source Files already holds sends no byte), and each cut is kept as the owner's deliverable with facts.made_by_run naming that step and facts.recipe (cut-recipe/1) naming every file by identity, so the cut can be made again after its run's scratch is gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks.",
+            "argv": [
+              "-c",
+              "exec python3 -I \"$HOME/dev/ai-command-center/.claude/hooks/lib/keep_a_handed_cut.py\""
+            ],
+            "stdin": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "run": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "start",
+                            "path": "start_id"
+                          }
+                        },
+                        "owner": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "steps",
+                            "key": "read-records#rows",
+                            "path": "output.database"
+                          }
+                        },
+                        "order": [
+                          "edit#continue",
+                          "edit#again",
+                          "edit"
+                        ],
+                        "handed": {
+                          "edit#continue": {
+                            "$kind": "binding",
+                            "omit_if_missing": true,
+                            "select": {
+                              "from": "steps",
+                              "key": "edit#continue",
+                              "path": "output"
+                            }
+                          },
+                          "edit#again": {
+                            "$kind": "binding",
+                            "omit_if_missing": true,
+                            "select": {
+                              "from": "steps",
+                              "key": "edit#again",
+                              "path": "output"
+                            }
+                          },
+                          "edit": {
+                            "$kind": "binding",
+                            "omit_if_missing": true,
+                            "select": {
+                              "from": "steps",
+                              "key": "edit",
+                              "path": "output"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "step",
+                "cuts",
+                "recipe"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "boolean"
+                },
+                "step": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "cuts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                },
+                "recipe": {
+                  "type": "object",
+                  "description": "cut-recipe/1: made_by, root, files [{role, identity, bytes, file_name}], sources [{path, named_at, identity, bytes}], not_found, renderer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "7f9ac3df7aecad117e4b5fbc3c6b8abf4ac848f64d7d97985042d1314512edea"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "review",
+            "from": "edit#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "edit#keep",
+            "from": "edit#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "review",
+            "from": "edit#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "edit#keep",
+            "from": "edit#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "review",
+            "from": "edit#continue",
+            "kind": "always"
+          },
+          "after": {
+            "to": "edit#keep",
+            "from": "edit#continue",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "edit#keep",
+            "kind": "always",
+            "to": "review"
+          }
+        }
+      ]
+    },
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "5c701ecd3888aca60feb56f59235327daeb25e6916be5622e26d82c16950c8d0",
+      "corrected_step_sha256": "a69db9329d95b7f0ee1eb46d48a46fd28b61e65e34a28445199a0cd2f8e9f1fb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Keep the cut in Files as the owner's thing (keep_first.py keep CUT --role final --run RUN_ID --recipe workflow:make-one-piece-of-content-from-audience-to-publish --step edit#continue --owner OWNER) and find it by its identity.",
+          "text_after": "The step after this one (edit#keep) keeps the cut, its edit, the operations file, the receipt and every source the edit names in Files by identity, so leave them where the tool wrote them and hand them in."
+        }
+      ]
+    }
+  ]
+}
