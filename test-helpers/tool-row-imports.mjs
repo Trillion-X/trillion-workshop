@@ -483,9 +483,13 @@ function programReferencesOf(desc, covers) {
   const installed = path.posix.resolve(invoke.workdir ?? '/', argv[first]);
   const entry = toWorkshop(installed, covers);
   if (!entry || !fileSet.has(entry.ws)) return { refs, uses: [] };
-  const pending = [installed], seen = new Set();
-  while (pending.length) {
-    const place = pending.pop();
+  // Visit every statically reachable module before any runtime-selected module. A module
+  // reached both ways keeps its static provenance, but a lazy-only subtree must not
+  // promote its programs into eager pins. This also conservatively defers require calls.
+  const pending = [installed], deferredModules = [], seen = new Set();
+  while (pending.length || deferredModules.length) {
+    const deferredModule = pending.length === 0;
+    const place = (deferredModule ? deferredModules : pending).pop();
     if (seen.has(place)) continue;
     seen.add(place);
     const source = toWorkshop(place, covers);
@@ -496,8 +500,9 @@ function programReferencesOf(desc, covers) {
     for (const request of parsed.programs) {
       const named = typeof request.name === 'string' && Object.hasOwn(pinnedPrograms, request.name);
       const explicit = typeof request.name === 'string' && Object.hasOwn(invoke.programs ?? {}, request.name);
-      refs.push({ source: source.ws, ...request, deferred: request.deferred ?? (named || explicit ? null : 'no-shared-program-pin') });
-      if (named && !request.deferred && !explicit) uses.add(request.name);
+      const deferred = request.deferred ?? (named || explicit ? (deferredModule ? 'conditional-module' : null) : 'no-shared-program-pin');
+      refs.push({ source: source.ws, ...request, deferred });
+      if (named && !deferred && !explicit) uses.add(request.name);
     }
     for (const request of parsed.modules) {
       // A URL construction or resolve-only query is not proof of loading a module.
@@ -506,7 +511,10 @@ function programReferencesOf(desc, covers) {
       for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
         const candidate = target + suffix;
         const mapped = toWorkshop(candidate, covers);
-        if (mapped && fileSet.has(mapped.ws) && isCode(mapped.ws)) { pending.push(candidate); break; }
+        if (mapped && fileSet.has(mapped.ws) && isCode(mapped.ws)) {
+          (deferredModule || request.how === 'dynamic' || request.how === 'require' ? deferredModules : pending).push(candidate);
+          break;
+        }
       }
     }
   }
