@@ -206,7 +206,10 @@ keep_first and workflow:keep-a-thing, read back), and a cut whose stamp is not k
 is shown only after its stamp reads back for its own bytes (`checks_stamp.py --lookup FILE`). Why: the person, Dec 9 2026 ~1:25
 PM CST, about v26 previews rendered by hand and shown with no check run: "so again idk how that was structurally able to be
 done by hand". The corrected gate program, run on the v26 preview's identity with every result passed, answered
-`passed: false` with "its checks stamp was not kept: no kept copy ... with those bytes".
+`passed: false` with "its checks stamp was not kept: no kept copy ... with those bytes". Applied to the owner's row on Dec 9 2026
+(3:26 PM CST) against its person-sees steps as they then stood (another correction had changed them since the first review), by
+applyCorrection with a sqlRows that sends each statement to psql in a file (the recipe is larger than the engine door takes);
+read back (definition sha256 a37fd3bac931...); applied again it answered `changed: false`.
 One history for everything that changes (One History plan, Dec 9 2026). A piece's history is its `project_folder` thing in
 `tool:merge-changes-from-branches`; these records make the steps around it read and write that history instead of loose files.
 Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR` and checked by

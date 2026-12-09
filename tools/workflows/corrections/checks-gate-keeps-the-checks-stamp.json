@@ -60,7 +60,7 @@
     },
     {
       "step": "person-sees",
-      "original_step_sha256": "ac0ecc46c46f24033a8c89d33e4aedaf5f6973933308db6ea963be4e7606b003",
+      "original_step_sha256": "2c1e1b44053b26a19713b9822834249735e1db3590e6f61fcc7f350a0c03960e",
       "changes": [
         {
           "path": [
@@ -81,11 +81,11 @@
           "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
         }
       ],
-      "corrected_step_sha256": "b5a3dc89f5fd08f99cdbcbf6eb2718928c5ac5877d70c27bbf944ea9b31ca61a"
+      "corrected_step_sha256": "f4e07833dc0135610be5c88b27895abcc614fb5e701d5dbc10f70e10bbbfdf2b"
     },
     {
       "step": "person-sees#again",
-      "original_step_sha256": "be43d087fb38ac58cedd51a70a73b42654dbe3b0ff027c20a52387c6fc356483",
+      "original_step_sha256": "5c52d6d5c69ed14f9eb9f53ad7649bd039333721c9d235889218e9c35a1fd407",
       "changes": [
         {
           "path": [
@@ -106,7 +106,7 @@
           "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
         }
       ],
-      "corrected_step_sha256": "49b74dc31f439592a77398582e498efb91506e1202bdf98ab4f38b641b121644"
+      "corrected_step_sha256": "8435d0cf67b79a1ef707ab1d1e41e75c63c6c9a9f2282a12716da5bdf46eff33"
     }
   ]
 }
