@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/administer-a-rented-host"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-sites-deploy-on-a-rented-computer",
         "label": "Read a site's deploy on a rented computer",
