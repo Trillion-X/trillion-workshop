@@ -81,7 +81,7 @@ class Status(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("exit code 3", message)
         self.assertIn("files-stream: out of memory", message)
-        self.assertNotIn("stopped", message)
+        self.assertIn("ConnectionRefusedError", message)
 
     def test_a_reader_that_never_answers_fails_after_the_budget_with_its_process_still_running(self):
         old = files_stream.STATUS_TIMEOUT_S, files_stream.STATUS_BUDGET_S

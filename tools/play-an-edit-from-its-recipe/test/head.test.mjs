@@ -17,8 +17,7 @@ test('readHead finds the head of a ref, its saved edit and its parent\'s saved e
   const asked = [];
   const ask = (database, sql, params) => {
     asked.push({ database, sql, params });
-    if (/ref_heads/.test(sql)) return [{ id: hex('b'), generation: '21', parents: [hex('a')], files: { [EDIT_PATH]: identityOf(editB), 'a.mp4': hex('1') } }];
-    return [{ edit: identityOf(editA) }];
+    return [{ id: hex('b'), generation: '21', parents: [hex('a')], files: { [EDIT_PATH]: identityOf(editB), 'a.mp4': hex('1') }, parent_edit: identityOf(editA) }];
   };
   const head = await readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
   assert.equal(head.head, hex('b'));
@@ -26,11 +25,11 @@ test('readHead finds the head of a ref, its saved edit and its parent\'s saved e
   assert.equal(head.parent, hex('a'));
   assert.equal(head.editIdentity, identityOf(editB));
   assert.equal(head.parentEditIdentity, identityOf(editA));
-  assert.deepEqual(asked[0].params, ['project_folder:forehands', 'main']);
+  assert.deepEqual(asked.map(item => item.params), [['project_folder:forehands', 'main', EDIT_PATH]]);
 });
 
 test('readHead takes a version id as the version to compare, and refuses what it cannot read', async () => {
-  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /from versions where id = \$1 and thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], files: { [EDIT_PATH]: identityOf(editA) } }] : []);
+  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /where v\.id = \$1 and v\.thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], files: { [EDIT_PATH]: identityOf(editA) } }] : []);
   assert.equal((await readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId)).head, hex('c'));
   await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
   await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], files: {} }]), /no saved edit/);

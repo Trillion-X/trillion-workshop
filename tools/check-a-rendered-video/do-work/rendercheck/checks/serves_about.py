@@ -24,10 +24,13 @@ Answers are cached by (model, prompt, part, kind), so a rerun is identical. Ever
     rectangles from media-composition split-cells.mjs), a viewer with the sound off must be able to tell them apart: one cell drained to
     gray (its mean saturation in the rendered video at most gray_at_most while another's is above it, sampled at sample_fps) or a different
     mark laid over each cell (an image_overlays entry whose centre falls in that cell while the split plays). Two clips that only differ in
-    natural colour are not told apart.
+    natural colour are not told apart. A video made by a renderer that writes no composition edit (an animated explainer kit) gives a
+    part `span` [start s, end s] and `cells` [{x, y, w, h}] in the rendered video's pixels instead of segments, and `marks`, the pictures
+    its renderer laid over the video in image_overlays' shape ({image_path, x, y, width, start, end}); such a part is judged told apart
+    the same way, and its slowed stretches and freezes, which only an edit names, are reported not measured.
 How long each operation stays on screen against the format's `seen` minimums is the dwell check's (rendercheck/shown.py), not this one's.
 A part the model cannot be asked about, or whose cell has no readable source, is not measured (a WARN with data.not_measured, which a gate
-counts as unanswered). A cut whose spec has no clarity parts with segments is an empty set.
+counts as unanswered). A cut whose spec has no clarity parts with segments, or with span and cells, is an empty set.
 Limits (serves_about): model, endpoint, prompt (fields {about}, {operation}, {fits_when}), attempts, backoff_s, timeout_s, keep_alive,
 slow_at_most, cover_at_least, gray_at_most, sample_fps, instant_slack_s (how far from the measured instant an operation may sit and still hold it), movement_frac,
 motion_width.
@@ -57,14 +60,26 @@ KINDS = {
 SCOPES = ('whole_movement', 'instant', 'none')
 
 
+def spanned(part):
+    """A part placed by its span and cells in the rendered video (a renderer with no composition edit), not by spine segments."""
+    span, cells_ = part.get('span'), part.get('cells')
+    return (isinstance(span, list) and len(span) == 2 and all(isinstance(t, (int, float)) for t in span) and span[1] > span[0]
+            and isinstance(cells_, list) and len(cells_) >= 2 and all(isinstance(c, dict) and {'x', 'y', 'w', 'h'} <= set(c) for c in cells_))
+
+
 def parts(ctx):
-    return [p for p in ctx.spec.get('clarity') or [] if isinstance(p, dict) and p.get('segments') and p.get('about')]
+    return [p for p in ctx.spec.get('clarity') or [] if isinstance(p, dict) and p.get('about') and (p.get('segments') or spanned(p))]
+
+
+def part_name(part):
+    return part.get('part') or ', '.join(part.get('segments') or []) or f'{part["span"][0]:.2f}-{part["span"][1]:.2f} s'
 
 
 def needs(ctx):
-    if not parts(ctx):
+    found = parts(ctx)
+    if not found:
         return EMPTY_SET
-    if not os.path.isfile(edit_path(ctx)):
+    if any(p.get('segments') for p in found) and not os.path.isfile(edit_path(ctx)):
         return f'no composition edit: {edit_path(ctx)} is not a file (give spec.composition_edit, or keep edit.json beside the video)'
     return None
 
@@ -258,18 +273,22 @@ def told_apart(ctx, edit, edit_file, part, cfg):
     """For each split of two or more cells in the part (several things shown at once): is each cell told apart from the others, by a
     measured grade (one side drained to gray: its mean saturation at most gray_at_most while another's is above it; two clips that merely
     differ in natural colour are not told apart) or by a different mark laid over each cell? [(split id, at, secs, cells)]."""
-    found, _ = comparisons(edit_file)
-    width = float((edit.get('encode') or {}).get('width') or 0)
-    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width', '-of', 'csv=p=0', ctx.preview],
-                           capture_output=True, text=True, check=False)
-    scale = float(probe.stdout.strip() or 0) / width if width else 1.0
+    if part.get('segments'):
+        found = [(sid, at, secs, rects) for sid, at, secs, rects in comparisons(edit_file)[0] if sid in part['segments'] and at is not None]
+        overlays = edit.get('image_overlays') or []
+        width = float((edit.get('encode') or {}).get('width') or 0)
+        probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width', '-of', 'csv=p=0', ctx.preview],
+                               capture_output=True, text=True, check=False)
+        scale = float(probe.stdout.strip() or 0) / width if width else 1.0
+    else:      # placed by span and cells in the rendered video's own pixels
+        span = [float(t) for t in part['span']]
+        found = [('span', span[0], span[1] - span[0], part['cells'])]
+        overlays, scale = part.get('marks') or [], 1.0
     out = []
     for sid, at, secs, rects in found:
-        if sid not in part['segments'] or at is None:
-            continue
         read = []
         for rect in rects:
-            marks = sorted({os.path.basename(g.get('image_path', '')) for g in edit.get('image_overlays') or []
+            marks = sorted({os.path.basename(g.get('image_path', '')) for g in overlays
                             if g.get('start') is not None and overlap(float(g['start']), float(g['end']), at, at + secs) > 0
                             and rect['x'] <= float(g.get('x', -1)) + float(g.get('width', 0)) / 2 < rect['x'] + rect['w']
                             and rect['y'] <= float(g.get('y', -1)) + float(g.get('width', 0)) / 2 < rect['y'] + rect['h']})
@@ -280,9 +299,9 @@ def told_apart(ctx, edit, edit_file, part, cfg):
 
 def part_operations(part, places, graphics, cfg, ctx, edit_file, out):
     """[(op, movement)] of one part, after a WARN for each named segment with no place on the spine."""
-    name = part.get('part') or ', '.join(part['segments'])
+    name = part_name(part)
     found = []
-    for sid in part['segments']:
+    for sid in part.get('segments') or []:
         if sid not in places or places[sid][1] is None:
             out.append(Finding(NAME, 'WARN', f'part {name}: segment {sid} has no place on the spine, so it is not measured', data={'not_measured': True, 'part': name}))
             continue
@@ -305,13 +324,18 @@ def part_operations(part, places, graphics, cfg, ctx, edit_file, out):
 def run(ctx):
     cfg = dict(ctx.cfg['serves_about'], cache_dir=ctx.cfg['serves_about'].get('cache_dir') or ctx.cache_dir)
     edit_file = edit_path(ctx)
-    with open(edit_file, encoding='utf-8') as f:
-        edit = json.load(f)
-    places = {s.get('id'): (s, at, secs) for s, at, secs in clip_geometry().spine_places(edit)}
+    edit = {}
+    if os.path.isfile(edit_file):
+        with open(edit_file, encoding='utf-8') as f:
+            edit = json.load(f)
+    places = {s.get('id'): (s, at, secs) for s, at, secs in clip_geometry().spine_places(edit)} if edit else {}
     graphics = [g for g in edit.get('image_overlays') or [] if g.get('start') is not None and g.get('end') is not None]
     out = []
     for part in parts(ctx):
-        name = part.get('part') or ', '.join(part['segments'])
+        name = part_name(part)
+        if not part.get('segments'):
+            out.append(Finding(NAME, 'INFO', f'part {name}: placed by its span and cells, with no composition edit, so its slowed stretches and freezes are not read',
+                               *[float(t) for t in part['span']], {'part': name, 'judges': 'serves', 'no_edit': True}))
         techniques = part.get('techniques') or []
         if not 1 <= len(techniques) <= 10:
             out.append(Finding(NAME, 'FAIL', f'part {name}: names {len(techniques)} techniques (1 to 10)', data={'judges': 'techniques', 'part': name}))

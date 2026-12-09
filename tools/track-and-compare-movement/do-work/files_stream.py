@@ -184,9 +184,10 @@ class FilesStreams:
     def source(self, path):
         return self.base + self.clips[path] if path in self.clips else path
 
-    def status(self, identity=None):
-        """The stream's own status answer. A call that timed out is asked again until STATUS_BUDGET_S has passed. A
-        refused connection means the reader is gone, and the failure says how it ended and what it last wrote."""
+    def status(self, identity=None, busy_waits=10):
+        """The stream's status. A stream that answers busy (503: the caller book every stream shares was locked) is asked
+        again, once a second, up to busy_waits times. A call that timed out is asked again until STATUS_BUDGET_S has
+        passed. A refused connection means the reader is gone, and the failure says how it ended and what it last wrote."""
         url = self.base + "status" + ("/" + identity if identity else "")
         began, pause = time.monotonic(), 1.0
         while True:
@@ -196,7 +197,12 @@ class FilesStreams:
             except json.JSONDecodeError as error:
                 raise StreamFailure(f"The local Files stream reader answered /status with text that is not JSON ({error})") from error
             except urllib.error.HTTPError as error:
-                raise StreamFailure(f"The local Files stream reader answered /status with HTTP {error.code}") from error
+                if error.code != 503:
+                    raise StreamFailure(f"The local Files stream reader answered {error.code}") from error
+                if not busy_waits:
+                    raise StreamFailure(f"The local Files stream reader stayed busy ({error.read()[:200]!r})") from error
+                busy_waits -= 1
+                time.sleep(1)
             except (OSError, ValueError) as error:
                 reason = getattr(error, "reason", error)
                 if isinstance(reason, (socket.timeout, TimeoutError)):
@@ -207,7 +213,7 @@ class FilesStreams:
                         continue
                     raise StreamFailure(f"The local Files stream reader did not answer /status within {waited:.0f} s "
                                         f"(each call waited {STATUS_TIMEOUT_S} s); {self.ended()}") from error
-                raise StreamFailure(f"The local Files stream reader could not be reached ({type(reason).__name__}: {reason}); "
+                raise StreamFailure(f"The local Files stream reader stopped ({type(reason).__name__}: {reason}); "
                                     f"{self.ended()}") from error
 
     def ended(self):
