@@ -50,3 +50,16 @@ def drawn_spec(value, what: str = 'spec') -> dict:
         raise NotASpec(f"{what} is the overlay spec {{events: [{{type, at, ...}}]}} or the overlay renderer's request that drew it {{spec: ..., out: ...}}; "
                        f'this one holds {sorted(spec)[:8]}')
     return spec
+
+
+def follows_speech(event: dict) -> tuple[bool, bool]:
+    """(True|False, marked): whether an overlay event follows the spoken words, for every checker of this tool. An event that carries word
+    times is a caption, by what it is, whatever its mark says (Dec 2 2026: 45 word captions of one cut, 0.32-0.97 s each, were counted as
+    cards and failed the reading minimum); else the cutter's follows_speech mark; an unmarked event without word times is read text (a
+    card, a pill). A caption is read as it is spoken, so no reading time is owed to it (Dec 9 2026: the render check's dwell counted a
+    cut's spoken captions, and the maker's note on them, as a card of 35 to 54 words to read)."""
+    if event.get('times'):
+        return True, isinstance(event.get('follows_speech'), bool)
+    if isinstance(event.get('follows_speech'), bool):
+        return event['follows_speech'], True
+    return False, False

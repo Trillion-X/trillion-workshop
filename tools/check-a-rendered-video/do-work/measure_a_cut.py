@@ -169,7 +169,7 @@ QUIET = TOOLS / 'audio-transcription' / 'do-work' / 'room_and_quiet.py'
 sys.path.insert(0, str(QUIET.parent))
 from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
-from drawn_spec import NotASpec, drawn_spec  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
+from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -622,17 +622,6 @@ def room_tone(cut, c, words=None):
             words = []
     return room_and_quiet.room_line([db for _, db in levels], LEVEL_FRAME_S, [(w['start'], w['end']) for w in words], levels[0][0],
                                     rt.get('percentile', 50), rt.get('margin_db', 6), 0.03, rt.get('percentile_without_words', 10))
-
-
-def follows_speech(e):
-    """(True|False, marked): whether an overlay event follows the spoken words. An event that carries word times is a caption, by what
-    it is, whatever its mark says (Dec 2 2026: 45 word captions of one cut, 0.32-0.97 s each, were counted as cards and failed the
-    reading minimum); else the cutter's follows_speech mark; an unmarked event without word times is read text (a card, a pill)"""
-    if e.get('times'):
-        return True, isinstance(e.get('follows_speech'), bool)
-    if isinstance(e.get('follows_speech'), bool):
-        return e['follows_speech'], True
-    return False, False
 
 
 def caption_groups(e):

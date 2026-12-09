@@ -1,8 +1,11 @@
 """dwell: a finished graphic holds long enough to read everything on it.
 A graphic is a stretch where overlay alpha is on screen; its hold is the time from the last element landing (timeline.json
 or spec `at`) to the end of the stretch. Needed hold = max(minimum, unnarrated words x s_per_word + items x s_per_item), and at
-least dense_min_s when the graphic is dense; an element on screen long enough to read its own words by the end of the stretch (own words x s_per_word + items x s_per_item) is already read and does not count against the final hold; a word spoken aloud as it lands (video word timings, when present) counts as read."""
+least dense_min_s when the graphic is dense; an element on screen long enough to read its own words by the end of the stretch (own words x s_per_word + items x s_per_item) is already read and does not count against the final hold; a word spoken aloud as it lands (video word timings, when present) counts as read, and a caption that follows the speech
+(drawn_spec.follows_speech) is read as it is spoken, so it owes no hold."""
 import re
+
+from drawn_spec import follows_speech      # beside the rendercheck package in do-work: one caption rule for every checker
 
 from ..report import Finding
 
@@ -79,9 +82,10 @@ def run(ctx):
         # an event timed by its first child can start well before its graphic is opaque: it belongs to the first graphic that ends after it
         inside = [ev for t, ev in events if t is not None and prev_end - c["lead_s"] < t <= e]
         prev_end = e
-        content = [ev for ev in inside if ev['type'] not in c['non_content_types']]
+        # a caption that follows the speech is read as it is spoken (drawn_spec.follows_speech, the measure's rule too): no reading time is owed to it
+        content = [ev for ev in inside if ev['type'] not in c['non_content_types'] and not follows_speech(ev)[0]]
         if inside and not content:
-            out.append(Finding(NAME, 'INFO', f'graphic at {t0 + s:.1f}-{t0 + e:.1f}s holds only non-content elements ({", ".join(ev["type"] for ev in inside)}); n/a for reading time', t0 + s, t0 + e))
+            out.append(Finding(NAME, 'INFO', f'graphic at {t0 + s:.1f}-{t0 + e:.1f}s holds only spoken captions or non-content elements ({", ".join(ev["type"] for ev in inside)}); n/a for reading time', t0 + s, t0 + e))
             continue
         skip_keys = set(c['non_text_keys'])
         total_words = sum(len(s.split()) for ev in content for s in element_strings(ev, skip_keys))
