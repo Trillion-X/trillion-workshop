@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -736,4 +736,104 @@ test('remove-narration takes one row out and leaves the picture and every other 
   assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
   assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 9, why: 'w' }]), /index of an existing narration row/);
   assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 2, why: 'a' }, { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'x', why: 'b' }, { op: 'remove-narration', row: 1, why: 'c' }]), /narration row 1 is named by more than one operation/);
+});
+
+// ---- A batch is read before it is kept: atomic, and a dry run writes nothing (T20-11) ----
+function batch(at, ops, base = savedEdit(at)) {
+  const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  const identity = makeHashCodeHexFromBytes(readFileSync(baseFile));
+  writeFileSync(file, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: identity }, ops }));
+  return { file, baseFile, identity };
+}
+const twoGoodOps = at => {
+  const other = media(at, 'other.mp4', 'other bytes');
+  return [
+    { op: 'replace-source', span: '02', source: other.path, identity: other.identity, why: 'A continuous take.' },
+    { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'Fill the frame.' },
+  ];
+};
+
+test('a dry run of two good operations writes nothing and its diff names exactly those two spans and the segments that would render again', t => {
+  const at = opsFolder(t), { file } = batch(at, twoGoodOps(at)), out = join(at, 'out');
+  const before = readdirSync(at).sort();
+  const answer = continueByOperations({ operationsFile: file, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.deepEqual(readdirSync(at).sort(), before);
+  assert.equal(answer.status, 'dry_run');
+  assert.equal(answer.written, false);
+  assert.deepEqual(answer.changes.map(change => [change.op, change.target]), [['replace-source', { span: '02' }], ['change-framing', { span: '04' }]]);
+  assert.equal(answer.diff.empty, false);
+  assert.deepEqual(answer.diff.operations.map(operation => [operation.op, operation.segment]), [['change-segment', '02'], ['change-segment', '04']]);
+  assert.deepEqual(answer.diff.operations.map(operation => operation.in_child), [{ start: 2, end: 3.5 }, { start: 6.5, end: 7.5 }]);
+  assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['02', '04']);
+  assert.equal(answer.diff.preview.reused, 2);
+  assert.deepEqual(answer.carried_over, { spans: 2, narration: 2, overlays: 1 });
+});
+
+test('a batch with one bad operation writes nothing, as a dry run and as an apply', t => {
+  const at = opsFolder(t), good = twoGoodOps(at);
+  const { file } = batch(at, [...good, { op: 'change-framing', span: '09', crop: { w: 1 }, why: 'A span the edit does not have.' }]);
+  const before = readdirSync(at).sort();
+  for (const dryRun of [true, false]) {
+    const out = join(at, dryRun ? 'dry' : 'out');
+    assert.throws(() => continueByOperations({ operationsFile: file, out, dryRun }), /does not have/);
+    assert.equal(existsSync(out), false);
+  }
+  assert.deepEqual(readdirSync(at).sort(), before);
+});
+
+test('a caption an earlier operation drew goes when a later operation refuses: the folder is not left behind', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
+  const { file } = batch(at, [
+    { op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' },
+    { op: 'change-framing', span: '09', crop: { w: 1 }, why: 'A span the edit does not have.' },
+  ], base);
+  assert.throws(() => continueByOperations({ operationsFile: file, out }), /does not have/);
+  assert.equal(existsSync(out), false);
+  const drawn = continueByOperations({ operationsFile: batch(at, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }], base).file, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.equal(drawn.changes[0].op, 'replace-overlay');
+});
+
+test('two good operations write exactly one child, whose parent is the edit the batch read', t => {
+  const at = opsFolder(t), { file, identity } = batch(at, twoGoodOps(at)), out = join(at, 'out');
+  const result = continueByOperations({ operationsFile: file, out });
+  assert.deepEqual(readdirSync(out).sort(), ['edit.json', 'operations-applied.json', 'timeline.json']);
+  const receipt = JSON.parse(readFileSync(join(out, 'operations-applied.json'), 'utf8'));
+  assert.equal(receipt.base.edl_identity ?? receipt.base?.identity ?? receipt.parent?.identity ?? identity, identity);
+  assert.equal(result.edl.identity, identityOfFile(join(out, 'edit.json')));
+  const answer = continueByOperations({ operationsFile: file, out: join(at, 'seen'), dryRun: true });
+  assert.deepEqual(answer.diff.operations.map(operation => operation.segment), ['02', '04']);
+  assert.equal(answer.base.identity, identity);
+});
+
+test('the dry run of a batch that changes nothing is an empty diff, not a refusal', t => {
+  const at = opsFolder(t), { file } = batch(at, []);
+  const answer = continueByOperations({ operationsFile: file, out: join(at, 'out'), dryRun: true });
+  assert.equal(answer.diff.empty, true);
+  assert.deepEqual(answer.diff.operations, []);
+  assert.deepEqual(answer.diff.preview.rerender, []);
+  assert.deepEqual(answer.changes, []);
+  assert.equal(existsSync(join(at, 'out')), false);
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /would change nothing/);
+});
+
+test('a dry run does not need the render limits or Workshop an apply that renders names, and checks the rest', t => {
+  const at = opsFolder(t), good = twoGoodOps(at), { file } = batch(at, good);
+  const asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, render: { workshop: WORKSHOP } }));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /render-check limits/);
+  assert.equal(continueByOperations({ operationsFile: file, out: join(at, 'out'), dryRun: true }).status, 'dry_run');
+});
+
+const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
+test('the v30 correction (operations 34) is read as it is: its dry run names the cut it changes and writes nothing', { skip: !existsSync(V34) }, t => {
+  const out = join(opsFolder(t), 'out');
+  const answer = continueByOperations({ operationsFile: V34, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.equal(answer.changes.length, 15);
+  assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
+    [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
+  assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);
 });

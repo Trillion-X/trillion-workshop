@@ -14,11 +14,19 @@
  */
 import { isAbsolute, join } from 'node:path';
 
-/** The frame rate as a number from `30/1` or 30. */
+/** The frame rate the encode declares, as a number from `30/1` or 30; null when it declares none, or one that is not a positive rate. */
+export function declaredFramesPerSecond(encode) {
+  const fps = encode?.fps;
+  if (typeof fps === 'number') return Number.isFinite(fps) && fps > 0 ? fps : null;
+  const fraction = typeof fps === 'string' ? fps.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/) : null;
+  if (fraction) return Number(fraction[2]) > 0 ? Number(fraction[1]) / Number(fraction[2]) : null;
+  const plain = typeof fps === 'string' ? Number(fps) : NaN;
+  return Number.isFinite(plain) && plain > 0 ? plain : null;
+}
+
+/** The frame rate of the edit's encode: what it declares, else 30. */
 export function framesPerSecond(encode) {
-  const fps = encode?.fps ?? 30;
-  const fraction = String(fps).match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
-  return fraction ? Number(fraction[1]) / Number(fraction[2]) : Number(fps);
+  return declaredFramesPerSecond(encode) ?? 30;
 }
 
 /** The seconds a segment is on screen. */
