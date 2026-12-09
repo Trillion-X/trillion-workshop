@@ -25,7 +25,7 @@ import { checkSiteReleases, GIT_ADDRESS, runHere } from './check-a-sites-release
 import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { readerAsk } from '../../page-critic/on-this-computer/gate-page-words.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { readFileSync, readdirSync, realpathSync, statSync, createReadStream } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, createReadStream, writeFileSync } from 'node:fs';
 import { isAbsolute, dirname, relative, resolve as resolvePath } from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -343,7 +343,12 @@ export function sourceOf(unit) {
     if (!/^[A-Za-z0-9._-]+$/.test(unit.program ?? '') || typeof unit.builds !== 'string' || !isAbsolute(unit.builds)) throw refused(`${where} needs the unit's program and its builds folder.`);
     const current = unit.current ?? 'current';
     if (!/^current[A-Za-z0-9_-]*$/.test(current)) throw refused(`${where}: the build link a unit runs is current, or current- and a slot's name.`);
-    return { user: unit.user, builds: unit.builds, commit: source.commit, program: unit.program, current, prebuilt: source.prebuilt.blake3 };
+    const archive = source.archive;
+    if (archive !== undefined && (!archive || typeof archive !== 'object' || Array.isArray(archive) || Object.keys(archive).sort().join() !== 'address,program' || typeof archive.address !== 'string' || !/^https:\/\/[^\s]+$/.test(archive.address) || !archive.address.includes('{commit}') ||
+        typeof archive.program !== 'string' || !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(archive.program) || archive.program.split('/').includes('..'))) {
+      throw refused(`${where} archive needs address, an https address of the engine archive kept for a commit ({commit} standing for it), and program, the program's relative path inside it.`);
+    }
+    return { user: unit.user, builds: unit.builds, commit: source.commit, program: unit.program, current, prebuilt: source.prebuilt.blake3, ...(archive && { archive }) };
   }
   if (typeof source.repository !== 'string' || !GIT_ADDRESS.test(source.repository)) throw refused(`${where} needs repository, the git address the computer fetches the commit from.`);
   if (!Array.isArray(source.build) || !source.build.length || typeof source.output !== 'string') throw refused(`${where} needs build (an argv) and output (the file the build makes).`);
@@ -397,19 +402,59 @@ export const repositoryCache = () => resolvePath(dirname(prebuiltStore()), 'repo
  * the SSH channel's standard input and kept at `builds/<commit>/<program>` once its sha256 there is the sent bytes' (a cut-off
  * copy is never a build), then `current` moves to it with one rename. A commit already placed with those bytes is only made
  * `current`, and nothing is sent. */
-async function prebuiltBytes({ commit, prebuilt }, store) {
+export async function prebuiltBytes({ commit, prebuilt, archive }, store, get = fetch) {
   const file = resolvePath(store, prebuilt);
   let bytes;
-  try { bytes = readFileSync(file); } catch { throw refused(`${commit} is placed from ${file}, the program built elsewhere whose BLAKE3 the row names, and this computer has no such file.`); }
-  const { blake3 } = await import('@noble/hashes/blake3.js');
-  const named = Buffer.from(blake3(bytes)).toString('hex');
+  try { bytes = readFileSync(file); } catch {
+    if (!archive) throw refused(`${commit} is placed from ${file}, the program built elsewhere whose BLAKE3 the row names, and this computer has no such file.`);
+    bytes = await programFromKeptArchive({ commit, prebuilt, archive }, store, get);
+  }
+  const named = blake3Hex(bytes);
   if (named !== prebuilt) throw refused(`${file} holds bytes whose BLAKE3 is ${named}, not the row's ${prebuilt}.`);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { bytes, sha256 };
 }
 
-export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt }, run = onMachine, store = prebuiltStore()) {
-  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
+/** The BLAKE3 of `bytes` as the 64 hex digits a row's `prebuilt.blake3` names (the content-identity owner's hash, without its `1f:` tag). */
+const blake3Hex = bytes => makeHashCodeHexFromBytes(bytes).slice(3);
+
+/** One file of an xz tar archive (`bytes`), read by the system's tar to its standard output; null when the archive holds no such file. */
+const fileInArchive = (bytes, path) => new Promise((done, fail) => {
+  const tar = spawn('tar', ['-xJOf', '-', path], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const out = [];
+  tar.stdout.on('data', chunk => out.push(chunk));
+  tar.stderr.resume();
+  tar.on('error', fail);
+  tar.on('close', code => done(code === 0 && out.length ? Buffer.concat(out) : null));
+  tar.stdin.on('error', () => {});
+  tar.stdin.end(bytes);
+});
+
+/** A program the prebuilt store does not hold, taken from the engine archive kept for its commit (the unit's `source.archive`: the
+ * address the archive workflow of tool:build-a-linux-engine-archive keeps it at, {commit} standing for the commit, and the program's
+ * path inside it). The one file is unpacked and hashed, and kept in the store under its BLAKE3 only when that is the row's
+ * `prebuilt`; no archive at the address, no program inside it, or any other BLAKE3 is refused in words and nothing is kept. The file
+ * is written beside its name and renamed onto it, so a cut-off write never holds the name. Dec 9 2026 (dec8-f3): the gateway's pin of
+ * a kept trillion-x archive could not be applied, because only a hand copy ever filled the store. */
+export async function programFromKeptArchive({ commit, prebuilt, archive }, store, get = fetch) {
+  const url = archive.address.replaceAll('{commit}', commit);
+  let answer;
+  try { answer = await get(url); } catch (error) { throw refused(`The engine archive kept for commit ${commit} could not be read from ${url} (${error.message}), and ${store} does not hold the program the row names (${prebuilt}). Nothing was placed.`); }
+  if (answer.status === 404) throw refused(`No engine archive is kept for commit ${commit}: ${url} answered 404, and ${store} does not hold the program the row names (${prebuilt}). Keep the commit's archive with tool:build-a-linux-engine-archive first, or pin a commit that has one. Nothing was placed.`);
+  if (answer.status !== 200) throw refused(`The engine archive kept for commit ${commit} at ${url} answered ${answer.status}, not 200, so the program the row names (${prebuilt}) was not read. Nothing was placed.`);
+  const program = await fileInArchive(Buffer.from(await answer.arrayBuffer()), archive.program);
+  if (!program) throw refused(`The engine archive kept for commit ${commit} at ${url} holds no ${archive.program}, the program the row's archive names. Nothing was placed.`);
+  const named = blake3Hex(program);
+  if (named !== prebuilt) throw refused(`The engine archive kept for commit ${commit} at ${url} holds a program whose BLAKE3 is ${named}, not the row's ${prebuilt}: the row names other bytes than the ones kept for that commit. Nothing was placed.`);
+  mkdirSync(store, { recursive: true });
+  const partial = resolvePath(store, `.${prebuilt}.${process.pid}.partial`);
+  writeFileSync(partial, program, { mode: 0o755 });
+  renameSync(partial, resolvePath(store, prebuilt));
+  return program;
+}
+
+export async function placePrebuilt(machine, { user, builds, commit, program, current, prebuilt, archive }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt, archive }, store);
   const at = `${builds}/${commit}`, path = `${at}/${program}`;
   const link = `runuser -u ${q(user)} -- sh -c 'ln -sfn "$0" "$1/$2.new" && mv -T "$1/$2.new" "$1/$2"' ${q(commit)} ${q(builds)} ${q(current)}`;
   const placed = await run(machine, `[ -x ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ] || exit 3`).then(() => true, error => { if (error.code === 3) return false; throw error; });
@@ -428,8 +473,8 @@ export async function placePrebuilt(machine, { user, builds, commit, program, cu
 /** Stage immutable bytes without selecting a slot. An existing destination must already hold these exact bytes; publishing
  * uses a no-clobber hard link from a unique temporary file, so neither a competing copy nor a cut-off transfer can replace a
  * published executable. This is the preparation phase of the row owner's opt-in engine apply, never a second slot owner. */
-export async function stagePrebuilt(machine, { user, builds, commit, program, prebuilt }, run = onMachine, store = prebuiltStore()) {
-  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt }, store);
+export async function stagePrebuilt(machine, { user, builds, commit, program, prebuilt, archive }, run = onMachine, store = prebuiltStore()) {
+  const { bytes, sha256 } = await prebuiltBytes({ commit, prebuilt, archive }, store);
   const at = `${builds}/${commit}`, path = `${at}/${program}`;
   const directory = folder => `[ -d ${q(folder)} ] && [ ! -L ${q(folder)} ] && [ "$(realpath -- ${q(folder)})" = ${q(folder)} ]`;
   const exact = `[ -f ${q(path)} ] && [ ! -L ${q(path)} ] && [ -x ${q(path)} ] && [ "$(realpath -- ${q(path)})" = ${q(path)} ] && [ "$(sha256sum ${q(path)} | cut -c1-64)" = ${q(sha256)} ]`;
