@@ -2810,7 +2810,7 @@ function extractTransform(params: Record<string, unknown>): ClipTransform {
  * CLEARS translation (captions render as authored). Languages and engines are DATA; adding either is
  * a data row, never a code branch (L069 enum-dissolution).
  */
-function foldTranslateCaptions(state: FoldState, decision: EditDecision): FoldState {
+function foldTranslateCaptions(state: FoldState, decision: MediaCompositionEditDecision): FoldState {
   const params = decision.parameters ?? {};
   const to = asString(params['to']) ?? asString(params['target_lang']) ?? asString(params['language']);
   if (!to) return { ...state, captionTranslate: undefined };
@@ -2821,7 +2821,7 @@ function foldTranslateCaptions(state: FoldState, decision: EditDecision): FoldSt
 
 /** #93 Set the master-bus loudness normalization target (integrated LUFS) for the finished program.
  *  An empty/absent target clears it. The number is DATA; the render runs ffmpeg loudnorm on the mix. */
-function foldSetMasterLoudness(state: FoldState, decision: EditDecision): FoldState {
+function foldSetMasterLoudness(state: FoldState, decision: MediaCompositionEditDecision): FoldState {
   const params = decision.parameters ?? {};
   const lufs = asNumber(params['lufs']) ?? asNumber(params['loudnorm']) ?? asNumber(params['target_lufs']);
   return { ...state, masterLoudnorm: lufs };
