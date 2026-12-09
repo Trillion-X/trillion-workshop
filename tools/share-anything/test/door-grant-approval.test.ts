@@ -4,7 +4,7 @@
 // does not cover, or a place that cannot be read, waits for the person's Allow.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { autoDecisionFor } from '../web/src/workspace/door-grant-approval.ts';
+import { autoDecisionFor } from '../show/workspace/door-grant-approval.ts';
 
 const placesRow = (roles: Record<string, unknown>) => ({ rows: [{ value: JSON.stringify({ roles }) }] });
 const approvals = {

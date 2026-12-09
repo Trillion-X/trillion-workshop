@@ -119,6 +119,7 @@ refuse until the real backend passes both an unchanged query and a competing ins
 | `test/fake-door.mjs` | A stand-in door on loopback, which `test-helpers/run-a-row.mjs` starts with exactly a row's rights for every row test: records in memory, bearer and rights checks, cut pages (by rows, or with `pageBytes` by the bytes of the rows shown, as the engine's door cuts them), a request body over `mostRequestBytes` refused with 413, byte pages, busy answers, event-stream answers, saved write receipts, and nested runs (`runs`, `toolRuns`) answered the way the engine answers `tools:run`, built from `records-door.mjs` `TOOL_RUN_ANSWER`. |
 | `test-support/records-fake.mjs` | An in-memory stand-in for a tool's own tests: `read`, `readMany`, `write`, `ids`, `scan` over declared indexes, `typeOf`, `transaction`, and `readAt(id, at)` over the versions each write kept (the shape of the engine's `record_at`), with the clock from `now`. Not a store: no log rows, erasure or pages. |
 | `test/records-door.test.mjs` | The client and the driver against the fake door. |
+| `show/workspace/account-records.json` | DATA, public: where the signed-in page keeps its saved records (the retired workspace app's `sql-records.ts` through `account-workspace.ts`): the SQL tool, the connection saved under `credential_name`, the one `table`, and the paced `retry` after a refused write. The grants screen (`tools/share-anything`) and `tools/screen-look` read the same place. Moved from the retired workspace app (dec8-d7, Dec 9 2026). |
 
 ## Dependencies
 

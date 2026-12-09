@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1319,
+  "total": 1318,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -4231,11 +4231,6 @@
       "from": "tools/screen-look/do-work/read-native-look.mjs",
       "spec": "../../screen-looks/do-work/read-current-worn-look.mjs",
       "to": "tools/screen-looks/do-work/read-current-worn-look.mjs"
-    },
-    {
-      "from": "tools/screen-look/do-work/read-native-look.mjs",
-      "spec": "../../workspace-screens/web/src/workspace/account-records.json",
-      "to": "tools/workspace-screens/web/src/workspace/account-records.json"
     },
     {
       "from": "tools/screen-look/do-work/read-native-look.mjs",

@@ -29,7 +29,7 @@ import { pass, takeCallback } from './account-pass';
 import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { sqlRecordsTransport } from './sql-records';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
-import kept from './account-records.json' with { type: 'json' };
+import kept from '../../../../records-door/show/workspace/account-records.json' with { type: 'json' };
 import { answerTargets } from './targets';
 import { installScreenRunner } from './screen-runner';
 import { screens } from './screen-mounts';

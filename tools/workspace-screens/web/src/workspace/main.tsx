@@ -382,7 +382,7 @@ async function start() {
   // (window.trillionComposer.open) are published once the page has started; both open its screen in its layer.
   void import('./global-composer').then(module => module.publishMessageBox());
   // Find anything's key (command-palette.json): opens and closes it from anywhere.
-  void import('./command-palette').then(module => module.publishCommandPalette());
+  void import('../../../../find-anything-from-one-box/show/workspace-find').then(module => module.publishCommandPalette());
   // The one keymap (keymap.json): every chord the verbs above (and the Calendar's) answer, the person's own keys, and the
   // global keys the Mac app registers.
   void import('../../../../settings/web/src/workspace/keymap-runtime').then(module => module.publishKeymap());

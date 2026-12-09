@@ -110,7 +110,10 @@
         "maker": "maker:screen-look",
         "licence_class": "licence:maker-own",
         "invoke": {
-          "pages": { "package": "screen-look", "folder": "show" }
+          "pages": {
+            "package": "screen-look",
+            "folder": "show"
+          }
         }
       }
     },
@@ -226,54 +229,202 @@
         "read_only": true,
         "input_schema": {
           "type": "object",
-          "required": ["time_zone"],
+          "required": [
+            "time_zone"
+          ],
           "additionalProperties": false,
           "properties": {
-            "time_zone": { "type": "string", "minLength": 1 },
-            "host": { "type": "string" },
-            "device": { "type": "string" },
-            "device_id": { "type": "string" },
-            "place": { "type": "string" }
+            "time_zone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "host": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "device_id": {
+              "type": "string"
+            },
+            "place": {
+              "type": "string"
+            }
           }
         },
         "output_schema": {
           "type": "object",
-          "required": ["worn", "worn_record", "now", "ahead", "looks", "read_again_at"],
+          "required": [
+            "worn",
+            "worn_record",
+            "now",
+            "ahead",
+            "looks",
+            "read_again_at"
+          ],
           "properties": {
-            "worn": { "type": "string" },
-            "worn_record": { "type": "object" },
-            "now": { "type": "object" },
-            "ahead": { "type": "array", "items": { "type": "object" } },
-            "looks": { "type": "array", "items": { "type": "object" } },
-            "read_again_at": { "type": ["string", "null"] }
+            "worn": {
+              "type": "string"
+            },
+            "worn_record": {
+              "type": "object"
+            },
+            "now": {
+              "type": "object"
+            },
+            "ahead": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "looks": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "read_again_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         },
         "invoke": {
           "kind": "container",
           "workdir": "/opt/screen-look",
           "stdout": "json",
-          "run": ["node", "/opt/workflows/do-work/run-a-function.mjs", "/opt/screen-look/do-work/read-native-look.mjs", "readNativeLook"],
-          "stdin": { "fill": { "from": "input" } },
-          "records": { "fd": 3, "runs": ["tool:run-sql-in-my-database"] },
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/screen-look/do-work/read-native-look.mjs",
+            "readNativeLook"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 3,
+            "runs": [
+              "tool:run-sql-in-my-database"
+            ]
+          },
           "files": {
             "package_files": [
-              { "package": "screen-look", "paths": ["do-work/read-native-look.mjs", "look-over-time.json", "where-looks-apply.json"], "at": "/opt/screen-look" },
-              { "package": "workspace-screens", "paths": ["web/src/workspace/account-records.json", "web/src/workspace/looks.json"], "at": "/opt/workspace-screens" },
-              { "package": "screen-looks", "paths": ["do-work/read-current-worn-look.mjs", "read-data"], "at": "/opt/screen-looks" },
-              { "package": "run-work-later-or-on-a-repeat", "paths": ["do-work/timed-action.mjs", "built-stored-bytes/timed-action"], "at": "/opt/run-work-later-or-on-a-repeat" },
-              { "package": "formula-engine", "paths": ["built-stored-bytes/formula-engine"], "at": "/opt/formula-engine" },
-              { "package": "workflows", "paths": ["do-work/run-a-function.mjs", "read-data/host-actions.mjs", "read-data/whole-file.mjs", "read-data/large-file.json"], "at": "/opt/workflows" },
-              { "package": "content-identity", "paths": ["read-data/blake3.mjs", "read-data/identity.mjs"], "at": "/opt/content-identity" },
-              { "package": "records-door", "paths": ["read-data/raw-pieces.mjs", "read-data/large-file.json"], "at": "/opt/records-door" },
-              { "package": "browse-and-upload-my-files", "paths": ["do-work", "built-stored-bytes", "send-settings.json"], "at": "/opt/browse-and-upload-my-files" },
-              { "packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes" }
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/read-native-look.mjs",
+                  "look-over-time.json",
+                  "where-looks-apply.json"
+                ],
+                "at": "/opt/screen-look"
+              },
+              {
+                "package": "workspace-screens",
+                "paths": [
+                  "web/src/workspace/looks.json"
+                ],
+                "at": "/opt/workspace-screens"
+              },
+              {
+                "package": "screen-looks",
+                "paths": [
+                  "do-work/read-current-worn-look.mjs",
+                  "read-data"
+                ],
+                "at": "/opt/screen-looks"
+              },
+              {
+                "package": "run-work-later-or-on-a-repeat",
+                "paths": [
+                  "do-work/timed-action.mjs",
+                  "built-stored-bytes/timed-action"
+                ],
+                "at": "/opt/run-work-later-or-on-a-repeat"
+              },
+              {
+                "package": "formula-engine",
+                "paths": [
+                  "built-stored-bytes/formula-engine"
+                ],
+                "at": "/opt/formula-engine"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/whole-file.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/blake3.mjs",
+                  "read-data/identity.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json",
+                  "show/workspace/account-records.json"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work",
+                  "built-stored-bytes",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
             ]
           }
         },
-        "needs": { "expected_seconds": 5, "network_egress": false },
-        "placements": ["placement:small-container"],
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false
+        },
+        "placements": [
+          "placement:small-container"
+        ],
         "result_selector": "$.result",
-        "verify": [{ "kind": "sample-run", "input": { "time_zone": "America/Chicago" } }]
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "time_zone": "America/Chicago"
+            }
+          }
+        ]
       }
     }
   ]

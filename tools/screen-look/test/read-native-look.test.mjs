@@ -3,7 +3,7 @@ import test from 'node:test';
 import { answerOf, rowOf } from '../../../test-helpers/run-a-row.mjs';
 import { readNativeLook } from '../do-work/read-native-look.mjs';
 import cards from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
-import workspaceRecords from '../../workspace-screens/web/src/workspace/account-records.json' with { type: 'json' };
+import workspaceRecords from '../../records-door/show/workspace/account-records.json' with { type: 'json' };
 import looks from '../../workspace-screens/web/src/workspace/looks.json' with { type: 'json' };
 
 const input = { time_zone: 'America/Chicago' };

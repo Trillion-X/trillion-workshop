@@ -14,12 +14,12 @@
 //   4. A refusal is shown by the engine's code in words; nothing is kept on a refusal.
 
 import * as React from 'react';
-import { Button, Card, Container, Text } from '../../../../ui';
-import { loadScreen } from '../../../../ui/show/screen-state';
-import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
-import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { Button, Card, Container, Text } from '../../../ui';
+import { loadScreen } from '../../../ui/show/screen-state';
+import { mountReactSurface } from '../../../ui/show/react-surface-mount';
+import { readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
 import { autoDecisionFor, tellKept } from './door-grant-approval';
-import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { refusal } from '../../../say-why-a-call-failed/show/workspace/failure';
 import words from './door-grant-words.json';
 import { KEEP, LIST, WITHDRAW, doorRequest, endsWords, isKept, lastUsedWords, refusalWords, requestOf, whoWords, withdrawInput } from './door-grant.mjs';
 

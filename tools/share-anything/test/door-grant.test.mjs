@@ -5,7 +5,7 @@
 // and last use, who, and refusals read as their own words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPROVAL_SCOPE, APPROVAL_SQL, approvalCheckOf, autoOf, KEEP, LIST, WITHDRAW, doorPath, doorRequest, endsWords, isKept, lastUsedWords, problemOf, refusalWords, requestOf, whoWords, withdrawInput, KEPT_NOTICE_SQL, keptNoticeParams } from '../web/src/workspace/door-grant.mjs';
+import { APPROVAL_SCOPE, APPROVAL_SQL, approvalCheckOf, autoOf, KEEP, LIST, WITHDRAW, doorPath, doorRequest, endsWords, isKept, lastUsedWords, problemOf, refusalWords, requestOf, whoWords, withdrawInput, KEPT_NOTICE_SQL, keptNoticeParams } from '../show/workspace/door-grant.mjs';
 
 const digest = 'a'.repeat(64);
 const grant = (overrides = {}) => ({

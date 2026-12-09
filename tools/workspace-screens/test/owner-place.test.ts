@@ -60,7 +60,7 @@ test('only the shared reader names the owner-places label, and every reader of a
   const lookups = files.filter(name => CODE.test(name) && roleLookup.test(readFileSync(new URL(name, WORKSPACE), 'utf8')));
   assert.deepEqual(lookups, ['owner-place.ts']);
 
-  for (const reader of ['door-grant-approval.ts', 'send-to-seeds.ts']) {
+  for (const reader of ['send-to-seeds.ts']) {
     assert.match(readFileSync(new URL(reader, WORKSPACE), 'utf8'), /import \{[^}]*ownerPlaceOf[^}]*\} from '\.\/owner-place\.ts'/, reader);
   }
 });

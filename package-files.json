@@ -55984,7 +55984,6 @@
   {
    "package": "workspace-screens",
    "paths": [
-    "web/src/workspace/account-records.json",
     "web/src/workspace/looks.json"
    ],
    "at": "/opt/workspace-screens"
@@ -56034,7 +56033,8 @@
    "package": "records-door",
    "paths": [
     "read-data/raw-pieces.mjs",
-    "read-data/large-file.json"
+    "read-data/large-file.json",
+    "show/workspace/account-records.json"
    ],
    "at": "/opt/records-door"
   },
