@@ -4,6 +4,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,7 +30,7 @@ test('every row runs the workflows runner on one of these functions, which takes
     assert.equal(exports[argv[3]].length, 1, `${argv[3]} takes the input and no context`);
     assert.ok(files.package_files.some(mount => mount.package === 'workflows' && mount.paths.includes('do-work/run-a-function.mjs')));
     assert.ok(!files.package_files.some(mount => mount.package === 'records-door'), 'no records-door mount');
-    assert.ok(!row.payload.uses_tools.includes('trillion-workshop/records-door'), 'no records-door tool');
+    assert.ok(!JSON.stringify(ownAsk(row.payload)).includes('records-door'), 'no records-door tool');
   }
 });
 

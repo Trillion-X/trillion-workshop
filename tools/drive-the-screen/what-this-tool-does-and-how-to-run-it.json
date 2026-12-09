@@ -1985,38 +1985,6 @@
                   "send-settings.json"
                 ],
                 "at": "/opt/browse-and-upload-my-files"
-              },
-              {
-                "package": "browse-and-upload-my-files",
-                "paths": [
-                  "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
-                ],
-                "at": "/opt/browse-and-upload-my-files"
-              },
-              {
-                "package": "formula-engine",
-                "paths": [
-                  "built-stored-bytes/formula-engine/formula_engine.js",
-                  "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-                ],
-                "at": "/opt/formula-engine"
-              },
-              {
-                "package": "records-door",
-                "paths": [
-                  "read-data/large-file.json",
-                  "read-data/raw-pieces.mjs"
-                ],
-                "at": "/opt/records-door"
-              },
-              {
-                "package": "workflows",
-                "paths": [
-                  "read-data/host-actions.mjs",
-                  "read-data/large-file.json",
-                  "read-data/whole-file.mjs"
-                ],
-                "at": "/opt/workflows"
               }
             ]
           }

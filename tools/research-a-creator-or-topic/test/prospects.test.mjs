@@ -2,6 +2,7 @@
 // with the row as it was handed in as its `expected`. Every prospect, address and word here is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { briefAProspect, keepAProspect, readProspectList } from '../do-work/prospects.mjs';
 
@@ -111,7 +112,7 @@ test('read and remove are not the tool\'s: a store\'s own tools read and remove 
 
 test('the row runs the function runner, mounts no records door and answers the row to keep', () => {
   assert.equal(keepRow.invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs');
-  assert.ok(!JSON.stringify(keepRow).includes('records-door'));
+  assert.ok(!JSON.stringify(ownAsk(keepRow)).includes('records-door'));
   assert.deepEqual(keepRow.input_schema.properties.action.enum, ['keep', 'mark']);
   assert.ok(keepRow.output_schema.required.includes('keep'));
 });

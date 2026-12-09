@@ -174,6 +174,16 @@ function payloadOpens(text) {
   }
 }
 
+/**
+ * One tool row as its tool asks for things: the payload without its generated `uses_tools`. The closure is complete over
+ * small (invariant 1), so it names every folder any file of the tool reaches, transitively; a test of what the tool itself
+ * mounts, names or runs reads this, never the closure line.
+ */
+export function ownAsk(payload) {
+  const { [USES_TOOLS]: _closure, ...own } = payload;
+  return own;
+}
+
 /** The text of one what-this-tool-does-and-how-to-run-it.json with each tool row's `uses_tools` (ids "<source>/<tool>") set to `uses`. */
 export function rowsWithUses(text, uses) {
   const opens = payloadOpens(text).reverse();
