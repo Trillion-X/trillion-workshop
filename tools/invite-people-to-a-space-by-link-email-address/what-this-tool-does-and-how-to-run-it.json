@@ -1,0 +1,27 @@
+{
+  "kind": "tool-rows",
+  "record_set": "invite-people-to-a-space-by-link-email-address-tool-rows",
+  "what_this_is": "The Workshop row for tools/invite-people-to-a-space-by-link-email-address: the Teams screen, where a signed-in person makes a team, invites people to it by email and joins a team they were invited to, on the sign-in's own Better Auth organization teams (tools/better-auth-official). The screen's code is the sign-in's (web/teams-guide.ts, drawn by web/account-screen-mount.tsx); this folder holds its card (part.json) and this row.",
+  "records": [
+    {
+      "id": "package::invite-people-to-a-space-by-link-email-address::tool::invite-people-to-a-team",
+      "address": "package::invite-people-to-a-space-by-link-email-address::tool::invite-people-to-a-team",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:invite-people-to-a-team",
+        "label": "Teams: make a team and invite people to it by email (a screen you open signed in)",
+        "status": "active",
+        "job": "Make a team, invite people to it by email, and join a team you were invited to",
+        "description": "Opens the Teams screen (route /teams) in the signed-in page. A person makes a team, writes the email address of someone to invite, and the sign-in emails them a link to this screen with the invitation's id (settings.teams.invitation_url of tools/better-auth-official; with none, the owner copies the link from the screen). The invited person signs in with that address, proven by an email code, and presses Join the team. From then on every pass they sign carries the team's id (claim team_ids), so a grant to that team on the Grants screen lets them use the granted tools. Teams, members and invitations are Better Auth's organization plugin's own rows; this tool keeps none. These are session routes: a person signed in at the page does this, not an AI's access token.",
+        "runs_on": "the signed-in page, in the person's browser",
+        "entry": "/teams",
+        "request": "nothing: the screen reads the signed-in person's teams and invitations from the sign-in",
+        "result": "the person's teams, who is in each, their open invitations with copyable links, and invitations for the person to join or decline"
+      }
+    }
+  ]
+}

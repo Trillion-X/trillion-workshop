@@ -1,5 +1,43 @@
 {
   "imported_by": [
     "Trillion-X/trillion"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:invite-people-to-a-team",
+      "listed_on": "2026-12-08T19:30:00Z",
+      "label": "Teams",
+      "job": "Make a team, invite people to it by email, and join a team you were invited to.",
+      "description": "Make a team, invite people to it by their email address (they get an email with a link, or you copy the link), and join a team you were invited to. Built on the sign-in's own Better Auth teams: whoever joins carries the team in every pass, so a grant to the team on the Grants screen lets them use those tools.",
+      "status": "active",
+      "maker": "maker:better-auth",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "better-auth-official",
+          "entry": "web/account-screen-mount.tsx"
+        },
+        "input": {
+          "screen": "teams"
+        },
+        "icon": "UsersRound",
+        "label": "Teams",
+        "about": "Make a team, invite people by email, and join a team you were invited to.",
+        "surface": {
+          "id": "teams",
+          "surface_id": "teams",
+          "kind": "placeable-surface",
+          "sidebar_collection": "people",
+          "order": 24.6,
+          "wrap_material": false,
+          "route_paths": [
+            "/teams"
+          ],
+          "actions": []
+        }
+      }
+    }
   ]
 }

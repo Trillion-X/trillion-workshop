@@ -18,7 +18,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import type { GuideDescription, GuideRow, GuideSection } from '../../ui/show/coss/guide.tsx';
+import type { GuideDescription, GuideRow, GuideSection, GuideValues } from '../../ui/show/coss/guide.tsx';
 import signInWords from '../pages/words.json' with { type: 'json' };
 import screenWords from './account-guide-words.json' with { type: 'json' };
 
@@ -149,3 +149,5 @@ export function accountGuide(input: AccountGuideInput): GuideDescription {
 }
 
 export { signInWords, screenWords };
+// The guide's shapes, for this folder's other screens (teams-guide.ts), so the shared guide has one address here.
+export type { GuideDescription, GuideRow, GuideSection, GuideValues };
