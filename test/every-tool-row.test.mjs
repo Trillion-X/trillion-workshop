@@ -205,9 +205,23 @@ test('every import a row\'s run loads is packed by that row: its relative import
 // the files it needs) has no run to declare, so its part.json is its declaration: the entry may name that.
 test('every capability names a what-this-tool-does-and-how-to-run-it.json that exists in its owner folder, or the part.json of a part with no row', () => {
   const { capabilities } = json(resolve(root, 'capabilities.json'));
-  const broken = capabilities.flatMap(({ capability, owner, entry }) => {
-    const [, folder, file] = entry.match(/^tools\/([^/]+)\/([^/]+)$/) ?? [];
-    const named = existsSync(join(root, entry)) && (file === CARD || file === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)));
+  const broken = capabilities.flatMap(({ capability, owner, entry, lives_at: livesAt, moves_to: movesTo }) => {
+    // A row whose code still lives elsewhere (capabilities.json "about") names where it is now and the folder here that will own it:
+    // its owner is that folder, which exists, and its entry is one of the files it lives in.
+    if (livesAt !== undefined) {
+      const sound = Array.isArray(owner) && owner.length > 0 && owner.every(glob => typeof glob === 'string')
+        && typeof movesTo === 'string' && existsSync(join(root, movesTo)) && owner.some(glob => movesTo === glob || movesTo.startsWith(glob.replace(/\/$/, '') + '/'))
+        && Array.isArray(livesAt) && livesAt.includes(entry);
+      return sound ? [] : [`${capability}: lives at ${[livesAt].flat().join(', ')} and moves to ${movesTo}, which is not an existing folder its owner ${[owner].flat().join(', ')} covers, or its entry ${entry} is not one of those files`];
+    }
+    // A job a workflow does names that workflow as its entry, owned by it: the workflow's definition is kept by the workflow owner, not in this tree.
+    if (/^workflow:/.test(entry)) return [owner].flat().includes(entry) ? [] : [`${capability}: the workflow ${entry} is not an owner of its own row (${[owner].flat().join(', ')})`];
+    const [, folder, inside] = entry.match(/^tools\/([^/]+)\/(.+)$/) ?? [];
+    // The entry is the folder's row, the part.json of a part with no row, or a file that part.json names public (a registered library:
+    // the one form every-tool-row's first test reads, so a library's capability keeps the file that does the job).
+    const partFile = join(root, 'tools', folder ?? '', 'part.json');
+    const published = existsSync(partFile) && Array.isArray(json(partFile).public) && json(partFile).public.includes(inside);
+    const named = existsSync(join(root, entry)) && (inside === CARD || inside === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)) || published);
     const covered = [owner].flat().some(glob => entry === glob || entry.startsWith(glob.replace(/\/$/, '') + '/'));
     return named && covered ? [] : [`${capability}: ${entry} is not a tool row (or the part.json of a part with no row) in ${[owner].flat().join(', ')}`];
   });
