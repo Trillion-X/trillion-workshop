@@ -4,8 +4,6 @@
     "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
     "show/placeable-surface-intent/",
     "show/visual-layer-intent/",
-    "web/src/workspace/guide-screen.ts",
-    "web/src/workspace/guide-screens.tsx",
     "web/src/workspace/addressed-presentation.mjs",
     "web/src/workspace/addressed-renderer.mjs",
     "web/src/workspace/declared-request.ts",

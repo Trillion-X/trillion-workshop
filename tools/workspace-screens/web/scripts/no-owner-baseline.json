@@ -195,7 +195,7 @@
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/show-rules",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/viewer",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/workshop/find",
-    "tools/screens/web/src/workspace/guide-screens.tsx /work/api/screens/",
+    "tools/workspace-screens/web/src/workspace/guide-screens.tsx /work/api/screens/",
     "tools/workspace-screens/web/src/workspace/instant-screen.tsx /work/api/workshop/delete-tool/",
     "tools/workspace-screens/web/src/workspace/mail-accounts.ts /work/api/workshop/accounts",
     "tools/workspace-screens/web/src/workspace/media-transcribe.ts /work/api/media/transcribe",

@@ -35,7 +35,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson, postJsonByKey } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { askFor, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { goTo, openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { guideScreen, LOCAL, type Act } from '../../../../screens/web/src/workspace/guide-screen';
+import { guideScreen, LOCAL, type Act } from '../../../../workspace-screens/web/src/workspace/guide-screen';
 import { inputFields, inputOf, type ToolInput, type ToolInputSchema } from '../../../../workspace-screens/web/src/workspace/tool-inputs';
 import looks from '../../../../workspace-screens/web/src/workshop-looks.json';
 

@@ -54,7 +54,7 @@ import { postJson, readAnswer, readJson } from '../../../../send-requests-to-an-
 import { IsolatedModuleSurface } from '../../../../ui/show/isolated-module-surface/IsolatedModuleSurface';
 import { lessonPracticeLabel, moduleSurfaceRequest, moduleSurfaceRequestCanRetry, moduleSurfaceScopeKey, validateModuleSurfaceRequests } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { runAddressedResourceAction } from '../../../../screens/web/src/workspace/resource-target';
-import { guideScreen, LOCAL, type Act } from '../../../../screens/web/src/workspace/guide-screen';
+import { guideScreen, LOCAL, type Act } from '../../../../workspace-screens/web/src/workspace/guide-screen';
 import { communityPlacesOf, toolPlace, type Post, type Event, type TribeMember, type Tribe, type FoundTool, type CommunityView } from './community-places';
 import { goTo, openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
