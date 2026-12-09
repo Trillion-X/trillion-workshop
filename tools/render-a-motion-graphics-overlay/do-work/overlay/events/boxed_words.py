@@ -7,10 +7,12 @@ a word still to come in the upcoming colour (a reel's caption: the box is always
 
 times: one start time per word of text (split on spaces); ends (optional): one end time per word. A group runs from its first
 word's time until the next group's first word or its last word's end plus hold_s, whichever is sooner, and never past out; without
-ends a word ends at the next word's start, and the last group holds until out. A group too wide for the title-safe
+ends a word ends at the next word's start, and the last group holds until out. With ends, the last group of the cut's last caption stays
+to the end of the picture when the look's `caption_tail` section ({"hold_to_end_s": s}) is given and the picture runs on after that
+group's last word by no more than s seconds (a person's rule; a look without the section holds nothing). A group too wide for the title-safe
 area stops the render by name."""
 from PIL import Image, ImageDraw
-from overlay import kit, stage
+from overlay import kit, look, stage
 from overlay.events.pill import fading
 
 
@@ -43,6 +45,21 @@ def line_image(group, lit, fnt, e):
     return im
 
 
+def closing_hold(self, e, last_end, t1):
+    """The end of an event's last caption: t1 (its words' end plus hold_s), or the end of the picture when this is the last caption of the
+    cut and the picture runs on after its last word by no more than the look's caption_tail.hold_to_end_s seconds (a person's rule: a caption
+    that would leave only a moment before the picture ends stays to the end; one with longer left ends with its words). A look without the
+    section holds nothing to the end."""
+    limit = look.SECTIONS.get('caption_tail', {}).get('hold_to_end_s')
+    if limit is None:
+        return t1
+    caps = [c for c in self.shot['events'] if c.get('type') == 'boxed_words']
+    if max(caps, key=lambda c: self.T((c.get('ends') or c['times'])[-1])) is not e:
+        return t1
+    end = self.T(self.shot['duration_s'])
+    return end if 0 <= end - last_end <= limit else t1
+
+
 def ev_boxed_words(self, e):
     words = e['text'].split()
     times = [self.T(t) for t in e['times']]
@@ -62,6 +79,8 @@ def ev_boxed_words(self, e):
         nxt = groups[n + 1][0][1] if n + 1 < len(groups) else t_end
         if ends is not None:
             t1 = min(nxt, t_end, group[-1][2] + g.get('hold_s', 0.25))
+            if n == len(groups) - 1:
+                t1 = closing_hold(self, e, group[-1][2], t1)
         else:
             t1 = t_end if n == len(groups) - 1 else min(nxt, group[-1][1] + g.get('hold_s', 0.25))
         t1 = max(t1, t0 + 1 / stage.FPS)
