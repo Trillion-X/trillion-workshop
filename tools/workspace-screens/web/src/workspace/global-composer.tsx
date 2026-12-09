@@ -32,7 +32,7 @@ import { useSnippets } from './snippets';
 import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
 import { sendNoteAbout, momentWords, type PlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import sayWords from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
-import { useSendChoices } from './send-choices';
+import { useSendChoices } from '../../../../messages-screen/web/src/workspace/send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';

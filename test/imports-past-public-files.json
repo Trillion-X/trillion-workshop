@@ -6623,7 +6623,7 @@
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./send-choices",
-      "to": "tools/workspace-screens/web/src/workspace/send-choices.ts"
+      "to": "tools/messages-screen/web/src/workspace/send-choices.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

@@ -11,7 +11,7 @@
 //   2. Words are DATA (send-choices.json, `action`).
 
 import type { ComposerPicker, ComposerPickerOption } from '../../../../ui/show/composer';
-import { actionTree } from '../action-folders.mjs';
+import { actionTree } from '../../../../keep-saved-actions-in-folders/src/action-folders.mjs';
 import words from './send-choices.json';
 
 /** One of the person's saved actions, and a folder of them (src/agents.mjs saved instructions). */
