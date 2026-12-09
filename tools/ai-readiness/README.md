@@ -31,7 +31,7 @@ Reads a page the way a search or answer engine does, from the HTML it is served 
 
 **Depends on:** nothing but the platform. The engine, the completion and the Markdown files use no file system and no network (the caller supplies the HTML, the robots.txt text and the link resolver). `check_a_page.mjs` uses Node's own `fetch`, which the engine routes through its public-only proxy because the tool row holds `may_reach`.
 
-**Depended on by:** `what-this-tool-does-and-how-to-run-it.json` (ships `check_a_page.mjs`, `audit-served-html.mjs` and `ai-readiness-checks.json` into the container), `test/ai-readiness.test.mjs`, and the recipe `workflow-recipe:get-found-in-search-and-answer-engines` in `tools/workflows/recipes/`.
+**Depended on by:** `what-this-tool-does-and-how-to-run-it.json` (ships `check_a_page.mjs`, `audit-served-html.mjs` and `ai-readiness-checks.json` into the container), `test/ai-readiness.test.mjs`, and the recipe `workflow-recipe:get-found-in-search-and-answer-engines` in `the workflow_recipes rows`.
 
 ## Invariants
 

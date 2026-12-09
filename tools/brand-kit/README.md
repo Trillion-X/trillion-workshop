@@ -49,7 +49,7 @@ node tools/brand-kit/do-work/resolve-a-brand.mjs request.json
 
 **Depends on:** Node's standard library.
 
-**Depended on by:** `tools/workflows/recipes/make-a-brand-book-and-decks.json` (the logo a slide draws).
+**Depended on by:** `workflow:make-a-brand-book-and-decks` (the logo a slide draws).
 
 ## Invariants
 

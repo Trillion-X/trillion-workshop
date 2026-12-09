@@ -2,7 +2,7 @@
 
 Find checkbox tasks and nested hashtags written inside note text. This folder is the parser only: `parseNoteText(text)` reads the text it is given and hands back its tasks and tags as values; `identityOf` and `noteTextIdentity` give the BLAKE3 identity of a text. It keeps nothing and reaches no store.
 
-The rows the parse feeds (the note sources, the tasks and the tags, with their indexes and their reads) are kept in the person's own store by `workflow:keep-note-tasks-and-tags` (tools/workflows/recipes/keep-note-tasks-and-tags.json, with its kit in tools/workflows/kits/). Proof: run on SQLite and PostgreSQL with the same example answers (lane w33-5, folder find-checkbox-tasks-and-nested-hashtags-written, proof.mjs).
+The rows the parse feeds (the note sources, the tasks and the tags, with their indexes and their reads) are kept in the person's own store by `workflow:keep-note-tasks-and-tags` (workflow:keep-note-tasks-and-tags, with its kit in the workflow rows). Proof: run on SQLite and PostgreSQL with the same example answers (lane w33-5, folder find-checkbox-tasks-and-nested-hashtags-written, proof.mjs).
 
 ## Where each removed function lives now (src/note-text-index.mjs before this change)
 

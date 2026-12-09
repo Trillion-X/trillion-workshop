@@ -4,7 +4,7 @@ Keeps a profile of how a person or creator does their thing, such as their style
 
 The tool asks no model. `tool:brief-a-profile` gives the AI that called it the subject's own records and the rules for deriving the profile; the AI answers; `tool:keep-a-profile` checks the answer and gives back the profile record; `tool:check-a-draft-against-a-profile` checks that a draft carries the profile's references. The same profile record both shapes the drafts and is what they are checked against.
 
-The store is not reached from here. A person's voice (their profiles, the edits they make to drafts, the words they posted) is kept in their own store by the recipe `workflow:keep-how-someone-does-their-thing` (`tools/workflows/recipes/keep-how-someone-does-their-thing.json`, kit `tools/workflows/kits/keep-how-someone-does-their-thing.json`). The rows below only shape what that recipe writes and reads (rule a-tool-is-only-what-the-store-cannot-do).
+The store is not reached from here. A person's voice (their profiles, the edits they make to drafts, the words they posted) is kept in their own store by the recipe `workflow:keep-how-someone-does-their-thing` (`workflow:keep-how-someone-does-their-thing`, kit `the kit of workflow:keep-how-someone-does-their-thing`). The rows below only shape what that recipe writes and reads (rule a-tool-is-only-what-the-store-cannot-do).
 
 ## Tools
 
