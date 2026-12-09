@@ -109,10 +109,10 @@ test('a clean file that origin deletes is named with its removal proof and left 
   assert.deepEqual(JSON.parse(readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.removal.json'), 'utf8')), result.removal_entries);
 });
 
-test('a repository nested in an untracked folder costs the pass no git status inside it', () => {
+for (const where of ['lane-clone', 'lane/work/deeper/clone']) test(`a repository nested in an untracked folder (${where}) costs the pass no git status inside it`, () => {
   const env = setup();
-  const nested = join(env.shared, 'lane-clone');
-  mkdirSync(nested);
+  const nested = join(env.shared, where);
+  mkdirSync(nested, { recursive: true });
   execFileSync('git', ['-C', nested, 'init', '-q', '-b', 'main']);
   writeFileSync(join(nested, 'a.txt'), 'in the nested repository\n');
   execFileSync('git', ['-C', nested, 'add', '.']);
@@ -121,22 +121,18 @@ test('a repository nested in an untracked folder costs the pass no git status in
   // later pass that adds the working tree.
   publish(env, { 'first.txt': 'first\n' }, 'a first commit');
   keepCurrent(env.shared, { now: LATER() });
-  // A `git` that records every `status` it is asked to run, put first on PATH for the pass.
-  const bin = join(tmpdir(), `ktscc-bin-${process.pid}`);
-  mkdirSync(bin, { recursive: true });
-  const log = join(bin, 'status-calls');
-  const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
-  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase " $* " in *" status "*) echo "$PWD $*" >> '${log}';; esac\nexec '${real}' "$@"\n`);
-  chmodSync(join(bin, 'git'), 0o755);
-  const before = process.env.PATH;
-  process.env.PATH = `${bin}:${before}`;
-  try {
-    publish(env, { 'later.txt': 'later\n' }, 'a later commit');
-    keepCurrent(env.shared, { now: LATER() });
-  } finally {
-    process.env.PATH = before;
-  }
-  const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('-uno')) : [];
+  // git's own trace of every process it starts, written by a pass run as its own process (the tool strips GIT_* variables from the
+  // environment it gives git, so the trace is switched on in the home folder's git config): `git add` asks a nested repository for
+  // its state by starting `git status` itself, which a `git` put first on PATH never sees (Dec 9 2026: four nested clones kept a
+  // pass inside `add -A` for 19 minutes).
+  const home = join(env.base, 'home');
+  const trace = join(home, 'git-trace.json');
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, '.gitconfig'), `[trace2]\n\teventTarget = ${trace}\n[user]\n\tname = t\n\temail = t@t\n`);
+  publish(env, { 'later.txt': 'later\n' }, 'a later commit');
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  execFileSync(process.execPath, ['--no-warnings', tool, '--root', env.shared], { env: { PATH: process.env.PATH, HOME: home }, stdio: 'pipe' });
+  const calls = existsSync(trace) ? readFileSync(trace, 'utf8').split('\n').filter((line) => line.includes('"status","--porcelain=2"') && line.includes('"-uno"')) : [];
   assert.deepEqual(calls, []);
 });
 
