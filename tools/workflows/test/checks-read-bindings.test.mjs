@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {correction,correctedDefinition,hash,applyCorrection,sourceCompareParam} from '../do-work/correct-checks-read-bindings.mjs';
 
 const RELEASE=correction('checks-reuse-declared-files-read');
 const PER_CORRECTION=correction('checks-accept-per-correction-files-labels');
+const KEPT_FOLDER=correction('checks-read-the-kept-folder-copy');
 
 // The program text each record leaves behind, applied the way the applier applies it.
 const corrected=(program,rule)=>rule.replacements.reduce((text,change)=>text.replace(change.before,()=>change.after),program);
@@ -118,4 +123,122 @@ test('CAS preserves the difference between SQL NULL, JSON null and metadata',()=
   assert.equal(sourceCompareParam({source:null,source_is_sql_null:false}),'null');
   assert.equal(sourceCompareParam({source:{by:'owner'},source_is_sql_null:false}),'{"by":"owner"}');
   assert.throws(()=>sourceCompareParam({source:null}),/source_null_state_missing/);
+});
+
+// The gather's producer-copy reader in its original shape, cut to the text each anchor of the kept-folder record holds. The verifier
+// body after the record's split keeps the original's refusal order in miniature (identity form, run, a complete read compared with
+// the cut); '1f:' + SHA256 stands in for the BLAKE3 identity so the case needs no blake3 module. The run proof reads the real one.
+const keptOriginal=()=>`import hashlib, json, os, re, sys
+given = json.loads(os.environ['GATHER_GIVEN'])
+current_kept_rows = given.pop('kept_rows')
+${KEPT_FOLDER.replacements[3].before}
+
+def report_json(answer):
+    global verified_local_copy
+    if verified_local_copy is not None:
+        answer = dict(answer, cut_source=dict(verified_local_copy))
+${KEPT_FOLDER.replacements[4].before}    return json.dumps(dict(answer, gather_route=route))
+
+
+class ProducerCopyRefused(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _copy_refuse(code, message):
+    raise ProducerCopyRefused(code, message)
+${KEPT_FOLDER.replacements[0].before}    rows = [(row, row.get('facts') or {}) for row in kept_rows]
+    named = [(row, facts, facts['native_render'], 'facts.native_render')
+             for row, facts in rows if 'native_render' in facts]
+    candidates = named or [(row, facts, {'path': facts['actual_new_production']['output']},
+                            'facts.actual_new_production.output')
+                           for row, facts in rows
+                           if isinstance(facts.get('actual_new_production'), dict)
+                           and 'output' in facts['actual_new_production']]
+${KEPT_FOLDER.replacements[1].before}    if not re.fullmatch(r'1f:[0-9a-f]{64}', str(cut)):
+        _copy_refuse('producer-copy-identity-unsupported', 'the local-copy route requires a complete 1f identity')
+    row, facts, value, hint = candidates[0]
+    if (row.get('made_by_run') or {}).get('run') != run:
+        _copy_refuse('producer-copy-run-mismatch', 'the kept producer copy is not from the current workflow run')
+    try:
+        with open(value['path'], 'rb') as source:
+            data = source.read()
+    except OSError as error:
+        _copy_refuse('producer-copy-file-unavailable', str(error))
+    if '1f:' + hashlib.sha256(data).hexdigest() != cut:
+        _copy_refuse('producer-copy-identity-mismatch', 'the local bytes are another identity')
+    return {'verified': True, 'kind': 'current-producer-local-copy', 'path': value['path'], 'source_hint': hint}
+
+
+${KEPT_FOLDER.replacements[2].before}    print(report_json({'measure': False, 'cut_source': {'verified': False, 'code': error.code}}))
+    sys.exit(0)
+print(report_json({'measure': True, 'cut': given['cut']}))
+`;
+const keptCorrected=()=>corrected(keptOriginal(),KEPT_FOLDER);
+
+// One gather run of `program` over a cut whose kept rows are `facts` (one row each), in a folder holding cut.mp4 and other.mp4.
+function keptCase(program,facts,{cut,run}={}) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kept-folder-'));
+  fs.writeFileSync(path.join(dir,'cut.mp4'),'the cut');fs.writeFileSync(path.join(dir,'other.mp4'),'other bytes');
+  const id='1f:'+createHash('sha256').update('the cut').digest('hex'),own='1796769923-48201750864000';
+  const rows=facts(dir).map(f=>({database:'db',id:'thing',made_by_run:{run:run??own,step:'edit#continue'},facts:f}));
+  const answer=spawnSync('python3',['-I','-c',program],{encoding:'utf8',
+    env:{...process.env,GATHER_GIVEN:JSON.stringify({cut:cut??id,run:own,kept_rows:rows})}});
+  assert.equal(answer.status,0,answer.stderr);
+  return {dir,answer:JSON.parse(answer.stdout)};
+}
+const kept=(dir,name='cut.mp4')=>({former_folder:dir,file_name:name,kept_before_delete:true});
+
+test('the kept-folder record chains onto the per-correction gather and changes only its program, once',()=>{
+  assert.equal(KEPT_FOLDER.original_step_sha256,PER_CORRECTION.corrected_step_sha256);
+  const {before,expected,rule}=fixture(KEPT_FOLDER,keptOriginal()),snapshot=structuredClone(before);
+  const result=correctedDefinition(before,rule);
+  assert.equal(result.changed,true);assert.deepEqual(result.definition,expected);assert.deepEqual(before,snapshot);
+  assert.deepEqual(result.definition.steps[1].config.input.stdin,snapshot.steps[1].config.input.stdin);
+  assert.deepEqual(result.definition.steps[1].config.files_read,{prefix:'checks',cap_bytes:170000000});
+  assert.equal(correctedDefinition(result.definition,rule).changed,false);
+});
+
+test('before the record, a cut kept with its producer folder is read from Files: no cut_source (run 1796769923)',()=>{
+  const {answer}=keptCase(keptOriginal(),dir=>[kept(dir)]);
+  assert.equal(answer.measure,true);assert.equal(answer.cut_source,undefined);
+});
+
+test('the keeper\'s folder record is verified as the cut and becomes cut_source',()=>{
+  const {dir,answer}=keptCase(keptCorrected(),d=>[kept(d)]);
+  assert.equal(answer.measure,true);assert.equal(answer.local_copy_not_used,undefined);
+  assert.deepEqual(answer.cut_source,{verified:true,kind:'current-producer-local-copy',path:path.join(dir,'cut.mp4'),
+    source_hint:'facts.former_folder/file_name'});
+});
+
+test('a kept folder that no longer holds the cut reads Files and says why; it never refuses the measurement',()=>{
+  for(const [facts,options,code] of [
+    [d=>[kept(d,'gone.mp4')],{},'producer-copy-file-unavailable'],
+    [d=>[kept(d,'other.mp4')],{},'producer-copy-identity-mismatch'],
+    [d=>[kept(d)],{cut:'12:'+'a'.repeat(64)},'producer-copy-identity-unsupported'],
+    [d=>[kept(d)],{run:'1796769923-48201750864001'},'producer-copy-run-mismatch'],
+  ]) {
+    const {answer}=keptCase(keptCorrected(),facts,options);
+    assert.equal(answer.measure,true,code);assert.equal(answer.cut_source,undefined,code);
+    assert.equal(answer.local_copy_not_used.code,code);assert.equal(answer.local_copy_not_used.read_from,'files');
+    assert.equal(answer.local_copy_not_used.hint,'facts.former_folder/file_name');
+  }
+});
+
+test('a folder record that is not one plain file name in an absolute folder is no candidate at all',()=>{
+  for(const facts of [d=>[kept(d,'../cut.mp4')],d=>[kept(d,'sub/cut.mp4')],d=>[kept(d,'')],d=>[kept(d,'..')],
+    ()=>[kept('relative/folder')],d=>[{former_folder:d}],d=>[{file_name:'cut.mp4'}],d=>[kept(d,'cut.mp4\u0000x')]]) {
+    const {answer}=keptCase(keptCorrected(),facts);
+    assert.equal(answer.measure,true);assert.equal(answer.cut_source,undefined);assert.equal(answer.local_copy_not_used,undefined);
+  }
+});
+
+test('a declared native copy still wins over the folder record, and a bad declaration still refuses',()=>{
+  const native=keptCase(keptCorrected(),d=>[{...kept(d),native_render:{path:path.join(d,'gone.mp4')}}]).answer;
+  assert.equal(native.measure,false);assert.deepEqual(native.cut_source,{verified:false,code:'producer-copy-file-unavailable'});
+  const legacy=keptCase(keptCorrected(),d=>[{...kept(d),actual_new_production:{output:path.join(d,'other.mp4')}}]).answer;
+  assert.equal(legacy.measure,false);assert.deepEqual(legacy.cut_source,{verified:false,code:'producer-copy-identity-mismatch'});
+  const good=keptCase(keptCorrected(),d=>[{...kept(d,'gone.mp4'),actual_new_production:{output:path.join(d,'cut.mp4')}}]);
+  assert.equal(good.answer.cut_source.source_hint,'facts.actual_new_production.output');
 });
