@@ -17,7 +17,7 @@
 //   4. Every word is DATA (quiet-send-check.json); the modes are DATA (quiet-hours.json).
 import words from './quiet-send-check.json' with { type: 'json' };
 import { postJson } from './api';
-import { readWorkspacePreference, writeWorkspacePreference } from './records';
+import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import { quietNotice, type QuietPerson, type Remembered } from './quiet-notice';
 
 /** Looks before a send. Resolves the notice to show (and remembers it as shown), or null when the message may go. */

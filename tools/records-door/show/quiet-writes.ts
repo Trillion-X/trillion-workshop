@@ -47,8 +47,8 @@
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { createKeptValues, type KeptValues } from '../../../../ui/show/request/kept-values.ts';
-import firstAnswers from './first-answers.json' with { type: 'json' };
+import { createKeptValues, type KeptValues } from '../../ui/show/request/kept-values.ts';
+import firstAnswers from '../../workspace-screens/web/src/workspace/first-answers.json' with { type: 'json' };
 import settings from './quiet-writes.json' with { type: 'json' };
 
 /** The owner supplies opaque version identities and the exact condition field; only owners that explicitly identify
@@ -503,7 +503,7 @@ function tellRefused(entries: Entry[], status: number) {
   if (typeof document === 'undefined') return;
   // The notification host is a page's (React and its controls), loaded only where a page is: the Worker reads this
   // module too, and must not carry the page's controls into every start.
-  void import('../../../../ui/show/coss/notifications').then(({ ensureNotificationHost }) => ensureNotificationHost().emit(settings.refused.title, { kind: settings.refused.kind, detail: settings.refused.detail }));
+  void import('../../ui/show/coss/notifications').then(({ ensureNotificationHost }) => ensureNotificationHost().emit(settings.refused.title, { kind: settings.refused.kind, detail: settings.refused.detail }));
 }
 
 /** A record row is a complete replacement, so an undispatched exact descendant

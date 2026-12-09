@@ -12,11 +12,11 @@
 //   1. Nothing here decides a rule: the formula engine does.
 //   2. The rows are the page's own offered rows, the ones the sidebar draws.
 
-import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { decideSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
-import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';
-import { readInputValue } from './records';
-import type { DecidedListRules, RuleList } from '../../../../organize-the-sidebar/read-data/apply-list-rules';
+import surfaces from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { decideSidebarRules } from '../../../set-up-my-account/read-data/sidebar-rules.mjs';
+import { filterRowsByRules } from '../../../formula-engine/show/record-filter';
+import { readInputValue } from '../../../records-door/show/records';
+import type { DecidedListRules, RuleList } from '../../../organize-the-sidebar/read-data/apply-list-rules';
 
 export type ListRuleFact = { id: string; kind: string; label?: string; icon?: string; on?: string[] };
 type Row = Record<string, unknown> & { id: string };

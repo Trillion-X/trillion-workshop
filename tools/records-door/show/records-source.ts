@@ -26,7 +26,7 @@
 //   4. A memory source confirms a write in a later turn, never inside the call that made it, as a store does, so the
 //      engine's bookkeeping sees the same order it sees from a server.
 
-import { makeHashCodeHexFromBytes } from '../../../../content-identity/read-data/identity.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import type { LiveRoom } from './live-room';
 
 /** The record protocol's operation name: what the engine calls its records; a source maps it to its own address. */

@@ -46,7 +46,7 @@ import { batchRows } from '../../../../hold-one-thing-until-done/read-data/needs
 import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from './waiting-queue';
 import { announceWaitingItemsCompleted } from './linked-ask';
 import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/read-data/declared-effects.ts';
-import { readTheseAgain } from './store-changes';
+import { readTheseAgain } from '../../../../records-door/show/store-changes';
 import waitingOnYou from '../waiting-on-you.json';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { refusal } from './failure';

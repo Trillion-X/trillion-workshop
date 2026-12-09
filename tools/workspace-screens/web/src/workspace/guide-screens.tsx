@@ -37,7 +37,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import { queuedJobDone, sendQueuedJob } from './queue-job';
 import ownerRoutes from './owner-routes.json';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';

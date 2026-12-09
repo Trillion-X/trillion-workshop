@@ -4,7 +4,7 @@ import { DocumentEditor, documentFromMarkdown, documentToMarkdown, emptyDocument
 import { files, readFileLookup } from './api';
 import { saveTextVersion } from './upload';
 import { documentOperationsAddress, documentOperationsTransport } from './document-operations-transport';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { blocksFromNodes, documentOperationSession, nodesFromBlocks, sameBlocks } from './document-operation-sync.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 

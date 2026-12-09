@@ -52,7 +52,7 @@ import waitingOnYou from '../waiting-on-you.json';
 import setup from '../setup-steps.json';
 import { setupScreenComplete } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
 import { postNothingRead, readJson } from './api';
-import { onStoreHeadChange } from './store-changes';
+import { onStoreHeadChange } from '../../../../records-door/show/store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
 import { thisDeviceId } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { heldGetStarted } from './get-started-hold.mjs';

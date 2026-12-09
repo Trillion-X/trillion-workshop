@@ -45,7 +45,7 @@ import { emitWalkthroughEvent } from '../../../../guided-overlay/show/walkthroug
 import { OWN_WALKTHROUGHS_INPUT } from '../../../read-data/tour-library.ts';
 import type { WalkthroughDefinition, WalkthroughStep } from '../../../../guided-overlay/read-data/walkthrough-eeaf';
 import { NavItem, type NavItemData } from '../../../../sidebar/show/SidebarContent';
-import { useBitfieldData } from './records';
+import { useBitfieldData } from '../../../../records-door/show/records';
 import { screens } from './screen-mounts';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { queueJobProps } from './queue-job';

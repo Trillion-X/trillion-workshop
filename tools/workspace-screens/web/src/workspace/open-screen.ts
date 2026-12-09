@@ -12,9 +12,9 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import { leafBeforeAndAfter } from '../../../../organize-the-sidebar/read-data/leaf-before-and-after.mjs';
 import type { StateAction } from '../../../../ui/show/screen-state';
 import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { answerTarget, readInputValue, useBitfieldData } from './records';
+import { answerTarget, readInputValue, useBitfieldData } from '../../../../records-door/show/records';
 import type { Mount } from './lazy-screen';
-import { activeRecordsSource } from './records-source';
+import { activeRecordsSource } from '../../../../records-door/show/records-source';
 import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from './sidebar-lists';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 

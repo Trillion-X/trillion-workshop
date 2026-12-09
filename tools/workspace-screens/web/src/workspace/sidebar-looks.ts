@@ -18,7 +18,7 @@
 //      them again: the published rows are compared by identity with the last rows laid here.
 
 import { onShowChange, showChanged } from '../../../../ui/show/show-rules/show-of';
-import { readInputValue, readRecordAt, showRecords, subscribe } from './records';
+import { readInputValue, readRecordAt, showRecords, subscribe } from '../../../../records-door/show/records';
 
 type Row = Record<string, unknown> & { id: string };
 type Look = { colour?: unknown; place?: unknown };

@@ -50,7 +50,7 @@ import { goTo, openScreenOn, openAddress } from './open-screen';
 import { recordSource } from './record-source';
 import type { RecordFrom, RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
 import { addSelectedToTrayAction } from './tray';
-import { onRecordsChange, onStoreChange, whileWriting, type ReadDepends } from './store-changes';
+import { onRecordsChange, onStoreChange, whileWriting, type ReadDepends } from '../../../../records-door/show/store-changes';
 import { followHighlights, wordsToFind } from '../../../../ui/show/text-highlights';
 import { clipboardWords, copyRows, pastePlan, readPastedRows, type PastePlan, type PastedRows } from './row-clipboard';
 

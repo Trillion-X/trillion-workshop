@@ -29,7 +29,7 @@ import { readJson } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreen, fileTab as openingFile } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Used = {
   identity: string; name: string | null; title: string; media_type: string | null;

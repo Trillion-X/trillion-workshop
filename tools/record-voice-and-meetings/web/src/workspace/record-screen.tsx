@@ -68,7 +68,7 @@ import failureWords from './failure-words.json' with { type: 'json' };
 import transcriptWords from '../../../read-data/transcript-words.json';
 import { planNeededTitle, refusal, reasonOf } from './failure';
 import { goTo } from './open-screen';
-import { useWorkspacePreference, writeWorkspacePreference } from './records';
+import { useWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import ownPart from '../../../part.json' with { type: 'json' };
 import features from './record-features.json' with { type: 'json' };
 import { keepText, removeNames, uploadFiles } from './upload';

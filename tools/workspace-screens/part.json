@@ -21,17 +21,11 @@
       }
     ],
     "page_once": [
-      "web/src/workspace/records-source.ts",
-      "web/src/workspace/records.ts",
       "web/src/workspace/api.ts",
       "web/src/workspace/open-screen.ts",
       "web/src/workspace/screen-runner.ts",
-      "web/src/workspace/host-channel.ts",
-      "web/src/workspace/store-changes.ts"
-    ],
-    "address_aliases": {
-      "#workspace-records": "web/src/workspace/records.ts"
-    }
+      "web/src/workspace/host-channel.ts"
+    ]
   },
   "roles": { "first-answers": "first-answers.json" },
   "exports": { "first-answers.json": "web/src/workspace/first-answers.json" },

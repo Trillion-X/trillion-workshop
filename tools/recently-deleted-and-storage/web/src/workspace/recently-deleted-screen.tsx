@@ -31,7 +31,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { refusal } from './failure';
 import { openScreen } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { putBack } from './set-aside';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { StoragePanel, type Storage } from './storage-release-panel';

@@ -3,7 +3,7 @@
 import React from 'react';
 import { MediaPreview, type MediaPreviewProps } from '../../../../ui/show/media-preview';
 import { readJson } from './api';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { sharedRecordPreviewReads } from './shared-record-preview-reads.mjs';
 import { familyOf, previewFor } from './file-picture';
 

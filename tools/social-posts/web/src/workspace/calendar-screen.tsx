@@ -33,7 +33,7 @@ import calendar from './calendar.json';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { applyPending, optimistic } from './pending-changes';
 import { ConnectNotice, NewPost, readPostPlaces, type PostPlaces } from './new-post';
 

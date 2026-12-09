@@ -38,7 +38,7 @@ import { viewsOfferedToEveryList } from '../../../../ui/show/record-views/every-
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { buildEngineReadCurrentRequestFromLabels, decodeEngineReadCurrentReply, readInputValue, sendRequestToBitfieldTarget, subscribe } from './records';
+import { buildEngineReadCurrentRequestFromLabels, decodeEngineReadCurrentReply, readInputValue, sendRequestToBitfieldTarget, subscribe } from '../../../../records-door/show/records';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreenOn } from './open-screen';

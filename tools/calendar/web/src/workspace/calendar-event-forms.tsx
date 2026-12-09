@@ -34,7 +34,7 @@ import screenData from './shared-calendar.json';
 import { postJson } from './api';
 import { openScreenOn } from './open-screen';
 import { COLOUR_NAMES, readColourNames, withColourNames } from './colour-names.mjs';
-import { readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel, writeConfirmedWorkspacePreference } from './records';
+import { readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { calendarWrite, fill, itemActions, localInput, runRoad, sourceFor, sourceLabel, whenWords, type Action, type EventPropertyDraft, type EventPropertyName, type Item, type Road, type Source, type SourceState } from './calendar-screen-core';
 
 const words = formsData.words;

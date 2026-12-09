@@ -31,7 +31,7 @@ import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-t
 import data from '../../../../set-up-my-account/read-data/show-rules.json';
 import sharing from '../record-sharing.json';
 import { typesOf } from './show-rules.mjs';
-import { readSavedRecordFromOwner, updateSavedLabelValueDurably } from './records';
+import { readSavedRecordFromOwner, updateSavedLabelValueDurably } from '../../../../records-door/show/records';
 import { refusal } from './failure';
 
 type Preset = { id: string; label: string; inherits?: string[]; rules?: unknown[] };

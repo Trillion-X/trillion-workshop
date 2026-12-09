@@ -51,7 +51,7 @@ import { NameAndCreate } from '../../../../ui/show/name-and-create';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { askFor, reasonOf, refusal } from './failure';
 import { goTo, openScreenOn } from './open-screen';
 import { openAutomation } from './automation-preview-source';

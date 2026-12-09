@@ -9,7 +9,7 @@ import { sharedRecordReferencePage } from '../shared-record-references.mjs';
 import { contentTypeOf, familyOf, previewFor } from './file-picture';
 import { readItemJson } from './api';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { MediaWithNotes } from './media-with-notes';
 
 export type SharedRecordItem = { item_id: string; kind: string; title: string | null; body: unknown; withdrawn?: unknown; hidden?: unknown };

@@ -72,7 +72,7 @@ import { answerHost, hostChannel, tellHost } from './host-channel';
 import { deviceIdOf, keepNotices } from './alone-notices.mjs';
 import { receiveDeviceNotices } from './menu-device-notices.mjs';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
-import { setLiveChangesOffered } from './store-changes';
+import { setLiveChangesOffered } from '../../../../records-door/show/store-changes';
 import './alone-page.css';
 
 type Asked = { id: string; input?: Record<string, unknown> };

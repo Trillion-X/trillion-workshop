@@ -20,10 +20,10 @@
 
 import { providerIconRegistry, resolveProviderMark } from '../../../../ui';
 import { canRetainAfterReadFailure } from '../../../../ui/show/screen-state';
-import { answerTarget, readRecordAt, showRecords } from './records';
+import { answerTarget, readRecordAt, showRecords } from '../../../../records-door/show/records';
 import providerNames from './activity-providers.json';
 import { contextOfRecordId, recordIdOf as conversationIdOf } from './conversation-navigation-rows.mjs';
-import { AI_MESSAGES, onStoreChange } from './store-changes';
+import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { runWorkshopTool } from './workshop-tool-api';
 import owner from './messages-owner.json';
 import words from './messages-words.json';

@@ -36,7 +36,7 @@ import { postJson, readItemJson, readJson } from './api';
 import { reasonOf } from './failure';
 import { JobRuns, type RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import { keepFiles, postToAllAis, wordsWithLinks } from './send-message';
-import { AI_MESSAGES, onStoreChange } from './store-changes';
+import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { momentInWords } from '../../../../ui/show/relative-time/relative-time';
 import words from './say-about-this.json';
 

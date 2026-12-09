@@ -4,7 +4,7 @@ import { isCurrentMeetingApplicationRecordingInvocation, type MeetingApplication
 import { currentLiveRecording } from '../../../../record-audio/show/live-recording';
 import settings from '../../../../record-voice-and-meetings/read-data/meeting-start-settings.json';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { readSavedLabels, readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel } from './records';
+import { readSavedLabels, readSavedRecordFromOwner, readWorkspacePreference, subscribeRecordLabel } from '../../../../records-door/show/records';
 import { openScreenOn } from './open-screen';
 
 let activeRuntime: symbol | null = null;

@@ -25,7 +25,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { Button, Container } from '../../../../ui';
 import { SayAboutThis, isRecording, usePlayClock, type NoteSpace } from './say-about-this';
 import { readItemJson, readJson, fileResultsPath } from './api';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { timedTextOf } from '../../../../media-playback/read-data/kept-timed-text';
 import type { TimedTextSegment } from '../../../../media-playback/show/MediaPlaybackSurface';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';

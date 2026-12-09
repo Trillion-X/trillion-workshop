@@ -43,7 +43,7 @@ import {
   withOpenChoice,
 } from '../../ui/show/placeable-surface-intent';
 import { controlShown } from '../../ui/show/show-rules/show-of';
-import { answerTarget, readInputValue } from '../../workspace-screens/web/src/workspace/records';
+import { answerTarget, readInputValue } from '../../records-door/show/records';
 import { readJson } from '../../workspace-screens/web/src/workspace/api';
 import { refusal } from '../../workspace-screens/web/src/workspace/failure';
 import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentions';

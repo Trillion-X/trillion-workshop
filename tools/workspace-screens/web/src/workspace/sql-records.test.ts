@@ -16,7 +16,7 @@ import { runSql } from '../../../../run-sql-in-my-database/do-work/run-sql.mjs';
 const fromTheSqlTool = createRequire(new URL('../../../../run-sql-in-my-database/package.json', import.meta.url));
 const EmbeddedPostgres = fromTheSqlTool('embedded-postgres').default ?? fromTheSqlTool('embedded-postgres');
 const pg = fromTheSqlTool('pg');
-import { identityOf, remoteRecordsSource } from './records-source.ts';
+import { identityOf, remoteRecordsSource } from '../../../../records-door/show/records-source.ts';
 import { sqlRecordsTransport } from './sql-records.ts';
 
 let server: any, client: any, connection = '';

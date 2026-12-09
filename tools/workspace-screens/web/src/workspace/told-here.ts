@@ -24,10 +24,10 @@
 import { ensureNotificationHost, notify } from '../../../../ui/show/coss/notifications';
 import { formatBytes, type NotificationProgress } from '../../../../ui/show/notifications/notification-center';
 import { postJson, readJson } from './api';
-import { sendQuietly } from './quiet-writes';
+import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { openAddress } from './open-screen';
-import { onStoreChange } from './store-changes';
-import storeChangeReads from './store-change-reads.json' with { type: 'json' };
+import { onStoreChange } from '../../../../records-door/show/store-changes';
+import storeChangeReads from '../../../../records-door/show/store-change-reads.json' with { type: 'json' };
 
 type Progress = { done?: number; total?: number; unit?: string; label?: string };
 type ToldAction = { id: string; label: string; input?: { placeholder?: string; button?: string }; opens?: boolean };

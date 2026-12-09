@@ -37,7 +37,7 @@ import { recordingSessionFromPlan } from '../../../../record-video/do-work/recor
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { openScreenOn } from './open-screen';
-import { writeInputValue } from './records';
+import { writeInputValue } from '../../../../records-door/show/records';
 import { recordFrom } from './recordings';
 import { mirroredView, scriptFor, scriptFromWords, takeScript, viewSegments } from './recording.mjs';
 import recordingSettings from './recording.json';

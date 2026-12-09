@@ -30,7 +30,7 @@ import { readJson } from './api';
 import { refusal } from './failure';
 import { goTo } from './open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import type { ScreenProps } from './lazy-screen';
 import { AddressedRecordSet, type ResourcePresentationBinding } from './addressed-record-set';
 

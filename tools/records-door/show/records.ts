@@ -43,10 +43,10 @@
 
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { makeHashCodeHexFromBytes } from '../../../../content-identity/read-data/identity.mjs';
-export { makeHashCodeHexFromBytes } from '../../../../content-identity/read-data/identity.mjs';
-import { jsonExpansionBytes } from '../../../../json-expansion.mjs';
-import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json' with { type: 'json' };
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+export { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { jsonExpansionBytes } from '../../json-expansion.mjs';
+import inputs from '../../choose-and-publish-screen-looks/src/workspace/inputs.json' with { type: 'json' };
 import { activeRecordsSource, onRecordsSourceMounted, RECORDS_OP, type RecordsAdmin, type RecordsLiveRoom, type RecordsOutbox, type RecordsReceipt, type WorkspaceDocumentRevision } from './records-source.ts';
 import recordPlaces from './record-places.json' with { type: 'json' };
 import cacheData from './record-cache.json' with { type: 'json' };

@@ -37,7 +37,7 @@ import {
   useWorkspacePreference,
   readSavedRecordFromOwner,
   updateWorkspacePreferenceDurably,
-} from './records';
+} from '../../../../records-door/show/records';
 import { openFile } from './open-screen';
 import { keepAdhocRecordingEvent } from './adhoc-recording-event';
 import { notify } from '../../../../ui/show/coss/notifications';
