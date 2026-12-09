@@ -941,7 +941,7 @@ impl AccountFiles {
                     "found_in": [asked.place],
                     "places": [{"place": asked.place, "said": null}],
                     "said": null,
-                    "address": {"resource": door.resource(), "operation": asked.open, "input": {"name_or_identity": path}},
+                    "address": {"address": door.resource(), "method": asked.open, "input": {"name_or_identity": path}},
                     "score": (score * 1e5).round() / 1e5,
                 }));
             }

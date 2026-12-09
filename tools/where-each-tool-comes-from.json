@@ -298,7 +298,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace",
-        "commit": "b870f1d52c3761c0e38334aff48dd821f69cd4d3"
+        "commit": "61b120306a05ac4d0eeddb9b207673131241f991"
       },
       "synced": true,
       "projection": {
@@ -308,8 +308,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace"
       },
-      "copied_at_commit": "b870f1d52c3761c0e38334aff48dd821f69cd4d3",
-      "copied_at_files_blake3": "6ff5d5dd0027250c93ef8952a5725350e0bdb7ecdf37cec849335a4ae62a0caf",
+      "copied_at_commit": "61b120306a05ac4d0eeddb9b207673131241f991",
+      "copied_at_files_blake3": "77011a64ed7d7b7bf604995724089ee65ce5896a275849a61f335c7183d9d67e",
       "files": {
         "Cargo.lock": "4e3437cf69c56c8b08a24559fa2ce5ec7e0d7785ac0cfdede88272349931ee3b",
         "Cargo.toml": "d4a25ec125009136bceb097111bd0a9c1b24ae6582cabfb45679c98ff3329c18",
@@ -330,6 +330,7 @@
         "do-work/files-stream.mjs": "6fa1d53e85d07b48ab2bb5676b44cc99c5650854b02decd95f5862c47723fc42",
         "do-work/find-references-to-a-files-name.json": "c40c859b63ad4adf73cd0274f13ae2e8c5e8e01da2da52fee4754c0daf305bd5",
         "do-work/find-references-to-a-files-name.py": "5379791700a5ad7509c07fc3d7c699dd894c7e7e705508f9869a8e5eb8c506bd",
+        "do-work/keep_first.py": "603a8613d10ad8e589cbefbdb8956b3737354cda41c09ea64e5f7d44b7c172e5",
         "do-work/make-proxies.mjs": "1f65e99d019d207ab8e585e2b8db9a0f5c346e8bc8b0ebd0b178b77445d62dd6",
         "do-work/proxies.json": "83801338e4ba9980a421344bed53bf24a683b197d6d8ff2ded086d13bba346cf",
         "do-work/send-a-file-to-namespace-browser.mjs": "9430bd21dc242fcf6da6bc622ee2ef3a4600ccae540e05d3829ad03019ad96b4",
@@ -361,7 +362,7 @@
         "src/account_files/import_results.rs": "33458b4ead8b73c8f142037f5b83e24ee01094a47b4484e1467a1eb871c387ec",
         "src/account_files/keep_bytes.rs": "71c8b1e50239a01a678f42f7b4158201a1127cf5852e3786275e9670d816f446",
         "src/account_files/media_type.rs": "58685fd8d63d2f1a0804fa367cab6fcfb5237dd4bcff27a10a2b1feefb5c28c2",
-        "src/account_files/mod.rs": "482e672e44d1e032dd7dae630a6384063ca94dd6f842540a049bf130ea5661f4",
+        "src/account_files/mod.rs": "89c44f7fc7963d0f54d1a116c70ad6bec9ddffb33fc99a60b86461fd46804c83",
         "src/account_files/move_many.rs": "3bbe935add09e984cae8ad24efe7dfd7f4fc71d51a9b749b4cb5b413ee29059d",
         "src/account_files/names.rs": "f05444af4fc77924e3899bbb0dda5182746c3f5290f15ef72cbbcae067c24f8d",
         "src/account_files/objects.rs": "5035311c13c307191c5a475d1a604cc3453828e24bec0d621a758daef66fca3d",
@@ -431,7 +432,7 @@
         "tests/account_files_folder.rs": "78159940e79d4e38640fd375a687fbe76632aebae3590e3b0df8b879d6ee4c19",
         "tests/account_files_release.rs": "1cd4e10b55c829c593e805eef2ab1f9f1b9d5ad58997687844ba4a7a7da9583b",
         "tests/account_files_results.rs": "67ab5bc15ad555d1ad92be2b286ac453560c37a5a2d491d76f7fb8a3eb4d1656",
-        "tests/account_files_route.rs": "7752ce2bcea51f798e6cab25ef0707a427afa9812811c6f5724a9fc43c20b588",
+        "tests/account_files_route.rs": "1fd2920b2f26eedac4ec618605b0261d9e3473ac943d4e5c5348dfa757af117a",
         "tests/account_files_share.rs": "5e6d2777aba0480976a3efcb78a461d2c987e2823aadda696326ca00e6a1bbde",
         "tests/audio_only.test.mjs": "269b5b239f44028a6a94100619f073b624900b324e47fa2ff663770d647a3a73",
         "tests/build_the_placed_program.test.mjs": "2ec60c1404a08de76c9a6120836111431c4fa92dc45b98f7e24a483a47d32d72",
