@@ -170,6 +170,7 @@ sys.path.insert(0, str(QUIET.parent))
 from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
+import cut_timeline  # noqa: E402  (the cutter's timeline and its joins: one reader, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -933,14 +934,14 @@ def measure(c, cut, ctx):
         lv = cut.levels()
         middle = lambda xs: sorted(xs)[len(xs) // 2]
         joins = []
-        for i, s in enumerate(tl[1:], 1):
-            at = s['start']
+        for j in cut_timeline.joins(tl):
+            at = j['t']
             before = [db for t, db in lv if at - reach <= t < at and db <= below]
             after = [db for t, db in lv if at <= t < at + reach and db <= below]
             if len(before) * LEVEL_FRAME_S < need or len(after) * LEVEL_FRAME_S < need:
-                joins.append([s.get('seg', i), None, None, 'not enough quiet to read the room on ' + ('either side' if not before and not after else 'the earlier side' if len(before) * LEVEL_FRAME_S < need else 'the later side')])
+                joins.append([j['seg'], None, None, 'not enough quiet to read the room on ' + ('either side' if not before and not after else 'the earlier side' if len(before) * LEVEL_FRAME_S < need else 'the later side')])
                 continue
-            joins.append([s.get('seg', i), round(abs(middle(before) - middle(after)), 2), [round(max(0.0, at - reach), 3), round(at + reach, 3)], round(middle(before), 2), round(middle(after), 2)])
+            joins.append([j['seg'], round(abs(middle(before) - middle(after)), 2), [round(max(0.0, at - reach), 3), round(at + reach, 3)], round(middle(before), 2), round(middle(after), 2)])
         measured = [j[1] for j in joins if j[1] is not None]
         return (max(measured) if measured else None), {
             'joins': joins, 'below_db': below, 'room_tone': tone, 'reach_s': reach,
@@ -959,9 +960,9 @@ def measure(c, cut, ctx):
         # the average blurs each edge of a pause by half its window: quiet_runs gives that back to every run found
         runs = room_and_quiet.quiet_runs([db for _, db in lv], LEVEL_FRAME_S, below, c.get('min_s', 0.01), tone['smooth_s'], lv[0][0])
         gaps = []
-        for i, s in enumerate(tl[1:], 1):
-            value, where = room_and_quiet.join_quiet(runs, s['start'], reach)
-            gaps.append([s.get('seg', i), value, where])
+        for j in cut_timeline.joins(tl):
+            value, where = room_and_quiet.join_quiet(runs, j['t'], reach)
+            gaps.append([j['seg'], value, where])
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
@@ -1171,13 +1172,12 @@ def run(req, work):
     checks = req.get('checks')
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
-    timeline = loaded(req.get('timeline'), 'timeline') or []
-    if isinstance(timeline, dict):
-        # a continued cut's timeline.json is {segments, audio_segments, length_s?}; its segments are this list (Dec 8 2026:
-        # handed whole, its keys were read as segments and checks#measure failed on 'str' object has no attribute 'get')
-        if not isinstance(timeline.get('segments'), list):
-            raise Refused('a timeline given as an object needs segments: [{seg, kind, text, start, dur}]')
-        timeline = timeline['segments']
+    try:
+        # the cutter's timeline: the list, or a continued cut's {segments, audio_segments, length_s?} (Dec 8 2026: handed whole, its keys
+        # were read as segments and checks#measure failed on 'str' object has no attribute 'get'); one reader, the render check's too
+        timeline = cut_timeline.segments(req['timeline']) if req.get('timeline') is not None else []
+    except cut_timeline.NotATimeline as err:
+        raise Refused(str(err))
     if timeline:
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
         # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used

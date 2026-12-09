@@ -186,10 +186,6 @@
       "box_h",
       "box_h2"
     ],
-    "timeline_box_types": [
-      "box_j",
-      "box_k"
-    ],
     "bad_trailing_chars": ",;:-—–…",
     "dangling_words": [
       "and",

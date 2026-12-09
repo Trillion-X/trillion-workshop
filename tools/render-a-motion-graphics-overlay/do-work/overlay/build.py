@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from overlay import kit, look, stage
 
+OPEN_END = 1e9      # the end time of a box placed with no end: it stays to the end of the overlay (render.py writes no t1 for it)
 CRUMPLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'crumple_a_card.py')
 
 
@@ -354,7 +355,7 @@ class Build:
             stage.paste(canvas, self.leak, 0, 0, alpha)
         return canvas
 
-    def safe_box(self, sid, x0, y0, x1, y1, t0=0.0, t1=1e9):
+    def safe_box(self, sid, x0, y0, x1, y1, t0=0.0, t1=OPEN_END):
         self.boxes.append((sid, t0, t1, x0, y0, x1, y1))
         if x0 < kit.SAFE or y0 < kit.SAFE or x1 > stage.W - kit.SAFE or y1 > stage.H - kit.SAFE:
             raise SystemExit(f'{self.id}: {sid} at [{x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}] leaves the title-safe area ({kit.SAFE}px margin)')

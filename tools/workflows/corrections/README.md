@@ -154,3 +154,12 @@ the six lines read back (whisper-small; only "seven" written as 7), -19.9 to -20
 their lines in parallel and each re-say starts a speech program, so several copies of the speech model (17.99 GB active each) could be in
 memory at once; `config.parallel` is now false. Applied with `do-work/correct-checks-read-bindings.mjs`; read back from the row, both loops
 `parallel: false`. The program itself also waits for the one model slot (tools/generate-speech, PR 640).
+
+`checks-gate-hands-the-cut-timeline.json` (workflow:make-one-piece-checks, `checks` and `checks#again`),
+`checks-fix-once-gate-hands-the-cut-timeline.json` (workflow:make-one-piece-checks-fix-once, `checks#recheck`) and
+`audience-to-publish-checks-gate-hands-the-cut-timeline.json` (the same two steps inside workflow:make-one-piece-of-content-from-audience-to-publish),
+Dec 9 2026: before the gate, the piece folder also holds `cuts/timelines/<the cut file's name without .mp4>.json`, the cutter's timeline the
+measure read (`steps.checks#gather.measure.timeline`). The checklist's render check reads where an assembled cut's joins are from it
+(tool:check-a-rendered-video `batch --cut-timelines`); before, it read joins only from the spec's `edit.cuts`, which no assembled cut has, so the
+15 joins of a 16-segment cut went unchecked and the joins check passed. Without the timeline the joins are reported not measured. Applied with
+`do-work/correct-checks-read-bindings.mjs`.
