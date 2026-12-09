@@ -23,10 +23,11 @@
  *   - Nothing here deletes a file. A finished build's folder is left for the folder's own budget.
  */
 import { execFile, spawn } from 'node:child_process';
-import { createReadStream } from 'node:fs';
+import { createReadStream, realpathSync } from 'node:fs';
 import { copyFile, chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -186,6 +187,6 @@ async function main() {
   process.stdout.write(`${JSON.stringify(await steps[step](input, context))}\n`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch((error) => { process.stdout.write(`${JSON.stringify({ refused: error.message })}\n`); process.exitCode = 1; });
 }
