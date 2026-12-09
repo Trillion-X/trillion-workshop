@@ -204,7 +204,7 @@
     "tools/organize-the-sidebar/show/workspace/menu-rows.tsx /work/api/share-destinations",
     "tools/organize-the-sidebar/show/workspace/menu-rows.tsx /work/api/share-destinations/deliver",
     "tools/organize-the-sidebar/show/workspace/menu-rows.tsx /work/api/workshop/for-thing",
-    "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts /work/api/spaces/",
+    "tools/keep-a-space-board/src/put-sizes-on-board.ts /work/api/spaces/",
     "tools/keep-lists-of-rows/show/workspace/record-configurations.ts /work/api/configurations",
     "tools/screens/web/src/workspace/resource-presentation-host.mjs /work/api/resources/invoke",
     "tools/workspace-screens/web/src/workspace/send-actions-tree.ts /work/api/share-destinations",

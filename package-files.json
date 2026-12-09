@@ -2025,16 +2025,6 @@
    "at": "/opt/say-why-a-call-failed"
   },
   {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
-  },
-  {
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs"
@@ -2649,7 +2639,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -2675,13 +2666,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:answer-the-pursuits-page": [
@@ -7973,7 +7957,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -7999,13 +7984,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:check-a-booking-is-ready": [
@@ -64991,7 +64969,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -65017,13 +64996,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:see-what-is-left-to-set-up": [

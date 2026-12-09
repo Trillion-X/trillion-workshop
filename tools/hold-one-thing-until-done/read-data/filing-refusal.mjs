@@ -17,7 +17,7 @@
 //   3. A place that is a whole narrowable screen is never the one thing to do, even with a control beside it
 //      (`whole_screen`), and a place that is not a the app screen is refused (`not_a_screen`).
 
-import { cardFieldsOf } from '../../workspace-screens/web/src/card-sections.mjs';
+import { cardFieldsOf } from '../../what-is-waiting-on-me/web/src/card-sections.mjs';
 import { controlOf } from './needs-you-hold.mjs';
 
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));

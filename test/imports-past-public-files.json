@@ -905,7 +905,7 @@
     {
       "from": "tools/calendar/web/src/workspace/calendar-owners.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/account-pass",
-      "to": "tools/workspace-screens/web/src/workspace/account-pass.ts"
+      "to": "tools/sign-in/show/workspace/account-pass.ts"
     },
     {
       "from": "tools/calendar/web/src/workspace/mail-action-bar.tsx",
@@ -1210,7 +1210,7 @@
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workshop-looks.json",
-      "to": "tools/workspace-screens/web/src/workshop-looks.json"
+      "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json"
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
@@ -1225,7 +1225,7 @@
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/tool-inputs",
-      "to": "tools/workspace-screens/web/src/workspace/tool-inputs.ts"
+      "to": "tools/screens/web/src/workspace/tool-inputs.ts"
     },
     {
       "from": "tools/documents-as-list-rows/document-properties.mjs",
@@ -1490,7 +1490,7 @@
     {
       "from": "tools/find-anything-from-one-box/show/open-page.ts",
       "spec": "../../workspace-screens/show/owned-screen-links",
-      "to": "tools/workspace-screens/show/owned-screen-links.ts"
+      "to": "tools/screens/show/owned-screen-links.ts"
     },
     {
       "from": "tools/find-anything-from-one-box/show/open-page.ts",
@@ -1730,7 +1730,7 @@
     {
       "from": "tools/hold-one-thing-until-done/read-data/filing-refusal.mjs",
       "spec": "../../workspace-screens/web/src/card-sections.mjs",
-      "to": "tools/workspace-screens/web/src/card-sections.mjs"
+      "to": "tools/what-is-waiting-on-me/web/src/card-sections.mjs"
     },
     {
       "from": "tools/hold-one-thing-until-done/read-data/hold-answer.mjs",
@@ -1890,7 +1890,7 @@
     {
       "from": "tools/keep-goals-and-focus/show/open-page.ts",
       "spec": "../../workspace-screens/show/owned-screen-links",
-      "to": "tools/workspace-screens/show/owned-screen-links.ts"
+      "to": "tools/screens/show/owned-screen-links.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
@@ -3470,7 +3470,7 @@
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/put-sizes-on-board.ts",
-      "to": "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts"
+      "to": "tools/keep-a-space-board/src/put-sizes-on-board.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -4185,7 +4185,7 @@
     {
       "from": "tools/say-why-a-call-failed/failure.mjs",
       "spec": "../workspace-screens/web/src/failure.mjs",
-      "to": "tools/workspace-screens/web/src/failure.mjs"
+      "to": "tools/tweak-live-controls/failure.mjs"
     },
     {
       "from": "tools/screen-arrangement/show/ContainerHost.tsx",
@@ -5420,7 +5420,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-playback.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/account-pass",
-      "to": "tools/workspace-screens/web/src/workspace/account-pass.ts"
+      "to": "tools/sign-in/show/workspace/account-pass.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5660,7 +5660,7 @@
     {
       "from": "tools/stop-a-reminder-about-a-waiting-or-held-thing/src/waiting-notice-guard.mjs",
       "spec": "../../workspace-screens/web/src/card-sections.mjs",
-      "to": "tools/workspace-screens/web/src/card-sections.mjs"
+      "to": "tools/what-is-waiting-on-me/web/src/card-sections.mjs"
     },
     {
       "from": "tools/sync-files-between-my-computers/do-work/keep-a-local-file.mjs",

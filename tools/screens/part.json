@@ -23,7 +23,9 @@
     "web/src/workspace/screen-own-arrangement.ts",
     "web/src/workspace/native-screen-program.json",
     "web/src/workspace/alone-page.json",
-    "web/src/workspace/screen-in-place.tsx"
+    "web/src/workspace/screen-in-place.tsx",
+    "web/src/workspace/tool-inputs.ts",
+    "show/owned-screen-links.ts"
   ],
   "workspace_pages": {
     "outputs": [

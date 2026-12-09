@@ -38,7 +38,7 @@ import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/
 import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../../records-door/show/records';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from './tool-inputs';
+import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from '../../../../screens/web/src/workspace/tool-inputs';
 import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
 import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';

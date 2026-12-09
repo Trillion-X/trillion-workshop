@@ -14,10 +14,10 @@
 //   3. A draw address is this service's own /work/api address; a frame naming anything else is not a frame.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import breakpoints from '../../../../ui/show/public-app-editor/breakpoints.json';
-import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
+import breakpoints from '../../ui/show/public-app-editor/breakpoints.json';
+import { readJson } from '../../send-requests-to-an-engine/show/workspace/api';
+import { openScreenOn } from '../../organize-the-sidebar/show/workspace/open-screen';
+import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/upload';
 
 export const FRAME_KIND = 'frame';
 export type BoardSpace = { space_id: string; title: string };

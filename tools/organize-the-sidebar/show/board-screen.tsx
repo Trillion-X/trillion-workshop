@@ -89,7 +89,7 @@ import { askMyAI } from '#workspace/ask-my-ai.ts';
 import { planBoardSource, sourceEdits, sourceMarkOf, type BoardSource } from '../do-work/board-source.ts';
 import settings from './board-screen.json';
 import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/upload.ts';
-import { FRAME_KIND, drawFrame, frameOf, type Frame } from '#workspace/put-sizes-on-board.ts';
+import { FRAME_KIND, drawFrame, frameOf, type Frame } from '../../keep-a-space-board/src/put-sizes-on-board.ts';
 import { postJson, readJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
 import { publishMediaFiles } from './workspace/media-publication.ts';
 import { isShareLink, readSharedText, shareText, shareThing, stopSharing } from '../../share-anything/show/workspace/share-anything.ts';

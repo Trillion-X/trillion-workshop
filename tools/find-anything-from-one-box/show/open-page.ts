@@ -4,7 +4,7 @@ import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../ui/show/loca
 import { readLocalMentions } from '../../workspace-screens/web/src/workspace/mentions';
 import searchWords from '../../workspace-screens/web/src/workspace/search-words.json';
 import type { SearchAnswer } from '../../workspace-screens/web/src/workspace/search-results';
-import { installOwnedScreenLinks } from '../../workspace-screens/show/owned-screen-links';
+import { installOwnedScreenLinks } from '../../screens/show/owned-screen-links';
 
 await startOwnedScreenLook(installOwnedScreenLinks());
 mountCommandPaletteScreen(document.querySelector('#screen'), {
