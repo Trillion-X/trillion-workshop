@@ -19,7 +19,8 @@ import { fileURLToPath } from 'node:url';
 //   node check-new-names.mjs --root CHECKOUT (--staged | --range FROM..TO | --for-command COMMAND) --rules-json RULES
 //   node check-new-names.mjs --root CHECKOUT --input-on-stdin < { rules, range? }   (the Workshop tool; prints { result })
 //
-//   node check-new-names.mjs --for-creation COMMAND --dev-root FOLDER [--cwd FOLDER] --planned-json '["name", ...]' --rules-json RULES
+//   node check-new-names.mjs --for-creation COMMAND [--root CHECKOUT] [--dev-root FOLDER] [--cwd FOLDER] [--planned-json '["name", ...]'] --rules-json RULES
+//   (--dev-root is the folder above --root when not given; without --planned-json only the name rules are judged)
 //
 // --for-creation judges the names a command would CREATE: the repository `gh repo create` makes, the folder `gh repo
 // clone`, `git clone`, `git init` or `mkdir` makes directly inside the dev root (for `mkdir -p root/a/b`, the first
@@ -191,12 +192,14 @@ export function creations(command, { cwd, devRoot }) {
 // { valid, judged, refused: [{ kind, name, why }] }: a name a command creates must pass the rules and be in the planned list.
 export function judgeCreations({ command, cwd, devRoot, planned, rules }) {
   const names = creations(command, { cwd, devRoot });
-  const allowed = new Set(planned ?? []);
+  // No planned list given: only the name half is judged (a caller with no place that keeps planned names, such as a
+  // session with no database, asks for just that); a list given, even an empty one, is the other half.
+  const allowed = planned ? new Set(planned) : null;
   const refused = [];
   for (const one of names) {
     const failure = failing(one.name, false, rules);
     if (failure) refused.push({ ...one, why: `"${failure.word}" is ${failure.why}` });
-    else if (!allowed.has(one.name)) refused.push({ ...one, why: 'no row says it is planned: write a repository row with status planned, this exact name and the job it does, then run the command again' });
+    else if (allowed && !allowed.has(one.name)) refused.push({ ...one, why: 'no row says it is planned: write a repository row with status planned, this exact name and the job it does, then run the command again' });
   }
   return { valid: !refused.length, judged: names.length, refused };
 }
@@ -225,9 +228,10 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   try {
     const creating = option(args, '--for-creation');
     if (creating !== undefined) {
-      const devRoot = option(args, '--dev-root');
-      if (!devRoot) throw new Error('give --dev-root FOLDER with --for-creation');
-      const result = judgeCreations({ command: creating, cwd: option(args, '--cwd') ?? process.cwd(), devRoot, planned: JSON.parse(option(args, '--planned-json') ?? '[]'), rules: JSON.parse(option(args, '--rules-json') ?? '{}') });
+      const cwd = option(args, '--cwd') ?? option(args, '--root') ?? process.cwd();
+      const devRoot = option(args, '--dev-root') ?? dirname(resolve(option(args, '--root') ?? cwd));
+      const planned = option(args, '--planned-json');
+      const result = judgeCreations({ command: creating, cwd, devRoot, planned: planned === undefined ? null : JSON.parse(planned), rules: JSON.parse(option(args, '--rules-json') ?? '{}') });
       console.log(JSON.stringify(result, null, 2));
       if (!result.valid) {
         process.stderr.write(`A new repository or top-level folder needs a plain name and a planned row first:\n${
