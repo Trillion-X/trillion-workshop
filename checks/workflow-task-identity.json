@@ -1,0 +1,35 @@
+{
+  "steps": [
+    {
+      "id": "install",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 240
+    },
+    {
+      "id": "task-moves",
+      "run": [
+        "node",
+        "--test",
+        "tools/plan-tasks-and-todo-lists/test/task-moves.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "patch-format",
+      "run": [
+        "git",
+        "diff",
+        "--check",
+        "HEAD^",
+        "HEAD"
+      ],
+      "seconds": 30
+    }
+  ]
+}

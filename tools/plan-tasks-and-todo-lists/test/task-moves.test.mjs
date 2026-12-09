@@ -696,3 +696,37 @@ test('a task addressed to an actor is taken by a caller acting for that actor, w
     assert.deepEqual(pick(task(fake, `${TASK}step`), ['taken_by', 'taken_for']), { taken_by: 'ai:north', taken_for: 'ai:south' });
   } finally { await fake.close(); }
 });
+
+
+test('native workflow event task IDs remain addressable through see, take, plan and checked finish', async () => {
+  const id = `${TASK}step-${'a'.repeat(128)}:current-copy#review/review:${'b'.repeat(64)}`;
+  const shortRun = `${TASK}step-${'a'.repeat(64)}:${'nested-step/'.repeat(5)}review:${'b'.repeat(64)}`;
+  for (const key of [id, shortRun]) {
+    assert.ok(key.length > RULES.limits.id_chars);
+    const outcome = 'Return four structured review findings';
+    const result = { checks: [1, 2, 3, 4].map(n => ({ id: String(n), passed: true })), meta: { synthetic: true } };
+    const record = { id: key, type: 'calendar-task', value: { title: outcome, status: 'To do', assignees: ['ai:north'], sent_by: 'ai:east', priority: 'medium', sent_at: at(0)().toISOString() } };
+    const { fake, store } = await account([...AIS, record]);
+    assert.equal((await see({ input: { id: key } }, { store: store(), now: at(0) })).tasks[0].id, key);
+    const refused = await take({ input: { id: key, as: 'ai:south' } }, { store: store(), now: at(1) });
+    assert.equal(refused.taken, null);
+    const claim = await take({ input: { id: key, as: 'ai:north' } }, { store: store(), now: at(1) });
+    assert.equal(claim.taken.id, key);
+    assert.equal(claim.taken.status, 'In progress');
+    const finish = { as: 'ai:north', id: key, taken_at: claim.taken.taken_at, result: JSON.stringify(result), check: { target: acceptance(outcome).target, outcome, checked_at: at(3)().toISOString(), evidence: [{ ref: 'fixture:destination', observation: 'Synthetic consumer is readable.' }] } };
+    await assert.rejects(finishATask({ input: { ...finish, records: recordsOf(fake) } }, { now: at(2) }), /no saved acceptance/);
+    await move({ input: { as: 'ai:north', id: key, action: 'plan', acceptance: acceptance(outcome) } }, { store: store(), now: at(2) });
+    const done = await finishATask({ input: { ...finish, records: recordsOf(fake) } }, { now: at(3) });
+    applyKeep(fake, done.keep);
+    assert.equal(done.moved, true);
+    assert.equal(task(fake, key).status, 'Done');
+    assert.deepEqual(JSON.parse(task(fake, key).result), result);
+  }
+});
+
+test('long arbitrary IDs and overlong native IDs remain refused', async () => {
+  const { fake } = await account();
+  for (const id of [TASK + 'x'.repeat(240), TASK + 'step-' + 'a'.repeat(128) + ':' + 'x'.repeat(512) + ':' + 'b'.repeat(64), TASK + 'step-' + 'z'.repeat(128) + ':review:' + 'b'.repeat(64)]) {
+    await assert.rejects(takeATask({ input: { id, as: 'ai:north', records: recordsOf(fake) } }, { now: at(1) }), /at most/);
+  }
+});

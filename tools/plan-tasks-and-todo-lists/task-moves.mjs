@@ -85,8 +85,12 @@ function recordId(value, name, rules) {
   return value;
 }
 
+// Native workflow event IDs include the run key, nested step path and event digest.
+// Keep the exact ID (the resume route addresses it), with a separate bounded format.
 function taskId(value, rules) {
-  words(value, 'id', rules.limits.id_chars);
+  const native = rules.limits.workflow_step_id;
+  const isNative = typeof value === 'string' && native && new RegExp(native.pattern).test(value);
+  words(value, 'id', isNative ? native.most_chars : rules.limits.id_chars);
   return value;
 }
 
