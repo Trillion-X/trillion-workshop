@@ -2,10 +2,10 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { historyVersions, keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
+import { historyVersions, keepCurrent, workingFingerprint } from '../do-work/keep-the-shared-checkout-current.mjs';
 
 const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@localhost'];
 const git = (cwd, args) => execFileSync('git', [...IDENTITY, '-C', cwd, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).trim();
@@ -301,6 +301,22 @@ test('a reader that stops reading the output line does not make the finished pas
   const run = spawnSync('sh', ['-c', `("$1" --no-warnings "$2" --root "$3"; echo "status=$?" >&2) | true`, 'sh', process.execPath, tool, env.shared], { encoding: 'utf8' });
   assert.match(run.stderr, /status=0/);
   assert.equal(read(env, 'late.txt'), 'late\n');
+});
+
+test('a pass whose working state is the one the last pass saw still writes a tracked path missing from disk', () => {
+  const env = setup();
+  const first = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(first.outcome, 'ran');
+  rmSync(join(env.shared, 'b.txt'));
+  // The last pass's record now says what the working state is with b.txt missing: the pass must not call that current.
+  const stateFile = join(env.shared, '.git', 'keep-the-shared-checkout-current.json');
+  const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+  state.seen.working = workingFingerprint(env.shared);
+  writeFileSync(stateFile, JSON.stringify(state));
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.notEqual(result.outcome, 'current');
+  assert.equal(read(env, 'b.txt'), 'b one\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
 });
 
 test('paths that need no history are written before the history is read', () => {
