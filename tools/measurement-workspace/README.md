@@ -28,6 +28,6 @@ Saved views use the platform's existing record shape `list-view:<list-id>:<view-
 
 ## Checks
 
-Run `node --test tools/measurement-workspace/test/*.test.mjs`. The tests check exact account IDs, supported field kinds, saved view column consistency, aggregation dimensions and unknown values, and that no file in this folder names a records method or the retired records door (`test/read-is-the-stores-own.test.mjs`). The List-reader test needs the full Workshop package tree. Live after-pixels require the screen to be saved in the account and the installed account UI route to be healthy; a package preview is not delivery.
+Run `node --test tools/measurement-workspace/test/*.test.mjs`. The tests check exact account IDs, supported field kinds, saved view column consistency, aggregation dimensions and unknown values, and that no file in this folder names a records method and the tool asks for no records door in its own card or DATA (`test/read-is-the-stores-own.test.mjs`; the generated `uses_tools` closure may list `trillion-workshop/records-door`, reached through `tools/measurement-ledger`). The List-reader test needs the full Workshop package tree. Live after-pixels require the screen to be saved in the account and the installed account UI route to be healthy; a package preview is not delivery.
 
 21st.dev and Mobbin MCP tools were absent in the authoring session, so no external component was copied. The design reuses the current account Lists and shared Screen Look/UI runtime.
