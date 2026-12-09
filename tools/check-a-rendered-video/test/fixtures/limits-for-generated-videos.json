@@ -1025,5 +1025,82 @@
     "min_hold_s": 0.5,
     "mouth_open_warn": 0.35,
     "mouth_min_hold_s": 2.0
+  },
+  "safe_zone": {
+    "_why": "The person's correction, Dec 9 2026: text, labels and graphics stay inside each vertical platform safe zone; the picture stays full screen. The zone is the all-vertical-platforms safe_zone row (things, kind safe_zone).",
+    "zone": {
+      "covered": [
+        {
+          "x0": 885,
+          "x1": 1080,
+          "y0": 0,
+          "y1": 1920,
+          "name": "right_band",
+          "from": [
+            "pinterest-idea-ad",
+            "pinterest-video-pin"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 1080,
+          "y0": 1130,
+          "y1": 1920,
+          "name": "bottom_band",
+          "from": [
+            "pinterest-video-pin"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 120,
+          "y0": 0,
+          "y1": 1920,
+          "name": "left_band",
+          "from": [
+            "tiktok",
+            "tiktok-in-feed-ad"
+          ]
+        },
+        {
+          "x0": 780,
+          "x1": 1080,
+          "y0": 840,
+          "y1": 1920,
+          "name": "action_column",
+          "from": [
+            "tiktok",
+            "tiktok-in-feed-ad"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 1080,
+          "y0": 0,
+          "y1": 288,
+          "name": "top_band",
+          "from": [
+            "youtube-shorts",
+            "youtube-shorts-ad"
+          ]
+        }
+      ],
+      "x0": 120,
+      "x1": 780,
+      "y0": 288,
+      "y1": 1130,
+      "frame": {
+        "width": 1080,
+        "height": 1920
+      },
+      "rows": [
+        "thing:owner:safe_zone:all-vertical-platforms"
+      ]
+    },
+    "alpha_threshold": 230,
+    "min_px": 4,
+    "min_run_s": 0.2,
+    "bleed_area_frac": 0.3,
+    "match_rms_max": 40
   }
 }

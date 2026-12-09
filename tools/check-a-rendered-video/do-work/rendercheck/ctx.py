@@ -57,7 +57,7 @@ def _nested_at(value):
 
 
 class Context:
-    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None, cut_timeline=None):
+    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None, cut_timeline=None, composition=None):
         self.preview = os.path.abspath(preview)
         self.spec = spec or {}
         self.cfg = cfg
@@ -73,6 +73,7 @@ class Context:
         self.words_path = words
         self.source_words = self._load_source_words(source_words)
         self.recipe = recipe
+        self.composition = self._load_composition(composition)
         self._cache = {}
 
     # ---- discovery
@@ -94,6 +95,13 @@ class Context:
     def _load_timeline(self, path):
         path = path or (os.path.join(os.path.dirname(self.overlay), DRAWN_TIMELINE) if self.overlay else None)
         return jsonio.read(path) if path and os.path.exists(path) else None
+
+    def _load_composition(self, path):
+        """The edit the video was rendered from (media-composition's edit.json: image_overlays, text_overlays, safe_zone): the path given,
+        else <video name>.edit.json beside the video, else edit.json beside it (the folder continue-an-existing-cut renders cut.mp4 in), else None."""
+        base, stem = os.path.dirname(self.preview), os.path.splitext(os.path.basename(self.preview))[0]
+        found = [p for p in (path, os.path.join(base, stem + '.edit.json'), os.path.join(base, 'edit.json')) if p and os.path.exists(p)]
+        return jsonio.read(found[0]) if found else None
 
     def _load_source_words(self, path):
         path = path or self.spec.get('source_words')
