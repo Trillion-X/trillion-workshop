@@ -1,0 +1,43 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
+      "id": "tool-row-gate",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/tool-row-gate.tap",
+        "test/every-tool-row.test.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "kit-gate",
+      "run": [
+        "node",
+        "test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 180
+    },
+    {
+      "id": "pinned-lockfile",
+      "run": [
+        "node",
+        "--test",
+        "test/pinned-files-agree-with-the-lockfile.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
