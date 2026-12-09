@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import { auth, pool, settings } from './auth.mjs';
 import { closeStore, migrateStore } from './store.mjs';
-import { pageAnswer } from './pages.mjs';
+import { pageAnswer, signInFirst } from './pages.mjs';
 import { relatedOrigins } from './attached-origins.mjs';
 import { appleAppSiteAssociation } from './apple-app-site-association.mjs';
 import { serveInternal } from './internal-verify.mjs';
@@ -41,6 +41,12 @@ const server = createServer(async (request, response) => {
   if (settings.sell?.enabled && request.method === 'GET' && url.startsWith(BUY_PATH)) {
     const answer = await buyAnswer(auth, settings.sell, new URL(url, settings.base_url), fromNodeHeaders(request.headers));
     return response.writeHead(answer.status, answer.headers).end(answer.body ?? undefined);
+  }
+  // A page only a signed-in person sees (routes.json `signed_in`) sends anyone with no session to sign in first, and back. A session read
+  // that fails is not taken for a signed-out person: the page is answered, and its script says the read failed.
+  const signIn = request.method === 'GET' || request.method === 'HEAD' ? signInFirst(url) : null;
+  if (signIn && await auth.api.getSession({ headers: fromNodeHeaders(request.headers) }).catch(() => 'unread') === null) {
+    return response.writeHead(302, { location: signIn, 'cache-control': 'no-store' }).end();
   }
   const answer = request.method === 'GET' || request.method === 'HEAD' ? pageAnswer(url) : null;
   if (answer) return response.writeHead(answer.status, answer.headers).end(request.method === 'HEAD' ? undefined : answer.body);

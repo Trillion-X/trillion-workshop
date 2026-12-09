@@ -181,6 +181,18 @@
     "invitation_url": null,
     "_invitation_url_why": "The address of the screen where an invited person accepts (tools/invite-people-to-a-space-by-link-email-address, route /teams): each invitation's email links to it with ?invitation=<id>. Null: no invitation email is sent, and the inviter copies the accept link from that screen. The computer running the sign-in names its own."
   },
+  "grants": {
+    "_what": "Share requests and the owner's decision on them at /grants (share-requests.mjs). A team member asks the team's owner to let the team run one tool on one of the owner's computers; Allow keeps that grant at the computer with the owner's own session pass, through the one MCP tool (`one_tool`, MCP `protocol_version`, `client_name` it says it is) of the door at settings.mcp.resource, calling `keep_method` with {label, on: true, sharing: {grant: {tools: [tool], identity, journal}, people: [{principal, team, issuer: settings.issuer}]}} pinned to the computer. `label` and `principal` are filled with {team} (the team id) and {tool} (the tool's name after tool:); a principal holds only A-Z a-z 0-9 _ -. `most_listed` caps each list the screen reads. Null: no share requests and no decisions here.",
+    "keep_method": "sharing.keep",
+    "one_tool": "do_one_thing_in_my_account",
+    "protocol_version": "2025-06-18",
+    "client_name": "sign-in-grants",
+    "label": "team-{team}-{tool}",
+    "principal": "team-{team}",
+    "identity": "self",
+    "journal": "input",
+    "most_listed": 100
+  },
   "site": {
     "_what": "Who this sign-in is for: the one block the computer running it supplies (the tool's own files name no product, colour or logo). `name` fills every {{name}} in pages and words and is the passkey and authenticator issuer; `cli` fills {{cli}} (the command a person types to sign in again); `storage_prefix` starts every key the pages keep in the browser and the session cookie's name (__Host-<prefix>_session) unless session_cookie_name is set; `theme` {data_theme, scheme, theme_color} is the Screen Look theme the pages wear; `look_css` is that theme's resolved tokens; `share` {title, description} are the link-preview words (null: none); `links` are the head's manifest, icon and font links; `mark_svg` (text) and `wordmark_png` (base64) are the pictures, served from the assets path as mark.svg and wordmark.png (null: none drawn); `email` {palette, made_with_label} is the look every email is drawn in (email-message-html.mjs). `policy` {terms, privacy} holds the words of the /terms and /privacy pages, each {title, description, sections: [{heading, body}]} (a body's blank line starts a new paragraph); null: neither address answers. The values below are a neutral stand-in.",
     "name": "Example",

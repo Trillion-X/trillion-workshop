@@ -107,3 +107,5 @@ create unique index "oauthClientResource_clientId_resourceId_uidx" on "oauthClie
 create unique index "deviceCode_deviceCode_uidx" on "deviceCode" ("deviceCode");
 
 create unique index "deviceCode_userCode_uidx" on "deviceCode" ("userCode");
+
+create table "shareRequest" ("id" text not null primary key, "teamId" text not null references "team" ("id") on delete cascade, "organizationId" text not null references "organization" ("id") on delete cascade, "ownerId" text not null references "user" ("id") on delete cascade, "askedBy" text not null references "user" ("id") on delete cascade, "tool" text not null, "computer" text not null, "status" text not null, "said" text, "createdAt" timestamptz not null, "decidedAt" timestamptz);
