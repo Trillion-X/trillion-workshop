@@ -281,6 +281,26 @@ test('an untracked file edited in the last 120 seconds is not named stale', () =
   assert.deepEqual(result.removal_entries, []);
 });
 
+test('paths that need no history are written before the history is read', () => {
+  // Dec 9 2026: the first full history read ran 18 minutes at load 44 while 35 paths that needed none of it waited.
+  const env = setup();
+  publish(env, { 'a.txt': 'a origin\n', 'fresh.txt': 'fresh\n' }, 'change a and add fresh');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  // a.txt on disk holds HEAD's old bytes after the move (only the history tells it from an edit); fresh.txt is missing.
+  assert.equal(read(env, 'a.txt'), 'a one\n');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['fresh.txt', 'a.txt']);
+  assert.equal(read(env, 'a.txt'), 'a origin\n');
+  assert.equal(read(env, 'fresh.txt'), 'fresh\n');
+  const stages = readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.timing'), 'utf8').split('\n').map((line) => line.replace(/^\d+ ms: /, ''));
+  const at = (prefix) => stages.findIndex((line) => line.startsWith(prefix));
+  assert.ok(at('write-back done: 1 written') > at('index moved'), stages.join(' | '));
+  assert.ok(at('history read') > at('write-back done: 1 written'), stages.join(' | '));
+  assert.ok(at('write-back of 1 more paths done: 2 written') > at('history read'), stages.join(' | '));
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
 test('commits not on origin are saved in the rescue ref and reported', () => {
   const env = setup();
   write(env.shared, { 'local.txt': 'local\n' });
