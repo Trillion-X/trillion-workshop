@@ -708,13 +708,12 @@ test('native workflow event task IDs remain addressable through see, take, plan 
     const record = { id: key, type: 'calendar-task', value: { title: outcome, status: 'To do', assignees: ['ai:north'], sent_by: 'ai:east', priority: 'medium', sent_at: at(0)().toISOString() } };
     const { fake, store } = await account([...AIS, record]);
     assert.equal((await see({ input: { id: key } }, { store: store(), now: at(0) })).tasks[0].id, key);
-    const refused = await take({ input: { id: key, as: 'ai:south' } }, { store: store(), now: at(1) });
-    assert.equal(refused.taken, null);
+    await assert.rejects(take({ input: { id: key, as: 'ai:south' } }, { store: store(), now: at(1) }), /does not hold for ai:south/);
     const claim = await take({ input: { id: key, as: 'ai:north' } }, { store: store(), now: at(1) });
     assert.equal(claim.taken.id, key);
     assert.equal(claim.taken.status, 'In progress');
     const finish = { as: 'ai:north', id: key, taken_at: claim.taken.taken_at, result: JSON.stringify(result), check: { target: acceptance(outcome).target, outcome, checked_at: at(3)().toISOString(), evidence: [{ ref: 'fixture:destination', observation: 'Synthetic consumer is readable.' }] } };
-    await assert.rejects(finishATask({ input: { ...finish, records: recordsOf(fake) } }, { now: at(2) }), /no saved acceptance/);
+    await assert.rejects(finishATask({ input: { ...finish, check: { ...finish.check, checked_at: at(2)().toISOString() }, records: recordsOf(fake) } }, { now: at(2) }), /no saved acceptance/);
     await move({ input: { as: 'ai:north', id: key, action: 'plan', acceptance: acceptance(outcome) } }, { store: store(), now: at(2) });
     const done = await finishATask({ input: { ...finish, records: recordsOf(fake) } }, { now: at(3) });
     applyKeep(fake, done.keep);
