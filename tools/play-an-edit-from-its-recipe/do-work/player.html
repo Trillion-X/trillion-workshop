@@ -31,6 +31,10 @@
   .tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #3b2a05; color: var(--accent); }
   .num { color: var(--quiet); font-variant-numeric: tabular-nums; }
   .notes p { margin: 0 0 4px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+  .pick label { display: flex; align-items: center; gap: 8px; color: var(--quiet); }
+  .pick select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 260px; }
+  .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 760px) { main { flex-direction: column; overflow: auto; height: auto; } }
 </style>
 </head>
@@ -40,6 +44,10 @@
   <aside>
     <h1 id="title">Play this edit</h1>
     <p class="quiet" id="what"></p>
+    <nav class="pick" aria-label="Choose what to play">
+      <label>Line <select id="refs"></select></label>
+      <label>Version <select id="versions"></select></label>
+    </nav>
     <div class="bar">
       <button id="play" type="button">Play</button>
       <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the edit">
@@ -169,6 +177,18 @@
     describe();
     window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
   });
+
+  // Choose what to play: a line (a ref, which follows its head) or one saved version. Choosing opens the page on it.
+  const choices = await (await fetch('/versions.json')).json();
+  const refsSelect = $('refs'), versionsSelect = $('versions');
+  const current = refName || 'main';
+  const open = value => { location.search = value === 'main' ? '' : `?ref=${encodeURIComponent(value)}`; };
+  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  for (const item of choices.refs) refsSelect.append(make('option', { value: item.ref, selected: item.ref === current, textContent: `${item.ref}${item.label ? ` (${item.label})` : ''}` }));
+  versionsSelect.append(make('option', { value: '', textContent: 'Pick a version', disabled: true, selected: !choices.versions.some(item => item.id === current) }));
+  for (const item of choices.versions) versionsSelect.append(make('option', { value: item.id, selected: item.id === current, textContent: `${item.label ?? `version ${item.generation}`} · ${when(item.made_at)}` }));
+  refsSelect.addEventListener('change', () => open(refsSelect.value));
+  versionsSelect.addEventListener('change', () => open(versionsSelect.value));
 
   playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });

@@ -185,3 +185,26 @@ test('the row listener listens again after the connection is lost, and says when
   assert.deepEqual(seen, ['open', 'notify 4112', 'trouble The row listener stopp', 'open']);
   assert.throws(() => listenForRows({ database: 'a b' }, start), /Name the database/);
 });
+
+test('the page can list every line and saved version of the piece, and a version id opens as its own line', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-pick-'));
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: ref.startsWith('1f:') ? ref : hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async (database, sql, params) => {
+      assert.deepEqual(params, ['project_folder:p']);
+      return /from ref_heads/.test(sql)
+        ? [{ ref: 'main', head: hex('a'), generation: 21, label: 'v30' }, { ref: 'try/ming-opening', head: hex('b'), generation: 5, label: null }]
+        : [{ id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T22:00:00Z' }, { id: hex('c'), generation: 20, label: 'v28', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }];
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const choices = await (await fetch(`${url}versions.json`)).json();
+    assert.deepEqual(choices.refs.map(item => item.ref), ['main', 'try/ming-opening']);
+    assert.deepEqual(choices.versions.map(item => item.label), ['v30', 'v28']);
+    assert.equal((await (await fetch(`${url}plan.json?ref=${encodeURIComponent(hex('c'))}`)).json()).head, hex('c'));
+  } finally { server.closeAllConnections(); server.close(); }
+});
