@@ -289,6 +289,7 @@
     }
   ],
   "public": [
-    "web/src/shared-record-references.json"
+    "web/src/shared-record-references.json",
+    "web/src/workspace/quiet-send-check.json"
   ]
 }

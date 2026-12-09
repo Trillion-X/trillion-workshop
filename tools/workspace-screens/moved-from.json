@@ -2028,7 +2028,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/keymap.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/keymap.json",
+      "to": "tools/settings/web/src/workspace/keymap.json",
       "source_identity": "1f:0a910b0784c0db1575ce28b72aea88c1ea560750218f526e1c0525452a7bcc38",
       "identity": "1f:0a910b0784c0db1575ce28b72aea88c1ea560750218f526e1c0525452a7bcc38",
       "found_by": "byte copy"
@@ -2037,7 +2037,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/keymap.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/keymap.mjs",
+      "to": "tools/settings/web/src/workspace/keymap.mjs",
       "source_identity": "1f:2345e7fe78c98370a64c2546a47ba1873026f0cce0d50da4764f3e5dc79fbe39",
       "identity": "1f:2345e7fe78c98370a64c2546a47ba1873026f0cce0d50da4764f3e5dc79fbe39",
       "found_by": "byte copy"
@@ -2046,7 +2046,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/lazy-screen.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/lazy-screen.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/lazy-screen.ts",
       "source_identity": "1f:c18df56464a6e82d40dd35d9be35accf98064b9327c8672cde3629b06f4ef0d6",
       "identity": "1f:c18df56464a6e82d40dd35d9be35accf98064b9327c8672cde3629b06f4ef0d6",
       "found_by": "byte copy"
@@ -2073,7 +2073,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/linked-ask.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/linked-ask.ts",
+      "to": "tools/what-is-waiting-on-me/web/src/workspace/linked-ask.ts",
       "source_identity": "1f:1b45f4118410536c00c98fb5b5dc38ced68f79cbc2a1648a791dc397d24b6362",
       "identity": "1f:1b45f4118410536c00c98fb5b5dc38ced68f79cbc2a1648a791dc397d24b6362",
       "found_by": "byte copy"
@@ -2244,7 +2244,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/memory-budget.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/memory-budget.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/memory-budget.ts",
       "source_identity": "1f:cfd4013c822e5d9dfc4ee003cd31ef68abd608625919203c87fd6e4d6ea00233",
       "identity": "1f:cfd4013c822e5d9dfc4ee003cd31ef68abd608625919203c87fd6e4d6ea00233",
       "found_by": "byte copy"
@@ -2280,7 +2280,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/message-files.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/message-files.json",
+      "to": "tools/messages-screen/web/src/workspace/message-files.json",
       "source_identity": "1f:2b0bb33ce1bc938c46e791c92e7f18b051cbfb07a9ac3dc8619bd12b8ba3456c",
       "identity": "1f:2b0bb33ce1bc938c46e791c92e7f18b051cbfb07a9ac3dc8619bd12b8ba3456c",
       "found_by": "byte copy"
@@ -2517,7 +2517,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/pdf-reader-served.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/pdf-reader-served.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/pdf-reader-served.ts",
       "source_identity": "1f:a03e6681c5c2e4b589971d342ae05d1c9bb5305a0356aea57da82a23d0a2e8df",
       "identity": "1f:a03e6681c5c2e4b589971d342ae05d1c9bb5305a0356aea57da82a23d0a2e8df",
       "found_by": "byte copy"
@@ -2670,7 +2670,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/quiet-send-check.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/quiet-send-check.json",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json",
       "source_identity": "1f:1dc9fda42a59f308b4042788793cfbf7d523f49073b6b7bcab809afb0fd6a28a",
       "identity": "1f:1dc9fda42a59f308b4042788793cfbf7d523f49073b6b7bcab809afb0fd6a28a",
       "found_by": "byte copy"

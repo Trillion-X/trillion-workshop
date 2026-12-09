@@ -198,5 +198,8 @@
         }
       }
     }
+  ],
+  "public": [
+    "show/workspace/lazy-screen.ts"
   ]
 }

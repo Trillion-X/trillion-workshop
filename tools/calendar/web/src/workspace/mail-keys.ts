@@ -12,7 +12,7 @@
 
 import * as React from 'react';
 import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap } from './keymap-runtime';
-import { parseChord, shownChord } from './keymap.mjs';
+import { parseChord, shownChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 
 /** The verb every mail row of keymap.json names; the row's `with.command` says which mail verb to run. */
 export const MAIL_VERB = 'mail-command';

@@ -41,7 +41,7 @@ import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from './tool-inputs';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { reasonOf } from './failure';
-import type { Unmount } from './lazy-screen';
+import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 type Entry = { key: string; kind: 'kept' | 'screen'; screen: string; input: Record<string, unknown>; label: string; icon?: string; about: string; source: { tool_id?: string; made?: boolean; ask_id?: string } };
 type Pick = { entry: Entry; score: number; matched: [number, number][] };

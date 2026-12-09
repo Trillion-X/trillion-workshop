@@ -39,7 +39,7 @@ import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import { queuedJobDone, sendQueuedJob } from './queue-job';
-import ownerRoutes from './owner-routes.json';
+import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
 import {CurrentFeelSettings} from './feel-settings';

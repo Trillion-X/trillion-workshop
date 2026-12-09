@@ -32,7 +32,7 @@ import { readJson } from './api';
 import { refusal } from './failure';
 import { goTo } from './open-screen';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
-import type { ScreenProps } from './lazy-screen';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 type ChartAnswer = RecordSetAnswer & { view: RecordSetAnswer['view'] & { charts?: Placement[] } };
 type Kept = ChartKept & { chart?: string };

@@ -48,7 +48,7 @@ import { previewStore } from './made-previews';
 import { openSharing } from './sharing-sheet';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import pageScreens from './record-page-screens.json';
-import type { Unmount } from './lazy-screen';
+import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 // A recording's page: the screens it opens on (record-page-screens.json `recording`) and the app's own ⋯ rows.
 const [RECORDING_PAGE] = readStarterLayouts([pageScreens.recording]);

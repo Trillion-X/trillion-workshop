@@ -6,6 +6,7 @@
     "show/workspace/files-owner.json",
     "show/native-collection-continuation.mjs",
     "show/native-own-home-projection.mjs",
-    "show/read-fingerprint.json"
+    "show/read-fingerprint.json",
+    "show/workspace/memory-budget.ts"
   ]
 }

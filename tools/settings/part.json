@@ -1,7 +1,10 @@
 {
   "public": [
     "read-data/settings.py",
-    "read-data/settings.mjs"
+    "read-data/settings.mjs",
+    "web/src/workspace/keymap.json",
+    "web/src/workspace/keymap.mjs",
+    "web/src/workspace/owner-places.json"
   ],
   "offers": [
     {

@@ -11,8 +11,8 @@
 //   /workspace/heif/, loaded only when such a photo's tile is first made; either way it is kept, so it is decoded once.
 import { PREVIEW_MAKERS, documentPageMaker, heifPictureMaker, type MadePreview } from '../../../../ui/show/media-preview';
 import { readJson } from './api';
-import ownerRoutes from './owner-routes.json';
-import './pdf-reader-served';
+import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
+import '../../../../show-any-file-as-itself/web/src/workspace/pdf-reader-served';
 import { previewStore } from './preview-store';
 
 // Reading and keeping a preview is preview-store.ts; screens that make them import it from here as before.

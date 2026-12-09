@@ -58,7 +58,7 @@ import trayData from './calendar-task-tray.json';
 import { deadlineTone, displayFrom, durationWords, effectiveListId, levelsOf, inList, instantOf, localDay, moveTarget, nowDay, parseQuickTask, rangeIds, cycleId, sortTasks, stepId, tabsFor, visibleTasks } from '../calendar-task-views.mjs';
 import { TaskDisplayMenu, TaskListTabs, TaskMarkedBar, type TaskDisplay } from './task-tray';
 import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap, type EffectiveRow } from './keymap-runtime';
-import { shownChord } from './keymap.mjs';
+import { shownChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 import { calendarKeyActions, shortcutOfAction } from './calendar-key-actions';
 import { TASK_KEY, VerbList, VerbPanel, taskVerbs, verbForKey, verbsAsNodeActions, type Verb, type VerbContext } from './task-verbs';
 import { formatElapsed, useElapsedSeconds } from '../../../../organize-the-sidebar/show/use-elapsed';

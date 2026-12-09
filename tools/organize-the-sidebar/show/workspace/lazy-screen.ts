@@ -19,9 +19,9 @@
 //      through the same single fetch; a failed warm-up is forgotten, so the open asks again and shows its failure.
 //   5. The loading state is let go of before the screen mounts: the screen owns the pane alone.
 
-import { mountScreenState, releaseScreenState, type FailedScreenState } from '../../../../ui/show/screen-state';
-import { CodeLoadFailure, loadCode, whenOnline } from '../../../../ui/show/load-later/load-code';
-import { codeFailureNotice } from '../../../../ui/show/load-later/later';
+import { mountScreenState, releaseScreenState, type FailedScreenState } from '../../../ui/show/screen-state';
+import { CodeLoadFailure, loadCode, whenOnline } from '../../../ui/show/load-later/load-code';
+import { codeFailureNotice } from '../../../ui/show/load-later/later';
 
 export type ScreenProps = { surfaceInput?: Record<string, unknown>; inPlace?: boolean; onChanged?: () => void; mountRole?: 'lead' | 'pane' };
 export type ScreenPendingNotice = { title: string; description: string; action?: { label: string; run: () => void } };

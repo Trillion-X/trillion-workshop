@@ -50,7 +50,7 @@ import { goTo } from './open-screen';
 import type { ToolInputSchema } from './tool-inputs';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
-import { codeFailedState, preserveScreenInputs, type ScreenProps, type Unmount } from './lazy-screen';
+import { codeFailedState, preserveScreenInputs, type ScreenProps, type Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { loadCode } from '../../../../ui/show/load-later/load-code';
 import { mountAddressedRenderer } from './addressed-renderer.mjs';
 import { nativeResourcePresentationHost, resourcePresentationHost } from './resource-presentation-host.mjs';

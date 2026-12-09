@@ -15,7 +15,7 @@
 //      working or quiet: no notice rather than a wrong one.
 //   3. A failed check never stops a message: it says nothing and the message goes.
 //   4. Every word is DATA (quiet-send-check.json); the modes are DATA (quiet-hours.json).
-import words from './quiet-send-check.json' with { type: 'json' };
+import words from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json' with { type: 'json' };
 import { postJson } from './api';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import { quietNotice, type QuietPerson, type Remembered } from './quiet-notice';

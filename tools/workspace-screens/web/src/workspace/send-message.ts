@@ -21,7 +21,7 @@ import type { ComposerDraft } from '../../../../ui/show/composer';
 import { momentName } from '../../../../ui/show/moment-name/moment-name';
 import { uploadFiles } from './upload';
 import { linkPreviewProps, readLink } from './read-link';
-import settings from './message-files.json';
+import settings from '../../../../messages-screen/web/src/workspace/message-files.json';
 import { seedRoute } from './send-to-seeds';
 import { admitAttachments } from '../attachment-admission.mjs';
 

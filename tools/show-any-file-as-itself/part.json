@@ -55,6 +55,7 @@
     }
   ],
   "public": [
-    "web/src/share-image-cover.mjs"
+    "web/src/share-image-cover.mjs",
+    "web/src/workspace/pdf-reader-served.ts"
   ]
 }

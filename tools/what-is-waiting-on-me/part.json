@@ -4,7 +4,8 @@
     "read-data/waiting-records.mjs",
     "read-data/waiting-sources.json",
     "read-data/work-rounds.mjs",
-    "web/src/waiting-on-you.json"
+    "web/src/waiting-on-you.json",
+    "web/src/workspace/linked-ask.ts"
   ],
   "exports": {},
   "offers": [

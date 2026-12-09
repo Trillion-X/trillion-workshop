@@ -62,7 +62,7 @@ import { addressLabelForInput, readStartupRecords, showRecords } from '../../../
 import { onStoreChange, readEveryScreenAgain, AI_MESSAGES } from '../../../../records-door/show/store-changes';
 import { screens } from './screen-mounts';
 import { installScreenRunner, mountScreen } from './screen-runner';
-import { preserveScreenInputs } from './lazy-screen';
+import { preserveScreenInputs } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { focusedSurfaceHost } from '../../../../ui/show/focused-surface-host/focused-surface-host.mjs';
 import { mountWorkspace, newWorkspaceRoot, openScreens, type Workspace } from './mount-workspace';
 import surfaces from './surfaces.json';

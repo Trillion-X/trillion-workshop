@@ -44,7 +44,7 @@ import { yourFiles } from './your-files';
 import { encodeRecord } from '../../../../ui/show/record-picker/record-value.ts';
 import { batchRows } from '../../../../hold-one-thing-until-done/read-data/needs-you-hold.mjs';
 import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from './waiting-queue';
-import { announceWaitingItemsCompleted } from './linked-ask';
+import { announceWaitingItemsCompleted } from '../../../../what-is-waiting-on-me/web/src/workspace/linked-ask';
 import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/read-data/declared-effects.ts';
 import { readTheseAgain } from '../../../../records-door/show/store-changes';
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';

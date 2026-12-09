@@ -19,7 +19,7 @@ import { recentSteps } from '../../../../ui/show/recent-steps';
 import { postJson } from './api';
 import { followWork } from './person-notifications';
 import queued from '../../../../turn-a-button-press-like-ask-my-ai/src/queued-work.json';
-import ownerRoutes from './owner-routes.json';
+import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** Sends one press to the person's store; resolves with its answer. */

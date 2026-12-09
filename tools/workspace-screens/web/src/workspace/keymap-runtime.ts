@@ -19,10 +19,10 @@
 //      runs the verb when the host says the key was pressed.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import table from './keymap.json';
+import table from '../../../../settings/web/src/workspace/keymap.json';
 import {
   activeScopes, chordOfEvent, effectiveRows, hostRows, mayRun, normalizeChord, refusalFor, rowFor, takenBy,
-} from './keymap.mjs';
+} from '../../../../settings/web/src/workspace/keymap.mjs';
 import { claimKeyboardEvent, withKeyboardClaim } from '../../../../ui/show/keyboard-claim/keyboard-claim';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent';
 import { notify } from '../../../../ui/show/coss/notifications';

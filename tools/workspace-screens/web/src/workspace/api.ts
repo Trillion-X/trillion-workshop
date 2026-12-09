@@ -34,7 +34,7 @@ import failureWords from '../../../../say-why-a-call-failed/show/workspace/failu
 import firstAnswers from './first-answers.json' with { type: 'json' };
 import recordScope from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import { createKeptValues, forgetKeptValues } from '../../../../ui/show/request/kept-values.ts';
-import { touch, trimToBudget } from './memory-budget.ts';
+import { touch, trimToBudget } from '../../../../send-requests-to-an-engine/show/workspace/memory-budget.ts';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage.ts';
 import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../../ui/show/request/kept-answers.ts';
 import readFingerprint from '../../../../send-requests-to-an-engine/show/read-fingerprint.json' with { type: 'json' };

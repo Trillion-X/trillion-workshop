@@ -49,7 +49,7 @@ import { queueJobProps, queuedJobLabel, sendQueuedJob } from './queue-job';
 import { ConnectNotice, NewPost, PostPlacesEditor, readPostPlaces, type PostFile, type PostPlaces } from './new-post';
 import { SayAboutThis, isRecording, usePlayClock } from './say-about-this';
 import looks from './post-looks.json';
-import type { ScreenProps } from './lazy-screen';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Delivery = { account_id: string; platform?: string | null; label?: string | null; status: string; url?: string; error?: string };

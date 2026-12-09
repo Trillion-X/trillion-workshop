@@ -58,7 +58,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { refusal } from './failure';
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import type { ScreenProps } from './lazy-screen';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import words from '../../../home-words.json';
 import workLooks from '../../../../screen-look/show/work-state-looks.json';
 import sources from '../../../read-data/home-sources.json';

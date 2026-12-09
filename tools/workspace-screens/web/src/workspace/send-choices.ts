@@ -63,7 +63,7 @@ export function useDeadShares() {
 const sending = () => import('./send-message');
 import type { RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import words from './send-choices.json';
-import ownerRoutes from './owner-routes.json';
+import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import { actionPicker, type Action, type Folder } from './action-picker';
 export { actionPicker, type Action, type Folder };
 

@@ -3,6 +3,7 @@
     "Trillion-X/trillion"
   ],
   "public": [
-    "src/queued-work.json"
+    "src/queued-work.json",
+    "show/workspace/owner-routes.json"
   ]
 }

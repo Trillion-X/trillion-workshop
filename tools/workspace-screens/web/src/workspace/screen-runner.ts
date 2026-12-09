@@ -15,7 +15,7 @@
 //   3. What a page adds around a screen (examples, tours, what is new) is the page's `around`, never here.
 
 import { mountScreenState } from '../../../../ui/show/screen-state';
-import type { ScreenProps, Unmount, WarmMount } from './lazy-screen';
+import type { ScreenProps, Unmount, WarmMount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { offeredScreens, goTo, surfaceOf, setScreenMountLookup } from './open-screen';
 import { mountScreenArranged, provideLeadMount } from './screen-own-arrangement';
 
