@@ -20,11 +20,16 @@ Answers are cached by (model, prompt, part, kind), so a rerun is identical. Ever
     seconds, and a freeze (one instant) cannot show a whole movement; under scope instant the operation must hold the movement's fastest
     instant. A FAIL names the measured correction (the source seconds to slow, the seconds to show the picture over).
   - techniques (judges 'techniques'): a part's clarity answer names 1 to 10 techniques.
+  - told apart (judges 'told-apart', measured, no model): where a part shows several things at once (a split of two or more cells, its
+    rectangles from media-composition split-cells.mjs), a viewer with the sound off must be able to tell them apart: one cell drained to
+    gray (its mean saturation in the rendered video at most gray_at_most while another's is above it, sampled at sample_fps) or a different
+    mark laid over each cell (an image_overlays entry whose centre falls in that cell while the split plays). Two clips that only differ in
+    natural colour are not told apart.
 How long each operation stays on screen against the format's `seen` minimums is the dwell check's (rendercheck/shown.py), not this one's.
 A part the model cannot be asked about, or whose cell has no readable source, is not measured (a WARN with data.not_measured, which a gate
 counts as unanswered). A cut whose spec has no clarity parts with segments is an empty set.
 Limits (serves_about): model, endpoint, prompt (fields {about}, {operation}, {fits_when}), attempts, backoff_s, timeout_s, keep_alive,
-slow_at_most, cover_at_least, instant_slack_s (how far from the measured instant an operation may sit and still hold it), movement_frac,
+slow_at_most, cover_at_least, gray_at_most, sample_fps, instant_slack_s (how far from the measured instant an operation may sit and still hold it), movement_frac,
 motion_width.
 Why (the owner's correction, Dec 9 2026, about a short-form cut's stacked opening): "the entire swing should've been slow motion for both not
 just the contact point. the video wasnt about a contact point so that is a contextual error ... of course if the part of the video were about
@@ -40,7 +45,7 @@ import urllib.request
 import numpy as np
 
 from ..report import Finding
-from .comparison_sync import clip_geometry, edit_path
+from .comparison_sync import clip_geometry, comparisons, edit_path
 
 NAME = 'serves-about'
 EMPTY_SET = 'no clarity part with segments in the spec'
@@ -237,6 +242,42 @@ def judge(op, movement, answer, cover, slack):
     return 'INFO', f'holds the instant at {instant:.2f} s', None
 
 
+def saturation(video, start, secs, rect, scale, sample_fps):
+    """Mean colour saturation ((max - min) / max of each pixel's R, G, B, 0 for gray) of one rectangle of the rendered video over a span."""
+    x, y, w, h = (int(round(v * scale)) for v in (rect['x'], rect['y'], rect['w'], rect['h']))
+    ran = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{start:.3f}', '-t', f'{secs:.3f}', '-i', video, '-vf',
+                          f'fps={sample_fps},crop={w}:{h}:{x}:{y},scale=64:-2,format=rgb24', '-f', 'rawvideo', '-'], capture_output=True, check=False)
+    if ran.returncode != 0 or not ran.stdout:
+        raise ValueError(f'ffmpeg could not read the cell: {ran.stderr.decode(errors="replace")[-200:]}')
+    px = np.frombuffer(ran.stdout, np.uint8).reshape(-1, 3).astype(np.float32)
+    hi, lo = px.max(axis=1), px.min(axis=1)
+    return float(np.mean(np.where(hi > 0, (hi - lo) / np.maximum(hi, 1), 0)))
+
+
+def told_apart(ctx, edit, edit_file, part, cfg):
+    """For each split of two or more cells in the part (several things shown at once): is each cell told apart from the others, by a
+    measured grade (one side drained to gray: its mean saturation at most gray_at_most while another's is above it; two clips that merely
+    differ in natural colour are not told apart) or by a different mark laid over each cell? [(split id, at, secs, cells)]."""
+    found, _ = comparisons(edit_file)
+    width = float((edit.get('encode') or {}).get('width') or 0)
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width', '-of', 'csv=p=0', ctx.preview],
+                           capture_output=True, text=True, check=False)
+    scale = float(probe.stdout.strip() or 0) / width if width else 1.0
+    out = []
+    for sid, at, secs, rects in found:
+        if sid not in part['segments'] or at is None:
+            continue
+        read = []
+        for rect in rects:
+            marks = sorted({os.path.basename(g.get('image_path', '')) for g in edit.get('image_overlays') or []
+                            if g.get('start') is not None and overlap(float(g['start']), float(g['end']), at, at + secs) > 0
+                            and rect['x'] <= float(g.get('x', -1)) + float(g.get('width', 0)) / 2 < rect['x'] + rect['w']
+                            and rect['y'] <= float(g.get('y', -1)) + float(g.get('width', 0)) / 2 < rect['y'] + rect['h']})
+            read.append({'rect': rect, 'marks': marks, 'saturation': round(saturation(ctx.preview, at, secs, rect, scale, cfg['sample_fps']), 3)})
+        out.append((sid, at, secs, read))
+    return out
+
+
 def part_operations(part, places, graphics, cfg, ctx, edit_file, out):
     """[(op, movement)] of one part, after a WARN for each named segment with no place on the spine."""
     name = part.get('part') or ', '.join(part['segments'])
@@ -275,6 +316,25 @@ def run(ctx):
         if not 1 <= len(techniques) <= 10:
             out.append(Finding(NAME, 'FAIL', f'part {name}: names {len(techniques)} techniques (1 to 10)', data={'judges': 'techniques', 'part': name}))
         fits = '; '.join(t['fits_when'] for t in techniques if isinstance(t, dict) and t.get('fits_when')) or None
+        try:
+            splits = told_apart(ctx, edit, edit_file, part, cfg)
+        except ValueError as exc:
+            splits = []
+            out.append(Finding(NAME, 'WARN', f'part {name}: its cells could not be read ({exc}), so whether they are told apart is not measured',
+                               data={'not_measured': True, 'judges': 'told-apart', 'part': name}))
+        for sid, at, secs, read in splits:
+            sats = [c['saturation'] for c in read]
+            graded = min(sats) <= cfg['gray_at_most'] < max(sats)      # one side drained to gray, another in colour
+            marked = all(c['marks'] for c in read) and len({tuple(c['marks']) for c in read}) == len(read)
+            data = {'judges': 'told-apart', 'part': name, 'split': sid, 'cells': read, 'graded': graded, 'marked': marked}
+            if graded or marked:
+                by = ' and '.join(w for w, ok in (('one side drained to gray', graded), ('a different mark on each', marked)) if ok)
+                out.append(Finding(NAME, 'INFO', f'part {name}: the {len(read)} things shown at once in {sid} are told apart by {by}', at, at + secs, data))
+            else:
+                data['corrected_to'] = 'tell each side apart: drain the wrong side to gray, or lay a different mark (a cross, a check) over each cell'
+                out.append(Finding(NAME, 'FAIL', f'part {name}: the {len(read)} things shown at once in {sid} are not told apart (saturation '
+                                   + ', '.join(f'{s:.2f}' for s in sats) + f', none at most {cfg["gray_at_most"]} beside one in colour; marks '
+                                   + ', '.join('+'.join(c['marks']) or 'none' for c in read) + f'); corrected: {data["corrected_to"]}', at, at + secs, data))
         timed, window = part_operations(part, places, graphics, cfg, ctx, edit_file, out)
         if window and not timed:
             out.append(Finding(NAME, 'INFO', f'part {name}: no timed operation (slowed stretch, freeze or laid-over picture)', *window, {'part': name}))
