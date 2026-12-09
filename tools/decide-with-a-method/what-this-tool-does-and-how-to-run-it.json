@@ -453,7 +453,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "startADecision",
             "--keep-into",
@@ -1400,7 +1400,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "addDecisionEvidence",
             "--keep-into",
@@ -2182,7 +2182,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "makeTheDecision",
             "--keep-into",
@@ -2915,7 +2915,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "reportADecisionResult",
             "--keep-into",
@@ -3963,7 +3963,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "sayWhatWasDone",
             "--keep-into",
@@ -5023,7 +5023,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "endDecisions",
             "--keep-into",
@@ -5913,7 +5913,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/share-a-decision.mjs",
             "shareADecision",
             "--keep-into",
@@ -7441,7 +7441,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/do-work/answer-the-pursuits-page.mjs",
             "answerThePursuitsPage",
             "--keep-into",
@@ -7817,7 +7817,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decisions.mjs",
             "recordAPersonsOwnDecision",
             "--keep-into",
@@ -9782,7 +9782,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/method-rows/answers.mjs",
             "recordMethodAnswers",
             "--keep-into",
@@ -10412,7 +10412,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/correct-source-identity.mjs",
             "correctSourceIdentity",
             "--keep-into",
@@ -12006,7 +12006,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/decide-with-a-method/read-data/decide-in-one-pass.mjs",
             "decideInOnePass",
             "--keep-into",

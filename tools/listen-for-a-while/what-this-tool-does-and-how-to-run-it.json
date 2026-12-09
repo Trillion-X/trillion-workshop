@@ -1374,7 +1374,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/records-door/do-work/run-an-export.mjs",
+            "/opt/records-door/do-work/run-an-export-into-a-table.mjs",
             "/opt/listen-for-a-while/read-data/keep-hearing-session.mjs",
             "keepHearingSession",
             "--keep-into",
