@@ -22,10 +22,9 @@ const fetchBytes = async address => {
 };
 // The source program-reference projection is produced from the committed tree, like package-files.json.
 // Publish a manifest carrying this field only with a compatible reader release.
-const next = await writePinnedFiles({ lock, previous, fetchBytes });
-const programUses = programUsesByRow({ repo: top });
-if (Object.keys(programUses).length) next.program_uses = programUses;
-else delete next.program_uses;
+const next = await writePinnedFiles({ lock, previous, fetchBytes,
+  deriveProgramUses: () => programUsesByRow({ repo: top }),
+});
 writeFileSync(resolve(top, PINNED_FILES), `${JSON.stringify(next, null, 1)}\n`);
 console.log(`${writeUses(top).length} tool row files changed`);
 console.log(`${Object.keys(next.packages).length} packages pinned`);
