@@ -112,15 +112,26 @@ function keepOnce(file, identity, readBytes) {
  */
 export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, startStream, previewSegments }) {
   const started = Date.now();
-  const head = reads.readHead({ database, piece, ref });
+  const head = await reads.readHead({ database, piece, ref });
+  // A small file is read from Files once, by its identity, and kept: every head that holds it (an edit changes a field, a grade
+  // table not at all) reads it from the cache, so a new head costs only the files that are new.
+  const readSmall = identity => {
+    const kept = join(cache, 'small', identity.replace(':', '-'));
+    if (existsSync(kept)) return readFileSync(kept);
+    const bytes = reads.readSmall(identity);
+    if (makeHashCodeHexFromBytes(bytes) !== identity) refuse(`The bytes read for ${identity} are not that file.`);
+    mkdirSync(dirname(kept), { recursive: true });
+    writeFileSync(kept, bytes);
+    return bytes;
+  };
   const dir = join(cache, 'heads', hexOf(head.head));
   const editFile = join(dir, 'edit.json');
-  keepOnce(editFile, head.editIdentity, reads.readSmall);
+  keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   let parentFile = null;
   if (head.parentEditIdentity) {
     parentFile = join(dir, 'parent-edit.json');
-    keepOnce(parentFile, head.parentEditIdentity, reads.readSmall);
+    keepOnce(parentFile, head.parentEditIdentity, readSmall);
   }
   const root = join(dir, 'root');
   mkdirSync(root, { recursive: true });
@@ -130,7 +141,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     const file = join(root, name);
     if (!existsSync(file)) {
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, IDENTITY.test(held) ? reads.readSmall(held) : held);
+      if (IDENTITY.test(held)) {
+        // A table is read from Files once by its identity and shared by every head that holds it.
+        writeFileSync(file, readSmall(held));
+      } else writeFileSync(file, held);
     }
   }
   const tables = tableNames(edit);
@@ -142,6 +156,8 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   }
   const stream = wanted.length ? await reads.startStream([...new Set(wanted.map(([, identity]) => identity))], readLabel(piece)) : null;
   for (const [name, identity] of wanted) remote.set(name, { identity, url: stream.address(identity) });
+  // A grade table is written under this head's own folder, so its path and time differ for every head; its recipe key follows its identity.
+  for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const read = Date.now();
 
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });

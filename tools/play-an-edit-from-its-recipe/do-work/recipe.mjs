@@ -32,7 +32,7 @@ export function pathResolver(editFile, root, remote = null) {
   const folders = searchFolders(editFile, root);
   const resolveName = name => {
     if (typeof name !== 'string' || !name) return null;
-    if (remote?.has(name)) return remote.get(name).url;
+    if (remote?.get(name)?.url) return remote.get(name).url;
     if (isAbsolute(name)) return existsSync(name) ? name : null;
     for (const folder of folders) if (existsSync(join(folder, name))) return join(folder, name);
     return null;
