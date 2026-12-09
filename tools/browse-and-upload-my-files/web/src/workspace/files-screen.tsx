@@ -50,7 +50,7 @@ import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../..
 import { readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { uploadFiles } from './upload';
-import { shareAction } from './sharing-sheet';
+import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { openFileLink } from './file-link';
 import { addSelectedToTrayAction } from './tray';
 import { setAsideActions } from './set-aside';

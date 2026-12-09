@@ -33,7 +33,7 @@ import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import noteList from '../../../../workspace-screens/web/src/workspace/note-list-menu.json' with { type: 'json' };
+import noteList from './note-list-menu.json' with { type: 'json' };
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
@@ -51,7 +51,7 @@ import type { SearchAnswer } from '../../../../workspace-screens/web/src/workspa
 import { setAsideActions } from '../../../../workspace-screens/web/src/workspace/set-aside';
 import { editedFact, factFields, findFactField, personFieldKinds } from '../../../../workspace-screens/web/src/workspace/file-facts.mjs';
 import { addPersonField, personFields, readFactsFromFiles, setFacts } from '../../../../workspace-screens/web/src/workspace/file-facts-store';
-import { copyPublicLink } from '../../../../workspace-screens/web/src/workspace/sharing-sheet';
+import { copyPublicLink } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { addSelectedToTrayAction } from '../../../../workspace-screens/web/src/workspace/tray';
 import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
 

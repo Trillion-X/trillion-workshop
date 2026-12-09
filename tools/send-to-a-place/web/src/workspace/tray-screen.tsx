@@ -55,7 +55,7 @@ import { routedWords } from './send-routed';
 import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { actionPicker, deviceOutbox, pickersBehind, useDeadShares, useWaitingToSend, type Action, type Folder } from './send-choices';
-import { openSharing } from './sharing-sheet';
+import { openSharing } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { addDraggedRecordsToTray, screenRowOf, tray } from './tray';
 import settings from './tray.json';

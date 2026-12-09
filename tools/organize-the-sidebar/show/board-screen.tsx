@@ -92,7 +92,7 @@ import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/
 import { FRAME_KIND, drawFrame, frameOf, type Frame } from '#workspace/put-sizes-on-board.ts';
 import { postJson, readJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
 import { publishMediaFiles } from './workspace/media-publication.ts';
-import { isShareLink, readSharedText, shareText, shareThing, stopSharing } from '#workspace/share-anything.ts';
+import { isShareLink, readSharedText, shareText, shareThing, stopSharing } from '../../share-anything/show/workspace/share-anything.ts';
 
 type BoardRecord = { address: string; value: unknown };
 type SpaceItem = { item_id: string; kind: string; title: string | null; body: unknown; withdrawn?: unknown; facts?: Record<string, unknown> };

@@ -742,7 +742,7 @@ export function mountSharedCalendarScreen(element: HTMLElement, props: { surface
     mutate: (action: import('../../../../calendar-booker/show/AvailabilityLinks').AvailabilityLinkAction, input: Record<string, unknown>, requestKey: string) =>
       postJsonByKey('/work/api/calendar/availability', { action, input: { ...input, request_key: requestKey }, request_key: requestKey }),
     onShare: async (id: string, title: string, anchor: Element | null) => {
-      (await import('./sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
+      (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
     },
     onCopy: (value: string) => copyTextToClipboard(value),
     onRefreshCalendars: () => { void readConnections(); },

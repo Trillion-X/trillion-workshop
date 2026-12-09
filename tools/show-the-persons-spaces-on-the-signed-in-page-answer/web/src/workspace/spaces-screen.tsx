@@ -481,14 +481,14 @@ const ROADS: Record<string, (road: Road, context: Context, verbs: Verbs) => Prom
     const named = road.words ? words(road.words, context) : null;
     if (named) {
       const anchor = document.activeElement;
-      (await import('./sharing-sheet')).openSharing(named, { title: (context.space as { title?: string } | undefined)?.title, anchor });
+      (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(named, { title: (context.space as { title?: string } | undefined)?.title, anchor });
       return null;
     }
     const picked = context.picked as { record_id?: string; file?: string; title?: string } | undefined;
     const record = picked?.record_id ?? (picked?.file ? `file:${picked.file}` : null);
     if (!record) throw new Error('Pick one thing to share.');
     const anchor = document.activeElement;
-    (await import('./sharing-sheet')).openSharing(record, { title: picked?.title, anchor });
+    (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(record, { title: picked?.title, anchor });
     return null;
   },
   screen: async (road, context, verbs) => {

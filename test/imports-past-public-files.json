@@ -1220,7 +1220,7 @@
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/sharing-sheet",
-      "to": "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx"
+      "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet.tsx"
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
@@ -3475,7 +3475,7 @@
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/share-anything.ts",
-      "to": "tools/workspace-screens/web/src/workspace/share-anything.ts"
+      "to": "tools/share-anything/show/workspace/share-anything.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/CollectionManagerRow.tsx",
@@ -5440,7 +5440,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/note-list-menu.json",
-      "to": "tools/workspace-screens/web/src/workspace/note-list-menu.json"
+      "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list-menu.json"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5450,7 +5450,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/sharing-sheet",
-      "to": "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx"
+      "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet.tsx"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5465,12 +5465,12 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/note-list-menu.json",
-      "to": "tools/workspace-screens/web/src/workspace/note-list-menu.json"
+      "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list-menu.json"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/recency-group.mjs",
       "spec": "../../../../workspace-screens/web/src/workspace/note-list-menu.json",
-      "to": "tools/workspace-screens/web/src/workspace/note-list-menu.json"
+      "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list-menu.json"
     },
     {
       "from": "tools/show-the-person-one-list-of-what-happened-for-them/src/person-notifications.mjs",
@@ -6348,7 +6348,7 @@
       "to": "tools/tours-screen/web/src/workspace/tours-screen.ts"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/mail-accounts.ts",
+      "from": "tools/read-and-write-mail/show/workspace/mail-accounts.ts",
       "spec": "../../../../read-and-write-mail/read-data/mail-providers.json",
       "to": "tools/read-and-write-mail/read-data/mail-providers.json"
     },

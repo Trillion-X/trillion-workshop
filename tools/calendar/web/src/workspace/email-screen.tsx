@@ -17,7 +17,7 @@ import type { Ran } from '../../../../send-requests-to-an-engine/show/workspace/
 import { forwardBody, mailAddress, mailParticipants, mailRecipients, mailThreadView, mailWebLink, replyAllRecipients, splitEmailAddresses, type MailMessage, type MailThreadView } from './mail-message';
 import { fill, MailActionBar, MailCardActions, type MailBarProps, type MailPanel, type MailPlan } from './mail-action-bar';
 import { useMailSignature } from './mail-settings';
-import { connectionTrouble, mailAccountKey, providerOf } from './mail-accounts';
+import { connectionTrouble, mailAccountKey, providerOf } from '../../../../read-and-write-mail/show/workspace/mail-accounts';
 import { readCalendarMailAccounts, runCalendarMail, type CalendarMailAccount } from './calendar-owners';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { useMailKeyOf, useMailKeys } from './mail-keys';

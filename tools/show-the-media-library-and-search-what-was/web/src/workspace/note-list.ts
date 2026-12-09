@@ -8,7 +8,7 @@
 //   1. Words are DATA (note-list-menu.json).
 //   2. A PDF is only the transcript the Files owner kept; no transcript means no PDF, said in words.
 
-import words from '../../../../workspace-screens/web/src/workspace/note-list-menu.json';
+import words from './note-list-menu.json';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

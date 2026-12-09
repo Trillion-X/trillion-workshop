@@ -254,7 +254,7 @@ const READERS: Record<string, Reader> = {
     const share = thing.share as { kind?: string; record?: string; file?: string } | undefined;
     const ref = data.share.kinds_as_space.includes(thing.kind) ? `space:${thing.id}` : share?.kind === 'record' ? share.record : share?.kind === 'file' ? `file:${share.file}` : null;
     if (!ref) return [];
-    return [{ id: 'menu:share', label: data.share.label, icon: data.share.icon, run: async target => { const anchor = document.activeElement; (await import('./sharing-sheet')).openSharing(ref, { title: target.title, anchor }); return ''; } }];
+    return [{ id: 'menu:share', label: data.share.label, icon: data.share.icon, run: async target => { const anchor = document.activeElement; (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(ref, { title: target.title, anchor }); return ''; } }];
   },
   // Every format, by category, each asking the person's AI to make the thing into it.
   async formats(thing) {

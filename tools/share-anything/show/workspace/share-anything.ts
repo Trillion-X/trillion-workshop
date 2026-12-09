@@ -13,7 +13,7 @@
 //   3. Who has access is the tool's own `access` answer; the page never keeps a second list of it.
 //   4. A text is read back from a link only through that link's own `.json` answer (readSharedText).
 
-import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import { runWorkshopTool } from '../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 export const SHARE_TOOL = 'tool:share-anything';
 const LINK_PATH = /\/share\/([^/?#]+?)(?:\.json)?(?:[/?#]|$)/;

@@ -59,7 +59,7 @@ import { BoardOf } from '../../../../organize-the-sidebar/show/workspace/board-o
 import { whereWords } from './where-words.mjs';
 import { dateText, lastRunWords } from './last-run-words.mjs';
 import workflowLooks from '../workflow-looks.json';
-import { shareAction } from './sharing-sheet';
+import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { addSelectedToTrayAction } from './tray';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 

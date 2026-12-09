@@ -1,4 +1,7 @@
 {
+  "public": [
+    "web/src/workspace/note-list-menu.json"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ],

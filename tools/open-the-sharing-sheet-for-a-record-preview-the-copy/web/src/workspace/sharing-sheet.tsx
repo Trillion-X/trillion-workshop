@@ -32,15 +32,15 @@ import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floatin
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import { mailProviders, readMailAccounts, runAsAccount, type MailAccount } from './mail-accounts';
+import { mailProviders, readMailAccounts, runAsAccount, type MailAccount } from '../../../../read-and-write-mail/show/workspace/mail-accounts';
 import { deliveryBody, deliveryOutcome, filterDestinations, formProblem, mailParts, readyPlace, sentWords, startingValues } from './note-share-plan.mjs';
 import noteShare from './note-share.json' with { type: 'json' };
 // The toast words of a copied public link are the Notes list's (note-list-menu.json), so both menus say it the same way.
-import noteList from './note-list-menu.json' with { type: 'json' };
-import { readAccess, shareThing, stopSharing, thingOf, typeOf, type Access, type ShareEntry, type ShareThing } from './share-anything';
+import noteList from '../../../../show-the-media-library-and-search-what-was/web/src/workspace/note-list-menu.json' with { type: 'json' };
+import { readAccess, shareThing, stopSharing, thingOf, typeOf, type Access, type ShareEntry, type ShareThing } from '../../../../share-anything/show/workspace/share-anything';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { isOpenToEveryone, openChoices, openedRules } from '../space-open.mjs';
+import { isOpenToEveryone, openChoices, openedRules } from './space-open.mjs';
 
 const WORDS = {
   preview: 'What they will see', places: 'Places',

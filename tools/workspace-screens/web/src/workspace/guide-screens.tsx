@@ -152,7 +152,7 @@ export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: R
       return;
     }
     // The one sharing sheet for a record the screen names (src/workspace/sharing-sheet.tsx).
-    if (action.share) { (await import('./sharing-sheet')).openSharing(action.share.record, { title: action.share.title, anchor: document.activeElement }); return; }
+    if (action.share) { (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(action.share.record, { title: action.share.title, anchor: document.activeElement }); return; }
     // A tour asked for by name, in place of any tour already running.
     if (action.tour) { emitWalkthroughEvent({ event_kind: 'walkthrough-requested', walkthrough_id: action.tour }); return; }
     // The queue road is switched off (owner-routes.json queue): a queue action sends nothing and says nothing.

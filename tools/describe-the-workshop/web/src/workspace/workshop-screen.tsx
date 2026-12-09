@@ -137,7 +137,7 @@ export function mountWorkshopToolScreen(element: HTMLElement, props: { surfaceIn
         actions: [
           // Its own screen opens as its sidebar row does: the placeable screen whose id is the tool's id (toolSurfaces).
           ...(tool.has_screen ? [act({ label: 'Open', tone: 'quiet', icon: 'ArrowUpRight' }, async () => { open(id, tool.title, { tool_id: id }); return LOCAL; })] : []),
-          ...(tool.shareable ? [act({ label: 'Share', tone: 'quiet', icon: 'Share2' }, async () => { (await import('../../../../workspace-screens/web/src/workspace/sharing-sheet')).openSharing(id, { title: tool.title, anchor: document.activeElement }); return LOCAL; })] : []),
+          ...(tool.shareable ? [act({ label: 'Share', tone: 'quiet', icon: 'Share2' }, async () => { (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(id, { title: tool.title, anchor: document.activeElement }); return LOCAL; })] : []),
           ...(tool.own ? [
             act({ label: own.rename, tone: 'quiet', icon: 'Pencil', send: { path: '', ask: { name: 'label', label: own.rename_ask, value: tool.title } } }, async values => {
               await readJson(`${API}/tool/${encodeURIComponent(id)}/rename`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: values.label }) });

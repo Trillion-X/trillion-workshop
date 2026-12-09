@@ -61,7 +61,7 @@ import { ArrangedContents } from '../../../../screen-arrangement/show/ArrangedCo
 import { subscribeRecordChanges } from '../../../../records-door/show/records';
 import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { keepFileUse, whenWatched } from './file-uses';
-import { NoteShareRow, openSharing } from './sharing-sheet';
+import { NoteShareRow, openSharing } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { DockedComposer } from './global-composer';
 import { SayAboutThis, isRecording, type PlayClock } from './say-about-this';
 import { NoteTranscript } from './note-transcript';

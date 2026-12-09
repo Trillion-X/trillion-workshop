@@ -1,7 +1,8 @@
 {
   "public": [
     "read-data/share-label.mjs",
-    "show/workspace/door-grant-screen.tsx"
+    "show/workspace/door-grant-screen.tsx",
+    "show/workspace/share-anything.ts"
   ],
   "offers": [
     {
