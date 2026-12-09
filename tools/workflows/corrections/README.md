@@ -128,3 +128,9 @@ and `edges_changed` (a list of `{before?, after?}`: an edge `before` found exact
   instead of `checks#after-lips` failing on a missing `clip_quality_ready` binding.
 Why: run 1796769923 (Dec 9 2026) waited at its checks until its corrected cut was kept by hand, and a kept cut named only
 its own bytes, so its inputs were lost when its run's scratch drained after the run completed.
+`explainer-personalised-ming-stock-voice-from-its-own-reference.json` (the same two steps): `voice_design` alone is a new speaker for
+each line (likeness between six lines 0.28 to 0.71, mean 0.49, whatever the seed). The step now makes the stock voice's reference once
+per video (`voice_design` says `stock_voice.reference_text` with the style and seed) and says every line with Ming's clone task from
+that Ming-made sound: likeness 0.80 to 0.89 on the six lines, 0.917 through `sayHere` with a Voices row holding the reference, its
+answer holding `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`. The same style, seed and words make byte-identical sound (two
+runs, one PCM hash), so the reference is the same in every video. No real person's voice is used.
