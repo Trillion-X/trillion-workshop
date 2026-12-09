@@ -34,7 +34,7 @@ import { registerLeaveCounter } from './leave-blockers';
 import { sendQueuedJob } from './queue-job';
 import { PublicAppSourcePanel } from './public-app-source-panel';
 import { putSizesOnBoard, type BoardSpace } from './put-sizes-on-board';
-import { useOfferedScreens } from './open-screen';
+import { useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 
 type DomainRecord = { type: 'CNAME' | 'TXT'; name: string; value: string };

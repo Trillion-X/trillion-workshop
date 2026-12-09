@@ -56,7 +56,7 @@ import { lessonPracticeLabel, moduleSurfaceRequest, moduleSurfaceRequestCanRetry
 import { runAddressedResourceAction } from './resource-target';
 import { guideScreen, LOCAL, type Act } from './guide-screen';
 import { communityPlacesOf, toolPlace, type Post, type Event, type TribeMember, type Tribe, type FoundTool, type CommunityView } from './community-places';
-import { goTo, openScreen } from './open-screen';
+import { goTo, openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenState, type EmptyScreenState } from '../../../../ui/show/screen-state';
 

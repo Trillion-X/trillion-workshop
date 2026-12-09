@@ -5,7 +5,7 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

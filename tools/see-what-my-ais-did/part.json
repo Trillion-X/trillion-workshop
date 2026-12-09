@@ -219,6 +219,7 @@
   "public": [
     "web/src/workspace/activity-providers.json",
     "web/src/workspace/activity-trace-view.mjs",
-    "web/src/record-reference.mjs"
+    "web/src/record-reference.mjs",
+    "web/src/workspace/record-model-view.mjs"
   ]
 }

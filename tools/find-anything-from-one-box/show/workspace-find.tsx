@@ -47,7 +47,7 @@ import { answerTarget, readInputValue } from '../../records-door/show/records';
 import { readJson } from '../../workspace-screens/web/src/workspace/api';
 import { refusal } from '../../workspace-screens/web/src/workspace/failure';
 import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentions';
-import { fileTab } from '../../workspace-screens/web/src/workspace/open-screen';
+import { fileTab } from '../../organize-the-sidebar/show/workspace/open-screen';
 import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src/workspace/search-results';
 import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sendToAllYourAis } from '../../workspace-screens/web/src/workspace/send-message';

@@ -12,7 +12,7 @@
 //      store changes and only an accepted, saved Filmcraft project offers Open. Retries reuse the same press.
 //   4. Every control is a shared part (Container, Text, Button, Select, Input, Dropzone).
 
-import { openFile } from '../../../../../workspace-screens/web/src/workspace/open-screen';
+import { openFile } from '../../../../../organize-the-sidebar/show/workspace/open-screen';
 import React from 'react';
 import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text, downloadBlob } from '../../../../../ui';
 import { LazyDropzone as Dropzone, LazyDropzoneEmptyState as DropzoneEmptyState } from '../../../../../ui/show/kibo/LazyDropzone';

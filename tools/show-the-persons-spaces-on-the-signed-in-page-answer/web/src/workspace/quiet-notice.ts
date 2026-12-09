@@ -10,7 +10,7 @@
 //   2. A quiet period already shown to the sender for a person (remembered by that period's start) is not shown again.
 //   3. Every word is DATA (quiet-send-check.json); the modes are DATA (quiet-hours.json).
 import quietModes from '../../../../run-work-later-or-on-a-repeat/do-work/quiet-hours.json' with { type: 'json' };
-import words from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json' with { type: 'json' };
+import words from './quiet-send-check.json' with { type: 'json' };
 
 export interface QuietPerson { name: string; person_ref: string; read: boolean; quiet?: boolean; opens_at_ms?: number | null; period_start_ms?: number | null; mode?: string }
 export type Remembered = Record<string, number>;

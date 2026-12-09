@@ -19,7 +19,7 @@ import { Button, Container, Switch, Text, Textarea } from '../../../../ui';
 import { DateTimePicker } from '../../../../ui/show/date-picker/DateTimePicker';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { postJson, readJson } from './api';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import looks from './post-looks.json';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

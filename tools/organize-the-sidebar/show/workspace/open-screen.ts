@@ -8,15 +8,15 @@
 //   1. A screen is named by its id in surfaces.json; nothing here lists screens.
 
 import { useEffect, useMemo, useState } from 'react';
-import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { leafBeforeAndAfter } from '../../../../organize-the-sidebar/read-data/leaf-before-and-after.mjs';
-import type { StateAction } from '../../../../ui/show/screen-state';
-import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { answerTarget, readInputValue, useBitfieldData } from '../../../../records-door/show/records';
-import type { Mount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
-import { activeRecordsSource } from '../../../../records-door/show/records-source';
-import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from '../../../../organize-the-sidebar/show/workspace/sidebar-lists';
-import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { PLACEABLE_SURFACE_MIME } from '../../../ui/show/placeable-surface-intent/placeable-surface-intent';
+import { leafBeforeAndAfter } from '../../read-data/leaf-before-and-after.mjs';
+import type { StateAction } from '../../../ui/show/screen-state';
+import { screenOfAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import { answerTarget, readInputValue, useBitfieldData } from '../../../records-door/show/records';
+import type { Mount } from './lazy-screen';
+import { activeRecordsSource } from '../../../records-door/show/records-source';
+import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from './sidebar-lists';
+import surfaces from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** One screen this person is offered, as its row reads (src/workspace/screens.mjs `surfaceOfScreenTool`). */
 export type OfferedScreen = {

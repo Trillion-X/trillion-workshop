@@ -35,7 +35,7 @@ import { readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { catalogOf, choose, createAnswers, decide, keepAsk, keptAsks, NO_PICK, rank, removeAsk, renameAsk, INSTANT_SCREENS } from '../instant-screens.mjs';
 import { fillInputs } from '../input-parsers.mjs';
 import { postJson, readJson } from './api';
-import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from './open-screen';
+import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../../records-door/show/records';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from './tool-inputs';

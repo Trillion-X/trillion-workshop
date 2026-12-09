@@ -50,7 +50,7 @@ import { readFileLookup, readJson, fileResults } from './api';
 import { sendQueuedJob } from './queue-job';
 import { previewStore } from './made-previews';
 import { reasonOf, refusal } from './failure';
-import { goTo, fileTab, openScreenOn } from './open-screen';
+import { goTo, fileTab, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { readRecordingOwnerForFileFromOwner, readRecordingMeetingAssociation, readRecordingMeetingAssociationFromOwner, replaceRecordingTranscript } from './recordings';
 import { clearRecordingMeetingContext, setRecordingMeetingContext } from '../../../../record-voice-and-meetings/do-work/record-audio-requests';
 import { meetingContextOfCalendarItem, type MeetingCalendarContext } from '../../../../record-voice-and-meetings/do-work/meeting-join-recording.ts';

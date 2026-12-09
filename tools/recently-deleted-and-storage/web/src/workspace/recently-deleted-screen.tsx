@@ -30,7 +30,7 @@ import { familyOf, previewFor } from './file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { refusal } from './failure';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { putBack } from './set-aside';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';

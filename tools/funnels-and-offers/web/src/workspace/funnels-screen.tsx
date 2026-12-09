@@ -24,7 +24,7 @@ import { FUNNELS_FOLDER as FOLDER, loadFunnel as loadFunnelFrom } from '../funne
 import { bodyOf, readFileText, readJson, readListing } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Listed = { name: string; identity: string | null };

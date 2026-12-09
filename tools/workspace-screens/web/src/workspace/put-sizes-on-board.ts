@@ -16,7 +16,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import breakpoints from '../../../../ui/show/public-app-editor/breakpoints.json';
 import { readJson } from './api';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { uploadFiles } from './upload';
 
 export const FRAME_KIND = 'frame';

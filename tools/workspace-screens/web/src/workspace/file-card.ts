@@ -27,7 +27,7 @@
 
 import data from './file-card.json';
 import { readFileLookup, readListing, fileResults } from './api';
-import { offeredScreens, openFile } from './open-screen';
+import { offeredScreens, openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { carriedOf, doOffered, offeredFor, onOfferedRan, type Offered } from './menu-rows';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';

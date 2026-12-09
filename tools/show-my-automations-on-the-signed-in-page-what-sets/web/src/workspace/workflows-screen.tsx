@@ -53,7 +53,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { askFor, reasonOf, refusal } from './failure';
-import { goTo, openScreenOn } from './open-screen';
+import { goTo, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { openAutomation } from './automation-preview-source';
 import { BoardOf } from './board-of';
 import { whereWords } from './where-words.mjs';

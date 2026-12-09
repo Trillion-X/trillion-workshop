@@ -5,7 +5,7 @@ import React from 'react';
 import { Button, Container, Text } from '../../../../ui';
 import { ExpandableTabs } from '../../../../ui/show/expandable-tabs/ExpandableTabs';
 import { ScreenState } from '../../../../ui/show/screen-state';
-import { sharedRecordReferencePage } from '../shared-record-references.mjs';
+import { sharedRecordReferencePage } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-references.mjs';
 import { contentTypeOf, familyOf, previewFor } from './file-picture';
 import { readItemJson } from './api';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

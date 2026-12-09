@@ -38,7 +38,7 @@ import { touch, trimToBudget } from '../../../../send-requests-to-an-engine/show
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage.ts';
 import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../../ui/show/request/kept-answers.ts';
 import readFingerprint from '../../../../send-requests-to-an-engine/show/read-fingerprint.json' with { type: 'json' };
-import { fingerprintOf } from '../read-fingerprint.mjs';
+import { fingerprintOf } from '../../../../send-requests-to-an-engine/show/read-fingerprint.mjs';
 
 /** What a plan refusal names: the feature row of src/plan-comparison.json the request is (`{ id, label }`), or null
  *  when the refusal is one no feature row names. */

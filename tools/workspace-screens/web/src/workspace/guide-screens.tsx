@@ -45,7 +45,7 @@ import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSe
 import {CurrentFeelSettings} from './feel-settings';
 import { emitWalkthroughEvent } from '../../../../guided-overlay/show/walkthroughs';
 import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/show/surface-placement';
-import { openAddress } from './open-screen';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { yourFiles } from './your-files';
 import { AddPages } from './add-pages';
 import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';

@@ -31,7 +31,7 @@ import data from '../../../../set-up-my-account/read-data/show-rules.json';
 import { shippedOff, shippedUnder } from '../../../../starting-set/read-data/shipped-default.mjs';
 import { changedRecord, deviceOf, everyRule, quickRule, rulesInForce, showDecision, withChanges } from '../../../../decide-when-things-show/web/src/workspace/show-rules.mjs';
 import { decideEvery } from '../../../../decide-when-things-show/web/src/workspace/show-rules-map.mjs';
-import { selfStartingToursMayShow } from './first-use-tour.mjs';
+import { selfStartingToursMayShow } from '../../../../tours-screen/web/src/workspace/first-use-tour.mjs';
 import { readInputValue, subscribeRecordChanges, updateInputValueDurably } from '../../../../records-door/show/records';
 import { loadRowFilterNow } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';

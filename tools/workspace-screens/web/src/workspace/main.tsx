@@ -55,7 +55,7 @@ import { publishUnsavedWork } from './unsaved-work';
 import { publishQuitQuestion } from './quit-question';
 import { failedState } from './failure';
 import { screens } from './screen-mounts';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountWorkspace, newWorkspaceRoot, openScreens, openSurface } from './mount-workspace';
 import { installScreenRunner, mountScreen, type Around } from './screen-runner';
 import surfaces, { screenOpenedEvent } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';

@@ -8,6 +8,7 @@
     "show/native-own-home-projection.mjs",
     "show/read-fingerprint.json",
     "show/workspace/memory-budget.ts",
-    "show/workspace/request-classes.json"
+    "show/workspace/request-classes.json",
+    "show/read-fingerprint.mjs"
   ]
 }

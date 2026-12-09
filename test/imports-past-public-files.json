@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1397,
+  "total": 1386,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -146,11 +146,6 @@
       "from": "tools/ambience/show/ambience-screen.tsx",
       "spec": "../../make-things-feel-good/show/voices-panel",
       "to": "tools/make-things-feel-good/show/voices-panel.tsx"
-    },
-    {
-      "from": "tools/ambience/show/ambience-screen.tsx",
-      "spec": "#workspace/open-screen.ts",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/ambience/show/sound-followers.ts",
@@ -1274,11 +1269,6 @@
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/sharing-sheet",
       "to": "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx"
     },
@@ -1606,11 +1596,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/mentions",
       "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
@@ -3173,11 +3158,6 @@
       "to": "tools/shared-code/src/workspace/screens.mjs"
     },
     {
-      "from": "tools/make-things-feel-good/show/ambience-screen.tsx",
-      "spec": "#workspace/open-screen.ts",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
       "from": "tools/make-things-feel-good/show/sound-followers.ts",
       "spec": "#workspace/api.ts",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
@@ -3631,11 +3611,6 @@
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
       "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace/open-screen.ts",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -4551,11 +4526,6 @@
       "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
       "spec": "#workspace/failure.ts",
       "to": "tools/workspace-screens/web/src/workspace/failure.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
-      "spec": "#workspace/open-screen.ts",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/see-what-is-being-worked-on/task-page/do-work/serve-task-pages.mjs",
@@ -5549,11 +5519,6 @@
     },
     {
       "from": "tools/show-any-file-as-itself/web/row-media-screen-mount.tsx",
-      "spec": "#workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/show-any-file-as-itself/web/row-media-screen-mount.tsx",
       "spec": "#workspace/records-door",
       "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
     },
@@ -5638,11 +5603,6 @@
       "to": "tools/workspace-screens/web/src/workspace/failure.ts"
     },
     {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/captions-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
@@ -5696,11 +5656,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
-      "spec": "../../../../../workspace-screens/web/src/workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
@@ -5766,11 +5721,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/note-list-menu.json",
       "to": "tools/workspace-screens/web/src/workspace/note-list-menu.json"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/open-screen",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -6621,11 +6571,6 @@
       "from": "tools/work-map/show/work-map-screen.tsx",
       "spec": "#workspace/failure.ts",
       "to": "tools/workspace-screens/web/src/workspace/failure.ts"
-    },
-    {
-      "from": "tools/work-map/show/work-map-screen.tsx",
-      "spec": "#workspace/open-screen.ts",
-      "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
       "from": "tools/work-out-from-bank-rows-and-receipt/src/money-out.mjs",

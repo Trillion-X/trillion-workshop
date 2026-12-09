@@ -26,7 +26,7 @@ import { readJson } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openRow, type ActivityRow, type AppMarks } from './activity-screen';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { traceRows, traceCoverage, ORIGIN_VALUES, CAPTURE_VALUES, DISPATCH_VALUES, OUTCOME_VALUES, OBSERVATION_VALUES } from './activity-trace-view.mjs';
 import { mountRecordModelInspection, RecordReference, type ModelRead } from './record-model-inspection';
 import { modelLabels, modelPart } from './record-model-view.mjs';

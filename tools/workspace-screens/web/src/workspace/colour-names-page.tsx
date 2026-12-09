@@ -17,7 +17,7 @@ import { useWorkspacePreference, writeWorkspacePreference } from '#workspace-rec
 import { Button, ColorDot, Container, Input, Text } from '../../../../ui';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { readJson } from './api';
-import { COLOUR_NAMES, coloursOf, readColourNames, renameColour } from './colour-names.mjs';
+import { COLOUR_NAMES, coloursOf, readColourNames, renameColour } from '../../../../calendar/web/src/workspace/colour-names.mjs';
 
 type Colour = { color: string; label: string };
 const words = COLOUR_NAMES.words;

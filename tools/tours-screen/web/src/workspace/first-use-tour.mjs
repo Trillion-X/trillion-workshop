@@ -9,7 +9,7 @@
 // (its `layout` and `tour` fields, src/take-me-there.json) is one the person came for too: the layout and tour it names
 // open there, so the welcome tour never draws over the tour the link asked for.
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import takeMeThere from '../../../../tours-screen/web/src/take-me-there.json' with { type: 'json' };
+import takeMeThere from '../take-me-there.json' with { type: 'json' };
 import { screenAt, screensOfQuery } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 export function selfStartingToursMayShow(pathname, search = '') {

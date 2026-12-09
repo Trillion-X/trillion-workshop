@@ -21,7 +21,7 @@ import { thingAddress } from '../../../../hand-off-jobs-between-agents/src/works
 import { readJson } from './api';
 import { readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 import { mentionRowsReading, mentionsFrom } from '../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
-import { openAddress } from './open-screen';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** A kind's look, and `hands_off`: in a space, a message mentioning one is handed to it as a job. */

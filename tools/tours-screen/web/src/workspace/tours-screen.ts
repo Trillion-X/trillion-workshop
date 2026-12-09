@@ -41,7 +41,7 @@ import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-t
 import { buildEngineReadCurrentRequestFromLabels, decodeEngineReadCurrentReply, readInputValue, sendRequestToBitfieldTarget, subscribe } from '../../../../records-door/show/records';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 type Tour = ReturnType<typeof listWalkthroughs>[number];

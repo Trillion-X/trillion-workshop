@@ -59,7 +59,7 @@ import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store
 import { Button, Container, NamedIcon, Text } from '../../../../ui';
 import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import type { ScreenRow } from './offered-screens';
-import { screenMountFor } from './open-screen';
+import { screenMountFor } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { keepNextCommitment, type CommitmentReach } from './keep-next-commitment';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';

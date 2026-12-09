@@ -28,7 +28,7 @@ import { previewStore } from './made-previews';
 import { readJson } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { openScreen, fileTab as openingFile } from './open-screen';
+import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Used = {

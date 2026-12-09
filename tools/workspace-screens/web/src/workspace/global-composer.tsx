@@ -35,7 +35,7 @@ import sayWords from '../../../../show-any-file-as-itself/web/src/workspace/say-
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { PlanNeeded } from './api';
 import { planNeededTitle, planState, reasonOf } from './failure';
 import settings from './global-composer.json';

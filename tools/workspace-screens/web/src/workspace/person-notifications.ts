@@ -28,7 +28,7 @@ import type { NotificationAction } from '../../../../ui/show/notifications/notif
 import { postJson, readJson } from './api';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
-import { openScreen, openScreenOn } from './open-screen';
+import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 

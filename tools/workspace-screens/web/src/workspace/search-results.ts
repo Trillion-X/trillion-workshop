@@ -12,7 +12,7 @@
 //   3. A place still working (a picture model starting) is asked again a few times, then the answer stands as it is.
 //   4. Every control is a shared component: record views draw the list, MediaPreview the pictures.
 
-import { fileTab } from './open-screen';
+import { fileTab } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';

@@ -55,7 +55,7 @@ import { finishHere, useHold, WaysOut } from './hold-ways-out';
 import { returnToLockedScreen } from '../../../../screen-arrangement/show/arrangement-lock';
 import { PlaceInPlace, ScreenInPlace } from './screen-in-place';
 import { refusal } from './failure';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { clipOf, finishingOf, markDone, openCard, type Open } from './needs-you';
 import { clipRangeOf, detailParts, loadSupplementalPages, linkOf, queueOf, queueThing, stepValue, successorAfterRemoval, totalOf, unavailableBatchCount, wayOf, type NeedsAnswer, type NeedsCard, type NeedsSection } from './waiting-queue';
 import waitingOnYou from '../waiting-on-you.json';

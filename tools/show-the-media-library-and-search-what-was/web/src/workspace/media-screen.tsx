@@ -22,7 +22,7 @@
 //      with every name it has out of view into Recently Deleted or Archived; the library leaves it out until put back.
 //   5. Every control is a shared component (record views, notifications, loading and failed states).
 
-import { fileTab as openingFile } from '../../../../workspace-screens/web/src/workspace/open-screen';
+import { fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { Button } from '../../../../ui';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';

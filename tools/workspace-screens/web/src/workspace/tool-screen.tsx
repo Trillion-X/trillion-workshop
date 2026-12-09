@@ -34,7 +34,7 @@ import { mountScreenState, releaseScreenState } from '../../../../ui/show/screen
 import { slotOf } from '../../../../ui/show/pane-slots';
 import type { JsonSchema } from '../../../../ui';
 import { readJson, READ_MOST_MS } from './api';
-import { screenMountFor } from './open-screen';
+import { screenMountFor } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
@@ -46,7 +46,7 @@ import { offeredRow } from './offered-rows';
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
 import { failedState } from './failure';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { ToolInputSchema } from './tool-inputs';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { toolScreenRequest } from './tool-screen-requests.mjs';

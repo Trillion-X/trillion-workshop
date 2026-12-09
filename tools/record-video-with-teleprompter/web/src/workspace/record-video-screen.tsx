@@ -36,7 +36,7 @@ import { currentLiveRecording, subscribeToLiveRecording } from '../../../../reco
 import { recordingSessionFromPlan } from '../../../../record-video/do-work/recording-session-from-presentation-plan.mjs';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { writeInputValue } from '../../../../records-door/show/records';
 import { recordFrom } from './recordings';
 import { mirroredView, scriptFor, scriptFromWords, takeScript, viewSegments } from './recording.mjs';

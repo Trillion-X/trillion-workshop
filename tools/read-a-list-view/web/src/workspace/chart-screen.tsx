@@ -30,7 +30,7 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { keepInPlacement, keptIn } from '../../../../ui/show/placement-kept/placement-kept';
 import { readJson } from './api';
 import { refusal } from './failure';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 

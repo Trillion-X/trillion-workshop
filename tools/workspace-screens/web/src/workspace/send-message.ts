@@ -23,7 +23,7 @@ import { uploadFiles } from './upload';
 import { linkPreviewProps, readLink } from './read-link';
 import settings from '../../../../messages-screen/web/src/workspace/message-files.json';
 import { seedRoute } from './send-to-seeds';
-import { admitAttachments } from '../attachment-admission.mjs';
+import { admitAttachments } from '../../../../admit-attachments-to-a-message/src/attachment-admission.mjs';
 
 /** What the person wrote, with each pasted link on its own line after it. */
 export const wordsWithLinks = (draft: ComposerDraft) => [draft.text, ...draft.links].filter(part => part.trim()).join('\n');

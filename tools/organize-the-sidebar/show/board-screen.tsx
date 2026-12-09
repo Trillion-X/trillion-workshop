@@ -80,7 +80,7 @@ import { Container } from '../../ui/index.ts';
 import { answerTarget, makeHashCodeHexFromBytes, readInputValue, readTrustedRuntimePartitionIfPresent, showRecords } from '#workspace-records';
 import { onStoreChange } from '../../records-door/show/store-changes.ts';
 import { openLiveRoom, type LiveRoom } from '../../records-door/show/live-room.ts';
-import { offeredScreens, openScreenOn } from '#workspace/open-screen.ts';
+import { offeredScreens, openScreenOn } from './workspace/open-screen.ts';
 import { buildEngineWriteBatchRequestFromLabels, placeOf, placedLabel, sendRequestToBitfieldTarget } from '#workspace-records';
 import { sectionsToContent } from '../../documents/index.ts';
 import { LIVE_SURFACE_FOOTPRINT } from './placeable-surface-shelf.ts';

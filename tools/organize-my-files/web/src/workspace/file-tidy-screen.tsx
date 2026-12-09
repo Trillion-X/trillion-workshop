@@ -22,7 +22,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import settings from '../file-tidy.json';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
-import { goTo } from './open-screen';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

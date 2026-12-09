@@ -38,12 +38,12 @@ import { showOf, useShowChange } from '../../../../ui/show/show-rules/show-of';
 import { postJson, readJson } from './api';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 import { bytesAddress } from './file-picture';
-import { openAddress } from './open-screen';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordSource } from './record-source';
 import { yourFiles } from './your-files';
 import { encodeRecord } from '../../../../ui/show/record-picker/record-value.ts';
 import { batchRows } from '../../../../hold-one-thing-until-done/read-data/needs-you-hold.mjs';
-import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from './waiting-queue';
+import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
 import { announceWaitingItemsCompleted } from '../../../../what-is-waiting-on-me/web/src/workspace/linked-ask';
 import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/read-data/declared-effects.ts';
 import { readTheseAgain } from '../../../../records-door/show/store-changes';
@@ -51,7 +51,7 @@ import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-y
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { refusal } from './failure';
 
-export type { NeedsAnswer, NeedsCard, NeedsSection } from './waiting-queue';
+export type { NeedsAnswer, NeedsCard, NeedsSection } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
 export type Open = (screen: string, title?: string, input?: Record<string, unknown>) => void;
 
 const said = waitingOnYou.presentation.words.needs_you;

@@ -16,7 +16,7 @@
 
 import { mountScreenState } from '../../../../ui/show/screen-state';
 import type { ScreenProps, Unmount, WarmMount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
-import { offeredScreens, goTo, surfaceOf, setScreenMountLookup } from './open-screen';
+import { offeredScreens, goTo, surfaceOf, setScreenMountLookup } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountScreenArranged, provideLeadMount } from './screen-own-arrangement';
 
 type Request = { sourceBytes?: { address_label?: string }; screenPlace?: HTMLElement | { element: HTMLElement }; props?: ScreenProps };

@@ -18,7 +18,7 @@ import * as React from 'react';
 import { Button, Container } from '../../../../ui';
 import { QueueJobButton } from '../../../../ui/show/queue-job/QueueJobButton';
 import { JobRun } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { queueJobProps } from './queue-job';
 import { writeScriptJob } from './recording.mjs';
 

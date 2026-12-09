@@ -19,7 +19,7 @@ import { fill, MailActionBar, MailCardActions, type MailBarProps, type MailPanel
 import { useMailSignature } from './mail-settings';
 import { connectionTrouble, mailAccountKey, providerOf } from './mail-accounts';
 import { readCalendarMailAccounts, runCalendarMail, type CalendarMailAccount } from './calendar-owners';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { useMailKeyOf, useMailKeys } from './mail-keys';
 import { changeMailTask, completeMailTask, duplicateMailTask, ensureMailTask, findMailTask, mailSourceId, readTaskLists, scheduleMailTask, unscheduleMailTask, type MailTask } from './mail-task';
 import type { CommandTable } from '../../../../ui/show/command-table/command-table';

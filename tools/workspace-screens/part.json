@@ -22,7 +22,6 @@
     ],
     "page_once": [
       "web/src/workspace/api.ts",
-      "web/src/workspace/open-screen.ts",
       "web/src/workspace/screen-runner.ts",
       "web/src/workspace/host-channel.ts"
     ]

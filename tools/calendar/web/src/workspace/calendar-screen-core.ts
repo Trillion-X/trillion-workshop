@@ -12,7 +12,7 @@ import screenData from './shared-calendar.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { postJson } from './api';
-import { openAddress, openScreen } from './open-screen';
+import { openAddress, openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { CalendarSelection } from './calendar-controls';
 
 const words = screenData.words;

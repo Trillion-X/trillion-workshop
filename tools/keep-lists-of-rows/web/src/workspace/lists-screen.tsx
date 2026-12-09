@@ -27,7 +27,7 @@ import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { chooseFileViewer } from '../../../../ui/show/file-preview/choose-file-viewer';
 import { previewStore } from './made-previews';
 import { bytesAddress, baseName, contentTypeOf, familyOf, previewFor } from './file-picture';
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { mountRecordViews, type FieldDescriptor, type RecordChange, type RecordNesting } from '../../../../ui/show/record-views/record-views';
 import { loadingLayoutFor } from '../../../../ui/show/record-views/loading-layout';
@@ -46,7 +46,7 @@ import type {SavedRecordView} from '../../../../ui/show/record-views/record-view
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import type { RuleGroup } from '../../../../ui/show/rule-filter/rule-tree';
-import { goTo, openScreenOn, openAddress } from './open-screen';
+import { goTo, openScreenOn, openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordSource } from './record-source';
 import type { RecordFrom, RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
 import { addSelectedToTrayAction } from './tray';

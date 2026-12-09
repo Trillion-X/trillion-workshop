@@ -56,7 +56,7 @@ import { reasonOf, refusal } from './failure';
 import { uploadFiles } from './upload';
 import { actionPicker, deviceOutbox, pickersBehind, useDeadShares, useWaitingToSend, type Action, type Folder } from './send-choices';
 import { openSharing } from './sharing-sheet';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { addDraggedRecordsToTray, screenRowOf, tray } from './tray';
 import settings from './tray.json';
 

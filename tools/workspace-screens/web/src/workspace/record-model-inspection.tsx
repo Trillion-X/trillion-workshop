@@ -13,11 +13,11 @@ import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { readJson } from './api';
 import { refusal } from './failure';
-import { openScreenOn, useOfferedScreens } from './open-screen';
+import { openScreenOn, useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { traceReferenceTarget } from '../../../../see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs';
 import { modelRelations, modelLabels, modelAnchors, modelAnchorTarget, modelReferenceTarget, modelValueTree, modelValueFields,
-  modelValueCollections, modelValueSelection, modelScopedAnchors, modelPathLabel, modelValueIsCollection } from './record-model-view.mjs';
+  modelValueCollections, modelValueSelection, modelScopedAnchors, modelPathLabel, modelValueIsCollection } from '../../../../see-what-my-ais-did/web/src/workspace/record-model-view.mjs';
 
 export type ModelRead = {
   id: string; requested_id?: string; type?: string | null;

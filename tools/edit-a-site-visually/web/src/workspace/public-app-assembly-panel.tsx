@@ -4,7 +4,7 @@ import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, Sele
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { checkedProjectForTarget, changeSourceTargets, removeCheckedSource } from './public-app-assembly-model.mjs';
 import { readJson } from './api';
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 type Target = 'web' | 'ios' | 'macos';
 type NativeOutputKind = 'preview' | 'xcode-project';

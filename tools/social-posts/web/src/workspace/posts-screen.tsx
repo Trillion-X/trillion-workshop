@@ -29,7 +29,7 @@
 //   4. Every element is a shared part (record views, Container, Text, Badge, Button, the queue-job button, the shared
 //      loading, empty and failed states); this file writes no markup.
 
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import * as React from 'react';
 import { Badge, Button, Container, QueueJobButton, SchemaValueView, Text, Textarea, type BadgeProps } from '../../../../ui';
 import { RecordViews, type BulkAction, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';

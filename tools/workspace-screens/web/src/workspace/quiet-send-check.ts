@@ -18,7 +18,7 @@
 import words from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json' with { type: 'json' };
 import { postJson } from './api';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
-import { quietNotice, type QuietPerson, type Remembered } from './quiet-notice';
+import { quietNotice, type QuietPerson, type Remembered } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-notice';
 
 /** Looks before a send. Resolves the notice to show (and remembers it as shown), or null when the message may go. */
 export async function quietHold(spaceId: string, mentions: readonly { kind: string; label: string }[], now: number = Date.now()): Promise<string | null> {

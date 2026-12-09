@@ -55,7 +55,7 @@ import { openFileLink } from './file-link';
 import { addSelectedToTrayAction } from './tray';
 import { setAsideActions } from './set-aside';
 import { askSearch, openResult, placeViews, searchFields, type SearchAnswer, type SearchResult } from './search-results';
-import { openScreen, fileTab as openingFile } from './open-screen';
+import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from './queue-job';
 import tidySettings from '../file-tidy.json';
 import words from './files-words.json';

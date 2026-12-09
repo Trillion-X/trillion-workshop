@@ -41,7 +41,7 @@ import { onShowChange, showOf } from '../../../../ui/show/show-rules/show-of';
 import { actionTree } from '../action-folders.mjs';
 import { accountBucket, postJson, readJson } from './api';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
-import { offeredScreens, openScreenOn } from './open-screen';
+import { offeredScreens, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { actionPicker, type Action, type Folder } from './action-picker';
 import { onCatchUpChange } from '../../../../ui/show/catch-up';
 import { versionsRows } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';

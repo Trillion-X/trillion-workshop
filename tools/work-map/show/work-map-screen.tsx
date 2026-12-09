@@ -39,7 +39,7 @@ import settings from '../../see-what-is-being-worked-on/read-data/work-map-sourc
 import providerNames from '../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import { readJson } from '#workspace/api.ts';
 import { refusal } from '#workspace/failure.ts';
-import { openScreen, openScreenOn } from '#workspace/open-screen.ts';
+import { openScreen, openScreenOn } from '../../organize-the-sidebar/show/workspace/open-screen.ts';
 import { recordFilter } from '../../formula-engine/show/record-filter.ts';
 import { AI_WORK, onStoreChange } from '../../records-door/show/store-changes.ts';
 

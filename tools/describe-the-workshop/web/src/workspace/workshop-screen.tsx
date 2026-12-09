@@ -34,7 +34,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson, postJsonByKey } from '../../../../workspace-screens/web/src/workspace/api';
 import { askFor, refusal } from '../../../../workspace-screens/web/src/workspace/failure';
-import { goTo, openFile } from '../../../../workspace-screens/web/src/workspace/open-screen';
+import { goTo, openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { guideScreen, LOCAL, type Act } from '../../../../workspace-screens/web/src/workspace/guide-screen';
 import { inputFields, inputOf, type ToolInput, type ToolInputSchema } from '../../../../workspace-screens/web/src/workspace/tool-inputs';
 import looks from '../../../../workspace-screens/web/src/workshop-looks.json';

@@ -41,7 +41,7 @@ import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { focusChoices, focusNow, onFocusChange, type Dimension } from './scope-focus';
-import { openAddress, openScreen, openScreenOn } from './open-screen';
+import { openAddress, openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { runCalendarBatchRemoval } from './calendar-batch-actions.mjs';
 import { recordConfigurationSource } from './record-configurations';
