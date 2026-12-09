@@ -67,3 +67,25 @@ test('writing the pinned files keeps a pin at the same address and version, read
   assert.ok(manifestProblems({ packages: { 'node_modules/gone': made.packages['node_modules/kit'] } }, lock).some(line => line.includes('node_modules/gone')));
   assert.equal(installs(lock.packages['node_modules/dev']), false);
 });
+
+test('ordinary pin refresh cannot activate a newer strict manifest contract; activated projection stays source-derived even when empty', async () => {
+  const lock = { packages: {} };
+  const previous = { _what: 'legacy', programs: { node: { version: '26.13.0' } }, packages: {} };
+  const fetchBytes = async () => { throw new Error('unexpected fetch'); };
+  let derivations = 0;
+  const deriveProgramUses = () => { derivations++; return { 'tool:example': ['node'] }; };
+  const legacy = await writePinnedFiles({ lock, previous, fetchBytes, deriveProgramUses });
+  assert.deepEqual(legacy, previous);
+  assert.equal(derivations, 0);
+  assert.equal(Object.hasOwn(legacy, 'program_uses'), false);
+  const active = await writePinnedFiles({ lock, previous: { ...legacy, program_uses: {} }, fetchBytes, deriveProgramUses });
+  assert.deepEqual(active.program_uses, { 'tool:example': ['node'] });
+  assert.equal(derivations, 1);
+  assert.equal(active.programs, previous.programs);
+  const empty = await writePinnedFiles({ lock, previous: active, fetchBytes, deriveProgramUses: () => ({}) });
+  assert.deepEqual(empty.program_uses, {});
+  assert.equal(Object.hasOwn(empty, 'program_uses'), true);
+  const restored = await writePinnedFiles({ lock, previous: empty, fetchBytes, deriveProgramUses });
+  assert.deepEqual(restored, active);
+  assert.equal(derivations, 2);
+});
