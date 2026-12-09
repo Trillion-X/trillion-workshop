@@ -88,8 +88,8 @@ class HearingQueue(unittest.TestCase):
         from contextlib import redirect_stdout
         with tempfile.TemporaryDirectory() as d:
             first, second = os.path.join(d,'first.json'), os.path.join(d,'second.json')
-            jobs = ''.join(json.dumps({'wav':'a.wav','out':p})+'\\n' for p in (first,second))
-            with mock.patch.object(sys,'stdin',io.StringIO(jobs)), redirect_stdout(io.StringIO()), \\
+            jobs = ''.join(json.dumps({'wav':'a.wav','out':p})+'\n' for p in (first,second))
+            with mock.patch.object(sys,'stdin',io.StringIO(jobs)), redirect_stdout(io.StringIO()), \
                  mock.patch.object(whisper_here,'hear',side_effect=[{'duration':0.5,'range':[0,0.5],'heard_whole':False,'segments':[]}, {'segments':[]}]):
                 hearing_queue.main()
             with open(first) as f:
