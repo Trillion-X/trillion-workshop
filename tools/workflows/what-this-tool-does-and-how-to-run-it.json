@@ -2812,6 +2812,36 @@
               "steps": 8,
               "wall_ms": 15000
             }
+          },
+          {
+            "id": "a-service-told-a-change",
+            "on": {
+              "fact": {
+                "kind": "something-changed",
+                "from": [
+                  "sender"
+                ]
+              }
+            },
+            "budget": {
+              "steps": 40,
+              "wall_ms": 2400000
+            }
+          },
+          {
+            "id": "a-tool-ran",
+            "on": {
+              "fact": {
+                "kind": "tool-ran",
+                "from": [
+                  "door"
+                ]
+              }
+            },
+            "budget": {
+              "steps": 2,
+              "wall_ms": 120000
+            }
           }
         ],
         "needs": {
