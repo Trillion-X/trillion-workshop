@@ -1,0 +1,261 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "person_sees_names_the_version_shown",
+  "why": "A stand or a correction named the cut by its file or by words, so a correction could be made on an older cut and the person's words could not be tied to the version they judged (v25 reopened v23). The person-sees steps now answer the version id shown and keep each stand on the cut under that version id (One History plan V4, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "person-sees",
+      "original_step_sha256": "ac0ecc46c46f24033a8c89d33e4aedaf5f6973933308db6ea963be4e7606b003",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+          "text_after": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step. The cut shown is one version of the piece's one history (the project_folder:PIECE_ID thing in tool:merge-changes-from-branches; things.head is the head of its main ref): answer version, that version id, and keep each stand on the cut with tool:keep-where-you-stand naming that version id as its artifact_ref, so every word the person says about a cut names the version they judged, and their correction is made on top of that version (its parent), never on an older one."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "anyOf"
+          ],
+          "value_before": [
+            {
+              "required": [
+                "shown",
+                "stands"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "required": [
+                "shown",
+                "stands",
+                "version"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the piece the shown cut is (the head of its main ref when shown)"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+          "text_after": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step. The cut shown is one version of the piece's one history (the project_folder:PIECE_ID thing in tool:merge-changes-from-branches; things.head is the head of its main ref): answer version, that version id, and keep each stand on the cut with tool:keep-where-you-stand naming that version id as its artifact_ref, so every word the person says about a cut names the version they judged, and their correction is made on top of that version (its parent), never on an older one."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "anyOf"
+          ],
+          "value_before": [
+            {
+              "required": [
+                "shown",
+                "stands"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "required": [
+                "shown",
+                "stands",
+                "version"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the piece the shown cut is (the head of its main ref when shown)"
+          }
+        }
+      ],
+      "corrected_step_sha256": "2c1e1b44053b26a19713b9822834249735e1db3590e6f61fcc7f350a0c03960e"
+    },
+    {
+      "step": "person-sees#again",
+      "original_step_sha256": "be43d087fb38ac58cedd51a70a73b42654dbe3b0ff027c20a52387c6fc356483",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+          "text_after": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step. The cut shown is one version of the piece's one history (the project_folder:PIECE_ID thing in tool:merge-changes-from-branches; things.head is the head of its main ref): answer version, that version id, and keep each stand on the cut with tool:keep-where-you-stand naming that version id as its artifact_ref, so every word the person says about a cut names the version they judged, and their correction is made on top of that version (its parent), never on an older one."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "anyOf"
+          ],
+          "value_before": [
+            {
+              "required": [
+                "shown",
+                "stands"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "required": [
+                "shown",
+                "stands",
+                "version"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the piece the shown cut is (the head of its main ref when shown)"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step.",
+          "text_after": "ctly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step. The cut shown is one version of the piece's one history (the project_folder:PIECE_ID thing in tool:merge-changes-from-branches; things.head is the head of its main ref): answer version, that version id, and keep each stand on the cut with tool:keep-where-you-stand naming that version id as its artifact_ref, so every word the person says about a cut names the version they judged, and their correction is made on top of that version (its parent), never on an older one."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "anyOf"
+          ],
+          "value_before": [
+            {
+              "required": [
+                "shown",
+                "stands"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "required": [
+                "shown",
+                "stands",
+                "version"
+              ]
+            },
+            {
+              "required": [
+                "decision",
+                "decided_by"
+              ]
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "version"
+          ],
+          "value_after": {
+            "type": "string",
+            "pattern": "^1f:[0-9a-f]{64}$",
+            "description": "The version id of the piece the shown cut is (the head of its main ref when shown)"
+          }
+        }
+      ],
+      "corrected_step_sha256": "5c52d6d5c69ed14f9eb9f53ad7649bd039333721c9d235889218e9c35a1fd407"
+    }
+  ]
+}

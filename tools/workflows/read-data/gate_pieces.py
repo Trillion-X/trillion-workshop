@@ -40,6 +40,17 @@ def parse_header(header_file: Path, heading: str) -> dict[str, str]:
     return out
 
 
+def piece_version(lib: Library, piece: Path) -> str | None:
+    """The version id the piece folder is (the version of the thing's history it was made from, such as the head of its main ref), read from the
+    header field the schema names in piece.header.version_field; None when the schema names no such field or the header gives no value. A row
+    records the version it judged, and a row of another version than the piece's is stale."""
+    field = lib.piece_header.get('version_field')
+    if not field:
+        return None
+    header = parse_header(piece.expanduser().resolve() / lib.piece_header['file'], lib.piece_header['heading'])
+    return header.get(field, '').strip() or None
+
+
 def header_tags(header: dict[str, str], cfg: dict) -> set[str]:
     """The tags a header's tag fields hold (words in parentheses are comments), plus the tags those imply (`kind:*` implies for any `kind:` tag)."""
     tags: set[str] = set()

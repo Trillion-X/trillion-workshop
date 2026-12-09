@@ -1,0 +1,783 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "publish_and_learn_keep_the_piece_history",
+  "why": "Delivery shapes, A/B hooks and the accepted cut lived as loose files beside the piece. They are now refs of the piece's one history: release/accepted/<id8> frozen on accept, variant/<shape> long-lived and never merged into main, try/<name> merged or dropped at learn (One History plan V5, Dec 9 2026).",
+  "steps": [
+    {
+      "step": "publish",
+      "original_step_sha256": "f90059af8542dcc37e582866134789289cd8a90ddaf250c70d1545ce56ff0d17",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "s word, never our internal word. Say a buyer phrase as the viewer's own words or question; never say where it came from.",
+          "text_after": "s word, never our internal word. Say a buyer phrase as the viewer's own words or question; never say where it came from. The piece has one history: the project_folder:PIECE_ID thing in tool:merge-changes-from-branches (main is its line; things.head is the head of main). Before the first post, mark the accepted version, the version person-sees answered (else the head of main): run the tool with {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id], by, run}. The owner's rule row ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. A destination that needs another shape or length (16x9, 1x1, 15s) is a delivery variant on its own long-lived ref variant/<shape>: branch it once from the accepted version, then record that shape's edit with {op: record, ref: variant/<shape>, parent: its head}; a variant is never merged into main (ref_rule:*:main-never-takes-a-variant refuses it). Each hook variant placed as the test step said is an experiment on try/<name>: branch it from main and record it there; the learn step merges the winner and drops the rest. Answer history: the thing, accepted {ref, version}, variants [{shape, ref, version}] and tries [{ref, version}]."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "approval",
+            "posts",
+            "release_record"
+          ],
+          "value_after": [
+            "approval",
+            "posts",
+            "release_record",
+            "history"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "history"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "thing",
+              "accepted",
+              "variants",
+              "tries"
+            ],
+            "description": "The piece's one history in tool:merge-changes-from-branches: the accepted release, the delivery variants and the experiments",
+            "properties": {
+              "thing": {
+                "type": "string",
+                "pattern": "^project_folder:.+"
+              },
+              "accepted": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "version"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^release/accepted/[0-9a-f]{8}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shape",
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^variant/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "tries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^try/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "s word, never our internal word. Say a buyer phrase as the viewer's own words or question; never say where it came from.",
+          "text_after": "s word, never our internal word. Say a buyer phrase as the viewer's own words or question; never say where it came from. The piece has one history: the project_folder:PIECE_ID thing in tool:merge-changes-from-branches (main is its line; things.head is the head of main). Before the first post, mark the accepted version, the version person-sees answered (else the head of main): run the tool with {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id], by, run}. The owner's rule row ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. A destination that needs another shape or length (16x9, 1x1, 15s) is a delivery variant on its own long-lived ref variant/<shape>: branch it once from the accepted version, then record that shape's edit with {op: record, ref: variant/<shape>, parent: its head}; a variant is never merged into main (ref_rule:*:main-never-takes-a-variant refuses it). Each hook variant placed as the test step said is an experiment on try/<name>: branch it from main and record it there; the learn step merges the winner and drops the rest. Answer history: the thing, accepted {ref, version}, variants [{shape, ref, version}] and tries [{ref, version}]."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "approval",
+            "posts",
+            "release_record"
+          ],
+          "value_after": [
+            "approval",
+            "posts",
+            "release_record",
+            "history"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "history"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "thing",
+              "accepted",
+              "variants",
+              "tries"
+            ],
+            "description": "The piece's one history in tool:merge-changes-from-branches: the accepted release, the delivery variants and the experiments",
+            "properties": {
+              "thing": {
+                "type": "string",
+                "pattern": "^project_folder:.+"
+              },
+              "accepted": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "version"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^release/accepted/[0-9a-f]{8}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shape",
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^variant/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "tries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^try/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "19c0f3e580d3800f0a57002cc4333afa632c1c65a8cbc3ac5f05a002ed0ffd7b"
+    },
+    {
+      "step": "publish#again",
+      "original_step_sha256": "7836b39754b9c46ca557d35587e60b353cbeed03e8443927efa3f82e8124c90f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "text_after": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. The piece has one history: the project_folder:PIECE_ID thing in tool:merge-changes-from-branches (main is its line; things.head is the head of main). Before the first post, mark the accepted version, the version person-sees answered (else the head of main): run the tool with {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id], by, run}. The owner's rule row ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. A destination that needs another shape or length (16x9, 1x1, 15s) is a delivery variant on its own long-lived ref variant/<shape>: branch it once from the accepted version, then record that shape's edit with {op: record, ref: variant/<shape>, parent: its head}; a variant is never merged into main (ref_rule:*:main-never-takes-a-variant refuses it). Each hook variant placed as the test step said is an experiment on try/<name>: branch it from main and record it there; the learn step merges the winner and drops the rest. Answer history: the thing, accepted {ref, version}, variants [{shape, ref, version}] and tries [{ref, version}]."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "approval",
+            "posts",
+            "release_record"
+          ],
+          "value_after": [
+            "approval",
+            "posts",
+            "release_record",
+            "history"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "history"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "thing",
+              "accepted",
+              "variants",
+              "tries"
+            ],
+            "description": "The piece's one history in tool:merge-changes-from-branches: the accepted release, the delivery variants and the experiments",
+            "properties": {
+              "thing": {
+                "type": "string",
+                "pattern": "^project_folder:.+"
+              },
+              "accepted": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "version"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^release/accepted/[0-9a-f]{8}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shape",
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^variant/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "tries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^try/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "text_after": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. The piece has one history: the project_folder:PIECE_ID thing in tool:merge-changes-from-branches (main is its line; things.head is the head of main). Before the first post, mark the accepted version, the version person-sees answered (else the head of main): run the tool with {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id], by, run}. The owner's rule row ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. A destination that needs another shape or length (16x9, 1x1, 15s) is a delivery variant on its own long-lived ref variant/<shape>: branch it once from the accepted version, then record that shape's edit with {op: record, ref: variant/<shape>, parent: its head}; a variant is never merged into main (ref_rule:*:main-never-takes-a-variant refuses it). Each hook variant placed as the test step said is an experiment on try/<name>: branch it from main and record it there; the learn step merges the winner and drops the rest. Answer history: the thing, accepted {ref, version}, variants [{shape, ref, version}] and tries [{ref, version}]."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "approval",
+            "posts",
+            "release_record"
+          ],
+          "value_after": [
+            "approval",
+            "posts",
+            "release_record",
+            "history"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "history"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "thing",
+              "accepted",
+              "variants",
+              "tries"
+            ],
+            "description": "The piece's one history in tool:merge-changes-from-branches: the accepted release, the delivery variants and the experiments",
+            "properties": {
+              "thing": {
+                "type": "string",
+                "pattern": "^project_folder:.+"
+              },
+              "accepted": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "version"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^release/accepted/[0-9a-f]{8}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shape",
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^variant/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "tries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^try/.+"
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^1f:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "d340088855f8559c40883770ab25f052a07f6398d138049e273c2cb872ee2b83"
+    },
+    {
+      "step": "learn",
+      "original_step_sha256": "1606d209fe7ddaf318597208ee5c1c418b5965bec409df35cb8d1e13b90f295c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "text_after": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Settle each experiment the publish step opened (its history.tries): the winner's try/<name> is merged into main with tool:merge-changes-from-branches {op: merge, database, thing, into: main, from: [try/<name>], by, run} (a conflict waits on its conflict ref and is settled with op resolve), and every other try is dropped: never merged, left in the history with why. An inconclusive test merges none and drops none: each stays open with why. Answer tries: [{ref, outcome, version, why}], empty when the piece had none."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger"
+          ],
+          "value_after": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger",
+            "tries"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "tries"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Each experiment of the piece (try/<name>) and what became of it",
+            "items": {
+              "type": "object",
+              "required": [
+                "ref",
+                "outcome",
+                "why"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^try/.+"
+                },
+                "outcome": {
+                  "enum": [
+                    "merged",
+                    "dropped",
+                    "open"
+                  ]
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "inutes it missed (standing_rule:content-is-made-within-its-time-target, grade_rule:run-finished-within-its-time-target).",
+          "text_after": "inutes it missed (standing_rule:content-is-made-within-its-time-target, grade_rule:run-finished-within-its-time-target). Settle each experiment the publish step opened (its history.tries): the winner's try/<name> is merged into main with tool:merge-changes-from-branches {op: merge, database, thing, into: main, from: [try/<name>], by, run} (a conflict waits on its conflict ref and is settled with op resolve), and every other try is dropped: never merged, left in the history with why. An inconclusive test merges none and drops none: each stays open with why. Answer tries: [{ref, outcome, version, why}], empty when the piece had none."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger"
+          ],
+          "value_after": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger",
+            "tries"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "tries"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Each experiment of the piece (try/<name>) and what became of it",
+            "items": {
+              "type": "object",
+              "required": [
+                "ref",
+                "outcome",
+                "why"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^try/.+"
+                },
+                "outcome": {
+                  "enum": [
+                    "merged",
+                    "dropped",
+                    "open"
+                  ]
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "3fc3942e1fa235c99f5565c9fd22633aee9ae7a85bf530e933ebeea1311fb5cd"
+    },
+    {
+      "step": "learn#again",
+      "original_step_sha256": "8f76a99f1dd6d79cd03b629781880e31ac14a7d577617ebfb1c5da83a582f846",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "text_after": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Settle each experiment the publish step opened (its history.tries): the winner's try/<name> is merged into main with tool:merge-changes-from-branches {op: merge, database, thing, into: main, from: [try/<name>], by, run} (a conflict waits on its conflict ref and is settled with op resolve), and every other try is dropped: never merged, left in the history with why. An inconclusive test merges none and drops none: each stays open with why. Answer tries: [{ref, outcome, version, why}], empty when the piece had none."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger"
+          ],
+          "value_after": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger",
+            "tries"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "tries"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Each experiment of the piece (try/<name>) and what became of it",
+            "items": {
+              "type": "object",
+              "required": [
+                "ref",
+                "outcome",
+                "why"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^try/.+"
+                },
+                "outcome": {
+                  "enum": [
+                    "merged",
+                    "dropped",
+                    "open"
+                  ]
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit.",
+          "text_after": "r's rows for this step, handed): each is a rule the person set; name the ids you applied and say where one does not fit. Settle each experiment the publish step opened (its history.tries): the winner's try/<name> is merged into main with tool:merge-changes-from-branches {op: merge, database, thing, into: main, from: [try/<name>], by, run} (a conflict waits on its conflict ref and is settled with op resolve), and every other try is dropped: never merged, left in the history with why. An inconclusive test merges none and drops none: each stays open with why. Answer tries: [{ref, outcome, version, why}], empty when the piece had none."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger"
+          ],
+          "value_after": [
+            "readbacks",
+            "winner",
+            "learning",
+            "ledger",
+            "tries"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "tries"
+          ],
+          "value_after": {
+            "type": "array",
+            "description": "Each experiment of the piece (try/<name>) and what became of it",
+            "items": {
+              "type": "object",
+              "required": [
+                "ref",
+                "outcome",
+                "why"
+              ],
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^try/.+"
+                },
+                "outcome": {
+                  "enum": [
+                    "merged",
+                    "dropped",
+                    "open"
+                  ]
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "07fbb3d760a006a51a26c4633cbf4b4667bde8601d79f01f2d42b9044d99600e"
+    }
+  ]
+}
