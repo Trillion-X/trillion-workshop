@@ -40,7 +40,7 @@ import { readStartupRecords, showRecords } from '../../../../records-door/show/r
 import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
-import { toolScreenRequest } from './tool-screen-requests.mjs';
+import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers.ts';
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).

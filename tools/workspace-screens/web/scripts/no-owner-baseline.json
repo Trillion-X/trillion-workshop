@@ -181,8 +181,8 @@
     "tools/workspace-screens/web/src/workspace/add-pages.json /work/api/sidebar",
     "tools/workspace-screens/web/src/workspace/add-pages.json /work/api/sidebar/change",
     "tools/workspace-screens/web/src/workspace/ask-my-ai.ts /work/api/job-run",
-    "tools/workspace-screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows",
-    "tools/workspace-screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows/preview/",
+    "tools/screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows",
+    "tools/screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows/preview/",
     "tools/workspace-screens/web/src/workspace/device-copy.ts /work/api/records/find",
     "tools/workspace-screens/web/src/workspace/device-facts.ts /work/api/device-facts",
     "tools/workspace-screens/web/src/workspace/document-operations-transport.ts /work/api/records/document-operations",
@@ -214,11 +214,11 @@
     "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx /work/api/share-destinations/deliver",
     "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx /work/api/spaces/",
     "tools/workspace-screens/web/src/workspace/snippets.ts /work/api/posts/snippet",
-    "tools/workspace-screens/web/src/workspace/tool-screen-requests.mjs /work/api/spaces/",
-    "tools/workspace-screens/web/src/workspace/tool-screen-requests.mjs /work/api/workshop/",
-    "tools/workspace-screens/web/src/workspace/tool-screen-requests.mjs /work/api/workshop/screen-context",
-    "tools/workspace-screens/web/src/workspace/tool-screen.tsx /work/api/namespace/leases",
-    "tools/workspace-screens/web/src/workspace/tool-screen.tsx /work/api/spaces/",
+    "tools/screens/web/src/workspace/tool-screen-requests.mjs /work/api/spaces/",
+    "tools/screens/web/src/workspace/tool-screen-requests.mjs /work/api/workshop/",
+    "tools/screens/web/src/workspace/tool-screen-requests.mjs /work/api/workshop/screen-context",
+    "tools/screens/web/src/workspace/tool-screen.tsx /work/api/namespace/leases",
+    "tools/screens/web/src/workspace/tool-screen.tsx /work/api/spaces/",
     "tools/workspace-screens/web/src/workspace/tour-words.json /work/api/ai-connection"
   ]
 }

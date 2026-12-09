@@ -1636,7 +1636,7 @@ function ScreenPlace({ id, tool }: { id: string; tool: string }) {
     if (!element) return undefined;
     let unmount: (() => void) | null = null;
     let gone = false;
-    void Promise.all([import('./tool-screen'), import('./screen-mounts')]).then(([module, mounts]) => { if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: tool, space_id: id } }, mounts.screens); });
+    void Promise.all([import('../../../../screens/web/src/workspace/tool-screen'), import('./screen-mounts')]).then(([module, mounts]) => { if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: tool, space_id: id } }, mounts.screens); });
     return () => { gone = true; unmount?.(); };
   }, [id, tool]);
   return <Container ref={host} layout="vertical" flex="1" minHeight="0" />;

@@ -32,7 +32,7 @@ import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-scree
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
-import { AddressedRecordSet, type ResourcePresentationBinding } from './addressed-record-set';
+import { AddressedRecordSet, type ResourcePresentationBinding } from '../../../../screens/web/src/workspace/addressed-record-set';
 
 function RecordSetRoot({ url: top, loading, failed, kept: first, keep, screen }: { url: string; loading: string; failed: string; kept: RecordSetKept; keep: (kept: RecordSetKept) => void; screen: string }) {
   const [kept, setKept] = React.useState(first);

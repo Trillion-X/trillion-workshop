@@ -17,7 +17,7 @@ import React from 'react';
 import { setAutomationPreviewSource, type AutomationPreviewGraph, type BackingAutomation } from '../../../../ui/show/automation-preview';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import type { BoardSource } from '../../../../organize-the-sidebar/do-work/board-source';
-import { BoardStill } from './board-of';
+import { BoardStill } from '../../../../organize-the-sidebar/show/workspace/board-of';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 /** Opens one automation (`automation:<id>` for a trigger or schedule, a workflow id or a run id) in its own tab. */

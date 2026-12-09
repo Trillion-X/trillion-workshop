@@ -12,7 +12,7 @@
 //      this list to know each screen's files (scripts/build-workspace.mjs).
 //   2. A screen that holds other screens (Home's board, a tool's own screen) mounts them from this same list.
 //   3. A screen that is its tool folder's own code (a screen module: the board, Write) is not listed here; it opens
-//      through 'tool-screen' (tool-screen.tsx, kind `module`).
+//      through 'tool-screen' (tool:screens web/src/workspace/tool-screen.tsx, kind `module`).
 
 import { lazyScreen, type ScreenProps, type WarmMount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
@@ -21,8 +21,8 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 export const screens: Record<string, WarmMount> = {
   'screens-together': lazyScreen(() => import('./screen-own-arrangement'), module => module.mountScreensTogether),
   guide: lazyScreen(() => import('../../../../screens/web/src/workspace/guide-screens'), module => module.mountGuideScreen),
-  // Every tool that carries its own screen opens here (tool-screen.tsx); an app-entry screen mounts one of these.
-  'tool-screen': lazyScreen(() => import('./tool-screen'), module => (element: HTMLElement, props: ScreenProps) => module.mountToolScreen(element, props, screens)),
+  // Every tool that carries its own screen opens here (tool:screens, web/src/workspace/tool-screen.tsx); an app-entry screen mounts one of these.
+  'tool-screen': lazyScreen(() => import('../../../../screens/web/src/workspace/tool-screen'), module => (element: HTMLElement, props: ScreenProps) => module.mountToolScreen(element, props, screens)),
   // The one notification center (tools/ui): its screen, and the short live feed its bell shows on hover. The panel and
   // its record views are their own file (notification-panel.tsx); the toasts stay in the first load.
   notifications: lazyScreen(() => import('../../../../ui/show/coss/notification-panel'), module => (element: HTMLElement) => module.mountNotificationPanel(element, { recordFilter })),

@@ -39,7 +39,7 @@ import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } f
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../../records-door/show/records';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from './tool-inputs';
-import { toolScreenRequest } from './tool-screen-requests.mjs';
+import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
 import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 

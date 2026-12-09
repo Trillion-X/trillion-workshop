@@ -39,24 +39,24 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
-import { moduleAddress, screenModuleSpecifier } from '../../../../screens/web/src/workspace/screen-module-address.mjs';
+import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
 import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { offeredRow } from '../../../../screens/web/src/workspace/offered-rows';
+import { offeredRow } from './offered-rows';
 
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
 import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import type { ToolInputSchema } from './tool-inputs';
+import type { ToolInputSchema } from '../../../../workspace-screens/web/src/workspace/tool-inputs';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { codeFailedState, preserveScreenInputs, type ScreenProps, type Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { loadCode } from '../../../../ui/show/load-later/load-code';
-import { mountAddressedRenderer } from '../../../../screens/web/src/workspace/addressed-renderer.mjs';
-import { nativeResourcePresentationHost, resourcePresentationHost } from '../../../../screens/web/src/workspace/resource-presentation-host.mjs';
+import { mountAddressedRenderer } from './addressed-renderer.mjs';
+import { nativeResourcePresentationHost, resourcePresentationHost } from './resource-presentation-host.mjs';
 import type { ResourcePresentationBinding } from './addressed-record-set';
-import { declaredCall } from '../../../../screens/web/src/workspace/declared-request';
-import type { PartsScreenHandle, PartsSpec } from '../../../../screens/web/src/workspace/parts-screen';
+import { declaredCall } from './declared-request';
+import type { PartsScreenHandle, PartsSpec } from './parts-screen';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 
 type ModuleSpec = { bundle?: string; file?: string; package?: string; entry?: string };
@@ -134,7 +134,7 @@ const partsScreen: Show = (element, tool, screen, props) => {
   let shown: PartsScreenHandle | null = null;
   const open = () => {
     mountScreenState(element, { status: 'loading', label: `Opening ${nameOf(tool, screen)}`, layout: 'rows' });
-    loadCode(() => import('../../../../screens/web/src/workspace/parts-screen'), module => module).then(
+    loadCode(() => import('./parts-screen'), module => module).then(
       module => {
         if (gone) return;
         releaseScreenState(element);

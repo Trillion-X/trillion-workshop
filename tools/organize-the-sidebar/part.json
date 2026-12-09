@@ -202,7 +202,8 @@
   "public": [
     "show/workspace/lazy-screen.ts",
     "show/workspace/sidebar-lists.ts",
-    "show/workspace/open-screen.ts"
+    "show/workspace/open-screen.ts",
+    "show/workspace/board-of.tsx"
   ],
   "workspace_pages": {
     "page_once": [

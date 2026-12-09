@@ -13,7 +13,11 @@
     "web/src/workspace/parts-screen.tsx",
     "web/src/workspace/resource-presentation-host.mjs",
     "web/src/workspace/resource-target.ts",
-    "web/src/workspace/screen-module-address.mjs"
+    "web/src/workspace/screen-module-address.mjs",
+    "web/src/workspace/tool-screen.tsx",
+    "web/src/workspace/tool-screen-requests.mjs",
+    "web/src/workspace/addressed-record-set.tsx",
+    "web/src/workspace/automation-preview-source.tsx"
   ],
   "workspace_pages": {
     "outputs": [
@@ -25,5 +29,41 @@
     "page_compiler": {
       "file": "do-work/build-owned-page.mjs"
     }
-  }
+  },
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-use-tool",
+      "listed_on": "2026-09-30T06:07:26Z",
+      "label": "Tool",
+      "job": "A tool's own screen: what it does, what to give it, and what it returned.",
+      "description": "A tool's own screen: what it does, what to give it, and what it returned.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "tool-screen",
+        "icon": "Wrench",
+        "surface": {
+          "id": "trillion.use-tool",
+          "surface_id": "trillion.use-tool",
+          "kind": "placeable-surface",
+          "order": 35,
+          "listed": false,
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000035:trillion.use-tool",
+          "wrap_material": false,
+          "material_target": "component:trillion-tool-screen",
+          "route_prefix": "/use/",
+          "route_input": "tool_id",
+          "route_item_input": "item",
+          "actions": [],
+          "tour": "workshop-tool"
+        }
+      }
+    }
+  ]
 }

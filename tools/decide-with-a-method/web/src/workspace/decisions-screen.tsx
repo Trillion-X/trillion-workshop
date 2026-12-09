@@ -20,7 +20,7 @@ import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src
 import { addressOf } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { shareAction } from './sharing-sheet';
 import { addSelectedToTrayAction } from './tray';
-import { backingOn, withBacking } from './automation-preview-source';
+import { backingOn, withBacking } from '../../../../screens/web/src/workspace/automation-preview-source';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import stanceData from '../record-stance.json';
 import { answerForm, type Summary } from './decision-answer';

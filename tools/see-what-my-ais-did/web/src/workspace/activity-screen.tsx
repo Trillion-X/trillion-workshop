@@ -27,7 +27,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { backingOn, withBacking } from './automation-preview-source';
+import { backingOn, withBacking } from '../../../../screens/web/src/workspace/automation-preview-source';
 import { activityAssociationEvidence, activityAssociationLabel, activityEvidence, ORIGIN_VALUES, CAPTURE_VALUES } from './activity-trace-view.mjs';
 
 export type ActivityRow = {

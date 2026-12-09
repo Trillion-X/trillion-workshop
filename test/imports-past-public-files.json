@@ -6328,7 +6328,7 @@
       "to": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/board-of.tsx",
+      "from": "tools/organize-the-sidebar/show/workspace/board-of.tsx",
       "spec": "../../../../organize-the-sidebar/do-work/board-source-picture",
       "to": "tools/organize-the-sidebar/do-work/board-source-picture.ts"
     },
@@ -6393,7 +6393,7 @@
       "to": "tools/organize-the-sidebar/do-work/group-membership-actions.ts"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/tool-screen.tsx",
+      "from": "tools/screens/web/src/workspace/tool-screen.tsx",
       "spec": "../../../../ui/show/pane-slots",
       "to": "tools/ui/show/pane-slots.ts"
     },
@@ -6604,11 +6604,6 @@
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "../work-title.mjs",
       "to": "tools/workspace-screens/web/src/work-title.mjs"
-    },
-    {
-      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "spec": "./board-of",
-      "to": "tools/workspace-screens/web/src/workspace/board-of.tsx"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

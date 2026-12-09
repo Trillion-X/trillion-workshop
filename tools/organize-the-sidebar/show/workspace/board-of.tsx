@@ -18,10 +18,10 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Container } from '../../../../ui';
-import { ImageBlock } from '../../../../ui/show/image-block/ImageBlock';
-import type { BoardSource } from '../../../../organize-the-sidebar/do-work/board-source';
-import { boardSourcePicture } from '../../../../organize-the-sidebar/do-work/board-source-picture';
+import { Container } from '../../../ui';
+import { ImageBlock } from '../../../ui/show/image-block/ImageBlock';
+import type { BoardSource } from '../../do-work/board-source';
+import { boardSourcePicture } from '../../do-work/board-source-picture';
 
 type Send = string | ((body: Record<string, unknown>) => unknown);
 type PaletteRow = { id: string; label: string; icon?: string; detail?: string; section?: string };
@@ -80,7 +80,7 @@ export function BoardOf({ boardId, title, source }: { boardId: string; title: st
     };
     let unmount: (() => void) | null = null;
     let gone = false;
-    void import('./tool-screen').then(module => {
+    void import('../../../screens/web/src/workspace/tool-screen').then(module => {
       if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: 'tool:screen-board', board_id: boardId, title, source: handed } });
     });
     return () => { gone = true; unmount?.(); };
