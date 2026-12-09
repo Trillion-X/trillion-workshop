@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keepThePlace } from './keep-the-place-at-the-checkout.mjs';
 import { endRedundantRebase } from './end-a-redundant-rebase.mjs';
-import { BASE_ENV, GIT_AUTHOR, addWorkingState, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
+import { BASE_ENV, GIT_AUTHOR, GIT_CALL_LIMIT_MS, PASS_LIMIT_MS, PassLimitReached, addWorkingState, blobsAt, callLimitMs, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, startPassClock, stopPassClock, workingState } from './git-in-a-declared-folder.mjs';
 
 const RECENT_MS = 120_000;
 const DIFF_GROUP = 20;
@@ -138,7 +138,11 @@ function uniqueRef(root, base) {
 
 // One git process with the given lines on its standard input (the batch forms of diff-tree and rev-list read their work there).
 function gitWithInput(root, args, input) {
-  const run = spawnSync('git', ['-C', root, ...args], { env: BASE_ENV, encoding: 'utf8', maxBuffer: 1 << 30, input });
+  const run = spawnSync('git', ['-C', root, ...args], { env: BASE_ENV, encoding: 'utf8', maxBuffer: 1 << 30, input, timeout: callLimitMs(GIT_CALL_LIMIT_MS) });
+  if (run.error?.code === 'ETIMEDOUT') {
+    callLimitMs(GIT_CALL_LIMIT_MS);
+    throw new Error(`git ${args.join(' ')} timed out and was stopped`);
+  }
   if (run.error || run.status !== 0) throw new Error(`git ${args.join(' ')} failed (status ${run.status ?? run.signal}): ${(run.stderr || run.error?.message || '').trim()}`);
   return run.stdout;
 }
@@ -269,8 +273,24 @@ function removalEntry(root, absolute, relative, oid, commit) {
   return { path: absolute, size, origin: { repo: root, commit, path: relative } };
 }
 
-// The whole pass. Refusals and a moved HEAD return before anything in the working tree is written.
-export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } = {}) {
+// The whole pass, inside its time limit (limitMs, PASS_LIMIT_MS when not given). A pass that reaches the limit stops at the next
+// git call or stage line, writes nothing more, and answers with the outcome 'stopped': a checkout it left half moved is the
+// state the next pass already reads (HEAD and index on the commit classified, paths written group by group).
+export function keepCurrent(root, { limitMs = PASS_LIMIT_MS, ...options } = {}) {
+  const now = options.now ?? new Date();
+  startPassClock(limitMs);
+  try {
+    return passWithoutLimit(root, options);
+  } catch (error) {
+    if (!(error instanceof PassLimitReached)) throw error;
+    return { at: stampWords(now), outcome: 'stopped', why: `${error.message}; the checkout is as the pass left it and the next pass continues from there (the stage is the last line of the timing file)` };
+  } finally {
+    stopPassClock();
+  }
+}
+
+// Refusals and a moved HEAD return before anything in the working tree is written.
+function passWithoutLimit(root, { now = new Date(), beforeReset = () => {} } = {}) {
   const gitPath = (name) => gitPathIn(root, name);
   // Where a pass spends its time, one line per stage, for the pass in progress or the last one: a pass cut off at its limit leaves
   // the stage it was in as the last line.
@@ -489,8 +509,11 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
     });
     // The last line of every pass's timing record says how the process ended; a kill by a signal cannot be caught here, and the
     // launchd job's wrapper records that from the exit status.
-    process.on('exit', (code) => appendFileSync(gitPathIn(root, TIMING_FILE), `${stampWords(new Date())} node exit code ${code}\n`));
-    const result = keepCurrent(root);
+    // The path is read before the pass: a git that hangs must not hang the exit handler too.
+    const timingPath = gitPathIn(root, TIMING_FILE);
+    process.on('exit', (code) => appendFileSync(timingPath, `${stampWords(new Date())} node exit code ${code}\n`));
+    const limitSeconds = argument('--limit-seconds');
+    const result = keepCurrent(root, limitSeconds === null ? {} : { limitMs: Number(limitSeconds) * 1000 });
     // With --keep-place-command (the engine command) and --keep-place-entry (the file of the engine's kept entry for the
     // label), a pass that left the checkout on origin/main keeps the engine's place when nothing unmerged is in it.
     const command = argument('--keep-place-command');
