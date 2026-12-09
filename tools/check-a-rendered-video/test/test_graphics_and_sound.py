@@ -359,6 +359,10 @@ class CaptionTail(Base):
         self.assertEqual(verdict(found), 'WARN')
         self.assertTrue(found[0].data['not_measured'])
 
+    def test_another_captions_box_whose_id_starts_with_the_last_ones_is_not_its_box(self):
+        found = caption_tail.run(self.ctx(5.8, box_id='cap-end-1-2'))
+        self.assertEqual(verdict(found), 'WARN')
+
     def test_a_cut_with_no_caption_is_an_empty_set(self):
         found = caption_tail.run(self.ctx(5.8, events=[]))
         self.assertEqual(verdict(found), 'PASS')
