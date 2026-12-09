@@ -426,7 +426,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           const name = exact.some(([n]) => n === natural) ? natural : exact.length === 1 ? exact[0][0] : natural;
           if (!TOOL_NAME.test(name) || (localNeeds.has(name) && localNeeds.get(name) !== folder) ||
               (name === wanted.folder && wanted.path !== folder) ||
-              (reached.needs.includes(name) && registry && registry.tools[name]?.path !== folder)) {
+              (reached.needs.includes(name) && (registry ? registry.tools[name]?.path !== folder : reachedFolders.some(other => !localFolders.has(other) && needName(other) === name && other !== folder)))) {
             refused.push({tool:wanted.folder,why:'name-clash',said:'The source dependency ' + folder + ' cannot be recorded unambiguously as ' + name + '.'});
             invalidLocal = true; continue;
           }
@@ -440,14 +440,15 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         const recorded = 'repo' in wanted.from ? wanted.from.repo : recordedAddress(wanted.repo);
         const lineFrom = record.tools[need]?.from;
         const localPath = localNeeds.get(need) ??
-          (registry && lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded
+          (registry && members.get(wanted.folder)?.fetched === null && lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded
             ? lineFrom.path : undefined);
         if (localPath !== undefined) {
           // Keep an explicit identical registry pointer when present; otherwise the
           // requesting commit itself pins this local source dependency, even if the
           // registry has no separately advertised tool for the dependency.
           const pointer = registry?.tools[need];
-          if (pointer && pointer.repo === wanted.repo && pointer.path === localPath && pointer.commit === wanted.commit) {
+          if (pointer && pointer.repo === wanted.repo && pointer.path === localPath && pointer.commit === wanted.commit &&
+              !(lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded && lineFrom.path === localPath)) {
             queue.push(wantedFromRegistry(registry!, need, need)); continue;
           }
           const paths = lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom &&
