@@ -30,7 +30,7 @@
 
 import React from 'react';
 import type { ReactNode } from 'react';
-import { ChatInput } from './ChatInput';
+import { ChatInput, type ChatAttachments } from './ChatInput';
 import { Card, Text, Container } from '../../ui';
 
 // ---------------------------------------------------------------------------
@@ -59,13 +59,15 @@ export interface ChatHeroStateProps {
   onPresetDismiss?: () => void;
   /** Read-only chip for context attached to the next message (selected text). */
   selectedContext?: { label: string; excerpt?: string } | null;
+  /** Stored files for the next message, dropped onto the composer (ChatInput). */
+  attachments?: ChatAttachments;
 }
 
 // ---------------------------------------------------------------------------
 // COMPONENT
 // ---------------------------------------------------------------------------
 
-export function ChatHeroState({ configBar, draftScope, onSend, belowInput, connectCallout, presetButtons, prefillValue, onPrefillConsumed, activePreset, onPresetDismiss, selectedContext }: ChatHeroStateProps) {
+export function ChatHeroState({ configBar, draftScope, onSend, belowInput, connectCallout, presetButtons, prefillValue, onPrefillConsumed, activePreset, onPresetDismiss, selectedContext, attachments }: ChatHeroStateProps) {
   return (
     <Container
       layout="vertical"
@@ -91,6 +93,7 @@ export function ChatHeroState({ configBar, draftScope, onSend, belowInput, conne
               activePreset={activePreset}
               onPresetDismiss={onPresetDismiss}
               selectedContext={selectedContext}
+              attachments={attachments}
             />
           </Card>
           {connectCallout}

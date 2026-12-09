@@ -144,6 +144,8 @@ export function fileTab({ id, name, type, at, transcriptFileId, recordingOwner }
   return {
     id: 'trillion.file',
     ...(name ? { title: name.slice(name.lastIndexOf('/') + 1) } : {}),
+    // The file itself, so a place that takes files (a message box) attaches it when the tab is dragged onto it.
+    file: { id, ...(name ? { name } : {}), ...(type ? { type } : {}) },
     surfaceInput: { id, ...(name ? { name } : {}), ...(type ? { type } : {}), ...(at && at > 0 ? { at } : {}), ...(transcriptFileId ? { transcriptFileId } : {}), ...(recordingOwner ? { recordingOwner } : {}) },
   };
 }
