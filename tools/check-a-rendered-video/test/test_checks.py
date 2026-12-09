@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'do-work'))
-from rendercheck import config, jsonio  # noqa: E402
+from rendercheck import config, jsonio, media  # noqa: E402
 from rendercheck.ctx import Context  # noqa: E402
 from rendercheck.checks import backing, movement, dwell, type_sync, exits, face, in_frame, jitter, joins, text, word_clip  # noqa: E402
 from rendercheck.report import verdict  # noqa: E402
@@ -428,6 +428,38 @@ class Face(Base):
         face.detect = lambda gray: []
         fs = face.run(ctx)
         self.assertTrue(any('not measured' in f.message for f in fs))
+
+    def shaped_ctx(self, w, h, box, cover):
+        """A w x h video whose detector records the frame shape it is given and answers `box` (in those pixels); the overlay is opaque over `cover` (x0, y0, x1, y1 in the video's pixels)."""
+        n = FPS * 3
+        fr = np.zeros((h, w, 4), np.uint8)
+        fr[cover[1]:cover[3], cover[0]:cover[2]] = (255, 255, 255, 255)
+        write_overlay(self.path('o.mov'), [fr] * n)
+        write_video(self.path('p.mp4'), [np.full((h, w, 3), 40, np.uint8)] * n)
+        seen = set()
+        face.detect = lambda gray: seen.add(gray.shape) or [box]
+        spec = {'edit': {'overlay': {'at': 0}, 'preview': [0, 3.0]}, 'events': []}
+        return ctx_for(self.tmp, self.path('p.mp4'), spec, overlay=self.path('o.mov')), seen
+
+    def test_a_portrait_video_is_searched_for_faces_at_its_own_aspect_not_squeezed_into_the_landscape_budget(self):
+        # the budget is 640x360; a 90x160 portrait video is searched at 360x640. The face is at x 0.375-0.625, y 0.25-0.44 (x 34-56, y 40-70 of the video)
+        ctx, seen = self.shaped_ctx(90, 160, (135, 160, 90, 120), (30, 35, 60, 75))
+        self.assertEqual(verdict(face.run(ctx)), 'FAIL')
+        self.assertEqual(seen, {(640, 360)})
+        ctx, seen = self.shaped_ctx(90, 160, (135, 160, 90, 120), (0, 100, 20, 160))
+        self.assertEqual(verdict(face.run(ctx)), 'PASS')
+        self.assertEqual(seen, {(640, 360)})
+
+    def test_a_landscape_video_is_searched_at_the_landscape_budget(self):
+        ctx, seen = self.shaped_ctx(160, 90, (280, 90, 80, 100), (60, 10, 110, 80))
+        self.assertEqual(verdict(face.run(ctx)), 'FAIL')
+        self.assertEqual(seen, {(360, 640)})
+
+    def test_detect_size_keeps_the_videos_aspect_within_the_budget(self):
+        self.assertEqual(media.detect_size({'width': 1080, 'height': 1920}, 640, 360), (360, 640))
+        self.assertEqual(media.detect_size({'width': 1920, 'height': 1080}, 640, 360), (640, 360))
+        self.assertEqual(media.detect_size({'width': 1080, 'height': 1080}, 640, 360), (640, 640))
+        self.assertEqual(media.detect_size({'width': 1080, 'height': 1920}, 1920, 1080), (1080, 1920))
 
 
 class Exits(Base):
