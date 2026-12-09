@@ -25,6 +25,14 @@ test('no import reaches another tool\'s private files that the merge-base with o
     + '\n\nImport only what the owner\'s part.json names public, or move the file to the tool whose job it is.');
 });
 
+test('the page build\'s own list of compiled imports (compiled_edges) only shrinks from the merge-base', () => {
+  const { base, compiled } = baselineEdges({ repo, ref });
+  if (!compiled) return; // the base keeps no such list yet: this commit introduces it
+  const now = JSON.parse(execFileSync('git', ['-C', repo, 'show', `${ref}:${BASELINE_FILE}`], { encoding: 'utf8' })).compiled_edges ?? [];
+  const beyond = edgesBeyond(now, compiled);
+  assert.deepEqual(beyond.map(item => `${item.from} -> ${item.to}`), [], `compiled_edges grew past ${base.slice(0, 9)}`);
+});
+
 /** A throwaway repository: a base commit on `main` holding `listed`, then a commit on `topic` holding `later`. */
 function repoWithList(listed, later) {
   const dir = mkdtempSync(join(tmpdir(), 'imports-past-public-files-'));

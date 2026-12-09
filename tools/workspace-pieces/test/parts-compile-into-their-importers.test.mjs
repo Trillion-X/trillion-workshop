@@ -4,7 +4,7 @@
 // its looks.json, and prepare-workspace-pages.mjs then failed reading that part's card, so no Mac page module was built.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { buildOwnedPage } from '../../screens/do-work/build-owned-page.mjs';
-import { buildOwnedWorkspacePages, TOOL_CARD } from '../scripts/build-owned-workspace-pages.mjs';
+import { buildOwnedWorkspacePages, checkCompiledEdges, compiledEdgesPastPublicFiles, TOOL_CARD } from '../scripts/build-owned-workspace-pages.mjs';
 
 const workshop = fileURLToPath(new URL('../../../', import.meta.url));
 const { build } = createRequire(join(workshop, 'package.json'))('esbuild');
@@ -51,4 +51,46 @@ test('the Workshop page build makes no part a page owner and every owner a tool 
   assert.ok(start.includes(JSON.stringify(looks.start_with)), 'the look Screen Look starts with is compiled into its start module');
   assert.ok(existsSync(join(stage, 'keep-goals-and-focus/show/open-page.mjs')));
   assert.ok(!existsSync(join(stage, 'choose-and-publish-screen-looks')));
+});
+
+// The page build records every import a compiled page makes into another tool's file (compiled-edges.json) and fails when one
+// reaches a file its tool does not name public in part.json and test/imports-past-public-files.json does not list. Dec 8 2026:
+// the file scan cannot see an import the build's shell homes answer with another tool's file (24 such imports were compiled
+// into pages unseen), so the build judges the graph it compiled.
+const edge = (from, to, spec = './x') => ({ from, spec, to, page: '/pages/tool:a-tool/built/screen.mjs' });
+
+/** A throwaway Workshop: a-tool imports, b-tool owns and names show/open.ts public. */
+async function workshopWith({ listed = [], compiled = [] } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'compiled-edges-'));
+  await mkdir(join(dir, 'tools/a-tool'), { recursive: true });
+  await mkdir(join(dir, 'tools/b-tool'), { recursive: true });
+  await mkdir(join(dir, 'test'));
+  await symlink(join(workshop, 'test-helpers'), join(dir, 'test-helpers'));
+  await writeFile(join(dir, 'tools/b-tool/part.json'), JSON.stringify({ public: ['show/open.ts'] }));
+  await writeFile(join(dir, 'test/imports-past-public-files.json'), JSON.stringify({ edges: listed, compiled_edges: compiled }));
+  return dir;
+}
+
+test('a compiled import of a file its tool names public passes; of a private file it is refused', async () => {
+  const dir = await workshopWith();
+  await checkCompiledEdges(dir, [edge('tools/a-tool/show/page.ts', 'tools/b-tool/show/open.ts')]);
+  await assert.rejects(checkCompiledEdges(dir, [edge('tools/a-tool/show/page.ts', 'tools/b-tool/show/private.ts')]),
+    /1 compiled import\(s\) reach a file its tool does not name public[\s\S]*tools\/b-tool\/show\/private\.ts/);
+});
+
+test('a planted import is refused until the list holds it, in either list', async () => {
+  const planted = edge('tools/a-tool/show/page.ts', 'tools/b-tool/do-work/inside.mjs');
+  const listing = { from: planted.from, spec: planted.spec, to: planted.to };
+  await assert.rejects(checkCompiledEdges(await workshopWith(), [planted]), /do-work\/inside\.mjs/);
+  await checkCompiledEdges(await workshopWith({ listed: [listing] }), [planted]);
+  await checkCompiledEdges(await workshopWith({ compiled: [listing] }), [planted]);
+  // The same file imported from another file is another import, and is refused.
+  await assert.rejects(checkCompiledEdges(await workshopWith({ compiled: [listing] }),
+    [edge('tools/a-tool/show/other.ts', planted.to)]), /show\/other\.ts imports/);
+});
+
+test('the judge is a function of the edges, the owners\' public files and the list', () => {
+  const publicOf = owner => ({ 'b-tool': inside => inside === 'show/open.ts' })[owner];
+  const edges = [edge('tools/a-tool/p.ts', 'tools/b-tool/show/open.ts'), edge('tools/a-tool/p.ts', 'tools/b-tool/part.json'), edge('tools/a-tool/p.ts', 'tools/b-tool/x.ts')];
+  assert.deepEqual(compiledEdgesPastPublicFiles(edges, { publicOf, listed: [] }).map(item => item.to), ['tools/b-tool/x.ts']);
 });

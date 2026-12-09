@@ -1,4 +1,25 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "screen.mjs",
+        "source": "show/mount-home-page.tsx",
+        "page": true
+      },
+      {
+        "file": "home-card.mjs",
+        "source": "show/home-card-mount.tsx"
+      },
+      {
+        "file": "menu-greeting.mjs",
+        "source": "show/home-mount.tsx"
+      },
+      {
+        "file": "open-page.mjs",
+        "source": "show/open-page.ts"
+      }
+    ]
+  },
   "offers": [
     {
       "kind": "ai-tool-descriptor",

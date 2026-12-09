@@ -97,20 +97,22 @@ export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: R
   host.className = 'trillion-guide';
   element.replaceChildren(host);
   // The screen's own name from its row, for what the loading rows and a failure say.
-  const label = (surfaces.surfaces as { label: string; surface_input?: { screen?: unknown } }[]).find(row => row.surface_input?.screen === name)?.label;
+  const own = (surfaces.surfaces as { label: string; keeps_last_good_answer?: boolean; surface_input?: { screen?: unknown } }[]).find(row => row.surface_input?.screen === name);
+  const label = own?.label;
   const refresh = guideRefresh(() => loaded.reload());
 
-  // Get started keeps its last good description: a failed read, or an answer that holds no real step yet, shows the
-  // description already on screen (src/workspace/get-started-hold.mjs). A failure with nothing kept still fails.
+  // A screen whose row says `keeps_last_good_answer` (Get started) keeps its last good description: a failed read, or an
+  // answer that holds no real step yet, shows the description already on screen (src/workspace/get-started-hold.mjs).
+  // A failure with nothing kept still fails.
   let kept: (GuideDescription & { refresh_at?: number }) | null = null;
-  const holdsLastGood = name === 'get-started';
+  const holdsLastGood = own?.keeps_last_good_answer === true;
   const readScreen = async (): Promise<GuideDescription & { refresh_at?: number }> => {
     const url = `/work/api/screens/${encodeURIComponent(name)}${query()}`;
     if (!holdsLastGood) return readJson<GuideDescription & { refresh_at?: number }>(url);
     let next: (GuideDescription & { refresh_at?: number }) | null;
     try { next = await readJson<GuideDescription & { refresh_at?: number }>(url); } catch (error) { if (kept) return kept; throw error; }
     const shown = heldGetStarted(kept, next);
-    if (!shown) throw new Error('get-started answered nothing');
+    if (!shown) throw new Error(`${name} answered nothing`);
     kept = shown;
     return shown;
   };

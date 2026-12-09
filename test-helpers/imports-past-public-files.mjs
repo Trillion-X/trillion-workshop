@@ -16,7 +16,7 @@
 //      page address (/pages/tool:...) and a path that reaches no file are not judged.
 //
 //   importsPastPublicFiles({ repo, ref }) -> { byOwner: { owner: count }, edges: [{ from, spec, to, owner }], total }
-//   baselineEdges({ repo, ref, mainRef }) -> { base, edges }: the exact imports test/imports-past-public-files.json lists
+//   baselineEdges({ repo, ref, mainRef }) -> { base, edges, compiled }: the exact imports test/imports-past-public-files.json lists
 //     at the merge-base of `ref` with `mainRef` (origin/main), never at `ref`, so a change cannot raise its own allowance.
 //     When `ref` is that merge-base (it is main's tip) or main is not known, the baseline is `ref`'s parent. A baseline
 //     commit that keeps no list is judged by its own scan.
@@ -100,8 +100,10 @@ export function baselineEdges({ repo, ref = 'HEAD', mainRef = 'origin/main' }) {
   try { base = git(repo, 'merge-base', ref, mainRef); } catch { base = tip; }
   if (base === tip) base = git(repo, 'rev-parse', `${ref}^`);
   let kept;
-  try { kept = JSON.parse(git(repo, 'show', `${base}:${BASELINE_FILE}`)).edges; } catch { kept = undefined; }
-  return { base, edges: Array.isArray(kept) ? kept : importsPastPublicFiles({ repo, ref: base }).edges };
+  try { kept = JSON.parse(git(repo, 'show', `${base}:${BASELINE_FILE}`)); } catch { kept = {}; }
+  // `compiled` is the page build's list (compiled_edges) at the base, or undefined when the base keeps none yet.
+  return { base, edges: Array.isArray(kept.edges) ? kept.edges : importsPastPublicFiles({ repo, ref: base }).edges,
+    compiled: Array.isArray(kept.compiled_edges) ? kept.compiled_edges : undefined };
 }
 
 export function edgesBeyond(edges, baseline) {
@@ -171,10 +173,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const texts = Object.fromEntries(named.map(path => [path, existsSync(join(repo, path)) ? readFileSync(join(repo, path), 'utf8') : null]));
   const { byOwner, edges, total } = importsPastPublicFiles({ repo, ref, texts });
   if (process.argv.includes('--write')) {
+    // The page build's list (compiled_edges, kept by hand and only shrinking) is not a file scan's: a rewrite keeps it.
+    const kept = JSON.parse(readFileSync(new URL('../test/imports-past-public-files.json', import.meta.url), 'utf8'));
     writeFileSync(new URL('../test/imports-past-public-files.json', import.meta.url), JSON.stringify({
       _what: 'Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner\'s part.json, or moves to the owner whose job it is.',
       total,
       edges: edges.map(({ from, spec, to }) => ({ from, spec, to })).sort((a, b) => edgeKey(a).localeCompare(edgeKey(b))),
+      _what_compiled_edges: kept._what_compiled_edges,
+      compiled_edges: kept.compiled_edges,
     }, null, 2) + '\n');
   }
   const top = Object.entries(byOwner).sort(([, a], [, b]) => b - a).slice(0, 25);

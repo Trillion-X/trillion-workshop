@@ -1,4 +1,31 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "screen.mjs",
+        "source": "show/mount-screen-look-full-surface.tsx",
+        "page": true
+      },
+      {
+        "file": "open-page.mjs",
+        "source": "show/open-page.ts"
+      },
+      {
+        "file": "wear.mjs",
+        "source": "show/apply-chosen-screen-look.ts"
+      },
+      {
+        "file": "start-owned-screen-look.mjs",
+        "source": "show/start-owned-screen-look.ts"
+      }
+    ],
+    "stylesheet": {
+      "output": "global.css",
+      "kept_sheet": "things-to-store-and-run.json",
+      "theme": "show/coss-workspace.css",
+      "utility_source": "do-work/workspace-utility-source.mjs"
+    }
+  },
   "exports": {
     "browser-chrome-colour": "read-data/browser-chrome-colour.mjs",
     "chart.css": "show/chart.css",

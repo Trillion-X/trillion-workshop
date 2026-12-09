@@ -1,0 +1,13 @@
+{
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "a2ui.mjs",
+        "source": "show/a2ui.ts"
+      }
+    ],
+    "page_compiler": {
+      "file": "do-work/build-owned-page.mjs"
+    }
+  }
+}
