@@ -105,7 +105,7 @@ import { keepFiles, readPastedLink, wordsWithLinks } from '../../../../messages-
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { partPlacesOf, type CommunityView, type TurnedOn } from './community-places';
-import { rememberParts } from './pursuit-parts';
+import { rememberParts } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-parts';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { parseSpaceInviteEmails } from './space-create-recipients.mjs';
 import { offerWalkthroughDefinitions } from '../../../../guided-overlay/show/walkthrough-events';

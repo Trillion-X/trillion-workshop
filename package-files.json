@@ -55982,13 +55982,6 @@
    "at": "/opt/screen-look"
   },
   {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/workspace/looks.json"
-   ],
-   "at": "/opt/workspace-screens"
-  },
-  {
    "package": "screen-looks",
    "paths": [
     "do-work/read-current-worn-look.mjs",
@@ -56083,6 +56076,13 @@
     "read-data/find-the-running-app-and-send-requests-to-it.mjs"
    ],
    "at": "/opt/send-requests-to-an-engine"
+  },
+  {
+   "package": "choose-and-publish-screen-looks",
+   "paths": [
+    "src/workspace/looks.json"
+   ],
+   "at": "/opt/choose-and-publish-screen-looks"
   }
  ],
  "tool:read-this-computers-load": [

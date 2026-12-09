@@ -65,7 +65,7 @@ import { installScreenRunner, mountScreen } from './screen-runner';
 import { preserveScreenInputs } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { focusedSurfaceHost } from '../../../../ui/show/focused-surface-host/focused-surface-host.mjs';
 import { mountWorkspace, newWorkspaceRoot, openScreens, type Workspace } from './mount-workspace';
-import surfaces from './surfaces.json';
+import surfaces from '../../../../organize-the-sidebar/show/workspace/surfaces.json';
 import { answerTargets } from './targets';
 import { installResourcePresentationHost, requestResourcePresentationHost } from '../../../../screens/web/src/workspace/resource-presentation-host.mjs';
 import type { PartsScreenHandle } from '../../../../screens/web/src/workspace/parts-screen';

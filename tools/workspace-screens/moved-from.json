@@ -597,7 +597,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/page-look.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/page-look.mjs",
+      "to": "tools/screen-look/read-data/page-look.mjs",
       "source_identity": "1f:677ef96544500ff2bbed3ad87ccb53a8a98694fccf37975f89f511f36cb55ee5",
       "identity": "1f:677ef96544500ff2bbed3ad87ccb53a8a98694fccf37975f89f511f36cb55ee5",
       "found_by": "byte copy"
@@ -768,7 +768,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/pursuit-hierarchy-view.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/pursuit-hierarchy-view.mjs",
+      "to": "tools/keep-goals-and-focus/read-data/pursuit-hierarchy-view.mjs",
       "source_identity": "1f:ae7d712842c7f2138af42ba6984e5f71d5f856f7bc708ecf39e69695e461d95d",
       "identity": "1f:ae7d712842c7f2138af42ba6984e5f71d5f856f7bc708ecf39e69695e461d95d",
       "found_by": "byte copy"
@@ -1542,7 +1542,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/conversation-navigation-rows.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/conversation-navigation-rows.mjs",
+      "to": "tools/messages-screen/web/src/workspace/conversation-navigation-rows.mjs",
       "source_identity": "1f:634847f8b3de639df0df7a949da034e8996eb6605cc0d3f3125107ecae7f56a9",
       "identity": "1f:b8dd6223cb735581ac173460c264263d7528da913219320497793ae92bf31eb5",
       "found_by": "byte copy, then the listed calls",
@@ -2145,7 +2145,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/looks.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/looks.json",
+      "to": "tools/choose-and-publish-screen-looks/src/workspace/looks.json",
       "source_identity": "1f:695728bc3942d65541aaf93bede165bf22d1b183dd426c406f65251b12302128",
       "identity": "1f:695728bc3942d65541aaf93bede165bf22d1b183dd426c406f65251b12302128",
       "found_by": "byte copy"
@@ -2262,7 +2262,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/menu-rows.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/menu-rows.json",
+      "to": "tools/organize-the-sidebar/show/workspace/menu-rows.json",
       "source_identity": "1f:fb7417b1b10f0cfb2a7cc74ae6d87f8355fec633912eac6fa747ee3d8819f5ff",
       "identity": "1f:fb7417b1b10f0cfb2a7cc74ae6d87f8355fec633912eac6fa747ee3d8819f5ff",
       "found_by": "byte copy"
@@ -2271,7 +2271,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/menu-rows.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/menu-rows.tsx",
+      "to": "tools/organize-the-sidebar/show/workspace/menu-rows.tsx",
       "source_identity": "1f:fd3908ecce52aaec60d2843a795e4c5da4a10e3ebc976cd08d72abe2290b2d54",
       "identity": "1f:fd3908ecce52aaec60d2843a795e4c5da4a10e3ebc976cd08d72abe2290b2d54",
       "found_by": "byte copy"
@@ -2625,7 +2625,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/pursuit-navigation-rows.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/pursuit-navigation-rows.mjs",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-navigation-rows.mjs",
       "source_identity": "1f:df1ce6ddab28899ef458d624ad32fe4a2c0aedbd72a58dd6b95f7ea33b347697",
       "identity": "1f:df1ce6ddab28899ef458d624ad32fe4a2c0aedbd72a58dd6b95f7ea33b347697",
       "found_by": "byte copy"
@@ -2634,7 +2634,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/pursuit-parts.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/pursuit-parts.ts",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-parts.ts",
       "source_identity": "1f:68c86be8ebefbaabb2dfcb1b089915569d192333878c0e3a4e6ffaf5e4804397",
       "identity": "1f:68c86be8ebefbaabb2dfcb1b089915569d192333878c0e3a4e6ffaf5e4804397",
       "found_by": "byte copy"
@@ -3417,7 +3417,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/surfaces.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/surfaces.json",
+      "to": "tools/organize-the-sidebar/show/workspace/surfaces.json",
       "source_identity": "1f:f3418cb40006fdfc4afd838fd26f5ee7003039d838c8a6c5a636a6e2efe4d241",
       "identity": "1f:f3418cb40006fdfc4afd838fd26f5ee7003039d838c8a6c5a636a6e2efe4d241",
       "found_by": "byte copy"

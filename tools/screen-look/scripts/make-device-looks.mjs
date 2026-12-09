@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveScreenLookButton, resolveScreenLookPalette } from '../read-data/resolve-screen-look-palette.js';
 import { channels, paletteTokens } from '../read-data/device-look-tokens.js';
 
-export const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.resolve('../../workspace-screens/web/src/workspace/looks.json')))));
+export const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.resolve('../../choose-and-publish-screen-looks/src/workspace/looks.json')))));
 // The device rows moved with screen-look to the Workshop tool (tools/screen-look/device-hosts.json).
 export const DEVICE_HOSTS = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('../device-hosts.json')), 'utf8'));
 const looks = JSON.parse(readFileSync(join(ROOT, 'src/workspace/looks.json'), 'utf8'));

@@ -835,7 +835,7 @@
     {
       "from": "tools/build-and-send-a-sales-contract/web/src/workspace/private-deal-page.tsx",
       "spec": "../../../../workspace-screens/web/src/page-look.mjs",
-      "to": "tools/workspace-screens/web/src/page-look.mjs"
+      "to": "tools/screen-look/read-data/page-look.mjs"
     },
     {
       "from": "tools/build-xcode-artifacts/build/notarize-mac-artifact.mjs",
@@ -4235,7 +4235,7 @@
     {
       "from": "tools/screen-look/do-work/read-native-look.mjs",
       "spec": "../../workspace-screens/web/src/workspace/looks.json",
-      "to": "tools/workspace-screens/web/src/workspace/looks.json"
+      "to": "tools/choose-and-publish-screen-looks/src/workspace/looks.json"
     },
     {
       "from": "tools/screen-look/show/ChooseScreenLook.tsx",
@@ -6368,7 +6368,7 @@
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/menu-rows.tsx",
+      "from": "tools/organize-the-sidebar/show/workspace/menu-rows.tsx",
       "spec": "../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
       "to": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx"
     },
@@ -6619,11 +6619,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./screens.mjs",
       "to": "tools/workspace-screens/web/src/workspace/screens.mjs"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./send-choices",
-      "to": "tools/messages-screen/web/src/workspace/send-choices.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

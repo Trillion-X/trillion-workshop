@@ -18,9 +18,9 @@
 import { startRecords } from '../../../../records-door/show/records';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { oneRowPerId } from './one-row-per-id.mjs';
-import { pursuitNavigationRows } from './pursuit-navigation-rows.mjs';
-import { conversationNavigationRows } from './conversation-navigation-rows.mjs';
-import { partsOf } from './pursuit-parts';
+import { pursuitNavigationRows } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-navigation-rows.mjs';
+import { conversationNavigationRows } from '../../../../messages-screen/web/src/workspace/conversation-navigation-rows.mjs';
+import { partsOf } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-parts';
 import { focusNow } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 
 export type ScreenRow = Record<string, unknown> & { id: string };
@@ -40,7 +40,7 @@ export function offeredScreens(viewer: { access_refs: string[] }, toolScreens: S
   ]).filter(surface => !('audience' in surface) || viewer.access_refs.includes(`audience:${String(surface.audience)}`));
 }
 
-const looksRead = import('./looks.json').then(module => module.default);
+const looksRead = import('../../../../choose-and-publish-screen-looks/src/workspace/looks.json').then(module => module.default);
 
 /** Starts the records every screen reads: the offered screens, the looks, then the person's saved records. */
 export async function startScreenRecords(offered: ScreenRow[], saved: Record<string, unknown>): Promise<void> {

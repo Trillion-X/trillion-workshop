@@ -33,18 +33,18 @@
 //   5. Words are DATA (menu-rows.json).
 
 import React from 'react';
-import { lazyPart } from '../../../../ui/show/load-later/later';
-import type { ComposerDraft } from '../../../../ui/show/composer';
-import { provideMenuRows, announceMenuRows, type MenuThing } from '../../../../ui/show/action-menu';
-import type { ActionMenuItem } from '../../../../ui/show/action-menu';
-import { onShowChange, showOf } from '../../../../ui/show/show-rules/show-of';
-import { actionTree } from '../../../../keep-saved-actions-in-folders/src/action-folders.mjs';
-import { accountBucket, postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
-import { offeredScreens, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { actionPicker, type Action, type Folder } from '../../../../messages-screen/web/src/workspace/action-picker';
-import { onCatchUpChange } from '../../../../ui/show/catch-up';
-import { versionsRows } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
+import { lazyPart } from '../../../ui/show/load-later/later';
+import type { ComposerDraft } from '../../../ui/show/composer';
+import { provideMenuRows, announceMenuRows, type MenuThing } from '../../../ui/show/action-menu';
+import type { ActionMenuItem } from '../../../ui/show/action-menu';
+import { onShowChange, showOf } from '../../../ui/show/show-rules/show-of';
+import { actionTree } from '../../../keep-saved-actions-in-folders/src/action-folders.mjs';
+import { accountBucket, postJson, readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { newRunKey, runWorkshopTool } from '../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import { offeredScreens, openScreenOn } from './open-screen';
+import { actionPicker, type Action, type Folder } from '../../../messages-screen/web/src/workspace/action-picker';
+import { onCatchUpChange } from '../../../ui/show/catch-up';
+import { versionsRows } from '../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import surfaces from './surfaces.json';
 import data from './menu-rows.json';
 
@@ -153,12 +153,12 @@ function foldersIn(value: unknown, into = new Map<string, { label: string; icon:
 }
 const FOLDERS = foldersIn(surfaces.sidebar_collections);
 // The message box and the sharing sheet open from a menu, so their code is fetched when one is opened, not with the page.
-const Composer = lazyPart(() => import('../../../../ui/show/composer'), module => module.Composer);
+const Composer = lazyPart(() => import('../../../ui/show/composer'), module => module.Composer);
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).replace(/[-_]+/g, ' ');
 
 // The message box arrives the first time it is drawn (tools/ui/show/composer/lazy-composer.ts); what sends its files and
 // reads its links is fetched the first time a menu opens it.
-const sending = () => import('../../../../messages-screen/web/src/workspace/send-message');
+const sending = () => import('../../../messages-screen/web/src/workspace/send-message');
 const readPastedLink = (url: string) => sending().then(module => module.readPastedLink(url));
 
 /** The message box inside the menu: what is written, said, filmed or attached goes to the person's AI with the thing. */
@@ -254,7 +254,7 @@ const READERS: Record<string, Reader> = {
     const share = thing.share as { kind?: string; record?: string; file?: string } | undefined;
     const ref = data.share.kinds_as_space.includes(thing.kind) ? `space:${thing.id}` : share?.kind === 'record' ? share.record : share?.kind === 'file' ? `file:${share.file}` : null;
     if (!ref) return [];
-    return [{ id: 'menu:share', label: data.share.label, icon: data.share.icon, run: async target => { const anchor = document.activeElement; (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(ref, { title: target.title, anchor }); return ''; } }];
+    return [{ id: 'menu:share', label: data.share.label, icon: data.share.icon, run: async target => { const anchor = document.activeElement; (await import('../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(ref, { title: target.title, anchor }); return ''; } }];
   },
   // Every format, by category, each asking the person's AI to make the thing into it.
   async formats(thing) {

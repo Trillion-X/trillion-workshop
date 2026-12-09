@@ -1,0 +1,16 @@
+{
+  "id": "move:workspace-screens-menu-rows-navigation-rows-and-looks-to-their-owners",
+  "about": "The rows the menu bar and the signed-in workspace list leave the retired workspace app by job (dec8-d5, Dec 9 2026): what every menu offers for a thing (menu-rows.tsx, menu-rows.json) and the workspace's lists and addresses (surfaces.json) to tool:organize-the-sidebar, which keeps the lists and opens screens; the pursuit navigation rows and the pursuit's parts to tool:keep-goals-and-focus, where the pursuit hierarchy view folds onto the byte-identical copy it already holds; the conversation navigation rows to tool:messages-screen. The page's looks leave the retired workspace app for Screen Look (dec8-d5, Dec 9 2026): looks.json folds onto the byte-identical copy the Screen Look part tool:choose-and-publish-screen-looks already holds and names public (Screen Look's start module compiles it in from there), and page-look.mjs, the one reading of a page's look that a screen an AI wrote, a private deal page and the workspace share, goes to tool:screen-look, named public there.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/menu-rows.tsx", "to": "tools/organize-the-sidebar/show/workspace/menu-rows.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/menu-rows.json", "to": "tools/organize-the-sidebar/show/workspace/menu-rows.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/surfaces.json", "to": "tools/organize-the-sidebar/show/workspace/surfaces.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/pursuit-navigation-rows.mjs", "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-navigation-rows.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/pursuit-parts.ts", "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-parts.ts" },
+    { "from": "tools/workspace-screens/web/src/pursuit-hierarchy-view.mjs", "to": "tools/keep-goals-and-focus/read-data/pursuit-hierarchy-view.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/conversation-navigation-rows.mjs", "to": "tools/messages-screen/web/src/workspace/conversation-navigation-rows.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/looks.json", "to": "tools/choose-and-publish-screen-looks/src/workspace/looks.json" },
+    { "from": "tools/workspace-screens/web/src/page-look.mjs", "to": "tools/screen-look/read-data/page-look.mjs" }
+  ],
+  "replaces": ["tools/keep-goals-and-focus/read-data/pursuit-hierarchy-view.mjs", "tools/choose-and-publish-screen-looks/src/workspace/looks.json"]
+}

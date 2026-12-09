@@ -1,6 +1,6 @@
 import { readCurrentWornLook, SAVED_NAMES } from '../../screen-looks/do-work/read-current-worn-look.mjs';
 import workspaceRecords from '../../records-door/show/workspace/account-records.json' with { type: 'json' };
-import looks from '../../workspace-screens/web/src/workspace/looks.json' with { type: 'json' };
+import looks from '../../choose-and-publish-screen-looks/src/workspace/looks.json' with { type: 'json' };
 import lookOverTime from '../look-over-time.json' with { type: 'json' };
 import whereLooksApply from '../where-looks-apply.json' with { type: 'json' };
 

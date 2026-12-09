@@ -19,7 +19,7 @@ import { aiAppViewDocument } from '../ai-app-bridge/ai-app-view-document.mjs';
 import { classCandidates, workspaceUtilitiesOnlySource } from '#tools/screen-look/do-work/workspace-utility-source.mjs';
 import { lookDocumentCss } from '#tools/screen-look/read-data/look-document-css.js';
 import { EMBEDDED_SHELL_CSS } from '#tools/screen-look/embedded-shell-css.mjs';
-import { PAGE_LOOK } from '#tools/workspace-screens/web/src/page-look.mjs';
+import { PAGE_LOOK } from '../../../screen-look/read-data/page-look.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const tailwind = dirname(createRequire(import.meta.url).resolve('tailwindcss/package.json'));

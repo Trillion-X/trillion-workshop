@@ -32,7 +32,7 @@
 import { installTitleTooltips } from '../../../../ui/show/tooltip/title-tooltips';
 import { installCopyGuard } from '../../../../ui/show/clipboard/copy-guard';
 import { personalHoldApplies } from '../../../../set-up-my-account/read-data/personal-hold.mjs';
-import { installMenuRows } from './menu-rows';
+import { installMenuRows } from '../../../../organize-the-sidebar/show/workspace/menu-rows';
 import { registerSoundTargets } from '../../../../ui/show/sound-signal/sound-targets';
 import { markPageOpen, whenPageOpen } from '../../../../ui/show/page-backdrop';
 import { followLights } from '../../../../ambience/show/sound-followers';
@@ -77,7 +77,7 @@ import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/r
 import { coverLifting } from './opening-cover.mjs';
 import { showOf } from '../../../../ui/show/show-rules/show-of';
 import firstAnswers from './first-answers.json';
-import looks from './looks.json';
+import looks from '../../../../choose-and-publish-screen-looks/src/workspace/looks.json';
 import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen-screen-look';
 import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-current-screen-look';
 import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json';

@@ -4,7 +4,7 @@
 // whose row says they belong in a pursuit, src/workspace/pursuit-parts.ts). Each part row is that screen itself, nested
 // under its pursuit, so the person's one sidebar is the only navigation a pursuit has. `partsOf` answers null for a
 // pursuit whose parts are not shown (only the pursuit the workspace is about shows them).
-import { pursuitHierarchyRows } from '../pursuit-hierarchy-view.mjs';
+import { pursuitHierarchyRows } from '../../../read-data/pursuit-hierarchy-view.mjs';
 
 const PURSUIT_SCREEN_OPENS = 'pursuit';
 
