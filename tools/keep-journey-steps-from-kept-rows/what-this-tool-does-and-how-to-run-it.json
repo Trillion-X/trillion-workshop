@@ -445,48 +445,6 @@
         ],
         "wakes": [
           {
-            "id": "keep-steps-when-bookings-change",
-            "needs_input": [
-              "credential_name"
-            ],
-            "on": {
-              "fact": {
-                "from": [
-                  "run"
-                ],
-                "kind": "something-changed",
-                "match": {
-                  "place": "statements"
-                }
-              }
-            },
-            "budget": {
-              "steps": 1,
-              "wall_ms": 600000
-            }
-          },
-          {
-            "id": "keep-steps-when-payments-change",
-            "needs_input": [
-              "credential_name"
-            ],
-            "on": {
-              "fact": {
-                "from": [
-                  "run"
-                ],
-                "kind": "something-changed",
-                "match": {
-                  "place": "payment_events"
-                }
-              }
-            },
-            "budget": {
-              "steps": 1,
-              "wall_ms": 600000
-            }
-          },
-          {
             "id": "keep-steps-every-fifteen-minutes",
             "needs_input": [
               "credential_name"
