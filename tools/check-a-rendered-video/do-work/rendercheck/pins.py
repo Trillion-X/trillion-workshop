@@ -63,6 +63,7 @@ CHECK_MODULES = {
     'filler-words-cut': 'filler_words',
     'sound-loops': 'sound_loops',
     'held-face': 'held_face',
+    'safe-zone': 'safe_zone',
 }
 # sections a check reads when the person's limits hold them, and does without otherwise (placement's side balance reads the variety ledger and names the
 # source files from the reused_footage cut project): in the check's pin like every section it reads, never required for it to run

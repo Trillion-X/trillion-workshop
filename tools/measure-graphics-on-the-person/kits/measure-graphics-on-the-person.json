@@ -2,7 +2,7 @@
  "drafted_from": "tool:measure-graphics-on-the-person's own row, do-work/measure_graphics_on_the_person.py and test/test_measure_graphics.py",
  "start_here": "Say to your AI: \"Measure my edit's graphics against me and the platform safe zones.\" It runs tool:measure-graphics-on-the-person on your computer on the clean picture and the graphic layers, and reports the verdict per law with the worst frame and time.",
  "lists": [],
- "no_lists_because": "It keeps no row of its own: the bars come from the video_style_laws rows and the zones from the platform_safe_zones rows, read by the tool's rows command; a verdict is written only when a request names the held connection to write it to.",
+ "no_lists_because": "It keeps no row of its own: the bars come from the video_style_laws rows and the zones from the safe_zone rows (things, kind safe_zone), read by the tool's rows command; a verdict is written only when a request names the held connection to write it to.",
  "workflows": [],
  "tools": [
   "tool:measure-graphics-on-the-person"
