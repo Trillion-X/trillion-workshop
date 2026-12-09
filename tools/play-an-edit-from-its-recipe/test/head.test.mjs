@@ -116,3 +116,73 @@ test('a page names the ref it watches: each ref has its own head, and moving one
     assert.equal((await plan()).head, hex('a'));
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('the player hears a ref move from the database, swaps only that ref, and reads again after a lost connection', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-hear-'));
+  const at = { main: hex('a'), 'try/x': hex('a') };
+  const edits = new Map([[hex('a'), editA], [hex('b'), editB]]);
+  const asked = [];
+  let rows = [];
+  let heard = null;
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref.startsWith('1f:') ? ref : at[ref];
+      return { thing: 'project_folder:p', ref, head, generation: head === hex('a') ? 1 : 2, parent: head === hex('a') ? null : hex('a'), parentEditIdentity: head === hex('a') ? null : identityOf(editA), files: {}, editIdentity: identityOf(edits.get(head)) };
+    },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async (database, sql, params) => { asked.push({ sql, params }); return /max\(position\)/.test(sql) ? [{ top: 10 }] : rows; },
+    listen: handlers => { heard = handlers; return { stop() { heard.stopped = true; } }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  const head = async ref => (await (await fetch(`${url}plan.json?ref=${encodeURIComponent(ref)}`)).json()).head;
+  try {
+    assert.equal(await head('try/x'), hex('a'));
+    await heard.onOpen();
+
+    // A move of an open ref, announced by its position, swaps that ref and no other.
+    at['try/x'] = hex('b');
+    rows = [{ position: 11, ref: 'try/x' }];
+    await heard.onNotify(11);
+    assert.equal(await head('try/x'), hex('b'));
+    assert.equal(await head('main'), hex('a'));
+    const asking = asked.at(-1);
+    assert.match(asking.sql, /place' = 'refs'/);
+    assert.equal(asking.params[1], 'ref:project_folder:p#%');
+
+    // A ref no page watches, and a notice that names no ref of this piece, move nothing.
+    rows = [{ position: 12, ref: 'try/nobody-watches' }];
+    await heard.onNotify(12);
+    rows = [];
+    await heard.onNotify(13);
+    assert.equal(await head('main'), hex('a'));
+
+    // The connection was lost and main moved while nothing listened: the next LISTEN reads every open ref once.
+    at.main = hex('b');
+    await heard.onOpen();
+    assert.equal(await head('main'), hex('b'));
+  } finally { server.closeAllConnections(); server.close(); }
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(heard.stopped, true);
+});
+
+test('the row listener listens again after the connection is lost, and says when each LISTEN is in force', async () => {
+  const { listenForRows } = await import('../do-work/row-listener.mjs');
+  const { EventEmitter } = await import('node:events');
+  const { PassThrough } = await import('node:stream');
+  const children = [];
+  const start = () => { const child = new EventEmitter(); child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.kill = () => {}; children.push(child); return child; };
+  const seen = [];
+  const listener = listenForRows({ database: 'd', onOpen: () => seen.push('open'), onNotify: position => seen.push(`notify ${position}`), onTrouble: error => seen.push(`trouble ${error.message.slice(0, 22)}`) }, start);
+  children[0].stdout.write('{"listening": true}\n{"channel": "row_changes", "payload": "4112"}\nnot json\n');
+  await new Promise(done => setTimeout(done, 50));
+  children[0].emit('exit', 1);
+  await new Promise(done => setTimeout(done, 1100));
+  assert.equal(children.length, 2);
+  children[1].stdout.write('{"listening": true}\n');
+  await new Promise(done => setTimeout(done, 50));
+  listener.stop();
+  assert.deepEqual(seen, ['open', 'notify 4112', 'trouble The row listener stopp', 'open']);
+  assert.throws(() => listenForRows({ database: 'a b' }, start), /Name the database/);
+});

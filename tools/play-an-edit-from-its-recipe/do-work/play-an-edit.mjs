@@ -33,7 +33,8 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, startStream } from './files-road.mjs';
-import { EDIT_PATH, readHead } from './head.mjs';
+import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
+import { listenForRows } from './row-listener.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 
@@ -264,6 +265,30 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const fileFor = id => { for (const line of lines.values()) if (line.state?.files.has(id)) return line.state.files.get(id); return null; };
   const first = await stateOf(ref);
 
+  // Hear each ref move as the owner's trigger records it (NOTIFY row_changes, payload the row's position), so an open page swaps
+  // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
+  const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
+  let heard = 0;
+  const OUT_OF_ORDER_WINDOW = 64;
+  /** Every open line is read once: what moved while nothing was listening is found now. */
+  const catchUp = async () => {
+    const top = Number((await hearing.ask(database, 'select coalesce(max(position), 0) as top from row_changes', []))[0]?.top ?? 0);
+    heard = Math.max(heard, top);
+    await Promise.all([...lines.keys()].map(name => follow(name, null)));
+  };
+  /** A change was recorded: the refs of this piece that moved in it are followed. Rows commit out of order, so a short window
+   *  before the last position is read again; a ref whose head did not change moves nothing. */
+  const changed = async position => {
+    const rows = await hearing.ask(database,
+      "select position, after->>'key' as ref from row_changes where position > $1 and table_name = 'statements' and after->>'place' = 'refs' and after->>'source' like $2 order by position",
+      [Math.max(0, Math.min(heard, position) - OUT_OF_ORDER_WINDOW), `ref:project_folder:${piece}#%`]);
+    heard = Math.max(heard, position, ...rows.map(row => Number(row.position)));
+    await Promise.all([...new Set(rows.map(row => row.ref))].filter(name => lines.has(name)).map(name => follow(name, null)));
+  };
+  const listener = hearing.listen
+    ? hearing.listen({ database, onOpen: catchUp, onNotify: changed, onTrouble: error => process.stderr.write(`${error.message}\n`) })
+    : null;
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     try {
@@ -303,6 +328,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       response.end(JSON.stringify({ error: error.message }));
     }
   });
+  server.on('close', () => listener?.stop());
   return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
 }
 
