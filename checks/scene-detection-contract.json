@@ -1,0 +1,32 @@
+{
+  "steps": [
+    {
+      "id": "kit-gate",
+      "run": [
+        "node",
+        "test-helpers/every-item-kit.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "scene-detection-contract",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/do-work/__tests__/detect-scenes-contract.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "patch-format",
+      "run": [
+        "git",
+        "diff",
+        "--check",
+        "HEAD^",
+        "HEAD"
+      ],
+      "seconds": 30
+    }
+  ]
+}
