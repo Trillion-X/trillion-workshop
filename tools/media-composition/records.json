@@ -6518,27 +6518,7 @@
       "output_selector": "$.said",
       "text": "."
      }
-    ],
-    "screen": {
-     "group": "content-make",
-     "kind": "described",
-     "icon": "Clapperboard",
-     "inputs": {
-      "app": {
-       "label": "App",
-       "placeholder": "davinci-resolve"
-      },
-      "operation": {
-       "label": "What to do",
-       "placeholder": "Leave empty to see what it can do"
-      },
-      "arguments": {
-       "hidden": true
-      }
-     },
-     "label": "Work in an app",
-     "about": "Edits in DaVinci Resolve, and other apps on your computer, for you."
-    }
+    ]
    }
   },
   {

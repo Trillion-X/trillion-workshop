@@ -16,6 +16,22 @@
  "records": [
   {
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/coach-a-learner-from-the-courses-they-hold",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/paid-access",
+      "trillion-workshop/plan-tasks-and-todo-lists",
+      "trillion-workshop/record-voice-and-meetings",
+      "trillion-workshop/records-door",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/track-and-compare-movement",
+      "trillion-workshop/ui",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:ask-for-my-swing-analysis",
     "label": "Ask for my swing analysis",
@@ -395,6 +411,22 @@
   },
   {
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/coach-a-learner-from-the-courses-they-hold",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/paid-access",
+      "trillion-workshop/plan-tasks-and-todo-lists",
+      "trillion-workshop/record-voice-and-meetings",
+      "trillion-workshop/records-door",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/track-and-compare-movement",
+      "trillion-workshop/ui",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:measure-an-asked-swing",
     "label": "Measure an asked swing on the school's computer",
@@ -970,6 +1002,22 @@
   },
   {
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/coach-a-learner-from-the-courses-they-hold",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/paid-access",
+      "trillion-workshop/plan-tasks-and-todo-lists",
+      "trillion-workshop/record-voice-and-meetings",
+      "trillion-workshop/records-door",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/track-and-compare-movement",
+      "trillion-workshop/ui",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:link-lessons-to-my-swing-differences",
     "label": "Link lessons to a measured swing's differences",
@@ -1341,6 +1389,22 @@
   },
   {
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/coach-a-learner-from-the-courses-they-hold",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/paid-access",
+      "trillion-workshop/plan-tasks-and-todo-lists",
+      "trillion-workshop/record-voice-and-meetings",
+      "trillion-workshop/records-door",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/track-and-compare-movement",
+      "trillion-workshop/ui",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:check-an-uploaded-swing",
     "label": "Check an uploaded swing on the school's computer",

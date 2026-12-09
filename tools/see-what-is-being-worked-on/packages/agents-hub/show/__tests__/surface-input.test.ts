@@ -1,21 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { AgentEditView } from '../../../../../agents-hub/packages/agents-hub/show/AgentEditView';
 
 import { readRequestedAgentId } from '../AgentsHubSurface';
 
+// The surface reads its records through the retired bitfield entry scope, which this tree does not hold; these cases never read.
+vi.mock('@/packages/agents-hub/.bitfield-entry-scope/agents-hub/runtime-kit-react', () => ({ useBitfieldData: vi.fn() }));
+
 describe('Agents Hub addressed surface input', () => {
-  it('keeps a contextual assistant name without modifying the stored profile', () => {
-    const agent = { id: 'profile:internal', label: 'Internal role', model_refs: [], tool_refs: [], instruction_refs: [], memory_refs: [] };
-    render(React.createElement(AgentEditView, { agent, displayLabel: 'Assistant name', models: [], runtimes: [], providerOptions: [],
-      capabilityConfig: { icons: [] } as never, instructionBlocks: [], tools: [], onSave: async () => {}, onClose: () => {} }));
-    expect(screen.getByLabelText('Agent name')).toHaveProperty('value', 'Assistant name');
-    expect(screen.getByLabelText('Agent name')).toHaveProperty('readOnly', true);
-    expect(agent.label).toBe('Internal role');
-    cleanup();
-  });
+  // The case that draws AgentEditView on a document is agent-edit-view-contextual-name.test.ts.
   it('reads an opaque profile subject and rejects unrelated input', () => {
     expect(readRequestedAgentId({ subject_ref: 'ai-agent-profile:researcher' }))
       .toBe('ai-agent-profile:researcher');

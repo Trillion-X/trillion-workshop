@@ -28,11 +28,11 @@ import { fieldsFromRows, type RecordSetAnswer } from '../../../../ui/show/record
 import { ScreenState, mountScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { keepInPlacement, keptIn } from '../../../../ui/show/placement-kept/placement-kept';
-import { readJson } from './api';
-import { refusal } from './failure';
-import { goTo } from './open-screen';
-import { AI_WORK, onStoreChange } from './store-changes';
-import type { ScreenProps } from './lazy-screen';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 type ChartAnswer = RecordSetAnswer & { view: RecordSetAnswer['view'] & { charts?: Placement[] } };
 type Kept = ChartKept & { chart?: string };

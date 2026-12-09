@@ -11,7 +11,8 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/content-identity"
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -158,7 +159,8 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/content-identity"
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -270,7 +272,8 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/content-identity"
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",

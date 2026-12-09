@@ -26,9 +26,11 @@ test('every shipped default names its record once, and the show-rules default ha
   assert.deepEqual(show.value.in_use, ['simple-workspace']);
   const type = show.value.types.find(row => row.id === 'simple-workspace');
   assert.equal(type.label, 'Simple workspace');
+  // faac9cab82 (Nov 21 2026) split one-container-one-tab into three rules, the first two under one switch.
   assert.deepEqual(type.rules.map(rule => rule.id), ['only-the-everyday-controls', 'only-the-everyday-screens',
-    'everyday-destinations-together', 'one-container-one-tab', 'sidebar-on-the-left']);
-  assert.deepEqual(show.merge, { by_id: ['types'], switched: [{ field: 'in_use', off_in: 'starting' }] });
+    'everyday-destinations-together', 'one-pane-at-a-time', 'one-pane-at-a-time-controls', 'one-tab-at-a-time', 'sidebar-on-the-left']);
+  assert.deepEqual(show.merge, { by_id: ['types'], rules_switched: { field: 'types', off_in: 'starting', list: 'rules' },
+    switched: [{ field: 'in_use', off_in: 'starting' }] });
 });
 
 test('nothing in the rows names a person', () => {

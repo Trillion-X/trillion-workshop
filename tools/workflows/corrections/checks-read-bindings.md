@@ -31,6 +31,37 @@ other prefix, `-c` without digits, a non-string and any other suffix are refused
 It was made against the gather as the row held it on Dec 9 2026, after later
 unrecorded edits of the row had moved it past the first record's corrected step.
 
+## Read the cut from the copy its keeper recorded
+
+The gather measures a cut from the producer's local copy when the cut's kept row
+names one, and otherwise reads it through the one shared Files allowance. It looked
+for that copy only in `facts.native_render` and `facts.actual_new_production`.
+No keeper writes those facts: on Dec 9 2026, 3 of the 588 kept cut and render rows
+in the owner's database held them, all written by hand for Dec 6 runs. The one
+keeper (`keep_first.py` through `workflow:keep-a-thing`) records where the edit step
+wrote every cut it keeps as `facts.former_folder` + `facts.file_name` (572 of 588).
+So `cut_source` was null, and the probe, lip sync, motion and measurement all read
+the cut through Files. On run 1796769923-48201750864000, lip sync used 167,922,659
+of the 170,000,000 bytes, and measurement got 2,097,152 bytes. It reported loudness
+from that fragment (-21.8 LUFS; the whole cut is -16.1) and left 7 checks unmeasured.
+
+`checks-read-the-kept-folder-copy.json` adds the keeper's record as the third and
+last place the gather looks: after `native_render`, then `actual_new_production.output`.
+A folder record counts only when the folder is absolute and the name is one plain
+file name. The file is verified exactly like a declared copy: a complete read whose
+BLAKE3 must be the cut's identity, from a row that names this run's edit step. Its
+proof becomes `cut_source`, which `checks#copy-consistency` checks again after
+every consumer.
+
+The folder is the copy's last known place, not a promise that it is still there,
+because scratch is reclaimed and reused. So when the folder no longer holds those
+exact bytes (the file is gone, has other bytes, comes from another run, or the cut
+is not a `1f:` identity), the cut is read from Files by identity as before. The
+answer then says why in `local_copy_not_used` `{kind, hint, code, reason, read_from}`.
+It never says so as `cut_source`, which copy-consistency holds to a proof. A declared
+`native_render` or `actual_new_production` keeps its precedence, and a bad
+declaration is still a refusal. The Files label, prefix and 170 MB cap are unchanged.
+
 ## Applying a record
 
 `node do-work/correct-checks-read-bindings.mjs --correction RECORD --database THE_WORKFLOWS_DATABASE --by THE_ACTUAL_ACTOR`

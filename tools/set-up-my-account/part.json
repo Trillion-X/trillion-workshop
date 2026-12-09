@@ -1,4 +1,9 @@
-{"public": ["read-data/setup-steps.mjs", "read-data/get-started-screen.mjs", "do-work/see-what-is-left-to-set-up.mjs"],
+{
+  "public": [
+    "read-data/setup-steps.mjs",
+    "read-data/get-started-screen.mjs",
+    "do-work/see-what-is-left-to-set-up.mjs"
+  ],
   "exports": {
     "ask-your-ai": "read-data/ask-your-ai.mjs",
     "computer-sources.json": "read-data/computer-sources.json",
@@ -12,5 +17,49 @@
     "show-rules.json": "read-data/show-rules.json",
     "sidebar-rules": "read-data/sidebar-rules.mjs",
     "site-icon-url": "read-data/site-icon-url.mjs"
-  }
+  },
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-get-started",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Get started",
+      "job": "Your setup steps, with live checked progress, help and the existing place to complete each one.",
+      "description": "Your setup steps, with live checked progress, help and the existing place to complete each one.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Rocket",
+        "surface": {
+          "id": "trillion.get-started",
+          "surface_id": "trillion.get-started",
+          "control": "screens.get-started",
+          "keeps_last_good_answer": true,
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "start",
+          "order": 1,
+          "surface_input": {
+            "screen": "get-started"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000001:trillion.get-started",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/get-started"
+          ],
+          "actions": []
+        }
+      }
+    }
+  ]
 }

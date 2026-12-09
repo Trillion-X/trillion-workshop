@@ -35,14 +35,14 @@ import { BulkSelectBar } from '../../../../ui/show/bulk-select-bar';
 import { bindContainerSize } from '../../../../ui/show/container-size';
 import type { NodeActionCapability, NodeRef } from '../../../../ui/show/node-actions';
 import screenData from './shared-calendar.json';
-import sourceData from '../calendar.json';
-import { postJson, postJsonByKey, readJson } from './api';
-import { refusal } from './failure';
+import sourceData from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json';
+import { postJson, postJsonByKey, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { onStoreChange } from './store-changes';
-import { focusChoices, focusNow, onFocusChange, type Dimension } from './scope-focus';
-import { openAddress, openScreen, openScreenOn } from './open-screen';
-import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from './records';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
+import { focusChoices, focusNow, onFocusChange, type Dimension } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
+import { openAddress, openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { runCalendarBatchRemoval } from './calendar-batch-actions.mjs';
 import { recordConfigurationSource } from './record-configurations';
 import { makeConfigurationController } from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
@@ -57,14 +57,14 @@ import { SOURCES, calendarWrite, fill, itemActions, localInput, minutesOf, runRo
 import trayData from './calendar-task-tray.json';
 import { deadlineTone, displayFrom, durationWords, effectiveListId, levelsOf, inList, instantOf, localDay, moveTarget, nowDay, parseQuickTask, rangeIds, cycleId, sortTasks, stepId, tabsFor, visibleTasks } from '../calendar-task-views.mjs';
 import { TaskDisplayMenu, TaskListTabs, TaskMarkedBar, type TaskDisplay } from './task-tray';
-import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap, type EffectiveRow } from './keymap-runtime';
-import { shownChord } from './keymap.mjs';
+import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap, type EffectiveRow } from '../../../../settings/web/src/workspace/keymap-runtime';
+import { shownChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 import { calendarKeyActions, shortcutOfAction } from './calendar-key-actions';
 import { TASK_KEY, VerbList, VerbPanel, taskVerbs, verbForKey, verbsAsNodeActions, type Verb, type VerbContext } from './task-verbs';
 import { formatElapsed, useElapsedSeconds } from '../../../../organize-the-sidebar/show/use-elapsed';
 import { createCalendarTask, readCalendar, readCalendarAccounts, readCalendarTasks } from './calendar-owners';
 import { CalendarControls, calendarFormatChoice, calendarZoneGutters, type CalendarAccount, type CalendarControlPreferences, type CalendarSelection } from './calendar-controls';
-import { itemsOf } from '../calendar.mjs';
+import { itemsOf } from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.mjs';
 import { EmailSurface, type MailMessageFacts } from './email-screen';
 import { Checkbox } from '../../../../ui/show/coss/ui/checkbox';
 import { Popover, PopoverTrigger, PopoverPopup } from '../../../../ui/show/coss/ui/popover';
@@ -742,7 +742,7 @@ export function mountSharedCalendarScreen(element: HTMLElement, props: { surface
     mutate: (action: import('../../../../calendar-booker/show/AvailabilityLinks').AvailabilityLinkAction, input: Record<string, unknown>, requestKey: string) =>
       postJsonByKey('/work/api/calendar/availability', { action, input: { ...input, request_key: requestKey }, request_key: requestKey }),
     onShare: async (id: string, title: string, anchor: Element | null) => {
-      (await import('./sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
+      (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
     },
     onCopy: (value: string) => copyTextToClipboard(value),
     onRefreshCalendars: () => { void readConnections(); },

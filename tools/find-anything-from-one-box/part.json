@@ -16,7 +16,8 @@
     "show/CommandPaletteGate.tsx",
     "show/CommandPalette.tsx",
     "show/palette-types.ts",
-    "show/workspace-find.tsx"
+    "show/workspace-find.tsx",
+    "show/workspace/command-palette.json"
   ],
   "controls_what": "The controls Find anything draws, each a show-rules `control` (tools/ui/show/show-rules show-of.ts controlShown): each place results come from (src/workspace/command-palette.json `sources`) is `palette.source.<its id>` and each action is `palette.action.<its id>`, so one rule on `palette` holds for every row and a new source or action needs no code.",
   "controls": [
@@ -31,6 +32,101 @@
     {
       "id": "palette.action",
       "label": "Actions Find anything offers, each by its id (palette.action.ask)"
+    }
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-command-palette",
+      "listed_on": "2026-10-02T08:10:56Z",
+      "label": "Find anything",
+      "job": "Find and open any screen, file, tool, AI, person or setting, or ask your AIs. Cmd+K opens it from anywhere (Ctrl+K on Windows).",
+      "description": "Find and open any screen, file, tool, AI, person or setting, or ask your AIs. Cmd+K opens it from anywhere (Ctrl+K on Windows).",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "command-palette",
+        "icon": "Search",
+        "surface": {
+          "id": "trillion.command-palette",
+          "surface_id": "trillion.command-palette",
+          "kind": "placeable-surface",
+          "sidebar_collection": "start",
+          "order": 0.1,
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000000:trillion.command-palette",
+          "wrap_material": false,
+          "material_target": "component:trillion-command-palette",
+          "open_placement": {
+            "layer": "overlay",
+            "size": {
+              "width": 680,
+              "height": 480
+            },
+            "anchor": {
+              "x": 0.5,
+              "y": 0.4
+            },
+            "chrome": {
+              "header": false,
+              "grab": false
+            },
+            "looks": {
+              "backdrop": {
+                "layers": [
+                  {
+                    "id": "palette-backdrop-dim",
+                    "order": {
+                      "z": 0
+                    },
+                    "paint": {
+                      "capability": {
+                        "registry": {
+                          "family": "visual-layer.capabilities",
+                          "parts": {}
+                        },
+                        "capabilityId": "solid"
+                      },
+                      "input": {
+                        "color": "#000000"
+                      }
+                    },
+                    "composite": {
+                      "opacity": 0.32
+                    }
+                  },
+                  {
+                    "id": "palette-backdrop-blur",
+                    "order": {
+                      "z": 1
+                    },
+                    "paint": {
+                      "capability": {
+                        "registry": {
+                          "family": "visual-layer.capabilities",
+                          "parts": {}
+                        },
+                        "capabilityId": "effect.blur"
+                      },
+                      "input": {
+                        "radius": 6
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "closes_on_outside": true
+          },
+          "route_paths": [
+            "/find"
+          ]
+        }
+      }
     }
   ]
 }

@@ -31,14 +31,14 @@ import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
-import { BoardOf } from './board-of';
+import { BoardOf } from '../../../../organize-the-sidebar/show/workspace/board-of';
 import { graphAsBoardSource } from '../graph-board-source.mjs';
-import { postJson, readJson } from './api';
-import { reasonOf, refusal } from './failure';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import words from './job-run.json';
 import { titleOf } from '../work-title.mjs';
-import { activityAssociationLabel, activityEvidence, dispatchLabel } from './activity-trace-view.mjs';
+import { activityAssociationLabel, activityEvidence, dispatchLabel } from '../../../../see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs';
 
 /** A card of the AI's graph: an actor, a tool it called or a skill, with its state key (job-run.json graph.looks). */
 type GraphStep = { id: string; title: string; icon?: string; caption?: string; state?: string; details?: { label: string; text: string }[]; output?: unknown; group?: string };

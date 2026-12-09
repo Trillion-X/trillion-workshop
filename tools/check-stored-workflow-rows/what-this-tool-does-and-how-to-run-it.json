@@ -2,6 +2,10 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-stored-workflow-rows",
         "label": "Check every stored workflow row with the workflow engine",
@@ -135,6 +139,15 @@
                 "type": "string"
               },
               "description": "Only these connection names are read."
+            },
+            "recipes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Only these workflow rows (each named by its recipe id, workflow: and the recipe's name) are listed, fetched and judged, the database filtering each page, so the cost is the named rows' and not the table's. The kept roads are neither read nor written with it, so it cannot be given with roads_kept_hours."
             },
             "rows": {
               "type": "array",

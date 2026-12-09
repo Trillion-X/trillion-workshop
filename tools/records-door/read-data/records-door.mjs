@@ -29,10 +29,10 @@
 //                                                          Its result, never the engine's answer around it; a run that
 //                                                          failed throws RecordsDoorError `tool_run_failed`
 //
-// A busy account (503, selected_owner_unavailable, or a source answer that began no effect), a throttled 429 and a call
-// whose outcome is unknown are sent again with the same request key after a growing wait: the same key answers the receipt
-// it already made, so an effect is never repeated under a new key. Safe reads also retry fetch/body transport failures;
-// writes do not. result() reconciles records:write only, with its exact original command; file effects require their own
+// A throttled 429 and a busy owner that proves it began nothing (outcome not_started) are sent again with the same request
+// key after a growing wait. A safe read is also sent again when the door is busy (503), its outcome is unknown, or its
+// fetch or body transport fails. An effect whose outcome is unknown (a 503, a lost delivery, an unknown answer) is never
+// sent again by the door: unknown does not prove the effect is safe to repeat, so it comes back as unknown. result() reconciles records:write only, with its exact original command; file effects require their own
 // admitted result owner and remain unknown until that owner proves the outcome. A refusal comes back as RecordsDoorError
 // with the door's code and outcome. Large answers use byte pages (read-data/byte-pages.mjs).
 import { readFileSync } from 'node:fs';
@@ -218,7 +218,7 @@ export function openBearerCall({ url, resource, capability, fetchImpl = fetch,
       }
       // A door at its dispatch limit answers 503: asked again after a jittered wait, so clients that were refused together do
       // not retry together. A throttled call (429) began nothing and is asked again more times.
-      if (response.status === 503 && again) { await pause(throttledWait(response.headers?.get?.('retry-after'), attempt)); continue; }
+      if (response.status === 503 && policy.retryAmbiguous && again) { await pause(throttledWait(response.headers?.get?.('retry-after'), attempt)); continue; }
       if (response.status === 429 && retryBusy && attempt < RATE_RETRIES) { await pause(throttledWait(response.headers?.get?.('retry-after'), attempt)); continue; }
       // The door names the check that refused the run (its cause, in the 401 body), so the run can say which one.
       if (response.status === 401) throw new RecordsDoorError('capability_gone', `${WORDS.capability_gone} Refused by: ${await refusedBy(response)}`);
@@ -250,10 +250,11 @@ export function openBearerCall({ url, resource, capability, fetchImpl = fetch,
       }
       if (!result.isError) return result.structuredContent;
       const { code = 'refused', outcome, detail } = result.structuredContent ?? {};
-      // A busy owner, or a call whose effect is unknown, is sent again with the same request key, never a new one. The
-      // engine answers a write that found its record store busy as the source unavailable, with nothing begun.
+      // A busy owner that began nothing is sent again with the same request key, never a new one; the engine answers a write
+      // that found its record store busy as the source unavailable, with nothing begun. A safe read is also sent again when
+      // busy or unknown; an effect whose outcome is unknown is not.
       const busy = code === 'selected_owner_unavailable' || (code === 'original_workspace_source_unavailable' && outcome === 'not_started');
-      if ((busy || outcome === 'unknown') && again) {
+      if (((busy && outcome === 'not_started') || (policy.retryAmbiguous && (busy || outcome === 'unknown'))) && again) {
         await pause(FIRST_WAIT_MS * 2 ** attempt); continue;
       }
       // Missing/malformed outcome metadata never proves an effect did not start.

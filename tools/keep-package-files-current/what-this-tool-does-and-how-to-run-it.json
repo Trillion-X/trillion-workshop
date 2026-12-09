@@ -5,6 +5,11 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/keep-the-shared-checkout-current",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",

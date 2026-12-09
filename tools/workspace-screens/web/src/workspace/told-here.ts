@@ -23,11 +23,11 @@
 //      reported the work; what it says back is told, and where it says to go opens. Open is the whole row's press.
 import { ensureNotificationHost, notify } from '../../../../ui/show/coss/notifications';
 import { formatBytes, type NotificationProgress } from '../../../../ui/show/notifications/notification-center';
-import { postJson, readJson } from './api';
-import { sendQuietly } from './quiet-writes';
-import { openAddress } from './open-screen';
-import { onStoreChange } from './store-changes';
-import storeChangeReads from './store-change-reads.json' with { type: 'json' };
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { sendQuietly } from '../../../../records-door/show/quiet-writes';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
+import storeChangeReads from '../../../../records-door/show/store-change-reads.json' with { type: 'json' };
 
 type Progress = { done?: number; total?: number; unit?: string; label?: string };
 type ToldAction = { id: string; label: string; input?: { placeholder?: string; button?: string }; opens?: boolean };
@@ -52,7 +52,7 @@ function posterFor(identity: string): Promise<string | null> {
     // The file owner returns a kept still or makes one on demand. A notice can
     // arrive before any screen has asked for its video's preview. The preview
     // makers load with the first notice that shows a file, not with the page.
-    pending = import('./made-previews').then(({ previewStore }) => previewStore.requestMissingPreviews?.([identity])
+    pending = import('../../../../show-any-file-as-itself/web/src/workspace/made-previews').then(({ previewStore }) => previewStore.requestMissingPreviews?.([identity])
       .then(results => results[identity]) ?? previewStore.read(identity))
       .then(made => typeof made?.poster === 'string' ? made.poster : null)
       .then(picture => { if (!picture) posters.delete(identity); return picture; })

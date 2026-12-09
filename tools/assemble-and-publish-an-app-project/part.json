@@ -1,5 +1,15 @@
 {
   "imported_by": [
     "Trillion-X/trillion"
+  ],
+  "public": [
+    "src/app-project-assembly.mjs",
+    "src/app-project-output-composition.mjs",
+    "src/app-project-publish.mjs",
+    "src/app-project-web-mounts.mjs",
+    "src/app-project.mjs",
+    "src/public-app-file-index.mjs",
+    "src/public-app-import.mjs",
+    "src/source-build-inputs.mjs"
   ]
 }

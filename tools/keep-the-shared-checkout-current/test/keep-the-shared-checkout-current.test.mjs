@@ -2,7 +2,6 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -103,8 +102,42 @@ test('a clean file that origin deletes is named with its removal proof and left 
   const entry = result.removal_entries[0];
   assert.equal(entry.path, join(env.shared, 'clean-gone.txt'));
   assert.equal(entry.size, 'clean gone\n'.length);
-  assert.equal(entry.proof.samples[0].length, entry.size);
-  assert.equal(entry.proof.samples[0].sha256, createHash('sha256').update('clean gone\n').digest('hex'));
+  assert.equal(entry.origin.repo, env.shared);
+  assert.equal(entry.origin.path, 'clean-gone.txt');
+  // The commit holds the file's bytes: disk-guard reads this blob itself and compares it with the file.
+  assert.equal(execFileSync('git', ['-C', env.shared, 'show', `${entry.origin.commit}:clean-gone.txt`], { encoding: 'utf8' }), 'clean gone\n');
+  assert.deepEqual(JSON.parse(readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.removal.json'), 'utf8')), result.removal_entries);
+});
+
+test('a repository nested in an untracked folder costs the pass no git status inside it', () => {
+  const env = setup();
+  const nested = join(env.shared, 'lane-clone');
+  mkdirSync(nested);
+  execFileSync('git', ['-C', nested, 'init', '-q', '-b', 'main']);
+  writeFileSync(join(nested, 'a.txt'), 'in the nested repository\n');
+  execFileSync('git', ['-C', nested, 'add', '.']);
+  execFileSync('git', ['-C', nested, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'nested']);
+  // The first pass puts the nested repository into the pass's private index as one entry; git asks it for its state on every
+  // later pass that adds the working tree.
+  publish(env, { 'first.txt': 'first\n' }, 'a first commit');
+  keepCurrent(env.shared, { now: LATER() });
+  // A `git` that records every `status` it is asked to run, put first on PATH for the pass.
+  const bin = join(tmpdir(), `ktscc-bin-${process.pid}`);
+  mkdirSync(bin, { recursive: true });
+  const log = join(bin, 'status-calls');
+  const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase " $* " in *" status "*) echo "$PWD $*" >> '${log}';; esac\nexec '${real}' "$@"\n`);
+  chmodSync(join(bin, 'git'), 0o755);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  try {
+    publish(env, { 'later.txt': 'later\n' }, 'a later commit');
+    keepCurrent(env.shared, { now: LATER() });
+  } finally {
+    process.env.PATH = before;
+  }
+  const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('-uno')) : [];
+  assert.deepEqual(calls, []);
 });
 
 test('HEAD moving during the pass stops it, and the rescue ref keeps the working state', () => {

@@ -4,7 +4,7 @@
 // (native-screen-program.json) opens that screen's page. Home and Find install it from here.
 
 import { PLACEABLE_SURFACE_MIME } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import program from '../web/src/workspace/native-screen-program.json';
+import program from '../../screens/web/src/workspace/native-screen-program.json';
 
 const pages = new Map([
   ['/home', '/pages/tool:keep-goals-and-focus/index.html'],

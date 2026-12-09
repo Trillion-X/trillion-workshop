@@ -37,15 +37,15 @@ import {
   useWorkspacePreference,
   readSavedRecordFromOwner,
   updateWorkspacePreferenceDurably,
-} from './records';
-import { openFile } from './open-screen';
+} from '../../../../records-door/show/records';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { keepAdhocRecordingEvent } from './adhoc-recording-event';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordConfigurationSource } from './record-configurations';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import './recordings';
 import { preferredMicrophone } from './recording-widgets';
-import type { ScreenProps } from './lazy-screen';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 let fed = false;
 const MEETING_START_PREFERENCE = meetingSettings.preference_key;

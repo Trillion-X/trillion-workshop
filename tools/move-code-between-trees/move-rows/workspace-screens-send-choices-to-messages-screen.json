@@ -1,0 +1,13 @@
+{
+  "id": "move:workspace-screens-send-choices-to-messages-screen",
+  "about": "The send choices of the message box leave the retired workspace app for tool:messages-screen, whose job is sending a message (dec8-d5, Dec 9 2026): the action picker, the send choices and the routed send, each with its words; action-folders.mjs folds onto the byte-identical copy tool:keep-saved-actions-in-folders already holds. The menu bar's rows and the workspace import them public there.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/action-picker.ts", "to": "tools/messages-screen/web/src/workspace/action-picker.ts" },
+    { "from": "tools/workspace-screens/web/src/action-folders.mjs", "to": "tools/keep-saved-actions-in-folders/src/action-folders.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/send-choices.ts", "to": "tools/messages-screen/web/src/workspace/send-choices.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/send-choices.json", "to": "tools/messages-screen/web/src/workspace/send-choices.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/send-routed.ts", "to": "tools/messages-screen/web/src/workspace/send-routed.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/send-routed.json", "to": "tools/messages-screen/web/src/workspace/send-routed.json" }
+  ],
+  "replaces": ["tools/keep-saved-actions-in-folders/src/action-folders.mjs"]
+}

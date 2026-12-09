@@ -1,7 +1,14 @@
 {
   "public": [
     "read-data/settings.py",
-    "read-data/settings.mjs"
+    "read-data/settings.mjs",
+    "web/src/workspace/keymap.json",
+    "web/src/workspace/keymap.mjs",
+    "web/src/workspace/owner-places.json",
+    "web/src/workspace/colour-names-page.tsx",
+    "web/src/workspace/keymap-runtime.ts",
+    "web/src/workspace/keymap-settings.tsx",
+    "web/src/workspace/owner-place.ts"
   ],
   "offers": [
     {
@@ -36,6 +43,50 @@
           "material_target": "component:trillion-settings",
           "route_paths": [
             "/settings"
+          ],
+          "actions": []
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-connections",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Connections",
+      "job": "The services Trillion works with, and how to connect each one.",
+      "description": "The services Trillion works with, and how to connect each one.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "module",
+        "module": {
+          "package": "settings",
+          "entry": "show/settings-mount.tsx"
+        },
+        "icon": "Plug",
+        "surface": {
+          "id": "trillion.connections",
+          "surface_id": "trillion.connections",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 110,
+          "surface_input": {
+            "page": "connections",
+            "alone": true
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000110:trillion.connections",
+          "wrap_material": false,
+          "material_target": "component:trillion-settings",
+          "route_paths": [
+            "/connections"
           ],
           "actions": []
         }

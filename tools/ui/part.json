@@ -217,8 +217,6 @@
     "show/file-preview/choose-file-viewer.ts",
     "show/file-preview/mount-file-preview.tsx",
     "show/merchant-storefront/merchant-storefront.mjs",
-    "show/happened/happened.ts",
-    "show/delight-moment/DelightMoment.tsx",
     "show/ai-app-bridge/ai-app-bridge.mjs",
     "show/ai-app-bridge/ai-app-view-document.mjs",
     "show/ai-app-bridge/ai-app-site-page.mjs",
@@ -295,7 +293,6 @@
     "show/record-views/row-action-menu.tsx",
     "show/record-views/record-set.tsx",
     "show/record-views/every-list-views.ts",
-    "show/record-views/designs/offer-designed-views.tsx",
     "show/record-views/view-designs.ts",
     "show/record-views/designs/records-on-a-board.ts",
     "show/record-views/timeline-zoom-levels.json",
@@ -415,7 +412,6 @@
     "show/placeable-surface-intent/viewer-access-refs-context.ts",
     "show/image-block/ImageBlock.tsx",
     "show/add-to-it/index.ts",
-    "show/placeable-surface-intent/surface-completion-target.ts",
     "show/frames-canvas/FramesCanvas.tsx",
     "show/public-app-editor/breakpoints.json",
     "show/sound-signal/index.ts",
@@ -544,7 +540,9 @@
     "show/visible-viewport/safe-area-insets.ts",
     "show/scroll-return/index.ts",
     "show/cart/ShoppingCart.tsx",
-    "show/segmented-control/SegmentedControl.tsx"
+    "show/segmented-control/SegmentedControl.tsx",
+    "show/moment-name/moment-name.ts",
+    "show/pane-slots.ts"
   ],
   "controls_what": "The controls this part draws, each a show-rules `control` (show/show-rules/show-of.ts controlShown). Each row of show/placeable-surface-intent/open-choices.json is also the control `open.<its id>`, and each action a list or record offers is `record.action.<its id>`. The app's own screens declare theirs here too: Your tray (`selection.tray`, src/workspace/tray.json), asking your AI (`ai.*`) and automations (`automations.*`, src/workspace/workflows-screen.tsx).",
   "controls": [

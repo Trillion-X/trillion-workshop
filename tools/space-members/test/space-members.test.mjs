@@ -57,8 +57,14 @@ test('a paid row admits a person who holds the access, refuses one who does not,
   assert.notEqual(without.status, 0);
   assert.match(without.error, /Join by holding the access access:sample-course/);
 
-  const joined = await run(join, { space: 'sample-club', subject: ANA }, [gate, owner, offer, paid]);
+  // A purchase counts for its buyer only when the caller verified that email (paid-access, 37876235ef).
+  const unverified = await run(join, { space: 'sample-club', subject: ANA }, [gate, owner, offer, paid]);
+  assert.notEqual(unverified.status, 0);
+  assert.match(unverified.error, /Join by holding the access access:sample-course/);
+
+  const joined = await run(join, { space: 'sample-club', subject: ANA, email_verified: true }, [gate, owner, offer, paid]);
   assert.equal(joined.status, 0, joined.error);
+  assert.equal(memberOf(joined.result.keep).email_verified, true, 'the member row keeps the verified email for later reads');
   assert.equal(joined.result.how, 'access:access:sample-course');
 
   const kept = stored([gate, owner, offer, paid], joined);

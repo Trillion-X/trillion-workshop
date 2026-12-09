@@ -29,24 +29,39 @@ test('polish is handed the dictation-polish job of models-on-this-computer, whic
   const { askLocal, localModelSettings } = await import('../../models-on-this-computer/read-data/models-on-this-computer.mjs');
   assert.ok(rows['tool:dictate'].invoke.files.package_files.some(spec => spec.package === 'models-on-this-computer' && spec.paths.includes('read-data')), 'the row packs the model owner');
   const asked = [];
+  const settings = localModelSettings();
+  // The job says `choose`: the chooser (tools/choose-an-answerer, b9b5f49c5) takes an answerer row whose model its door lists
+  // live and whose accounts have room, so the stand-in door also lists the codex row's model at /v1/models and its accounts,
+  // each with 80% of the week left, at /api/accounts (codex-lb's own reads).
+  const codex = settings.answerers.rows.find(row => row.provider === 'codex');
+  const reads = {
+    '/v1/models': { data: codex.models.map(id => ({ id })) },
+    '/api/accounts': { accounts: codex.account_pool.map((_, index) => ({ accountId: `a${index}`, status: 'active', usage: { secondaryRemainingPercent: 80 } })) },
+  };
   const server = createServer((request, response) => {
     let body = '';
     request.on('data', chunk => { body += chunk; });
     request.on('end', () => {
+      if (request.method === 'GET') {
+        response.writeHead(reads[request.url] ? 200 : 404, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(reads[request.url] ?? {}));
+        return;
+      }
       asked.push({ path: request.url, body: JSON.parse(body) });
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ model: 'stand-in', status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ text: 'Hello, Trillion.' }) }] }] }));
     });
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const settings = localModelSettings();
-  const here = { ...settings, chat: settings.chat.map(row => ({ ...row, url: `http://127.0.0.1:${server.address().port}/v1/responses` })) };
+  const door = `http://127.0.0.1:${server.address().port}`;
+  const here = { ...settings, chat: settings.chat.map(row => ({ ...row, url: `${door}/v1/responses` })),
+    answerers: { ...settings.answerers, limits: { codex: { ...settings.answerers.limits.codex, url: door } } } };
   const folder = tempFolder(path.join(os.tmpdir(), 'dictation-'));
   try {
     const polished = await dictate({ input: { action: 'clean', text: 'um hello trillion', polish: true }, folder }, { askModel: request => askLocal(request, here) });
     assert.equal(polished.text, 'Hello, Trillion.');
-    const job = settings.jobs['dictation-polish'];
-    const model = settings.chat.find(row => row.id === job.models[0]).model;
+    assert.equal(settings.jobs['dictation-polish'].choose.kind, 'ai', 'the job is answered by the chooser');
+    const model = settings.chat.find(row => row.id === codex.chat).model;
     assert.deepEqual(polished.model, { changed: true, said: null, by: model });
     assert.equal(asked[0].body.model, model, 'the job names the model asked');
     assert.equal(asked[0].body.store, false, 'the answerer keeps nothing');

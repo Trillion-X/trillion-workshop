@@ -18,7 +18,7 @@ def declared_covers(ctx, n):
     plus its declared `exit_s` (default joins.cover_exit_tail_s). Used when there is no overlay.mov to read the covered pixels from: the
     footage is not visible there, so it is not judged. With an overlay the real alpha is used instead and this adds nothing."""
     c = ctx.cfg['joins']
-    if ctx.overlay or ctx.overlay_t0 is None:
+    if ctx.overlay:
         return []
     out = []
     for ev in ctx.spec.get('events', []):
@@ -38,7 +38,7 @@ def _diffs(ctx):
     w, h = an['width'], an['height']
     f = media.frames(ctx.preview, w, h).astype(np.float32)
     n = len(f)
-    if ctx.overlay and ctx.overlay_t0 is not None:
+    if ctx.overlay:
         al = media.alpha_frames(ctx.overlay, w, h)
         off = round(ctx.overlay_t0 * ctx.fps)
         full = np.zeros((n, h, w), np.uint8)

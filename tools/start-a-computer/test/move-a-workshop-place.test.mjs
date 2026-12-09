@@ -99,6 +99,7 @@ console.log(JSON.stringify({ owners: ['say'] }));`);
   mkdirSync(join(source, 'tools/say/do-work'), { recursive: true });
   writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
   writeFileSync(join(source, RUN), GUARDED);
+  writeFileSync(join(source, 'tools/say/what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({ records: [{ payload: { id: 'tool:say', wakes: [{ id: 'said', needs_input: [] }] } }] }));
   const commits = ['one', 'two', 'three'].map(says => {
     writeFileSync(join(source, 'tools/say/says.txt'), `${says}\n`);
     git(source, 'add', '-A');
@@ -395,6 +396,51 @@ test('a folder a running process uses stays, and goes once that process is gone'
   }
 });
 
+test('a chosen wake of a tool the commit deletes is retired by it; an entry wake of a deleted tool refuses the move; a wake of a tool it keeps still falls', () => {
+  const { home, source, git, commits, run, moved, says, done } = computer();
+  try {
+    const [one] = commits;
+    const wakes = join(home, 'wakes.json');
+    const standing = list => writeFileSync(wakes, JSON.stringify({ wakes: list }));
+    const say = { tool: 'tool:say', id: 'said', switched_on: true, switch_stands: true, needs_input: [] };
+    const gone = { tool: 'tool:gone', id: 'went', switched_on: true, switch_stands: true, needs_input: [], on: { fact: { kind: 'something-changed' } } };
+    const old = { tool: 'workflow:old', id: 'chosen--a-part-asks-to-old/elestio', switched_on: true, switch_stands: true, needs_input: [], on: { fact: { kind: 'workflow-chosen' } } };
+    standing([say, gone, old]);
+    process.env.WAKES = wakes;
+    // A commit that declares the card of tool:gone and the recipe of workflow:old (tool:say's card is in the base), so the switches stand under it.
+    mkdirSync(join(source, 'tools/gone'), { recursive: true });
+    mkdirSync(join(source, 'tools/workflows/recipes'), { recursive: true });
+    writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
+    writeFileSync(join(source, 'tools/gone/what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({ records: [{ payload: { id: 'tool:gone', wakes: [{ id: 'went', needs_input: [] }] } }] }));
+    writeFileSync(join(source, 'tools/workflows/recipes/old.json'), JSON.stringify({ records: [] }));
+    git(source, 'add', '-A');
+    git(source, 'commit', '-q', '-m', 'tool:gone and workflow:old are declared');
+    const declared = git(source, 'rev-parse', 'HEAD');
+    const kept = moved(declared);
+    assert.deepEqual(kept.switches_fell, []);
+    assert.deepEqual(kept.switches_retired, []);
+    // The next commit deletes both declarations. tool:gone's wake is an entry nothing else starts: the move is refused by name.
+    git(source, 'rm', '-q', '-r', 'tools/gone', 'tools/workflows/recipes/old.json');
+    git(source, 'commit', '-q', '-m', 'tool:gone and workflow:old are deleted');
+    const deleted = git(source, 'rev-parse', 'HEAD');
+    const refusedMove = run(deleted);
+    assert.equal(refusedMove.status, 3, refusedMove.stderr);
+    assert.deepEqual(JSON.parse(refusedMove.stdout).switches_would_fall.map(({ tool, wake }) => `${tool} ${wake}`), ['tool:gone went']);
+    assert.equal(says(), 'three\n', 'the place stays');
+    // Its owner gave that work a wake that stays and took the old one off: workflow:old's chosen wake is retired, no fall.
+    standing([say, old]);
+    const summary = moved(deleted);
+    assert.deepEqual(summary.switches_fell, []);
+    assert.deepEqual(summary.switches_retired, [{ tool: 'workflow:old', wake: 'chosen--a-part-asks-to-old/elestio' }]);
+    // An engine whose keeping stops tool:say's switch still names it: retiring excuses only a deleted declaration.
+    const fell = moved(one, { mode: 'drops-switch' });
+    assert.deepEqual(fell.switches_fell.map(({ tool }) => tool), ['tool:say']);
+  } finally {
+    delete process.env.WAKES;
+    done();
+  }
+});
+
 test('a move whose cards add a needs_input to a standing switch is refused by name; a switch that falls is named', () => {
   const { home, source, git, commits, run, moved, says, calls, done } = computer();
   try {
@@ -427,6 +473,59 @@ test('a move whose cards add a needs_input to a standing switch is refused by na
     // An engine whose keeping stops a switch: the summary names it.
     const [, two] = commits;
     assert.deepEqual(moved(two, { mode: 'drops-switch' }).switches_fell, [{ tool: 'tool:say', wake: 'said' }]);
+  } finally {
+    delete process.env.WAKES;
+    done();
+  }
+});
+
+test('a wake the card of a kept tool no longer declares is retired by the commit; a renamed wake refuses the move with the command to switch it on', () => {
+  const { home, source, git, commits, run, moved, says, calls, done } = computer();
+  try {
+    const wakes = join(home, 'wakes.json');
+    const bookings = { fact: { kind: 'something-changed', match: { place: 'statements' } } };
+    const payments = { fact: { kind: 'something-changed', match: { place: 'payment_events' } } };
+    const standing = list => writeFileSync(wakes, JSON.stringify({ wakes: list.map(([id, on]) => (
+      { tool: 'tool:say', id, switched_on: true, switch_stands: true, needs_input: ['credential_name'], on })) }));
+    const card = list => {
+      writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
+      writeFileSync(join(source, 'tools/say/what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({ records: [
+        { payload: { id: 'tool:say', wakes: list.map(([id, on]) => ({ id, needs_input: ['credential_name'], on })) } }] }));
+      git(source, 'add', '-A');
+      git(source, 'commit', '-q', '-m', `wakes ${list.map(([id]) => id).join(' ')}`);
+      return git(source, 'rev-parse', 'HEAD');
+    };
+    process.env.WAKES = wakes;
+    // Two wakes on two facts, each switched on for a computer (the switch's id carries it after a slash).
+    standing([['when-bookings-change/computer-a', bookings], ['when-payments-change/computer-a', payments]]);
+    const both = card([['when-bookings-change', bookings], ['when-payments-change', payments]]);
+    const first = moved(both);
+    assert.deepEqual([first.switches_fell, first.switches_retired], [[], []]);
+    // The card keeps the tool and drops the bookings wake: its switch is retired by the commit, never a fall.
+    const dropped = card([['when-payments-change', payments]]);
+    const second = moved(dropped);
+    assert.deepEqual(second.switches_fell, []);
+    assert.deepEqual(second.switches_retired, [{ tool: 'tool:say', wake: 'when-bookings-change/computer-a' }]);
+    // The card renames the payments wake (the same fact, another id): the switch cannot be carried, so the move is refused by
+    // name with the exact command, and nothing is kept.
+    standing([['when-payments-change/computer-a', payments]]);
+    const renamed = card([['when-payments-changed', payments]]);
+    const before = calls().length;
+    const refusedMove = run(renamed);
+    assert.equal(refusedMove.status, 3, refusedMove.stderr);
+    const falling = JSON.parse(refusedMove.stdout).switches_would_fall;
+    assert.deepEqual(falling.map(({ tool, wake }) => `${tool} ${wake}`), ['tool:say when-payments-change/computer-a']);
+    assert.match(falling[0].missing[0], new RegExp(`engine-cli switch-on-a-tool-wake tool:say when-payments-changed/computer-a --input - --pin ${PIN}`));
+    assert.equal(says(), 'three\n', 'the place stays');
+    assert.equal(calls().length, before, 'nothing was kept');
+    // Its owner switched the renamed wake on: the move goes.
+    standing([['when-payments-changed/computer-a', payments]]);
+    assert.deepEqual(moved(renamed).switches_fell, []);
+    // A card that gives the tool only a wake on another fact has no rename of the old one: the old switch is retired.
+    standing([['when-payments-changed/computer-a', payments]]);
+    const other = card([['when-bookings-change', bookings]]);
+    assert.deepEqual(moved(other).switches_retired, [{ tool: 'tool:say', wake: 'when-payments-changed/computer-a' }]);
+    assert.equal(commits.length, 3);
   } finally {
     delete process.env.WAKES;
     done();

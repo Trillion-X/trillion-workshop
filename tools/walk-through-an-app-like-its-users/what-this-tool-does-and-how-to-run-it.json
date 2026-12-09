@@ -8,6 +8,9 @@
       "address": "package::ai-tool-catalog::tool::walk-through-an-app-like-its-users",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/headless-browser"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:walk-through-an-app-like-its-users",
         "label": "Walk through an app like its users",
@@ -120,6 +123,9 @@
       "address": "package::ai-tool-catalog::tool::map-an-apps-screens-and-controls",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/headless-browser"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:map-an-apps-screens-and-controls",
         "label": "Map an app's screens and controls",
@@ -184,6 +190,9 @@
       "address": "package::ai-tool-catalog::tool::read-what-a-running-app-shows",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/headless-browser"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-what-a-running-app-shows",
         "label": "Read what a running app really shows",

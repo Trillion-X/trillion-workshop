@@ -2,7 +2,7 @@
 // logic itself and files-door.mjs (putFile) are the real modules; the documents and failure words are their real files.
 const stand = new URL('./stub-modules.mjs', import.meta.url).href;
 const words = new URL('./stub-documents.mjs', import.meta.url).href;
-const failures = new URL('../../../workspace-screens/web/src/workspace/failure-words.json', import.meta.url).href;
+const failures = new URL('../../../say-why-a-call-failed/show/workspace/failure-words.json', import.meta.url).href;
 
 export async function resolve(specifier, context, nextResolve) {
   if (!context.parentURL?.endsWith('/workspace/upload.ts')) return nextResolve(specifier, context);

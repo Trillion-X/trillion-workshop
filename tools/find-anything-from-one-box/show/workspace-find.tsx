@@ -43,18 +43,18 @@ import {
   withOpenChoice,
 } from '../../ui/show/placeable-surface-intent';
 import { controlShown } from '../../ui/show/show-rules/show-of';
-import { answerTarget, readInputValue } from '../../workspace-screens/web/src/workspace/records';
-import { readJson } from '../../workspace-screens/web/src/workspace/api';
-import { refusal } from '../../workspace-screens/web/src/workspace/failure';
+import { answerTarget, readInputValue } from '../../records-door/show/records';
+import { readJson } from '../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../say-why-a-call-failed/show/workspace/failure';
 import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentions';
-import { fileTab } from '../../workspace-screens/web/src/workspace/open-screen';
+import { fileTab } from '../../organize-the-sidebar/show/workspace/open-screen';
 import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src/workspace/search-results';
 import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { sendToAllYourAis } from '../../workspace-screens/web/src/workspace/send-message';
+import { sendToAllYourAis } from '../../messages-screen/web/src/workspace/send-message';
 import surfaces from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import settings from '../../workspace-screens/web/src/workspace/command-palette.json';
+import settings from './workspace/command-palette.json';
 import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';
-import { registerVerb } from '../../workspace-screens/web/src/workspace/keymap-runtime';
+import { registerVerb } from '../../settings/web/src/workspace/keymap-runtime';
 import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from './frecency';
 
 import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text.ts';

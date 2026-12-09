@@ -23,13 +23,13 @@ import { loadScreen } from '../../parts/ui/show/screen-state';
 import { relativeDay, relativeWhen } from '../../parts/ui/show/relative-time/relative-time';
 import { mediaPreviewContent, madeMediaPreviewContent } from '../../parts/ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../parts/ui/show/placeable-surface-intent/placeable-surface-intent';
-import { bytesAddress, contentTypeOf, familyOf, previewFor } from './file-picture';
-import { previewStore } from './made-previews';
-import { readJson } from './api';
-import { refusal } from './failure';
+import { bytesAddress, contentTypeOf, familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { openScreen, fileTab as openingFile } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Used = {
   identity: string; name: string | null; title: string; media_type: string | null;

@@ -20,19 +20,19 @@
 
 import * as React from 'react';
 import { RecordSet, type RecordSetAnswer, type RecordSetKept } from '../../../../ui/show/record-views/record-set';
-import { focusPathFor } from './scope-focus';
+import { focusPathFor } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 import { Container } from '../../../../ui/show/container';
 import { ScreenState, mountScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { keepInPlacement, keptIn } from '../../../../ui/show/placement-kept/placement-kept';
-import { readJson } from './api';
-import { refusal } from './failure';
-import { goTo } from './open-screen';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { AI_WORK, onStoreChange } from './store-changes';
-import type { ScreenProps } from './lazy-screen';
-import { AddressedRecordSet, type ResourcePresentationBinding } from './addressed-record-set';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
+import { AddressedRecordSet, type ResourcePresentationBinding } from '../../../../screens/web/src/workspace/addressed-record-set';
 
 function RecordSetRoot({ url: top, loading, failed, kept: first, keep, screen }: { url: string; loading: string; failed: string; kept: RecordSetKept; keep: (kept: RecordSetKept) => void; screen: string }) {
   const [kept, setKept] = React.useState(first);

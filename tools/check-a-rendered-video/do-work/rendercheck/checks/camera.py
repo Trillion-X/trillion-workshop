@@ -40,7 +40,7 @@ def runs(ctx):
 def run(ctx):
     c = ctx.cfg['camera']
     out = []
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     for where, a, b, p0, p1, keys in runs(ctx):
         dur, gain = b - a, 100 * (p1 / p0 - 1)
         at = a - (ctx.p0 if where == 'edit.scale' else -t0)

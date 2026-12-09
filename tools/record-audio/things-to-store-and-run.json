@@ -4174,7 +4174,7 @@
           "kind": "visual-database.descriptor-migration-receipt",
           "schema_version": 1,
           "migration_id": "record-audio-addressed-recording-descriptors",
-          "semantic_digest": "fnv1a64:272157e959852ef8",
+          "semantic_digest": "fnv1a64:c19f324a3af18074",
           "descriptor_count": 23,
           "source_bases": []
         }

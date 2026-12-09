@@ -30,7 +30,10 @@ test('a named post can be approved as reviewed and comes back under keep, withou
   assert.deepEqual(approve.input_schema.required, ['post_id', 'expected_values', 'records']);
   assert.equal(approve.invoke.records, undefined);
 
-  const accepted = await answerOf(approve, { post_id: postId, expected_values: reviewed, approved_by: 'Sample AI', records });
+  // The post names someone, so it reaches them: the person's approval setting decides (bc1e537f7e, Nov 19 2026), and here it
+  // is auto, so the run approves it; under ask it is refused (approve-a-reaching-post.test.mjs).
+  const auto = { id: 'approval-setting:reaching-posts', type: 'approval-setting', value: { mode: 'auto' } };
+  const accepted = await answerOf(approve, { post_id: postId, expected_values: reviewed, approved_by: 'Sample AI', records: [...records, auto] });
   assert.equal(accepted.status, 0, accepted.error);
   assert.equal(accepted.result.post.status, 'approved');
   assert.equal(accepted.result.post.approved_by, 'Sample AI');

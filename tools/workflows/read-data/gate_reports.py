@@ -35,6 +35,8 @@ def usable_check_pins(lib: Library, meta: dict | None, report: Path) -> tuple[di
     if run.returncode != 0:
         raise ValueError(f'{" ".join(argv)} exited {run.returncode}: {(run.stderr or run.stdout).strip()[-300:]}')
     current = json.loads(run.stdout.strip().splitlines()[-1])
+    for key in checkers.get('current_pins_at', []):      # where in that line the {check: pin} object is, when the command wraps it (e.g. ["result", "pins"])
+        current = current[key]
     reviewed = checkers['report_pins']
     usable, refused = {}, {}
     for name, pin in current.items():
@@ -181,12 +183,12 @@ def sweep(lib: Library, piece: Path, preview_dirs: list[str], only: list[str] | 
         for item in result[kind]:
             if item['id'] in machine:
                 by_rule.setdefault(item['id'], []).append({'option': item['option'], 'state': 'failed' if kind == 'failed_must' else 'not measured', 'why': item.get('evidence', item['verify'])[:160]})
-    sweep_check = next(c for c in lib.checks().values() if c.get('rule_id') == sweep_rule)
+    sweep_check = next((c for c in lib.checks().values() if c.get('rule_id') == sweep_rule), None)      # a checklist with no item for the sweep's own rule keeps only the checker's rows
     incomplete = {i['option'] for i in result['unanswered_must'] if i['id'] in machine}
     recorded = []
     with locked(lib):
         for opt in ids:
-            if opt in incomplete:
+            if sweep_check is None or opt in incomplete:
                 continue
             recorded.append(record_answer(lib, piece, sweep_check['id'], 'pass',
                                           f'sweep {ts}: every {checkers["label"]} rule class ran on every item of the folders ({len(ids)} items in {", ".join(Path(d).name for d in preview_dirs)}); faults by rule in {home.name}/{cfg["file_prefix"]}-{ts}-report.json',

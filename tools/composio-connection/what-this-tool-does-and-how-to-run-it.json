@@ -11,6 +11,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-secrets-out-of-answers"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:list-my-connected-accounts",
         "label": "List my connected accounts in Composio",
@@ -176,6 +179,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-secrets-out-of-answers"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:run-a-composio-action",
         "result_selector": "$",
@@ -353,6 +359,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-secrets-out-of-answers"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:wait-for-a-composio-container",
         "result_selector": "$",
@@ -513,6 +522,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/keep-secrets-out-of-answers"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:send-a-file-through-a-composio-upload",
         "result_selector": "$",

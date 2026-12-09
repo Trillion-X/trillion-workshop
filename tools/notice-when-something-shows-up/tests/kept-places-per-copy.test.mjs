@@ -173,9 +173,12 @@ test('two copies of one wake on one computer, both naming one places database, k
   assert.deepEqual(changesIn(tasksCopy.book), tasks, 'the tasks copy tells each change of its source once, in order');
   assert.deepEqual([...refusals(notesCopy), ...refusals(tasksCopy)], [], 'neither copy refuses the other');
   const rows = (await places.query(`SELECT kept_as, place FROM ${PLACES_TABLE} ORDER BY kept_as`)).rows;
-  assert.deepEqual(rows.map(row => row.kept_as), [`${NOTES_COPY}|${SHARED_KEY}`, `${TASKS_COPY}|${SHARED_KEY}`]);
-  assert.equal(keyOfPlace(rows[0].place), notes.at(-1));
-  assert.equal(keyOfPlace(rows[1].place), tasks.at(-1));
+  // Each copy keeps its place and, beside it, its waiter's health count (`<address>::health`, do-work/waiter-health.mjs).
+  assert.deepEqual(rows.map(row => row.kept_as), [`${NOTES_COPY}|${SHARED_KEY}`, `${NOTES_COPY}|${SHARED_KEY}::health`,
+    `${TASKS_COPY}|${SHARED_KEY}`, `${TASKS_COPY}|${SHARED_KEY}::health`]);
+  const placeKept = keptAs => rows.find(row => row.kept_as === keptAs).place;
+  assert.equal(keyOfPlace(placeKept(`${NOTES_COPY}|${SHARED_KEY}`)), notes.at(-1));
+  assert.equal(keyOfPlace(placeKept(`${TASKS_COPY}|${SHARED_KEY}`)), tasks.at(-1));
   assert.deepEqual(readdirSync(keep).filter(name => name.endsWith('.json')), [], 'no place is kept in the kept folder while places_in is named');
   assert.deepEqual(readdirSync(path.join(keep, 'waiter-folders')).sort(),
     [`${NOTES_COPY}|${WAITER.id}`, `${TASKS_COPY}|${WAITER.id}`].map(key => Buffer.from(key).toString('base64url')).sort(), 'each copy has a waiter folder of its own');
@@ -263,7 +266,8 @@ for (const store of ['places_in', 'kept folder']) {
     if (places) {
       assert.deepEqual(await placeOf(places, SHARED_KEY), shared, 'no copy claims, moves or removes the shared row');
       assert.deepEqual((await places.query(`SELECT kept_as FROM ${PLACES_TABLE} ORDER BY kept_as`)).rows.map(row => row.kept_as),
-        [`${NOTES_COPY}|${SHARED_KEY}`, `${TASKS_COPY}|${SHARED_KEY}`, SHARED_KEY]);
+        [`${NOTES_COPY}|${SHARED_KEY}`, `${NOTES_COPY}|${SHARED_KEY}::health`, `${TASKS_COPY}|${SHARED_KEY}`,
+          `${TASKS_COPY}|${SHARED_KEY}::health`, SHARED_KEY, `${SHARED_KEY}::health`]);
     } else {
       assert.deepEqual(await folderPlaces(keep).read(SHARED_KEY), shared.place, 'no copy writes or removes the shared file');
       assert.equal(readdirSync(keep).filter(name => name.endsWith('.json')).length, 3);

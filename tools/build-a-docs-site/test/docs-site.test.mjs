@@ -46,6 +46,6 @@ test('a broken manifest gets every problem at once and no files', () => {
 });
 
 test('the builder names no product of its own', () => {
-  const source = readFileSync(new URL('tools/build-a-docs-site/parts/docs-site/do-work/build-docs-site.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '');
+  const source = readFileSync(new URL('../parts/docs-site/do-work/build-docs-site.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '');
   assert.doesNotMatch(source, /trillion|needle|gettrillion/i);
 });

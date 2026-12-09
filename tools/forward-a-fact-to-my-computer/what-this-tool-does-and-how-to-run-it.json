@@ -5,6 +5,12 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/http-client",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:forward-a-fact-to-my-computer",
         "label": "Forward a fact to my computer",

@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:compare-two-watcher-streams",
         "label": "Compare two watcher streams",

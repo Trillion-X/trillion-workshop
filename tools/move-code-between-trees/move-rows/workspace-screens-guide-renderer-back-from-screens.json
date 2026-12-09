@@ -1,0 +1,19 @@
+{
+  "id": "move:workspace-screens-guide-renderer-back-from-screens",
+  "about": "The guide renderer goes back to the retired workspace app until the 10 private files it imports there have their owners (dec8-d5): moved to tools/screens in f4b3d354d, it made 10 imports of another tool's private files and the import gate failed. The move happens again after those files move (dec8-d6, Dec 9 2026).",
+  "moves": [
+    {
+      "from": "tools/screens/web/src/workspace/guide-screen.ts",
+      "to": "tools/workspace-screens/web/src/workspace/guide-screen.ts"
+    },
+    {
+      "from": "tools/screens/web/src/workspace/guide-screens.tsx",
+      "to": "tools/workspace-screens/web/src/workspace/guide-screens.tsx"
+    },
+    {
+      "from": "tools/screens/web/src/workspace/guide-refresh.mjs",
+      "to": "tools/workspace-screens/web/src/workspace/guide-refresh.mjs"
+    }
+  ],
+  "replaces": []
+}

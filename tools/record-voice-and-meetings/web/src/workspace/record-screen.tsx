@@ -62,23 +62,23 @@ import { loopFreeWords } from '../../../read-data/heard-words.mjs';
 import { canCapture, captureSource, openSource, problemWords, startCapture, type Capture, type CaptureSource, type Recorded } from '../../../../record-audio/show/record-in-the-browser';
 import { keepOnDevice, reopenOnDevice, unfinishedRecordings, type DeviceRecording, type UnfinishedRecording } from '../../../do-work/recording-on-device';
 import { isFeedPiece } from '../../../../record-audio/do-work/always-recording';
-import { deviceAccount, PlanNeeded, postJson, readFileJson, readJson } from './api';
-import { runWorkshopTool } from './workshop-tool-api';
-import failureWords from './failure-words.json' with { type: 'json' };
+import { deviceAccount, PlanNeeded, postJson, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import transcriptWords from '../../../read-data/transcript-words.json';
-import { planNeededTitle, refusal, reasonOf } from './failure';
-import { goTo } from './open-screen';
-import { useWorkspacePreference, writeWorkspacePreference } from './records';
+import { planNeededTitle, refusal, reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { useWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import ownPart from '../../../part.json' with { type: 'json' };
 import features from './record-features.json' with { type: 'json' };
-import { keepText, removeNames, uploadFiles } from './upload';
+import { keepText, removeNames, uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import {
   calendarRecordingContext, cutFrom, editedName, editLength, follow, heardWords, insertInto, isWholeRecording, keptNames, meetingTurns, scriptFor,
   scriptWords, scriptSegments, START, teleprompterInView, teleprompterIsLive, timeNewWords, transcriptFileText,
   wordsOfEdit,
 } from './recording.mjs';
 import { useScriptView } from './script-view';
-import settings from './recording.json';
+import settings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // Record's own row, read from this tool's own offer (part.json tool:screen-record): its address, and the query field

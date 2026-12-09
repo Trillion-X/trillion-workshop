@@ -3,6 +3,7 @@
 // `records`. No records door is held by any row. Every record is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +65,7 @@ test('no read reaches a store: the reads hold no door and call no records operat
   }
   for (const row of [aroundRow, connectRow]) {
     assert.deepEqual(row.invoke.files.package_files.filter(file => file.package === 'records-door').map(file => file.paths), [['do-work', 'read-data']], `${row.id} runs with the shared container driver only`);
-    assert.doesNotMatch(JSON.stringify(row.payload ?? row), /trillion-workshop\/records-door|"records:(read|list|write)"/, `${row.id} names no records door`);
+    assert.doesNotMatch(JSON.stringify(ownAsk(row.payload ?? row)), /trillion-workshop\/records-door|"records:(read|list|write)"/, `${row.id} names no records door`);
   }
 });
 

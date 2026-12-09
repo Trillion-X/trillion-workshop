@@ -94,3 +94,7 @@ installed microphone run or native-program eligibility.
 **Depends on:** `tools/workflows` (`do-work/run-a-function.mjs`, the command that runs a function), `tools/audio-transcription`, `tools/know-who-is-in-this`, `tools/media-composition` (the models, through know-who-is-in-this); Node 22, python3, ffmpeg and whisper-cli on the computer.
 
 **Depended on by:** nothing is imported from here. The `hold-to-it` presence check reads the `heard` rows.
+
+## Packages the rows lay
+
+A row of this tool lays the Python wheels (kaldi-native-fbank, webrtcvad-wheels) only for a Python file its program imports or names. The seven rows here (ask-what-was-said, caption-what-is-heard, hear-for-a-device, hear-sources, keep-hearing-session, listen-for-a-while, name-a-heard-voice) lay media-composition/do-work whole but no program of theirs imports or names find-recurring-voices.py or blur-faces-not-agreed.py (the only files that import those wheels), so the wheels are not laid. A row that starts to run one of those files must name it, and package-files.json then lays the wheels again.

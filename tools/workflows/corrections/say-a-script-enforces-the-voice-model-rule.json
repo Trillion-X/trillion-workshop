@@ -1,0 +1,499 @@
+{
+  "version": 1,
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "why": "The spoken-output check on keep-clips was a sentence in the step's checks that nothing ran (T12, Dec 9 2026). It is now a grade-rule check (tools/workflows/recipe-check-kinds.json): after the step answers, the engine runs the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs) on grade_rule:one-voice-model-is-ming-tiny-with-sound-tags over exactly the rows the step names in its new speech answer (the database it kept them in and each take's Files identity), with no AI turn. A take with another voice model, or one no row holds, refuses the step; a judge that does not answer refuses it too. The step's words now say to keep each take as a thing row with its voice_model and to answer speech.",
+  "source_key": "say_a_script_enforces_the_voice_model_rule",
+  "steps": [
+    {
+      "step": "keep-clips",
+      "original_step_sha256": "8426ffe4f518b7f1872d71bc8fb2056aceaa572bd4f3aeba3c168e49a861325b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Keep each already-generated clip through the current workshop/tool:your-files owner. Read local bytes through the current authorized computer capability, use write_file for small files or write_file_start/write_file_piece/write_file_finish for bounded pieces, then read_file every byte by the returned identity and compare it with the generated clip. Preserve the expected identity, byte length and actual name from items. Submit the real write request/identity/version and complete byte-readback receipt for every item. Do not call the retired direct live-namespace/Postgres sender, regenerate voice, change grants, infer a held receipt, or treat a process exit as Files proof. The returned folder must contain the same WAVs just kept, so the following speaker-similarity step measures those actual sounds. A keeper capable of current Files calls handles this task; this is not a request for the person to confirm or do the upload.",
+          "value_after": "Keep each already-generated clip through the current workshop/tool:your-files owner. Read local bytes through the current authorized computer capability, use write_file for small files or write_file_start/write_file_piece/write_file_finish for bounded pieces, then read_file every byte by the returned identity and compare it with the generated clip. Preserve the expected identity, byte length and actual name from items. Submit the real write request/identity/version and complete byte-readback receipt for every item. Do not call the retired direct live-namespace/Postgres sender, regenerate voice, change grants, infer a held receipt, or treat a process exit as Files proof. The returned folder must contain the same WAVs just kept, so the following speaker-similarity step measures those actual sounds. A keeper capable of current Files calls handles this task; this is not a request for the person to confirm or do the upload. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every clip kept here carries the voice_model its said line recorded, and the owner's active grade_rule rows for spoken output (such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which allows only mlx-community/Ming-3.0-tts-tiny-bf16) find no clip whose model they refuse, run through the Workshop's judge-database-rules once the clips are kept as rows; a clip with no voice_model or another model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "folder",
+            "kept"
+          ],
+          "value_after": [
+            "folder",
+            "kept",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            "Every clip kept here carries the voice_model its said line recorded, and the owner's active grade_rule rows for spoken output (such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which allows only mlx-community/Ming-3.0-tts-tiny-bf16) find no clip whose model they refuse, run through the Workshop's judge-database-rules once the clips are kept as rows; a clip with no voice_model or another model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "3de8b5ec38028fbd0c7552f50cf90025c5a7f849a863d86f7ab8c084f2ee5030"
+    },
+    {
+      "step": "keep-clips#run-0",
+      "added_step": {
+        "id": "keep-clips#run-0",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "keep-clips",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "keep-clips",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "keep-clips#run-0",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "keep-clips"
+          }
+        }
+      },
+      "corrected_step_sha256": "149663d8655342d3bc2e1a3f63724fbbee5ed06b64e467cc0f9752291b6f6ace"
+    },
+    {
+      "step": "keep-clips#checks",
+      "added_step": {
+        "id": "keep-clips#checks",
+        "kind": "return",
+        "config": {
+          "value": {
+            "held": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "keep-clips#run-0",
+                  "path": "output.held"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "827820fca378f6938a1111fb10754639fa5bf8e06db66ea14b152b966880bb38"
+    },
+    {
+      "step": "keep-clips#wrong",
+      "added_step": {
+        "id": "keep-clips#wrong",
+        "kind": "return",
+        "config": {
+          "value": {
+            "problems": [
+              {
+                "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+                "held": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "keep-clips#checks",
+                    "path": "output.held.0"
+                  }
+                },
+                "wrong": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "keep-clips#run-0",
+                    "path": "output.problems"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.take",
+                      "args": {
+                        "count": 8
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "ab989419ec447a2a69bbdc1b466f5ca6ea7a851742282ec45c4b8a04dbe432a4"
+    },
+    {
+      "step": "keep-clips#refused",
+      "added_step": {
+        "id": "keep-clips#refused",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "keep-clips#wrong",
+              "path": "output.problems"
+            },
+            "transform": [
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.get_path",
+                      "args": {
+                        "path": "held"
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$item"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.concat",
+                        "args": {
+                          "values": [
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "says"
+                              }
+                            },
+                            " (",
+                            {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$item",
+                                "path": "wrong"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.join",
+                                  "args": {
+                                    "delimiter": "; "
+                                  }
+                                }
+                              ]
+                            },
+                            ")"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.join",
+                "args": {
+                  "delimiter": "; "
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "2817e947881a1f8bd313e234294eec42e87e37de2240e373ec372c28d62cdade"
+    },
+    {
+      "step": "keep-clips#unjudged-0",
+      "added_step": {
+        "id": "keep-clips#unjudged-0",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "keep-clips#run-0",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "b855f4f7463f8c5666c334130d5625ed3b3a90c7abfeafbc2aa1204ea588b069"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "ref",
+            "from": "keep-clips",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips",
+            "to": "keep-clips#run-0",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips#run-0",
+            "to": "keep-clips#unjudged-0",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips#run-0",
+            "to": "keep-clips#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips#checks",
+            "to": "keep-clips#wrong",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips#wrong",
+            "to": "keep-clips#refused",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "keep-clips#checks",
+            "to": "ref",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

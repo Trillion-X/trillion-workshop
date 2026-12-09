@@ -19,7 +19,7 @@ test('the pane handle rail has a resting opacity from DATA', () => {
   assert.ok(sizes.defaults.handle_rail_rest_opacity > 0);
 });
 
-import { shouldCommitPaneResize, splitCollapsedToFloor } from "../read-data/split-tree-operations";
+import { shouldCommitPaneResize, splitCollapsedToFloor } from "../read-data/split-tree-operations.ts";
 
 test("a click that never moves commits nothing", () => {
   assert.equal(shouldCommitPaneResize({ moved: false, sizes: [300, 300] }), false);

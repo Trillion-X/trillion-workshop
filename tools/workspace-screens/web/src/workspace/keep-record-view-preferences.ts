@@ -1,14 +1,14 @@
 // Both signed-in entry points install the same account owner before any list
 // draws, including lists shown alone in a chat card. Public shares never load it.
 import { keepRecordViewPreferencesIn } from '../../../../ui/show/record-views/record-view-preferences'
-import { useWorkspacePreference, writeWorkspacePreference, sendRequestToBitfieldTarget } from './records'
+import { useWorkspacePreference, writeWorkspacePreference, sendRequestToBitfieldTarget } from '../../../../records-door/show/records'
 
 keepRecordViewPreferencesIn({ use: useWorkspacePreference, write: writeWorkspacePreference })
 
 // A chat may draw one list without mounting the whole workspace. It receives
 // the same recursive account filter owner, including the legacy migration.
 import { setNodeRuleStore, setNodeRulePath } from '../../../../ui/show/rule-filter/focus-records'
-import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from './scope-focus'
+import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus'
 const loadFilters = () => { void loadScopeFocus().catch(() => {}) }
 setNodeRuleStore({
   read: () => { loadFilters(); return scopeFocus.read() },

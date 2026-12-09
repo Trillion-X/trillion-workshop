@@ -16,29 +16,32 @@ import json
 import os
 import sys
 
+from drawn_spec import NotASpec, drawn_spec      # beside this package in do-work: the one reader of a cut's overlay spec
+
 from . import config as config_mod
 from . import jsonio, pins
 from .ctx import Context
 from .report import CHECK_ORDER, Finding, render, verdict
 
 
-MODULES = {name: entry[0] for name, entry in pins.CHECK_SECTIONS.items()}      # one owner: pins.py lists every check, its module and what it reads
-
-
 def _checks(selected):
-    return {name: importlib.import_module(f'rendercheck.checks.{MODULES[name]}') for name in CHECK_ORDER if name in selected}
+    return {name: importlib.import_module(f'rendercheck.checks.{pins.CHECK_MODULES[name]}') for name in CHECK_ORDER if name in selected}
 
 
 def _without_limits(name, cfg):
-    """The limit sections a check reads that the person's file does not hold, or []."""
-    return sorted(s for s in set(pins.SHARED_SECTIONS) | set(pins.CHECK_SECTIONS[name][1]) if s not in cfg)
+    """The limit sections a check's code reads (pins.required_sections) that the person's file does not hold, or []."""
+    return [s for s in pins.required_sections(name) if s not in cfg]
 
 
 def check_one(video, spec_path, args, cfg, selected, spec_required=False):
     if spec_required and not (spec_path and os.path.exists(spec_path)):
         # a video whose spec is missing is reported, never crashed on and never passed
         return None, {}, {name: 'no spec, not measured' for name in _checks(selected)}
-    spec = jsonio.read(spec_path) if spec_path else {}
+    try:
+        # the overlay spec or the overlay renderer's request that drew it, read as measure_a_cut reads it (drawn_spec)
+        spec = drawn_spec(spec_path) if spec_path else {}
+    except NotASpec as exc:
+        return None, {}, {name: f'the spec is not read: {exc}' for name in _checks(selected)}
     ctx = Context(video, spec, cfg, overlay=args.overlay, timeline=args.timeline, words=args.words,
                   source_words=args.source_words, recipe=args.recipe, cache_dir=args.cache_dir)
     results, skipped = {}, {}

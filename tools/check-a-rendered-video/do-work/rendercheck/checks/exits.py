@@ -47,7 +47,7 @@ def run(ctx):
     a = ctx.overlay_alpha()
     n, h, w = a.shape
     ofps = ctx.overlay_fps()
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     px = ctx.cfg['frame']['width'] / w
     masks = windows(ctx)
     frames = [shapes(a[i] > c['alpha_threshold'], c['min_area_px'], c['bleed_area_frac']) for i in range(n)]

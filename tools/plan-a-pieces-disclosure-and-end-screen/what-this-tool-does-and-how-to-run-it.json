@@ -5,6 +5,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/social-posts"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:plan-a-pieces-disclosure-and-end-screen",
         "label": "Work out what each place must be told about my voice and where my end screen and cards go, before I post (runs on your computer)",

@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from drawn_spec import DRAWN_TIMELINE      # beside this package in do-work: what the overlay renderer draws
+
 from . import jsonio, media
 
 AUDIO_TRANSCRIPTION = Path(__file__).resolve().parents[3] / 'audio-transcription' / 'do-work'
@@ -88,7 +90,7 @@ class Context:
         return None
 
     def _load_timeline(self, path):
-        path = path or (os.path.join(os.path.dirname(self.overlay), self.cfg['analysis']['timeline_name']) if self.overlay else None)
+        path = path or (os.path.join(os.path.dirname(self.overlay), DRAWN_TIMELINE) if self.overlay else None)
         return jsonio.read(path) if path and os.path.exists(path) else None
 
     def _load_source_words(self, path):
@@ -103,9 +105,13 @@ class Context:
     # ---- time maps
     @property
     def overlay_t0(self):
-        """Preview second at which the overlay's first frame plays."""
+        """Preview second at which the overlay's first frame plays, the one owner of it for every check: edit.overlay.at (a source second) less
+        edit.preview's start when the spec says it, else 0.0. A spec that leaves it unsaid is the overlay renderer's request or spec, and every
+        maker of such a cut lays the overlay over the video from its first frame (tools/assemble-a-plan-into-a-cut cut.py: video_overlays start 0;
+        an edit continued from it keeps that start). Why (Dec 9 2026): 21 checks read an unsaid start as 0 while joins, text, bridge and
+        sound-sync read it as unknown and measured nothing, reporting a pass."""
         at = (self.edit.get('overlay') or {}).get('at')
-        return None if at is None else at - self.p0
+        return 0.0 if at is None else at - self.p0
 
     def element_start(self, ev):
         """Seconds from the overlay's first frame at which the event appears, or None when unresolved."""

@@ -1,3 +1,88 @@
 {
-  "public": []
+  "public": [],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-ai",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Use Trillion in your AI",
+      "job": "Add Trillion to Claude, ChatGPT, Codex, Cursor or any AI app, and the jobs to ask for.",
+      "description": "Add Trillion to Claude, ChatGPT, Codex, Cursor or any AI app, and the jobs to ask for.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Sparkles",
+        "surface": {
+          "id": "trillion.ai",
+          "surface_id": "trillion.ai",
+          "control": "screens.ai",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "start",
+          "order": 2,
+          "surface_input": {
+            "screen": "ai"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000002:trillion.ai",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/ai"
+          ],
+          "actions": [],
+          "sidebar_place": "bottom",
+          "sidebar_colour": "purple"
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-ai-apps",
+      "listed_on": "2026-10-05T17:00:00Z",
+      "label": "AI apps & keys",
+      "job": "The AI apps that use your Trillion, what each can reach, and keys for apps that ask for one.",
+      "description": "The AI apps that use your Trillion, what each can reach, and keys for apps that ask for one.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Bot",
+        "surface": {
+          "id": "trillion.ai-apps",
+          "surface_id": "trillion.ai-apps",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 112,
+          "surface_input": {
+            "screen": "ai-apps"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000112:trillion.ai-apps",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/ai-apps"
+          ],
+          "actions": []
+        }
+      }
+    }
+  ]
 }

@@ -64,7 +64,12 @@
 // whose commit's cards add a needs_input name to the wake of a switch that stands is refused by name with exit 3, nothing kept
 // (the engine would stop that switch standing until someone switches it on again with the new input, which this program cannot
 // know). The cards are read from the repository's objects (--repo, or --cards-repo for a server move). After the move the list
-// is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer.
+// is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer, except a switch
+// whose tool the commit no longer declares (a deleted card or workflow recipe): `switches_retired` names those, but only a switch that
+// wakes on `workflow-chosen` (the row router's fact); a deleted tool's other wake is refused like a changed one (exit 3).
+// A wake that a card of a tool the commit keeps no longer declares is retired by the commit too (`switches_retired`); when the
+// card gives the tool another wake on the same fact, the wake was renamed, and the move is refused (exit 3) with the exact
+// `switch-on-a-tool-wake` command, because the engine shows a switch's input only as a hash and it cannot be carried.
 //
 // One mover per computer: a run that finds another run of this program for the same --pin on this computer is refused before
 // it reads or lays out anything, with exit 4 and `{ refused, a_mover_is_running: { pid, target } }` on stdout, whoever started
@@ -387,15 +392,20 @@ export function usersOf(folder, use) {
 }
 
 /**
- * The wakes the cards of COMMIT declare, read from REPO's objects (the same for a person's computer and a server): a Map of
- * `<tool> <wake id>` to its needs_input names. A card is a tools/<tool>/what-this-tool-does-and-how-to-run-it.json whose
- * records' payloads carry `wakes`.
+ * What COMMIT declares, read from REPO's objects (the same for a person's computer and a server): `tools`, the set of tool ids
+ * it carries (each card's record payload id, and `workflow:<name>` for each tools/workflows/recipes/<name>.json), and `needs`,
+ * a Map of `<tool> <wake id>` to its needs_input names. A card is a tools/<tool>/what-this-tool-does-and-how-to-run-it.json
+ * whose records' payloads carry `wakes`.
  */
-export function cardNeeds(repo, commit) {
-  const cards = execFileSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', commit, 'tools'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-    .split('\n').filter(path => /^tools\/[^/]+\/what-this-tool-does-and-how-to-run-it\.json$/.test(path));
+export function declarationsOf(repo, commit) {
+  const paths = execFileSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', commit, 'tools'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).split('\n');
+  const tools = new Set(paths.flatMap(path => {
+    const recipe = /^tools\/workflows\/recipes\/([^/]+)\.json$/.exec(path);
+    return recipe ? [`workflow:${recipe[1]}`] : [];
+  }));
   const needs = new Map();
-  for (const card of cards) {
+  const cards = new Map();  // tool id -> Map(wake id -> what it wakes on, see wakesOn), for each tool a card declares
+  for (const card of paths.filter(path => /^tools\/[^/]+\/what-this-tool-does-and-how-to-run-it\.json$/.test(path))) {
     let records;
     try {
       records = JSON.parse(execFileSync('git', ['-C', repo, 'show', `${commit}:${card}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })).records ?? [];
@@ -403,15 +413,29 @@ export function cardNeeds(repo, commit) {
       continue;  // a card that does not read declares nothing this check can use; the engine refuses it on its own
     }
     for (const { payload } of records) {
+      if (typeof payload?.id === 'string') {
+        tools.add(payload.id);
+        if (!cards.has(payload.id)) cards.set(payload.id, new Map());
+      }
       for (const wake of payload?.wakes ?? []) {
-        if (typeof payload.id === 'string' && typeof wake?.id === 'string' && Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
+        if (typeof payload.id !== 'string' || typeof wake?.id !== 'string') continue;
+        cards.get(payload.id).set(wake.id, wakesOn(wake.on?.fact));
+        if (Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
       }
     }
   }
-  return needs;
+  return { tools, needs, cards };
 }
 
-/** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input }. */
+/** What a wake wakes on, as one comparable string: the fact kind and what it must match. A card declares exactly these two (the
+ * engine's wake list adds its own derived fields, so a renamed wake is told by these alone). */
+export function wakesOn(fact) {
+  const sorted = value => (value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value);
+  return JSON.stringify(sorted({ kind: fact?.kind ?? null, match: fact?.match ?? null }));
+}
+
+/** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input, kind } (the fact kind it wakes on). */
 export function standingSwitches(command, pin) {
   const ran = spawnSync(command, ['list-the-tool-wakes', '--pin', pin], { encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024 });
   const printed = String(ran.stdout ?? '');
@@ -425,7 +449,7 @@ export function standingSwitches(command, pin) {
     throw refused(`the engine's wake list could not be read, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
   }
   return listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
-    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [] }));
+    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
 }
 
 /**
@@ -439,6 +463,57 @@ export function switchesThatWouldFall(standing, needs) {
     const missing = declared.filter(name => !wake.needs_input.includes(name));
     return missing.length ? [{ tool: wake.tool, wake: wake.id, missing }] : [];
   });
+}
+
+/**
+ * Standing switches whose tool the new commit does not declare at all (a card or a workflow recipe it deletes). The commit
+ * retires the tool, so nothing of it runs from the new tree. A retired wake on `workflow-chosen` is no fall: that fact is
+ * told by the row router for a workflow that lives on as a `workflow_recipes` row, and the standing `a-workflow-was-chosen`
+ * (on `workflow-chosen-from-rows`) runs it from the row (Dec 9 2026, 1:30 AM CST: Workshop 0417a393 deleted the installed
+ * copy of five such workflows; the readback counted their switches as fallen and put Elestio back, which blocked every
+ * Workshop change). Any other retired wake is an entry (a-row-changed of the router, a-tool-ran, a-piece-to-run): nothing
+ * but its own switch starts that work, so retiring it stops the work, and the move is refused by name (Dec 9 2026, 2:13 AM
+ * CST: a move retired the router's two entry wakes, and no row change was routed on Elestio from 2:10 AM CST).
+ * Answers { retired, entries, standing }: the chosen wakes the commit retires, the entry wakes it would stop, and the
+ * rest, which must still stand after the move.
+ */
+export function switchesRetiredBy(standing, tools) {
+  const undeclared = standing.filter(wake => !tools.has(wake.tool));
+  return {
+    retired: undeclared.filter(wake => wake.kind === 'workflow-chosen'),
+    entries: undeclared.filter(wake => wake.kind !== 'workflow-chosen'),
+    standing: standing.filter(wake => tools.has(wake.tool)),
+  };
+}
+
+/**
+ * Standing switches of a tool the commit still declares, whose wake (the switch's id before any slash) the tool's card no
+ * longer declares: the engine drops such a switch with its declaration, so it stops standing on the move whatever is done.
+ * Two cases (Dec 9 2026, place_moves 6355 and 6357: Workshop d28126cbf took two row-change wakes off a card that stays, and
+ * their three switches were read as fallen, so Elestio was put back twice):
+ * - the wake was removed: the card's owner retired it on purpose, so the commit retires the switch (`retired`), no fall;
+ * - the wake was renamed: the card gives the same tool a wake under another id that wakes on the same fact and that no standing
+ *   switch covers (`renamed`, with that id). The engine keeps no switch's input where this program can read it (the wake list
+ *   shows only its hash), so the switch cannot be carried and the move is refused by name, with the exact command, exit 3.
+ * Only tools a card declares are judged: a workflow recipe's wakes are not read here. Answers { retired, renamed, standing }.
+ */
+export function switchesOfRemovedWakes(standing, cards) {
+  const covered = new Set(standing.map(wake => `${wake.tool} ${wake.id.split('/')[0]}`));
+  const retired = [], renamed = [];
+  const kept = standing.filter(wake => {
+    const declared = cards.get(wake.tool);
+    if (!declared || declared.has(wake.id.split('/')[0])) return true;
+    const to = [...declared].find(([id, on]) => on === wake.wakes_on && !covered.has(`${wake.tool} ${id}`));
+    (to ? renamed : retired).push(to ? { ...wake, to: to[0] } : wake);
+    return false;
+  });
+  return { retired, renamed, standing: kept };
+}
+
+/** The command that switches a renamed wake on under its new id, the input being the switch's own (its names are `needs_input`). */
+export function switchOnCommand({ tool, to, id }, command, pin) {
+  const computer = id.includes('/') ? `/${id.split('/').slice(1).join('/')}` : '';
+  return `${command} switch-on-a-tool-wake ${tool} ${to}${computer} --input - --pin ${pin}`;
 }
 
 function checkoutOf(repo, folder) {
@@ -478,17 +553,23 @@ function linkedCheckouts(repo, parent) {
  * by name (exit 3, nothing kept), and after a move it names every switch that stood before and no longer stands.
  */
 function switchesBefore(options) {
-  const standing = standingSwitches(options.command, options.pin);
-  const falling = switchesThatWouldFall(standing, cardNeeds(options.cardsRepo, options.commit));
+  const everything = standingSwitches(options.command, options.pin);
+  const { tools, needs, cards } = declarationsOf(options.cardsRepo, options.commit);
+  const { retired: ofDeletedTools, entries, standing: ofKeptTools } = switchesRetiredBy(everything, tools);
+  const { retired: ofRemovedWakes, renamed, standing } = switchesOfRemovedWakes(ofKeptTools, cards);
+  const retired = [...ofDeletedTools, ...ofRemovedWakes];
+  const falling = [...switchesThatWouldFall(standing, needs),
+    ...entries.map(({ tool, id }) => ({ tool, wake: id, missing: ['a card or workflow recipe that declares its tool (the commit deletes it)'] })),
+    ...renamed.map(wake => ({ tool: wake.tool, wake: wake.id, missing: [`the wake ${wake.to} (renamed; switch it on with its old input: ${switchOnCommand(wake, options.command, options.pin)})`] }))];
   if (falling.length) {
     throw Object.assign(refused(`moving to ${options.commit} would stop ${falling.length} standing switch(es): ${falling
-      .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, then move.`),
+      .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, or give its work a wake that stays, then move.`),
     { exit: 3, switches_would_fall: falling });
   }
-  return standing;
+  return { standing, retired: retired.map(({ tool, id }) => ({ tool, wake: id })) };
 }
 
-function switchesAfter(options, standing) {
+function switchesAfter(options, { standing }) {
   const still = new Set(standingSwitches(options.command, options.pin).map(wake => `${wake.tool} ${wake.id}`));
   return standing.filter(wake => !still.has(`${wake.tool} ${wake.id}`)).map(({ tool, id }) => ({ tool, wake: id }));
 }
@@ -544,6 +625,7 @@ export function move(options) {
     const kept = { at };
     const summary = { commit, place: kept, kept: keep(options, kept), removed: [] };
     summary.switches_fell = switchesAfter(options, standing);
+    summary.switches_retired = standing.retired;
     return summary;
   }
   const parent = join(homedir(), trees), tree = join(parent, commit), placed = join(homedir(), place), installs = join(homedir(), modules);
@@ -592,7 +674,7 @@ export function move(options) {
   whole(placed, commit);
   checks(placed);
   const summary = { commit, place: { home: `${trees}/${commit}` }, kept, modules: install, placed: { folder: placed, was }, removed: [],
-    switches_fell: switchesAfter(options, standing) };
+    switches_fell: switchesAfter(options, standing), switches_retired: standing.retired };
   // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);

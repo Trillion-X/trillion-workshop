@@ -4,6 +4,10 @@
     {
       "id": "record:ai-tool-descriptor:check-share-grant-approval",
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-share-grant-approval",
         "title": "Check share-grant approval",

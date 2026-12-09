@@ -1,0 +1,39 @@
+{
+  "id": "move:workspace-screens-use-tool-screen-to-screens",
+  "about": "The tool screen (/use/<tool>, tool:screen-use-tool, app-entry tool-screen) moves from the retired workspace app to tool:screens, the screen foundation that loads a built screen by its address, draws a saved parts spec or admits reviewed custom code, with the host files only it needs (parts, web-address and module screens, declared requests and runs, addressed record sets, resource presentation, offered rows, the automation preview source); the board view (board-of.tsx), which opens tool screens, moves to tool:organize-the-sidebar; each is named public where others import it, and ui names show/pane-slots.ts public (dec8-d7, Dec 9 2026).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/tool-screen.tsx",
+      "to": "tools/screens/web/src/workspace/tool-screen.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/tool-screen-requests.mjs",
+      "to": "tools/screens/web/src/workspace/tool-screen-requests.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/tool-screen-code-retry.test.ts",
+      "to": "tools/screens/web/src/workspace/tool-screen-code-retry.test.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/web-address-screen.tsx",
+      "to": "tools/screens/web/src/workspace/web-address-screen.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/addressed-record-set.tsx",
+      "to": "tools/screens/web/src/workspace/addressed-record-set.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/automation-preview-source.tsx",
+      "to": "tools/screens/web/src/workspace/automation-preview-source.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/tool-screens.json",
+      "to": "tools/screens/web/src/workspace/tool-screens.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/board-of.tsx",
+      "to": "tools/organize-the-sidebar/show/workspace/board-of.tsx"
+    }
+  ],
+  "replaces": []
+}

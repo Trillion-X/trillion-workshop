@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/add-a-tool-to-a-project"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:put-a-checked-commit-on-a-deploy-branch",
         "label": "Put a checked commit on a deploy branch",

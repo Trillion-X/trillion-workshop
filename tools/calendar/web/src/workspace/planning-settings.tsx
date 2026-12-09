@@ -14,7 +14,7 @@ import { Button, Container, errorWords, Input, Select, SelectItem, SelectPopup, 
 import { SegmentedControl } from '../../../../ui/show/segmented-control';
 import quietModes from '../../../../run-work-later-or-on-a-repeat/do-work/quiet-hours.json' with { type: 'json' };
 import words from './planning-settings.json' with { type: 'json' };
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type Hours = { start: string; end: string; time_zone: string; weekdays?: number[]; mode: string };
 type Stored = { working_hours?: Hours | null; capacity: { default_minutes: number | null; caution_band_minutes: number } | null; preferences: { refit_on_move: boolean; external_display?: string; plan_automatically?: boolean; default_todo_visibility?: string } };

@@ -11,7 +11,7 @@
 // A recipe file moved unchanged from recipes/workflows.json until its row renders keeps that file's step layout (top-level
 // steps); it gives its asked steps too, as the engine's own reader (definitionOf) takes both.
 
-import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 
 export function askedSteps(payload) {
   // A file in the step layout (top-level steps, each its author's own words) gives those steps as written: a tool step names its

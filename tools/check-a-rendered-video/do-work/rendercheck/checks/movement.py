@@ -89,7 +89,7 @@ def run(ctx):
     c = ctx.cfg['movement']
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
     fps = ctx.overlay_fps()
-    t0_overlay = ctx.overlay_t0 or 0.0
+    t0_overlay = ctx.overlay_t0
     win = max(int(round(fps * c['window_s'])), 2)
     out = []
     movers_all = movers(ctx)

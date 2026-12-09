@@ -21,9 +21,22 @@ Otherwise, in order:
    - anything else (someone's edit, an untracked file, a local deletion): kept, with the reason.
 3. **Move.** HEAD and the index go to `origin/main` with `git reset --mixed`. The working tree is not touched by this step. HEAD is re-read just before it; if it moved, the pass stops and the next one retries.
 4. **Write.** Clean paths take origin's bytes with `git checkout origin/main -- <path>`, only if the bytes still match what step 2 saw.
-5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, proof}` (the proof is the sha256 of its whole bytes from that history). This pass removes nothing: disk-guard's removal list does, reading the proof back first. Untracked files origin deleted also need their bytes in this pass's rescue ref.
+5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, origin: {repo, commit, path}}` (a commit of origin's history that holds its bytes at that path), and the same list is written to `.git/keep-the-shared-checkout-current.removal.json`. This pass removes nothing: disk-guard's checkout removal pass reads that file for every shared checkout and removes each entry after reading the blob itself and comparing it with the file.
+
+The pass adds the working state with `diff.ignoreSubmodules=all`: a repository nested in an untracked folder is added as one entry and git does not run `git status` inside it on every pass (Dec 9 2026: four nested Workshop clones made `git add -A` take 702 s of a 719 s pass). Untracked files origin deleted also need their bytes in this pass's rescue ref.
 
 It never runs `git reset --hard`, `git clean`, `git push`, `git gc`, or `rm`.
+
+## Keeping the engine's place
+
+The engine hands a held value to a tool of a place it keeps only when the tool's code is the code its owner kept (`tools:place` seals each tool's code digest). A checkout that is itself the place serves new code as soon as a pass moves it to origin/main, and every keyed tool is refused (`tools_tool_place_code_not_approved`) until the place is kept again. So, when the command line gives `--keep-place-command CMD` (the engine's command) and the pass ends `ran` or `current`, `do-work/keep-the-place-at-the-checkout.mjs` keeps the place when the checkout holds nothing unmerged:
+
+- HEAD is origin's main, and `git status --porcelain --untracked-files=all` under the folder of tool folders (`--keep-place-packages`, default `tools`) is empty: no changed, deleted, staged or untracked path.
+- Then it runs `CMD run-an-engine-operation tools:place '{"source":LABEL,"place":PLACE}' --address @tools [--pin PIN]`, where LABEL is `--keep-place-label` (default `workshop`) and PLACE is the `place` of the engine's kept entry, the file `--keep-place-entry` names (the engine's own name for the folder; with no entry yet, `{"at": ROOT}`). An entry whose place is another folder than `--root` is refused: moving a place is the place mover's work. The answer must name HEAD and be sealed, and the tree is read again afterwards: a path edited during the keeping is reported as held back.
+- Otherwise nothing is kept, and the first 20 paths that hold it back are recorded with their count.
+- A checkout already kept at this commit, with the digest recorded here still the engine's entry's, is not kept again.
+
+The pass's JSON line gains `place` (right after `outcome`): `{outcome: kept | already-kept | held-back | refused | error, head, kept?: {commit, digest}, held_back?: {count, paths}, why?}`. The same is recorded in `.git/keep-the-shared-checkout-current.place.json`, rewritten only when it changes. Without `--keep-place-command` nothing is kept and `place` is absent.
 
 ## Output
 
@@ -34,6 +47,8 @@ One JSON line on stdout: `outcome` (`ran`, `refused`, `stopped`, or `error`), `w
 | File | Purpose |
 |------|---------|
 | `do-work/keep-the-shared-checkout-current.mjs` | `keepCurrent(root, { now, beforeReset })` and its command line `--root <checkout>`. |
+| `do-work/keep-the-place-at-the-checkout.mjs` | `keepThePlace(root, { command, entry, label, packages, pin, origin })`: the keeping above. |
+| `test/keep-the-place-at-the-checkout.test.mjs` | Temporary repositories and a stand-in engine command: clean kept, already kept, kept again after a new commit or another digest, a changed, deleted, staged or untracked path held back (first 20 named), HEAD not origin's held back, an entry at another folder refused, a wrong or unsealed answer refused, an edit during the keeping held back, and the pass's command line. |
 | `do-work/git-in-a-declared-folder.mjs` | The one way a Workshop tool runs git in a granted folder: `git`, `gitOrNull`, `refusingState` (index lock, merge, rebase, cherry-pick, revert), `blobsAt`, `workingState`, `dirtyPaths`, `gitPathIn`. Any tool that runs git from a scheduled wake imports it (`../../keep-the-shared-checkout-current/do-work/git-in-a-declared-folder.mjs`). |
 | `test/keep-the-shared-checkout-current.test.mjs` | Temporary repositories (a bare origin, a publisher, the shared checkout): a dirty overlap kept, an untracked clash kept with origin's version not written, an origin delete of a dirty file kept, an origin delete of a clean file moved to the Trash, HEAD moving mid-pass stops it, unpushed commits saved and reported, a recently edited file skipped and then written by the next pass, and `index.lock` a no-op. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:keep-the-shared-checkout-current`, a `computer` run with `use-git-in-a-folder` (the granted checkout folder; the wake's switch input names it under `computer`), and its wake `every-five-minutes` (every 5 minutes, UTC). |

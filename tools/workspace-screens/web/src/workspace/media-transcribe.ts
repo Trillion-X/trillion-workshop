@@ -17,7 +17,7 @@
 
 import { notify } from '../../../../ui/show/coss/notifications';
 import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
-import { readJson, fileResults } from './api';
+import { readJson, fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 export type TimedWord = { word: string; start: number; end: number };

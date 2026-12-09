@@ -1,0 +1,20 @@
+{
+  "id": "move:workspace-screens-copies-onto-their-owners",
+  "about": "Six files of the retired workspace app are byte-for-byte copies of files another tool already owns (33-A C2, Dec 9 2026, dec8-d4): each copy goes and its importers read the owner's file, which the owner names public in its part.json. editor-handoff.json -> tool:send-a-saved-edit-from-the-media-editor, file-type.mjs -> tool:recently-deleted-and-storage, network-settings.json -> tool:introduce-two-people, meeting-review.json -> tool:show-the-workspace-screen-my-picture-name-and-account, responses.mjs and namespace-preview.mjs -> tool:keep-and-wake-ai-sessions-on-this-computer.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/editor-handoff.json", "to": "tools/send-a-saved-edit-from-the-media-editor/src/editor-handoff.json" },
+    { "from": "tools/workspace-screens/web/src/file-type.mjs", "to": "tools/recently-deleted-and-storage/file-type.mjs" },
+    { "from": "tools/workspace-screens/web/src/network-settings.json", "to": "tools/introduce-two-people/src/network-settings.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/meeting-review.json", "to": "tools/show-the-workspace-screen-my-picture-name-and-account/src/workspace/meeting-review.json" },
+    { "from": "tools/workspace-screens/web/src/responses.mjs", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs" },
+    { "from": "tools/workspace-screens/web/src/namespace-preview.mjs", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/namespace-preview.mjs" }
+  ],
+  "replaces": [
+    "tools/send-a-saved-edit-from-the-media-editor/src/editor-handoff.json",
+    "tools/recently-deleted-and-storage/file-type.mjs",
+    "tools/introduce-two-people/src/network-settings.json",
+    "tools/show-the-workspace-screen-my-picture-name-and-account/src/workspace/meeting-review.json",
+    "tools/keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs",
+    "tools/keep-and-wake-ai-sessions-on-this-computer/src/namespace-preview.mjs"
+  ]
+}

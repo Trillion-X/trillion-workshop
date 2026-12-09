@@ -1,13 +1,82 @@
 {
+  "public": [
+    "do-work/build-owned-page.mjs",
+    "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
+    "show/placeable-surface-intent/",
+    "show/visual-layer-intent/",
+    "web/src/workspace/addressed-presentation.mjs",
+    "web/src/workspace/addressed-renderer.mjs",
+    "web/src/workspace/declared-request.ts",
+    "web/src/workspace/offered-rows.ts",
+    "web/src/workspace/parts-screen.tsx",
+    "web/src/workspace/resource-presentation-host.mjs",
+    "web/src/workspace/resource-target.ts",
+    "web/src/workspace/screen-module-address.mjs",
+    "web/src/workspace/tool-screen.tsx",
+    "web/src/workspace/tool-screen-requests.mjs",
+    "web/src/workspace/addressed-record-set.tsx",
+    "web/src/workspace/automation-preview-source.tsx",
+    "web/src/workspace/screen-runner.ts",
+    "web/src/workspace/host-channel.ts",
+    "web/src/workspace/offered-screens.ts",
+    "web/src/workspace/one-row-per-id.mjs",
+    "web/src/workspace/screen-own-arrangement.ts",
+    "web/src/workspace/native-screen-program.json",
+    "web/src/workspace/alone-page.json"
+  ],
   "workspace_pages": {
     "outputs": [
       {
         "file": "a2ui.mjs",
         "source": "show/a2ui.ts"
+      },
+      {
+        "file": "screens-together.mjs",
+        "source": "web/src/workspace/screen-own-arrangement.ts"
       }
     ],
     "page_compiler": {
       "file": "do-work/build-owned-page.mjs"
+    },
+    "page_once": [
+      "web/src/workspace/screen-runner.ts",
+      "web/src/workspace/host-channel.ts"
+    ]
+  },
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-use-tool",
+      "listed_on": "2026-09-30T06:07:26Z",
+      "label": "Tool",
+      "job": "A tool's own screen: what it does, what to give it, and what it returned.",
+      "description": "A tool's own screen: what it does, what to give it, and what it returned.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "tool-screen",
+        "icon": "Wrench",
+        "surface": {
+          "id": "trillion.use-tool",
+          "surface_id": "trillion.use-tool",
+          "kind": "placeable-surface",
+          "order": 35,
+          "listed": false,
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000035:trillion.use-tool",
+          "wrap_material": false,
+          "material_target": "component:trillion-tool-screen",
+          "route_prefix": "/use/",
+          "route_input": "tool_id",
+          "route_item_input": "item",
+          "actions": [],
+          "tour": "workshop-tool"
+        }
+      }
     }
-  }
+  ]
 }

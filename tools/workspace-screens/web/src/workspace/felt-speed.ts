@@ -20,7 +20,7 @@
 //      to the person about it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { ensureList, putRows } from './list-records';
+import { ensureList, putRows } from '../../../../records-door/show/workspace/list-records';
 import { thisDevice } from './device-facts';
 import { feltRow, feltSettings as settings, withTiming, writeDueAt } from './felt-speed-rows.mjs';
 

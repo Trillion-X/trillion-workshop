@@ -6,5 +6,79 @@
     "read-data/hq-sharing.mjs",
     "read-data/interactions.mjs",
     "read-data/journey.mjs"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-apply",
+      "listed_on": "2026-09-30T12:54:34Z",
+      "label": "Apply",
+      "job": "Apply to a program, book the free intro call, and start once you are accepted.",
+      "description": "Apply to a program, book the free intro call, and start once you are accepted.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Send",
+        "surface": {
+          "id": "trillion.apply",
+          "surface_id": "trillion.apply",
+          "kind": "placeable-surface",
+          "listed": false,
+          "surface_input": {
+            "screen": "apply"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000041:trillion.apply",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/apply"
+          ],
+          "actions": []
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-clients",
+      "listed_on": "2026-09-30T12:54:34Z",
+      "label": "Clients",
+      "job": "Applications to your program, and every decision your clients share with you.",
+      "description": "Applications to your program, and every decision your clients share with you.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "UsersRound",
+        "surface": {
+          "id": "trillion.clients",
+          "surface_id": "trillion.clients",
+          "kind": "placeable-surface",
+          "audience": "program-host",
+          "sidebar_collection": "information-being-acted-on",
+          "order": 41,
+          "surface_input": {
+            "screen": "clients"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000041:trillion.clients",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/clients"
+          ],
+          "actions": []
+        }
+      }
+    }
   ]
 }

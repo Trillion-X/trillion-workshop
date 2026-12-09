@@ -1,7 +1,7 @@
 // tools/workflows/read-data/workflow-rows.mjs
 //
-// The one reader of the workflow rows. A workflow is a row of the workflow_recipes table in the person's own database (the
-// original); the Workshop ships no copy of the rows. The rows are read through the trillion command
+// An optional SQL reader of workflow rows. This adapter reads the table and database its settings name; it does not
+// define where workflows must live. The rows are read through the trillion command
 // (tool:run-sql-in-my-database), from the person's own database (the runs_database of the computer's wf settings,
 // the file `wf settings-file` names; a caller's setting may name one), in batches read-data/workflow-rows.json sizes.
 //
@@ -21,7 +21,6 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileFromRow } from '../../render-a-workflow-file-from-its-row/read-data/render.mjs';
-import { publicRecipes } from './public-recipes.mjs';
 import SETTING from './workflow-rows.json' with { type: 'json' };
 
 export { SETTING };
@@ -114,7 +113,7 @@ export function rowRecipes(rows = workflowRows()) {
   return Object.assign(recipes, { unrendered });
 }
 
-export function recipesAndRows(files = publicRecipes(), rows = workflowRows()) {
+export function recipesAndRows(files = [], rows = workflowRows()) {
   const byId = new Map(files.map(payload => [payload.id, payload]));
   for (const payload of rowRecipes(rows)) byId.set(payload.id, payload);
   return [...byId.values()];
@@ -127,4 +126,22 @@ export function definitionsOf(recipeId, rows = workflowRows()) {
   if (!row) throw new NoRowsReachable(`${databaseOf()}.${SETTING.table} holds no row ${recipeId}`);
   const { uses = [], ...definition } = typeof row.definition === 'string' ? JSON.parse(row.definition) : row.definition;
   return [definition, ...uses];
+}
+
+/**
+ * A test's definitions of one workflow, or why it cannot have them here: `{ definitions, skip }`. The rows are the person's,
+ * read through the engine (tool:run-sql-in-my-database on the database wf names); a computer that cannot reach them answers
+ * `skip` with the reason, so a test of the row's content is skipped there by name and runs wherever the rows are reachable;
+ * rows that were read but hold no such row fail as definitionsOf does.
+ */
+export function reachedDefinitions(recipeId, read = () => workflowRows()) {
+  let rows;
+  try {
+    rows = read();
+  } catch (error) {
+    if (!(error instanceof NoRowsReachable)) throw error;
+    return { definitions: [], skip: `needs the person's workflow_recipes row ${recipeId}, read through the engine: ${error.message}` };
+  }
+  // The rows were read: a row that is not among them is a failure, never a skip.
+  return { definitions: definitionsOf(recipeId, rows), skip: false };
 }

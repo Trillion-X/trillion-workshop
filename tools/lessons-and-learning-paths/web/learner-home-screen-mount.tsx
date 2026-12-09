@@ -38,7 +38,7 @@ import { EmptyState } from '../../ui/show/empty-state';
 import { Skeleton } from '../../ui/show/shadcn/skeleton';
 import { MediaItem, MediaStill } from '../../ui/show/media-item';
 import { emitPlaceableSurfaceIntent } from '../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { listRecords, type StoredRecord } from '#workspace/records-door';
+import { listRecords, type StoredRecord } from '../../records-door/show/workspace/records-door';
 import { showTheCoursesALearnerIsOn } from '../read-data/courses-of-a-learner.mjs';
 import { LESSON_DONE_TYPE, finishedLessonsOf } from '../read-data/lesson-done.mjs';
 import { fillWords, learnerHomeOf } from '../read-data/learner-home.mjs';

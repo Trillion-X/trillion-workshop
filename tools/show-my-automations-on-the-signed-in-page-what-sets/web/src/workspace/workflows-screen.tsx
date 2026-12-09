@@ -50,16 +50,16 @@ import { Button, Container, DisclosureSection, Input, StatusDot, StructuredValue
 import { NameAndCreate } from '../../../../ui/show/name-and-create';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { readJson } from './api';
-import { onStoreChange } from './store-changes';
-import { askFor, reasonOf, refusal } from './failure';
-import { goTo, openScreenOn } from './open-screen';
-import { openAutomation } from './automation-preview-source';
-import { BoardOf } from './board-of';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
+import { askFor, reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { openAutomation } from '../../../../screens/web/src/workspace/automation-preview-source';
+import { BoardOf } from '../../../../organize-the-sidebar/show/workspace/board-of';
 import { whereWords } from './where-words.mjs';
 import { dateText, lastRunWords } from './last-run-words.mjs';
 import workflowLooks from '../workflow-looks.json';
-import { shareAction } from './sharing-sheet';
+import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { addSelectedToTrayAction } from './tray';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 

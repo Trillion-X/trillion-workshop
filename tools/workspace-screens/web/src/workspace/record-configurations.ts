@@ -1,6 +1,6 @@
 // Transport for the shared configuration controller. The account boundary and
 // original sharing owner authorize every read/write for the UI and AI alike.
-import {readJson} from './api';
+import {readJson} from '../../../../send-requests-to-an-engine/show/workspace/api';
 import {notify} from '../../../../ui/show/coss/notifications';
 import type {ConfigurationRecord, ConfigurationSource} from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 
@@ -37,7 +37,7 @@ export function recordConfigurationSource({accessCode}: {accessCode?: string} = 
     save: input => post(input.id ? `${ROOT}/${encodeURIComponent(String(input.id))}` : ROOT, input),
     editShared: async (code, input) => shared(code, await post<ShareRead>(sharePath(code), input)),
     remove: (id, revision) => post(`${ROOT}/${encodeURIComponent(id)}`, {remove: true, expected_revision: revision}),
-    share: async record => {(await import('./sharing-sheet')).openSharing(record.id, {title: record.label, anchor: document.activeElement});},
+    share: async record => {(await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(record.id, {title: record.label, anchor: document.activeElement});},
     copyLink: async record => {
       const url = record.share_code ? new URL(`/share/${encodeURIComponent(record.share_code)}`, location.origin)
         : new URL(record.open_path, location.origin);

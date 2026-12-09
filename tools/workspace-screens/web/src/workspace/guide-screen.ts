@@ -21,11 +21,11 @@
 import { guideActionSource, guideReveals, mountGuide, type GuideAction, type GuideDescription, type GuideOptions } from '../../../../ui/show/coss/guide';
 import { loadScreen, type EmptyScreenState } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { PlanNeeded } from './api';
-import { planState, refusal } from './failure';
+import { PlanNeeded } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { planState, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // Settings a rule or workflow stands behind show its hover card and open it in the Automations editor.
-import './automation-preview-source';
+import '../../../../screens/web/src/workspace/automation-preview-source';
 
 /** What an action answers when it changed only what this screen shows: draw again without reading. */
 export const LOCAL = 'local' as const;

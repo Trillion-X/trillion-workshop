@@ -13,7 +13,14 @@ The request:
                "env": {...}}: env names the stream's program, e.g. FILES_PROGRAM, never a key; its vault reader is the computer's run-sql
                settings' held_value_reader)
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
-  spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
+  spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]},
+               or the overlay renderer's request that drew the cut's overlay ({spec: that spec or its path, settings, ...}); a spec in
+               any other shape makes the checks that read overlays not run, named, never "nothing of this kind in the cut"
+  cut_words    the edit's own words in the cut's seconds (a path or the JSON): [{text, start, end, line_db?}] or {words: [...]} (the
+               cutter's words.json); read by caption_sync, breath_s and room_join. A word without text, start and end makes those
+               checks not run, named
+  geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
+               beside geometry.json when not given
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
                wordtime.py (model default auto: the hearing road chooses), each word's start and end set from the cut's own sound at
                sound_floor_db (a number or {"row": ...}, the row's silence threshold; default the timer's -45 dBFS); words that
@@ -57,9 +64,10 @@ Measures (the field each reads):
   longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail; detail.at is
                        where the longest is
   (every failed check carries where: [{what, start_s, end_s}], the places its measure found, else the whole cut)
-  words_vs_script      with cut_words (the edit's own words): the script words the edit does not say, the edit's words with no sound
-                       under them in the cut, and each line-end tic it keeps (tics: the row's phrases), counted, with their
-                       times; no model hears the cut. Without cut_words: word edit distance between the script and the words heard (lists missing and extra words), both rewritten
+  words_vs_script      what the cut says against what it was meant to say: the word edit distance between the script and the words
+                       heard in the cut's final mix (always heard, cut_words or not: the edit's words say what was meant, not what
+                       is there; Dec 9 2026, an edit's words built from its caption timings matched the script by construction),
+                       listing missing and extra words and each line-end tic heard (tics: the row's phrases), both rewritten
                        by spoken_forms first (gonna = going to), then every number as digits on both sides (one = 1, first
                        = 1st = 1, twenty twenty six = two thousand twenty six = 2026, three point five = 3.5); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
                        count. The words are heard by the word timer's model (default auto, the model the
@@ -112,10 +120,27 @@ Measures (the field each reads):
                        segments outside a limit; detail.spans lists every segment with its numbers, start_s, end_s and what is
                        outside. Why (Dec 2 2026, a short-form cut, v18): a blown span stayed far too bright and an
                        already-graded span was graded again into dark and green, and no measure looked at the picture
+  same_recording_framing  how many recordings are shown at more than one framing: every clip of one recording (an upscaled
+                       stand-in counted as the recording it was made from, by the cutter's framing.json) must fill the same share
+                       of the frame (geometry.json output box) within tolerance (default 0.02). Reads the request's geometry,
+                       framing and edit (paths or the JSON; framing.json and edit.json beside geometry.json when not given).
+                       same_recording.py. Why (Dec 4 2026, a short-form cut, v21): one recording was fitted with bars, cropped at
+                       1.1x and filled at 1.78x in one cut
+  same_recording_look  how many recordings are shown with more than one look: each moving clip of a recording read by
+                       match-shots.mjs --stats inside its picture box (as span_picture reads), median L*, chroma and cast; the
+                       clips' spread must stay within tolerance {median_L, chroma, cast}. same_recording.py. Why (the same cut):
+                       a recording graded in one span showed ungraded after the cut
+  text_on_screen       how many words on screen break the check's patterns: forbid [regex] (never shown), label {when, must}
+                       (a part label reads only "Part N"), opening {within_s, max_words} (no title card before the piece
+                       starts), allow [regex]; the words are the overlay spec's and the cut's own frames read by tesseract (so a
+                       marker burned into a source clip is found). on_screen_text.py. Why (the same cut): a 0.5x speed label
+                       burned into a matched comparison was published
 
 Each check is measured on its own: a check that cannot be measured (a field it lacks, a row the rows do not hold, words never
 heard) comes back with passed null and not_run naming why, and every other check is still measured (Dec 2 2026: one breath
-check without a threshold refused a whole cut, loudness and true peak with it). passed is true only when every check was
+check without a threshold refused a whole cut, loudness and true peak with it). A check whose kind the cut holds none of (no
+timed overlay, no caption), its overlay spec read, is met: passed true, value null, and empty_set saying so (an empty set breaks
+no limit); handed no spec, it is not run, because what the cut holds was never read. passed is true only when every check was
 measured and none failed; not_run lists the checks that were not. Exit 0 whenever it measured the cut, whether the checks
 passed or failed (a failed check is an answer about the cut, for the step after it to route); exit 2 only when it could not
 measure the cut at all (a request it cannot read, a cut it cannot open, a stream that did not start). The last line is
@@ -124,7 +149,6 @@ or {"result": {"error": ...}} with exit 2.
 """
 import argparse
 import json
-import math
 import os
 import re
 import select
@@ -145,6 +169,7 @@ QUIET = TOOLS / 'audio-transcription' / 'do-work' / 'room_and_quiet.py'
 sys.path.insert(0, str(QUIET.parent))
 from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
+from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -166,6 +191,9 @@ FIELDS = {
     'picture_detail': (('floor',), ('band_from', 'blockiness_max', 'brisque_max')),
     'bar_fill': (('fill',), ('min_texture', 'tolerance', 'samples')),
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s', 'person_reader')),
+    'same_recording_framing': ((), ('tolerance',)),
+    'same_recording_look': (('tolerance',), ('boxes', 'samples', 'edge_s', 'min_s')),
+    'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -190,6 +218,10 @@ class Refused(Exception):
     pass
 
 
+# a measure's value when the cut holds nothing of the kind it measures, its spec read: the check is met with nothing to measure
+NONE_OF_THIS_KIND = object()
+
+
 def loaded(value, what):
     """a field given as a path or as the JSON itself"""
     if value is None or isinstance(value, (list, dict)):
@@ -198,6 +230,55 @@ def loaded(value, what):
     if not path.is_file():
         raise Refused(f'{what} {value!r} is neither the JSON nor a file')
     return json.loads(path.read_text())
+
+
+def overlay_events(value):
+    """the overlay events the cut was drawn with, read by drawn_spec (the cutter's overlay spec or the overlay renderer's request that drew
+    it); [] when no spec is handed. A spec in any other shape is refused by name, never read as a cut with nothing on it (Dec 9 2026: cut
+    1f:a4f6a8bc's edit handed its renderer request, whose events sit under spec, and its 10 caption events (41 word groups) were read as
+    "0 overlays / 0 captions found")"""
+    if value is None:
+        return []
+    try:
+        return drawn_spec(value)['events']
+    except NotASpec as err:
+        raise Refused(str(err))
+
+
+def none_of_this_kind(ctx, detail):
+    """the answer of a measure whose set is empty on this cut: met (an empty set breaks no limit), when the spec that would hold the set was
+    read; a cut handed no spec has not shown that it holds none, so the check is not run (Dec 9 2026: a cut with no timed text overlay came
+    back passed null, its verdict was written failed and the piece gate refused a cut that broke nothing)"""
+    handed(ctx, 'events')
+    if not ctx['spec_handed']:
+        raise Refused('no overlay spec was handed, so what the cut holds on screen was not read')
+    return NONE_OF_THIS_KIND, detail
+
+
+def edit_words(value):
+    """the edit's own words in the cut's seconds, [{text, start, end, line_db?}] (the cutter's words.json {words: [...]} or the list), or None
+    when none are handed. Words in any other shape are refused by name, never read as no words (Dec 9 2026: cut 1f:a4f6a8bc's words.json
+    held {word, start, end} and was read as 0 words)"""
+    words = loaded(value, 'cut_words')
+    if isinstance(words, dict):
+        words = words.get('words')
+    if words is None:
+        return None
+    number_ = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    bad = [w for w in words if not (isinstance(w, dict) and isinstance(w.get('text'), str) and number_(w.get('start')) and number_(w.get('end')))] \
+        if isinstance(words, list) else [words]
+    if bad:
+        raise Refused(f"cut_words are the edit's words [{{text, start, end}}] in the cut's seconds; {len(bad)} are not, the first "
+                      f'{json.dumps(bad[0])[:120]}')
+    return words
+
+
+def handed(ctx, key):
+    """a part of the request a measure reads, or the Refused saying why it was handed in a shape this program does not read: only the
+    checks that read it are not run"""
+    if isinstance(ctx[key], Refused):
+        raise ctx[key]
+    return ctx[key]
 
 
 def from_rows(value, rows):
@@ -543,17 +624,6 @@ def room_tone(cut, c, words=None):
                                     rt.get('percentile', 50), rt.get('margin_db', 6), 0.03, rt.get('percentile_without_words', 10))
 
 
-def follows_speech(e):
-    """(True|False, marked): whether an overlay event follows the spoken words. An event that carries word times is a caption, by what
-    it is, whatever its mark says (Dec 2 2026: 45 word captions of one cut, 0.32-0.97 s each, were counted as cards and failed the
-    reading minimum); else the cutter's follows_speech mark; an unmarked event without word times is read text (a card, a pill)"""
-    if e.get('times'):
-        return True, isinstance(e.get('follows_speech'), bool)
-    if isinstance(e.get('follows_speech'), bool):
-        return e['follows_speech'], True
-    return False, False
-
-
 def caption_groups(e):
     """[(first word index, last word index)] of an event's word groups by its group {max_words, break_after}"""
     g = e.get('group') or {}
@@ -722,7 +792,7 @@ def span_picture(c, cut, ctx):
         a, b = float(s['start']), float(s['start']) + float(s['dur'])
         inner = (a + edge, b - edge) if b - a > 2 * edge else ((a + b) / 2, (a + b) / 2)
         times = [inner[0] + (inner[1] - inner[0]) * k / max(1, samples - 1) for k in range(samples)] if samples > 1 else [(a + b) / 2]
-        got = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height) + outside_picture(placed, t)}
+        got = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(handed(ctx, 'events'), boxes, t, width, height) + outside_picture(placed, t)}
                                       for t in times],
                             lim, reader, Path(cut.work) / f"heads-{s.get('seg')}")
         st = got['stats']
@@ -763,6 +833,14 @@ def cut_picture_detail(c, url, framing, timeline, size, read=None):
 
 
 COLOURS = {'black': (0, 0, 0), 'white': (255, 255, 255)}
+
+
+def cutter_files(ctx):
+    """{geometry, framing, edit}: the request's, else the cutter's framing.json and edit.json beside its geometry.json"""
+    import same_recording
+    g = ctx.get('geometry')
+    return {'geometry': g, 'framing': ctx.get('framing') or same_recording.beside(g, 'framing.json'),
+            'edit': ctx.get('edit') or same_recording.beside(g, 'edit.json')}
 
 
 def bar_fill(c, url, geometry, timeline, read=None):
@@ -851,7 +929,7 @@ def measure(c, cut, ctx):
         if not tl:
             raise Refused('room_join needs the timeline')
         reach, need = c.get('reach_s', 0.5), c.get('min_quiet_s', 0.05)
-        below, tone = room_tone(cut, c, ctx['cut_words'])
+        below, tone = room_tone(cut, c, handed(ctx, 'cut_words'))
         lv = cut.levels()
         middle = lambda xs: sorted(xs)[len(xs) // 2]
         joins = []
@@ -875,7 +953,7 @@ def measure(c, cut, ctx):
             raise Refused('breath_s by sound reads its threshold from the cut\'s own room tone (room_tone {percentile, margin_db}), '
                           'not below_db: a fixed silence line counts a room as sound')
         reach = c.get('reach_s', 0.25)
-        below, tone = room_tone(cut, c, ctx['cut_words'])
+        below, tone = room_tone(cut, c, handed(ctx, 'cut_words'))
         tone['smooth_s'] = c.get('smooth_s', 0.05)
         lv = cut.levels()
         # the average blurs each edge of a pause by half its window: quiet_runs gives that back to every run found
@@ -887,8 +965,6 @@ def measure(c, cut, ctx):
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
-    if kind == 'words_vs_script' and ctx.get('cut_words'):
-        return said_vs_script(c, cut, ctx)
     if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
         words = cut.words()
         if not words:
@@ -915,43 +991,47 @@ def measure(c, cut, ctx):
         if not script:
             raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
         want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
-        heard = norm_words(' '.join(w.get('text', w.get('word', '')) for w in words), spoken)
+        heard = norm_words(' '.join(w['text'] for w in words), spoken)
         spots = []
         dist, missing, extra = word_diff(want, heard, spots)
         value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
         # each heard token's word, by the tokens each word gives alone (a spoken form that joins words shifts it a little: then the
         # token's share of the words)
-        owner = [k for k, w in enumerate(words) for _ in norm_words(w.get('text', w.get('word', '')), {})]
+        owner = [k for k, w in enumerate(words) for _ in norm_words(w['text'], {})]
         if len(owner) != len(heard):
             owner = [min(len(words) - 1, j * len(words) // max(1, len(heard))) for j in range(len(heard))]
         at = sorted({(round(words[owner[j]]['start'], 3), round(words[owner[j]]['end'], 3)) for j in spots if 0 <= j < len(owner)})
-        return value, {'script_from': ctx['script_from'], 'script_words': len(want), 'heard_words': len(heard), 'distance': dist,
-                       'missing': missing[:40], 'extra': extra[:40], 'at': [list(x) for x in at[:40]], 'model': (cut.timer or {}).get('model'),
-                       'spoken_forms': len(spoken)}
+        return value, {'script_from': ctx['script_from'], 'words_from': 'heard in the cut', 'script_words': len(want), 'heard_words': len(heard),
+                       'distance': dist, 'missing': missing[:40], 'extra': extra[:40], 'tics': line_end_tics(words, c.get('tics'))[:40],
+                       'at': [list(x) for x in at[:40]], 'model': (cut.timer or {}).get('model'), 'spoken_forms': len(spoken)}
     if kind == 'overlay_seconds':
         follows = c.get('follows_speech')
         if follows is not None and not isinstance(follows, bool):
             raise Refused('overlay_seconds follows_speech is true or false')
-        shown = overlay_spans(ctx['events'], set(c.get('types') or []), follows)
-        unmarked = [e.get('id') for e in ctx['events'] if not follows_speech(e)[1] and follows_speech(e)[0]]
+        events = handed(ctx, 'events')
+        shown = overlay_spans(events, set(c.get('types') or []), follows)
+        unmarked = [e.get('id') for e in events if not follows_speech(e)[1] and follows_speech(e)[0]]
         if not shown:
-            return None, {'overlays': 0, **({'unmarked': unmarked} if unmarked else {})}
+            # nothing of this kind: say what the spec did hold, so "no read text" is never mistaken for "no spec read"
+            return none_of_this_kind(ctx, {'overlays': 0, 'events_in_spec': len(events), **({'follows_speech': follows} if follows is not None else {}),
+                                           **({'unmarked': unmarked} if unmarked else {})})
         least = min(x[1] for x in shown)
         limit = c.get('at_least')
         return least, {'overlays': len(shown), 'shorter': [[i, s, round(a, 3), round(b, 3)] for i, s, a, b in shown if limit is not None and s < limit],
                        **({'follows_speech': follows} if follows is not None else {}), **({'unmarked': unmarked} if unmarked else {})}
     if kind == 'caption_sync':
-        events = [e for e in ctx['events'] if follows_speech(e)[0] and e.get('times') and 'out' in e]
+        events = [e for e in handed(ctx, 'events') if follows_speech(e)[0] and e.get('times') and 'out' in e]
         if not events:
-            return None, {'captions': 0}
+            return none_of_this_kind(ctx, {'captions': 0, 'events_in_spec': len(handed(ctx, 'events'))})
         fps = cut.probe()['fps'] or 30
         tol = c.get('tolerance_s', round(1 / fps, 4))
         # the words a caption is held to: the edit's own kept word times (cut_words: each word's source times, bounded by its own
         # sound, mapped through the edit to the cut), so the verdict is the same on every read; a model hearing the cut again
         # drifts 0.13-0.48 s and hears other words on identical sound (Dec 2 2026), so it is the reference only when no cut_words
         # are given, labelled so
-        words_from = 'the edit' if ctx.get('cut_words') else 'the word timer (no cut_words given)'
-        heard = ctx['cut_words'] if ctx.get('cut_words') else cut.words()
+        given = handed(ctx, 'cut_words')
+        words_from = 'the edit' if given else 'the word timer (no cut_words given)'
+        heard = given or cut.words()
         lv = cut.levels()
         line, _ = room_and_quiet.room_line([db for _, db in lv], LEVEL_FRAME_S, [(w['start'], w['end']) for w in heard], lv[0][0])
         t0 = lv[0][0]
@@ -975,10 +1055,10 @@ def measure(c, cut, ctx):
             for (a, b), (w0, w1) in zip(groups, windows):
                 groups_seen += 1
                 name = f"{e.get('id')}#{groups.index((a, b))}"
-                said = [h for h in heard if bare(h.get('text', h.get('word', ''))) == bare(words[a]) and abs(h['start'] - t[a]) <= 0.5]
+                said = [h for h in heard if bare(h['text']) == bare(words[a]) and abs(h['start'] - t[a]) <= 0.5]
                 if said:
                     near = min(said, key=lambda h: abs(h['start'] - t[a]))
-                    if ctx.get('cut_words') and not sounds_at(near):
+                    if given and not sounds_at(near):
                         problems.append({'group': name, 'at': round(near['start'], 3), 'problem': f"no sound in the cut where its first word "
                                          f"{words[a]!r} starts ({round(near['start'], 3)}): the word is not heard there"})
                     elif abs(near['start'] - w0) > tol:
@@ -997,12 +1077,33 @@ def measure(c, cut, ctx):
                                'room_line_db': line, 'problems': problems[:40]}
     if kind == 'span_picture':
         return span_picture(c, cut, ctx)
+    if kind in ('same_recording_framing', 'same_recording_look'):
+        import same_recording
+        cutter = cutter_files(ctx)
+        try:
+            if kind == 'same_recording_framing':
+                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'])
+            width, height = cut.probe()['width'], cut.probe()['height']
+            boxes = c.get('boxes') or {}
+            return same_recording.look(c, cutter, lambda frames: picture_stats(cut.url, frames),
+                                       lambda t: overlay_masks(handed(ctx, 'events'), boxes, t, width, height))
+        except same_recording.Unmeasurable as err:
+            raise Refused(str(err))
+    if kind == 'text_on_screen':
+        import on_screen_text
+        if not any(c.get(k) for k in ('forbid', 'label', 'opening')):
+            raise Refused('text_on_screen needs at least one of forbid, label and opening')
+        duration = cut.probe()['duration_s'] if 'frames' in (c.get('read') or ['spec', 'frames']) else 0
+        try:
+            return on_screen_text.measure(c, cut.url, duration, handed(ctx, 'events'),ctx.setdefault('_text_cache', {}))
+        except RuntimeError as err:
+            raise Refused(str(err))
     if kind == 'inside_zone':
         zone, boxes = c['zone'], c['boxes']
         if isinstance(zone, dict) and 'x0' in zone:  # a rect {x0, x1, y0, y1}, as a platform safe-zone row keeps it
             zone = {'left': zone['x0'], 'right': zone['x1'], 'top': zone['y0'], 'bottom': zone['y1']}
         outside, seen = [], 0
-        for e in ctx['events']:
+        for e in handed(ctx, 'events'):
             model = boxes.get(e.get('type'))
             if not model:
                 continue
@@ -1017,52 +1118,25 @@ def measure(c, cut, ctx):
     raise Refused(f"measure {kind!r} is not one this program reads (see its usage)")
 
 
-def said_vs_script(c, cut, ctx):
-    """words_vs_script when the edit gives its own words (cut_words): the cut's words are known by construction, so the script is
-    compared with them and each of them is found in the cut's sound by its energy, with no model hearing the cut again (Dec 2
-    2026: two passes of a model on one plan gave 15 and 16, "pull" against "pulled" and short words dropped or added). The value
-    counts only what is wrong: a script word the edit does not say (missing), a word the edit says with no sound under it in the
-    cut (unheard), and each line-end tic the edit keeps (tics: the row's tic phrases, matched as tokens, after , . ? ! or ;)."""
-    spoken, script = ctx['spoken_forms'], ctx['script']
-    if not script:
-        raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
-    said = ctx['cut_words']
-    want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
-    have = norm_words(' '.join(w.get('text', '') for w in said), spoken)
-    dist, missing, extra = word_diff(want, have)
-    lv = cut.levels()
-    line, _ = room_and_quiet.room_line([db for _, db in lv], LEVEL_FRAME_S, [(w['start'], w['end']) for w in said], lv[0][0])
-    t0 = lv[0][0]
-    unheard = []
-    for w in said:
-        k0, k1 = max(0, int((w['start'] - t0) / LEVEL_FRAME_S)), int((w['end'] - t0) / LEVEL_FRAME_S) + 1
-        if not any(db >= line for _, db in lv[k0:k1]):
-            unheard.append({'word': w.get('text'), 'start': round(w['start'], 3), 'end': round(w['end'], 3)})
-    tics = []
-    phrases = [norm_words(t, {}) for t in (c.get('tics') or [])]
-    toks = [norm_words(w.get('text', ''), {}) for w in said]
+def line_end_tics(said, phrases):
+    """[{tic, start, end}] of each tic phrase (the row's tics, matched as tokens) said right after a line ends (, . ? ! or ;) and itself
+    ending a line or followed by a new sentence: the words heard in the cut, each a counted difference from the script already"""
+    phrases = [norm_words(t, {}) for t in (phrases or [])]
+    toks = [norm_words(w['text'], {}) for w in said]
+    found = []
     for i in range(1, len(said)):
-        before = (said[i - 1].get('text') or '').strip()
-        if before[-1:] not in ',.?!;':
+        if said[i - 1]['text'].strip()[-1:] not in ',.?!;':
             continue
         for ph in phrases:
             got, j = [], i
             while j < len(said) and len(got) < len(ph):
                 got += toks[j]
                 j += 1
-            nxt = (said[j].get('text') or '').strip() if j < len(said) else ''
-            last = (said[j - 1].get('text') or '').strip()
-            if got == ph and (not nxt or nxt[:1].isupper() or last[-1:] in ',.?!;'):
-                tics.append({'tic': ' '.join(ph), 'start': round(said[i]['start'], 3), 'end': round(said[j - 1]['end'], 3)})
+            nxt = said[j]['text'].strip() if j < len(said) else ''
+            if got == ph and (not nxt or nxt[:1].isupper() or said[j - 1]['text'].strip()[-1:] in ',.?!;'):
+                found.append({'tic': ' '.join(ph), 'start': round(said[i]['start'], 3), 'end': round(said[j - 1]['end'], 3)})
                 break
-    value = len(missing) + len(unheard) + len(tics)
-    if c.get('per_word'):
-        value = round(value / max(1, len(want)), 4)
-    at = [[x['start'], x['end']] for x in unheard + tics]
-    return value, {'script_from': ctx['script_from'], 'words_from': 'the edit', 'script_words': len(want), 'edit_words': len(have),
-                   'missing': missing[:40], 'unheard': unheard[:40], 'tics': tics[:40], 'said_not_in_script': extra[:40],
-                   'at': at[:40], 'room_line_db': line, 'spoken_forms': len(spoken),
-                   'how': 'the script against the edit\'s own words; each of them found in the cut\'s sound by its energy; tics kept counted'}
+    return found
 
 
 def judged(value, relation, limit):
@@ -1104,7 +1178,6 @@ def run(req, work):
         if not isinstance(timeline.get('segments'), list):
             raise Refused('a timeline given as an object needs segments: [{seg, kind, text, start, dur}]')
         timeline = timeline['segments']
-    spec = loaded(req.get('spec'), 'spec') or {}
     if timeline:
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
         # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used
@@ -1113,10 +1186,14 @@ def run(req, work):
         script, script_from = req.get('script'), 'script'
         if script is None:
             script, script_from = '', 'none'
-    ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
-           'cut_words': (loaded(req.get('cut_words'), 'cut_words') or {}).get('words') if isinstance(loaded(req.get('cut_words'), 'cut_words'), dict)
-           else loaded(req.get('cut_words'), 'cut_words'),
-           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
+    ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
+           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
+           'edit': req.get('edit'), 'spec_handed': req.get('spec') is not None}
+    for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
+        try:
+            ctx[key] = read()
+        except Refused as err:
+            ctx[key] = err
     if 'words' in req:
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
     # every check is read before the cut is opened: its fields against its measure's, its rows from the rows, so a renamed key or a
@@ -1144,10 +1221,16 @@ def run(req, work):
                             'value': None, 'relation': rel[0] if len(rel) == 1 else None, 'limit': None, 'passed': None,
                             'not_run': why, 'took_s': round(time.monotonic() - started, 3)})
                 continue
-            ok = judged(value, rel[0], c[rel[0]])
-            out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
+            empty = value is NONE_OF_THIS_KIND
+            ok = True if empty else judged(value, rel[0], c[rel[0]])
+            if ok is None:
+                # a measure that gave no value measured nothing: not run, named, never counted as met
+                out.append({'id': c['id'], 'measure': c['measure'], 'value': None, 'relation': rel[0], 'limit': c[rel[0]], 'passed': None,
+                            'detail': detail, 'not_run': 'the measure gave no value for this cut', 'took_s': round(time.monotonic() - started, 3)})
+                continue
+            out.append({'id': c['id'], 'measure': c['measure'], 'value': None if empty else value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
-                        **({'not_judged': 'nothing of this kind in the cut'} if ok is None else {})})
+                        **({'empty_set': 'nothing of this kind in the cut: met, with nothing to measure'} if empty else {})})
             if ok is False:
                 # a failed check says where: the measure's own places, else the whole cut
                 try:
@@ -1165,9 +1248,10 @@ def run(req, work):
 
 # The measure's answers as a checker report, for a gate that takes a checker's report and nothing typed by hand. The report is
 # {"_check": {check_pins: {check: pin}, config_overridden: false}, "<the cut's path>": {"<check id>": [{status, message, t?, t_end?, data?}]}}:
-# a failed check is a FAIL finding (value, limit, and where in the cut when the measure knows), a check that did not run or had
-# nothing to judge is a WARN finding with data.not_measured (the gate then lists its rule as unanswered, never as passed), a passed
-# check is an INFO note. A check's pin is the BLAKE3 of its definition as the request gives it and with its rows read, the word
+# a failed check is a FAIL finding (value, limit, and where in the cut when the measure knows), a check that did not run is a WARN
+# finding with data.not_measured (the gate then lists its rule as unanswered, never as passed), a check with nothing of its kind in
+# the cut is an INFO finding with data.empty_set (the gate passes it, as it does the render check's empty sets), a passed check is
+# an INFO note. A check's pin is the BLAKE3 of its definition as the request gives it and with its rows read, the word
 # timer's settings for a check that hears the cut, and the bytes of this program (and of the word timer for such a check), so a
 # changed limit, a changed row or a changed measure gives a new pin.
 META_KEY = '_check'
@@ -1251,6 +1335,12 @@ def places_of(kind, detail):
         if kind == 'bars_where_fill_fits':
             return [(f"{x['id']} is shown with bars; {x['fill_layout']} holds the whole movement at {x['fill_zoom']}x", x['start_s'], x['end_s'])
                     for x in detail.get('clips', [])]
+        if kind in ('same_recording_framing', 'same_recording_look'):
+            import same_recording
+            return same_recording.places(kind, detail)
+        if kind == 'text_on_screen':
+            import on_screen_text
+            return on_screen_text.places(detail)
         if kind == 'frame_gaps':
             return [(f'the picture steps {d} s after {t} s', t, round(t + d, 4)) for t, d in detail.get('gaps', [])]
         if kind == 'longest_silence_s' and detail.get('runs'):
@@ -1284,9 +1374,8 @@ def checker_report(req, result, pins):
         base = {'check': name, 'measure': x['measure'], 'value': x['value'], 'limit': x['limit'], 'relation': x['relation']}
         if 'not_run' in x:
             out = [{'status': 'WARN', 'message': f"{name}: not measured: {x['not_run']}", 'data': {'not_measured': True, 'why': x['not_run'], **base}}]
-        elif x['passed'] is None:
-            why = x.get('not_judged', 'nothing was measured')
-            out = [{'status': 'WARN', 'message': f'{name}: not measured: {why}', 'data': {'not_measured': True, 'not_judged': why, **base}}]
+        elif x.get('empty_set'):
+            out = [{'status': 'INFO', 'message': f"{name}: {x['empty_set']}", 'data': {'empty_set': True, **base}}]
         elif x['passed']:
             out = [{'status': 'INFO', 'message': shown, 'data': base}]
         else:

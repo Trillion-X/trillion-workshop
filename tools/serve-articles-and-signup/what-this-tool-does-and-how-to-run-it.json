@@ -8,6 +8,13 @@
       "address": "package::ai-tool-catalog::tool::prepare-a-newsletter-audience",
       "path": ["current-item", "published-record"],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/ask-questions-sort-answers-follow-up",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/publish-content-for-discovery",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:prepare-a-newsletter-audience",
         "label": "Prepare a newsletter audience",
@@ -84,7 +91,13 @@
         "published-record"
       ],
       "payload": {
-        "uses_tools": [],
+        "uses_tools": [
+          "trillion-workshop/ask-questions-sort-answers-follow-up",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/publish-content-for-discovery",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:keep-a-newsletter-signup",
         "label": "Keep a newsletter signup",

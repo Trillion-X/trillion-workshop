@@ -14,7 +14,7 @@
 //   seen where it is approved, here and wherever this screen is shown (an AI chat's show_screen). A person writes a new draft here too (words and an optional time, new-post.tsx), and picks where a post
 //   goes from their connected accounts; a draft may go nowhere yet, and while nothing is connected the screen says so
 //   and offers Connect a place (Connections). The posts and an opened post are the person's post records, read through the
-//   records door (records-door.ts) and shaped as the store shapes them (src/post-shape.mjs), so the screen and their AIs
+//   records door (records-door.ts) and shaped as the store shapes them (tools/social-posts/read-data/post-shape.mjs), so the screen and their AIs
 //   always agree; presses go to the posts store (/work/api/posts, src/work-posts.mjs). Under an opened post is Notes and messages
 //   (say-about-this.tsx) about that post: a note on its video is kept at the moment playing and reaches every AI with
 //   the anchor { record: post_id, part: moment }, so "cut the first two seconds" is a revision the AI makes to this
@@ -29,7 +29,7 @@
 //   4. Every element is a shared part (record views, Container, Text, Badge, Button, the queue-job button, the shared
 //      loading, empty and failed states); this file writes no markup.
 
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import * as React from 'react';
 import { Badge, Button, Container, QueueJobButton, SchemaValueView, Text, Textarea, type BadgeProps } from '../../../../ui';
 import { RecordViews, type BulkAction, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
@@ -38,18 +38,18 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { FilePreview } from '../../../../ui/show/file-preview/FilePreview';
 import { MarkdownWords } from '../../../../ui/show/markdown-block/MarkdownWords';
-import { bytesAddress, contentTypeOf, filePicture } from './file-picture';
-import { postJson } from './api';
-import { listRecords, readRecord } from './records-door';
-import { shapePost } from '../post-shape.mjs';
+import { bytesAddress, contentTypeOf, filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { listRecords, readRecord } from '../../../../records-door/show/workspace/records-door';
+import { shaped as shapePost } from '../../../read-data/post-shape.mjs';
 import postSettings from '../social-posts.json';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { queueJobProps, queuedJobLabel, sendQueuedJob } from './queue-job';
+import { queueJobProps, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { ConnectNotice, NewPost, PostPlacesEditor, readPostPlaces, type PostFile, type PostPlaces } from './new-post';
-import { SayAboutThis, isRecording, usePlayClock } from './say-about-this';
+import { SayAboutThis, isRecording, usePlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import looks from './post-looks.json';
-import type { ScreenProps } from './lazy-screen';
+import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Delivery = { account_id: string; platform?: string | null; label?: string | null; status: string; url?: string; error?: string };

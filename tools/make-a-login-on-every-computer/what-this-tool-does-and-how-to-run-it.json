@@ -6,6 +6,13 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/better-auth-official",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/start-a-computer",
           "trillion-workshop/use-your-tools-from-a-shell"
         ],
         "kind": "ai-tool-descriptor",

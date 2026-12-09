@@ -46,5 +46,12 @@
         }
       }
     }
+  ],
+  "public": [
+    "web/src/native-xcode-project.mjs",
+    "web/src/public-app-copy-continuation.mjs",
+    "web/src/public-app-names.json",
+    "web/src/workspace/public-app-assembly-model.mjs",
+    "web/src/workspace/public-app-library-copy.mjs"
   ]
 }

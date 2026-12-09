@@ -14,6 +14,7 @@
     "do-work/quiet-hours.json",
     "built-stored-bytes/timed-action/timed_action.js",
     "built-stored-bytes/timed-action/timed_action_bg.wasm",
-    "built-stored-bytes/component/timed-action.wasm"
+    "built-stored-bytes/component/timed-action.wasm",
+    "do-work/timed-action-in-a-page.mjs"
   ]
 }

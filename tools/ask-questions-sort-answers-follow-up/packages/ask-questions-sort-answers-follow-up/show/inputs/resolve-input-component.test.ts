@@ -12,7 +12,7 @@ import { buildScaleItems } from './RatingInput';
 
 describe('input dispatch map (L090 — no switch on questionTypeId)', () => {
   it('binds the declared input keys', () => {
-    expect(Object.keys(QUESTION_INPUT_COMPONENTS).sort()).toEqual(['choice', 'evidence-reference', 'long-text', 'number', 'rating', 'text']);
+    expect(Object.keys(QUESTION_INPUT_COMPONENTS).sort()).toEqual(['choice', 'evidence-reference', 'link', 'long-text', 'number', 'picks', 'rating', 'text']);
   });
 
   it('resolves each key to its leaf', () => {
