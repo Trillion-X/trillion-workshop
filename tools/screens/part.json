@@ -1,4 +1,10 @@
 {
+  "public": [
+    "show/placeable-surface-intent/",
+    "show/visual-layer-intent/",
+    "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
+    "do-work/build-owned-page.mjs"
+  ],
   "workspace_pages": {
     "outputs": [
       {
