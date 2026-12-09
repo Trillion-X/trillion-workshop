@@ -21,12 +21,12 @@ import { applyGrapesJsExport, checkedPublicAppEditorSource, cssLinks, grapesJsIm
 import { publicAppActionVersion } from '../../../src/public-app-capabilities.mjs';
 import { publicAppActionLibraryCopy } from './public-app-library-copy.mjs';
 import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
-import { appProjectFromImportedSite, appProjectFromPinnedRepository } from '../app-project.mjs';
-import type { checkedEditableAppProject } from '../app-project-assembly.mjs';
+import { appProjectFromImportedSite, appProjectFromPinnedRepository } from '../../../../assemble-and-publish-an-app-project/src/app-project.mjs';
+import type { checkedEditableAppProject } from '../../../../assemble-and-publish-an-app-project/src/app-project-assembly.mjs';
 import { addCheckedSource, sourceProjectKey } from './public-app-assembly-model.mjs';
 import { PublicAppAssemblyPanel } from './public-app-assembly-panel';
-import { publicAppDefinitionFromImportedProject } from '../app-project-publish.mjs';
-import { checkedPublicSiteUrl, streamPublicAppFolder, streamCopiedPublicSite, readPublicAppFolder } from '../public-app-import.mjs';
+import { publicAppDefinitionFromImportedProject } from '../../../../assemble-and-publish-an-app-project/src/app-project-publish.mjs';
+import { checkedPublicSiteUrl, streamPublicAppFolder, streamCopiedPublicSite, readPublicAppFolder } from '../../../../assemble-and-publish-an-app-project/src/public-app-import.mjs';
 import { clearCopiedSiteCheckpoint, localHints, resumeCopiedSite } from '../public-app-copy-continuation.mjs';
 import { runWorkshopTool } from './workshop-tool-api';
 import { PlanNeeded, readFileJson, readJson } from './api';

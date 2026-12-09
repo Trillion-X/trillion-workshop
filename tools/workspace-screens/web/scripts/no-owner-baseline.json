@@ -141,7 +141,7 @@
     "tools/workspace-screens/web/src/workspace/ask-my-ai.ts /work/api/job-run",
     "tools/workspace-screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows",
     "tools/workspace-screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows/preview/",
-    "tools/workspace-screens/web/src/workspace/command-palette.json /work/api/calendar",
+    "tools/find-anything-from-one-box/show/workspace/command-palette.json /work/api/calendar",
     "tools/find-anything-from-one-box/show/workspace-find.tsx /work/api/calendar",
     "tools/find-anything-from-one-box/show/workspace-find.tsx /work/api/mentions",
     "tools/find-anything-from-one-box/show/workspace-find.tsx /work/api/search",

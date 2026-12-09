@@ -7,7 +7,7 @@
 
 import type { EventPropertyChoice, EventPropertySetting } from '../../../../ui';
 import type { TaskRecurrenceValue } from '../../../../ui/show/task-recurrence/TaskRecurrence';
-import sourceData from '../calendar.json';
+import sourceData from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json';
 import screenData from './shared-calendar.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

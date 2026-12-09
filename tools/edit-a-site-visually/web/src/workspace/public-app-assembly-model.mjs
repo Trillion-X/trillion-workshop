@@ -1,4 +1,4 @@
-import { assembleEditableAppProject, appProjectForTarget } from '../app-project-assembly.mjs';
+import { assembleEditableAppProject, appProjectForTarget } from '../../../../assemble-and-publish-an-app-project/src/app-project-assembly.mjs';
 
 const targets = ['web', 'ios', 'macos'];
 

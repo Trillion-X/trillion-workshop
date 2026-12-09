@@ -2,7 +2,7 @@
 // verified later by the local Xcode builder against its checked-out source.
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { checkedAppProject } from './app-project.mjs';
+import { checkedAppProject } from '../../../assemble-and-publish-an-app-project/src/app-project.mjs';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const PART = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;

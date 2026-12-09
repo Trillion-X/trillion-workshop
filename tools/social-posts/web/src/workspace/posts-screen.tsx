@@ -14,7 +14,7 @@
 //   seen where it is approved, here and wherever this screen is shown (an AI chat's show_screen). A person writes a new draft here too (words and an optional time, new-post.tsx), and picks where a post
 //   goes from their connected accounts; a draft may go nowhere yet, and while nothing is connected the screen says so
 //   and offers Connect a place (Connections). The posts and an opened post are the person's post records, read through the
-//   records door (records-door.ts) and shaped as the store shapes them (src/post-shape.mjs), so the screen and their AIs
+//   records door (records-door.ts) and shaped as the store shapes them (tools/social-posts/read-data/post-shape.mjs), so the screen and their AIs
 //   always agree; presses go to the posts store (/work/api/posts, src/work-posts.mjs). Under an opened post is Notes and messages
 //   (say-about-this.tsx) about that post: a note on its video is kept at the moment playing and reaches every AI with
 //   the anchor { record: post_id, part: moment }, so "cut the first two seconds" is a revision the AI makes to this
@@ -41,7 +41,7 @@ import { MarkdownWords } from '../../../../ui/show/markdown-block/MarkdownWords'
 import { bytesAddress, contentTypeOf, filePicture } from './file-picture';
 import { postJson } from './api';
 import { listRecords, readRecord } from './records-door';
-import { shapePost } from '../post-shape.mjs';
+import { shaped as shapePost } from '../../../read-data/post-shape.mjs';
 import postSettings from '../social-posts.json';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';

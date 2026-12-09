@@ -52,7 +52,7 @@ import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src
 import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sendToAllYourAis } from '../../workspace-screens/web/src/workspace/send-message';
 import surfaces from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import settings from '../../workspace-screens/web/src/workspace/command-palette.json';
+import settings from './workspace/command-palette.json';
 import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';
 import { registerVerb } from '../../workspace-screens/web/src/workspace/keymap-runtime';
 import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from './frecency';

@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1418,
+  "total": 1404,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -1279,11 +1279,6 @@
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/formula-engine/show/record-filter.ts"
-    },
-    {
-      "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/sharing-sheet",
       "to": "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx"
     },
@@ -1591,11 +1586,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/command-palette.json",
-      "to": "tools/workspace-screens/web/src/workspace/command-palette.json"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
@@ -3778,11 +3768,6 @@
       "to": "tools/ui/show/badge/index.ts"
     },
     {
-      "from": "tools/prepare-an-app-project-from-a-github-commit/src/native-xcode-source.mjs",
-      "spec": "../../assemble-and-publish-an-app-project/src/app-project.mjs",
-      "to": "tools/assemble-and-publish-an-app-project/src/app-project.mjs"
-    },
-    {
       "from": "tools/press-an-automation-once-and-keep-one-receipt-for-that-press/src/native-automation-command-receipts.mjs",
       "spec": "../../shared-code/src/native-local-command-receipts.mjs",
       "to": "tools/shared-code/src/native-local-command-receipts.mjs"
@@ -4383,11 +4368,6 @@
       "to": "tools/workspace-screens/web/src/workspace/read-link.ts"
     },
     {
-      "from": "tools/saved-examples/web/src/workspace/saved-examples-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/formula-engine/show/record-filter.ts"
-    },
-    {
       "from": "tools/say-for-each-step-of-a-plan-who-should-do/src/who-does-it.mjs",
       "spec": "../../shared-code/src/who-does-it.json",
       "to": "tools/shared-code/src/who-does-it.json"
@@ -4476,11 +4456,6 @@
       "from": "tools/screen-look/show/start-owned-screen-look.ts",
       "spec": "../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
-    },
-    {
-      "from": "tools/screen-look/show/use-look-rule.ts",
-      "spec": "#workspace/record-filter.ts",
-      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/screen-recording/do-work/recorded-file-artifact.ts",
@@ -4586,11 +4561,6 @@
       "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
       "spec": "#workspace/open-screen.ts",
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
-      "spec": "#workspace/record-filter.ts",
-      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/see-what-is-being-worked-on/task-page/do-work/serve-task-pages.mjs",
@@ -4713,11 +4683,6 @@
       "to": "tools/screen-looks/do-work/read-current-worn-look.mjs"
     },
     {
-      "from": "tools/send-one-message-to-all-of-my-ais-at-once/src/send-to-all-ais.mjs",
-      "spec": "../../keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs",
-      "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs"
-    },
-    {
       "from": "tools/send-to-trillion-from-my-browser/scripts/build-extension.mjs",
       "spec": "../../check-bundle-package-boundaries/scripts/barrel-imports.mjs",
       "to": "tools/check-bundle-package-boundaries/scripts/barrel-imports.mjs"
@@ -4748,11 +4713,6 @@
       "to": "tools/ui/show/color-dot/index.ts"
     },
     {
-      "from": "tools/send-to-trillion-from-my-browser/src/plan-offer.tsx",
-      "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
-    },
-    {
       "from": "tools/send-to-trillion-from-my-browser/src/popup.tsx",
       "spec": "../../ui/show/coss/ui/select.tsx",
       "to": "tools/ui/show/coss/ui/select.tsx"
@@ -4766,11 +4726,6 @@
       "from": "tools/send-to-trillion-from-my-browser/src/trillion.mjs",
       "spec": "../../workspace-screens/web/src/plan-cards.mjs",
       "to": "tools/workspace-screens/web/src/plan-cards.mjs"
-    },
-    {
-      "from": "tools/send-to-trillion-from-my-browser/src/trillion.mjs",
-      "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
     },
     {
       "from": "tools/serve-and-publish-a-package-sets-public-app/processes/ask-the-host-provider-for-a-certificate.mjs",
@@ -5749,11 +5704,6 @@
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
-      "spec": "../../../../../workspace-screens/web/src/editor-handoff.json",
-      "to": "tools/send-a-saved-edit-from-the-media-editor/src/editor-handoff.json"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -5794,11 +5744,6 @@
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/file-type.mjs",
-      "to": "tools/recently-deleted-and-storage/file-type.mjs"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -5836,11 +5781,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/open-screen",
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/record-filter",
-      "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5896,11 +5836,6 @@
       "from": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/packages/item-record/show/mount-item-composer.tsx",
       "spec": "../../../../item-record/do-work/create-item-record",
       "to": "tools/item-record/do-work/create-item-record.ts"
-    },
-    {
-      "from": "tools/show-the-signed-in-persons-message-inbox-and-tell/src/message-route.mjs",
-      "spec": "../../keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs",
-      "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs"
     },
     {
       "from": "tools/show-the-signed-in-persons-message-inbox-and-tell/src/message-route.mjs",
@@ -6713,11 +6648,6 @@
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
-      "from": "tools/work-map/show/work-map-screen.tsx",
-      "spec": "#workspace/record-filter.ts",
-      "to": "tools/formula-engine/show/record-filter.ts"
-    },
-    {
       "from": "tools/work-out-from-bank-rows-and-receipt/src/money-out.mjs",
       "spec": "../../money-out/src/money-out.json",
       "to": "tools/money-out/src/money-out.json"
@@ -6783,7 +6713,7 @@
       "to": "tools/check-bundle-package-boundaries/scripts/check-bundle-part-boundaries.mjs"
     },
     {
-      "from": "tools/workspace-screens/web/src/app-project-output-composition.mjs",
+      "from": "tools/assemble-and-publish-an-app-project/src/app-project-output-composition.mjs",
       "spec": "../../../edit-a-site-visually/parts/ui/read-data/css-resource-urls.mjs",
       "to": "tools/edit-a-site-visually/parts/ui/read-data/css-resource-urls.mjs"
     },

@@ -35,7 +35,7 @@ import { BulkSelectBar } from '../../../../ui/show/bulk-select-bar';
 import { bindContainerSize } from '../../../../ui/show/container-size';
 import type { NodeActionCapability, NodeRef } from '../../../../ui/show/node-actions';
 import screenData from './shared-calendar.json';
-import sourceData from '../calendar.json';
+import sourceData from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json';
 import { postJson, postJsonByKey, readJson } from './api';
 import { refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
@@ -64,7 +64,7 @@ import { TASK_KEY, VerbList, VerbPanel, taskVerbs, verbForKey, verbsAsNodeAction
 import { formatElapsed, useElapsedSeconds } from '../../../../organize-the-sidebar/show/use-elapsed';
 import { createCalendarTask, readCalendar, readCalendarAccounts, readCalendarTasks } from './calendar-owners';
 import { CalendarControls, calendarFormatChoice, calendarZoneGutters, type CalendarAccount, type CalendarControlPreferences, type CalendarSelection } from './calendar-controls';
-import { itemsOf } from '../calendar.mjs';
+import { itemsOf } from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.mjs';
 import { EmailSurface, type MailMessageFacts } from './email-screen';
 import { Checkbox } from '../../../../ui/show/coss/ui/checkbox';
 import { Popover, PopoverTrigger, PopoverPopup } from '../../../../ui/show/coss/ui/popover';

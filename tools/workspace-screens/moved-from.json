@@ -75,7 +75,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/app-project-assembly.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/app-project-assembly.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-assembly.mjs",
       "source_identity": "1f:7d96a5e24485e96a0fe9e2b4b49aafab953f401dda21111c0a6c95f95f5fa485",
       "identity": "1f:7d96a5e24485e96a0fe9e2b4b49aafab953f401dda21111c0a6c95f95f5fa485",
       "found_by": "byte copy"
@@ -84,7 +84,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/app-project-output-composition.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/app-project-output-composition.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-output-composition.mjs",
       "source_identity": "1f:16fed02cf5a1291b0dc1cf77d2e65d598073f81e8767d6e16cbb907129d716c3",
       "identity": "1f:16fed02cf5a1291b0dc1cf77d2e65d598073f81e8767d6e16cbb907129d716c3",
       "found_by": "byte copy"
@@ -93,7 +93,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/app-project-publish.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/app-project-publish.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-publish.mjs",
       "source_identity": "1f:07ad68aad970b202905b454013bc18d672f0dda8281f05b086df1563e0c00957",
       "identity": "1f:07ad68aad970b202905b454013bc18d672f0dda8281f05b086df1563e0c00957",
       "found_by": "byte copy"
@@ -102,7 +102,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/app-project-web-mounts.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/app-project-web-mounts.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project-web-mounts.mjs",
       "source_identity": "1f:e817d57bea16016569677352c8a302c7d90bf1433533ceac4053422e510afefc",
       "identity": "1f:e817d57bea16016569677352c8a302c7d90bf1433533ceac4053422e510afefc",
       "found_by": "byte copy"
@@ -111,7 +111,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/app-project.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/app-project.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/app-project.mjs",
       "source_identity": "1f:a444b6e9785467e6e982bdb166572f599ac305f6eaff03dab13ab1d3ccdcdc12",
       "identity": "1f:a444b6e9785467e6e982bdb166572f599ac305f6eaff03dab13ab1d3ccdcdc12",
       "found_by": "byte copy"
@@ -165,7 +165,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/calendar-actions.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/calendar-actions.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-actions.mjs",
       "source_identity": "1f:2d5b5056a343b12f4a87978e9c8d9b7d9250cf770b5e03de4e86bf7c793c65bc",
       "identity": "1f:2d5b5056a343b12f4a87978e9c8d9b7d9250cf770b5e03de4e86bf7c793c65bc",
       "found_by": "byte copy"
@@ -174,7 +174,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/calendar-connections.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/calendar-connections.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-connections.mjs",
       "source_identity": "1f:1e2163a045f6481d6e882246c16ce055817f056dbc9168f917e71911054eee85",
       "identity": "1f:1e2163a045f6481d6e882246c16ce055817f056dbc9168f917e71911054eee85",
       "found_by": "byte copy"
@@ -210,7 +210,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/calendar.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/calendar.json",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json",
       "source_identity": "1f:b3ef50dc2e3ba6659ca6c0e479b407e19abcefcc9975333507d1a00936d3c042",
       "identity": "1f:b3ef50dc2e3ba6659ca6c0e479b407e19abcefcc9975333507d1a00936d3c042",
       "found_by": "byte copy"
@@ -219,7 +219,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/calendar.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/calendar.mjs",
+      "to": "tools/keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.mjs",
       "source_identity": "1f:5b2e07772c1fecc67dfcf25a85c19cd9d2f5f93f038b4a6997cc6b44f4e00280",
       "identity": "1f:5b2e07772c1fecc67dfcf25a85c19cd9d2f5f93f038b4a6997cc6b44f4e00280",
       "found_by": "byte copy"
@@ -552,7 +552,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/native-xcode-project.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/native-xcode-project.mjs",
+      "to": "tools/edit-a-site-visually/web/src/native-xcode-project.mjs",
       "source_identity": "1f:29a7bbe024e5bb62cebd74ad2bd0aea72a2821a9cc2de798f1acac49eb60731f",
       "identity": "1f:29a7bbe024e5bb62cebd74ad2bd0aea72a2821a9cc2de798f1acac49eb60731f",
       "found_by": "byte copy"
@@ -723,7 +723,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/public-app-copy-continuation.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/public-app-copy-continuation.mjs",
+      "to": "tools/edit-a-site-visually/web/src/public-app-copy-continuation.mjs",
       "source_identity": "1f:f0113c3f1b09c3163b707ebdb3d146a0d0e5af929c4d55ac96d5a12ad74d364c",
       "identity": "1f:f0113c3f1b09c3163b707ebdb3d146a0d0e5af929c4d55ac96d5a12ad74d364c",
       "found_by": "byte copy"
@@ -732,7 +732,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/public-app-file-index.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/public-app-file-index.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/public-app-file-index.mjs",
       "source_identity": "1f:f0ec3fbeee4921d6f32447861133e8b7421a7e997dbd14ae144a244dbbe4f81b",
       "identity": "1f:f0ec3fbeee4921d6f32447861133e8b7421a7e997dbd14ae144a244dbbe4f81b",
       "found_by": "byte copy"
@@ -741,7 +741,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/public-app-import.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/public-app-import.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/public-app-import.mjs",
       "source_identity": "1f:08a11f418c8b7f0b9cf777e9458610337c8a221eb77a02d2966a516af5b96d68",
       "identity": "1f:08a11f418c8b7f0b9cf777e9458610337c8a221eb77a02d2966a516af5b96d68",
       "found_by": "byte copy"
@@ -750,7 +750,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/public-app-names.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/public-app-names.json",
+      "to": "tools/edit-a-site-visually/web/src/public-app-names.json",
       "source_identity": "1f:448240017f81d4795178cd159ca4985cb21ce0f0c18a8988a8d847aacf36e0be",
       "identity": "1f:448240017f81d4795178cd159ca4985cb21ce0f0c18a8988a8d847aacf36e0be",
       "found_by": "byte copy"
@@ -1065,7 +1065,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/source-build-inputs.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/source-build-inputs.mjs",
+      "to": "tools/assemble-and-publish-an-app-project/src/source-build-inputs.mjs",
       "source_identity": "1f:cd5d642dddc851aacb9a38f8a53e40e4104ff6345dc6f2128789968107a58795",
       "identity": "1f:cd5d642dddc851aacb9a38f8a53e40e4104ff6345dc6f2128789968107a58795",
       "found_by": "byte copy"
@@ -1506,7 +1506,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/command-palette.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/command-palette.json",
+      "to": "tools/find-anything-from-one-box/show/workspace/command-palette.json",
       "source_identity": "1f:4a7d347948084f9dca7fba3dea3a55ce34484d9a1c00fc7c21ccd7ed3a25f7d6",
       "identity": "1f:4a7d347948084f9dca7fba3dea3a55ce34484d9a1c00fc7c21ccd7ed3a25f7d6",
       "found_by": "byte copy"
@@ -2607,7 +2607,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/public-app-assembly-model.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/public-app-assembly-model.mjs",
+      "to": "tools/edit-a-site-visually/web/src/workspace/public-app-assembly-model.mjs",
       "source_identity": "1f:14951301b9a28a11604cfa4e8bf1d662067066ac8d4eea19abe64da32c1bc4b8",
       "identity": "1f:14951301b9a28a11604cfa4e8bf1d662067066ac8d4eea19abe64da32c1bc4b8",
       "found_by": "byte copy"
@@ -2616,7 +2616,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/public-app-library-copy.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/public-app-library-copy.mjs",
+      "to": "tools/edit-a-site-visually/web/src/workspace/public-app-library-copy.mjs",
       "source_identity": "1f:6d08eec33d8b46981293c91bf2b054bd4ae77fb8c3e4dbfeeed941bd86921a44",
       "identity": "1f:6d08eec33d8b46981293c91bf2b054bd4ae77fb8c3e4dbfeeed941bd86921a44",
       "found_by": "byte copy"
