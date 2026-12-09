@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
+import { makeHashCodeHexFromBytes } from '../tools/content-identity/read-data/identity.mjs';
 import { join, posix, resolve } from 'node:path';
 import { CARD, folders, json, programOf, root, rows as readRows, tools } from '../test-helpers/tool-rows.mjs';
 
@@ -114,7 +115,69 @@ test('a row\'s files are in the tool folder it names, and its licence class is a
 
 // Where each packed file lands when a row runs: { place in the run → the file here }. A path that is a folder packs
 // every file under it.
-function packedFiles(specs) {
+// The native runner stages named pinned archives at their declared mount, rather than treating
+// them as Workshop source folders. Use the lockfile-installed npm tree for this static path
+// check; the actual archive identity and contents remain the native runner's responsibility.
+const pinnedPackages = json(join(root, 'pinned-files.json')).packages;
+const insidePath = value => typeof value === 'string' && value.length > 0 && !value.startsWith('/') &&
+  !value.includes('\\') && !value.includes('\0') && value.split('/').every(part => part && part !== '.' && part !== '..');
+const checkedMount = value => typeof value === 'string' && value.startsWith('/') &&
+  (value === '/' || insidePath(value.slice(1).replace(/\/$/, '')));
+function pinnedPackageFiles(spec, payload, placed) {
+  assert.ok(checkedMount(spec.at), `${payload.id}: invalid pinned package mount`);
+  assert.ok(Array.isArray(spec.packages) && spec.packages.length > 0 && spec.packages.length <= 64 &&
+    new Set(spec.packages).size === spec.packages.length &&
+    spec.packages.every(name => typeof name === 'string' && name.length > 0), `${payload.id}: invalid pinned package names`);
+  const selected = spec.paths == null ? null : spec.paths;
+  assert.ok(selected === null || Array.isArray(selected) && selected.every(path => path === '.' || insidePath(path)),
+    `${payload.id}: invalid pinned package selection`);
+  const seen = new Set();
+  const files = new Set();
+  const offer = relative => {
+    if (files.has(relative)) assert.fail(`${payload.id}: pinned packages both hold ${relative}`);
+    files.add(relative);
+    const matches = selected === null ? [] : selected.map((wanted, i) =>
+      wanted === '.' || relative === wanted || relative.startsWith(wanted + '/') ? i : -1).filter(i => i >= 0);
+    if (selected !== null && !matches.length) return;
+    for (const i of matches) seen.add(i);
+    const at = posix.join(spec.at, relative);
+    assert.ok(!placed.has(at), `${payload.id}: pinned package would replace ${at}`);
+    placed.set(at, null);
+  };
+  let uninspectedArchive = false;
+  for (const name of spec.packages) {
+    const pin = payload.invoke?.packages?.[name] ?? pinnedPackages[name];
+    assert.ok(pin && typeof pin.version === 'string' && ['zip', 'tgz', 'file'].includes(pin.archive) &&
+      Object.values(pin.fetch ?? {}).some(fetch => /^https:\/\//.test(fetch.url ?? '') &&
+        /^[0-9a-f]{64}$/.test(fetch.blake3 ?? '') && /^https:\/\//.test(fetch.checked_against ?? '')),
+      `${payload.id}: no verified pin for package ${name}`);
+    if (name.startsWith('node_modules/') && insidePath(name)) {
+      const source = join(root, name);
+      assert.ok(existsSync(source) && statSync(source).isDirectory(), `${payload.id}: install locked npm dependency ${name} before checking its packed files`);
+      const walk = (folder, prefix = '') => {
+        for (const entry of readdirSync(folder)) {
+          // npm's nested dependency directories are not evidence of files in the publisher tarball.
+          if (entry === 'node_modules') continue;
+          const from = join(folder, entry), relative = prefix ? prefix + '/' + entry : entry;
+          const stat = lstatSync(from);
+          if (stat.isDirectory()) walk(from, relative);
+          else if (stat.isFile()) offer(relative);
+        }
+      };
+      walk(source);
+    } else if (pin.archive === 'file' && insidePath(pin.file_name) && !pin.file_name.includes('/')) {
+      offer(pin.file_name);
+    } else {
+      // A wheel or other archive is not available as installed npm files. Do not claim its
+      // paths satisfy a JavaScript import. Its exact file selection is validated on native unpack.
+      uninspectedArchive = true;
+    }
+  }
+  if (selected !== null && !uninspectedArchive)
+    assert.equal(seen.size, selected.length, `${payload.id}: selected paths absent from the installed pinned npm packages`);
+}
+
+function packedFiles(specs, payload) {
   const placed = new Map();
   const lay = (here, there) => {
     if (!existsSync(here)) return;
@@ -122,6 +185,10 @@ function packedFiles(specs) {
     for (const entry of readdirSync(here)) lay(join(here, entry), posix.join(there, entry));
   };
   for (const spec of specs) {
+    if (spec.packages !== undefined) {
+      pinnedPackageFiles(spec, payload, placed);
+      continue;
+    }
     // A module's files come from the install, which a fresh checkout may not have yet: its places count as packed.
     if (spec.module !== undefined) {
       for (const path of spec.paths ?? []) placed.set(posix.join(spec.at, path), null);
@@ -166,7 +233,7 @@ test('every import a row\'s run loads is packed by that row: its relative import
   for (const { payload } of rows) {
     const specs = [payload.invoke?.files?.package_files ?? []].flat();
     if (!specs.length) continue;
-    const placed = packedFiles(specs);
+    const placed = packedFiles(specs, payload);
     // A run loads the packed files its run names, then every file those import, and so on.
     const loaded = new Set();
     const load = there => {
@@ -195,17 +262,71 @@ test('every import a row\'s run loads is packed by that row: its relative import
   assert.deepEqual(missing, [], `a run would stop at a missing module:\n${missing.join('\n')}`);
 });
 
-// The capability list (capabilities.json at the root) names each job's owner folder and its entry: the what-this-tool-does-and-how-to-run-it.json
-// in that folder. An entry that names a code or data file, a folder with no row, or a retired place fails here, so the
-// list cannot drift from the tree it describes. A folder that is a part (a part.json and no what-this-tool-does-and-how-to-run-it.json: screen code and
-// the files it needs) has no run to declare, so its part.json is its declaration: the entry may name that.
-test('every capability names a what-this-tool-does-and-how-to-run-it.json that exists in its owner folder, or the part.json of a part with no row', () => {
-  const { capabilities } = json(resolve(root, 'capabilities.json'));
-  const broken = capabilities.flatMap(({ capability, owner, entry }) => {
-    const [, folder, file] = entry.match(/^tools\/([^/]+)\/([^/]+)$/) ?? [];
-    const named = existsSync(join(root, entry)) && (file === CARD || file === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)));
-    const covered = [owner].flat().some(glob => entry === glob || entry.startsWith(glob.replace(/\/$/, '') + '/'));
-    return named && covered ? [] : [`${capability}: ${entry} is not a tool row (or the part.json of a part with no row) in ${[owner].flat().join(', ')}`];
+// A declared migration reservation is not an active capability. capabilities.json explicitly
+// permits lives_at/moves_to while the original executable still lives elsewhere. Require the
+// actual admitted capture and refuse an active claim until adaptation; never waive an active row.
+function migrationReservation(row, base) {
+  if (row.lives_at === undefined && row.moves_to === undefined) return null;
+  const destination = typeof row.moves_to === 'string' ? row.moves_to.replace(/\/$/, '') : '';
+  const safe = relative => insidePath(relative) && existsSync(join(base, relative)) &&
+    realpathSync(join(base, relative)) === join(realpathSync(base), relative);
+  if (row.owner !== undefined || !Array.isArray(row.lives_at) || !row.lives_at.length ||
+      new Set(row.lives_at).size !== row.lives_at.length || !row.lives_at.every(insidePath) ||
+      !row.lives_at.includes(row.entry) || !/^tools\/[^/]+\/.+/.test(destination) || !safe(destination))
+    return false;
+  const rootOwner = destination.split('/').slice(0, 2).join('/');
+  const receipt = destination + '/source-inputs.json', part = destination + '/part.json';
+  if (!safe(rootOwner + '/' + CARD) || !safe(receipt) || !safe(part) || existsSync(join(base, destination, CARD))) return false;
+  const capture = json(join(base, receipt)), declaration = json(join(base, part));
+  if (capture.stage !== 'ADMITTED' || !Array.isArray(capture.files) ||
+      declaration.public?.length !== 0 || declaration.imported_by?.length !== 0 ||
+      capture.qualification?.public_admission !== 'not established') return false;
+  if (capture.files.length !== row.lives_at.length || new Set(capture.files.map(file => file.original?.path)).size !== row.lives_at.length) return false;
+  return capture.files.every(file => {
+    const original = file.original, path = file.captured_path;
+    if (!original || !row.lives_at.includes(original.path) || !insidePath(path) ||
+        !path.startsWith('ports/source-baselines/') || file.copied_before_adaptation !== true ||
+        !/^1f:[0-9a-f]{64}$/.test(original.identity ?? '') || !safe(destination + '/' + path)) return false;
+    const bytes = readFileSync(join(base, destination, path));
+    return bytes.length === original.bytes && makeHashCodeHexFromBytes(bytes) === original.identity;
   });
-  assert.deepEqual(broken, [], `capabilities that name no tool row in their owner:\n${broken.join('\n')}`);
+}
+
+test('pinned npm selections are checked at their actual mount, not as nonexistent Workshop folders', () => {
+  const payload = { id: 'synthetic-pinned-package', invoke: {} };
+  const places = packedFiles([{ packages: ['node_modules/tldts'], at: '/opt/node_modules/tldts', paths: ['package.json'] }], payload);
+  assert.equal(places.has('/opt/node_modules/tldts/package.json'), true);
+  assert.equal(places.has('/opt/node_modules/tldts/LICENSE'), false);
+  assert.throws(() => packedFiles([{ packages: ['unknown-package'], at: '/opt' }], payload), /no verified pin/);
+  assert.throws(() => packedFiles([{ packages: ['node_modules/tldts'], at: '/opt', paths: ['../escape'] }], payload), /invalid pinned package selection/);
+  assert.throws(() => packedFiles([{ packages: ['node_modules/tldts'], at: '/opt', paths: ['missing-not-a-package-file'] }], payload), /selected paths absent/);
+});
+
+test('a migration reservation requires exact admitted captures and cannot claim an active owner', () => {
+  const reservations = capabilityRows.filter(row => row.lives_at !== undefined || row.moves_to !== undefined);
+  for (const row of reservations) {
+    assert.equal(migrationReservation(row, root), true, row.capability);
+    assert.equal(migrationReservation({ ...row, owner: ['tools/search-everything-with-one-question/'] }, root), false);
+    assert.equal(migrationReservation({ ...row, lives_at: [...row.lives_at, 'absent-source.mjs'] }, root), false);
+    assert.equal(migrationReservation({ ...row, moves_to: '../outside/' }, root), false);
+  }
+});
+
+// Active entries retain the original exact row/part requirements, including a public library
+// whose exact source is exported from its part. Malformed rows are named, not hidden by TypeError.
+test('every active capability has its actual owner and entry; reservations prove their admitted capture', () => {
+  const broken = capabilityRows.flatMap(row => {
+    const { capability, owner, entry } = row;
+    const migration = migrationReservation(row, root);
+    if (migration !== null) return migration ? [] : [`${capability}: invalid or unproved migration reservation`];
+    if (typeof entry !== 'string' || !insidePath(entry) || ![owner].flat().every(glob => typeof glob === 'string' && glob.length))
+      return [`${capability}: missing or malformed owner/entry`];
+    const [, folder, file] = entry.match(/^tools\/([^/]+)\/([^/]+)$/) ?? [];
+    const [, libraryFolder] = entry.match(/^tools\/([^/]+)\//) ?? [];
+    const named = existsSync(join(root, entry)) && (file === CARD || file === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)) ||
+      Boolean(libraryFolder && existsSync(join(tools, libraryFolder, 'part.json')) && registeredLibraryEntry(libraryFolder, json(join(tools, libraryFolder, 'part.json')), [row], source => source === entry && lstatSync(join(root, source)).isFile() && realpathSync(join(root, source)) === join(realpathSync(root), source))));
+    const covered = [owner].flat().some(glob => entry === glob || entry.startsWith(glob.replace(/\/$/, '') + '/'));
+    return named && covered ? [] : [`${capability}: ${entry} is not an admitted entry in ${[owner].flat().join(', ')}`];
+  });
+  assert.deepEqual(broken, [], `capabilities that name no admitted entry in their owner:\n${broken.join('\n')}`);
 });
