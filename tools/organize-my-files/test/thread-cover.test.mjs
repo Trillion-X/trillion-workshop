@@ -23,7 +23,8 @@ const scriptOf = html => html.slice(html.lastIndexOf('<script>') + '<script>'.le
 test('a workspace page opens under the cover, ahead of its script file; other pages carry none', () => {
   const island = { bundle_url: '/client.js', mount_element_id: 'root' };
   const covered = pageShellHtml({ title: 'Trillion', island, opening_cover: true });
-  const cover = covered.indexOf('<trillion-cover>');
+  // The cover's opening tag carries its role and label (role="status"), so the element is found by its name.
+  const cover = covered.search(/<trillion-cover[\s>]/);
   assert.ok(cover > covered.indexOf('<body>'), 'the cover is in the body');
   assert.ok(cover < covered.indexOf('/client.js'), 'the cover comes before the page script');
   assert.equal(pageShellHtml({ title: 'Trillion', island }).includes('trillion-cover'), false);
