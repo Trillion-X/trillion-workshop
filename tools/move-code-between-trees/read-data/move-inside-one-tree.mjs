@@ -52,53 +52,54 @@ function governingNames(tree, path, extra) {
 }
 
 /**
- * package-files.json (test-helpers/write-package-files.mjs) names, for each tool row, the files its run is laid out with, as
+ * A JSON file that lays files out for a run (package-files.json, and the `package_files` of a tool's card) holds lists of
  * items { package: <tool folder>, paths: [paths inside that folder], at }. A moved file's path moves to the item of the tool
- * that now holds it; an item left with no path goes. The file is written the way the generator writes it (sorted rows, one
- * space of indent). A folder path that holds a moved file is refused: it would lay out the file's old place.
+ * that now holds it; an item left with no path goes. A folder path that holds a moved file is refused: it would lay out the
+ * file's old place. The file keeps its own indent; one with no such list, or none naming a moved file, is returned as it was.
  */
-export function movedPackageFiles(text, forward) {
-  const rows = JSON.parse(text);
+export function movedLayouts(text, forward) {
+  const found = JSON.parse(text);
   const where = path => { const [, tool, ...inside] = path.split('/'); return { tool, inside: inside.join('/') }; };
-  for (const [from] of forward) {
-    const { tool, inside } = where(from);
-    for (const [id, items] of Object.entries(rows)) {
-      for (const item of items) {
-        if (item.package === tool && item.paths?.some(held => held !== inside && inside.startsWith(`${held}/`))) {
-          throw new MoveRefusal('folder_laid_out', `${id} lays out ${item.package}/${item.paths.find(held => inside.startsWith(`${held}/`))} as a folder that holds ${from}.`);
+  const isItems = value => Array.isArray(value) && value.length > 0 && value.every(item => item && typeof item.package === 'string' && Array.isArray(item.paths));
+  let changed = false;
+  const visit = value => {
+    if (isItems(value)) {
+      for (const [from] of forward) {
+        const { tool, inside } = where(from);
+        for (const item of value) {
+          const folder = item.package === tool && item.paths.find(held => inside.startsWith(`${held}/`));
+          if (folder) throw new MoveRefusal('folder_laid_out', `${item.package}/${folder} is laid out as a folder that holds ${from}.`);
         }
       }
-    }
-  }
-  for (const items of Object.values(rows)) {
-    const added = [];
-    for (const item of items) {
-      if (!Array.isArray(item.paths)) continue;
-      const kept = [];
-      for (const held of item.paths) {
-        const to = forward.get(`tools/${item.package}/${held}`);
-        if (!to) { kept.push(held); continue; }
-        const { tool, inside } = where(to);
-        let target = added.find(entry => entry.package === tool) ?? items.find(entry => entry !== item && entry.package === tool);
-        if (!target) { target = { package: tool, paths: [], at: `/opt/${tool}` }; added.push(target); }
-        if (!target.paths.includes(inside)) target.paths.push(inside);
+      const added = [];
+      for (const item of value) {
+        const kept = [];
+        for (const held of item.paths) {
+          const to = forward.get(`tools/${item.package}/${held}`);
+          if (!to) { kept.push(held); continue; }
+          const { tool, inside } = where(to);
+          let target = added.find(entry => entry.package === tool) ?? value.find(entry => entry !== item && entry.package === tool);
+          if (!target) { target = { package: tool, paths: [], at: `/opt/${tool}` }; added.push(target); }
+          if (!target.paths.includes(inside)) target.paths.push(inside);
+          changed = true;
+        }
+        item.paths = kept;
       }
-      item.paths = kept;
-    }
-    const left = items.filter(item => !Array.isArray(item.paths) || item.paths.length);
-    items.splice(0, items.length, ...left, ...added);
-  }
-  const made = `${JSON.stringify(Object.fromEntries(Object.keys(rows).sort().map(id => [id, rows[id]])), null, 1)}\n`;
-  return JSON.stringify(JSON.parse(made)) === JSON.stringify(JSON.parse(text)) ? text : made;
+      value.splice(0, value.length, ...value.filter(item => item.paths.length), ...added);
+    } else if (value && typeof value === 'object') Object.values(value).forEach(visit);
+  };
+  visit(found);
+  if (!changed) return text;
+  const indent = text.match(/\n( +)\S/)?.[1].length ?? 1;
+  return `${JSON.stringify(found, null, indent)}${text.endsWith('\n') ? '\n' : ''}`;
 }
 
 export function movedText({ tree, row, path, text, moves = movesOf(tree, row) }) {
   const { forward, back } = moves;
   const origin = back.get(path) ?? path;
-  if (path === 'package-files.json') return movedPackageFiles(text, forward);
   if (!isCode(path)) {
     if (!TEXT.test(path)) return text;
-    let out = text;
+    let out = path.endsWith('.json') ? movedLayouts(text, forward) : text;
     for (const [from, to] of forward) out = out.split(from).join(to);
     return out;
   }
