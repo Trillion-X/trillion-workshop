@@ -20,6 +20,7 @@ The `screen` field is an argument of `show_a_screen`, a tool the chat app calls 
 
 | Member | What it is |
 |--------|------------|
+| `input` | The call's input (`input` of the call), or null. |
 | `answer` | The call's answer: the `answer` the call itself carried (a show tool's, which runs nothing and carries nothing back, so its result never replaces it), else the result's `structuredContent`. Null until either arrives. |
 | `onAnswer(fn)` | `fn` hears the answer now if it is here, and each new one. Answers what stops hearing. |
 | `run(method, input)` | The door's one tool, through the app, as the person who connected it, with a fresh 128-bit request key. The call names only its method (`tools:list`); the door finds the owner that answers it. It resolves with the door's answer, or rejects with the door's own words, which are also said above the screen. |
@@ -44,6 +45,7 @@ The page knows no person, database or tool. The owner's words say:
 | `chat_maker` | What a screen the call itself carried is called as a maker. Default `ai:chat`. |
 | `asks`, `allow`, `fix`, `not_kept`, `not_found`, `refused`, `tells`, `see_all` | The page's own phrases. |
 | `css` | Styles the page carries, such as the owner's look. |
+| `tool_screen` | How a tool's own screen is found when the call runs a tool (below). |
 | `fragment_answer` | When the page is opened as a page (an answer's link, outside any app), the name of the address fragment field holding the answer as base64url JSON. It is shown as text, since no request can be made without an app. |
 
 `for_operation` is the call's method and `input.tool` joined by a space. The next answer of the same operation finds the screen kept for it.
@@ -69,3 +71,14 @@ node --test tools/ui/show/run-the-screen-an-ai-wrote/test/runner.test.mjs
 ## Replaces
 
 The first answer view of Nov 18 2026 (`tools/ui/show/view-of-a-value`, `src/workspace/value-view.tsx`). Its shape rules drew every answer from 13 named parts. That was a fixed list, which the owner rejected: "CODE ISNT [an enum]. ANY CODE YOU WANT."
+
+## A tool's own screen, through the one tool
+
+The door has one tool, `do_one_thing_in_my_account {method, input}`, and a tool names one view, this page. When the call's method is the one the words' `tool_screen.method` names (`tools:run`) and `tool_screen.tool_at` finds the tool's id in the call, the page, while the call runs, asks the door `tool_screen.list` (`tools:list {tool}`) for that tool. If the answer holds `pages` (at `tool_screen.pages_at`), it reads `tool_screen.entry` through `tool_screen.page` (`tools:page {tool, path}`), checks the file's size and BLAKE3 against the bytes it received and its media type is HTML, and shows the bytes as a screen by `tool_screen.made_by` (not one of `mine`, so it runs in the opaque surface and asks before each `door.run`). The screen gets `door.input` (the call's input) and the call's result as `door.answer`. A tool with no pages, a lookup the door refuses, or bytes that do not match the door's BLAKE3 show the result as the page always does (the refusal is said above it). One lookup is made per distinct tool. The runner's source names no tool, and the test `a call that runs another method...` scans it for every Workshop tool folder and `tool:` id. Only the entry file is read: files it links by relative path are not fetched.
+
+| `tool_screen` field | What it says |
+|---------------------|--------------|
+| `method`, `tool_at` | The door method that runs a tool, and the JSON Pointer in the call where its id is. |
+| `list`, `pages_at` | The request that lists a tool (`"{tool}"` in its input), and where its declared pages are in the answer. |
+| `page`, `entry` | The request that reads one page file (`"{tool}"` and `"{path}"`), and the entry file's path. |
+| `made_by` | The maker the shown screen is called. Default `tool:page`. |
