@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {
+      "id": "resolve-manifest-parser-lock",
+      "run": [
+        "npm",
+        "install",
+        "--package-lock-only",
+        "--ignore-scripts",
+        "--save-exact",
+        "--no-fund",
+        "toml-eslint-parser@1.0.3"
+      ],
+      "seconds": 300
+    }
+  ]
+}
