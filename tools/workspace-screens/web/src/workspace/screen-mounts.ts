@@ -28,7 +28,7 @@ export const screens: Record<string, WarmMount> = {
   notifications: lazyScreen(() => import('../../../../ui/show/coss/notification-panel'), module => (element: HTMLElement) => module.mountNotificationPanel(element, { recordFilter })),
   'notifications-preview': lazyScreen(() => import('../../../../ui/show/coss/notification-panel'), module => (element: HTMLElement) => module.mountNotificationPanel(element, { compact: true })),
   // The message box every screen can open (global-composer.tsx): its row floats it over the work in a layer.
-  'message-box': lazyScreen(() => import('./global-composer'), module => module.mountMessageBoxScreen),
+  'message-box': lazyScreen(() => import('../../../../messages-screen/web/src/workspace/global-composer'), module => module.mountMessageBoxScreen),
   // The grants screen of tool:share-anything (show/workspace/door-grant-screen.tsx): keeps, lists and stops a grant on one of the person's own computers.
   'door-grant': lazyScreen(() => import('../../../../share-anything/show/workspace/door-grant-screen'), module => module.mountDoorGrantScreen),
   // Find anything, the screen of tool:find-anything-from-one-box (show/workspace-find.tsx): its row floats it in the middle in its own layer; Cmd+K opens it.

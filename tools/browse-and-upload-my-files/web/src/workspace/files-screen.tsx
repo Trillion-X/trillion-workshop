@@ -52,7 +52,7 @@ import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failur
 import { uploadFiles } from './upload';
 import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
 import { openFileLink } from './file-link';
-import { addSelectedToTrayAction } from './tray';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { setAsideActions } from '../../../../recently-deleted-and-storage/set-aside';
 import { askSearch, openResult, placeViews, searchFields, type SearchAnswer, type SearchResult } from '../../../../find-anything-from-one-box/show/workspace/search-results';
 import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';

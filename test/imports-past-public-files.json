@@ -5435,7 +5435,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/global-composer",
-      "to": "tools/workspace-screens/web/src/workspace/global-composer.tsx"
+      "to": "tools/messages-screen/web/src/workspace/global-composer.tsx"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5455,7 +5455,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/tray",
-      "to": "tools/workspace-screens/web/src/workspace/tray.ts"
+      "to": "tools/send-to-a-place/web/src/workspace/tray.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list.ts",
@@ -6343,7 +6343,7 @@
       "to": "tools/lock-out-stale-pages/src/client-version.mjs"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/global-composer.tsx",
+      "from": "tools/messages-screen/web/src/workspace/global-composer.tsx",
       "spec": "../../../../tours-screen/web/src/workspace/tours-screen.ts",
       "to": "tools/tours-screen/web/src/workspace/tours-screen.ts"
     },
@@ -6383,7 +6383,7 @@
       "to": "tools/record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/snippets.ts",
+      "from": "tools/messages-screen/web/src/workspace/snippets.ts",
       "spec": "../../../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
     },
@@ -6602,18 +6602,8 @@
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./instant-screen",
-      "to": "tools/workspace-screens/web/src/workspace/instant-screen.tsx"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./screens.mjs",
       "to": "tools/workspace-screens/web/src/workspace/screens.mjs"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./snippets",
-      "to": "tools/workspace-screens/web/src/workspace/snippets.ts"
     }
   ]
 }

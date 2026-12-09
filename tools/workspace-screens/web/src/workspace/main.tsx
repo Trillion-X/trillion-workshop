@@ -179,7 +179,7 @@ async function start() {
   const openAddress = addressOpener();
   // The tray picks from what the pointer is over and adds its two rows to the right-click menu; its code arrives
   // while the first screens draw, since nothing is picked before then.
-  void import('./tray').then(({ startTray }) => startTray(offered));
+  void import('../../../../send-to-a-place/web/src/workspace/tray').then(({ startTray }) => startTray(offered));
   // The app's DATA first (its screens, its looks, the look a new account starts with), then the person's own records.
   await startScreenRecords(offered, saved);
   // Assigned profiles are current before the first workspace paint, including a page opened on one screen.
@@ -208,7 +208,7 @@ async function start() {
   if (alone) {
     dropOpeningNote();
     installScreenRunner(screens, surfaces.address_label);
-    void import('./global-composer').then(module => module.publishMessageBox());
+    void import('../../../../messages-screen/web/src/workspace/global-composer').then(module => module.publishMessageBox());
     await startAlone(alone, offered, { place: mountScreen, mountPersonalHold });
     return;
   }
@@ -380,7 +380,7 @@ async function start() {
   idle(() => { void import('../../../../send-to-a-place/web/src/workspace/share-outbox').then(module => module.keepSendingShares()); });
   // The message box's shortcut and the entry point the iPhone and Mac apps hand a share through
   // (window.trillionComposer.open) are published once the page has started; both open its screen in its layer.
-  void import('./global-composer').then(module => module.publishMessageBox());
+  void import('../../../../messages-screen/web/src/workspace/global-composer').then(module => module.publishMessageBox());
   // Find anything's key (command-palette.json): opens and closes it from anywhere.
   void import('../../../../find-anything-from-one-box/show/workspace-find').then(module => module.publishCommandPalette());
   // The one keymap (keymap.json): every chord the verbs above (and the Calendar's) answer, the person's own keys, and the

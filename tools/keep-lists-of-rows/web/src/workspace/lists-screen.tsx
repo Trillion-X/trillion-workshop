@@ -49,7 +49,7 @@ import type { RuleGroup } from '../../../../ui/show/rule-filter/rule-tree';
 import { goTo, openScreenOn, openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordSource } from '../../../../records-door/show/workspace/record-source';
 import type { RecordFrom, RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
-import { addSelectedToTrayAction } from './tray';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { onRecordsChange, onStoreChange, whileWriting, type ReadDepends } from '../../../../records-door/show/store-changes';
 import { followHighlights, wordsToFind } from '../../../../ui/show/text-highlights';
 import { clipboardWords, copyRows, pastePlan, readPastedRows, type PastePlan, type PastedRows } from './row-clipboard';

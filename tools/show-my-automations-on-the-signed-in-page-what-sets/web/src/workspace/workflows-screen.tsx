@@ -60,7 +60,7 @@ import { whereWords } from './where-words.mjs';
 import { dateText, lastRunWords } from './last-run-words.mjs';
 import workflowLooks from '../workflow-looks.json';
 import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
-import { addSelectedToTrayAction } from './tray';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 
 type Look = { label: string; tone: string };

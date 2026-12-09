@@ -1,6 +1,7 @@
 {
   "public": [
-    "web/src/workspace/share-outbox.ts"
+    "web/src/workspace/share-outbox.ts",
+    "web/src/workspace/tray.ts"
   ],
   "offers": [
     {

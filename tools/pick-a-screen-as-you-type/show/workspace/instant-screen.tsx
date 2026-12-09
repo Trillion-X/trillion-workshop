@@ -26,22 +26,22 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import React from 'react';
-import { Button, Card, Container, Text } from '../../../../ui';
-import { NamedIcon } from '../../../../ui/show/icon';
-import { ActionMenu, type ActionMenuItem } from '../../../../ui/show/action-menu';
-import { RenamePanel } from '../../../../ui/show/node-editors';
-import { notify } from '../../../../ui/show/coss/notifications';
-import { readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
-import { catalogOf, choose, createAnswers, decide, keepAsk, keptAsks, NO_PICK, rank, removeAsk, renameAsk, INSTANT_SCREENS } from '../instant-screens.mjs';
-import { fillInputs } from '../input-parsers.mjs';
-import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../../records-door/show/records';
-import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from '../../../../screens/web/src/workspace/tool-inputs';
-import { toolScreenRequest } from '../../../../screens/web/src/workspace/tool-screen-requests.mjs';
-import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
+import { Button, Card, Container, Text } from '../../../ui';
+import { NamedIcon } from '../../../ui/show/icon';
+import { ActionMenu, type ActionMenuItem } from '../../../ui/show/action-menu';
+import { RenamePanel } from '../../../ui/show/node-editors';
+import { notify } from '../../../ui/show/coss/notifications';
+import { readWithKeptAnswers } from '../../../ui/show/request/kept-answers';
+import { catalogOf, choose, createAnswers, decide, keepAsk, keptAsks, NO_PICK, rank, removeAsk, renameAsk, INSTANT_SCREENS } from '../../src/instant-screens.mjs';
+import { fillInputs } from '../../src/input-parsers.mjs';
+import { postJson, readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from '../../../organize-the-sidebar/show/workspace/open-screen';
+import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../records-door/show/records';
+import { onStoreChange } from '../../../records-door/show/store-changes';
+import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from '../../../screens/web/src/workspace/tool-inputs';
+import { toolScreenRequest } from '../../../screens/web/src/workspace/tool-screen-requests.mjs';
+import { reasonOf } from '../../../say-why-a-call-failed/show/workspace/failure';
+import type { Unmount } from '../../../organize-the-sidebar/show/workspace/lazy-screen';
 
 type Entry = { key: string; kind: 'kept' | 'screen'; screen: string; input: Record<string, unknown>; label: string; icon?: string; about: string; source: { tool_id?: string; made?: boolean; ask_id?: string } };
 type Pick = { entry: Entry; score: number; matched: [number, number][] };

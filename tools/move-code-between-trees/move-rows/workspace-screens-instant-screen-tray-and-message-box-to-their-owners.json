@@ -1,0 +1,19 @@
+{
+  "id": "move:workspace-screens-instant-screen-tray-and-message-box-to-their-owners",
+  "about": "The instant screen (a screen picked as the person types, its inputs filled from what was typed) leaves the retired workspace app for tool:pick-a-screen-as-you-type, whose job it is (dec8-d5, Dec 9 2026): instant-screen.tsx moves there and named public; the instant screens, the input parsers and the word match it reads fold onto the byte-identical copies that tool already holds and names public. The tray and the shared message box leave the retired workspace app by job (dec8-d5, Dec 9 2026): the tray, with its words, to tool:send-to-a-place, which shows the tray screen; the message box every screen opens (global-composer.tsx, its words, the ask bar's change and the snippets) to tool:messages-screen, whose job is writing and sending a message. Each is named public where another tool imports it.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/instant-screen.tsx", "to": "tools/pick-a-screen-as-you-type/show/workspace/instant-screen.tsx" },
+    { "from": "tools/workspace-screens/web/src/instant-screens.mjs", "to": "tools/pick-a-screen-as-you-type/src/instant-screens.mjs" },
+    { "from": "tools/workspace-screens/web/src/instant-screens.json", "to": "tools/pick-a-screen-as-you-type/src/instant-screens.json" },
+    { "from": "tools/workspace-screens/web/src/input-parsers.mjs", "to": "tools/pick-a-screen-as-you-type/src/input-parsers.mjs" },
+    { "from": "tools/workspace-screens/web/src/input-parsers.json", "to": "tools/pick-a-screen-as-you-type/src/input-parsers.json" },
+    { "from": "tools/workspace-screens/web/src/word-match.mjs", "to": "tools/pick-a-screen-as-you-type/src/word-match.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/tray.ts", "to": "tools/send-to-a-place/web/src/workspace/tray.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/tray.json", "to": "tools/send-to-a-place/web/src/workspace/tray.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/global-composer.tsx", "to": "tools/messages-screen/web/src/workspace/global-composer.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/global-composer.json", "to": "tools/messages-screen/web/src/workspace/global-composer.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/ask-bar-change.mjs", "to": "tools/messages-screen/web/src/workspace/ask-bar-change.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/snippets.ts", "to": "tools/messages-screen/web/src/workspace/snippets.ts" }
+  ],
+  "replaces": ["tools/pick-a-screen-as-you-type/src/instant-screens.mjs", "tools/pick-a-screen-as-you-type/src/instant-screens.json", "tools/pick-a-screen-as-you-type/src/input-parsers.mjs", "tools/pick-a-screen-as-you-type/src/input-parsers.json", "tools/pick-a-screen-as-you-type/src/word-match.mjs"]
+}

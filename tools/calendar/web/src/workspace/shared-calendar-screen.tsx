@@ -75,7 +75,7 @@ import slotWords from '../../../../calendar-booker/read-data/slot-sharing.json';
 import { NamedIcon } from '../../../../ui/show/icon';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { releaseNode } from '../../../../ui/show/one-owner-per-node';
-import { DockedComposer } from './global-composer';
+import { DockedComposer } from '../../../../messages-screen/web/src/workspace/global-composer';
 
 /** One day's change to the standing working hours (the planner subtracts it). */
 type DayHours = { day: string; off?: boolean; start_minute?: number; end_minute?: number; blocks?: { start_minute: number; end_minute: number }[] };
