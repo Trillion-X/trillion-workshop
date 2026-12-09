@@ -396,39 +396,42 @@ test('a folder a running process uses stays, and goes once that process is gone'
   }
 });
 
-test('a switch whose tool the commit no longer declares is retired by it, not counted as fallen; a switch of a tool it keeps still is', () => {
-  const { home, source, git, commits, moved, done } = computer();
+test('a chosen wake of a tool the commit deletes is retired by it; an entry wake of a deleted tool refuses the move; a wake of a tool it keeps still falls', () => {
+  const { home, source, git, commits, run, moved, says, done } = computer();
   try {
     const [one] = commits;
     const wakes = join(home, 'wakes.json');
-    writeFileSync(wakes, JSON.stringify({ wakes: [
-      { tool: 'tool:say', id: 'said', switched_on: true, switch_stands: true, needs_input: [] },
-      { tool: 'tool:gone', id: 'went', switched_on: true, switch_stands: true, needs_input: [] },
-      { tool: 'workflow:old', id: 'chosen--a-part-asks-to-old/elestio', switched_on: true, switch_stands: true, needs_input: [] },
-    ] }));
+    const standing = list => writeFileSync(wakes, JSON.stringify({ wakes: list }));
+    const say = { tool: 'tool:say', id: 'said', switched_on: true, switch_stands: true, needs_input: [] };
+    const gone = { tool: 'tool:gone', id: 'went', switched_on: true, switch_stands: true, needs_input: [], on: { fact: { kind: 'something-changed' } } };
+    const old = { tool: 'workflow:old', id: 'chosen--a-part-asks-to-old/elestio', switched_on: true, switch_stands: true, needs_input: [], on: { fact: { kind: 'workflow-chosen' } } };
+    standing([say, gone, old]);
     process.env.WAKES = wakes;
     // A commit that declares the card of tool:gone and the recipe of workflow:old (tool:say's card is in the base), so the switches stand under it.
     mkdirSync(join(source, 'tools/gone'), { recursive: true });
     mkdirSync(join(source, 'tools/workflows/recipes'), { recursive: true });
+    writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
     writeFileSync(join(source, 'tools/gone/what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({ records: [{ payload: { id: 'tool:gone', wakes: [{ id: 'went', needs_input: [] }] } }] }));
     writeFileSync(join(source, 'tools/workflows/recipes/old.json'), JSON.stringify({ records: [] }));
-    writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
     git(source, 'add', '-A');
     git(source, 'commit', '-q', '-m', 'tool:gone and workflow:old are declared');
     const declared = git(source, 'rev-parse', 'HEAD');
     const kept = moved(declared);
     assert.deepEqual(kept.switches_fell, []);
     assert.deepEqual(kept.switches_retired, []);
-    // The next commit deletes both declarations: their switches are retired, and tool:say's still stands.
+    // The next commit deletes both declarations. tool:gone's wake is an entry nothing else starts: the move is refused by name.
     git(source, 'rm', '-q', '-r', 'tools/gone', 'tools/workflows/recipes/old.json');
     git(source, 'commit', '-q', '-m', 'tool:gone and workflow:old are deleted');
     const deleted = git(source, 'rev-parse', 'HEAD');
+    const refusedMove = run(deleted);
+    assert.equal(refusedMove.status, 3, refusedMove.stderr);
+    assert.deepEqual(JSON.parse(refusedMove.stdout).switches_would_fall.map(({ tool, wake }) => `${tool} ${wake}`), ['tool:gone went']);
+    assert.equal(says(), 'three\n', 'the place stays');
+    // Its owner gave that work a wake that stays and took the old one off: workflow:old's chosen wake is retired, no fall.
+    standing([say, old]);
     const summary = moved(deleted);
     assert.deepEqual(summary.switches_fell, []);
-    assert.deepEqual(summary.switches_retired, [
-      { tool: 'tool:gone', wake: 'went' },
-      { tool: 'workflow:old', wake: 'chosen--a-part-asks-to-old/elestio' },
-    ]);
+    assert.deepEqual(summary.switches_retired, [{ tool: 'workflow:old', wake: 'chosen--a-part-asks-to-old/elestio' }]);
     // An engine whose keeping stops tool:say's switch still names it: retiring excuses only a deleted declaration.
     const fell = moved(one, { mode: 'drops-switch' });
     assert.deepEqual(fell.switches_fell.map(({ tool }) => tool), ['tool:say']);
