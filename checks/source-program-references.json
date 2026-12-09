@@ -10,23 +10,6 @@
       "seconds": 600
     },
     {
-      "id": "source-executable-reference-regression",
-      "run": [
-        "node",
-        "-e",
-        "const {mkdtempSync,rmSync}=require('node:fs');const {spawnSync}=require('node:child_process');const d=mkdtempSync('/tmp/trillion-check-');let code=1;try{const r=spawnSync(process.argv[1],process.argv.slice(2),{stdio:'inherit',env:{...process.env,TMPDIR:d}});if(r.error)throw r.error;code=r.status??1}finally{rmSync(d,{recursive:true,force:true})}process.exitCode=code",
-        "node",
-        "--test",
-        "tools/move-code-between-trees/test/program-requests.test.mjs",
-        "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
-        "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
-        "test/source-program-uses.test.mjs",
-        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts",
-        "tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs"
-      ],
-      "seconds": 300
-    },
-    {
       "id": "derive-verified-npm-pins",
       "run": [
         "node",
@@ -34,6 +17,34 @@
         "-e",
         "import { readFileSync,writeFileSync } from 'node:fs'; import { writePinnedFiles } from './test-helpers/pinned-files.mjs'; const lock=JSON.parse(readFileSync('package-lock.json'));const previous=JSON.parse(readFileSync('pinned-files.json'));const next=await writePinnedFiles({lock,previous,fetchBytes:async address=>{const r=await fetch(address);if(!r.ok)throw Error('registry response '+r.status);return new Uint8Array(await r.arrayBuffer())}});writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(Object.entries(next.packages).filter(([name])=>name==='node_modules/toml-eslint-parser'||name==='node_modules/eslint-visitor-keys')),null,2)+'\\n')",
         "{out}/parser-pins.json"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "source-executable-reference-regression",
+      "run": [
+        "node",
+        "-e",
+        "const {mkdtempSync,rmSync,writeFileSync}=require('node:fs');const {spawnSync}=require('node:child_process');const d=mkdtempSync('/tmp/trillion-check-');let code=1;try{const r=spawnSync(process.argv[2],process.argv.slice(3),{encoding:'utf8',maxBuffer:16*1024*1024,env:{...process.env,TMPDIR:d}});const report=(r.stdout??'')+'\\n'+(r.stderr??'');writeFileSync(process.argv[1],report);process.stdout.write(report);if(r.error)throw r.error;code=r.status??1}finally{rmSync(d,{recursive:true,force:true})}process.exitCode=code",
+        "{out}/dependency-tests.txt",
+        "node",
+        "--test",
+        "tools/move-code-between-trees/test/program-requests.test.mjs",
+        "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
+        "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
+        "test/source-program-uses.test.mjs",
+        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "private-native-scratch-regression",
+      "run": [
+        "node",
+        "--test",
+        "--test-name-pattern",
+        "steps share private short scratch",
+        "tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs"
       ],
       "seconds": 120
     }
