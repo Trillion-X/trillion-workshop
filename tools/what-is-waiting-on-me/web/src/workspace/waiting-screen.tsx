@@ -53,7 +53,7 @@ import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { finishHere, useHold, WaysOut } from './hold-ways-out';
 import { returnToLockedScreen } from '../../../../screen-arrangement/show/arrangement-lock';
-import { PlaceInPlace, ScreenInPlace } from './screen-in-place';
+import { PlaceInPlace, ScreenInPlace } from '../../../../screens/web/src/workspace/screen-in-place';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { clipOf, finishingOf, markDone, openCard, type Open } from './needs-you';

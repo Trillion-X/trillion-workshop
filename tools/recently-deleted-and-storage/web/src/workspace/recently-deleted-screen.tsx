@@ -32,7 +32,7 @@ import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { putBack } from './set-aside';
+import { putBack } from '../../../set-aside';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { StoragePanel, type Storage } from './storage-release-panel';
 

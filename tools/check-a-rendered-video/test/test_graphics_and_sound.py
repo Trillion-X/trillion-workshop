@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'do-work'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_checks import Base, FPS, add_audio, ctx_for, limits, write_overlay, write_video  # noqa: E402
-from rendercheck.checks import broll, filler_words, camera, cue, math_shown, info_added, internal_text, motion_blur, placement, settle, sound_balance, sound_harsh, sound_loops, sound_sync, tempo, text_size, zoom  # noqa: E402
+from rendercheck.checks import broll, caption_tail, filler_words, camera, cue, math_shown, info_added, internal_text, motion_blur, placement, settle, sound_balance, sound_harsh, sound_loops, sound_sync, tempo, text_size, zoom  # noqa: E402
 from rendercheck.report import verdict  # noqa: E402
 
 SR = 22050
@@ -315,6 +315,58 @@ class Tempo(Base):
         runs = [[(f.status, f.message, f.t) for f in tempo.run(ctx)] for _ in range(3)]
         self.assertEqual(runs[0], runs[1])
         self.assertEqual(runs[0], runs[2])
+
+
+class CaptionTail(Base):
+    SECONDS = 6.0
+
+    def ctx(self, goes_at, box_id='cap-1-2', events=None):
+        """A 6 s video whose last caption box (frame px [480, 360, 1440, 720], 40..120 x 30..60 in the 160x90 overlay) is on screen from 4 s to goes_at."""
+        n = int(FPS * self.SECONDS)
+        frames = []
+        for i in range(n):
+            fr = np.zeros((90, 160, 4), np.uint8)
+            if 4.0 <= i / FPS < goes_at:
+                fr[30:60, 40:120] = (255, 255, 255, 255)
+            frames.append(fr)
+        write_overlay(self.path('o.mov'), frames)
+        write_video(self.path('p.mp4'), [np.full((90, 160, 3), 40, np.uint8)] * n)
+        with open(self.path('timeline.json'), 'w') as f:
+            json.dump({'sounds': [], 'elements': [], 'boxes': [{'id': box_id, 't0': 4.0, 'box': [480, 360, 1440, 720]}]}, f)
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [4.0, 4.4], 'ends': [4.3, 4.8]}
+        spec = {'edit': {'overlay': {'at': 0}, 'preview': [0, self.SECONDS]}, 'events': events if events is not None else [cap]}
+        return ctx_for(self.tmp, self.path('p.mp4'), spec, overlay=self.path('o.mov'))
+
+    def test_a_last_caption_that_goes_away_a_moment_before_the_picture_ends_fails(self):
+        for goes_at in (5.0, 5.8):
+            found = caption_tail.run(self.ctx(goes_at))
+            self.assertEqual(verdict(found), 'FAIL', goes_at)
+            self.assertAlmostEqual(found[0].data['tail_s'], self.SECONDS - goes_at, delta=1 / FPS)
+
+    def test_a_last_caption_held_to_the_end_passes(self):
+        found = caption_tail.run(self.ctx(self.SECONDS))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertIn('holds to the end', found[0].message)
+
+    def test_a_picture_that_runs_on_longer_than_the_limit_lets_the_caption_end_with_its_words(self):
+        self.SECONDS = 7.5      # the caption goes at 4.8 s: 2.7 s of picture follow, more than the 2 s the limits give
+        found = caption_tail.run(self.ctx(4.8))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertIn('ends with its words', found[0].message)
+
+    def test_a_caption_whose_box_the_timeline_does_not_place_is_not_measured_never_passed(self):
+        found = caption_tail.run(self.ctx(5.8, box_id='other-0-1'))
+        self.assertEqual(verdict(found), 'WARN')
+        self.assertTrue(found[0].data['not_measured'])
+
+    def test_another_captions_box_whose_id_starts_with_the_last_ones_is_not_its_box(self):
+        found = caption_tail.run(self.ctx(5.8, box_id='cap-end-1-2'))
+        self.assertEqual(verdict(found), 'WARN')
+
+    def test_a_cut_with_no_caption_is_an_empty_set(self):
+        found = caption_tail.run(self.ctx(5.8, events=[]))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertTrue(found[0].data['empty_set'])
 
 
 class Zoom(Base):

@@ -72,7 +72,8 @@
     "do-work/field-kind-migration.mjs",
     "source-data/field-kind-primitives.json",
     "do-work/field-kind-migration-run.mjs",
-    "show/workspace/list-rules.ts"
+    "show/workspace/list-rules.ts",
+    "show/workspace/record-configurations.ts"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

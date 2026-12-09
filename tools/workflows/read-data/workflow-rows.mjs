@@ -54,7 +54,8 @@ export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } =
   let key = null;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      text = run(setting.command, ['run-a-tool', 'tool:run-sql-in-my-database', request, ...(key ? ['--request-key', key] : [])], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+      // The request goes in on standard input (`-`), never as an argument: a row's definition can be larger than the 1 MiB an argument list may hold (the content recipe is 1.9 MB, and a correction sends it twice).
+      text = run(setting.command, ['run-a-tool', 'tool:run-sql-in-my-database', '-', ...(key ? ['--request-key', key] : [])], { encoding: 'utf8', maxBuffer: 1 << 28, input: request, stdio: ['pipe', 'pipe', 'pipe'] });
       break;
     } catch (error) {
       if (error.code === 'ENOENT') throw new NoRowsReachable(`the ${setting.command} command is not on this computer`);

@@ -294,3 +294,94 @@ test('a fork of 1,000 refs is one branch op: every ref made at the version, read
   assert.equal(again.status, 'refused');
   assert.match(again.refused?.why ?? '', /fork\/7/);
 });
+
+test('a record that names its parent is a fast-forward only: a stale parent is refused naming the head, the head moves on a current one', async () => {
+  const thing = 'project_folder:timeline';
+  const first = await op({ op: 'record', thing, kind: 'project_folder', content: { files: { 'edit.json': 'v1' } }, parent: null });
+  assert.equal(first.status, 'done', JSON.stringify(first));
+  const second = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v2' }, parent: first.version });
+  assert.equal(second.status, 'done', JSON.stringify(second));
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, second.version);
+
+  const before = await statementsOf(thing);
+  const stale = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v2-from-v1' }, parent: first.version });
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.stale?.found_head, second.version);
+  assert.equal(stale.stale?.parent, first.version);
+  assert.deepEqual(stale.wrote, { versions: 0, statements: 0, rows: 0 });
+  const orphan = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'from-nowhere' }, parent: null });
+  assert.equal(orphan.status, 'stale');
+  assert.equal(orphan.stale?.found_head, second.version);
+  assert.equal(await statementsOf(thing), before);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, second.version);
+
+  const third = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v3' }, parent: second.version });
+  assert.equal(third.status, 'done');
+  assert.deepEqual(third.parents, [second.version]);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, third.version);
+});
+
+// The two rule rows a piece's owner keeps for its one history (One History plan V5, Dec 9 2026), exactly as the owner
+// databases hold them: an accepted release is frozen (made once by branch, never moved, merged into or undone), and main
+// never takes a delivery variant (variant/<shape> lives beside main for good).
+export const RELEASE_ACCEPTED_IS_FROZEN = {
+  for_kind: '*', refs: 'release/accepted/*', movers: [], undo: 'revert', checks: [],
+  why: 'An accepted version is kept as it was accepted: its release/accepted ref is made once by branch and nobody moves it.',
+};
+export const MAIN_NEVER_TAKES_A_VARIANT = {
+  for_kind: '*', refs: 'main', movers: ['*'], undo: 'retract',
+  checks: [{
+    check: 'never-takes-a-variant', runner: 'sql',
+    spec: "select $merged::text as merged where exists (select 1 from public.ref_heads h where h.thing = $thing::text and h.ref like 'variant/%' and h.head = $merged::text) or exists (select 1 from public.versions v cross join lateral jsonb_array_elements_text(case when jsonb_typeof(v.note -> 'from') = 'array' then v.note -> 'from' else '[]'::jsonb end) as f(ref) where v.id = $merged::text and f.ref like 'variant/%')",
+    why: 'A delivery variant (another shape or length) is its own long-lived line; main never takes it back.',
+  }],
+};
+
+test('rule rows: an accepted release is frozen, a variant never merges into main, a try merges and main moves on', async () => {
+  await plain(OWNER, `insert into public.things (id, kind, title, facts, state, made_by) values
+    ('ref_rule:*:release-accepted-is-frozen', 'ref_rule', 'release-accepted-is-frozen', $1::jsonb, 'active', 'actor:tester'),
+    ('ref_rule:*:main-never-takes-a-variant', 'ref_rule', 'main-never-takes-a-variant', $2::jsonb, 'active', 'actor:tester')`,
+  [JSON.stringify(RELEASE_ACCEPTED_IS_FROZEN), JSON.stringify(MAIN_NEVER_TAKES_A_VARIANT)]);
+  try {
+    const thing = 'project_folder:one-history';
+    const cut = (edit: string) => ({ files: { 'edit.json': edit } });
+    const accepted = await op({ op: 'record', thing, kind: 'project_folder', content: cut('v1'), parent: null });
+    assert.equal(accepted.status, 'done', JSON.stringify(accepted));
+    const release = `release/accepted/${accepted.version!.slice(3, 11)}`;
+    assert.equal((await op({ op: 'branch', thing, from: accepted.version, names: [release, 'variant/16x9'] })).status, 'done');
+
+    // Frozen: no record, move, merge or undo touches the accepted release, and none writes a statement.
+    const before = await statementsOf(thing);
+    for (const refused of [
+      await op({ op: 'record', thing, ref: release, set: { 'files["edit.json"]': 'v1-changed' } }),
+      await op({ op: 'move', thing, ref: release, to: accepted.version, expected: 1 }),
+      await op({ op: 'merge', thing, into: release, from: ['variant/16x9'] }),
+      await op({ op: 'undo', thing, ref: release }),
+    ]) assert.equal(refused.status === 'refused' || refused.status === 'same', true, JSON.stringify(refused));
+    assert.equal(await statementsOf(thing), before, 'a frozen release writes no statement');
+    assert.equal((await op({ op: 'branch', thing, from: 'main', names: [release] })).status, 'refused', 'made once');
+
+    // A variant keeps its own line; main moves on without it and never takes it back.
+    const wide = await op({ op: 'record', thing, ref: 'variant/16x9', set: { 'files["aspect.json"]': '16x9' }, parent: accepted.version });
+    assert.equal(wide.status, 'done', JSON.stringify(wide));
+    const fastForward = await op({ op: 'merge', thing, into: 'main', from: ['variant/16x9'] });
+    assert.equal(fastForward.status, 'refused', JSON.stringify(fastForward));
+    assert.equal(fastForward.refused?.check, 'never-takes-a-variant');
+    const next = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v2' }, parent: accepted.version });
+    assert.equal(next.status, 'done', 'main moves on top of the version a variant was branched from');
+    const joined = await op({ op: 'merge', thing, into: 'main', from: ['variant/16x9'] });
+    assert.equal(joined.status, 'refused', JSON.stringify(joined));
+    assert.equal(joined.refused?.check, 'never-takes-a-variant');
+    assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, next.version);
+
+    // An experiment is a try: merged into main when it wins.
+    assert.equal((await op({ op: 'branch', thing, from: 'main', names: ['try/hook-b'] })).status, 'done');
+    const hook = await op({ op: 'record', thing, ref: 'try/hook-b', set: { 'files["hook.json"]': 'b' }, parent: next.version });
+    assert.equal(hook.status, 'done');
+    const won = await op({ op: 'merge', thing, into: 'main', from: ['try/hook-b'] });
+    assert.equal(won.status, 'done', JSON.stringify(won));
+    assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, hook.version);
+  } finally {
+    await plain(OWNER, "delete from public.things where id in ('ref_rule:*:release-accepted-is-frozen', 'ref_rule:*:main-never-takes-a-variant')");
+  }
+});

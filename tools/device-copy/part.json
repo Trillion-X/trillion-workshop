@@ -5,6 +5,8 @@
   "public": [
     "do-work/device-copy-worker.mjs",
     "do-work/device-copy.mjs",
-    "do-work/wasm-sqlite-host.mjs"
+    "do-work/wasm-sqlite-host.mjs",
+    "show/workspace/device-copy.ts",
+    "show/workspace/device-facts.ts"
   ]
 }

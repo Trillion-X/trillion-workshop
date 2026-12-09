@@ -46,14 +46,14 @@ import { controlShown } from '../../ui/show/show-rules/show-of';
 import { answerTarget, readInputValue } from '../../records-door/show/records';
 import { readJson } from '../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../say-why-a-call-failed/show/workspace/failure';
-import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentions';
+import { mentionAddress } from './workspace/mentions';
 import { fileTab } from '../../organize-the-sidebar/show/workspace/open-screen';
-import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src/workspace/search-results';
+import type { SearchAnswer, SearchResult } from './workspace/search-results';
 import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sendToAllYourAis } from '../../messages-screen/web/src/workspace/send-message';
 import surfaces from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import settings from './workspace/command-palette.json';
-import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';
+import { feltFrom } from '../../measurement-workspace/show/workspace/felt-speed';
 import { registerVerb } from '../../settings/web/src/workspace/keymap-runtime';
 import { bonusFor, readKept, recordPick, type FrecencyRules, type Store } from './frecency';
 

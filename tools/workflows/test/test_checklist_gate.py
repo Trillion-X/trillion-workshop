@@ -246,6 +246,37 @@ class GateAndAnswers(GateCase):
         _, out, _ = self.gate('m2')
         self.assertEqual(self.ids(out, 'failed_must'), [('B1.R1', 'm2')])
 
+    def test_a_check_of_an_older_version_never_passes_the_current_one_even_on_equal_bytes(self):
+        """A piece whose schema names piece.header.version_field: each row records the version it judged and the gate names the version it judged;
+        once the piece is a newer version (its main ref moved), every row of the older one is stale, though not one byte of the items changed."""
+        schema = json.loads(self.schema.read_text())
+        schema['piece']['header']['version_field'] = 'version'
+        self.schema.write_text(json.dumps(schema))
+        older, newer = '1f:' + 'a' * 64, '1f:' + 'b' * 64
+        bakery.write(self.piece / 'BATCH.md', f'# monday\n\n## Batch header\n\n```\nmedium: bread\nsource: own\nflags: \nversion: {older}\n```\n')
+        self.assertEqual(self.answer('B1.R1', option='m2')[0], 0)
+        self.assertEqual(self.rows()[-1]['version'], older)
+        _, out, _ = self.gate('m2')
+        self.assertEqual(out['version'], older)
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+        bakery.write(self.piece / 'BATCH.md', f'# monday\n\n## Batch header\n\n```\nmedium: bread\nsource: own\nflags: \nversion: {newer}\n```\n')
+        _, out, _ = self.gate('m2')
+        self.assertEqual(out['version'], newer)
+        self.assertFalse(out['all_passed'])
+        stale = next(i for i in out['unanswered_must'] if (i['id'], i['option']) == ('B1.R1', 'm2'))
+        self.assertIn(f'answered for version {older}', stale['stale'])
+        self.answer('B1.R1', option='m2')                                                          # answered again for the current version
+        _, out, _ = self.gate('m2')
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+        self.assertEqual(self.rows()[-1]['version'], newer)
+
+    def test_a_piece_with_no_version_field_records_and_judges_no_version(self):
+        self.answer('B1.R1', option='m2')
+        self.assertNotIn('version', self.rows()[-1])
+        _, out, _ = self.gate('m2')
+        self.assertIsNone(out['version'])
+        self.assertNotIn(('B1.R1', 'm2'), self.ids(out))
+
     def test_a_human_row_never_stands_in_for_a_checker_row(self):
         self.answer('B1.Q1', option='m2', evidence='I looked at the crust myself')
         _, out, _ = self.gate('m2')

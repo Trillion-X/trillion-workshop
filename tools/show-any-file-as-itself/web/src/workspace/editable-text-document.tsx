@@ -3,9 +3,9 @@ import { Button, Container, Text, Textarea } from '../../../../ui';
 import { DocumentEditor, documentFromMarkdown, documentToMarkdown, emptyDocument, mintBlockId, DEFAULT_EDITING_RULES, type DocumentValue } from '../../../../documents';
 import { files, readFileLookup } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { saveTextVersion } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
-import { documentOperationsAddress, documentOperationsTransport } from './document-operations-transport';
+import { documentOperationsAddress, documentOperationsTransport } from '../../../../documents/show/document-operations-transport';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { blocksFromNodes, documentOperationSession, nodesFromBlocks, sameBlocks } from './document-operation-sync.mjs';
+import { blocksFromNodes, documentOperationSession, nodesFromBlocks, sameBlocks } from '../../../../documents/do-work/document-operation-sync.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 
 type ContentPage = { identity: string; byte_length: number; offset: number; bytes_returned: number; encoding: 'utf-8' | 'base64'; content: string };

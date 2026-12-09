@@ -8,14 +8,16 @@ import { realpathSync } from 'node:fs';
 // Nothing is deleted: a file that cannot be moved stays where it is and is reported.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keepThePlace } from './keep-the-place-at-the-checkout.mjs';
-import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
+import { endRedundantRebase } from './end-a-redundant-rebase.mjs';
+import { BASE_ENV, GIT_AUTHOR, addWorkingState, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
 
 const RECENT_MS = 120_000;
 const DIFF_GROUP = 20;
+const WRITE_GROUP = 200;
 // A checkout with few rescue refs prunes them on every pass. With many, judging them all costs minutes (each holds the working
 // state it saved: ten thousand paths), so the judging is done at most once an hour and stops after PRUNE_BUDGET_MS, newest first;
 // the refs it did not reach wait for the next one. The pass itself then ends inside the 120 s it is given and keeps its state.
@@ -25,9 +27,13 @@ const PRUNE_BUDGET_MS = 20_000;
 const STATE_FILE = 'keep-the-shared-checkout-current.json';
 const INDEX_FILE = 'keep-the-shared-checkout-current.index';
 const REMOVAL_FILE = 'keep-the-shared-checkout-current.removal.json';
+// A file of folder prefixes (a JSON array of repository-relative paths) whose untracked files are never named stale copies,
+// for a folder a lane keeps on purpose beside the moved copy (a running app still opens the old path).
+const HOLD_FILE = 'keep-the-shared-checkout-current.hold.json';
+const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
 const TIMING_FILE ='keep-the-shared-checkout-current.timing';
+const HISTORY_FILE = 'keep-the-shared-checkout-current.history.json';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
-const GIT_AUTHOR = { GIT_AUTHOR_NAME: 'keep-the-shared-checkout-current', GIT_AUTHOR_EMAIL: 'keep-current@localhost', GIT_COMMITTER_NAME: 'keep-the-shared-checkout-current', GIT_COMMITTER_EMAIL: 'keep-current@localhost' };
 
 // Inherited GIT_* variables (an index or a repository a shell exported) would point git at the wrong files.
 const pad = (n) => String(n).padStart(2, '0');
@@ -49,6 +55,16 @@ function reasonToKeep({ head, origin, work, clash }) {
 // rescue of this pass saved it first).
 function rescueHolds(root, ref, p, oid) {
   return ref !== null && gitOrNull(root, ['rev-parse', '-q', '--verify', `${ref}:${p}`])?.trim() === oid;
+}
+
+function readHeld(holdFile) {
+  if (!existsSync(holdFile)) return [];
+  try {
+    const held = JSON.parse(readFileSync(holdFile, 'utf8'));
+    return Array.isArray(held) ? held.filter((prefix) => typeof prefix === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function readMarker(stateFile) {
@@ -188,13 +204,12 @@ function pruneRescueRefs(root, origin, { budgetMs = Infinity } = {}) {
   }
 }
 
-// Every blob id each path had in origin/main's history (each commit that changed it, both sides), as path -> Map of blob
-// id -> a commit whose tree holds that blob at that path (the first one met, newest first). One raw log of the whole
-// history: it is fast, and it is read once for every candidate.
-function historyVersions(root, rev) {
+// Every blob id each path had in a commit's history (each commit that changed it, both sides), as path -> Map of blob
+// id -> a commit whose tree holds that blob at that path (the newest one met). One raw log, newest first.
+function readHistory(root, range) {
   const versions = new Map();
   let commit = null;
-  for (const line of git(root, ['log', '--raw', '--no-abbrev', '--no-renames', '--format=%H', rev]).split('\n')) {
+  for (const line of git(root, ['log', '--raw', '--no-abbrev', '--no-renames', '--format=%H', range]).split('\n')) {
     if (!line.startsWith(':')) {
       if (line) commit = line;
       continue;
@@ -212,36 +227,46 @@ function historyVersions(root, rev) {
   return versions;
 }
 
+// The map the last pass built, and the commit it was built to; null when there is none or it cannot be read.
+function readKeptHistory(file) {
+  if (!existsSync(file)) return null;
+  try {
+    const kept = JSON.parse(readFileSync(file, 'utf8'));
+    return typeof kept.built_to === 'string' ? { builtTo: kept.built_to, versions: new Map(Object.entries(kept.versions).map(([p, blobs]) => [p, new Map(blobs)])) } : null;
+  } catch {
+    return null;
+  }
+}
+
+// The history to `rev`, built from the map the last pass kept: only the commits after the commit that map was built to are
+// read (a pass over the whole history took 3 minutes 33 seconds at load 26 on Dec 9 2026, six thousand commits for twenty new
+// ones). The whole history is read when no map is kept or the commit it was built to is not an ancestor of `rev`. The map is kept
+// again for the next pass.
+export function historyVersions(root, rev, file) {
+  const target = git(root, ['rev-parse', `${rev}^{commit}`]).trim();
+  const kept = readKeptHistory(file);
+  const builtOn = kept && gitOrNull(root, ['merge-base', '--is-ancestor', kept.builtTo, target]) !== null ? kept : null;
+  if (builtOn?.builtTo === target) return builtOn.versions;
+  const fresh = readHistory(root, builtOn ? `${builtOn.builtTo}..${target}` : target);
+  const versions = builtOn ? builtOn.versions : new Map();
+  for (const [p, blobs] of fresh) {
+    if (!versions.has(p)) versions.set(p, new Map());
+    const known = versions.get(p);
+    // A newer commit that holds a blob replaces an older commit (or none) kept for it; a blob only named as an old side adds nothing known.
+    for (const [oid, commit] of blobs) if (commit !== null || !known.has(oid)) known.set(oid, commit);
+  }
+  const next = `${file}.next`;
+  writeFileSync(next, JSON.stringify({ built_to: target, versions: Object.fromEntries([...versions].map(([p, blobs]) => [p, [...blobs]])) }));
+  renameSync(next, file);
+  return versions;
+}
+
 // A removal entry for one file, in the shape disk-guard's removal list takes: its absolute path, its size, and the
 // commit and path in this repository that hold its bytes. disk-guard reads that blob itself and compares it with the file
 // before it removes anything; a proof the lister computed would only show the file unchanged.
 function removalEntry(root, absolute, relative, oid, commit) {
   const size = Number(git(root, ['cat-file', '-s', oid]).trim());
   return { path: absolute, size, origin: { repo: root, commit, path: relative } };
-}
-
-// Adds every readable file to the private index. A file git cannot read (a permission the sandbox refuses) is left out
-// and named in `unsaved`; it is never touched, and its path is kept by the classification below. Any other failure stops
-// the pass, since a rescue that misses bytes it could have saved is not a rescue.
-function addWorkingState(root, env, result) {
-  // A file that disappears between git's listing and its read (a build folder being rewritten) stops `git add` with "unable to
-  // stat"; that file no longer exists, so the add is run again and the next listing no longer names it.
-  for (let attempt = 1; ; attempt += 1) {
-    // diff.ignoreSubmodules=all: an untracked folder that holds a whole repository of its own (a lane's clone left in the
-    // checkout) is added as one entry, and by default git then runs `git status` inside it for every pass (702 s of a 719 s
-    // pass on Dec 9 2026, four nested Workshop clones); the repository's own state is not what this rescue saves.
-    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
-    if (added.status === 0) return;
-    const lines = (added.stderr ?? '').split('\n').filter(Boolean);
-    const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');
-    if (vanished && attempt < 4) continue;
-    const readFailures = /^error: (open|unable to index file|unable to read)/;
-    if (lines.length === 0 || !lines.every((line) => readFailures.test(line) || line === 'fatal: adding files failed')) {
-      throw new Error(`git add failed: ${lines.join(' | ')}`);
-    }
-    result.unsaved = lines.map((line) => line.match(/^error: open\("(.*)"\)/)?.[1]).filter(Boolean);
-    return;
-  }
 }
 
 // The whole pass. Refusals and a moved HEAD return before anything in the working tree is written.
@@ -252,9 +277,16 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const startedAt = Date.now();
   writeFileSync(gitPath(TIMING_FILE), `${stampWords(now)} pass started\n`);
   const lap = (stage) => appendFileSync(gitPath(TIMING_FILE), `${Date.now() - startedAt} ms: ${stage}\n`);
-  const result = { at: stampWords(now), outcome: 'ran', branch: null, head_before: null, head_after: null, origin: null, behind_before: null, behind_after: null, local_commits: [], rescue_ref: null, updated: [], removal_entries: [], unsaved: [], kept: [], skipped: [], why: null };
+  const result = { at: stampWords(now), outcome: 'ran', rebase_ended: null, branch: null, head_before: null, head_after: null, origin: null, behind_before: null, behind_after: null, local_commits: [], rescue_ref: null, updated: [], removal_entries: [], unsaved: [], kept: [], skipped: [], why: null };
   const refuse = (why, outcome = 'refused') => ({ ...result, outcome, why });
-  const refusal = refusingState(root);
+  let refusal = refusingState(root);
+  // A rebase whose every remaining pick is already on origin/main is ended here (its state saved first); any other state refuses.
+  const ending = refusal ? endRedundantRebase(root, { stamp: stampFile(now) }) : null;
+  if (ending?.refused) return refuse(`${refusal}; not ended: ${ending.refused}`);
+  if (ending) {
+    result.rebase_ended = ending.ended;
+    refusal = refusingState(root);
+  }
   if (refusal) return refuse(refusal);
   const branch = gitOrNull(root, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim();
   if (branch !== 'main') return refuse(`HEAD is not on branch main (${branch ?? 'no branch or not a git checkout'})`);
@@ -279,8 +311,8 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const origin = git(root, ['rev-parse', 'origin/main']).trim();
   result.head_before = head;
   result.origin = origin;
-  result.behind_before = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
-  result.local_commits = git(root, ['rev-list', 'origin/main..HEAD']).split('\n').filter(Boolean);
+  result.behind_before = Number(git(root, ['rev-list', '--count', `HEAD..${origin}`]).trim());
+  result.local_commits = git(root, ['rev-list', `${origin}..HEAD`]).split('\n').filter(Boolean);
 
   // Step 1: the whole working state, as a local ref, only when it differs from the newest rescue ref. Working bytes win
   // over the real index. Rescue refs that hold nothing the others and origin lack are removed; the newest is always kept.
@@ -320,9 +352,13 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const candidates = [...new Set([...incoming, ...dirty, ...Object.keys(marker)])].sort();
   const disk = workingState(root, candidates, now, readHashes(stateFile));
   lap('files read');
-  const versions = historyVersions(root, origin);
+  const versions = historyVersions(root, origin, gitPath(HISTORY_FILE));
   lap('history read');
   const plan = { update: [], removal: [], keep: [], skip: [], marker: {} };
+  // Where origin holds each blob now: an untracked file whose bytes are one of these is a stale copy left by a move.
+  const originPathOfBlob = new Map();
+  for (const [q, oid] of originBlobs) if (!originPathOfBlob.has(oid)) originPathOfBlob.set(oid, q);
+  const held = readHeld(gitPath(HOLD_FILE));
   for (const p of candidates) {
     const headOid = headBlobs.get(p) ?? null;
     const originOid = originBlobs.get(p) ?? null;
@@ -331,7 +367,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
     // Clean: the bytes are HEAD's, a skipped pass's, or an older version of this path that origin's history holds (a stale
     // copy left by a reset). Someone's edit is none of these.
     const known = work !== null && (versions.get(p)?.has(work) === true || work === headOid);
-    const clean = work === headOid || (work !== null && marker[p] === work) || (headOid !== null && known);
+    // A tracked path missing from disk whose bytes HEAD and origin share is a path nothing wrote (a move that left it behind),
+    // not an edit: the working tree is a mirror of origin's main, and the rescue ref of this pass saved the state with the file missing.
+    const unwritten = work === null && headOid !== null && headOid === originOid;
+    const clean = work === headOid || unwritten || (work !== null && marker[p] === work) || (headOid !== null && known);
     if (clean && recent) {
       plan.skip.push({ path: p, why: 'edited in the last 120 s; left for the next pass' });
       if (work !== null) plan.marker[p] = work;
@@ -339,6 +378,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       plan.update.push({ path: p, was: work });
     } else if (originOid === null && work !== null && versions.get(p)?.has(work) === true && (clean || rescueHolds(root, result.rescue_ref, p, work))) {
       plan.removal.push({ path: p, was: work });
+    } else if (headOid === null && originOid === null && work !== null && work !== EMPTY_BLOB && !recent && originPathOfBlob.has(work)
+      && !held.some((prefix) => p.startsWith(prefix)) && rescueHolds(root, result.rescue_ref, p, work)) {
+      // An untracked file whose bytes origin holds at another path, saved in this pass's rescue ref: a copy a move left behind.
+      plan.removal.push({ path: p, was: work, holder: { path: originPathOfBlob.get(work), commit: origin } });
     } else {
       const clash = headOid === null && originOid !== null;
       plan.keep.push({ path: p, why: `${reasonToKeep({ head: headOid, origin: originOid, work, clash })}${recent ? ' (edited in the last 120 s)' : ''}` });
@@ -348,23 +391,35 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   result.skipped.push(...plan.skip);
 
   lap('paths classified');
-  // Step 3: HEAD and the index move to origin/main; the working tree is not touched by this step.
+  // Step 3: HEAD and the index move to the commit step 2 classified against, never to the name origin/main: another process's
+  // fetch moves that name while this pass reads files (a pass takes minutes), and a path origin added in between would be in
+  // the index, written by nobody, and later read as "deleted here" (Dec 9 2026: 24 files, then more with every move).
   beforeReset();
   if (git(root, ['rev-parse', 'HEAD']).trim() !== head) return refuse('HEAD moved during the pass; nothing was reset, the next pass retries', 'stopped');
   // The git-level guard against destructive ref moves in a shared checkout (the control plane's git-ref-guard) lets this one move through
   // by the name it is given here.
-  git(root, ['reset', '-q', '--mixed', 'origin/main'], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
+  lap(`index moving to ${origin.slice(0, 9)}`);
+  git(root, ['reset', '-q', '--mixed', origin], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
+  lap('index moved');
 
-  // Step 4: a clean path takes origin's bytes, if it still holds the bytes classified above.
-  for (const u of plan.update) {
-    const now2 = workingState(root, [u.path], new Date()).get(u.path).oid;
-    if (now2 !== u.was) {
-      result.kept.push({ path: u.path, why: 'changed while the pass was running' });
-      continue;
+  // Step 4: a clean path takes the classified commit's bytes, if it still holds the bytes classified above. The paths go to git
+  // in groups, one checkout per group: each checkout runs the repository's post-checkout gate chain, and one process per path
+  // took a minute each at load 26 (Dec 9 2026: 38 paths, one per minute, while the checkout stayed dirty).
+  lap(`write-back of ${plan.update.length} paths starting`);
+  for (let from = 0; from < plan.update.length; from += WRITE_GROUP) {
+    const group = plan.update.slice(from, from + WRITE_GROUP);
+    const states = workingState(root, group.map((u) => u.path), new Date());
+    const unchanged = [];
+    for (const u of group) {
+      if (states.get(u.path).oid !== u.was) result.kept.push({ path: u.path, why: 'changed while the pass was running' });
+      else unchanged.push(u.path);
     }
-    git(root, ['checkout', 'origin/main', '--', u.path]);
-    result.updated.push(u.path);
+    if (unchanged.length === 0) continue;
+    git(root, ['checkout', origin, '--', ...unchanged]);
+    result.updated.push(...unchanged);
   }
+
+  lap(`write-back done: ${result.updated.length} written, ${result.kept.length} kept`);
 
   // Step 5: a clean file origin deleted is not removed here: the pass names it with its removal proof, and disk-guard's
   // removal list removes it after reading the proof back. Nothing is moved or deleted by this pass.
@@ -374,12 +429,12 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       result.kept.push({ path: r.path, why: 'changed while the pass was running' });
       continue;
     }
-    const commit = versions.get(r.path)?.get(r.was);
-    if (!commit) {
+    const holder = r.holder ?? { path: r.path, commit: versions.get(r.path)?.get(r.was) };
+    if (!holder.commit) {
       result.kept.push({ path: r.path, why: 'no commit of origin holds these bytes at this path' });
       continue;
     }
-    result.removal_entries.push(removalEntry(root, join(root, r.path), r.path, r.was, commit));
+    result.removal_entries.push(removalEntry(root, join(root, r.path), holder.path, r.was, holder.commit));
   }
   // disk-guard reads this file for every shared checkout and removes each entry after proving it against origin itself.
   writeFileSync(gitPath(REMOVAL_FILE), `${JSON.stringify(result.removal_entries)}\n`);
@@ -401,6 +456,9 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   const root = argument('--root');
   try {
     if (!root) throw new Error('--root <checkout folder> is required');
+    // The last line of every pass's timing record says how the process ended; a kill by a signal cannot be caught here, and the
+    // launchd job's wrapper records that from the exit status.
+    process.on('exit', (code) => appendFileSync(gitPathIn(root, TIMING_FILE), `${stampWords(new Date())} node exit code ${code}\n`));
     const result = keepCurrent(root);
     // With --keep-place-command (the engine command) and --keep-place-entry (the file of the engine's kept entry for the
     // label), a pass that left the checkout on origin/main keeps the engine's place when nothing unmerged is in it.

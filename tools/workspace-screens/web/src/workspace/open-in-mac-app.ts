@@ -16,7 +16,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import bridge from '../../computer/open-from-web.json';
 import words from './open-in-mac-app.json';
-import { thisDevice } from './device-facts';
+import { thisDevice } from '../../../../device-copy/show/workspace/device-facts';
 import { announcePageRows, providePageRows, type Thing } from '../../../../organize-the-sidebar/show/workspace/menu-rows';
 
 const base = `http://${bridge.host}:${bridge.port}`;

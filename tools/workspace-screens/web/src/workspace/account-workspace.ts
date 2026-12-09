@@ -25,7 +25,7 @@ import { answerAtTheDoor } from './account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
 import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
-import { pass, takeCallback } from './account-pass';
+import { pass, takeCallback } from '../../../../sign-in/show/workspace/account-pass';
 import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { sqlRecordsTransport } from './sql-records';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';

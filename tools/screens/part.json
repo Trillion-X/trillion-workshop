@@ -1,28 +1,34 @@
 {
   "public": [
     "do-work/build-owned-page.mjs",
+    "show/owned-screen-links.ts",
     "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
     "show/placeable-surface-intent/",
     "show/visual-layer-intent/",
     "web/src/workspace/addressed-presentation.mjs",
+    "web/src/workspace/addressed-record-set.tsx",
     "web/src/workspace/addressed-renderer.mjs",
+    "web/src/workspace/alone-page.json",
+    "web/src/workspace/automation-preview-source.tsx",
     "web/src/workspace/declared-request.ts",
+    "web/src/workspace/guide-screen.ts",
+    "web/src/workspace/guide-screens.tsx",
+    "web/src/workspace/host-channel.ts",
+    "web/src/workspace/native-screen-program.json",
     "web/src/workspace/offered-rows.ts",
+    "web/src/workspace/offered-screens.ts",
+    "web/src/workspace/one-row-per-id.mjs",
     "web/src/workspace/parts-screen.tsx",
     "web/src/workspace/resource-presentation-host.mjs",
     "web/src/workspace/resource-target.ts",
+    "web/src/workspace/screen-in-place.tsx",
     "web/src/workspace/screen-module-address.mjs",
-    "web/src/workspace/tool-screen.tsx",
-    "web/src/workspace/tool-screen-requests.mjs",
-    "web/src/workspace/addressed-record-set.tsx",
-    "web/src/workspace/automation-preview-source.tsx",
-    "web/src/workspace/screen-runner.ts",
-    "web/src/workspace/host-channel.ts",
-    "web/src/workspace/offered-screens.ts",
-    "web/src/workspace/one-row-per-id.mjs",
     "web/src/workspace/screen-own-arrangement.ts",
-    "web/src/workspace/native-screen-program.json",
-    "web/src/workspace/alone-page.json"
+    "web/src/workspace/screen-runner.ts",
+    "web/src/workspace/tool-inputs.ts",
+    "web/src/workspace/tool-screen-requests.mjs",
+    "web/src/workspace/tool-screen.tsx",
+    "web/src/workspace/alone-page.tsx"
   ],
   "workspace_pages": {
     "outputs": [
@@ -33,6 +39,15 @@
       {
         "file": "screens-together.mjs",
         "source": "web/src/workspace/screen-own-arrangement.ts"
+      },
+      {
+        "file": "menu-bar.mjs",
+        "source": "web/src/workspace/alone-page.tsx",
+        "page": true
+      },
+      {
+        "file": "menu-bar-boot.mjs",
+        "source": "show/menu-bar-boot.ts"
       }
     ],
     "page_compiler": {

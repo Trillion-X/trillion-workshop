@@ -19,7 +19,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { addressOf } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
-import { addSelectedToTrayAction } from './tray';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { backingOn, withBacking } from '../../../../screens/web/src/workspace/automation-preview-source';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import stanceData from '../record-stance.json';

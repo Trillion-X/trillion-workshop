@@ -2025,16 +2025,6 @@
    "at": "/opt/say-why-a-call-failed"
   },
   {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
-  },
-  {
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs"
@@ -2649,7 +2639,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -2675,13 +2666,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:answer-the-pursuits-page": [
@@ -7973,7 +7957,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -7999,13 +7984,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:check-a-booking-is-ready": [
@@ -17867,6 +17845,216 @@
   }
  ],
  "tool:export-a-markdown-book-to-word": [],
+ "tool:export-an-edit-cut-list": [
+  {
+   "package": "media-composition",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/media-composition",
+   "exclude": [
+    "__tests__"
+   ]
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "arrange-screens-in-panes",
+   "paths": [
+    "do-work/save-layout-state.ts",
+    "read-data/arrangement-history.ts",
+    "read-data/layout-types.ts",
+    "read-data/node-bookmark-types.ts",
+    "read-data/node-history-types.ts",
+    "read-data/read-screen-arrangement.ts",
+    "read-data/surface-modes.ts",
+    "read-data/tab-bar-placement.ts"
+   ],
+   "at": "/opt/arrange-screens-in-panes"
+  },
+  {
+   "package": "calibrate-a-camera-frame",
+   "paths": [
+    "src/frame-calibration.mjs"
+   ],
+   "at": "/opt/calibrate-a-camera-frame"
+  },
+  {
+   "package": "check-against-a-persons-rules-and-verdicts",
+   "paths": [
+    "do-work/check-copy.mjs",
+    "do-work/read-words.mjs",
+    "do-work/rules-and-verdicts.mjs",
+    "read-data/answer.json",
+    "read-data/copy-grammar-rules.json",
+    "read-data/copy-words.json",
+    "read-data/words.json"
+   ],
+   "at": "/opt/check-against-a-persons-rules-and-verdicts"
+  },
+  {
+   "package": "computer-programs",
+   "paths": [
+    "read-data/program-here.mjs"
+   ],
+   "at": "/opt/computer-programs"
+  },
+  {
+   "package": "content-media-evidence",
+   "paths": [
+    "do-work/content-media-work-loop.ts"
+   ],
+   "at": "/opt/content-media-evidence"
+  },
+  {
+   "package": "generate-speech",
+   "paths": [
+    "read-data/speak.mjs"
+   ],
+   "at": "/opt/generate-speech"
+  },
+  {
+   "package": "judge-words",
+   "paths": [
+    "do-work/evidence-checks.mjs",
+    "do-work/judge-words.mjs"
+   ],
+   "at": "/opt/judge-words"
+  },
+  {
+   "package": "keep-and-wake-ai-sessions-on-this-computer",
+   "paths": [
+    "parts/live-namespace/do-work/shared-file-reference.mjs"
+   ],
+   "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
+  },
+  {
+   "package": "media-composition",
+   "paths": [
+    "records.json",
+    "src/confidence-filter.json",
+    "src/confidence-filter.mjs"
+   ],
+   "at": "/opt/media-composition"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs",
+    "do-work/heavy-work.mjs",
+    "do-work/process-admission.mjs",
+    "do-work/run-owned-process.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "record-voice-and-meetings",
+   "paths": [
+    "read-data/content-media-evidence.ts"
+   ],
+   "at": "/opt/record-voice-and-meetings"
+  },
+  {
+   "package": "running-programs",
+   "paths": [
+    "read-data/mac-process-inspection.py"
+   ],
+   "at": "/opt/running-programs"
+  },
+  {
+   "package": "screen-arrangement",
+   "paths": [
+    "read-data/read-projected-rows.ts"
+   ],
+   "at": "/opt/screen-arrangement"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/process-scripts/reel/detect_subject_track.py"
+   ],
+   "at": "/opt/track-and-compare-movement"
+  },
+  {
+   "package": "ui",
+   "paths": [
+    "show/dockable-placement/dockable-placement.ts"
+   ],
+   "at": "/opt/ui"
+  },
+  {
+   "package": "where-a-person-stands",
+   "paths": [
+    "do-work/artifact-ref.mjs"
+   ],
+   "at": "/opt/where-a-person-stands"
+  },
+  {
+   "packages": [
+    "node_modules/ajv"
+   ],
+   "at": "/opt/node_modules/ajv"
+  },
+  {
+   "packages": [
+    "node_modules/fast-deep-equal"
+   ],
+   "at": "/opt/node_modules/fast-deep-equal"
+  },
+  {
+   "packages": [
+    "node_modules/fast-uri"
+   ],
+   "at": "/opt/node_modules/fast-uri"
+  },
+  {
+   "packages": [
+    "node_modules/json-schema-traverse"
+   ],
+   "at": "/opt/node_modules/json-schema-traverse"
+  },
+  {
+   "packages": [
+    "node_modules/require-from-string"
+   ],
+   "at": "/opt/node_modules/require-from-string"
+  },
+  {
+   "packages": [
+    "node_modules/react"
+   ],
+   "at": "/opt/node_modules/react"
+  },
+  {
+   "packages": [
+    "numpy",
+    "pillow"
+   ],
+   "at": "/opt/media-composition/do-work"
+  }
+ ],
  "tool:export-browser-login-cookies-for-yt-dlp": [],
  "tool:export-editor-timeline": [
   {
@@ -64991,7 +65179,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -65017,13 +65206,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:see-what-is-left-to-set-up": [

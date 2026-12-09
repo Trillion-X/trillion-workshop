@@ -33,7 +33,7 @@ import { PlanNeeded, readFileJson, readJson } from '../../../../send-requests-to
 import { registerLeaveCounter } from './leave-blockers';
 import { sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { PublicAppSourcePanel } from './public-app-source-panel';
-import { putSizesOnBoard, type BoardSpace } from './put-sizes-on-board';
+import { putSizesOnBoard, type BoardSpace } from '../../../../keep-a-space-board/src/put-sizes-on-board';
 import { useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 

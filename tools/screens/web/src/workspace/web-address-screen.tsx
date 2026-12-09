@@ -7,7 +7,7 @@
 // NON-NEGOTIABLE INVARIANTS
 //   Those of tool-screen.tsx, whose screen this is.
 
-import { guideScreen } from '../../../../workspace-screens/web/src/workspace/guide-screen';
+import { guideScreen } from './guide-screen';
 import { aboutOf, nameOf, type Show } from './tool-screen';
 
 export const webAddress: Show = (element, tool, screen) => {

@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from drawn_spec import DRAWN_TIMELINE      # beside this package in do-work: what the overlay renderer draws
+import cut_timeline as cut_timeline_reader      # beside this package in do-work: the cutter's timeline of the cut and its joins, measure_a_cut's reader too
 
 from . import jsonio, media
 
@@ -56,7 +57,7 @@ def _nested_at(value):
 
 
 class Context:
-    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None):
+    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None, cut_timeline=None, composition=None):
         self.preview = os.path.abspath(preview)
         self.spec = spec or {}
         self.cfg = cfg
@@ -66,11 +67,13 @@ class Context:
         self.p0 = (self.edit.get('preview') or [0.0, self.info['duration']])[0]
         self.overlay = overlay or self._find_overlay()
         self.timeline = self._load_timeline(timeline)
+        self.cut_segments = cut_timeline_reader.segments(cut_timeline, 'cut timeline') if cut_timeline is not None else None      # the cutter's segments, None when not handed
         self.plain = not self.overlay and not self.spec.get('events')      # nothing laid over the footage: the joins and word clips still apply; overlay-only checks are an empty set
         self.cache_dir = cache_dir or os.path.join(tempfile.gettempdir(), 'check-a-rendered-video-cache')
         self.words_path = words
         self.source_words = self._load_source_words(source_words)
         self.recipe = recipe
+        self.composition = self._load_composition(composition)
         self._cache = {}
 
     # ---- discovery
@@ -92,6 +95,13 @@ class Context:
     def _load_timeline(self, path):
         path = path or (os.path.join(os.path.dirname(self.overlay), DRAWN_TIMELINE) if self.overlay else None)
         return jsonio.read(path) if path and os.path.exists(path) else None
+
+    def _load_composition(self, path):
+        """The edit the video was rendered from (media-composition's edit.json: image_overlays, text_overlays, safe_zone): the path given,
+        else <video name>.edit.json beside the video, else edit.json beside it (the folder continue-an-existing-cut renders cut.mp4 in), else None."""
+        base, stem = os.path.dirname(self.preview), os.path.splitext(os.path.basename(self.preview))[0]
+        found = [p for p in (path, os.path.join(base, stem + '.edit.json'), os.path.join(base, 'edit.json')) if p and os.path.exists(p)]
+        return jsonio.read(found[0]) if found else None
 
     def _load_source_words(self, path):
         path = path or self.spec.get('source_words')
@@ -204,6 +214,24 @@ class Context:
             src = self._cut_source(at)
             out.append({'t': start - self.p0, 'kind': 'hold-entry', 'src_end': src, 'src_start': None})
             out.append({'t': start + secs - self.p0, 'kind': 'hold-exit', 'src_end': None, 'src_start': src})
+        return sorted(out, key=lambda j: j['t'])
+
+    def joins_known(self):
+        """True when this context holds where the cut's joins are, so none found means none made: the cutter's segments were handed, or the
+        spec's edit describes the cut (cuts, a stitched cold open, holds, or the preview range of a single take). Else the joins are unknown,
+        and a check that looks at them reports them not measured, never a pass."""
+        return self.cut_segments is not None or any(self.edit.get(k) for k in ('cuts', 'prepend', 'hold', 'preview'))
+
+    def picture_joins(self):
+        """Every place the picture may change by an edit, as joins() gives them ({t, kind, ...}): the spec's edit joins, and each start of the
+        cutter's segments after the first (kind 'cut', t in the video's own seconds; their source seconds are not known here, so src_end and
+        src_start are None). A segment join on the same frame as an edit join is that join, listed once. These are picture joins only: a
+        cut's sound may run across them (an assembled cut lays its voice over several pieces), so the sound checks keep reading joins()."""
+        out = self.joins()
+        frames = {round(j['t'] * self.fps) for j in out}
+        for j in cut_timeline_reader.joins(self.cut_segments or []):
+            if round(j['t'] * self.fps) not in frames:
+                out.append({'t': j['t'], 'kind': 'cut', 'seg': j['seg'], 'src_end': None, 'src_start': None})
         return sorted(out, key=lambda j: j['t'])
 
     def source_time(self, preview_t):

@@ -70,6 +70,19 @@ recording's kept words hold 0.00 s of speech; the check's request named no words
 Heard on that recording, an own-speech stretch (12.06-16.8 s) gave 2.47 s of words and the three silent stretches 0.13 to 0.30 s (one word
 the recognizer puts at the window's first second), 13 to 16 s and 5 to 11 MB each.
 
+### A span is measured once per recipe key (Dec 9 2026)
+
+Each span's answer is kept under its recipe key, `1f:` and the BLAKE3 of: this tool's code (`piece_lip_sync.py`, `lip_sync.py`,
+`mfcc.py`, `syncnet_model.py`), the rule, the edit's parts that act on every span (`spine`, `audio_graph`, `encode` and the master sound
+settings), the span and its window, its recording's kept word times, and what is drawn over the window (the BLAKE3 of each
+`video_overlays` file's decoded pictures inside it). A span whose key has a kept answer takes it (`reused_from` names the key; the answer's
+`reused` counts them) and is not read, heard or measured, so a correction that moves four captions measures only the spans those captions
+are drawn over, and a change to the picture spine or the sound placements measures every span again. The answers are kept in the request's
+`reuse.folder`, else the run's work place's `.kept-results/measure-lip-sync` (`WF_WORK_PLACE`, which wf gives the program of a step); with
+neither, nothing is kept or reused. An overlay file that cannot be read leaves the span without a key: it is measured. Why: a correction of
+run 1796769923 at 7:44 AM CST measured 128.9 s of lip sync again on a cut whose captions were what changed. Tests:
+`test/test_lip_sync.py` (`SpansReuseTheirKeptAnswers`, `DrawnPicturesAreTheWindowIdentity`).
+
 ### Every span, and what judges it (Dec 3 2026)
 
 Every placement that names its `recording` is looked at (own voice and converted), and a voiced line's `picture_over` gives one span per moving

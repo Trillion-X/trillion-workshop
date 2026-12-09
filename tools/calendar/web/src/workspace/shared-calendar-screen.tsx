@@ -44,7 +44,7 @@ import { focusChoices, focusNow, onFocusChange, type Dimension } from '../../../
 import { openAddress, openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { runCalendarBatchRemoval } from './calendar-batch-actions.mjs';
-import { recordConfigurationSource } from './record-configurations';
+import { recordConfigurationSource } from '../../../../keep-lists-of-rows/show/workspace/record-configurations';
 import { makeConfigurationController } from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 import taskListData from '../calendar-tasks.json';
 import listData from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';
@@ -75,7 +75,7 @@ import slotWords from '../../../../calendar-booker/read-data/slot-sharing.json';
 import { NamedIcon } from '../../../../ui/show/icon';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { releaseNode } from '../../../../ui/show/one-owner-per-node';
-import { DockedComposer } from './global-composer';
+import { DockedComposer } from '../../../../messages-screen/web/src/workspace/global-composer';
 
 /** One day's change to the standing working hours (the planner subtracts it). */
 type DayHours = { day: string; off?: boolean; start_minute?: number; end_minute?: number; blocks?: { start_minute: number; end_minute: number }[] };

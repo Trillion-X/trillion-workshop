@@ -3,7 +3,7 @@ import { Container, ErrorBoundary, FloatingMaterialFrame, mountReactSurface, Spi
 import { ToastProvider } from '../../ui/show/toast';
 import { isSavedRecordPending, placeOf, readRecordAt, subscribeRecordChanges, subscribeSavedRecordAcceptance, subscribeSavedRecordRefusal, useBitfieldData } from '#workspace-records';
 import { quietWritesKept } from '../../records-door/show/quiet-writes.ts';
-import { documentOperationsTransport } from '#workspace/document-operations-transport.ts';
+import { documentOperationsTransport } from '../../documents/show/document-operations-transport.ts';
 import { onStoreChange } from '../../records-door/show/store-changes.ts';
 import { openPageOperations, pageOperationsAddress } from '../do-work/page-operation-writes.mjs';
 import { bitfieldGeneratedLiveReadScopeDescriptor } from '#workspace-records';

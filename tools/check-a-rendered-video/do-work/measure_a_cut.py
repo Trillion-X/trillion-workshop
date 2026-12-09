@@ -35,6 +35,12 @@ The request:
   spoken_forms pairs counted as the same word in the word diff ({"going to": "gonna"}); either way round, since both the script
                and the words heard are rewritten the same way
   rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
+  stage        optional: 'preview' (the cut the person looks at) or 'final' (the cut as delivered): only the checks rows.stages names for it,
+               and those it names no stage for, run; the answer names the ones left for the other stage
+  reuse        optional {folder}: where measured answers are kept and reused (default the run's work place, WF_WORK_PLACE, under
+               .kept-results/measure-a-cut; with neither, nothing is kept). A check is reused while its pin, the cut's bytes and the
+               inputs beside it are unchanged; span_picture reuses each segment whose recipe (its timeline entry, edit spine segments,
+               encode, overlays and geometry in its window) is unchanged. A reused answer carries reused_from, its key (see Kept)
   checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
                relation: at_least, at_most, equals, one_of, or within [target, tolerance];
                a limit (or any field) may be {"row": "loudness.true_peak_max_db"}: read from rows, so a number has one home
@@ -170,6 +176,7 @@ sys.path.insert(0, str(QUIET.parent))
 from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
+import cut_timeline  # noqa: E402  (the cutter's timeline and its joins: one reader, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -788,7 +795,13 @@ def span_picture(c, cut, ctx):
     width, height = cut.probe()['width'], cut.probe()['height']
     placed = picture_boxes(ctx.get('geometry'))
     spans = []
+    kept = ctx.get('kept')
     for s in ctx['timeline']:
+        key = kept.segment_key(c, ctx, s) if kept else None
+        reused = kept.segment(key) if key else None
+        if reused is not None:
+            spans.append(reused)
+            continue
         a, b = float(s['start']), float(s['start']) + float(s['dur'])
         inner = (a + edge, b - edge) if b - a > 2 * edge else ((a + b) / 2, (a + b) / 2)
         times = [inner[0] + (inner[1] - inner[0]) * k / max(1, samples - 1) for k in range(samples)] if samples > 1 else [(a + b) / 2]
@@ -804,6 +817,8 @@ def span_picture(c, cut, ctx):
                       'skin_hue': round(skin['hue'], 1) if skin else None, 'heads': got.get('heads', 0),
                       'foliage_hue': round(foliage['hue'], 1) if foliage else None, 'foliage_chroma': round(foliage['chroma'], 1) if foliage else None,
                       'outside': got.get('outside', [])})
+        if key:
+            kept.keep_segment(key, spans[-1])
     return sum(1 for x in spans if x['outside']), {'spans': spans, 'limits': lim, 'samples': samples, 'by': 'media-composition match-shots.mjs --stats'}
 
 
@@ -933,14 +948,14 @@ def measure(c, cut, ctx):
         lv = cut.levels()
         middle = lambda xs: sorted(xs)[len(xs) // 2]
         joins = []
-        for i, s in enumerate(tl[1:], 1):
-            at = s['start']
+        for j in cut_timeline.joins(tl):
+            at = j['t']
             before = [db for t, db in lv if at - reach <= t < at and db <= below]
             after = [db for t, db in lv if at <= t < at + reach and db <= below]
             if len(before) * LEVEL_FRAME_S < need or len(after) * LEVEL_FRAME_S < need:
-                joins.append([s.get('seg', i), None, None, 'not enough quiet to read the room on ' + ('either side' if not before and not after else 'the earlier side' if len(before) * LEVEL_FRAME_S < need else 'the later side')])
+                joins.append([j['seg'], None, None, 'not enough quiet to read the room on ' + ('either side' if not before and not after else 'the earlier side' if len(before) * LEVEL_FRAME_S < need else 'the later side')])
                 continue
-            joins.append([s.get('seg', i), round(abs(middle(before) - middle(after)), 2), [round(max(0.0, at - reach), 3), round(at + reach, 3)], round(middle(before), 2), round(middle(after), 2)])
+            joins.append([j['seg'], round(abs(middle(before) - middle(after)), 2), [round(max(0.0, at - reach), 3), round(at + reach, 3)], round(middle(before), 2), round(middle(after), 2)])
         measured = [j[1] for j in joins if j[1] is not None]
         return (max(measured) if measured else None), {
             'joins': joins, 'below_db': below, 'room_tone': tone, 'reach_s': reach,
@@ -959,9 +974,9 @@ def measure(c, cut, ctx):
         # the average blurs each edge of a pause by half its window: quiet_runs gives that back to every run found
         runs = room_and_quiet.quiet_runs([db for _, db in lv], LEVEL_FRAME_S, below, c.get('min_s', 0.01), tone['smooth_s'], lv[0][0])
         gaps = []
-        for i, s in enumerate(tl[1:], 1):
-            value, where = room_and_quiet.join_quiet(runs, s['start'], reach)
-            gaps.append([s.get('seg', i), value, where])
+        for j in cut_timeline.joins(tl):
+            value, where = room_and_quiet.join_quiet(runs, j['t'], reach)
+            gaps.append([j['seg'], value, where])
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
@@ -1165,19 +1180,38 @@ def load_check(raw, rows):
         return err
 
 
+STAGES = ('preview', 'final')
+
+
+def at_stage(checks, rows, stage):
+    """The checks that run at `stage` and the ids left for the other. rows.stages is limits.stages of the format's render-check limits row
+    ({check: 'preview' | 'final'}; the one home of the split, read by rendercheck's --stage too): 'preview' is the cut the person looks at (540
+    rows at most; loudness, sound, timing and placement do not depend on the size), 'final' the cut as delivered (its encode, its size). A
+    check the row names no stage for runs at both; with no stage asked every check runs."""
+    if stage is None:
+        return checks, []
+    if stage not in STAGES:
+        raise Refused(f'stage must be preview or final, not {stage!r}')
+    stages = rows.get('stages') or {}
+    if not isinstance(stages, dict) or any(value not in STAGES for value in stages.values()):
+        raise Refused("rows.stages must be {check id: 'preview' or 'final'}")
+    later = [raw.get('id') for raw in checks if isinstance(raw, dict) and stages.get(raw.get('id')) not in (None, stage)]
+    return [raw for raw in checks if not (isinstance(raw, dict) and raw.get('id') in later)], later
+
+
 def run(req, work):
     t0 = time.monotonic()
     rows = req.get('rows') or {}
     checks = req.get('checks')
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
-    timeline = loaded(req.get('timeline'), 'timeline') or []
-    if isinstance(timeline, dict):
-        # a continued cut's timeline.json is {segments, audio_segments, length_s?}; its segments are this list (Dec 8 2026:
-        # handed whole, its keys were read as segments and checks#measure failed on 'str' object has no attribute 'get')
-        if not isinstance(timeline.get('segments'), list):
-            raise Refused('a timeline given as an object needs segments: [{seg, kind, text, start, dur}]')
-        timeline = timeline['segments']
+    checks, other_stage = at_stage(checks, rows, req.get('stage'))
+    try:
+        # the cutter's timeline: the list, or a continued cut's {segments, audio_segments, length_s?} (Dec 8 2026: handed whole, its keys
+        # were read as segments and checks#measure failed on 'str' object has no attribute 'get'); one reader, the render check's too
+        timeline = cut_timeline.segments(req['timeline']) if req.get('timeline') is not None else []
+    except cut_timeline.NotATimeline as err:
+        raise Refused(str(err))
     if timeline:
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
         # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used
@@ -1200,10 +1234,15 @@ def run(req, work):
     # missing row is named at load, for that check alone
     loaded_checks = {id(raw): load_check(raw, rows) for raw in checks if isinstance(raw, dict)}
     cut = Cut(req, work)
+    kept = ctx['kept'] = Kept(req)
     out = []
     try:
         for raw in checks:
             started = time.monotonic()
+            reused = kept.answer(raw)
+            if reused is not None:
+                out.append(dict(reused, took_s=round(time.monotonic() - started, 3)))
+                continue
             rel = [r for r in RELATIONS if isinstance(raw, dict) and r in raw]
             try:
                 if not isinstance(raw, dict) or not raw.get('id') or not raw.get('measure') or len(rel) != 1:
@@ -1238,11 +1277,13 @@ def run(req, work):
                 except (Refused, KeyError, TypeError, ValueError):
                     length = None
                 out[-1]['where'] = [{'what': w, 'start_s': a, 'end_s': b} for w, a, b in places(c['measure'], detail, length)]
+            kept.keep(raw, out[-1])
         files = cut.files_bytes()
     finally:
         cut.close()
     not_run = [x['id'] for x in out if 'not_run' in x]
     return {'cut': req.get('cut'), 'passed': not not_run and all(x['passed'] is not False for x in out), 'checks': out, 'not_run': not_run,
+            **({'stage': req['stage'], 'left_for_the_other_stage': other_stage} if req.get('stage') else {}),
             'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {}), **({'word_timer': cut.timer} if cut.timer else {})}
 
 
@@ -1273,6 +1314,122 @@ def blake3_hex(*parts):
 
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), default=str).encode()
+
+
+# A measured answer is kept by what it was measured from and reused while that is unchanged (Dec 9 2026: a correction of run 1796769923
+# measured 95.6 s again on a cut whose captions were what changed). A whole check's key is its pin (check_pins: its definition, its rows,
+# this program and what measures it), the BLAKE3 of the cut's own bytes (or its Files identity) and of every input the request hands
+# beside it (KEPT_INPUTS); a segment's key, for a check that measures each timeline segment on its own (span_picture), is the check as
+# read, this program and match-shots.mjs, and the segment's recipe: its timeline entry, its edit spine segments, the edit's encode, the
+# overlay events up in its window and the geometry clips placed in it. So a whole-piece check runs again whenever the cut changed, and a
+# segment check measures only the segments whose recipe changed. Kept in request.reuse.folder, else the run's work place
+# (WF_WORK_PLACE, which wf gives the program of a step) under .kept-results/measure-a-cut; with neither nothing is kept or reused.
+KEPT_KEY = b'measure-a-cut kept 1'
+KEPT_INPUTS = ('timeline', 'spec', 'cut_words', 'geometry', 'framing', 'edit', 'script', 'spoken_forms', 'stage', 'word_timer')
+
+
+def content_identity(value):
+    """the BLAKE3 of a file's bytes when value names a file, else of the JSON value itself"""
+    if isinstance(value, str) and Path(value).is_file():
+        import blake3
+        h = blake3.blake3()
+        with open(value, 'rb') as f:
+            for chunk in iter(lambda: f.read(1 << 20), b''):
+                h.update(chunk)
+        return h.hexdigest()
+    return blake3_hex(canonical(value))
+
+
+def overlapping(a, b, start, end):
+    """whether [a, b) (b None: to the end of the cut) meets [start, end)"""
+    return a is not None and float(a) < end and (b is None or float(b) > start)
+
+
+class Kept:
+    """the measured answers kept by their keys (see KEPT_KEY): answer(raw) and keep(raw, entry) for a whole check, segment(key) and
+    keep_segment(key, entry) for one segment of a segment check, segment_key(c, ctx, s) for that key"""
+
+    def __init__(self, req):
+        given = (req.get('reuse') or {}).get('folder')
+        place = os.environ.get('WF_WORK_PLACE')
+        self.folder = Path(given) if given else (Path(place) / '.kept-results' / 'measure-a-cut' if place else None)
+        self.keys, self.code = {}, None
+        if self.folder is None:
+            return
+        cut = req.get('cut')
+        try:
+            if isinstance(cut, str) and IDENTITY.match(cut):
+                cut_identity = cut
+            elif isinstance(cut, str) and Path(cut).is_file():
+                cut_identity = content_identity(cut)
+            else:
+                return  # a URL names no bytes: nothing is kept for it
+            pins = check_pins(req)
+            inputs = blake3_hex(canonical({k: content_identity(req[k]) for k in KEPT_INPUTS if req.get(k) is not None}))
+        except (Refused, OSError, ImportError):
+            return
+        for raw in req.get('checks') or []:
+            if isinstance(raw, dict) and raw.get('id') in pins:
+                self.keys[raw['id']] = '1f:' + blake3_hex(KEPT_KEY, pins[raw['id']].encode(), cut_identity.encode(), inputs.encode())
+        self.code = blake3_hex(Path(__file__).read_bytes(), PICTURES.read_bytes() if PICTURES.is_file() else b'')
+
+    def _read(self, key):
+        if not key or self.folder is None:
+            return None
+        try:
+            kept = json.loads((self.folder / (key.replace(':', '-') + '.json')).read_text())
+        except (OSError, ValueError):
+            return None
+        return kept['entry'] if isinstance(kept, dict) and kept.get('key') == key else None
+
+    def _write(self, key, entry):
+        if not key or self.folder is None:
+            return
+        self.folder.mkdir(parents=True, exist_ok=True)
+        path = self.folder / (key.replace(':', '-') + '.json')
+        part = path.with_suffix('.part')
+        part.write_text(json.dumps({'key': key, 'entry': entry}))
+        os.replace(part, path)
+
+    def answer(self, raw):
+        key = self.keys.get(raw.get('id')) if isinstance(raw, dict) else None
+        entry = self._read(key)
+        return None if entry is None else dict(entry, reused_from=key)
+
+    def keep(self, raw, entry):
+        self._write(self.keys.get(raw.get('id')), {k: v for k, v in entry.items() if k != 'took_s'})
+
+    def segment_key(self, c, ctx, s):
+        """the key of one timeline segment's measure, or None when its recipe is not known (no edit, no spine segment for its span)"""
+        if self.code is None or not s.get('span'):
+            return None
+        try:
+            edit = loaded(cutter_files(ctx)['edit'], 'edit')
+            geometry = loaded(ctx.get('geometry'), 'geometry') if ctx.get('geometry') else {}
+        except (Refused, OSError, ValueError, ImportError):
+            return None
+        events = ctx.get('events')
+        if not isinstance(edit, dict) or isinstance(events, Refused):
+            return None
+        start = float(s['start'])
+        end = start + float(s['dur'])
+        spine = [x for x in (edit.get('spine') or {}).get('segments') or []
+                 if x.get('id') == s['span'] or x.get('stacked_on') == s['span'] or str(x.get('id', '')).startswith(s['span'] + ':')]
+        if not spine:
+            return None
+        recipe = {'segment': s, 'spine': spine, 'encode': edit.get('encode'),
+                  'events': [e for e in events or [] if overlapping(e.get('at'), e.get('out'), start, end)],
+                  'geometry': {'frame': (geometry or {}).get('frame'),
+                               'clips': [r for r in (geometry or {}).get('clips') or []
+                                         if r.get('at') is not None and overlapping(r['at'], float(r['at']) + float(r.get('secs') or 0), start, end)]}}
+        return '1f:' + blake3_hex(KEPT_KEY, b'segment', self.code.encode(), canonical(c), canonical(recipe))
+
+    def segment(self, key):
+        entry = self._read(key)
+        return None if entry is None else dict(entry, reused_from=key)
+
+    def keep_segment(self, key, entry):
+        self._write(key, entry)
 
 
 def check_pins(req):

@@ -47,7 +47,7 @@ import { offeredRow } from './offered-rows';
 // (part.json `offers`), so the page holds none here; a tool's own screen opens through that tool's descriptor.
 import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import type { ToolInputSchema } from '../../../../workspace-screens/web/src/workspace/tool-inputs';
+import type { ToolInputSchema } from './tool-inputs';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { codeFailedState, preserveScreenInputs, type ScreenProps, type Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';

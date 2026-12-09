@@ -205,7 +205,8 @@
     "show/workspace/open-screen.ts",
     "show/workspace/board-of.tsx",
     "show/workspace/menu-rows.tsx",
-    "show/workspace/surfaces.json"
+    "show/workspace/surfaces.json",
+    "show/workspace/add-pages.tsx"
   ],
   "workspace_pages": {
     "page_once": [

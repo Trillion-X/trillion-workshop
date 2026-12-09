@@ -55,6 +55,35 @@
       "overlay_b"
     ]
   },
+  "seen": {
+    "shot": 0.5,
+    "insert": 1.0,
+    "freeze": 1.0,
+    "slow": 1.0,
+    "graphic": 1.0,
+    "text": 1.5
+  },
+  "cut_placement": {
+    "edit_globs": ["{id}.edit.json"],
+    "panels": [
+      {"name": "the whole frame", "x": 0, "y": 0, "w": 1, "h": 1},
+      {"name": "the top half", "x": 0, "y": 0, "w": 1, "h": 0.5},
+      {"name": "the bottom half", "x": 0, "y": 0.5, "w": 1, "h": 0.5}
+    ],
+    "sample_long_px": 96,
+    "tile_px": [9, 12],
+    "tile_diff": 10,
+    "cut_share": 0.4,
+    "cut_ratio": 4,
+    "window_frames": 3,
+    "still_floor": 0.4,
+    "insert_match": 0.5,
+    "rest_frames": 3,
+    "moving_tiles": 3,
+    "moving_ratio": 1.6,
+    "alpha_threshold": 8,
+    "alpha_dilate_frames": 3
+  },
   "joins": {
     "window_frames_before": 3,
     "window_frames_after": 8,
@@ -186,10 +215,6 @@
       "box_h",
       "box_h2"
     ],
-    "timeline_box_types": [
-      "box_j",
-      "box_k"
-    ],
     "bad_trailing_chars": ",;:-—–…",
     "dangling_words": [
       "and",
@@ -267,10 +292,15 @@
     "erase_area_frac": 0.7,
     "erase_inside_frac": 0.85
   },
+  "caption_tail": {
+    "hold_to_end_s": 2,
+    "tolerance_s": 0.05,
+    "alpha_threshold": 230,
+    "min_cover_frac": 0.5
+  },
   "dwell": {
     "min_cover_frac": 0.002,
     "gap_s": 0.3,
-    "min_hold_s": 1.5,
     "s_per_word": 0.25,
     "s_per_item": 0.4,
     "dense_words": 14,
@@ -344,7 +374,14 @@
       "overlay_b",
       "overlay_b2",
       "figure_s"
-    ]
+    ],
+    "slow_below": 0.95,
+    "sample_long_px": 96,
+    "same_diff": 0.2,
+    "move_diff": 1.0,
+    "cut_ratio": 3,
+    "window_frames": 3,
+    "freeze_min_frames": 3
   },
   "type_sync": {
     "type_on_keys": [
@@ -418,6 +455,16 @@
     "lighter_min_diff": 10,
     "darker_min_diff": 60
   },
+  "comparison_sync": {
+    "max_frames": 1,
+    "python": "python3",
+    "checkpoint": "/models/pose.pt",
+    "shell": null,
+    "device": "cpu",
+    "height": 640,
+    "min_speed": 0.2,
+    "min_arc": 0.65
+  },
   "movement": {
     "pad_px": 12,
     "land_s": 0.5,
@@ -474,6 +521,19 @@
     "click_hf_hz": 3000,
     "click_min_hf_share": 0.35,
     "click_min_crest": 25
+  },
+  "mix_repeats": {
+    "highpass_hz": 1500,
+    "envelope_s": 0.02,
+    "window_s": 1.0,
+    "hop_s": 0.25,
+    "min_period_s": 0.1,
+    "max_period_s": 1.0,
+    "min_z": 10,
+    "peak_merge_s": 0.002,
+    "period_tolerance_s": 0.002,
+    "bridge_s": 1.0,
+    "min_run_s": 1.0
   },
   "sound_loops": {
     "max_gap_s": 2.5,
@@ -909,6 +969,20 @@
       "object_cutout"
     ]
   },
+  "serves_about": {
+    "model": "a-local-model",
+    "endpoint": "http://127.0.0.1:11434/api/generate",
+    "timeout_s": 60,
+    "attempts": 2,
+    "backoff_s": 1,
+    "keep_alive": "5m",
+    "slow_at_most": 0.55,
+    "cover_at_least": 0.8,
+    "instant_slack_s": 0.15,
+    "movement_frac": 0.25,
+    "motion_width": 96,
+    "prompt": "A part of a video is about: {about}\nOne edit operation on this part is {operation}.\nWhat the chosen techniques say they fit: {fits_when}\nAnswer with JSON only: {{\"scope\": \"whole_movement\", \"instant\" or \"none\", \"serves\": true or false, \"why\": \"...\", \"corrected_to\": \"...\"}}"
+  },
   "bridge": {
     "model": "a-local-model",
     "endpoint": "http://127.0.0.1:11434/api/generate",
@@ -988,5 +1062,82 @@
     "min_hold_s": 0.5,
     "mouth_open_warn": 0.35,
     "mouth_min_hold_s": 2.0
+  },
+  "safe_zone": {
+    "_why": "The person's correction, Dec 9 2026: text, labels and graphics stay inside each vertical platform safe zone; the picture stays full screen. The zone is the all-vertical-platforms safe_zone row (things, kind safe_zone).",
+    "zone": {
+      "covered": [
+        {
+          "x0": 885,
+          "x1": 1080,
+          "y0": 0,
+          "y1": 1920,
+          "name": "right_band",
+          "from": [
+            "pinterest-idea-ad",
+            "pinterest-video-pin"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 1080,
+          "y0": 1130,
+          "y1": 1920,
+          "name": "bottom_band",
+          "from": [
+            "pinterest-video-pin"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 120,
+          "y0": 0,
+          "y1": 1920,
+          "name": "left_band",
+          "from": [
+            "tiktok",
+            "tiktok-in-feed-ad"
+          ]
+        },
+        {
+          "x0": 780,
+          "x1": 1080,
+          "y0": 840,
+          "y1": 1920,
+          "name": "action_column",
+          "from": [
+            "tiktok",
+            "tiktok-in-feed-ad"
+          ]
+        },
+        {
+          "x0": 0,
+          "x1": 1080,
+          "y0": 0,
+          "y1": 288,
+          "name": "top_band",
+          "from": [
+            "youtube-shorts",
+            "youtube-shorts-ad"
+          ]
+        }
+      ],
+      "x0": 120,
+      "x1": 780,
+      "y0": 288,
+      "y1": 1130,
+      "frame": {
+        "width": 1080,
+        "height": 1920
+      },
+      "rows": [
+        "thing:owner:safe_zone:all-vertical-platforms"
+      ]
+    },
+    "alpha_threshold": 230,
+    "min_px": 4,
+    "min_run_s": 0.2,
+    "bleed_area_frac": 0.3,
+    "match_rms_max": 40
   }
 }

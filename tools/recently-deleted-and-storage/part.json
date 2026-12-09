@@ -7,6 +7,7 @@
   },
   "public": [
     "file-type.mjs",
-    "workspace/file-previews.json"
+    "workspace/file-previews.json",
+    "set-aside.ts"
   ]
 }

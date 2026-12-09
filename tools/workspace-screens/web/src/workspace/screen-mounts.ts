@@ -20,7 +20,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 // Each screen's code is its own file, fetched the first time the screen opens (lazy-screen.ts).
 export const screens: Record<string, WarmMount> = {
   'screens-together': lazyScreen(() => import('../../../../screens/web/src/workspace/screen-own-arrangement'), module => module.mountScreensTogether),
-  guide: lazyScreen(() => import('./guide-screens'), module => module.mountGuideScreen),
+  guide: lazyScreen(() => import('../../../../screens/web/src/workspace/guide-screens'), module => module.mountGuideScreen),
   // Every tool that carries its own screen opens here (tool:screens, web/src/workspace/tool-screen.tsx); an app-entry screen mounts one of these.
   'tool-screen': lazyScreen(() => import('../../../../screens/web/src/workspace/tool-screen'), module => (element: HTMLElement, props: ScreenProps) => module.mountToolScreen(element, props, screens)),
   // The one notification center (tools/ui): its screen, and the short live feed its bell shows on hover. The panel and
@@ -28,7 +28,7 @@ export const screens: Record<string, WarmMount> = {
   notifications: lazyScreen(() => import('../../../../ui/show/coss/notification-panel'), module => (element: HTMLElement) => module.mountNotificationPanel(element, { recordFilter })),
   'notifications-preview': lazyScreen(() => import('../../../../ui/show/coss/notification-panel'), module => (element: HTMLElement) => module.mountNotificationPanel(element, { compact: true })),
   // The message box every screen can open (global-composer.tsx): its row floats it over the work in a layer.
-  'message-box': lazyScreen(() => import('./global-composer'), module => module.mountMessageBoxScreen),
+  'message-box': lazyScreen(() => import('../../../../messages-screen/web/src/workspace/global-composer'), module => module.mountMessageBoxScreen),
   // The grants screen of tool:share-anything (show/workspace/door-grant-screen.tsx): keeps, lists and stops a grant on one of the person's own computers.
   'door-grant': lazyScreen(() => import('../../../../share-anything/show/workspace/door-grant-screen'), module => module.mountDoorGrantScreen),
   // Find anything, the screen of tool:find-anything-from-one-box (show/workspace-find.tsx): its row floats it in the middle in its own layer; Cmd+K opens it.
