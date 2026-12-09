@@ -250,6 +250,27 @@ test('a kept history built to a commit that is not an ancestor is read again in 
   assert.equal(asPlain(rebuilt), asPlain(full));
 });
 
+test('an untracked file holding bytes origin keeps at another path is named stale; held, empty, edited and unrelated ones are kept', () => {
+  const env = setup();
+  write(env.shared, { 'dup/a.txt': 'a one\n', 'old/keep.txt': 'a one\n', 'blank.txt': '', 'mine.txt': 'a mine\n' });
+  for (const p of ['dup/a.txt', 'old/keep.txt', 'blank.txt', 'mine.txt']) age(join(env.shared, p));
+  writeFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.hold.json'), '["old/"]\n');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.removal_entries.map((e) => e.path), [join(env.shared, 'dup/a.txt')]);
+  const entry = result.removal_entries[0];
+  assert.equal(entry.origin.path, 'a.txt');
+  assert.equal(execFileSync('git', ['-C', env.shared, 'show', `${entry.origin.commit}:${entry.origin.path}`], { encoding: 'utf8' }), 'a one\n');
+  assert.equal(read(env, 'dup/a.txt'), 'a one\n');
+  assert.equal(result.kept.map((k) => k.path).sort().join(), 'blank.txt,mine.txt,old/keep.txt');
+});
+
+test('an untracked file edited in the last 120 seconds is not named stale', () => {
+  const env = setup();
+  write(env.shared, { 'dup/a.txt': 'a one\n' });
+  const result = keepCurrent(env.shared, { now: new Date() });
+  assert.deepEqual(result.removal_entries, []);
+});
+
 test('commits not on origin are saved in the rescue ref and reported', () => {
   const env = setup();
   write(env.shared, { 'local.txt': 'local\n' });
