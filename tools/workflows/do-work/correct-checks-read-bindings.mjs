@@ -64,13 +64,17 @@ function changeGather(step,rule) {
 function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
+  // A key reaches into an object by its name and into a list by its position (a whole number written as text, such as the
+  // program text of an inline step at config.input.argv.2); a list's value is only ever replaced, never removed.
+  const reaches=(holder,key)=>holder&&typeof holder==='object'&&Object.hasOwn(holder,key)&&(!Array.isArray(holder)||/^(0|[1-9]\d*)$/.test(key));
   let holder=step;
   for(const key of path.slice(0,-1)) {
-    if(!holder||typeof holder!=='object'||Array.isArray(holder)||!Object.hasOwn(holder,key))throw new Error('change_path_missing');
+    if(!reaches(holder,key))throw new Error('change_path_missing');
     holder=holder[key];
   }
-  if(!holder||typeof holder!=='object'||Array.isArray(holder))throw new Error('change_path_missing');
+  if(!holder||typeof holder!=='object')throw new Error('change_path_missing');
   const key=path.at(-1);
+  if(Array.isArray(holder)&&!reaches(holder,key))throw new Error('change_path_missing');
   if(Object.hasOwn(change,'text_before')) {
     const text=holder[key];
     if(typeof text!=='string'||typeof change.text_before!=='string'||!change.text_before||typeof change.text_after!=='string'
@@ -81,6 +85,7 @@ function changeAtPath(step,change) {
   const had=Object.hasOwn(holder,key);
   if(had!==Object.hasOwn(change,'value_before')||(had&&!same(holder[key],change.value_before)))throw new Error('change_value_changed');
   if(Object.hasOwn(change,'value_after'))holder[key]=structuredClone(change.value_after);
+  else if(Array.isArray(holder))throw new Error('change_list_value_removed');
   else delete holder[key];
 }
 
@@ -92,7 +97,11 @@ export function correctedDefinition(before,rule) {
   if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
   let changed=false;
   for(const part of rule.steps??[rule]) {
-    const matches=definition.steps.filter(step=>step.id===part.step);
+    // `inside` names a workflow the recipe carries in its `uses` (a step of that inline workflow); without it the step is the recipe's own.
+    const holder=part.inside===undefined?definition:definition.uses?.filter(used=>used?.id===part.inside);
+    const steps=part.inside===undefined?holder.steps:holder.length===1&&Array.isArray(holder[0].steps)?holder[0].steps:null;
+    if(!steps)throw new Error('inside_workflow_missing_or_duplicated');
+    const matches=steps.filter(step=>step.id===part.step);
     if(matches.length!==1)throw new Error('step_missing_or_duplicated');
     const step=matches[0];
     if(hash(step)===part.corrected_step_sha256)continue;
