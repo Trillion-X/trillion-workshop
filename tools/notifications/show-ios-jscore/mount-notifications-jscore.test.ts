@@ -18,7 +18,7 @@ import { buildActionPayload } from '../do-work/save-setting';
 
 type JsonRecord = Record<string, unknown>;
 
-const JSCORE_DIR = join(process.cwd(), 'packages/notifications/show-ios-jscore');
+const JSCORE_DIR = __dirname;
 const SOURCE = readFileSync(join(JSCORE_DIR, 'mount-notifications-jscore.js'), 'utf8');
 
 interface JscoreApi {
