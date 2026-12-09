@@ -12,7 +12,6 @@
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/records-door",
-          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/ui",
           "trillion-workshop/workflows"
@@ -261,7 +260,6 @@
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/records-door",
-          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/ui",
           "trillion-workshop/workflows"
