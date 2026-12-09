@@ -29,6 +29,7 @@
     "first-answers": "first-answers.json"
   },
   "exports": {
+    "plan-cards.mjs": "web/src/plan-cards.mjs",
     "first-answers.json": "web/src/workspace/first-answers.json",
     "files-door.mjs": "web/src/workspace/files-door.mjs",
     "files-owner.json": "web/src/workspace/files-owner.json"
