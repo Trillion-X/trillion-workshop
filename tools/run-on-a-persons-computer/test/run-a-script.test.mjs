@@ -144,7 +144,7 @@ test('a script that calls tool:run-a-script is refused at once, and cannot catch
 
 test('a result over the one result cap is refused, and one at the cap is answered', async () => {
   const cap = limits.limits.result_chars;
-  assert.equal((await runAScript({ code: `return 'x'.repeat(${cap + 100});` }, fakeHost())).error, `The script's result is larger than ${cap} characters.`);
+  assert.equal((await runAScript({ code: "return 'x'.repeat(300000);" }, fakeHost())).error, `The script's result is larger than ${cap} characters.`);
   assert.equal((await runAScript({ code: `return 'x'.repeat(${cap - 2});` }, fakeHost())).result.length, cap - 2);
 });
 
