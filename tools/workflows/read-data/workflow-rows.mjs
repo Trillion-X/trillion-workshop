@@ -127,3 +127,21 @@ export function definitionsOf(recipeId, rows = workflowRows()) {
   const { uses = [], ...definition } = typeof row.definition === 'string' ? JSON.parse(row.definition) : row.definition;
   return [definition, ...uses];
 }
+
+/**
+ * A test's definitions of one workflow, or why it cannot have them here: `{ definitions, skip }`. The rows are the person's,
+ * read through the engine (tool:run-sql-in-my-database on the database wf names); a computer that cannot reach them answers
+ * `skip` with the reason, so a test of the row's content is skipped there by name and runs wherever the rows are reachable;
+ * rows that were read but hold no such row fail as definitionsOf does.
+ */
+export function reachedDefinitions(recipeId, read = () => workflowRows()) {
+  let rows;
+  try {
+    rows = read();
+  } catch (error) {
+    if (!(error instanceof NoRowsReachable)) throw error;
+    return { definitions: [], skip: `needs the person's workflow_recipes row ${recipeId}, read through the engine: ${error.message}` };
+  }
+  // The rows were read: a row that is not among them is a failure, never a skip.
+  return { definitions: definitionsOf(recipeId, rows), skip: false };
+}
