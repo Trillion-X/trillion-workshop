@@ -696,3 +696,41 @@ test('a task addressed to an actor is taken by a caller acting for that actor, w
     assert.deepEqual(pick(task(fake, `${TASK}step`), ['taken_by', 'taken_for']), { taken_by: 'ai:north', taken_for: 'ai:south' });
   } finally { await fake.close(); }
 });
+
+
+test('a persisted native waiting step uses its full event identity for read, take and release', async () => {
+  const event = `${'a'.repeat(128)}:current-copy#review/review:${'b'.repeat(64)}`;
+  const id = `${TASK}step-${event}`;
+  const value = { title: 'Review', description: 'Review the structured answer', status: 'To do',
+    assignees: ['ai:north'], sent_by: 'ai:south', priority: 'medium', sent_at: new Date(T0).toISOString(),
+    told_as: { source: 'workflow-step-answered', event_id: event } };
+  const { fake, store } = await account([...AIS, { id, type: 'calendar-task', value }]);
+  assert.ok(id.length > RULES.limits.id_chars);
+  assert.equal((await see({ input: { id } }, { store: store(), now: at(0) })).tasks[0].id, id);
+  const denied = await take({ input: { id, as: 'ai:south' } }, { store: store(), now: at(0) });
+  assert.equal(denied.taken, null);
+  assert.equal(task(fake, id).status, 'To do');
+  const claimed = await take({ input: { id, as: 'ai:north' }, task: { request_key: 'native-long-id-take' } }, { store: store(), now: at(0) });
+  assert.equal(claimed.taken.id, id);
+  assert.equal(task(fake, id).taken_by, 'ai:north');
+  const released = await move({ input: { id, as: 'ai:north', action: 'release', words: 'Return to queue' }, task: { request_key: 'native-long-id-release' } }, { store: store(), now: at(1) });
+  assert.equal(released.moved, true);
+  assert.equal(task(fake, id).status, 'To do');
+  assert.deepEqual(task(fake, id).told_as, value.told_as);
+});
+
+test('long task identities still refuse unrelated, missing, mismatched or over-limit envelopes', async () => {
+  const event = `${'a'.repeat(128)}:review:${'b'.repeat(64)}`;
+  const id = `${TASK}step-${event}`;
+  const base = { title: 'Review', status: 'To do', assignees: ['ai:north'] };
+  for (const [key, value] of [
+    [`${TASK}${'x'.repeat(230)}`, base],
+    [id, { ...base, told_as: { source: 'workflow-step-answered', event_id: event + 'x' } }],
+    [id, { ...base, told_as: { source: 'unrelated', event_id: event } }],
+    [id, null],
+    [`${TASK}step-${'x'.repeat(RULES.limits.workflow_step_id_chars)}`, { ...base, told_as: { source: 'workflow-step-answered', event_id: 'x'.repeat(RULES.limits.workflow_step_id_chars) } }],
+  ]) {
+    const { store } = await account(value ? [...AIS, { id: key, type: 'calendar-task', value }] : AIS);
+    await assert.rejects(see({ input: { id: key } }, { store: store(), now: at(0) }), /at most/);
+  }
+});
