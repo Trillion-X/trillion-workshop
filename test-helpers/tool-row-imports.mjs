@@ -43,6 +43,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { MODULES, SCRIPTS_NOT_NEEDED, treeOf } from './pinned-files.mjs';
 import { CARD, programOf } from './tool-rows.mjs';
+import { programRequestsIn, requestsIn, isCode, isRelative } from '../tools/move-code-between-trees/read-data/imports.mjs';
 
 const SYSTEM_DATA = 'test-helpers/tool-row-imports.json';
 const PINNED_FILES = 'pinned-files.json';
@@ -121,7 +122,7 @@ export const loadsOf = (src) => {
 };
 
 
-export function toolRowFindings({ repo, ref = 'HEAD' }) {
+export function toolRowFindings({ repo, ref = 'HEAD', discoverPrograms = false }) {
   const REF = ref;
 // Read-only: for every ai-tool-descriptor row in trillion-workshop origin/main,
 // follow static relative imports from the row's declared files and report any
@@ -223,7 +224,9 @@ const systemNames = new Set(JSON.parse(text(SYSTEM_DATA)).provided_by_the_system
 // Rows the function-level walk over-reports, each with the reason a reader checked it: they need no records descriptor.
 const doorExceptions = new Set(text(DOOR_EXCEPTIONS) === null ? [] : Object.keys(JSON.parse(text(DOOR_EXCEPTIONS)).rows));
 const lockPackages = JSON.parse(text(LOCKFILE)).packages ?? {};
-const pinnedPackages = JSON.parse(text(PINNED_FILES) ?? '{}').packages ?? {};
+const pinnedManifest = JSON.parse(text(PINNED_FILES) ?? '{}');
+const pinnedPackages = pinnedManifest.packages ?? {};
+const pinnedPrograms = pinnedManifest.programs ?? {};
 // The Python standard library, the modules a Python file imports without a package; and the pinned packages a Python module name
 // resolves to (import name -> pinned-files.json package), with the packages each pinned package needs (its wheels' requirements).
 const pythonData = JSON.parse(text(SYSTEM_DATA));
@@ -442,6 +445,72 @@ function layOnce(items) {
     if (paths.length) out.push(paths.length === item.paths.length ? item : { ...item, paths });
   }
   return out;
+}
+
+
+/** The existing source tree and row layout resolve executable references. The entry graph is NOT
+ *  the set of all files packed in a row: a neighboring, unused script must not add a program.
+ *  References from JS/TS are source evidence, not authority or proof of every possible runtime call.
+ *  The only names projected are exact shared pins. Unknown, computed, conditional row variants,
+ *  opaque native code and unresolvable module requests require a separate mediated execution path.
+ *  Preserve explicit row overrides and do not turn caller input or mere file proximity into grants.
+ */
+const parsedProgramFiles = new Map();
+function programSource(ws) {
+  if (parsedProgramFiles.has(ws)) return parsedProgramFiles.get(ws);
+  const src = text(ws);
+  let result = null;
+  if (typeof src === 'string' && isCode(ws)) {
+    try {
+      result = { modules: requestsIn(src, { runtimeOnly: true }), programs: src.includes('child_process') ? programRequestsIn(src) : [] };
+    } catch (error) {
+      result = { modules: [], programs: [], refused: String(error.message ?? error).slice(0, 300) };
+    }
+  }
+  parsedProgramFiles.set(ws, result);
+  return result;
+}
+
+function programReferencesOf(desc, covers) {
+  const refs = [], uses = new Set();
+  const invoke = desc.invoke;
+  const argv = programOf(invoke);
+  // Input-selected companion ceilings and variant invocations retain their own owner-defined
+  // selection. We do not flatten every possible variant into a mandatory list.
+  if (invoke.kind !== 'container' || invoke.programs_named_by_input === true || invoke.by_input || !argv.length) return { refs, uses: [] };
+  const first = argv.findIndex((word, index) => index > 0 && typeof word === 'string' && !word.startsWith('-') && isCode(word));
+  if (first < 0) return { refs, uses: [] };
+  const installed = path.posix.resolve(invoke.workdir ?? '/', argv[first]);
+  const entry = toWorkshop(installed, covers);
+  if (!entry || !fileSet.has(entry.ws)) return { refs, uses: [] };
+  const pending = [installed], seen = new Set();
+  while (pending.length) {
+    const place = pending.pop();
+    if (seen.has(place)) continue;
+    seen.add(place);
+    const source = toWorkshop(place, covers);
+    if (!source || !fileSet.has(source.ws)) continue;
+    const parsed = programSource(source.ws);
+    if (!parsed) continue;
+    if (parsed.refused) refs.push({ source: source.ws, name: null, deferred: 'source-parse-refused', detail: parsed.refused });
+    for (const request of parsed.programs) {
+      const named = typeof request.name === 'string' && Object.hasOwn(pinnedPrograms, request.name);
+      const explicit = typeof request.name === 'string' && Object.hasOwn(invoke.programs ?? {}, request.name);
+      refs.push({ source: source.ws, ...request, deferred: request.deferred ?? (named || explicit ? null : 'no-shared-program-pin') });
+      if (named && !request.deferred && !explicit) uses.add(request.name);
+    }
+    for (const request of parsed.modules) {
+      // A URL construction or resolve-only query is not proof of loading a module.
+      if (!['static', 'effect', 'dynamic', 'require'].includes(request.how) || !isRelative(request.specifier)) continue;
+      const target = resolveRel(place, request.specifier.split(/[?#]/, 1)[0]);
+      for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
+        const candidate = target + suffix;
+        const mapped = toWorkshop(candidate, covers);
+        if (mapped && fileSet.has(mapped.ws) && isCode(mapped.ws)) { pending.push(candidate); break; }
+      }
+    }
+  }
+  return { refs, uses: [...uses].sort() };
 }
 
 function checkRow(rowFile, desc) {
@@ -729,7 +798,7 @@ function checkRow(rowFile, desc) {
     if (existing) items[items.indexOf(existing)] = { ...existing, packages: [...existing.packages, ...missing] };
     else items.push({ packages: missing, at });
   }
-  return { findings, items: layOnce(items) };
+  return { findings, items: layOnce(items), ...(discoverPrograms ? { programReferences: programReferencesOf(desc, covers) } : {}) };
 }
 
 const results = [];
@@ -739,8 +808,8 @@ for (const rf of toolRowFiles) {
   try { rows = rowsOfToolFile(rf); } catch (e) { results.push({ row_file: rf, error: 'json-parse ' + e.message }); continue; }
   for (const d of rows) {
     if (!d.invoke) { if (d.kind === ROW_KIND) results.push({ row_file: rf, id: d.id, status: d.status, note: 'no invoke' }); continue; }
-    const { findings, items } = checkRow(rf, d);
-    results.push({ row_file: rf, id: d.id, status: d.status, kind: d.invoke.kind, workdir: d.invoke.workdir ?? null, run: d.invoke.run ?? [], package_files: (d.invoke.files?.package_files || []).length, findings, items });
+    const { findings, items, programReferences } = checkRow(rf, d);
+    results.push({ row_file: rf, id: d.id, status: d.status, kind: d.invoke.kind, workdir: d.invoke.workdir ?? null, run: d.invoke.run ?? [], package_files: (d.invoke.files?.package_files || []).length, findings, items, ...(programReferences ? { programReferences } : {}) });
   }
 }
 const byRow = {};
@@ -760,3 +829,11 @@ export const packageFilesByRow = (args) => toolRowFindings(args).byRow;
 export const refusedModules = (args) => toolRowFindings(args).results.flatMap(row => (row.findings || [])
   .filter(f => f.kind === 'module-tree-refused')
   .map(f => `${row.id} ${f.spec}: ${f.why}`));
+
+// Derived runtime names only: the source's shared pins remain the one place that chooses a provider,
+// version and checksum. This is written by the existing pin publisher, never by an AI per tool.
+export function programUsesByRow(args) {
+  return Object.fromEntries(toolRowFindings({ ...args, discoverPrograms: true }).results
+    .filter(row => row.programReferences?.uses.length)
+    .map(row => [row.id, row.programReferences.uses]).sort(([a], [b]) => a.localeCompare(b)));
+}
