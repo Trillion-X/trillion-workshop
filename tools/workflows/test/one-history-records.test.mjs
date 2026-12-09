@@ -15,6 +15,7 @@ const changeAt = (rule, step, ...keys) => rule.steps.find(part => part.step === 
 function fits(schema, value) {
   if (schema.anyOf && !schema.anyOf.some(branch => fits(branch, value))) return false;
   if (schema.enum) return schema.enum.includes(value);
+  if (schema.minItems && (!Array.isArray(value) || value.length < schema.minItems)) return false;
   if (Array.isArray(schema.type) && schema.type.includes('null') && value === null) return true;
   if (schema.type === 'string' || schema.pattern) {
     if (typeof value !== 'string') return false;
@@ -105,7 +106,8 @@ test('publish keeps the accepted release, the variants and the tries as refs; le
 test('every record names its recipe, a source key and the hashes of the steps it was reviewed against', () => {
   for (const name of ['keep-media-edits-and-versions-keeps-each-snapshot-as-a-version', 'person-sees-names-the-version-shown', 'publish-and-learn-keep-the-piece-history',
     'edit-keep-records-the-cut-on-the-piece-history', 'edit-keep-records-the-cut-on-the-piece-history-standalone',
-    'fix-once-keeps-the-fix-on-the-piece-history', 'a-correction-names-the-version-it-corrects']) {
+    'fix-once-keeps-the-fix-on-the-piece-history', 'a-correction-names-the-version-it-corrects',
+    'edit-steps-name-each-derived-source', 'fix-once-names-each-derived-source']) {
     const rule = JSON.parse(fs.readFileSync(new URL(`../corrections/${name}.json`, import.meta.url), 'utf8'));
     assert.match(rule.recipe, /^workflow:/);
     assert.ok(rule.source_key);
@@ -153,5 +155,21 @@ test('a correction names the version the person saw: a kept thing by its version
     assert.equal(fits(schema, seen), false, 'the version is never left out');
     assert.equal(fits(schema, { ...seen, version: 'v25' }), false, 'a label is not a version id');
     assert.match(changeAt(rule, 'say-each-rule', 'config', where, 'do').text_after, /bad\.version is the version id they saw/);
+  }
+});
+
+test('each edit step answers derived: a source made from originals names its tool, recipe and originals', () => {
+  for (const [name, steps] of [['edit-steps-name-each-derived-source', ['edit', 'edit#again', 'edit#continue']], ['fix-once-names-each-derived-source', ['edit#fix']]]) {
+    const rule = record(name);
+    assert.deepEqual(rule.steps.map(part => part.step), steps);
+    for (const part of rule.steps) {
+      const schema = part.changes.find(change => change.path.at(-1) === 'derived').value_after;
+      const crop = { path: 'out-26/crop-03-whole.mp4', made_from: { tool: 'tool:continue-an-existing-cut', recipe: { op: 'change-framing' }, from: [version] } };
+      assert.equal(fits(schema, [crop]), true);
+      assert.equal(fits(schema, [{ path: crop.path }]), false, 'made_from is required');
+      assert.equal(fits(schema, [{ ...crop, made_from: { ...crop.made_from, from: [] } }]), false, 'it names the originals it is made from');
+      assert.equal(fits(schema, [{ ...crop, made_from: { ...crop.made_from, tool: 'by hand' } }]), false, 'a tool or workflow makes it');
+      assert.match(part.changes.find(change => change.path.at(-1) === 'do').text_after, /Answer derived/);
+    }
   }
 });

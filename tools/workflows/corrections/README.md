@@ -247,6 +247,10 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
 - `a-correction-names-the-version-it-corrects.json` (workflow:make-a-correction-hold-everywhere, `say-each-rule`): each rule's
   bad case answers `version`, the version id of the kept thing the person saw (null only when their case is not a kept thing), so a
   correction names the version it corrects.
+- `edit-steps-name-each-derived-source.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, `edit#continue`) and
+  `fix-once-names-each-derived-source.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`): each step answers `derived`, every
+  source of its edit that is not an original in Files with `made_from` {tool, recipe, from}. The keeper records it in the version
+  (its bytes never go to Files) and refuses by name a source that is neither, so a version is remade on any computer.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
 
 The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
