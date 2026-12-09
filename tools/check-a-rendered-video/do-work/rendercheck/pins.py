@@ -30,6 +30,7 @@ CHECK_MODULES = {
     'face': 'face',
     'exits': 'exits',
     'dwell': 'dwell',
+    'caption-tail': 'caption_tail',
     'type-sync': 'type_sync',
     'cutout-bottom': 'cutout_bottom',
     'backing': 'backing',

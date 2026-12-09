@@ -91,6 +91,7 @@ Exit code 1 when any check is FAIL (WARN does not fail), 2 when there is nothing
 | `face` | Graphics that cover or crowd the speaker's face | A face detector on sampled frames against the overlay's alpha. |
 | `exits` | A graphic that vanishes on screen instead of leaving through the frame edge | Each connected shape of the overlay's alpha followed to where it ends. |
 | `dwell` | A finished graphic that leaves before it can be read | Seconds on screen after the last element lands, against the words and items on it. |
+| `caption-tail` | The last caption going away a moment before the picture ends (it stays to the end when the picture runs on by no more than `caption_tail.hold_to_end_s`) | The last spoken caption's final box in the drawn overlay's timeline: the first frame its area is no longer covered in the overlay's alpha, against the end of the picture. |
 | `type-sync` | Typing sounds that do not follow the letters | A key onset within a tolerance of every run of typed letters. |
 | `backing` | A card, strip or label that does not stand out from the surface behind it | Grey-level difference between the element and its surround. |
 | `movement` | Movement that is fast and small, or wide, instead of slow and small | Per-element step size and net travel. |

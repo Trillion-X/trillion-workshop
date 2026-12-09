@@ -267,6 +267,12 @@
     "erase_area_frac": 0.7,
     "erase_inside_frac": 0.85
   },
+  "caption_tail": {
+    "hold_to_end_s": 2,
+    "tolerance_s": 0.05,
+    "alpha_threshold": 230,
+    "min_cover_frac": 0.5
+  },
   "dwell": {
     "min_cover_frac": 0.002,
     "gap_s": 0.3,
