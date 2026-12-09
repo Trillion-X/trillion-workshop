@@ -747,7 +747,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens",
-        "commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a"
+        "commit": "6c0bfe4e537b4740b16c3dfb17b83709c9f6e6eb"
       },
       "synced": true,
       "projection": {
@@ -757,7 +757,7 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens"
       },
-      "copied_at_commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a",
+      "copied_at_commit": "6c0bfe4e537b4740b16c3dfb17b83709c9f6e6eb",
       "copied_at_files_blake3": "93a588faf0dc52cfb91655f3abd116d501cace840aa4f8e4e7e4965fce16a01a",
       "files": {
         "README.md": "7b54f18a5e1424b1e9711e4a69c37f091b62942f2c2deca7ac6a449459fae16e",
