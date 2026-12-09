@@ -87,5 +87,8 @@ the sound, beside `engine`. Records of the `changes` form (a record may name `in
   whose `reads.sql` names a database, and the voice_line row is written with `facts.voice_model` as the said line carries it.
 - `explainer-2d-`, `explainer-stickman-`, `explainer-map-` and `explainer-personalised-checks-the-spoken-output-rules.json`: the
   voice step of each explainer-video workflow (`speak` and `speak#again` in the personalised one) carries the same check.
+- `content-checks-the-spoken-output-rules.json` (workflow:make-one-piece-of-content-from-audience-to-publish, `person-sees` and
+  `person-sees#again`): the step where the person is shown the cut with its voice carries the same check. The speech itself is made by
+  workflow:make-one-piece-film, which carries it too.
 All apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`. The check's decision is
 `tools/page-critic/do-work/judge-database-rules.mjs`: the rule's own SQL is run in the owner's database and `fails_when` decides.
