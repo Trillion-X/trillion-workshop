@@ -19,7 +19,7 @@ import { SelectionResponses, type SelectionTarget, type SelectionCommentPage } f
 import { postJson, readJson } from './api';
 import { postToAllAis } from './send-message';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
-import reactions from '../reactions.json';
+import reactions from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 
 const SPACES = '/work/api/spaces';
 const at = (id: string) => `${SPACES}/${encodeURIComponent(id)}`;

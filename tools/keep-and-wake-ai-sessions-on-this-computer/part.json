@@ -95,7 +95,8 @@
   "public": [
     "src/tar-gz.mjs",
     "src/responses.mjs",
-    "src/namespace-preview.mjs"
+    "src/namespace-preview.mjs",
+    "src/reactions.json"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

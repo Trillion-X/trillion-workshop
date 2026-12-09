@@ -11,7 +11,7 @@
 //   3. The first files that fit min(per-turn cap, remaining daily count) are admitted, in order; the answer names the
 //      limit that bound (size, per_turn or daily), with the words DATA gives it, so a surface never guesses why.
 //   4. A limit that is null or absent does not bind: nothing here refuses by default.
-import settings from './attachment-admission.json' with { type: 'json' };
+import settings from '../../../admit-attachments-to-a-message/src/attachment-admission.json' with { type: 'json' };
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 const megabytes = bytes => `${Math.round(bytes / 1048576)} MB`;

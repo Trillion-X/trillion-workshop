@@ -287,5 +287,8 @@
         }
       }
     }
+  ],
+  "public": [
+    "web/src/shared-record-references.json"
   ]
 }

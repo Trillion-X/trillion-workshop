@@ -33,7 +33,7 @@ import type { VisualSelectionRef } from '../../../../ui/show/public-app-editor/s
 import { ElementResponses } from '../../../../ui/show/responses/ElementResponses';
 import { queueJobProps } from './queue-job';
 import { targetOf } from './responses';
-import reactions from '../reactions.json';
+import reactions from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 import words from './point-at-anything.json';
 
 const ui = { [POINT_AT_ANYTHING_UI]: '' };

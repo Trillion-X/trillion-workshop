@@ -93,7 +93,7 @@ import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { sharedRecordReferencePage } from '../shared-record-references.mjs';
 import { SharedRecordPreview } from './shared-record-preview';
 import spaceSettings from '../space-settings.json';
-import reactionChoices from '../reactions.json';
+import reactionChoices from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 import type { Reaction } from '../../../../ui/show/reactions/ReactionRow';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { focusOn } from './scope-focus';

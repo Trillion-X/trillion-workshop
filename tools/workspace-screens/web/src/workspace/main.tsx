@@ -82,7 +82,7 @@ import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen
 import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-current-screen-look';
 import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
-import takeMeThere from '../take-me-there.json';
+import takeMeThere from '../../../../tours-screen/web/src/take-me-there.json';
 import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { keepMeetingRecordingTriggers } from './meeting-recording-runtime';
 import { keepShowRules, type AppliedShowRules } from './show-rules-live';

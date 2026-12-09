@@ -3,6 +3,9 @@
     "bitfield-packages"
   ],
   "public": [
-    "show/workspace/files-owner.json"
+    "show/workspace/files-owner.json",
+    "show/native-collection-continuation.mjs",
+    "show/native-own-home-projection.mjs",
+    "show/read-fingerprint.json"
   ]
 }

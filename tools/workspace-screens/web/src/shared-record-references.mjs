@@ -1,7 +1,7 @@
 // References describe a record's associated files or records; they grant no access.
 // Field semantics are DATA so the shared viewer is not restricted to a record kind.
 // Pages stay bounded and preserve source order. Private URLs are never extracted.
-import definition from './shared-record-references.json' with { type: 'json' };
+import definition from '../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-references.json' with { type: 'json' };
 import { CONTENT_IDENTITY } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/namespace-preview.mjs';
 
 const valueOf = value => typeof value === 'string' && value.trim() ? value.trim() : null;

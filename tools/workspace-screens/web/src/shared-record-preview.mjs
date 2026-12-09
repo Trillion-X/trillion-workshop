@@ -1,6 +1,6 @@
 // A collection reads only compact preview fields already saved beside an admitted file.
 // No original file, remote URL, frame strip or private result metadata is returned.
-import { MAX_PREVIEW_COVER_BYTES, savedImageCover } from './share-image-cover.mjs';
+import { MAX_PREVIEW_COVER_BYTES, savedImageCover } from '../../../show-any-file-as-itself/web/src/share-image-cover.mjs';
 
 export const SHARED_PREVIEW_BATCH_SIZE = 8;
 const MAX_POSTER_JSON_BYTES = Math.ceil(MAX_PREVIEW_COVER_BYTES / 3) * 4 + 512;

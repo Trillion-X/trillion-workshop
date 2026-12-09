@@ -1,5 +1,5 @@
 // One canonical reduction for browser and MCP consumers of bounded Home pages.
-import {whatHelpedOf} from '../../../keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs';
+import {whatHelpedOf} from '../../keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs';
 const unique=(pages,field,key)=>{
  const byId=new Map();for(const page of pages)for(const row of page[field]??[]){const id=row[key];if(typeof id!=='string')throw new Error(`The Home ${field} page lacks its identity.`);const prior=byId.get(id);if(prior&&JSON.stringify(prior)!==JSON.stringify(row))throw new Error('Home changed during its collection read.');byId.set(id,row);}return [...byId.values()];
 };
