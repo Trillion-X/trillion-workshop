@@ -773,7 +773,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens",
-        "commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a"
+        "commit": "8d9045e1ff6355c71ab538e12f59759163208358"
       },
       "synced": true,
       "projection": {
@@ -783,12 +783,14 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/screens"
       },
-      "copied_at_commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a",
-      "copied_at_files_blake3": "93a588faf0dc52cfb91655f3abd116d501cace840aa4f8e4e7e4965fce16a01a",
+      "copied_at_commit": "8d9045e1ff6355c71ab538e12f59759163208358",
+      "copied_at_files_blake3": "573e9b2dd091ff04320f6b516f2bf5e7dbeb6b44e6b19d127b3c90bf311737b4",
       "files": {
-        "README.md": "7b54f18a5e1424b1e9711e4a69c37f091b62942f2c2deca7ac6a449459fae16e",
+        "README.md": "46547844659a02a56fa2d26ef65ea813277f93c599166e9fc8ef397f9fc8c830",
         "do-work/build-owned-page.mjs": "1f8449f83fe3d5dc3ef4280915ea53e21ea6ec4ccfce847c297aafb647307700",
-        "kits/screens.json": "7a757c0c6cf79addea9e99a78f8f8d9073703e9d9ca9627377c487b9378fc155",
+        "kits/screens.json": "bd9682d2b28f529787ffdbbe3c065a9f0ae26fbfe348b347d3389e7fc58e1a33",
+        "package-lock.json": "5b24fa9957b387e0059d9bd34500587913d1f5dcfc5ab9eb4ac8e0d95f854d7b",
+        "package.json": "9dbadad1e1d15f2dae96a7868b1957328d5719fd44ad835a2ee480c012493552",
         "show/a2ui-messages.mjs": "760bcc3b80bd588b43c48bcacdbd40c7f5064865d9f0a4195318194430b3a9a0",
         "show/a2ui.ts": "117fba36456e9dca3b569eb496f5f1ef446fef65cd20d39b19771e4ffd305961",
         "show/load-screen.mjs": "66e28d68637fd55c37f1212c00f307401986becd4acad7e747be1951280958cb",
@@ -797,7 +799,7 @@
         "show/placeable-surface-intent/placeable-surface-intent.ts": "b88bc09302e4591ab6fca9e399560edd3692a0d137cf124f4582d5e21c92ea08",
         "show/placeable-surface-intent/placeable-surface-record.ts": "88e7849264e97d671388b8f99d79460388965478763bca2ebd8255a8487e7b96",
         "show/placeable-surface-intent/placeable-surface-subject.ts": "9a04b37f4638851384dd2abe0aa4a34ea2136173db416cd4851a3aadcf315882",
-        "show/project-pages.mjs": "8756602bcab8d7f742c530c9801c1d7431f291fab37b0e48672b673ee1c629c7",
+        "show/project-pages.mjs": "f572c3371b2898397fd99e72d32ee5759f42904c5bcd1812e1287c38f17c90e5",
         "show/saved-screen.mjs": "f68907dac54637ffe603fe5640ee081c2f767d71ede5115418759aa7a5d3b7ac",
         "show/vendor/a2ui-renderer/LICENSE": "1de871dc05252e24733b46e5b063c4760a28bd5a3806e88e78046af51db7ca49",
         "show/vendor/a2ui-renderer/LICENSE-APACHE": "bc9b8879cf5978632a7be06ee591f28247b4c78fbc0adf6ac40e2d097063c32a",
@@ -810,7 +812,7 @@
         "show/visual-layer-intent/visual-layer-intent.ts": "756f4fc2d3d15d4c447cbf5ef7a280d2f6c1e54c9552381e366b474ee6fcb82a",
         "show/visual-layer-intent/visual-layer-types.ts": "cf78389fe3401721c97b4022553bad268586a7c08350e26d3dd1de9d941e7caa",
         "test/load-screen.test.mjs": "73bbad85b902991e17619b54f4a15c1dcdc60501ff46be5c874f561f7e1f54d6",
-        "test/project-pages.test.mjs": "eafac340e21de0f9e1201813eecfd2fb3db532760e99f78ef8ad1aa9a5a39e7e",
+        "test/project-pages.test.mjs": "9b17640004f468753927cb799e57775f2b7f6ab56a2553d4220b5efc6a176684",
         "what-this-tool-does-and-how-to-run-it.json": "719e3187db5e788eba80103073bbabcef36799c711ce3844ebab2ee2c0c0957c"
       },
       "needs_tools": [],

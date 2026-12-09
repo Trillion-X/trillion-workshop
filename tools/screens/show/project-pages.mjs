@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { constants } from 'node:fs';
 import { open, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
@@ -48,8 +49,8 @@ async function documentFor(body, screen, contentType, address, { acceptCustomScr
   }
   if (screen?.level === 3 && contentType === htmlType
       && typeof screen.made_by === 'string' && screen.made_by.trim() && acceptCustomScreen) {
-    const sha256 = createHash('sha256').update(body).digest('hex');
-    if (await acceptCustomScreen({ ...address, madeBy: screen.made_by, sha256 }) === true) {
+    const digest = `1f:${bytesToHex(blake3(body))}`;
+    if (await acceptCustomScreen({ ...address, madeBy: screen.made_by, blake3: digest }) === true) {
       return response(body, htmlType, customPolicy);
     }
   }
