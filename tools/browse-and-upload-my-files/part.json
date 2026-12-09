@@ -29,7 +29,9 @@
     "do-work/send-window.mjs",
     "do-work/send-retry.mjs",
     "send-settings.json",
-    "do-work/shared-file-reference.mjs"
+    "do-work/shared-file-reference.mjs",
+    "web/src/workspace/documents-words.json",
+    "web/src/workspace/file-input-bindings.mjs"
   ],
   "offers": [
     {

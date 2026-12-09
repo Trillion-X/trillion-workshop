@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1404,
+  "total": 1399,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -4544,11 +4544,6 @@
     },
     {
       "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
-      "spec": "#workspace/activity-providers.json",
-      "to": "tools/workspace-screens/web/src/workspace/activity-providers.json"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
       "spec": "#workspace/api.ts",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -5629,11 +5624,6 @@
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-door.ts",
-      "spec": "../../../../workspace-screens/web/src/workspace/failure-words.json",
-      "to": "tools/workspace-screens/web/src/workspace/failure-words.json"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-door.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/workshop-tool-api",
       "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
     },
@@ -6523,11 +6513,6 @@
       "to": "tools/organize-the-sidebar/show/camera-frame.ts"
     },
     {
-      "from": "tools/ui/show/notifications/NotificationParts.tsx",
-      "spec": "../../../workspace-screens/web/src/waiting-on-you.json",
-      "to": "tools/workspace-screens/web/src/waiting-on-you.json"
-    },
-    {
       "from": "tools/ui/show/placeable-surface-host/PlaceableSurfaceHost.tsx",
       "spec": "../../../screens/show/placeable-surface-host/PlaceableSurfaceHost",
       "to": "tools/screens/show/placeable-surface-host/PlaceableSurfaceHost.tsx"
@@ -6626,11 +6611,6 @@
       "from": "tools/work-breakdown/packages/tasks/index.tsx",
       "spec": "../../../ui/show/selectable-pill-bar",
       "to": "tools/ui/show/selectable-pill-bar/index.ts"
-    },
-    {
-      "from": "tools/work-map/show/work-map-screen.tsx",
-      "spec": "#workspace/activity-providers.json",
-      "to": "tools/workspace-screens/web/src/workspace/activity-providers.json"
     },
     {
       "from": "tools/work-map/show/work-map-screen.tsx",
@@ -6746,11 +6726,6 @@
       "from": "tools/workspace-screens/web/src/workspace/global-composer.tsx",
       "spec": "../../../../tours-screen/web/src/workspace/tours-screen.ts",
       "to": "tools/tours-screen/web/src/workspace/tours-screen.ts"
-    },
-    {
-      "from": "tools/workspace-screens/web/src/workspace/job-runs-later.tsx",
-      "spec": "../../../../hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "to": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx"
     },
     {
       "from": "tools/workspace-screens/web/src/workspace/mail-accounts.ts",
@@ -7047,11 +7022,6 @@
     },
     {
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "spec": "./activity-trace-view.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/activity-trace-view.mjs"
-    },
-    {
-      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "./api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -7074,11 +7044,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./instant-screen",
       "to": "tools/workspace-screens/web/src/workspace/instant-screen.tsx"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./job-runs-later",
-      "to": "tools/workspace-screens/web/src/workspace/job-runs-later.tsx"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

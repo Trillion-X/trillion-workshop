@@ -215,5 +215,9 @@
         }
       }
     }
+  ],
+  "public": [
+    "web/src/workspace/activity-providers.json",
+    "web/src/workspace/activity-trace-view.mjs"
   ]
 }

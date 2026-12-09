@@ -6,7 +6,7 @@
 //   bytes are read from, and the picture itself (filePicture).
 //   All of it is DATA in file-previews.json; this file only reads it, so every screen shows a file the same way.
 
-import filePreviews from './file-previews.json';
+import filePreviews from '../../../../recently-deleted-and-storage/workspace/file-previews.json';
 import { madeMediaPreviewContent, mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { previewStore } from './made-previews';
 

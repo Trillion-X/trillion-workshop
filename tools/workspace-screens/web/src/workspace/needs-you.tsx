@@ -47,7 +47,7 @@ import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, l
 import { announceWaitingItemsCompleted } from './linked-ask';
 import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/read-data/declared-effects.ts';
 import { readTheseAgain } from '../../../../records-door/show/store-changes';
-import waitingOnYou from '../waiting-on-you.json';
+import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { refusal } from './failure';
 

@@ -33,7 +33,7 @@ import { readPastedLink } from './send-message';
 import { sendNoteAbout, momentWords, type PlayClock } from './say-about-this';
 import sayWords from './say-about-this.json';
 import { useSendChoices } from './send-choices';
-import { JobRuns } from './job-runs-later';
+import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';
 import { openScreen } from './open-screen';
 import { PlanNeeded } from './api';

@@ -21,7 +21,7 @@
 import { providerIconRegistry, resolveProviderMark } from '../../../../ui';
 import { canRetainAfterReadFailure } from '../../../../ui/show/screen-state';
 import { answerTarget, readRecordAt, showRecords } from '../../../../records-door/show/records';
-import providerNames from './activity-providers.json';
+import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import { contextOfRecordId, recordIdOf as conversationIdOf } from './conversation-navigation-rows.mjs';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { runWorkshopTool } from './workshop-tool-api';

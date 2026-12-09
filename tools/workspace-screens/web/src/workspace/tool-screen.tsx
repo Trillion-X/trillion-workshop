@@ -57,7 +57,7 @@ import { nativeResourcePresentationHost, resourcePresentationHost } from './reso
 import type { ResourcePresentationBinding } from './addressed-record-set';
 import { declaredCall } from './declared-request';
 import type { PartsScreenHandle, PartsSpec } from './parts-screen';
-import failureWords from './failure-words.json' with { type: 'json' };
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 
 type ModuleSpec = { bundle?: string; file?: string; package?: string; entry?: string };
 export type Screen = { kind: string; spec?: PartsSpec; runtime?: string; label?: string; about?: string; icon?: string; url?: string; entry?: string; input?: Record<string, unknown>; module?: ModuleSpec; requests?: Record<string, unknown>; resource_binding?: ResourcePresentationBinding };

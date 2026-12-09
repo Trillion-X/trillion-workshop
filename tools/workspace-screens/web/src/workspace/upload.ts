@@ -28,8 +28,8 @@ import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-
 import { SendProblem, sendProblemKind, type GrowingClient } from '../../../../live-namespace/do-work/growing-file-problem';
 import { readOrMakePreview } from '../../../../ui/show/media-preview';
 import { previewStore } from './made-previews';
-import documents from './documents-words.json';
-import failureWords from './failure-words.json';
+import documents from '../../../../browse-and-upload-my-files/web/src/workspace/documents-words.json';
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json';
 // The chunker's compiled bytes, served under their content name (scripts/build-workspace.mjs).
 import chunkingBytesAddress from '../../../../browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm';
 

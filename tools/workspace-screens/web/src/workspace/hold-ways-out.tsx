@@ -34,7 +34,7 @@ import { parseRecord, recordText, type RecordFrom, type RecordNew } from '../../
 import { postJson, readJson } from './api';
 import { recordSource } from './record-source';
 import type { Finish, NeedsCard, NeedsSection } from './waiting-queue';
-import waitingOnYou from '../waiting-on-you.json';
+import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import firstAnswers from './first-answers.json';
 import { runWorkshopTool } from './workshop-tool-api';

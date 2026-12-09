@@ -29,8 +29,8 @@ import { sayAskedAgain } from '../../../../ui/show/still-working/still-working.t
 import { retryQuietly } from '../../../../ui/show/request/quiet-retry.ts';
 import { signInAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sanitizeErrorText, errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import filesOwner from './files-owner.json' with { type: 'json' };
-import failureWords from './failure-words.json' with { type: 'json' };
+import filesOwner from '../../../../send-requests-to-an-engine/show/workspace/files-owner.json' with { type: 'json' };
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import firstAnswers from './first-answers.json' with { type: 'json' };
 import recordScope from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import { createKeptValues, forgetKeptValues } from '../../../../ui/show/request/kept-values.ts';

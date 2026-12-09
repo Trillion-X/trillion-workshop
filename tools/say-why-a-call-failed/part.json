@@ -5,5 +5,8 @@
   "exports": {
     "failure": "failure.mjs",
     "failure-reason": "src/failure-reason.mjs"
-  }
+  },
+  "public": [
+    "show/workspace/failure-words.json"
+  ]
 }

@@ -1,6 +1,6 @@
 // A browser tool's reference-capable picker reads shared metadata through the existing company owner.
 // It never copies bytes, changes private listings, or treats a shared identity as a private file.
-import { sharedFileSelection } from './file-input-bindings.mjs';
+import { sharedFileSelection } from '../../../../browse-and-upload-my-files/web/src/workspace/file-input-bindings.mjs';
 
 const ROOT = '@tool-file-references';
 const PERSONAL = '@my-file-references';

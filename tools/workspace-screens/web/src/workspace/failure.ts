@@ -27,7 +27,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import { PlanNeeded, type UpgradeNeeded } from './api';
 import { sanitizeErrorText } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { askChoices, CHOSEN_AI } from '../../../../set-up-my-account/read-data/ask-your-ai.mjs';
-import words from './failure-words.json';
+import words from '../../../../say-why-a-call-failed/show/workspace/failure-words.json';
 
 // The Plan screen (src/workspace/surfaces.json).
 const PLAN_SCREEN = 'trillion.plan';

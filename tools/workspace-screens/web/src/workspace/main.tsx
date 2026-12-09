@@ -81,7 +81,7 @@ import looks from './looks.json';
 import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen-screen-look';
 import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-current-screen-look';
 import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json';
-import failureWords from './failure-words.json' with { type: 'json' };
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import takeMeThere from '../take-me-there.json';
 import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { keepMeetingRecordingTriggers } from './meeting-recording-runtime';

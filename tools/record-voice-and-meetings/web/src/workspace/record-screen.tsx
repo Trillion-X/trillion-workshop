@@ -64,7 +64,7 @@ import { keepOnDevice, reopenOnDevice, unfinishedRecordings, type DeviceRecordin
 import { isFeedPiece } from '../../../../record-audio/do-work/always-recording';
 import { deviceAccount, PlanNeeded, postJson, readFileJson, readJson } from './api';
 import { runWorkshopTool } from './workshop-tool-api';
-import failureWords from './failure-words.json' with { type: 'json' };
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import transcriptWords from '../../../read-data/transcript-words.json';
 import { planNeededTitle, refusal, reasonOf } from './failure';
 import { goTo } from './open-screen';

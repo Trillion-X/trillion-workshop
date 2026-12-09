@@ -37,7 +37,7 @@ import { loadScreen } from '../../ui/show/screen-state';
 import workLooks from '../../screen-look/show/work-state-looks.json';
 import { branchOf, joinRecords, valueAt } from '../read-data/join-records.mjs';
 import settings from '../read-data/work-map-sources.json';
-import providerNames from '#workspace/activity-providers.json';
+import providerNames from '../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import { readJson } from '#workspace/api.ts';
 import { refusal } from '#workspace/failure.ts';
 import { openScreen, openScreenOn } from '#workspace/open-screen.ts';

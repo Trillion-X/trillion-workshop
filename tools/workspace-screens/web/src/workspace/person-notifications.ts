@@ -30,7 +30,7 @@ import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/r
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { openScreen, openScreenOn } from './open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import providerNames from './activity-providers.json';
+import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 
 type StoredAction = { id: string; label: string; press?: boolean; post?: { path: string; body: unknown }; open?: { surface_id: string; title?: string; input?: Record<string, unknown> } };
 type StoredNotification = { id: string; kind: string; at: string; title: string; detail: string | null; chips?: { text: string; tone?: string }[]; actions: StoredAction[]; read: boolean; waiting: boolean; running: boolean; working?: boolean; about: string | null; face?: { name: string; app: string | null } | null };

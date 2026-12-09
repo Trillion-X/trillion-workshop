@@ -14,7 +14,7 @@
 //   4. The colours a person can name are the ones their calendars offer, once each (`coloursOf`).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import settings from './colour-names.json' with { type: 'json' };
+import settings from '../../../../calendar/web/src/workspace/colour-names.json' with { type: 'json' };
 
 export const COLOUR_NAMES = settings;
 

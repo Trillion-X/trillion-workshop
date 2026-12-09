@@ -15,7 +15,7 @@ import { readJson } from './api';
 import { refusal } from './failure';
 import { openScreenOn, useOfferedScreens } from './open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { traceReferenceTarget } from './activity-trace-view.mjs';
+import { traceReferenceTarget } from '../../../../see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs';
 import { modelRelations, modelLabels, modelAnchors, modelAnchorTarget, modelReferenceTarget, modelValueTree, modelValueFields,
   modelValueCollections, modelValueSelection, modelScopedAnchors, modelPathLabel, modelValueIsCollection } from './record-model-view.mjs';
 

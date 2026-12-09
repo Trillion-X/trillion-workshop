@@ -1173,7 +1173,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/waiting-on-you.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/waiting-on-you.json",
+      "to": "tools/what-is-waiting-on-me/web/src/waiting-on-you.json",
       "source_identity": "1f:8c4ddf371dd7a703d77ef484d1e7682dce45d32faf90118ffbb6f50f5f8cbb76",
       "identity": "1f:8c4ddf371dd7a703d77ef484d1e7682dce45d32faf90118ffbb6f50f5f8cbb76",
       "found_by": "byte copy"
@@ -1281,7 +1281,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/activity-providers.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/activity-providers.json",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/activity-providers.json",
       "source_identity": "1f:72fbc8f18651cbdb2cc6a8e4e663f14c02a0432c4b112ed059c2a3c519e290ae",
       "identity": "1f:72fbc8f18651cbdb2cc6a8e4e663f14c02a0432c4b112ed059c2a3c519e290ae",
       "found_by": "byte copy"
@@ -1290,7 +1290,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/activity-trace-view.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/activity-trace-view.mjs",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs",
       "source_identity": "1f:dbd069c84550761f82ca3b46f213fe55c35b265284246ded7e2c835d7bf47598",
       "identity": "1f:dbd069c84550761f82ca3b46f213fe55c35b265284246ded7e2c835d7bf47598",
       "found_by": "byte copy"
@@ -1488,7 +1488,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/colour-names.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/colour-names.json",
+      "to": "tools/calendar/web/src/workspace/colour-names.json",
       "source_identity": "1f:d989d44013655e9150195ae9a49669d9ffe10d6566cea5b830f705aea323bef3",
       "identity": "1f:d989d44013655e9150195ae9a49669d9ffe10d6566cea5b830f705aea323bef3",
       "found_by": "byte copy"
@@ -1653,7 +1653,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/failure-words.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/failure-words.json",
+      "to": "tools/say-why-a-call-failed/show/workspace/failure-words.json",
       "source_identity": "1f:9e820b224bd3366c90a562a1556b2abb1ababf63dc11627728d8e6ff6b65a90e",
       "identity": "1f:9e820b224bd3366c90a562a1556b2abb1ababf63dc11627728d8e6ff6b65a90e",
       "found_by": "byte copy"
@@ -1752,7 +1752,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/file-input-bindings.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/file-input-bindings.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/file-input-bindings.mjs",
       "source_identity": "1f:4816707a43dd7cb57dd02b0ae2b66c8e5ca9cb51d87d0fe37610ee16cb2f47e2",
       "identity": "1f:4816707a43dd7cb57dd02b0ae2b66c8e5ca9cb51d87d0fe37610ee16cb2f47e2",
       "found_by": "byte copy"
@@ -1770,7 +1770,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/file-previews.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/file-previews.json",
+      "to": "tools/recently-deleted-and-storage/workspace/file-previews.json",
       "source_identity": "1f:e79e249f5c0c6d7dbd8528f127058de3d1e0b934cf5d1fd9c591707fdadc8a16",
       "identity": "1f:e79e249f5c0c6d7dbd8528f127058de3d1e0b934cf5d1fd9c591707fdadc8a16",
       "found_by": "byte copy"
@@ -1983,7 +1983,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/job-runs-later.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/job-runs-later.tsx",
+      "to": "tools/hand-work-to-ais/web/src/workspace/job-runs-later.tsx",
       "source_identity": "1f:3f086223c0ee3bb52d2f7351b41a859e6b13cba93a12c67719cc84b003f76568",
       "identity": "1f:3f086223c0ee3bb52d2f7351b41a859e6b13cba93a12c67719cc84b003f76568",
       "found_by": "byte copy"

@@ -53,7 +53,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import { runWorkshopTool } from './workshop-tool-api';
 import { readPastedLink } from './send-message';
 import { useSendChoices } from './send-choices';
-import { JobRuns } from './job-runs-later';
+import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { refusal } from './failure';
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';

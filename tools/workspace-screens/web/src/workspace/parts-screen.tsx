@@ -35,7 +35,7 @@ import { failedState } from './failure';
 import { loadScreenConditions } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import type { Unmount } from './lazy-screen';
-import failureWords from './failure-words.json' with { type: 'json' };
+import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 
 type Element = { type?: string; props?: Record<string, unknown>; children?: string[]; on?: Record<string, Binding[]>; visible?: unknown; repeat?: { statePath?: string; key?: string } };
 type Binding = { action: string; params?: Record<string, unknown>; result?: string };
