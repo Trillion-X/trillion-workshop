@@ -67,16 +67,16 @@ test('the player follows a moved head: POST /head swaps it, the page is told ove
     const events = [];
     const response = await fetch(`${url}events`);
     const reader = response.body.getReader();
-    const pump = (async () => { const decoder = new TextDecoder(); for (;;) { const { done, value } = await reader.read(); if (done) return; events.push(decoder.decode(value)); } })();
+    const pump = (async () => { const decoder = new TextDecoder(); try { for (;;) { const { done, value } = await reader.read(); if (done) return; events.push(decoder.decode(value)); } } catch { /* the stream ends when the test closes it */ } })();
     await new Promise(done => setTimeout(done, 100));
     assert.match(events.join(''), new RegExp(`event: head[\\s\\S]*${hex('a')}`));
 
     const same = await (await fetch(`${url}head`, { method: 'POST', body: '{}' })).json();
-    assert.deepEqual(same, { moved: false, head: hex('a') });
+    assert.deepEqual(same, { moved: false, ref: 'main', head: hex('a') });
 
     current = versions.get(hex('b'));
     const moved = await (await fetch(`${url}head`, { method: 'POST', body: JSON.stringify({}) })).json();
-    assert.deepEqual(moved, { moved: true, head: hex('b') });
+    assert.deepEqual(moved, { moved: true, ref: 'main', head: hex('b') });
     await new Promise(done => setTimeout(done, 100));
     assert.match(events.join(''), new RegExp(`event: head[\\s\\S]*${hex('b')}`));
     const plan = await (await fetch(`${url}plan.json`)).json();
@@ -85,8 +85,34 @@ test('the player follows a moved head: POST /head swaps it, the page is told ove
     assert.deepEqual(plan.operations.map(item => [item.op, item.segment]), [['change-segment', 'two']]);
     assert.equal((await (await fetch(`${url}preview.mp4`)).text()), 'preview');
     assert.equal((await fetch(`${url}m/m99`)).status, 404);
-    await reader.cancel();
-    await pump.catch(() => {});
+    await reader.cancel().catch(() => {});
+    await pump;
     assert.equal(typeof follow, 'function');
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a page names the ref it watches: each ref has its own head, and moving one moves no other', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-refs-'));
+  const at = { main: hex('a'), 'try/x': hex('a') };
+  const edits = new Map([[hex('a'), editA], [hex('b'), editB]]);
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref.startsWith('1f:') ? ref : at[ref];
+      return { thing: 'project_folder:p', ref, head, generation: head === hex('a') ? 1 : 2, parent: head === hex('a') ? null : hex('a'), parentEditIdentity: head === hex('a') ? null : identityOf(editA), files: {}, editIdentity: identityOf(edits.get(head)) };
+    },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const plan = async ref => (await (await fetch(`${url}plan.json${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`)).json());
+    assert.equal((await plan()).ref, 'main');
+    assert.equal((await plan('try/x')).ref, 'try/x');
+    at['try/x'] = hex('b');
+    const moved = await (await fetch(`${url}head`, { method: 'POST', body: JSON.stringify({ ref: 'try/x' }) })).json();
+    assert.deepEqual(moved, { moved: true, ref: 'try/x', head: hex('b') });
+    assert.equal((await plan('try/x')).head, hex('b'));
+    assert.equal((await plan()).head, hex('a'));
   } finally { server.closeAllConnections(); server.close(); }
 });
