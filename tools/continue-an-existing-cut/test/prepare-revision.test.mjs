@@ -291,6 +291,32 @@ test('an operation list that changes only span 3 leaves every other span, narrat
   assert.equal(result.approved, false);
 });
 
+test('a carried room row an older cutter looped is laid again from room as long as its span, never looped (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
+  // a recording with 1 s of tone, 6 s of steady room, 1 s of tone: the prior edit looped 0.31 s of its room for 2.07 s and for 11.87 s
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=6:a=0.0005:s=7',
+    '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-filter_complex', '[0:a]volume=0.3[a];[2:a]volume=0.3[c];[a][1:a][c]concat=n=3:v=0:a=1', join(at, 'room.wav')]);
+  const looped = (start, seconds) => ({ artifact: join(at, 'room.wav'), start, in: 1.2, out: 1.51, name: `room bridge at ${start} s`, level: { lufs: -16, gain_db: [-12, 14], like: { in: 0, out: 8 } },
+    audio_filters: `aloop=loop=-1:size=14880,atrim=0:${seconds},asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=${Math.round((seconds - 0.04) * 1e4) / 1e4}:d=0.04:curve=qsin` });
+  base.audio_graph.narration.push(looped(16.5183, 2.0742), looped(0, 11.8733));
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  const written = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration;
+  assert.equal(written.filter(row => /aloop/.test(row.audio_filters ?? '')).length, 0, 'nothing in the revision loops');
+  assert.equal(textOf(written.slice(0, 2)), textOf(base.audio_graph.narration.slice(0, 2)), 'rows that never looped are the same bytes');
+  assert.equal(written.length, 3, 'the 2.07 s span is laid from one stretch of room; the 11.87 s span has no room that long and stays silent');
+  const laid = written[2];
+  assert.ok(laid.in >= 1 && laid.out <= 7 + 1e-6, 'inside the room, never in the tone');
+  assert.ok(Math.abs(laid.out - laid.in - 2.0742) < 0.002, 'as long as its span');
+  assert.equal(laid.start, 16.5183);
+  assert.deepEqual(laid.level, base.audio_graph.narration[2].level);
+  assert.deepEqual(result.room_relaid.map(({ row, pieces, silent }) => ({ row, pieces, silent })), [{ row: 2, pieces: 1, silent: false }, { row: 3, pieces: 0, silent: true }]);
+  assert.equal(textOf(result.room_relaid[1].before), textOf(base.audio_graph.narration[3]));
+  assert.deepEqual(result.timeline.audio_segments.map(row => row.dur), [2.074], 'the timeline reads the laid room as its real length');
+});
+
 test('each operation kind changes only its own span or row, recorded before and after', t => {
   const at = opsFolder(t), base = savedEdit(at);
   const voice = media(at, 'new-hook.wav', 'new hook bytes'), clip = media(at, 'hard-swing.mp4', 'hard swing bytes'), other = media(at, 'other.mp4', 'other bytes');

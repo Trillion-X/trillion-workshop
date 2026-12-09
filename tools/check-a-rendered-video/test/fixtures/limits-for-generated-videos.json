@@ -512,6 +512,19 @@
     "click_min_hf_share": 0.35,
     "click_min_crest": 25
   },
+  "mix_repeats": {
+    "highpass_hz": 1500,
+    "envelope_s": 0.02,
+    "window_s": 1.0,
+    "hop_s": 0.25,
+    "min_period_s": 0.1,
+    "max_period_s": 1.0,
+    "min_z": 10,
+    "peak_merge_s": 0.002,
+    "period_tolerance_s": 0.002,
+    "bridge_s": 1.0,
+    "min_run_s": 1.0
+  },
   "sound_loops": {
     "max_gap_s": 2.5,
     "min_repeats": 4,

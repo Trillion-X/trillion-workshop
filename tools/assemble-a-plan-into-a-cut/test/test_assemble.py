@@ -823,30 +823,20 @@ class World(unittest.TestCase):
         self.assertEqual(code, 0, out)
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
         levelled = [x for x in sounds if 'level' in x]
-        self.assertEqual(len(levelled), 6, 'four spans, the voiced line and the room under it')
+        self.assertEqual(len(levelled), 5, 'four spans and the voiced line (its neighbour\'s 0.52 s of room cannot cover it, so it has no bed)')
         self.assertTrue(all({k: v for k, v in x['level'].items() if k != 'like'} == {'lufs': -18.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 0.5, 'floor_db': -50.0} for x in levelled))
 
-    def test_2e_a_voiced_line_beside_a_recorded_span_gets_that_spans_room_under_it(self):
+    def test_2e_a_voiced_line_gets_its_neighbours_room_only_as_long_as_the_room_lasts_never_looped(self):
+        # the fixture's span beside the voiced line holds one 0.52 s pause between its words and the line lasts 2.63 s: its room
+        # cannot cover the line without playing the pause again, so the line has no bed (Dec 9 2026: a 0.31 s room sample looped
+        # under speech read as 'hh hh hh hh'). A bed that fits is room_fill's (test_room_fill).
         req = self.fresh('room-bed')
         run_tool('voice-lines', req)
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 0, out)
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
-        beds = [x for x in sounds if x.get('name', '').startswith('room under voiced line')]
-        self.assertTrue(beds, 'the voiced line has a bed')
-        for bed in beds:
-            span = next(x for x in sounds if x['artifact'] == bed['artifact'] and x.get('name') and not x['name'].startswith('room'))
-            self.assertEqual(bed['level']['like'], {'in': span['in'], 'out': span['out']}, 'carried at its span\'s gain')
-            self.assertGreaterEqual(bed['out'] - bed['in'], 0.25, 'a pause of at least min_gap_s')
-            self.assertIn('aloop=loop=-1', bed['audio_filters'])
-            self.assertNotIn('fade_in', bed, 'its fades are in its filters, timed on the line')
-        req = self.fresh('room-bed-refused')
-        req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': {'min_gap_s': 30, 'bridge_joins': False}}}
-        run_tool('voice-lines', req)
-        code, out = run_tool('lay-out', req, 'chain-fixture')
-        self.assertEqual(code, 1)
-        self.assertIn('has no room to sit on', out['error'])
-        self.assertIn('room_bed', out['error'])
+        self.assertFalse([x for x in sounds if x.get('name', '').startswith('room under voiced line')], 'no bed shorter than the line, so none')
+        self.assertFalse([x for x in sounds if 'aloop' in (x.get('audio_filters') or '')], 'nothing in the mix is looped')
         req = self.fresh('room-bed-off')
         req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': None}}
         run_tool('voice-lines', req)

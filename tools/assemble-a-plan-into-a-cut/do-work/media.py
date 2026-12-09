@@ -3,6 +3,7 @@ media-composition renderer. This file renders nothing itself: every cut, still a
 rendered by tools/media-composition/do-work/render-an-edit.mjs, and the shot match is its match-shots.mjs.
 """
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -20,6 +21,17 @@ def run(cmd):
     r = subprocess.run(['ffmpeg', '-nostdin', '-y', '-hide_banner', '-loglevel', 'error', *cmd], capture_output=True, text=True)
     if r.returncode:
         raise Refused(f"ffmpeg failed ({r.returncode}): {r.stderr.strip()[-800:]}")
+
+
+def lufs(path, start=None, seconds=None, channels=None):
+    """the integrated loudness (ffmpeg ebur128) of a sound file, or of `seconds` of it from `start`, heard on `channels` channels when
+    given (the compositor measures a placed stretch on 2); None when it has none"""
+    span = (['-ss', str(round(start, 3))] if start is not None else []) + (['-t', str(round(seconds, 3))] if seconds is not None else [])
+    layout = ['-ac', str(channels)] if channels else []
+    err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', *span, '-i', str(path), *layout, '-af', 'ebur128', '-f', 'null', '-'],
+                         capture_output=True, text=True).stderr
+    m = re.search(r'I:\s+(-?[\d.]+) LUFS', err[err.rfind('Summary:'):])
+    return float(m.group(1)) if m else None
 
 
 def probe_dur(p):
