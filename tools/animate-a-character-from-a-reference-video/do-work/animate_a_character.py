@@ -48,6 +48,7 @@ import json
 import math
 import os
 import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -307,9 +308,23 @@ def decode(video, folder):
 
 
 def encode(folder, rate, out):
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-n", "-framerate", rate, "-i", str(folder / "%05d.png"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, str(out)], check=True)
+    """Encode privately, then publish the new local file without replacing an existing path."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # FFmpeg -n alone can exit successfully when a destination already exists.
+    # A same-directory temporary file plus an exclusive hard link makes a late
+    # collision an explicit refusal even on those FFmpeg builds.
+    fd, name = tempfile.mkstemp(prefix=".character-", suffix=".mp4", dir=out.parent)
+    os.close(fd)
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
+        try:
+            os.link(name, out)
+        except FileExistsError:
+            raise Refusal("output already exists; choose a new output path")
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 # ---------- the model ----------
