@@ -531,3 +531,20 @@ test('prices only: rewording an offer updates its existing product and preserves
   await ensureOfferPrices({ offers: [reworded], owner: 'bakery-a', send, apply: true });
   assert.deepEqual(state.calls.slice(from).filter(call => !call.startsWith('GET ')), [], 'matching words send no update on a repeat');
 });
+
+
+test('a price-specific or access-specific discount never becomes a broader reusable Stripe promotion code', async () => {
+  const { state, send } = fakeStripe();
+  const membership = { id: 'offer:member', label: 'Member', price_options: [
+    { id: 'price:member-monthly', amount_cents: 24900, currency: 'usd', payment_timing: 'subscription', interval: 'month' },
+    { id: 'price:member-lifetime', amount_cents: 199900, currency: 'usd', payment_timing: 'one_time' },
+  ] };
+  const valid = { id: 'adj:ordinary', code: 'ORDINARY', scope: { offer_ids: ['offer:member'] }, adjustment: { kind: 'percent', percent: 10 } };
+  for (const narrow of [{ price_option_ids: ['price:member-monthly'] }, { access_refs: ['access:member'] }]) {
+    const scoped = { id: 'adj:scoped', code: 'SCOPED', scope: { offer_ids: ['offer:member'], ...narrow }, duration: 'once', adjustment: { kind: 'amount_cents', amount_cents: 2500, currency: 'usd' } };
+    const options = { offers: [membership], adjustments: [valid, scoped], owner: 'bakery-a', send };
+    await assert.rejects(ensureOfferCodes(options), /cannot enforce/);
+    await assert.rejects(ensureOfferPaymentLinks({ ...options, afterPaymentUrl: 'https://app.example/' }), /cannot enforce/);
+    assert.deepEqual(state.calls, [], 'reject the whole operation before any provider reads or writes');
+  }
+});
