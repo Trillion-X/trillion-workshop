@@ -12,11 +12,19 @@
    ],
    "payload": {
     "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
       "trillion-workshop/process-session",
+      "trillion-workshop/refuse-a-change-made-from-an-open-page",
       "trillion-workshop/refuse-requests-to-private-addresses",
       "trillion-workshop/research-a-creator-or-topic",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/say-why-a-call-failed",
+      "trillion-workshop/send-requests-to-an-engine",
+      "trillion-workshop/ui",
+      "trillion-workshop/workspace-screens"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-public-web-page",
@@ -308,11 +316,19 @@
   {
    "payload": {
     "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
       "trillion-workshop/process-session",
+      "trillion-workshop/refuse-a-change-made-from-an-open-page",
       "trillion-workshop/refuse-requests-to-private-addresses",
       "trillion-workshop/research-a-creator-or-topic",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/say-why-a-call-failed",
+      "trillion-workshop/send-requests-to-an-engine",
+      "trillion-workshop/ui",
+      "trillion-workshop/workspace-screens"
     ],
     "kind": "ai-tool-descriptor",
     "status": "active",
@@ -482,11 +498,19 @@
   {
    "payload": {
     "uses_tools": [
+      "trillion-workshop/browse-and-upload-my-files",
+      "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
       "trillion-workshop/process-session",
+      "trillion-workshop/refuse-a-change-made-from-an-open-page",
       "trillion-workshop/refuse-requests-to-private-addresses",
       "trillion-workshop/research-a-creator-or-topic",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/say-why-a-call-failed",
+      "trillion-workshop/send-requests-to-an-engine",
+      "trillion-workshop/ui",
+      "trillion-workshop/workspace-screens"
     ],
     "id": "tool:list-the-videos-a-site-plays",
     "kind": "ai-tool-descriptor",

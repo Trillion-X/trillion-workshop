@@ -6,11 +6,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:make-a-word-template",
@@ -49,11 +60,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:fill-a-word-template",
@@ -93,11 +115,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-words-against-a-word-template",
@@ -137,11 +170,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:re-time-events-tied-to-words",
@@ -181,11 +225,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:write-a-word-template-from-the-words-i-keep-and-the-slots",
@@ -222,11 +277,22 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/calendar",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/content-identity",
           "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/settings",
-          "trillion-workshop/ui"
+          "trillion-workshop/ui",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:make-spoken-line-candidates-one-slot-at-a-time",

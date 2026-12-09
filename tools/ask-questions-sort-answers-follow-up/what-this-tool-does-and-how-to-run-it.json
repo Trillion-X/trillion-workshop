@@ -149,16 +149,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -332,16 +339,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -573,16 +587,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -734,16 +755,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -931,16 +959,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",
@@ -1115,16 +1150,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-form-page",
@@ -1541,16 +1583,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:start-a-form-sitting",
@@ -1982,16 +2031,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:answer-a-form-question",
@@ -2418,16 +2474,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-where-a-form-sitting-is",
@@ -2854,16 +2917,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-form-sittings-result",
@@ -3300,16 +3370,23 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/hand-off-jobs-between-agents",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
           "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
           "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screens",
+          "trillion-workshop/send-requests-to-an-engine",
           "trillion-workshop/take-a-booking-one-step-at-a-time",
           "trillion-workshop/ui",
-          "trillion-workshop/workflows"
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:keep-a-form-sitting",
