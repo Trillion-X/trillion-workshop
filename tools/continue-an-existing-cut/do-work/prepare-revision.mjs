@@ -917,25 +917,65 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   return { ...receipt, receipt: receiptPath };
 }
 
+const secondsNow = () => Math.round(Date.now()) / 1000;
+
 /**
- * Accept a previewed revision: render its saved edit once at the edit's own size. The input is that revision's
- * operations-applied.json; its edit is checked against the identity the receipt recorded, nothing is applied again. Writes
- * cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity, kind, piece}] for the step that keeps it.
+ * The four facts of an accept, which grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads and the version
+ * of the piece that was accepted carries in its note: accepted_at_s (when the person accepted), full_render_count (every full-size render
+ * of the piece up to and with this one), first_full_render_at_s (when the first of them began) and largest_review_height (the tallest
+ * picture the person looked at before accepting). They are read from the revisions' receipts, never typed: a revision whose render was
+ * a preview counts its measured height; one rendered full size counts as a full render at its own time.
+ */
+export function acceptFacts({ receipts, acceptedAtS, thisRenderAtS }) {
+  const previews = receipts.filter(receipt => receipt.rendered?.role === 'preview');
+  const full = receipts.filter(receipt => receipt.rendered?.role === 'final').map(receipt => Date.parse(receipt.applied_at) / 1000);
+  return {
+    accepted_at_s: acceptedAtS,
+    full_render_count: full.length + 1,
+    first_full_render_at_s: Math.min(...full, thisRenderAtS),
+    largest_review_height: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+  };
+}
+
+/**
+ * Accept a previewed revision: render its saved edit once at the edit's own size. The job is that revision's operations-applied.json,
+ * or {version: 1, receipt, reviewed?: [every earlier revision's operations-applied.json the person looked at], accepted_at_s?} (when the
+ * person accepted, in seconds; default the moment this render is asked for). The revision's edit is checked against the identity its
+ * receipt recorded, nothing is applied again. Writes cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity,
+ * kind, piece}] for the step that keeps it, and `accept` (acceptFacts) for the note of the accepted version.
  */
 export function renderFinalOfRevision({ receiptFile, out }) {
   absoluteFile(receiptFile, 'the revision receipt');
   absoluteFile(out, 'the output folder');
   const finalPath = join(out, 'final-rendered.json');
   if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const asked = JSON.parse(readFileSync(receiptFile, 'utf8'));
+  let acceptedAtS = null, reviewedFiles = [];
+  if (asked.protocol !== 'cut-edit-operations/1') {
+    fields(asked, ['version', 'receipt', 'reviewed', 'accepted_at_s'], 'the accept job');
+    if (asked.version !== 1) refuse('The accept job version must be 1.');
+    receiptFile = absoluteFile(asked.receipt, 'the accept job receipt');
+    reviewedFiles = (asked.reviewed ?? []).map((file, at) => absoluteFile(file, `the accept job reviewed[${at}]`));
+    if (asked.accepted_at_s !== undefined && !(Number.isFinite(asked.accepted_at_s) && asked.accepted_at_s > 0)) refuse('accepted_at_s must be the seconds the person accepted at.');
+    acceptedAtS = asked.accepted_at_s ?? null;
+  }
   const raw = readFileSync(receiptFile), receipt = JSON.parse(raw.toString('utf8'));
   if (receipt.protocol !== 'cut-edit-operations/1' || !object(receipt.edl) || typeof receipt.render_workshop !== 'string') refuse('The file is not a revision receipt that named a Workshop to render with.');
   const edlBytes = readFileSync(receipt.edl.file), edlIdentity = makeHashCodeHexFromBytes(edlBytes);
   if (edlIdentity !== receipt.edl.identity) refuse(`The revision's edit changed: ${receipt.edl.file} is ${edlIdentity}, not ${receipt.edl.identity}.`);
+  const reviewed = [...new Set([receiptFile, ...reviewedFiles])].map(file => {
+    const held = JSON.parse(readFileSync(file, 'utf8'));
+    if (held.protocol !== 'cut-edit-operations/1' || held.piece !== receipt.piece) refuse(`${file} is not a revision receipt of the piece ${receipt.piece}.`);
+    return held;
+  });
+  const thisRenderAtS = secondsNow();
+  if (acceptedAtS !== null && acceptedAtS > thisRenderAtS) refuse('accepted_at_s is later than now: the person cannot have accepted after this render was asked for.');
   mkdirSync(out, { recursive: true });
   const rendered = renderEdit({ edl: JSON.parse(edlBytes.toString('utf8')), renderer: rendererOf(receipt.render_workshop, 'the receipt render_workshop'), out, final: true });
   const result = {
     protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: receipt.piece, kind: receipt.kind,
     revision: { receipt: receiptFile, identity: makeHashCodeHexFromBytes(raw) }, edl: receipt.edl, rendered,
+    accept: acceptFacts({ receipts: reviewed, acceptedAtS: acceptedAtS ?? thisRenderAtS, thisRenderAtS }),
     made: [{ file_identity: rendered.identity, kind: receipt.kind, piece: receipt.piece }], approved: false,
   };
   writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
