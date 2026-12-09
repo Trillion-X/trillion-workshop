@@ -1,0 +1,34 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "step": "checks#gather",
+  "why": "The gather looked for the producer's local copy only in facts.native_render and facts.actual_new_production, which no keeper writes (3 of 588 kept cut and render rows in the owner's database, all written by hand for Dec 6 2026 runs), so cut_source was null and lip sync, the probe, motion and measurement all read the cut through the one shared Files allowance: run 1796769923-48201750864000's lip sync spent 167,922,659 of 170,000,000 bytes and measurement got 2,097,152, measured loudness on a fragment (-21.8 against -16.1 LUFS) and left 7 checks unmeasured. The one keeper (keep_first.py) records every kept cut's producer copy as facts.former_folder + facts.file_name (572 of 588). The gather now also reads that record, verifies the complete file against the cut's BLAKE3 identity as before, and reads Files by identity, with the reason, when the folder no longer holds those bytes.",
+  "source_key": "checks_read_the_kept_folder_copy",
+  "files_read": {
+    "cap_bytes": 170000000,
+    "prefix": "checks"
+  },
+  "original_step_sha256": "daf1ea631b4fcb1f24d4d4abce5b67f42350757ef80385bfe08fe5507cc8a861",
+  "corrected_step_sha256": "8db7b36d4e04e9b39af095470c48c64c68f4537466661c4e3662a0a1c7d454c0",
+  "replacements": [
+    {
+      "before": "\n\ndef verify_current_producer_copy(cut, run, kept_rows):\n",
+      "after": "\n\n# The one keeper (keep_first.py through workflow:keep-a-thing) records where the edit step wrote every cut it keeps as\n# facts.former_folder + facts.file_name. That is the copy's last known place, not a promise it is still there: scratch is\n# reclaimed and reused. A folder copy that is gone or holds other bytes is therefore read from Files by identity, as before,\n# and the reason is reported; native_render and actual_new_production stay declarations whose failure is a refusal.\nKEPT_FOLDER_HINT = 'facts.former_folder/file_name'\n\n\nclass ProducerCopyNotHeld(ProducerCopyRefused):\n    \"\"\"The kept folder no longer holds the cut's exact bytes: the cut is read from Files by its identity.\"\"\"\n\n\ndef kept_folder_copy(facts):\n    folder, name = facts.get('former_folder'), facts.get('file_name')\n    return (isinstance(folder, str) and os.path.isabs(folder) and '\\x00' not in folder and isinstance(name, str)\n            and name not in ('', '.', '..') and '/' not in name and '\\x00' not in name)\n\n\ndef verify_current_producer_copy(cut, run, kept_rows):\n"
+    },
+    {
+      "before": "    if not candidates:\n        return None\n",
+      "after": "    candidates = candidates or [(row, facts, {'path': os.path.join(facts['former_folder'], facts['file_name'])}, KEPT_FOLDER_HINT)\n                                for row, facts in rows if kept_folder_copy(facts)]\n    if not candidates:\n        return None\n    if candidates[0][3] != KEPT_FOLDER_HINT:\n        return _verify_candidates(cut, run, candidates)\n    try:\n        return _verify_candidates(cut, run, candidates)\n    except ProducerCopyRefused as error:\n        raise ProducerCopyNotHeld(error.code, str(error)) from None\n\n\ndef _verify_candidates(cut, run, candidates):\n    \"\"\"The complete BLAKE3 (and SHA256 when declared) read of the one local copy the current run's kept rows name.\"\"\"\n"
+    },
+    {
+      "before": "# A hint is read only from the same current-run kept cut. A bad declared hint never falls back to Files.\ntry:\n    verified_local_copy = verify_current_producer_copy(given['cut'], given.get('run'), current_kept_rows)\nexcept ProducerCopyRefused as error:\n",
+      "after": "# A hint is read only from the same current-run kept cut. A bad declared hint (native_render, actual_new_production) never\n# falls back to Files; the keeper's folder record reads Files by identity when that folder no longer holds the bytes.\ntry:\n    verified_local_copy = verify_current_producer_copy(given['cut'], given.get('run'), current_kept_rows)\nexcept ProducerCopyNotHeld as error:\n    local_copy_not_used = {'kind': 'kept-folder-copy', 'hint': KEPT_FOLDER_HINT, 'code': error.code, 'reason': str(error),\n                           'read_from': 'files'}\nexcept ProducerCopyRefused as error:\n"
+    },
+    {
+      "before": "verified_local_copy = None\n",
+      "after": "verified_local_copy = None\nlocal_copy_not_used = None\n"
+    },
+    {
+      "before": "    route = 'after-lips'\n",
+      "after": "    if local_copy_not_used is not None:\n        answer = dict(answer, local_copy_not_used=dict(local_copy_not_used))\n    route = 'after-lips'\n"
+    }
+  ]
+}
