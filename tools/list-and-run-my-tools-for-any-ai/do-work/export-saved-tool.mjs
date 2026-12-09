@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifestIdentity } from '../../content-identity/read-data/manifest.mjs';
 import { untarGz } from '../../keep-and-wake-ai-sessions-on-this-computer/src/tar-gz.mjs';
-import { runInDatabase } from './publish-tool-in-database.mjs';
 import { descriptorProblems, fingerprintOf, MAX_SAVED_BYTES, SAVED_TABLE } from './save-tool.mjs';
 
 const CARD = 'what-this-tool-does-and-how-to-run-it.json';
@@ -59,18 +58,49 @@ function savedFiles(descriptor, bytes) {
   return { files, workdir };
 }
 
-/** Copy a saved tool's current card and pinned archive into an owner-selected folder. The owner keeps that place separately. */
-export async function exportSavedTool({ tool_id, fingerprint, tools_folder }, client) {
+function exportName({ tool_id, fingerprint, tools_folder }) {
   const match = typeof tool_id === 'string' && /^tool:([a-z0-9][a-z0-9-]*)$/.exec(tool_id);
   if (!match || typeof fingerprint !== 'string' || !/^1f:[0-9a-f]{64}$/.test(fingerprint)
     || typeof tools_folder !== 'string' || !tools_folder) {
     throw new Error('Give the saved tool ID, its full fingerprint, and an existing folder of tools.');
   }
+  return match[1];
+}
+
+/** Copy a saved tool's current card and pinned archive into an owner-selected folder. */
+export async function exportSavedTool(input, client) {
+  exportName(input);
   const { rows: [row] } = await client.query(
     'SELECT id, descriptor, fingerprint, files FROM ' + SAVED_TABLE + " AS saved WHERE id = $1 AND to_jsonb(saved)->>'status' IS DISTINCT FROM 'deleted'",
-    [tool_id],
+    [input.tool_id],
   );
-  if (!row || row.fingerprint !== fingerprint || fingerprintOf(row.files) !== fingerprint) {
+  return exportSavedToolRow(input, row);
+}
+
+/** Same exporter for a verified snapshot handed over by the saved-row reader on another computer.
+ * No database credentials, no publication to the marketplace, and no registration or sealing of a place.
+ * The destination is the explicitly granted folder, not a path supplied in the snapshot.
+ */
+export function exportSavedToolSnapshot({ tool_id, fingerprint, descriptor, bytes_base64, status }, tools_folder) {
+  const input = { tool_id, fingerprint, tools_folder };
+  exportName(input);
+  if (status === 'deleted' || typeof bytes_base64 !== 'string'
+    || bytes_base64.length > Math.ceil(MAX_SAVED_BYTES / 3) * 4
+    || !/^[A-Za-z0-9+/]*={0,2}$/.test(bytes_base64)) {
+    throw new Error('Give a non-deleted saved-tool snapshot with its bounded base64 archive.');
+  }
+  const files = Buffer.from(bytes_base64, 'base64');
+  if (files.toString('base64') !== bytes_base64 || files.length > MAX_SAVED_BYTES) {
+    throw new Error('The archive must be canonical base64 within the saved-tool size limit.');
+  }
+  return exportSavedToolRow(input, { id: tool_id, descriptor, fingerprint, files, status });
+}
+
+export function exportSavedToolRow({ tool_id, fingerprint, tools_folder }, row) {
+  const packageName = exportName({ tool_id, fingerprint, tools_folder });
+  if (!row || row.id !== tool_id || row.status === 'deleted' || row.fingerprint !== fingerprint
+    || !ArrayBuffer.isView(row.files) || row.files.byteLength > MAX_SAVED_BYTES
+    || fingerprintOf(row.files) !== fingerprint) {
     throw new Error('The saved tool with that exact fingerprint is not available.');
   }
   const { descriptor } = row;
@@ -78,7 +108,6 @@ export async function exportSavedTool({ tool_id, fingerprint, tools_folder }, cl
     throw new Error('The saved row does not contain a valid card for that tool.');
   }
   const { files, workdir } = savedFiles(descriptor, row.files);
-  const packageName = match[1];
   const card = { ...descriptor, kind: 'ai-tool-descriptor' };
   if (workdir !== null) {
     card.invoke = withSavedFiles(card.invoke, { package: packageName, paths: files.map(file => file.name), at: workdir }, fingerprint);
@@ -104,9 +133,17 @@ export async function exportSavedTool({ tool_id, fingerprint, tools_folder }, cl
 }
 
 if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
-  const requirePostgres = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
-  runInDatabase(exportSavedTool, () => ({ default: requirePostgres('pg') })).then(answer => console.log(JSON.stringify(answer))).catch(error => {
+  try {
+    if (process.argv[2] === '--from-snapshot') {
+      const input = JSON.parse(readFileSync(0, 'utf8'));
+      console.log(JSON.stringify({ result: exportSavedToolSnapshot(input, process.argv[3]) }));
+    } else {
+      const { runInDatabase } = await import('./publish-tool-in-database.mjs');
+      const requirePostgres = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
+      console.log(JSON.stringify(await runInDatabase(exportSavedTool, () => ({ default: requirePostgres('pg') }))));
+    }
+  } catch (error) {
     console.log(JSON.stringify({ error: error.message }));
     process.exitCode = 1;
-  });
+  }
 }
