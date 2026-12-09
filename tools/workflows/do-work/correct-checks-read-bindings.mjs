@@ -1,7 +1,7 @@
-/** Correct only one named step, one reviewed correction record at a time: the unexecuted checks gather program and its input
- * bindings, or the input keys a tool step carries that its tool's input schema refuses, moved to its context (`input_keys_moved_to_context`).
- * A record in ../corrections names the exact step it was made against, its text replacements, the stdin values it
- * adds (if any) and the exact step it makes. The recipe's declared Files allowance, all edges, other steps,
+/** Correct only the named steps of one recipe, one reviewed correction record at a time: the unexecuted checks gather program and
+ * its input bindings, the input keys a tool step carries that its tool's input schema refuses, moved to its context
+ * (`input_keys_moved_to_context`), or reviewed changes at named paths of a step (`changes`: a text replaced once, a value set or
+ * removed). A record in ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes. The recipe's declared Files allowance, all edges, other steps,
  * permissions, approval rules and measurement limits remain the original owner's values.
  */
 import fs from 'node:fs';
@@ -58,18 +58,52 @@ function changeGather(step,rule) {
   }
 }
 
+/** One reviewed change at `path` inside a step: a text found exactly once and replaced (text_before -> text_after), or a value set,
+ * added or removed (no value_before: the path holds nothing yet; no value_after: the value is removed). The value found must equal
+ * value_before, so a step changed since the review is refused, never overwritten. */
+function changeAtPath(step,change) {
+  const path=change.path;
+  if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
+  let holder=step;
+  for(const key of path.slice(0,-1)) {
+    if(!holder||typeof holder!=='object'||Array.isArray(holder)||!Object.hasOwn(holder,key))throw new Error('change_path_missing');
+    holder=holder[key];
+  }
+  if(!holder||typeof holder!=='object'||Array.isArray(holder))throw new Error('change_path_missing');
+  const key=path.at(-1);
+  if(Object.hasOwn(change,'text_before')) {
+    const text=holder[key];
+    if(typeof text!=='string'||typeof change.text_before!=='string'||!change.text_before||typeof change.text_after!=='string'
+      ||text.split(change.text_before).length!==2)throw new Error('change_text_anchor_changed');
+    holder[key]=text.replace(change.text_before,()=>change.text_after);
+    return;
+  }
+  const had=Object.hasOwn(holder,key);
+  if(had!==Object.hasOwn(change,'value_before')||(had&&!same(holder[key],change.value_before)))throw new Error('change_value_changed');
+  if(Object.hasOwn(change,'value_after'))holder[key]=structuredClone(change.value_after);
+  else delete holder[key];
+}
+
+/** The definition with each step a record names corrected: a record names one step (its fields at the top) or several of one
+ * recipe (`steps`, each with its own hashes). A step already corrected is left alone; a step that is neither the reviewed
+ * original nor the corrected step is refused, and nothing is written. */
 export function correctedDefinition(before,rule) {
   const definition=structuredClone(before);
   if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
-  const matches=definition.steps.filter(step=>step.id===rule.step);
-  if(matches.length!==1)throw new Error('step_missing_or_duplicated');
-  const step=matches[0];
-  if(hash(step)===rule.corrected_step_sha256)return {changed:false,definition};
-  if(hash(step)!==rule.original_step_sha256)throw new Error('step_changed');
-  if(rule.input_keys_moved_to_context)moveInputKeysToContext(step,rule);
-  else changeGather(step,rule);
-  if(hash(step)!==rule.corrected_step_sha256)throw new Error('corrected_step_differs');
-  return {changed:true,definition};
+  let changed=false;
+  for(const part of rule.steps??[rule]) {
+    const matches=definition.steps.filter(step=>step.id===part.step);
+    if(matches.length!==1)throw new Error('step_missing_or_duplicated');
+    const step=matches[0];
+    if(hash(step)===part.corrected_step_sha256)continue;
+    if(hash(step)!==part.original_step_sha256)throw new Error('step_changed');
+    if(part.changes)part.changes.forEach(change=>changeAtPath(step,change));
+    else if(part.input_keys_moved_to_context)moveInputKeysToContext(step,part);
+    else changeGather(step,part);
+    if(hash(step)!==part.corrected_step_sha256)throw new Error('corrected_step_differs');
+    changed=true;
+  }
+  return {changed,definition};
 }
 
 export async function applyCorrection({database,by,rule},{sqlRows}={}) {

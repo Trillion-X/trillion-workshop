@@ -784,6 +784,28 @@ class Cli(Base):
         for name in ('type-sync', 'cutout-bottom'):
             self.assertTrue(report[name][0]['data']['empty_set'], name)
 
+    def test_the_overlay_renderers_request_is_read_as_the_spec_it_drew_with_its_drawn_overlay(self):
+        # Dec 9 2026: the checklist's render check refused a cut as previews_without_a_spec while measure_a_cut read its renderer request
+        from rendercheck import cli
+        import argparse
+        write_video(self.path('p.mp4'), moving(24))
+        drawn = self.path('drawn')
+        os.makedirs(drawn, exist_ok=True)
+        write_overlay(os.path.join(drawn, 'overlay.mov'), [np.zeros((90, 160, 4), np.uint8)] * 24)
+        spec = {'id': 'p', 'duration_s': 3.0, 'events': [{'type': 'box_b', 'id': 'p', 'at': 0.0}]}
+        args = argparse.Namespace(overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None)
+        jsonio.write(self.path('inner.json'), spec)
+        for name, request in (('absolute', {'settings': {}, 'spec': spec, 'out': drawn}), ('spec by path, out beside it', {'spec': self.path('inner.json'), 'out': 'drawn'})):
+            jsonio.write(self.path('request.json'), request)
+            with self.subTest(name):
+                ctx, _, skipped = cli.check_one(self.path('p.mp4'), self.path('request.json'), args, limits(), {'joins'}, spec_required=True)
+                self.assertEqual((ctx.spec['events'], ctx.overlay, skipped), (spec['events'], os.path.join(drawn, 'overlay.mov'), {}))
+                self.assertFalse(ctx.plain, 'the drawn overlay is laid over the cut, never read as a plain video')
+        jsonio.write(self.path('odd.json'), {'settings': {}, 'events_list': []})
+        ctx, results, skipped = cli.check_one(self.path('p.mp4'), self.path('odd.json'), args, limits(), {'joins'}, spec_required=True)
+        self.assertEqual((ctx, results), (None, {}))
+        self.assertIn("the spec is not read: spec is the overlay spec {events", skipped['joins'])
+
     def test_a_check_with_no_limits_row_is_not_run_and_says_so_and_the_limits_file_is_required(self):
         from rendercheck import cli
         import argparse

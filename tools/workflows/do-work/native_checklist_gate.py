@@ -120,7 +120,7 @@ def execute(payload: dict, allow_writes: bool = False) -> dict:
     if isinstance(result, dict):
         # The CLI's answer_with paths point at sys.argv[0]. A native run's package copy is private and removed when
         # it ends, so do not present those temporary paths as commands a person can run later.
-        for key in ('unanswered_must', 'failed_must', 'waits_for_person_picked_design', 'advisory'):
+        for key in ('unanswered_must', 'failed_must', 'waits_for_person_picked_design', 'advisory', 'waits_for_a_later_stage'):
             for row in result.get(key, []):
                 if isinstance(row, dict):
                     row.pop('answer_with', None)

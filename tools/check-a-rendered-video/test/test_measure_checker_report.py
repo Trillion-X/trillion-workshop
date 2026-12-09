@@ -102,14 +102,19 @@ class CheckerReport(unittest.TestCase):
              'detail': {'runs': [[1.0, 1.5], [0.1, 0.2]]}},
             {'id': 'breath', 'measure': 'breath_s', 'value': 0.1, 'relation': 'at_least', 'limit': 0.3, 'passed': False,
              'detail': {'gaps': [[1, 0.5, [1.0, 1.5]], [2, 0.1, [2.0, 2.1]]]}},
-            {'id': 'overlay', 'measure': 'overlay_seconds', 'value': None, 'relation': 'at_least', 'limit': 1, 'passed': None, 'not_judged': 'nothing of this kind in the cut'}]}
+            {'id': 'overlay', 'measure': 'overlay_seconds', 'value': None, 'relation': 'at_least', 'limit': 1, 'passed': True,
+             'empty_set': 'nothing of this kind in the cut: met, with nothing to measure'},
+            {'id': 'unread', 'measure': 'caption_sync', 'value': None, 'relation': 'at_most', 'limit': 0, 'passed': None,
+             'not_run': 'no overlay spec was handed, so what the cut holds on screen was not read'}]}
         body = measure_a_cut.checker_report({'cut': 'https://example.test/cut.mp4'}, result, {c['id']: 'p-' + c['id'] for c in result['checks']})
         found = body['https://example.test/cut.mp4']
         self.assertEqual([(f['status'], f.get('t')) for f in found['captions']], [('FAIL', 0.4), ('FAIL', 0.4), ('FAIL', 2.6)])
         self.assertEqual((found['gaps'][0]['t'], found['gaps'][0]['t_end']), (3.5, 3.7))
         self.assertEqual((found['silence'][0]['t'], found['silence'][0]['t_end']), (1.0, 2.5))
         self.assertEqual((found['breath'][0]['t'], found['breath'][0]['t_end']), (2.0, 2.1), 'the shortest breath is where it is')
-        self.assertEqual(found['overlay'][0]['data']['not_measured'], True)
+        self.assertEqual((found['overlay'][0]['status'], found['overlay'][0]['data'].get('empty_set')), ('INFO', True),
+                         'an empty set is met, as the gate reads data.empty_set')
+        self.assertEqual((found['unread'][0]['status'], found['unread'][0]['data']['not_measured']), ('WARN', True))
         self.assertEqual(body['_check']['check_pins']['breath'], 'p-breath')
 
     def test_a_pin_is_stable_and_one_per_check(self):
