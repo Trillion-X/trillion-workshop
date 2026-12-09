@@ -7,10 +7,9 @@ import { endNativeSystemAudioTrack, excludedApps, listenToNativeSystemAudio, nat
 import { importSource } from '../../../test-helpers/import-source-for-tests.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-const readOwner = specifier => readFileSync(fileURLToPath(import.meta.resolve(specifier)), 'utf8');
-const captureSources = JSON.parse(readOwner('trillion-workshop/tools/record-audio/read-data/capture-sources.json'));
-const recordingChoices = JSON.parse(readOwner('trillion-workshop/tools/workspace-screens/web/src/workspace/recording.json')).sources;
-const recorder = readOwner('trillion-workshop/tools/record-audio/show/record-in-the-browser.ts');
+const captureSources = JSON.parse(read('../read-data/capture-sources.json'));
+const recordingChoices = JSON.parse(read('../../workspace-screens/web/src/workspace/recording.json')).sources;
+const recorder = read('../show/record-in-the-browser.ts');
 
 test('meeting audio is a Mac-only DATA source and appears in Record choices', () => {
   const source = captureSources.sources.find(row => row.id === 'meeting-audio');
