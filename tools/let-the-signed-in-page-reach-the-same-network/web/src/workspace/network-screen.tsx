@@ -34,7 +34,7 @@ import { ScreenState, useScreenLoad } from '../../parts/ui/show/screen-state';
 import { mountSharedContent } from '../../parts/ui/show/coss/shared-content';
 import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floating-panel';
 import providerNames from './activity-providers.json';
-import networkRules from '../network-settings.json';
+import networkRules from '../../../../introduce-two-people/src/network-settings.json';
 import { postJson, readJson } from './api';
 import { reasonOf, refusal } from './failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';

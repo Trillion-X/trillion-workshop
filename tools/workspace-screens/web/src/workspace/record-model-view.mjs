@@ -5,7 +5,7 @@ import momentWords from './say-about-this.json' with { type: 'json' };
 import scopeData from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import reactions from '../reactions.json' with { type: 'json' };
 import { refOf } from '../record-reference.mjs';
-import { partFrom } from '../responses.mjs';
+import { partFrom } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/responses.mjs';
 import { placeOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

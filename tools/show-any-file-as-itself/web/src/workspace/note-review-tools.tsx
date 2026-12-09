@@ -23,7 +23,7 @@ import { postJson, readJson, fileResults } from './api';
 import { copyNoteText, saveNotePdf } from './note-actions';
 import { groupBySpeaker, ratingOf, taskForItem, taskIdOf } from './note-review.mjs';
 import tasks from '../calendar-tasks.json' with { type: 'json' };
-import meetingReview from './meeting-review.json' with { type: 'json' };
+import meetingReview from '../../../../show-the-workspace-screen-my-picture-name-and-account/src/workspace/meeting-review.json' with { type: 'json' };
 
 const summary = meetingReview.summary_tools, summaryWords = summary.words;
 const actions = meetingReview.action_tools, actionWords = actions.words;

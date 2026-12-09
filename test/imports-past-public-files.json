@@ -5750,7 +5750,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
       "spec": "../../../../../workspace-screens/web/src/editor-handoff.json",
-      "to": "tools/workspace-screens/web/src/editor-handoff.json"
+      "to": "tools/send-a-saved-edit-from-the-media-editor/src/editor-handoff.json"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
@@ -5795,7 +5795,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/file-type.mjs",
-      "to": "tools/workspace-screens/web/src/file-type.mjs"
+      "to": "tools/recently-deleted-and-storage/file-type.mjs"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
