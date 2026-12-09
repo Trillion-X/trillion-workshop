@@ -93,6 +93,18 @@ the sound, beside `engine`. Records of the `changes` form (a record may name `in
 All apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`. The check's decision is
 `tools/page-critic/do-work/judge-database-rules.mjs`: the rule's own SQL is run in the owner's database and `fails_when` decides.
 
+The spoken-output check is enforced (T12, Dec 9 2026). The records above put the check in words that nothing ran. Seven records
+`*-enforces-the-voice-model-rule.json` (say-a-script `keep-clips`; film `film`, `film#again`; explainer-2d, explainer-stickman,
+explainer-map `voice`; explainer-personalised `speak`, `speak#again`; content `person-sees`, `person-sees#again`) make the sentence a
+`grade-rule` check (`tools/workflows/recipe-check-kinds.json`). Each step now answers `speech`: the database its speech takes are kept
+in and each take's Files identity. Its words say to keep each take as a thing row with `facts.voice_model` through
+workflow:keep-a-thing. After the step answers, the engine runs the judge's named-rules entry as `S#run-N`, over exactly those rows
+(`scope_column: file`), with no AI turn. A take with another model, or one no row holds, goes to `S#refused` in the finding's words
+(then the correction round `S#again`, which is judged the same way); a judge that does not answer reaches `S#unjudged-N`. The three
+`voice` steps had no check steps before, so they also gain the round and `voice#answer`, which their next step now reads. The rule's
+reading answers `file` (`coalesce(identity, facts->>'file')`) for the scope. The records were made from the stored definitions with
+the same `checkSteps` and `withCorrections` the engine's definitions come from. Each applies once, and applying it again changes nothing.
+
 The learner explainer's voice (Dec 9 2026). `explainer-personalised-speaks-with-ming-stock-voice.json`
 (workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner, `speak` and `speak#again`): the steps named Kokoro-82M and
 Chatterbox, which `grade_rule:one-voice-model-is-ming-tiny-with-sound-tags` refuses. Both now say every line with Ming-3.0-TTS Tiny
