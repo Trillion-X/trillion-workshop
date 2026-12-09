@@ -193,8 +193,21 @@ class CharacterTransformTests(unittest.TestCase):
     def test_encode_never_overwrites_an_output_that_appears_during_generation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(a.subprocess, "run") as command:
-                a.encode(root, "24/1", root / "result.mp4")
-                argv = command.call_args.args[0]
-                self.assertIn("-n", argv)
-                self.assertNotIn("-y", argv)
+            out = root / "result.mp4"
+
+            def encode_fixture(argv, **kwargs):
+                self.assertNotEqual(Path(argv[-1]), out)
+                Path(argv[-1]).write_bytes(b"new derivative")
+                out.write_bytes(b"concurrent derivative")
+
+            with patch.object(a.subprocess, "run", side_effect=encode_fixture):
+                with self.assertRaisesRegex(a.Refusal, "output already exists"):
+                    a.encode(root, "24/1", out)
+            self.assertEqual(out.read_bytes(), b"concurrent derivative")
+            self.assertEqual(list(root.glob(".character-*")), [])
+            out.unlink()
+            with patch.object(a.subprocess, "run",
+                              side_effect=lambda argv, **kw: Path(argv[-1]).write_bytes(b"new derivative")):
+                a.encode(root, "24/1", out)
+            self.assertEqual(out.read_bytes(), b"new derivative")
+            self.assertEqual(list(root.glob(".character-*")), [])
