@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { judgeDatabaseRules } from '../do-work/judge-database-rules.mjs';
+import { judgeDatabaseRules, judgeNamedRules } from '../do-work/judge-database-rules.mjs';
 
 const STRAY = { id: 'stray', reads: { kind: 'postgres-row-count', sql: 'select count(*) as stray from research_files' },
   state: '{database}: {stray} copies.', says: '{database} holds {stray} copies.', fails_when: [{ op: 'gt', than: 0, value: 'stray' }],
@@ -76,4 +76,54 @@ test('a checkout holding more bytes outside git (outputs, scratch) than in it fa
   assert.deepEqual(report.findings.map(finding => finding.subject), [heavy]);
   assert.deepEqual(report.verdicts.map(verdict => verdict.accepted), [false, true]);
   assert.match(report.findings[0].says, /^heavy-checkout: 0\.04 GB untracked against /);
+});
+
+// A workflow step's grade-rule check: the rule is named by id and read from its owner's rows; only the rows the step kept
+// (only.values) are judged, and a kept value no row holds is a finding. Dec 9 2026, the speech voice-model rule.
+const VOICE = { reads: { kind: 'thing-row', sql: 'select id as name, file, voice_model, not_ming from speech' }, says: 'Speech {name} was made with {voice_model}.',
+  fails_when: [[{ op: 'eq', value: 'not_ming', than: true }]],
+  calibration: [{ expect: true, values: { not_ming: true } }, { expect: false, values: { not_ming: false } }] };
+const SPEECH = [
+  { name: 'line-1', file: '1f:aa', voice_model: 'mlx-community/Ming-3.0-tts-tiny-bf16', not_ming: false },
+  { name: 'line-2', file: '1f:bb', voice_model: 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit', not_ming: true },
+];
+const ruleRows = { 'grade_rule:voice': VOICE, 'grade_rule:page': PAGE_RULE };
+const readNamed = async (database, sql, params) => {
+  if (sql.includes("kind = 'grade_rule'")) {
+    assert.equal(database, 'rules-db');
+    return params[0].filter(id => ruleRows[id]).map(id => ({ id, facts: JSON.stringify(ruleRows[id]) }));
+  }
+  if (database === 'broken') throw new Error('connection refused');
+  return SPEECH;
+};
+const named = (only, extra = {}) => judgeNamedRules({ rules: ['grade_rule:voice'], rules_in: 'rules-db', subjects: [{ kind: 'database', name: 'speech-db', only }], readRows: readNamed, ...extra });
+
+test('a named rule judges only the rows the step kept: a kept Ming take holds', async () => {
+  const report = await named({ column: 'file', values: ['1f:aa'] });
+  assert.equal(report.held, true);
+  assert.deepEqual(report.problems, []);
+  assert.deepEqual(report.verdicts.map(verdict => [verdict.subject, verdict.accepted]), [['speech-db', true]]);
+});
+
+test('a kept take made with another model is a finding and the rule does not hold', async () => {
+  const report = await named({ column: 'file', values: ['1f:aa', '1f:bb'] });
+  assert.equal(report.held, false);
+  assert.deepEqual(report.problems, ['Speech line-2 was made with mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit.']);
+});
+
+test('a kept value no row holds is a finding, never a pass by reading nothing', async () => {
+  const report = await named({ column: 'file', values: ['1f:cc'] });
+  assert.equal(report.held, false);
+  assert.match(report.problems[0], /^1f:cc: no row of grade_rule:voice's reading of speech-db holds it as file/);
+});
+
+test('an only with no values, a missing rule row, a rule this judge cannot decide, and a failing read each refuse', async () => {
+  assert.deepEqual((await named({ column: 'file', values: [] })).refused.map(one => one.why), ['only must name a column and at least one value of it to judge']);
+  const missing = await judgeNamedRules({ rules: ['grade_rule:gone', 'grade_rule:page'], rules_in: 'rules-db', subjects: [{ kind: 'database', name: 'speech-db' }], readRows: readNamed });
+  assert.equal(missing.held, false);
+  assert.deepEqual(missing.refused.map(one => one.rubric), ['grade_rule:gone', 'grade_rule:page']);
+  const broken = await judgeNamedRules({ rules: ['grade_rule:voice'], rules_in: 'rules-db', subjects: [{ kind: 'database', name: 'broken', only: { column: 'file', values: ['1f:aa'] } }], readRows: readNamed });
+  assert.equal(broken.held, false);
+  assert.deepEqual(broken.problems, ['grade_rule:voice (broken) refused: connection refused']);
+  await assert.rejects(judgeNamedRules({ rules: [], rules_in: 'rules-db', subjects: [], readRows: readNamed }), /rules is required/);
 });
