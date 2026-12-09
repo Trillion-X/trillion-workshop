@@ -370,9 +370,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
     if (work === originOid) return;
     // Clean: the bytes are HEAD's, a skipped pass's, or an older version of this path that origin's history holds (a stale
     // copy left by a reset). Someone's edit is none of these.
-    // A tracked path missing from disk whose bytes HEAD and origin share is a path nothing wrote (a move that left it behind),
-    // not an edit: the working tree is a mirror of origin's main, and the rescue ref of this pass saved the state with the file missing.
-    const unwritten = work === null && headOid !== null && headOid === originOid;
+    // A tracked path missing from disk that origin still holds is a path nothing wrote (a move that left it behind), not an edit, whether
+    // or not origin changed it since: the working tree is a mirror of origin's main, and the rescue ref of this pass saved the state with
+    // the file missing (Dec 9 2026: 7 stranded files that later commits had changed were kept as "deleted here" and stayed missing).
+    const unwritten = work === null && headOid !== null && originOid !== null;
     const clean = work === headOid || unwritten || (work !== null && marker[p] === work)
       || (headOid !== null && work !== null && versions().get(p)?.has(work) === true);
     if (clean && recent) {
@@ -481,6 +482,11 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   const root = argument('--root');
   try {
     if (!root) throw new Error('--root <checkout folder> is required');
+    // The launchd job reads only the first characters of this line (`head -c`), so the reader goes away before the line is written, and
+    // the write fails with EPIPE after the whole pass is done: the exit status of every pass said 1 (Dec 9 2026).
+    process.stdout.on('error', (error) => {
+      if (error.code !== 'EPIPE') throw error;
+    });
     // The last line of every pass's timing record says how the process ended; a kill by a signal cannot be caught here, and the
     // launchd job's wrapper records that from the exit status.
     process.on('exit', (code) => appendFileSync(gitPathIn(root, TIMING_FILE), `${stampWords(new Date())} node exit code ${code}\n`));
