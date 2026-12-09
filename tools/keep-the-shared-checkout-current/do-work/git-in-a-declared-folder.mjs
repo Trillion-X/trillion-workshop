@@ -130,4 +130,31 @@ export function refusingState(root) {
   return state ? `${state} exists: a merge, rebase, cherry-pick or revert is in progress` : null;
 }
 
+// The identity a pass commits its rescue refs under.
+export const GIT_AUTHOR = { GIT_AUTHOR_NAME: 'keep-the-shared-checkout-current', GIT_AUTHOR_EMAIL: 'keep-current@localhost', GIT_COMMITTER_NAME: 'keep-the-shared-checkout-current', GIT_COMMITTER_EMAIL: 'keep-current@localhost' };
+
+// Adds every readable file to the index `env` names (a private one). A file git cannot read (a permission the sandbox refuses)
+// is left out and named in `result.unsaved`; it is never touched. Any other failure stops the pass, since a rescue that misses
+// bytes it could have saved is not a rescue.
+export function addWorkingState(root, env, result) {
+  // A file that disappears between git's listing and its read (a build folder being rewritten) stops `git add` with "unable to
+  // stat"; that file no longer exists, so the add is run again and the next listing no longer names it.
+  for (let attempt = 1; ; attempt += 1) {
+    // diff.ignoreSubmodules=all: an untracked folder that holds a whole repository of its own (a lane's clone left in the
+    // checkout) is added as one entry, and by default git then runs `git status` inside it for every pass (702 s of a 719 s
+    // pass on Dec 9 2026, four nested Workshop clones); the repository's own state is not what this rescue saves.
+    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (added.status === 0) return;
+    const lines = (added.stderr ?? '').split('\n').filter(Boolean);
+    const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');
+    if (vanished && attempt < 4) continue;
+    const readFailures = /^error: (open|unable to index file|unable to read)/;
+    if (lines.length === 0 || !lines.every((line) => readFailures.test(line) || line === 'fatal: adding files failed')) {
+      throw new Error(`git add failed: ${lines.join(' | ')}`);
+    }
+    result.unsaved = lines.map((line) => line.match(/^error: open\("(.*)"\)/)?.[1]).filter(Boolean);
+    return;
+  }
+}
+
 export const gitPathIn = (root, name) => resolve(root, git(root, ['rev-parse', '--git-path', name]).trim());
