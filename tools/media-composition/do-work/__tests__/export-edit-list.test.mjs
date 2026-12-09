@@ -84,3 +84,43 @@ test('the program writes one file for the chosen format and refuses an unknown o
   assert.equal(JSON.parse(readFileSync(out, 'utf8')).tracks.children[0].children.length, 3);
   assert.throws(() => execFileSync('node', [CLI, '--edit', editFile, '--title', 'Short', '--format', 'fcpxml', '--output', out], { stdio: 'pipe' }), /Use one of the formats/);
 });
+
+const layered = () => ({
+  encode: { width: 1080, height: 1920, fps: '30/1' },
+  spine: { segments: [{ id: 'a', kind: 'clip', source: '/work/a.mp4', in: 0, out: 2, frames: 60, muted: true }, { id: 'b', kind: 'clip', source: '/work/b.mp4', in: 1, out: 4, frames: 90, muted: true }] },
+  image_overlays: [{ image_path: '/work/mark.png', start: 0, end: 1, x: 10 }],
+  video_overlays: [{ source_path: '/work/captions.mov', start: 0 }],
+  audio_graph: {
+    music_bed: { artifact: '/work/bed.wav', volume: 0.5 },
+    narration: [{ artifact: '/work/voice.wav', start: 0.5, in: 0, out: 1, volume: 0.8 }, { artifact: '/work/room.wav', start: 3, in: 2, out: 2.5 }, { name: 'made later' }],
+  },
+});
+const probed = { '/work/captions.mov': { duration: 9 }, '/work/bed.wav': { duration: 10 } };
+
+test('otio carries every layer on its own track, at the frames the Premiere copy places it', () => {
+  const edl = layered();
+  const timeline = JSON.parse(exportEditList({ title: 'Layers', edl, format: 'otio', sourceMetadata: probed }).text);
+  const rows = timeline.tracks.children.map(track => {
+    let at = 0;
+    const clips = [];
+    for (const item of track.children) {
+      const frames = item.source_range.duration.value;
+      if (item.OTIO_SCHEMA === 'Clip.1') clips.push([item.name, at, at + frames, item.source_range.start_time.value]);
+      at += frames;
+    }
+    return [track.name, track.kind, clips];
+  });
+  assert.deepEqual(rows.map(row => [row[0], row[1], row[2].length]), [['V1', 'Video', 2], ['V2', 'Video', 1], ['V3', 'Video', 1], ['A1', 'Audio', 1], ['A2', 'Audio', 1], ['A3', 'Audio', 1]]);
+  const xmeml = exportTimeline({ format: 'xmeml', title: 'Layers', edl, sourceMetadata: probed }).text;
+  const premiere = [...new Set([...xmeml.matchAll(/<clipitem id="(?:video|audio)-(?:visual-placement|image-placement|music|placement)[^"]*">.*?<start>(\d+)<\/start><end>(\d+)<\/end><in>(\d+)<\/in>/gs)].map(match => `${match[1]},${match[2]},${match[3]}`))].map(row => row.split(',').map(Number));
+  const ours = [...new Set(rows.slice(1).flatMap(row => row[2].map(clip => `${clip[1]},${clip[2]},${clip[3]}`)))].map(row => row.split(',').map(Number));
+  assert.deepEqual(ours.sort((x, y) => x[0] - y[0] || x[1] - y[1]), premiere.sort((x, y) => x[0] - y[0] || x[1] - y[1]));
+  assert.equal(JSON.stringify(timeline).includes('/work/'), false, 'no path unless asked');
+});
+
+test('a layer whose length nobody gives is reported, not guessed, and a narration item with no file has no clip', () => {
+  const { text, support } = exportEditList({ title: 'Layers', edl: layered(), format: 'otio' });
+  const names = JSON.parse(text).tracks.children.map(track => track.name);
+  assert.deepEqual(names, ['V1', 'V2', 'A1', 'A2', 'A3']);
+  assert.deepEqual(support.limitations.filter(item => item.code !== 'looks-not-translated').map(item => [item.code, item.kind, item.index]), [['generated-audio-not-translated', 'narration', 2], ['layer-length-unknown', 'video', 0]]);
+});

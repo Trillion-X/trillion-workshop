@@ -4199,7 +4199,7 @@
     "label": "Export an edit's cut list",
     "status": "active",
     "job": "Write an edit's cuts and their times as an OpenTimelineIO timeline or a plain JSON cut list, to open in another editor or to read by program",
-    "description": "Writes the edit (the same format render-an-edit takes, with encode width, height and fps) as an OpenTimelineIO timeline (otio) or as its cut list in plain JSON (edl_json): every cut with its place on the timeline in seconds and frames and the part of each source it shows. A split shows each cell on its own track. Sources are written by file name and identity, never by path. It is kept in your files only because you asked for the export, and it says what the file could not carry.",
+    "description": "Writes the edit (the same format render-an-edit takes, with encode width, height and fps) as an OpenTimelineIO timeline (otio) or as its cut list in plain JSON (edl_json): every cut with its place on the timeline in seconds and frames and the part of each source it shows. An otio file also carries the layers: each image and video overlay, the music and each narration placement on its own track. A split shows each cell on its own track. Sources are written by file name and identity, never by path. It is kept in your files only because you asked for the export, and it says what the file could not carry.",
     "input_schema": {
      "type": "object",
      "required": [
