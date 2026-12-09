@@ -67,6 +67,9 @@
 // is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer, except a switch
 // whose tool the commit no longer declares (a deleted card or workflow recipe): `switches_retired` names those, but only a switch that
 // wakes on `workflow-chosen` (the row router's fact); a deleted tool's other wake is refused like a changed one (exit 3).
+// A wake that a card of a tool the commit keeps no longer declares is retired by the commit too (`switches_retired`); when the
+// card gives the tool another wake on the same fact, the wake was renamed, and the move is refused (exit 3) with the exact
+// `switch-on-a-tool-wake` command, because the engine shows a switch's input only as a hash and it cannot be carried.
 //
 // One mover per computer: a run that finds another run of this program for the same --pin on this computer is refused before
 // it reads or lays out anything, with exit 4 and `{ refused, a_mover_is_running: { pid, target } }` on stdout, whoever started
@@ -401,6 +404,7 @@ export function declarationsOf(repo, commit) {
     return recipe ? [`workflow:${recipe[1]}`] : [];
   }));
   const needs = new Map();
+  const cards = new Map();  // tool id -> Map(wake id -> what it wakes on, see wakesOn), for each tool a card declares
   for (const card of paths.filter(path => /^tools\/[^/]+\/what-this-tool-does-and-how-to-run-it\.json$/.test(path))) {
     let records;
     try {
@@ -409,13 +413,26 @@ export function declarationsOf(repo, commit) {
       continue;  // a card that does not read declares nothing this check can use; the engine refuses it on its own
     }
     for (const { payload } of records) {
-      if (typeof payload?.id === 'string') tools.add(payload.id);
+      if (typeof payload?.id === 'string') {
+        tools.add(payload.id);
+        if (!cards.has(payload.id)) cards.set(payload.id, new Map());
+      }
       for (const wake of payload?.wakes ?? []) {
-        if (typeof payload.id === 'string' && typeof wake?.id === 'string' && Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
+        if (typeof payload.id !== 'string' || typeof wake?.id !== 'string') continue;
+        cards.get(payload.id).set(wake.id, wakesOn(wake.on?.fact));
+        if (Array.isArray(wake.needs_input)) needs.set(`${payload.id} ${wake.id}`, wake.needs_input);
       }
     }
   }
-  return { tools, needs };
+  return { tools, needs, cards };
+}
+
+/** What a wake wakes on, as one comparable string: the fact kind and what it must match. A card declares exactly these two (the
+ * engine's wake list adds its own derived fields, so a renamed wake is told by these alone). */
+export function wakesOn(fact) {
+  const sorted = value => (value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value);
+  return JSON.stringify(sorted({ kind: fact?.kind ?? null, match: fact?.match ?? null }));
 }
 
 /** The switches that stand on the engine now (`CLI list-the-tool-wakes --pin PIN`): each { tool, id, needs_input, kind } (the fact kind it wakes on). */
@@ -432,7 +449,7 @@ export function standingSwitches(command, pin) {
     throw refused(`the engine's wake list could not be read, so whether a switch would stop standing cannot be told: ${(ran.error?.message ?? String(ran.stderr)).trim().split('\n').pop()}`);
   }
   return listed.wakes.filter(wake => wake.switched_on && wake.switch_stands)
-    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind }));
+    .map(wake => ({ tool: wake.tool, id: wake.id, needs_input: wake.needs_input ?? [], kind: wake.on?.fact?.kind, wakes_on: wakesOn(wake.on?.fact) }));
 }
 
 /**
@@ -467,6 +484,36 @@ export function switchesRetiredBy(standing, tools) {
     entries: undeclared.filter(wake => wake.kind !== 'workflow-chosen'),
     standing: standing.filter(wake => tools.has(wake.tool)),
   };
+}
+
+/**
+ * Standing switches of a tool the commit still declares, whose wake (the switch's id before any slash) the tool's card no
+ * longer declares: the engine drops such a switch with its declaration, so it stops standing on the move whatever is done.
+ * Two cases (Dec 9 2026, place_moves 6355 and 6357: Workshop d28126cbf took two row-change wakes off a card that stays, and
+ * their three switches were read as fallen, so Elestio was put back twice):
+ * - the wake was removed: the card's owner retired it on purpose, so the commit retires the switch (`retired`), no fall;
+ * - the wake was renamed: the card gives the same tool a wake under another id that wakes on the same fact and that no standing
+ *   switch covers (`renamed`, with that id). The engine keeps no switch's input where this program can read it (the wake list
+ *   shows only its hash), so the switch cannot be carried and the move is refused by name, with the exact command, exit 3.
+ * Only tools a card declares are judged: a workflow recipe's wakes are not read here. Answers { retired, renamed, standing }.
+ */
+export function switchesOfRemovedWakes(standing, cards) {
+  const covered = new Set(standing.map(wake => `${wake.tool} ${wake.id.split('/')[0]}`));
+  const retired = [], renamed = [];
+  const kept = standing.filter(wake => {
+    const declared = cards.get(wake.tool);
+    if (!declared || declared.has(wake.id.split('/')[0])) return true;
+    const to = [...declared].find(([id, on]) => on === wake.wakes_on && !covered.has(`${wake.tool} ${id}`));
+    (to ? renamed : retired).push(to ? { ...wake, to: to[0] } : wake);
+    return false;
+  });
+  return { retired, renamed, standing: kept };
+}
+
+/** The command that switches a renamed wake on under its new id, the input being the switch's own (its names are `needs_input`). */
+export function switchOnCommand({ tool, to, id }, command, pin) {
+  const computer = id.includes('/') ? `/${id.split('/').slice(1).join('/')}` : '';
+  return `${command} switch-on-a-tool-wake ${tool} ${to}${computer} --input - --pin ${pin}`;
 }
 
 function checkoutOf(repo, folder) {
@@ -507,10 +554,13 @@ function linkedCheckouts(repo, parent) {
  */
 function switchesBefore(options) {
   const everything = standingSwitches(options.command, options.pin);
-  const { tools, needs } = declarationsOf(options.cardsRepo, options.commit);
-  const { retired, entries, standing } = switchesRetiredBy(everything, tools);
+  const { tools, needs, cards } = declarationsOf(options.cardsRepo, options.commit);
+  const { retired: ofDeletedTools, entries, standing: ofKeptTools } = switchesRetiredBy(everything, tools);
+  const { retired: ofRemovedWakes, renamed, standing } = switchesOfRemovedWakes(ofKeptTools, cards);
+  const retired = [...ofDeletedTools, ...ofRemovedWakes];
   const falling = [...switchesThatWouldFall(standing, needs),
-    ...entries.map(({ tool, id }) => ({ tool, wake: id, missing: ['a card or workflow recipe that declares its tool (the commit deletes it)'] }))];
+    ...entries.map(({ tool, id }) => ({ tool, wake: id, missing: ['a card or workflow recipe that declares its tool (the commit deletes it)'] })),
+    ...renamed.map(wake => ({ tool: wake.tool, wake: wake.id, missing: [`the wake ${wake.to} (renamed; switch it on with its old input: ${switchOnCommand(wake, options.command, options.pin)})`] }))];
   if (falling.length) {
     throw Object.assign(refused(`moving to ${options.commit} would stop ${falling.length} standing switch(es): ${falling
       .map(({ tool, wake, missing }) => `${tool} ${wake} needs ${missing.join(', ')}`).join('; ')}. Switch each on again with its new input, or give its work a wake that stays, then move.`),
