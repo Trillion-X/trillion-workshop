@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner",
+  "why": "The stock voice is said from its own Ming-made reference, and Ming says a line that way at about 265 words a minute, faster than with voice_design alone, so tempo 0.70 left six lines at 150-214 words a minute. Tempo 0.60 gives 128-184, mean 159, every word read back, loudness -19.9 to -20.2 LUFS. Dec 9 2026.",
+  "source_key": "explainer_personalised_ming_stock_voice_tempo",
+  "steps": [
+    {
+      "step": "speak",
+      "original_step_sha256": "136680909e2f4149ebbd5775d289199f91a95e0cb9e4735fac8cbabc8062e88a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stock_voice"
+          ],
+          "value_before": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.7,
+            "tempo_why": "Ming says a line at about 230 words a minute (measured Dec 9 2026, six 18-24 word lines, 5.4-7.0 s each); atempo 0.70 brings them to 137-171 words a minute, mean 154",
+            "voice_row": {
+              "id": "learner-stock-voice",
+              "values": {
+                "label": "Learner stock voice",
+                "engine": "ming3-tts-tiny"
+              }
+            },
+            "reference_text": "When you add two fractions that share a bottom number, you only add the top numbers and keep the bottom the same."
+          },
+          "value_after": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.6,
+            "tempo_why": "Ming says a line at about 230 words a minute with voice_design and about 265 said from a reference (measured Dec 9 2026, six 18 to 24 word lines each). atempo 0.60 brings the six lines said from the reference to 128-184 words a minute, mean 159, every word read back (whisper-small: only \"seven\" written as 7); atempo 0.70 left them at 150-214.",
+            "voice_row": {
+              "id": "learner-stock-voice",
+              "values": {
+                "label": "Learner stock voice",
+                "engine": "ming3-tts-tiny"
+              }
+            },
+            "reference_text": "When you add two fractions that share a bottom number, you only add the top numbers and keep the bottom the same."
+          }
+        }
+      ],
+      "corrected_step_sha256": "d67fcb040d11f36ad057f7c547d5945a840ad12c490b5ae165c6b518e8f132eb"
+    },
+    {
+      "step": "speak#again",
+      "original_step_sha256": "769dfc8831e9f443d54a3990ce751d6284cbd6ef262afd3f483100976425814a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "stock_voice"
+          ],
+          "value_before": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.7,
+            "tempo_why": "Ming says a line at about 230 words a minute (measured Dec 9 2026, six 18-24 word lines, 5.4-7.0 s each); atempo 0.70 brings them to 137-171 words a minute, mean 154",
+            "voice_row": {
+              "id": "learner-stock-voice",
+              "values": {
+                "label": "Learner stock voice",
+                "engine": "ming3-tts-tiny"
+              }
+            },
+            "reference_text": "When you add two fractions that share a bottom number, you only add the top numbers and keep the bottom the same."
+          },
+          "value_after": {
+            "model": "mlx-community/Ming-3.0-tts-tiny-bf16",
+            "task": "voice_design",
+            "style": "A middle-aged female teacher with a low, warm, slightly husky voice, steady and unhurried, clear American English.",
+            "seed": 42,
+            "reference": null,
+            "tempo": 0.6,
+            "tempo_why": "Ming says a line at about 230 words a minute with voice_design and about 265 said from a reference (measured Dec 9 2026, six 18 to 24 word lines each). atempo 0.60 brings the six lines said from the reference to 128-184 words a minute, mean 159, every word read back (whisper-small: only \"seven\" written as 7); atempo 0.70 left them at 150-214.",
+            "voice_row": {
+              "id": "learner-stock-voice",
+              "values": {
+                "label": "Learner stock voice",
+                "engine": "ming3-tts-tiny"
+              }
+            },
+            "reference_text": "When you add two fractions that share a bottom number, you only add the top numbers and keep the bottom the same."
+          }
+        }
+      ],
+      "corrected_step_sha256": "c3a2cd3773f0b295da3398dc5c72882c08576a98d93706aaab643170a80b27af"
+    }
+  ]
+}
