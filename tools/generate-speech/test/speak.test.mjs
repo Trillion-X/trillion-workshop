@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
+import { cloneEngine, say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
 import * as awaitedEvents from 'node:events';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import toolRows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
@@ -23,7 +23,7 @@ test.after(() => rmSync(folder, { recursive: true, force: true }));
 const settings = speakSettings();
 const referenceFile = path.join(folder, 'own-1.wav');
 writeFileSync(referenceFile, 'RIFF');
-const own = { id: 'own-1', label: 'Your own voice', engine: 'qwen3-tts', reference: referenceFile, reference_text: 'I said this.' };
+const own = { id: 'own-1', label: 'Your own voice', engine: 'ming3-tts-tiny', reference: referenceFile, reference_text: 'I said this.' };
 const ownRow = { id: own.id, values: { label: own.label, engine: own.engine, reference: own.reference, reference_text: own.reference_text, chosen: 'Chosen', speed: 0.8 } };
 const personWithOwn = () => personFromRows({ voices: [ownRow] }, settings);
 
@@ -54,7 +54,7 @@ test('strict narration refuses unknown or failed requested voices without neutra
     { settings, person, allowFallback: false, ask: modelFor([], asked) }), /There is no voice robot/);
   assert.equal(asked.length, 0);
   await assert.rejects(sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-failed.wav') },
-    { settings, person, allowFallback: false, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) }), /cannot run here/);
+    { settings, person, allowFallback: false, ask: modelFor([cloneEngine(settings).model], asked) }), /cannot run here/);
   assert.equal(asked.length, 1);
   assert.equal(asked[0].say.takes, 'reference');
   const made = await sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-ok.wav') },
@@ -66,7 +66,7 @@ test('a voice that cannot be made is passed over with why, and the next one says
   const person = personWithOwn();
   const asked = [];
   const out = path.join(folder, 'one.wav');
-  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) });
+  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor([cloneEngine(settings).model], asked) });
   // The chosen voice's speed comes back for the player; the model was asked at its natural pace.
   assert.equal(made.speed, 0.8);
   assert.equal('speed' in asked[0].say, false);
@@ -82,15 +82,73 @@ test('a voice that cannot be made is passed over with why, and the next one says
 });
 
 test('a clone voice is said with the clone model the caller gives, each of two models; a speaker voice keeps its own', async () => {
-  for (const model of ['mlx-community/chatterbox-turbo-8bit', 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit']) {
+  for (const model of ['mlx-community/chatterbox-turbo-8bit', 'some-org/Another-Clone-Model']) {
     const asked = [];
     await sayHere({ text: 'Hello there.', out: path.join(folder, 'clone-model.wav'), clone_model: model }, { settings, person: personWithOwn(), ask: modelFor([], asked) });
     assert.equal(asked[0].say.model, model);
+    assert.equal(asked[0].say.delivery_contract, undefined, "the clone engine's delivery contract holds only for its own model");
+    await assert.rejects(sayHere({ text: 'Hello [Laughter].', out: path.join(folder, 'clone-model-tag.wav'), clone_model: model }, { settings, person: personWithOwn(), allowFallback: false, ask: modelFor() }),
+      /reads no sound tags or delivery controls/);
   }
+  const own_ = [];
+  await sayHere({ text: 'Hello there.', out: path.join(folder, 'clone-model-own.wav'), clone_model: cloneEngine(settings).model }, { settings, person: personWithOwn(), ask: modelFor([], own_) });
+  assert.deepEqual(own_[0].say.delivery_contract, cloneEngine(settings).delivery_contract);
   const asked = [];
   await sayHere({ text: 'Hello there.', out: path.join(folder, 'speaker-model.wav'), clone_model: 'mlx-community/chatterbox-turbo-8bit' }, { settings, person: personFromRows({}, settings), ask: modelFor([], asked) });
   assert.equal(asked[0].say.takes, 'speaker');
   assert.equal(asked[0].say.model, settings.engines.find(engine => engine.takes === 'speaker').model);
+});
+
+// One clone engine (speak.mjs invariant 7): Ming-3.0-TTS Tiny is the only engine that takes a reference, no Qwen engine
+// or fallback is left, and a voice row made before (engine qwen3-tts) is said with Ming from its own reference.
+test('exactly one engine takes a reference, it is Ming Tiny said one sentence a call, and no engine is Qwen', () => {
+  const clone = cloneEngine(settings);
+  assert.equal(clone.id, 'ming3-tts-tiny');
+  assert.equal(clone.model, 'mlx-community/Ming-3.0-tts-tiny-bf16');
+  assert.equal(clone.sentences_per_call, 1);
+  assert.ok(clone.delivery_contract.tags.includes('[Laughter]'));
+  assert.deepEqual(settings.engines.map(engine => engine.id), ['ming3-tts-tiny', 'kokoro']);
+  assert.doesNotMatch(JSON.stringify(settings), /qwen/i);
+  assert.throws(() => cloneEngine({ ...settings, engines: [...settings.engines, { ...clone, id: 'second-clone' }] }), /exactly one engine that takes a reference; it has 2/);
+  assert.throws(() => cloneEngine({ ...settings, engines: settings.engines.filter(engine => engine.takes !== 'reference') }), /it has 0/);
+  const row = new Map(toolRows.records.map(record => [record.payload.id, record.payload])).get('tool:say-with-a-voice-model');
+  assert.deepEqual(row.input_schema.properties.backend.enum, settings.engines.map(engine => engine.id));
+  assert.equal(row.input_schema.properties.allow_qwen_fallback, undefined);
+  assert.doesNotMatch(JSON.stringify(toolRows), /qwen/i);
+});
+
+test('an old voice row naming a retired engine is said with the clone engine, from its own reference and words', async () => {
+  const old = personFromRows({ voices: [{ id: 'own-old', values: { ...ownRow.values, engine: 'qwen3-tts' } }] }, settings);
+  const asked = [];
+  const made = await sayHere({ text: 'First sentence here. Second one too.', out: path.join(folder, 'old-row.wav') }, { settings, person: old, allowFallback: false, ask: modelFor([], asked) });
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].say.model, cloneEngine(settings).model);
+  assert.equal(asked[0].say.sentences_per_call, 1);
+  assert.equal(asked[0].say.lang_code, 'en');
+  assert.equal(asked[0].say.reference_text, 'I said this.');
+  assert.deepEqual(asked[0].say.delivery_contract, cloneEngine(settings).delivery_contract);
+  assert.equal(made.engine, 'ming3-tts-tiny');
+  assert.equal(made.voice.id, 'own-old');
+  // When the clone engine cannot say it, strict narration fails with why and no other clone model is ever asked.
+  const tried = [];
+  await assert.rejects(sayHere({ text: 'Plain words.', out: path.join(folder, 'old-row-failed.wav') },
+    { settings, person: old, allowFallback: false, ask: modelFor([cloneEngine(settings).model], tried) }), /cannot run here/);
+  assert.deepEqual(tried.map(request => request.say.model), [cloneEngine(settings).model]);
+});
+
+test('sound tags and delivery controls are said by the clone engine and refused by an engine with no delivery contract', async () => {
+  const asked = [];
+  const made = await sayHere({ text: 'That was close [Laughter]. Anyway.', out: path.join(folder, 'tagged.wav') }, { settings, person: personWithOwn(), ask: modelFor([], asked) });
+  assert.equal(made.engine, 'ming3-tts-tiny');
+  assert.equal(asked[0].say.text, 'That was close [Laughter]. Anyway.');
+  // The neutral voice would read a tag out as words, so it passes the voice over with why.
+  await assert.rejects(sayHere({ text: 'That was close [Laughter].', out: path.join(folder, 'tagged-neutral.wav') }, { settings, ask: modelFor() }),
+    /neutral: Kokoro reads no sound tags or delivery controls/);
+  await assert.rejects(sayHere({ text: 'Plain words.', delivery: { emotion: 'happy' }, out: path.join(folder, 'delivery-neutral.wav') }, { settings, ask: modelFor() }),
+    /reads no sound tags or delivery controls/);
+  const controlled = [];
+  await sayHere({ text: 'Plain words.', delivery: { emotion: 'happy' }, out: path.join(folder, 'delivery-own.wav') }, { settings, person: personWithOwn(), ask: modelFor([], controlled) });
+  assert.deepEqual(controlled[0].say.delivery, { emotion: 'happy' });
 });
 
 test('a voice whose reference is not a file on this computer is passed over with why', async () => {
@@ -176,7 +234,8 @@ test('tool:voices makes the voice from a recording on this computer and returns 
   const outputFolder = path.join(folder, 'voice-output');
   const asked = [];
   const made = await voices({ recording, label: 'My own voice' }, undefined, { settings, outputFolder, ask: modelFor([], asked) });
-  assert.equal(made.voice.values.engine, 'qwen3-tts');
+  assert.equal(made.voice.values.engine, 'ming3-tts-tiny');
+  assert.equal(made.voice.values.engine, cloneEngine(settings).id);
   assert.equal(made.voice.values.label, 'My own voice');
   assert.equal(made.voice.values.reference_text, 'Every word of it.');
   assert.equal(made.voice.values.made_from, recording);

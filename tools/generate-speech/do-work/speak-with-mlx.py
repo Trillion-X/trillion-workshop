@@ -9,9 +9,12 @@
 #                                                             standard input ends: the model is loaded once for all of them
 #
 # A request is one of:
-#   { "say": { text, model, takes, speaker?, lang_code?, reference?, reference_text?, out, loudness } }
-#   (always at the voice's natural pace: the speed a person sets is applied by whoever plays the sound)
-#       -> { out, seconds, sample_rate, took_seconds, first_sound_seconds, peak }
+#   { "say": { text, model, takes, speaker?, lang_code?, reference?, reference_text?, out, loudness, most_chars?,
+#              sentences_per_call?, pause_seconds?, delivery_contract?, delivery? } }
+#   (always at the voice's natural pace: the speed a person sets is applied by whoever plays the sound). With the clone
+#   engine's `delivery_contract` (Ming Tiny) the text may hold its sound tags ([Laughter], [Sigh], ...) and `delivery`
+#   one control (ming_delivery); the text is said `sentences_per_call` sentences a call, joined by `pause_seconds`.
+#       -> { out, seconds, sample_rate, took_seconds, first_sound_seconds, peak, delivery? }
 #   { "reference": { recording, out, hear_model, window, fade_seconds } }
 #       -> { out, text, start, end, seconds }
 #
@@ -20,15 +23,16 @@
 #   2. A cloned voice is only ever made from a reference that ends where a sentence ends, with a pause after it, and
 #      whose words are exactly what is said in it (`reference` picks that window from any recording, heard with
 #      mlx-whisper's word timings). A reference cut mid-sentence makes the model say its last words again before the
-#      text ("Going ...", measured 2026-10-07 with Qwen3-TTS and F5-TTS alike), so no other kind is made here.
+#      text ("Going ...", measured 2026-10-07 with both clone models then tried), so no other kind is made here.
 #   3. The sound is brought to one loudness (`loudness.rms_dbfs`, never above `loudness.peak`): cloned voices come
 #      out about 9 dB quieter than neutral ones, and a peak above full scale would clip (crackle).
 #   4. It answers one request and ends: a Workshop run is contained in its own folder and ends with the run, so no
 #      server outlives it (the product repo kept one resident server per computer on a socket under the person's home).
 #      `lines` is the same within one run: it answers the requests of the run that started it and ends when that run
-#      closes its standard input. Measured 2026-12-02 00:40 CST on this Mac at load average 75-103 (Qwen3-TTS 1.7B bf16,
-#      GPU): loading the model took 13.8 s and each line 14.8-17.7 s, so a model loaded once a line spent about half its
-#      time loading; the 8-bit model said the same lines in 10.7-15.4 s.
+#      closes its standard input. Measured 2026-12-08 10:07 PM CST on this Mac at load average about 42 (Ming-3.0-TTS
+#      Tiny BF16, the one clone engine): the first line, with the model load, took 17.7 s and each later line 5.0-12.9 s,
+#      and a request run `once` spent 29.2 s before its first sound, so a model loaded once a line would spend most of its
+#      time loading.
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import json

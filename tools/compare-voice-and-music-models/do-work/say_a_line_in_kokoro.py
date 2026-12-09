@@ -25,7 +25,8 @@ import sys
 from pathlib import Path
 
 FOLDER = 'compare-voice-and-music-models'
-# What the scripts use when the person's settings row does not say otherwise: the values the 2026-10-20 A/B ran with.
+# What the scripts use when the person's settings row does not say otherwise: the values the 2026-10-20 A/B ran with, its
+# third take now said by the speech tool's one clone engine, Ming-3.0-TTS Tiny (Dec 8 2026).
 DEFAULTS = {
     'kokoro_model': 'mlx-community/Kokoro-82M-bf16',
     'kokoro_sample_rate': 24000,
@@ -52,7 +53,7 @@ DEFAULTS = {
     'measure_glob': None,
     'takes': [
         {'work': 'synthetic-2c278db27507', 'name': '2 Kokoro bm_lewis', 'maker': 'kokoro', 'voice': 'bm_lewis'},
-        {'work': 'qwen3', 'name': '3 Qwen3-TTS clone', 'maker': 'clone', 'engine': 'qwen3'},
+        {'work': 'ming', 'name': '3 Ming-3.0-TTS Tiny clone', 'maker': 'clone', 'engine': 'ming'},
         {'work': 'pocket', 'name': '4 Pocket TTS clone', 'maker': 'clone', 'engine': 'pocket'},
         {'work': 'chatterbox', 'name': '5 Chatterbox Turbo clone', 'maker': 'clone', 'engine': 'chatterbox'},
         {'work': 'synthetic-4ae1cb8ef177', 'name': '6 Kokoro bm_george', 'maker': 'kokoro', 'voice': 'bm_george'},

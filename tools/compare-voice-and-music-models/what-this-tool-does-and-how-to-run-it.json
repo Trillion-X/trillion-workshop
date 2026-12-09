@@ -1165,7 +1165,7 @@
         "id": "tool:say-a-narration-line-in-a-cloned-voice-model",
         "label": "Say one narration line in a voice-cloning model, best of N per sentence (runs on your Mac)",
         "job": "Try a voice-cloning model on my narration line: keep the best of a few takes of each sentence",
-        "description": "Evaluation take of one narration line in a voice-cloning model mlx-audio loads (Qwen3-TTS, Chatterbox Turbo, Pocket TTS, or another the settings name), cloned from a reference recording. Same units, pauses and inner-pause cap as the Kokoro take. Each unit is made N times and heard by whisper; the one kept has the fewest word errors against the unit's words, then the length nearest the median of the N. Writes the take and <take>.units.json (what each kept unit was heard as).",
+        "description": "Evaluation take of one narration line in a voice-cloning model mlx-audio loads (Ming-3.0-TTS Tiny, the speech tool's one clone engine, said one sentence a unit; Chatterbox Turbo, Pocket TTS, or another the settings name), cloned from a reference recording. Same units, pauses and inner-pause cap as the Kokoro take. Each unit is made N times and heard by whisper; the one kept has the fewest word errors against the unit's words, then the length nearest the median of the N. Writes the take and <take>.units.json (what each kept unit was heard as).",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -1181,7 +1181,7 @@
             },
             "engine": {
               "type": "string",
-              "description": "qwen3, chatterbox, pocket, or an engine of the settings' clone_engines, put where {engine} is."
+              "description": "ming, chatterbox, pocket, or an engine of the settings' clone_engines, put where {engine} is."
             },
             "out": {
               "type": "string",
