@@ -73,7 +73,8 @@ def segments_of(words):
             out.append({"id": len(out), "start": w["start"], "end": w["end"], "text": "", "words": []})
         seg = out[-1]
         seg["words"].append(tok)
-        seg["end"] = w["end"]
+        seg["start"] = min(seg["start"], w["start"])
+        seg["end"] = max(seg["end"], w["end"])
         seg["text"] = (seg["text"] + " " + w["text"]).strip()
     return out
 

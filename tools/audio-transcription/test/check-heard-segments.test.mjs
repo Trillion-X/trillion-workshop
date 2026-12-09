@@ -22,3 +22,15 @@ test('valid measured word times and annotations are retained, blank tokens ignor
   const words = [...segment.words, {word:' ', start:1.5,end:1.5}];
   assert.deepEqual(checkHeardSegments({segments:[{...segment,words}]},true), [{start:0.25,end:1.5,text:'hello',words:[{text:'hello',start:0.25,end:1.5,probability:0.8,bounded:true}]}]);
 });
+test('words must be contained by the measured segment, even when the owner does not require words', () => {
+  for (const requireWords of [true, false]) {
+    for (const [start, end] of [[0, 0.5], [1, 2], [100, 101]]) {
+      assert.throws(() => checkHeardSegments({segments:[{...segment,words:[{word:'hello',start,end}]}]}, requireWords), /outside.*segment/);
+    }
+  }
+});
+test('offset and overlapping words retain measured times within the segment', () => {
+  const words = [{word:'hello',start:100,end:101.5},{word:'world',start:101,end:101.25}];
+  const segments = checkHeardSegments({segments:[{start:100,end:101.5,text:'hello world',words}]},true);
+  assert.deepEqual(segments[0].words.map(({start,end})=>[start,end]), [[100,101.5],[101,101.25]]);
+});

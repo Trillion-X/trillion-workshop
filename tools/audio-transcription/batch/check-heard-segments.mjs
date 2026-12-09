@@ -21,6 +21,7 @@ export function checkHeardSegments(heard, requireWords = false) {
       const text = raw.trim();
       if (!text) continue;
       if (!span(word.start, word.end)) throw new Error('Invalid hearing word timing; existing transcript left unchanged.');
+      if (word.start < segment.start || word.end > segment.end) throw new Error('Hearing word timing outside its segment; existing transcript left unchanged.');
       words.push({ text, start: word.start, end: word.end, probability: word.probability ?? null,
         ...(word.type === 'filler' ? { filler: true } : {}), ...(word.bounded ? { bounded: true } : {}) });
     }

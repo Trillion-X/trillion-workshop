@@ -26,6 +26,25 @@ class HearingQueue(unittest.TestCase):
         self.assertTrue(all(w['bounded'] for s in segs for w in s['words']))
         self.assertEqual((segs[0]['start'], segs[0]['end']), (0.1, 0.6))
 
+    def test_overlapping_words_keep_exact_bounds(self):
+        words = [{'text':'first','start':100.0,'end':101.5}, {'text':'second','start':101.0,'end':101.25}]
+        s = hearing_queue.segments_of(words)
+        self.assertEqual(len(s),1)
+        self.assertEqual((s[0]['start'],s[0]['end']),(100.0,101.5))
+        self.assertEqual([(w['start'],w['end']) for w in s[0]['words']],[(100.0,101.5),(101.0,101.25)])
+
+    def test_pause_uses_full_envelope(self):
+        words = [{'text':'first','start':0.0,'end':2.0}, {'text':'second','start':1.0,'end':1.1}, {'text':'third','start':2.5,'end':2.6}, {'text':'last','start':4.0,'end':4.1}]
+        s = hearing_queue.segments_of(words)
+        self.assertEqual([(a['start'],a['end']) for a in s],[(0.0,2.6),(4.0,4.1)])
+        self.assertEqual([a['text'] for a in s],['first second third','last'])
+
+    def test_out_of_order_start_retains_envelope(self):
+        words = [{'text':'first','start':10.0,'end':11.0}, {'text':'second','start':9.9,'end':10.5}]
+        s = hearing_queue.segments_of(words)
+        self.assertEqual((s[0]['start'],s[0]['end']),(9.9,11.0))
+        self.assertEqual([w['start'] for w in s[0]['words']],[10.0,9.9])
+
     def test_whisper_here_takes_the_hearing_road_first_and_maps_a_callers_model(self):
         have = {'sherpa_onnx': object(), 'mlx_whisper': object(), 'faster_whisper': object()}
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch('importlib.util.find_spec', side_effect=lambda n: have.get(n)):
