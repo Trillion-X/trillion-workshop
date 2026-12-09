@@ -18,10 +18,10 @@ import pull_window as pw  # noqa: E402
 HAVE_FFMPEG = shutil.which('ffmpeg') and shutil.which('ffprobe')
 
 
-def make_camera_file(path):
-    """5 s of picture (a key frame every second) and a tone, moov at the end like a camera file."""
-    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=5',
-                    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p',
+def make_camera_file(path, rate='25', gop='25'):
+    """5 s of picture (a key frame every `gop` frames) and a tone, moov at the end like a camera file."""
+    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=size=320x240:rate={rate}:duration=5',
+                    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-c:v', 'libx264', '-g', gop, '-pix_fmt', 'yuv420p',
                     '-c:a', 'aac', '-shortest', str(path)], check=True)
 
 
@@ -136,6 +136,22 @@ class PullWindow(unittest.TestCase):
                                 '-show_entries', 'stream=index', '-of', 'csv=p=0', str(out)],
                                check=True, capture_output=True, text=True).stdout
         self.assertEqual(audio.strip(), '')
+
+    def test_video_window_of_a_file_whose_key_frames_are_not_on_a_millisecond(self):
+        """29.97 frames a second with a key frame every 15: the key frame before 0.8 s is at 0.5005 s, which a copy
+        written with the muxer's millisecond movie timescale would move to 0.501 s and the packet check would refuse
+        (C2979, 33.2 to 37.75 s: 33.041342 s came back as 33.041000 s)."""
+        store = self.tmp / 'ntsc.mp4'
+        make_camera_file(store, rate='30000/1001', gop='15')
+        out = self.tmp / 'ntsc-window.mp4'
+        req, log = self.request('ntsc-window', mode='video', store=str(store), **{
+            'from': 0.8, 'to': 1.6, 'out': str(out), 'max_bytes': store.stat().st_size})
+        done, answer = self.run_cli(req)
+        self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
+        result = answer['result']
+        self.assertEqual(result['video_frames'], 24)
+        self.assertAlmostEqual(result['first_source_frame_s'], 24 * 1001 / 30000, places=5)
+        self.assertAlmostEqual(result['last_source_frame_s'], 47 * 1001 / 30000, places=5)
 
     def test_video_read_budget_is_enforced_and_output_never_overwritten(self):
         out = self.tmp / 'video-budget.mp4'
