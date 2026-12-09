@@ -8,7 +8,6 @@
     "height": 108,
     "overlay_width": 480,
     "overlay_height": 270,
-    "timeline_name": "timeline.json",
     "timeline_id_aliases": {
       "cover_c": "backdrop"
     }
@@ -353,7 +352,6 @@
       "chars_per_s"
     ],
     "step_frames": 2,
-    "stem_name": "sfx-only.wav",
     "box": {
       "pad_px": 12,
       "w_per_char_em": 0.62,
@@ -669,7 +667,8 @@
     "inward_kinds": [
       "slide_in",
       "card_in"
-    ]
+    ],
+    "missing_blur_fails": true
   },
   "sound_sync": {
     "sr": 16000,
@@ -703,11 +702,7 @@
   "sound_mix": {
     "duration_tolerance_s": 0.05,
     "gain_window_s": 0.5,
-    "min_residual_below_db": 6,
-    "stem_names": [
-      "sfx-only.wav",
-      "sound.wav"
-    ]
+    "min_residual_below_db": 6
   },
   "math_shown": {
     "tolerance": 0.02,

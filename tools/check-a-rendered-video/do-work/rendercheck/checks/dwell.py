@@ -39,8 +39,8 @@ def narrated_words(ctx, ev, text, spoken, c):
     start = ctx.element_start(ev)
     if start is None or not spoken:
         return 0
-    lo = (ctx.overlay_t0 or 0.0) + start - c['narrate_lead_s']
-    hi = (ctx.overlay_t0 or 0.0) + start + c['narrate_window_s']
+    lo = ctx.overlay_t0 + start - c['narrate_lead_s']
+    hi = ctx.overlay_t0 + start + c['narrate_window_s']
     said = [tokens(w['w'])[0] for w in spoken if lo <= w['s'] <= hi and tokens(w['w'])]
     return sum(1 for w in tokens(text) if w in said)
 
@@ -66,7 +66,7 @@ def run(ctx):
         return [Finding(NAME, 'INFO', 'no on-screen text anywhere in the spec: nothing to read, n/a for reading time', data={'empty_set': True})]
     a = ctx.overlay_alpha()
     ofps = ctx.overlay_fps()
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     covered = (a > ctx.cfg['in_frame']['alpha_threshold']).mean(axis=(1, 2)) > c['min_cover_frac']
     landings = [float(e['at']) for e in (ctx.timeline or {}).get('elements', []) if 'at' in e]
     events = [(ctx.element_start(ev), ev) for ev in ctx.spec.get('events', [])]

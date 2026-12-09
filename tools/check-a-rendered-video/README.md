@@ -8,9 +8,10 @@ It is a mechanism only. Which checks run and every number and word list they use
 
 A JSON object, given with `--limits FILE`, and required. It holds the person's rows, nothing else is assumed:
 
-* `frame` and `analysis`: the frame size and how the video is sampled (shared by every check), and `analysis.timeline_name` (the file beside the overlay that lists its elements, boxes and sounds) and `analysis.timeline_id_aliases` (`{event type: timeline element id}` for an event the renderer lists under another id).
+* `frame` and `analysis`: the frame size and how the video is sampled (`analysis` is read by ctx.py, so by every check), and `analysis.timeline_id_aliases` (`{event type: timeline element id}` for an event the renderer lists under another id).
 * One section per check, named like its module (`in_frame`, `joins`, `word_clip`, `jitter`, `text`, `face`, ...): its numbers, and the word lists and event type names it uses (which types are text, which are cutaways, which drift by design, which fillers to cut). The check's module docstring says what each key does.
-* A check whose sections are not all in the file does not run. It is reported `SKIP no limits for <sections>`, never passed.
+* A check whose sections are not all in the file does not run. It is reported `SKIP no limits for <sections>`, never passed. The sections a check needs are the ones its code reads (`pins.required_sections`), never a list kept by hand.
+* `motion_blur.missing_blur_fails` (`true` or `false`): whether a smooth move with no motion blur is a FAIL or a WARN; a gate passes a WARN, so only `true` lets a missing blur fail it.
 * Optional rows, used when present: `analysis.overlay_globs` (patterns relative to the video's folder, `{id}` the spec id or file name, for finding the overlay when the spec names none, e.g. `../out*/{id}/overlay.mov`); `sound_mix.plain_sibling` (`[regex, replacement]` on the video's file name: a same-length video with nothing added, used as the sound base) and `sound_mix.bases` (`{path regex: {file, t0}}`: an export of the source footage, used as the sound base for a video with no hold, cut or stitched opening); `placement.bases` (`{path regex: [{file, from, to}]}`: the source footage without the overlay, so placement reads what moves under a graphic even where the overlay covers the frame) with `lane_root_regex` (the folder those files are named from); and, for a film made as several options per moment, a `variety` section, which also turns on placement's side balance (`placement.scope_regex`, `timeline_glob`, `left_below`, `right_above`, `max_side_share`, `min_options_for_side`).
 
 The person's AI gets these rows from the person's own records (through the records door) or from a file the person points to, and passes the file's path.
@@ -27,7 +28,8 @@ The limits live as one row of the person's generic `list:settings` (type `record
 | `do-work/rendercheck/cli.py` | Reads the options, runs each check, prints the report and the last-line JSON. |
 | `do-work/rendercheck/ctx.py` | One video's context: spec, overlay and timeline, the time maps (cuts, holds, stitched openings) and lazily loaded frames, audio and words. |
 | `do-work/rendercheck/checks/*.py` | One module per check. Each has `needs(ctx)` (why it cannot run) and `run(ctx)` (its findings). |
-| `do-work/rendercheck/pins.py` | The list of checks and, for each, the limit sections it reads; a check's pin is the BLAKE3 of those, its own code and the shared code. |
+| `do-work/rendercheck/pins.py` | The list of checks and their modules. A check's pin is the BLAKE3 of the code it runs (its module and ctx.py and every file they import or run, found from the code: rendercheck, `drawn_spec.py`, the hearing road's `tool_python.py` and `wordtime.py`) and the limit sections that code reads; reading the limits other than `cfg['section']` / `cfg.get('section')` is refused. |
+| `do-work/rendercheck/delivered_effects.py` | The added sounds as they are in the delivered mix (the only reader of `sound_mix`), for sound-harsh and sound-balance. |
 | `do-work/rendercheck/sfx.py`, `media.py`, `report.py`, `jsonio.py`, `config.py` | Shared: the added sound effects, ffmpeg reading, findings and the printout, JSON, limits loading. |
 | `do-work/rendercheck/inspect_settle.py`, `inspect_type.py`, `inspect_eyes.py`, `inspect_placement.py` | `inspect settle\|type-sync\|eyes\|placement`: the numbers behind one check's verdict, computed by the check's own functions; the readable lines go to standard error. |
 | `do-work/rendercheck/spans.py` | `export-spans`: the source stretches a folder of specs plays, less those already held, exported as placement base footage (`--project`: nothing is exported while the editor project's media is offline). |
@@ -125,7 +127,7 @@ A JSON object. Fields it reads (each check's docstring names the rest): `id`, `d
 
 The timeline is a JSON object with `elements` (`{id, at}`), `sounds` (`{kind, t}`), `boxes` (`{id, t0, t1?, box: [x0, y0, x1, y1]}` in frame pixels) and optionally `duration_s`, all times in overlay seconds. A box's `t1` is optional: without it the box counts as on screen until the next box of the same id replaces it, or to the end of the video, so text is never measured against a box after its graphic has left.
 
-The overlay is `--overlay` or the spec's `overlay_file`, with its timeline (the file named by `analysis.timeline_name` in the limits, beside it) and effect track (a file named in `sound_mix.stem_names`, beside it).
+The overlay is `--overlay` or the spec's `overlay_file`, with what the overlay renderer draws beside it (`do-work/drawn_spec.py`, facts of the renderer, never limits): its timeline `timeline.json` and its effect stem, `sfx-only.wav` (the effects alone, drawn when the spec mixes a voice) else `sound.wav`. A spec that does not say where the overlay starts (`edit.overlay.at`) has it start on the video's first frame, the start every cut maker lays it at; `ctx.overlay_t0` is the one owner of that start for every check.
 
 ## Key Types / Functions
 

@@ -23,8 +23,6 @@ def needs(ctx):
         return 'no card, strip or label element in the spec'
     if not ctx.timeline:
         return 'no timeline.json (element boxes unknown)'
-    if ctx.overlay_t0 is None:
-        return 'spec has no edit.overlay.at'
     return None
 
 

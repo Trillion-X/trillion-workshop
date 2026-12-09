@@ -1,9 +1,9 @@
 """Findings and the PASS/FAIL printout."""
 from dataclasses import dataclass, field
 
-from .pins import CHECK_SECTIONS
+from .pins import CHECK_MODULES
 
-CHECK_ORDER = list(CHECK_SECTIONS)      # one owner of the check list: pins.CHECK_SECTIONS, so adding a check never changes the shared code every pin covers
+CHECK_ORDER = list(CHECK_MODULES)      # one owner of the check list: pins.CHECK_MODULES
 
 
 @dataclass
