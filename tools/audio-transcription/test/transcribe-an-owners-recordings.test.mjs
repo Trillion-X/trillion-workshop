@@ -9,7 +9,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compactArgs, dayOf, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { compactArgs, dayOf, embedIndexIds, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
 import { requestOneRecording, settledKeys, untimedFootageQuery } from '../batch/request-one-recording.mjs';
 
 // This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
@@ -383,4 +383,26 @@ test('find_next chooses the owner\'s next footage with no timed segments, leavin
     await assert.rejects(requestOneRecording({ ...input, owner_keep_shape: null }, { sql: sqlGives([]) }), /names no segment shape for a_db/);
     await assert.rejects(requestOneRecording({ ...input, find_next: { owner_db: 'a; drop' } }, { sql: sqlGives([]) }), /find_next needs owner_db/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('only the vector indexes the keep shape names are made after a recording is kept; a shape that names none refreshes every index', async () => {
+  assert.deepEqual(embedIndexIds({ a_db: { ...ROWS, embed_index_ids: ['idx:a'] } }, 'a_db'), ['idx:a']);
+  assert.equal(embedIndexIds({ a_db: ROWS }, 'a_db'), null);
+  assert.equal(embedIndexIds({ a_db: { ...ROWS, embed_index_ids: [] } }, 'a_db'), null);
+  assert.equal(embedIndexIds({ a_db: ROWS }, 'other_db'), null);
+  const asked = [];
+  const run = async (keep) => {
+    const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+    try {
+      const read = async () => ({ total: 0, bytes: Buffer.alloc(0) });
+      read.call = async () => ({ results: [{ value: null }] });
+      const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [] }] } : { rows: [] });
+      return await transcribeRecordings({ cli: 'x', computer: 'a-pin', state, keep, jobs: [{ identity: ID(7), name: '/d/C1.MP4', owner_db: 'a_db' }] },
+        { read, sql, makeSound: async () => ({ read_bytes: 1 }), hear: async () => ({ seconds: 0.1, segments: [{ start: 1, end: 2, text: 'hi' }] }),
+          keepVectors: async input => { asked.push(input); return { database: input.database, embedded: 1 }; } });
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  };
+  await run({ a_db: { ...ROWS, embed_index_ids: ['idx:a'] } });
+  await run({ a_db: ROWS });
+  assert.deepEqual(asked, [{ cli: 'x', database: 'a_db', computer: 'a-pin', index_ids: ['idx:a'] }, { cli: 'x', database: 'a_db', computer: 'a-pin' }]);
 });
