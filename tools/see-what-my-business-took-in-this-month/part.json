@@ -1,3 +1,43 @@
 {
-  "public": ["do-work/business-screen.mjs"]
+  "public": [
+    "do-work/business-screen.mjs"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-business",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Business",
+      "job": "Paid plans on your Stripe account and how people use Trillion.",
+      "description": "Paid plans on your Stripe account and how people use Trillion.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "BriefcaseBusiness",
+        "surface": {
+          "id": "trillion.business",
+          "surface_id": "trillion.business",
+          "kind": "placeable-surface",
+          "sidebar_collection": "things-trillion-made",
+          "order": 140,
+          "surface_input": {
+            "screen": "business"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000140:trillion.business",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/business"
+          ],
+          "actions": []
+        }
+      }
+    }
+  ]
 }

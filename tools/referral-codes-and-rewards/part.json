@@ -1,1 +1,45 @@
-{ "public": [] }
+{
+  "public": [],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-invite",
+      "listed_on": "2026-10-05T17:00:00Z",
+      "label": "Invite friends",
+      "job": "Your link to invite people, who joined with it and what it earned you.",
+      "description": "Your link to invite people, who joined with it and what it earned you.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Gift",
+        "surface": {
+          "id": "trillion.invite",
+          "surface_id": "trillion.invite",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 125,
+          "surface_input": {
+            "screen": "invite"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000125:trillion.invite",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/invite"
+          ],
+          "actions": []
+        }
+      }
+    }
+  ]
+}
