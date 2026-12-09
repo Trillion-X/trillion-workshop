@@ -127,15 +127,17 @@ export function credentialFrom(command) {
  *  A config's `announce.unanswered_exit` overrides it. */
 const UNANSWERED_EXIT = 4;
 
-/** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), and
- *  `exit`, its exit status (null when it could not start). */
+/** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), `exit`,
+ *  its exit status (null when it could not start), and `said`, the last 4096 bytes it wrote on its error stream (its own
+ *  words for why it ended, so a refusal it said is never lost). */
 function heardOf(spawnImpl, argv) {
   return new Promise(done => {
-    const child = spawnImpl(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'ignore'] });
-    let said = '';
-    child.stdout?.on('data', bytes => { if (said.length < 65536) said += bytes.toString(); });
-    child.once('error', () => done({ answer: null, exit: null }));
-    child.once('exit', code => { let answer = null; try { answer = code === 0 ? JSON.parse(said) : null; } catch { answer = null; } done({ answer, exit: code }); });
+    const child = spawnImpl(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+    let heard = '', said = '';
+    child.stdout?.on('data', bytes => { if (heard.length < 65536) heard += bytes.toString(); });
+    child.stderr?.on('data', bytes => { said = `${said}${bytes}`.slice(-4096); });
+    child.once('error', error => done({ answer: null, exit: null, said: error.message }));
+    child.once('exit', code => { let answer = null; try { answer = code === 0 ? JSON.parse(heard) : null; } catch { answer = null; } done({ answer, exit: code, said: said.trim() }); });
   });
 }
 
@@ -187,14 +189,17 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
     // An announcement whose answer the client needs (`announce.gives`: a value name for each answer field, such as the port the
     // meeting point gives this computer and a certificate that may listen on it alone) is asked before the client starts.
     if (gives) {
-      const { answer, exit } = await heardOf(spawnImpl, await announceArgv(false));
+      const { answer, exit, said } = await heardOf(spawnImpl, await announceArgv(false));
       const given = answer && Object.entries(gives).map(([name, field]) => [name, answer[field]]);
       if (!given || given.some(([, value]) => value === undefined || value === null)) {
         // Only a meeting point that answered and refused moves to another salt: one that gave no answer (restarting, out of
         // reach) refused no port, and moving would give up the port this computer's pinned callers are waiting for (Dec 2
         // 2026, 8:15-8:47 PM CST: seven unanswered asks each moved the salt).
-        if (exit !== (config.announce.unanswered_exit ?? UNANSWERED_EXIT)) failed += 1;
-        report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point did not answer the announcement', held_ms: 0, said: '' });
+        const unanswered = exit === (config.announce.unanswered_exit ?? UNANSWERED_EXIT);
+        if (!unanswered) failed += 1;
+        // An announcing command that ended with its own refusal (a word it no longer answers, a key it lacks) reached no meeting
+        // point, so it is said as itself with its words; only the command's status for no answer says the meeting point gave none.
+        report({ way: way.id, ended: true, exit_code: unanswered ? null : exit, why: unanswered ? 'the meeting point did not answer the announcement' : 'the announcing command ended without an answer', held_ms: 0, said });
         if (!signal?.aborted) await wait(2000);
         continue;
       }
