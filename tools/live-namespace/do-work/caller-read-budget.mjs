@@ -28,8 +28,12 @@ function budgetBook(folder) {
   if (!DatabaseSync) throw new Error('This Node program cannot enforce a combined Files read budget.');
   mkdirSync(folder, { recursive: true });
   const db = new DatabaseSync(fileOf(folder));
-  db.exec(`PRAGMA busy_timeout = 3000;
-    CREATE TABLE IF NOT EXISTS callers (
+  db.exec('PRAGMA busy_timeout = 3000');
+  // Every stream on this computer reads and writes this one book. Write-ahead, a reader never waits on a writer (Dec 9 2026: in the
+  // default rollback journal a stream's status read found the book locked past its busy wait while other streams wrote). The mode
+  // is kept in the file, so it is switched once; while another stream holds the book open the switch waits for a later start.
+  try { db.exec('PRAGMA journal_mode = WAL'); } catch (failure) { if (failure.errcode !== 5) throw failure; }
+  db.exec(`CREATE TABLE IF NOT EXISTS callers (
       caller TEXT PRIMARY KEY, cap INTEGER, direct INTEGER NOT NULL, copies INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS releases (
