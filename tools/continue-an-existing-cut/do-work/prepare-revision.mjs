@@ -755,10 +755,11 @@ const EDIT_OPERATIONS = {
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
-/** Apply operations to a copy of the edit. Pure: returns the new edit, each change, and what was carried over unchanged. */
+/** Apply operations (none, when the revision only lays looped room again) to a copy of the edit. Pure: returns the new edit, each
+ * change, and what was carried over unchanged. */
 export function applyEditOperations(base, ops, context = {}) {
   if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
-  if (!Array.isArray(ops) || !ops.length || ops.length > MAX_OPERATIONS) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations.`);
+  if (!Array.isArray(ops) || ops.length > MAX_OPERATIONS) refuse(`ops must list at most ${MAX_OPERATIONS} operations.`);
   const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set();
   // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
   const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
@@ -868,6 +869,24 @@ function renderEdit({ edl, renderer, out, final }) {
 }
 
 /**
+ * Lay again, by the cutter's one room rule, every narration row an older cutter laid as an ffmpeg aloop of a short room sample: room is
+ * filled from recorded room as long as its span, or from distinct stretches each played once, or left silent, never looped
+ * (assemble-a-plan-into-a-cut room_fill.py, the one owner; Dec 9 2026, a 0.31 s sample looped for 11.87 s read as 'hh hh hh hh' and
+ * every revision carried it on). Each such row is replaced in place by the rows that lay it again; files named relative to the edit
+ * are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when no row loops).
+ */
+function relayLoopedRoom(edl) {
+  const rows = edl.audio_graph?.narration ?? [];
+  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? ''))) return [];
+  const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
+  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify({ rows, root: process.cwd() }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (ran.status !== 0) refuse(`The looped room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-400)}`);
+  const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
+  edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
+  return answer.relaid.map(item => ({ ...item, before: rows[item.row] }));
+}
+
+/**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
  * render?: {workshop}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new edit.
@@ -895,6 +914,9 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
   const { edl, changes, carried_over } = applyEditOperations(JSON.parse(baseBytes.toString('utf8')), operations.ops, { out, ...(measured ? { measureContact: measured } : {}) });
+  // after the operations, a row the prior edit looped is laid again (room_relaid names each, its row as the operations left it)
+  const room_relaid = relayLoopedRoom(edl);
+  if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no looped room row in the prior edit to lay again, this revision would change nothing.`);
   mkdirSync(out, { recursive: true });
   const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
@@ -911,7 +933,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };

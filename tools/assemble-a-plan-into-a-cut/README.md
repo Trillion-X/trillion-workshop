@@ -99,7 +99,8 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 | `do-work/graphics.py` | Lays graphics out from the device templates and runs the overlay renderer. |
 | `do-work/layout_dry_check.py` | The layout check: the cut's graphics laid out by the renderer and refused before any render for title-safe, final frame, face and frames faults. |
 | `do-work/faces.py` | Held frames and face-clear placement from the face reader. |
-| `do-work/media.py` | ffprobe readings, frames read for analysis, and the hand-off to media-composition (`render-an-edit.mjs`, `match-shots.mjs`). |
+| `do-work/media.py` | ffprobe readings, a file's integrated loudness (`lufs`), frames read for analysis, and the hand-off to media-composition (`render-an-edit.mjs`, `match-shots.mjs`). |
+| `do-work/room_fill.py` | The one owner of how a stretch of a cut is filled with recorded room: never a loop. A stretch takes one recorded stretch of room at least as long as it (the quietest), else distinct stretches of the same recording each played once and joined by equal-power crossfades of at least `audio.room_bed.join_s`, else it stays silent. The cutter's room under a voiced line, its bridges and its lifts use it, and `python3 room_fill.py relay` lays again an edit's rows an older cutter looped with ffmpeg `aloop` (tool:continue-an-existing-cut runs it on every revision). Why (Dec 9 2026): a 0.31 s court-room sample looped for 11.87 s under speech read as "hh hh hh hh" at 17 s and 28 s of a short. |
 | `do-work/plans.py` | regroup, retitle, outline, titles-table. |
 | `do-work/voice.py` | The voice-lines step. |
 | `do-work/say_line_kokoro.py` | A speaker for `voice.say`: Kokoro through mlx-audio, trimmed, soft end, room tone. |
@@ -109,7 +110,7 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 | `read-data/spans.py` | A recorded span's key, the media file a clip names and its words: the one lookup the cutter and tool:check-a-rendered-video's plan check share (that row packs this file), so the check cuts what the render cuts. |
 | `read-data/timing.py` | Edge room, word times, caption chunks, event times. |
 | `read-data/cut-rules.json` | The default numbers (editing and online-video norms). |
-| `test/` | `run_tests.py` over `test_assemble.py` and the isolated ffprobe behavior tests in `test_media_probe.py`, on recordings drawn by ffmpeg with stand-in renderer, face reader, checker and speaker (`fixtures/`). |
+| `test/` | `run_tests.py` over `test_assemble.py`, `test_room_fill.py` (room is never looped) and the isolated ffprobe behavior tests in `test_media_probe.py`, on recordings drawn by ffmpeg with stand-in renderer, face reader, checker and speaker (`fixtures/`). |
 
 ## How to run it
 

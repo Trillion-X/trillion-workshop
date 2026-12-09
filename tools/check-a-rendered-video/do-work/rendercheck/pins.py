@@ -62,6 +62,7 @@ CHECK_MODULES = {
     'broll': 'broll',
     'filler-words-cut': 'filler_words',
     'sound-loops': 'sound_loops',
+    'mix-repeats': 'mix_repeats',
     'held-face': 'held_face',
     'safe-zone': 'safe_zone',
 }
