@@ -28,6 +28,7 @@ class Build:
         self.t_exact = 0.0
         self.extra_sounds = {}  # kind -> [{file, gain_db}] made while building (count rolls)
         self.boxes = []  # (id, t0, t1, x0, y0, x1, y1) placed boxes, checked against the title-safe area after build
+        self.held_to_end = []  # (x0, y0, x1, y1) of a caption held to the end of the picture on purpose (events/boxed_words.py): the last-frame check does not count it
 
     def T(self, spec):
         return self.words.at(spec)

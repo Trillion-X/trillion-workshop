@@ -102,7 +102,9 @@ def render(spec, stills=None):
     p.stdin.close()
     if p.wait():
         raise SystemExit('overlay encode failed')
-    a = np.asarray(last.getchannel('A'))
+    a = np.array(last.getchannel('A'))
+    for x0, y0, x1, y1 in b.held_to_end:      # a caption held to the end of the picture is meant to be on the last frame: the picture ends with it
+        a[max(0, y0):y1, max(0, x0):x1] = 0
     if (a > 8).sum() > 200:  # synthetic-722e3f7861f5: when the overlay ends, anything still on it vanishes on screen
         ys, xs = np.nonzero(a > 8)
         raise SystemExit(f'{spec["id"]}: the last overlay frame still shows something at [{xs.min()},{ys.min()},{xs.max()},{ys.max()}]; '

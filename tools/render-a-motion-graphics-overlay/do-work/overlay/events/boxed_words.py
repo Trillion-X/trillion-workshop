@@ -9,7 +9,8 @@ times: one start time per word of text (split on spaces); ends (optional): one e
 word's time until the next group's first word or its last word's end plus hold_s, whichever is sooner, and never past out; without
 ends a word ends at the next word's start, and the last group holds until out. With ends, the last group of the cut's last caption stays
 to the end of the picture when the look's `caption_tail` section ({"hold_to_end_s": s}) is given and the picture runs on after that
-group's last word by no more than s seconds (a person's rule; a look without the section holds nothing). A group too wide for the title-safe
+group's last word by no more than s seconds, even past the event's `out` (a person's rule; a look without the section holds nothing). The
+render's last-frame check does not count that box: the picture ends with it. A group too wide for the title-safe
 area stops the render by name."""
 from PIL import Image, ImageDraw
 from overlay import kit, look, stage
@@ -77,10 +78,12 @@ def ev_boxed_words(self, e):
     for n, group in enumerate(groups):
         t0 = group[0][1]
         nxt = groups[n + 1][0][1] if n + 1 < len(groups) else t_end
+        held = False
         if ends is not None:
             t1 = min(nxt, t_end, group[-1][2] + g.get('hold_s', 0.25))
             if n == len(groups) - 1:
-                t1 = closing_hold(self, e, group[-1][2], t1)
+                to_end = closing_hold(self, e, group[-1][2], t1)
+                held, t1 = to_end != t1, to_end
         else:
             t1 = t_end if n == len(groups) - 1 else min(nxt, group[-1][1] + g.get('hold_s', 0.25))
         t1 = max(t1, t0 + 1 / stage.FPS)
@@ -95,3 +98,5 @@ def ev_boxed_words(self, e):
             part = f'{sid}-{n}-{lit}'
             self.safe_box(part, x, y, x + im.width, y + im.height, a, b)
             fading(self, part, im, int(round(x)), int(round(y)), a, b, 0, e.get('order', 85))
+            if held and lit == len(group):
+                self.held_to_end.append((int(x), int(y), int(x + im.width) + 1, int(y + im.height) + 1))

@@ -6,6 +6,8 @@ read from the spec. The picture's end is the video's length less the overlay's s
 picture ends fails when tail is more than tolerance_s and no more than hold_to_end_s (the person's correction, Dec 9 2026: a caption that goes
 away a small moment before the clip ends should keep going to the end); a picture that runs on longer lets the caption end with its words.
 Why (Dec 9 2026): a short's last caption left 0.067 s (two frames) before its picture ended and no check saw it."""
+import re
+
 import numpy as np
 
 from drawn_spec import follows_speech      # beside the rendercheck package in do-work: one caption rule for every checker
@@ -31,7 +33,8 @@ def run(ctx):
     if not captions:
         return [Finding(NAME, 'INFO', 'no caption with word times in the spec: nothing to hold to the end', data={'empty_set': True})]
     last = max(captions, key=last_time)
-    boxes = [b for b in ctx.timeline.get('boxes', []) if str(b['id']).startswith(f"{last['id']}-")]
+    own = re.compile(re.escape(str(last['id'])) + r'-\d+-\d+')      # the renderer names a caption's boxes <id>-<group>-<lit words>, so another caption whose id starts with this one's is not its box
+    boxes = [b for b in ctx.timeline.get('boxes', []) if own.fullmatch(str(b['id']))]
     if not boxes:
         return [Finding(NAME, 'WARN', f"the drawn overlay's timeline places no box for the last caption {last['id']!r}, so its end is not measured", data={'not_measured': True})]
     box = max(boxes, key=lambda b: b['t0'])

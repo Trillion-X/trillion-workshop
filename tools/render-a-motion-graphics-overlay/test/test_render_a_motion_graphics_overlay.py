@@ -107,6 +107,17 @@ class ChipsAndBoxedWords(unittest.TestCase):
         self.assertGreater(two[260:300, ..., 3].max(), 0, 'the last of two captions is the one held to the end')
         self.assertEqual(two[60:100, ..., 3].max(), 0, 'a caption that is not the last of the cut ends where its words end')
 
+    def test_a_caption_held_to_the_end_is_on_the_last_frame_without_the_last_frame_check_refusing_it(self):
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two.', 'times': [0.2, 0.4], 'ends': [0.35, 0.6], 'out': 2.0, 'size': 22,
+               'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+               'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        with tempfile.TemporaryDirectory() as out:
+            held = run({**request(out, [cap], duration_s=2.0, spec_extra={'subtitles': False}), 'settings': {**LOOK, 'caption_tail': {'hold_to_end_s': 2}}})
+            self.assertEqual(held[0], 0, held[2].stdout[-400:] + held[2].stderr[-400:])
+            code, _, p = run(request(os.path.join(out, 'plain'), [{**cap, 'ends': [0.35, 2.0], 'times': [0.2, 1.9], 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 5}}], duration_s=2.0, spec_extra={'subtitles': False}))
+            self.assertNotEqual(code, 0, 'a caption still up on the last frame without the hold is still refused')
+            self.assertIn('last overlay frame', p.stdout + p.stderr)
+
     def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}
         with tempfile.TemporaryDirectory() as out:
