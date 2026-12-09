@@ -462,7 +462,7 @@ function programSource(ws) {
   let result = null;
   if (typeof src === 'string' && isCode(ws)) {
     try {
-      result = { modules: requestsIn(src, { runtimeOnly: true }), programs: src.includes('child_process') ? programRequestsIn(src) : [] };
+      result = { modules: requestsIn(src, { runtimeOnly: true, includeComputed: true }), programs: src.includes('child_process') ? programRequestsIn(src) : [] };
     } catch (error) {
       result = { modules: [], programs: [], refused: String(error.message ?? error).slice(0, 300) };
     }
@@ -506,8 +506,19 @@ function programReferencesOf(desc, covers) {
     }
     for (const request of parsed.modules) {
       // A URL construction or resolve-only query is not proof of loading a module.
-      if (!['static', 'effect', 'dynamic', 'require'].includes(request.how) || !isRelative(request.specifier)) continue;
-      const target = resolveRel(place, request.specifier.split(/[?#]/, 1)[0]);
+      if (!['static', 'effect', 'dynamic', 'require'].includes(request.how)) continue;
+      if (request.specifier === null) {
+        refs.push({ source: source.ws, name: null, how: request.how, start: request.start, end: request.end, deferred: 'computed-module' });
+        continue;
+      }
+      const specifier = request.specifier.split(/[?#]/, 1)[0];
+      // The existing layout owner also maps Workshop self-name imports under OWN_ROOT.
+      // Follow that exact mapping; a bare external package is not a source-local file.
+      const ownPrefix = selfName && `${selfName}/tools/`;
+      const ownRelative = ownPrefix && specifier.startsWith(ownPrefix) ? specifier.slice(ownPrefix.length) : null;
+      const target = isRelative(specifier) ? resolveRel(place, specifier)
+        : ownRelative && relativeInside(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
+      if (!target) continue;
       for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
         const candidate = target + suffix;
         const mapped = toWorkshop(candidate, covers);
