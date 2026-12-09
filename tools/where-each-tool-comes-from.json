@@ -827,6 +827,27 @@
       "needs_tools": [],
       "executable_files": []
     },
+    "signed-event-effects": {
+      "at": "tools/signed-event-effects",
+      "from": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/signed-event-effects",
+        "commit": "8514fb4a183d49b877345d8f4034111a62693208"
+      },
+      "synced": true,
+      "projection": {
+        "list": "tools/published-tools.json"
+      },
+      "source": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/signed-event-effects"
+      },
+      "copied_at_commit": "8514fb4a183d49b877345d8f4034111a62693208",
+      "copied_at_files_blake3": "6e46dd10defc9b56c29a6ec56b508c21f54c08192194e4df25bf36f0c9c3c279",
+      "files": {},
+      "needs_tools": [],
+      "executable_files": []
+    },
     "sync-files-between-my-computers": {
       "at": "tools/sync-files-between-my-computers",
       "from": {
