@@ -11,7 +11,9 @@ The `screen` field is an argument of `show_a_screen`, a tool the chat app calls 
 | `runner.mjs` | `runScreens(win, { connect, words })`. It holds the code, paints it as it grows (at most once per animation frame, scripts inert), runs its scripts once the input is whole, and gives the code `window.door`. If the call carried no code, it tries the requests the words name in order. |
 | `boot.mjs` | The page's start: reads its own words (`#screen-words`) and connects the AI app's bridge (`../ai-app-bridge/ai-app-bridge.mjs`). |
 | `show-a-screen.json` | The `show_a_screen` tool as the chat app lists it: its name, title, words, input (`screen`, `answer`, `address`, `method`, `input`) and annotations. A computer row fills its door's `show_tools` entry with these fields, so every computer that offers the tool offers the same words; the row keeps only the entry's `_meta`, the address of its own copy of this page. |
-| `make-screen-document.mjs` | `node make-screen-document.mjs <owner-words.json> <out.html>`. It writes the page with the runner and the bridge inside it (about 16 KB), so the page reads nothing from anywhere to start. |
+| `make-screen-document.mjs` | `makeScreenDocument(words)` answers the page with the runner and the bridge inside it, so the page reads nothing from anywhere to start. From a shell: `node make-screen-document.mjs <owner-words.json> <out.html>`. |
+| `prepare-the-door-screen.mjs` | The `prepare` module of a computer row's unit that serves the page. The unit names `screen_files: [{ path, words }]`; each page is made from its words and written at `path` with the unit's other `files`. The row holds the words, never the page. |
+| `test/prepare-the-door-screen.test.mjs` | The module's answer: the page made from words, the words inside it, and its refusals. |
 | `test/runner.test.mjs` | The page in real Chromium inside a stand-in MCP Apps host (an opaque-origin frame, as Claude and ChatGPT frame it). |
 
 ## What the code is given
@@ -29,9 +31,9 @@ The `screen` field is an argument of `show_a_screen`, a tool the chat app calls 
 
 The code may link the look every page of the owner starts with, at the owner's `look.css` (the workspace build writes it), or carry its own.
 
-## The owner's words (`make-screen-document.mjs` input)
+## The owner's words (`makeScreenDocument` input)
 
-The page knows no person, database or tool. The owner's words say:
+The words are the computer row's: they say how this account's view calls this account's tools, so the row of the computer that serves the page holds them (unit `screen_files[].words`, built by `prepare-the-door-screen.mjs`), and a later apply of the row makes the same page again. The page knows no person, database or tool. The owner's words say:
 
 | Field | What it says |
 |-------|--------------|
