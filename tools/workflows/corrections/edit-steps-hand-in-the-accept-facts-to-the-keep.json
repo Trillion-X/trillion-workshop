@@ -1,0 +1,58 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "edit_steps_hand_in_the_accept_facts_to_the_keep",
+  "why": "The four facts of an accept are written by the accept's own keep, through keep-a-thing with facts.version_ref release/accepted and facts.version_note (keep_a_handed_cut.py reads the answer's accept), not by the step writing to the piece itself; the earlier text told the step to record them with merge-changes-from-branches (Dec 9 2026).",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit",
+      "original_step_sha256": "af5f1d31be60954feb63faeda469a30cebac300149c894149918934914c6b454",
+      "corrected_step_sha256": "8a43cb5f7fb96e508c4822a20133ab85103a9ffb5193097f94546e8f73f9c567",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept.",
+          "text_after": "Hand them in as accept: the step after this one (edit#keep) keeps the accepted version through keep-a-thing on ref release/accepted (facts.version_ref) with these four facts in its version note (facts.version_note), so write nothing to the piece yourself."
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#again",
+      "original_step_sha256": "72c68bdc1c581e63abc7be78f42a3bb97b5956152c8ff1a1d72d39731afc3716",
+      "corrected_step_sha256": "61d7d1b592380d744055074beabe702337d9058d597a0a0de28e3f50313391ba",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept.",
+          "text_after": "Hand them in as accept: the step after this one (edit#keep) keeps the accepted version through keep-a-thing on ref release/accepted (facts.version_ref) with these four facts in its version note (facts.version_note), so write nothing to the piece yourself."
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#continue",
+      "original_step_sha256": "d8ef85cebaea5486bb0520d7cc756368b22b8bb7bb2847ee549c6c6f01d0a854",
+      "corrected_step_sha256": "7baf22e8f087a8af3496f89b487b673598273a0a8156a417b6230eb92825de5b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Record them as the note of the accepted version: tool:merge-changes-from-branches op record on the piece's thing, ref release/accepted, set {note.accepted_at_s, note.full_render_count, note.first_full_render_at_s, note.largest_review_height}, by you, run this run (the keep-a-thing route of the one-history plan), and hand them in as accept.",
+          "text_after": "Hand them in as accept: the step after this one (edit#keep) keeps the accepted version through keep-a-thing on ref release/accepted (facts.version_ref) with these four facts in its version note (facts.version_note), so write nothing to the piece yourself."
+        }
+      ]
+    }
+  ]
+}
