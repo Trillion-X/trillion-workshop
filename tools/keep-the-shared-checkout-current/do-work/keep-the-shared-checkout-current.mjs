@@ -12,7 +12,8 @@ import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, writ
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keepThePlace } from './keep-the-place-at-the-checkout.mjs';
-import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
+import { endRedundantRebase } from './end-a-redundant-rebase.mjs';
+import { BASE_ENV, GIT_AUTHOR, addWorkingState, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
 
 const RECENT_MS = 120_000;
 const DIFF_GROUP = 20;
@@ -27,7 +28,6 @@ const INDEX_FILE = 'keep-the-shared-checkout-current.index';
 const REMOVAL_FILE = 'keep-the-shared-checkout-current.removal.json';
 const TIMING_FILE ='keep-the-shared-checkout-current.timing';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
-const GIT_AUTHOR = { GIT_AUTHOR_NAME: 'keep-the-shared-checkout-current', GIT_AUTHOR_EMAIL: 'keep-current@localhost', GIT_COMMITTER_NAME: 'keep-the-shared-checkout-current', GIT_COMMITTER_EMAIL: 'keep-current@localhost' };
 
 // Inherited GIT_* variables (an index or a repository a shell exported) would point git at the wrong files.
 const pad = (n) => String(n).padStart(2, '0');
@@ -220,30 +220,6 @@ function removalEntry(root, absolute, relative, oid, commit) {
   return { path: absolute, size, origin: { repo: root, commit, path: relative } };
 }
 
-// Adds every readable file to the private index. A file git cannot read (a permission the sandbox refuses) is left out
-// and named in `unsaved`; it is never touched, and its path is kept by the classification below. Any other failure stops
-// the pass, since a rescue that misses bytes it could have saved is not a rescue.
-function addWorkingState(root, env, result) {
-  // A file that disappears between git's listing and its read (a build folder being rewritten) stops `git add` with "unable to
-  // stat"; that file no longer exists, so the add is run again and the next listing no longer names it.
-  for (let attempt = 1; ; attempt += 1) {
-    // diff.ignoreSubmodules=all: an untracked folder that holds a whole repository of its own (a lane's clone left in the
-    // checkout) is added as one entry, and by default git then runs `git status` inside it for every pass (702 s of a 719 s
-    // pass on Dec 9 2026, four nested Workshop clones); the repository's own state is not what this rescue saves.
-    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
-    if (added.status === 0) return;
-    const lines = (added.stderr ?? '').split('\n').filter(Boolean);
-    const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');
-    if (vanished && attempt < 4) continue;
-    const readFailures = /^error: (open|unable to index file|unable to read)/;
-    if (lines.length === 0 || !lines.every((line) => readFailures.test(line) || line === 'fatal: adding files failed')) {
-      throw new Error(`git add failed: ${lines.join(' | ')}`);
-    }
-    result.unsaved = lines.map((line) => line.match(/^error: open\("(.*)"\)/)?.[1]).filter(Boolean);
-    return;
-  }
-}
-
 // The whole pass. Refusals and a moved HEAD return before anything in the working tree is written.
 export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } = {}) {
   const gitPath = (name) => gitPathIn(root, name);
@@ -252,9 +228,16 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const startedAt = Date.now();
   writeFileSync(gitPath(TIMING_FILE), `${stampWords(now)} pass started\n`);
   const lap = (stage) => appendFileSync(gitPath(TIMING_FILE), `${Date.now() - startedAt} ms: ${stage}\n`);
-  const result = { at: stampWords(now), outcome: 'ran', branch: null, head_before: null, head_after: null, origin: null, behind_before: null, behind_after: null, local_commits: [], rescue_ref: null, updated: [], removal_entries: [], unsaved: [], kept: [], skipped: [], why: null };
+  const result = { at: stampWords(now), outcome: 'ran', rebase_ended: null, branch: null, head_before: null, head_after: null, origin: null, behind_before: null, behind_after: null, local_commits: [], rescue_ref: null, updated: [], removal_entries: [], unsaved: [], kept: [], skipped: [], why: null };
   const refuse = (why, outcome = 'refused') => ({ ...result, outcome, why });
-  const refusal = refusingState(root);
+  let refusal = refusingState(root);
+  // A rebase whose every remaining pick is already on origin/main is ended here (its state saved first); any other state refuses.
+  const ending = refusal ? endRedundantRebase(root, { stamp: stampFile(now) }) : null;
+  if (ending?.refused) return refuse(`${refusal}; not ended: ${ending.refused}`);
+  if (ending) {
+    result.rebase_ended = ending.ended;
+    refusal = refusingState(root);
+  }
   if (refusal) return refuse(refusal);
   const branch = gitOrNull(root, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim();
   if (branch !== 'main') return refuse(`HEAD is not on branch main (${branch ?? 'no branch or not a git checkout'})`);
