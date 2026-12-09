@@ -13,12 +13,16 @@
       "id": "source-executable-reference-regression",
       "run": [
         "node",
+        "-e",
+        "const {mkdtempSync,rmSync}=require('node:fs');const {spawnSync}=require('node:child_process');const d=mkdtempSync('/tmp/trillion-check-');let code=1;try{const r=spawnSync(process.argv[1],process.argv.slice(2),{stdio:'inherit',env:{...process.env,TMPDIR:d}});if(r.error)throw r.error;code=r.status??1}finally{rmSync(d,{recursive:true,force:true})}process.exitCode=code",
+        "node",
         "--test",
         "tools/move-code-between-trees/test/program-requests.test.mjs",
         "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
         "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
         "test/source-program-uses.test.mjs",
-        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts"
+        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts",
+        "tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs"
       ],
       "seconds": 300
     },
