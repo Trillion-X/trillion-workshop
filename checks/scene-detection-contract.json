@@ -23,7 +23,7 @@
         "git",
         "diff",
         "--check",
-        "HEAD^",
+        "f890f9501106cfb2d6d8347da22d3d57f547ddd5",
         "HEAD"
       ],
       "seconds": 30
