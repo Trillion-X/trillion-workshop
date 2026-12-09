@@ -977,7 +977,9 @@ export async function putBackTheFiles(machine, run, backups, { unitsOf, slotted,
     catch (error) { failed.push({ command: 'remove the files the apply made', reason: error.message }); }
   }
   const restart = [...new Set([...restored, ...removed].flatMap(unitsOf).filter(unit => unit && !slotted.has(unit) && !stopped.includes(unit)))];
-  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path)).flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
+  // A file the apply made new and a failed apply removed runs its `then` too: what it ran (a build from the file) is run again
+  // without the file, so the program is what the checkout alone makes, not what the failed apply built.
+  const thens = [...new Map(writes.filter(({ path }) => restored.includes(path) || removed.includes(path)).flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
   const attempt = async (command, ...input) => { try { await run(machine, command, ...input); return true; } catch (error) { failed.push({ command, reason: error.message }); return false; } };
   if ([...restored, ...removed].some(path => path.startsWith('/etc/systemd/system/'))) await attempt('systemctl daemon-reload');
   // A job unit (Type=oneshot that does not stay active) does its work when it runs, to the machine or to a database, from the
