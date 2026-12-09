@@ -27,3 +27,19 @@ test('ordinary module requests still use the same parser', () => {
   assert.equal(requestsIn("import './next.mjs';")[0].specifier, './next.mjs');
   assert.deepEqual(observed("const spawn = () => {}; spawn('not-child-process');"), []);
 });
+
+test('literal names in explicit branches remain provenance, not eager requirements', () => {
+  const source = `import { spawnSync as run } from 'node:child_process';
+    if (flag) run('left', []); else run('right', []);
+    flag && run('short-circuit', []);
+    flag ? run('yes', []) : run('no', []);
+    for (const item of list) run('loop', []);
+    try { run('attempt', []); } catch { run('fallback', []); }
+    run('always', []);`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]),[
+    ['left','conditional-executable'],['right','conditional-executable'],
+    ['short-circuit','conditional-executable'],['yes','conditional-executable'],
+    ['no','conditional-executable'],['loop','conditional-executable'],
+    ['attempt',null],['fallback','conditional-executable'],['always',null],
+  ]);
+});
