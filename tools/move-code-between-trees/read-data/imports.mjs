@@ -148,16 +148,29 @@ const CHILD_MODULES = new Set(['node:child_process', 'child_process']);
 const literalText = node => node?.type === 'StringLiteral' ? node.value
   : node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
 
+// A literal name in an explicitly guarded branch is evidence, not an eager requirement.
+function conditionalEdge(node, key) {
+  return ((node.type === 'IfStatement' || node.type === 'ConditionalExpression') &&
+      (key === 'consequent' || key === 'alternate')) ||
+    (node.type === 'LogicalExpression' && key === 'right') ||
+    (node.type === 'AssignmentExpression' && ['&&=', '||=', '??='].includes(node.operator) && key === 'right') ||
+    (node.type === 'SwitchCase' && key === 'consequent') ||
+    (node.type === 'CatchClause' && key === 'body') ||
+    (['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'].includes(node.type) &&
+      (key === 'body' || key === 'update')) ||
+    (['OptionalCallExpression', 'OptionalMemberExpression'].includes(node.type) && key !== 'object' && key !== 'callee');
+}
 function walkNodes(root, visit) {
-  const pending = [root];
+  const pending = [{ node: root, conditional: false }];
   while (pending.length) {
-    const node = pending.pop();
+    const { node, conditional } = pending.pop();
     if (!node || typeof node !== 'object') continue;
-    if (typeof node.type === 'string') visit(node);
+    if (typeof node.type === 'string') visit(node, conditional);
     for (const [key, value] of Object.entries(node)) {
       if (['loc', 'extra', 'comments', 'leadingComments', 'trailingComments', 'innerComments'].includes(key)) continue;
-      if (Array.isArray(value)) pending.push(...value);
-      else if (value && typeof value === 'object') pending.push(value);
+      const guarded = conditional || conditionalEdge(node, key);
+      if (Array.isArray(value)) pending.push(...value.map(child => ({ node: child, conditional: guarded })));
+      else if (value && typeof value === 'object') pending.push({ node: value, conditional: guarded });
     }
   }
 }
@@ -204,7 +217,7 @@ export function programRequestsIn(text) {
     if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') bindingNames(node.id, shadowed);
   });
   const found = [];
-  walkNodes(program, node => {
+  walkNodes(program, (node, conditional) => {
     if (node.type !== 'CallExpression' && node.type !== 'OptionalCallExpression') return;
     const callee = node.callee;
     let api, binding;
@@ -228,7 +241,8 @@ export function programRequestsIn(text) {
     const reason = shadowed.has(binding) ? 'shadowed-binding'
       : api === 'exec' || api === 'execSync' || shell || ambiguousOptions ? 'shell-or-options'
       : typeof name !== 'string' || !name ? 'computed-executable' : null;
-    found.push({ name: reason ? null : name, how: api, start: node.start, end: node.end, deferred: reason });
+    const deferred = reason ?? (conditional || node.type === 'OptionalCallExpression' ? 'conditional-executable' : null);
+    found.push({ name: reason ? null : name, how: api, start: node.start, end: node.end, deferred });
   });
   return found.sort((a, b) => a.start - b.start);
 }
