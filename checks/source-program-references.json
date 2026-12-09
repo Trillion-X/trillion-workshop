@@ -17,9 +17,21 @@
         "tools/move-code-between-trees/test/program-requests.test.mjs",
         "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
         "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
-        "test/source-program-uses.test.mjs"
+        "test/source-program-uses.test.mjs",
+        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts"
       ],
       "seconds": 300
+    },
+    {
+      "id": "derive-verified-npm-pins",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { readFileSync,writeFileSync } from 'node:fs'; import { writePinnedFiles } from './test-helpers/pinned-files.mjs'; const lock=JSON.parse(readFileSync('package-lock.json'));const previous=JSON.parse(readFileSync('pinned-files.json'));const next=await writePinnedFiles({lock,previous,fetchBytes:async address=>{const r=await fetch(address);if(!r.ok)throw Error('registry response '+r.status);return new Uint8Array(await r.arrayBuffer())}});writeFileSync(process.argv[1],JSON.stringify(Object.fromEntries(Object.entries(next.packages).filter(([name])=>name==='node_modules/toml-eslint-parser'||name==='node_modules/eslint-visitor-keys')),null,2)+'\\n')",
+        "{out}/parser-pins.json"
+      ],
+      "seconds": 120
     }
   ]
 }
