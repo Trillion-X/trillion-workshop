@@ -1,4 +1,4 @@
-// Preloaded into every test process (`node --import ./test-helpers/own-tmpdir.mjs --test ...`, package.json "test"): the process gets
+// Preloaded into every node:test process (`node --import ./test-helpers/own-tmpdir.mjs --test ...`, test-helpers/run-each-tools-tests.mjs): the process gets
 // a temp folder of its own and removes it when it exits, so a test that makes a temp folder and never removes it leaves nothing behind.
 //
 // A Unix socket's path holds at most 103 bytes on macOS (104 with its ending zero; 107 on Linux). The macOS per-person temp

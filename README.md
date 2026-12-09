@@ -23,7 +23,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 | `test-helpers/tool-rows.mjs` | Reads every folder's rows; both root tests use it. |
 | `test-helpers/lockfile-licences.mjs` | Judges a lock's licences against the licence classes. |
 | `test/every-item-has-its-kit.test.mjs`, `test-helpers/every-item-kit.mjs`, `test/items-without-a-kit.json` | Every Workshop item ships with its kit (L082, `tools/workflows/kit-template.json`): each workflow and tool has one kit file beside it (`<its folder>/kits/<its id without its prefix>.json`) that passes `kitProblems`. An item with no kit is refused unless the dated `items-without-a-kit.json` names it from before kits; that list may only shrink, and the push gate refuses a push that adds an id to it. |
-| `package.json` | `npm test` runs every test here; `npm run check-kits` runs the kit gate alone. |
+| `package.json`, `test-helpers/run-each-tools-tests.mjs` | `npm test` runs every test here, each tool's with the runner the tool declares: a tool whose own `package.json` has a `test` script runs it in its folder (after `npm ci` there when it pins its own dev packages), and every other tool's tests run with `test/` in one `node --test`; `npm run check-kits` runs the kit gate alone. |
 | `CONTRIBUTING.md` | How to add or change a tool. |
 | `SECURITY.md` | How to report a problem privately, and what the rows promise about files, secrets, network and private addresses. |
 | `LICENSE` | Apache License 2.0. |
