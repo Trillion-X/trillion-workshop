@@ -16,15 +16,18 @@ export const isCode = path => CODE.test(path);
 // executable import syntax. Template expressions are executable and remain traversed. The parser accepts the same
 // JS/TS/JSX families as isCode; a valid TypeScript angle assertion uses its non-JSX grammar. Invalid source throws,
 // rather than silently presenting an unparsed file as having no requests.
-export function requestsIn(text) {
+function parseSource(text) {
   const options = { sourceType: 'unambiguous', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true,
     createImportExpressions: true, plugins: ['typescript', 'jsx', 'decorators-legacy', 'deprecatedImportAssert'] };
-  let ast;
-  try { ast = parse(text, options); }
+  try { return parse(text, options); }
   catch (error) {
-    try { ast = parse(text, { ...options, plugins: options.plugins.filter(plugin => plugin !== 'jsx') }); }
+    try { return parse(text, { ...options, plugins: options.plugins.filter(plugin => plugin !== 'jsx') }); }
     catch { throw error; }
   }
+}
+
+export function requestsIn(text) {
+  const ast = parseSource(text);
   const found = [];
   const literal = node => node?.type === 'StringLiteral' ? node.value
     : node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
@@ -126,4 +129,100 @@ export function targetOf(fromPath, specifier, exists, alias) {
   const named = alias?.(specifier);
   if (!named) return null;
   return resolveRequest('_', `./${named}`, exists);
+}
+
+// Executable references are evidence of what source code asks for, not permission to fetch or execute it.
+// Keep these in the same source parser as module requests. Only statically bound child_process imports are
+// recognized here; a computed executable, shell command, or ambiguous binding is a deferred request,
+// not a guessed pin. The runtime must still enforce the source's admitted program and capability ceilings.
+// This is a deliberately conservative JS/TS adapter, not a claim that every possible process request is statically known.
+const CHILD_APIS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync', 'exec', 'execSync']);
+const CHILD_MODULES = new Set(['node:child_process', 'child_process']);
+const literalText = node => node?.type === 'StringLiteral' ? node.value
+  : node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
+
+function walkNodes(root, visit) {
+  const pending = [root];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (typeof node.type === 'string') visit(node);
+    for (const [key, value] of Object.entries(node)) {
+      if (['loc', 'extra', 'comments', 'leadingComments', 'trailingComments', 'innerComments'].includes(key)) continue;
+      if (Array.isArray(value)) pending.push(...value);
+      else if (value && typeof value === 'object') pending.push(value);
+    }
+  }
+}
+
+function bindingNames(pattern, names) {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') names.add(pattern.name);
+  else if (pattern.type === 'RestElement') bindingNames(pattern.argument, names);
+  else if (pattern.type === 'AssignmentPattern') bindingNames(pattern.left, names);
+  else if (pattern.type === 'ObjectPattern') {
+    for (const field of pattern.properties) bindingNames(field.type === 'RestElement' ? field.argument : field.value, names);
+  } else if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements) bindingNames(element, names);
+  } else if (pattern.type === 'TSParameterProperty') bindingNames(pattern.parameter, names);
+}
+
+/** Each directly recognized external-process request, by its source position. Literal executable names
+ *  are separate from deferred expressions and shell strings. A shadowed import is conservatively
+ *  deferred in the entire file rather than misidentifying a local function as an executable request. */
+export function programRequestsIn(text) {
+  const { program } = parseSource(text);
+  const imports = new Map();
+  const namespaces = new Set();
+  for (const node of program.body) {
+    if (node.type !== 'ImportDeclaration' || node.importKind === 'type' || !CHILD_MODULES.has(node.source.value)) continue;
+    for (const specifier of node.specifiers) {
+      if (specifier.importKind === 'type') continue;
+      if (specifier.type === 'ImportSpecifier') {
+        const name = specifier.imported.name ?? specifier.imported.value;
+        if (CHILD_APIS.has(name)) imports.set(specifier.local.name, name);
+      } else if (specifier.type === 'ImportNamespaceSpecifier' || specifier.type === 'ImportDefaultSpecifier') {
+        namespaces.add(specifier.local.name);
+      }
+    }
+  }
+  const shadowed = new Set();
+  walkNodes(program, node => {
+    if (node.type === 'VariableDeclarator') bindingNames(node.id, shadowed);
+    if (node.type === 'CatchClause') bindingNames(node.param, shadowed);
+    if (/Function|Method/.test(node.type)) {
+      bindingNames(node.id, shadowed);
+      for (const param of node.params ?? []) bindingNames(param, shadowed);
+    }
+    if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') bindingNames(node.id, shadowed);
+  });
+  const found = [];
+  walkNodes(program, node => {
+    if (node.type !== 'CallExpression' && node.type !== 'OptionalCallExpression') return;
+    const callee = node.callee;
+    let api, binding;
+    if (callee?.type === 'Identifier' && imports.has(callee.name)) {
+      binding = callee.name; api = imports.get(binding);
+    } else if ((callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression') &&
+      callee.object?.type === 'Identifier' && namespaces.has(callee.object.name)) {
+      binding = callee.object.name;
+      api = callee.computed ? literalText(callee.property) : callee.property?.name;
+    }
+    if (!CHILD_APIS.has(api)) return;
+    const argument = node.arguments[0];
+    const name = literalText(argument);
+    const options = node.arguments.slice(1).filter(arg => arg.type === 'ObjectExpression');
+    const shell = options.some(option => option.properties.some(prop =>
+      prop.type === 'SpreadElement' || prop.computed ||
+      ((prop.key?.name ?? prop.key?.value) === 'shell' && !(prop.value?.type === 'BooleanLiteral' && prop.value.value === false))));
+    // For non-array option expressions the source cannot prove that a shell is not selected.
+    const ambiguousOptions = node.arguments.slice(1).some((arg, index) =>
+      !['ArrayExpression', 'ObjectExpression', 'FunctionExpression', 'ArrowFunctionExpression', 'NullLiteral'].includes(arg.type) &&
+      !(index === 0 && (api === 'execFile' || api === 'spawn') && arg.type === 'Identifier'));
+    const reason = shadowed.has(binding) ? 'shadowed-binding'
+      : api === 'exec' || api === 'execSync' || shell || ambiguousOptions ? 'shell-or-options'
+      : typeof name !== 'string' || !name ? 'computed-executable' : null;
+    found.push({ name: reason ? null : name, how: api, start: node.start, end: node.end, deferred: reason });
+  });
+  return found.sort((a, b) => a.start - b.start);
 }
