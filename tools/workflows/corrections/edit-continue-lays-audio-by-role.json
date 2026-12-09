@@ -1,0 +1,23 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continue_lays_audio_by_role",
+  "why": "The edit step wrote no role on audio placements and mixed music and sound effects in instead of laying them as layers, so no editor could show voice, music, effects and room by role (found by the export lane, Workshop PR 718 d042dd3116: the head imports into Resolve with every placement on its own track, 28 of 28; its edit-layers.mjs reads role). Made by workflow:make-a-correction-hold-everywhere run 1796857254-66559179261000.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "68e07f83c0e1ff5be9c80a5a340e86ce47478751399c52332c71ee91cb3ee5ef",
+      "corrected_step_sha256": "b517fa3766bc10a16ca97481a31b074011404edf3f247d3bfd2bebf1c049cdf9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "A looped room row the prior edit holds is laid again by the tool with no op.",
+          "text_after": "A looped room row the prior edit holds is laid again by the tool with no op. Every audio placement carries its role: voice, music, effect or room (tool:play-an-edit-from-its-recipe edit-layers.mjs is the one reader of overlays, narration and music, and shows each layer by its role, so an editor can show voice, music, effects and room apart); music and sound effects are laid as placements of their own, never mixed into another placement or file. tool:continue-an-existing-cut writes no role yet: replace-narration keeps a row's own keys and no operation sets role or adds a music or effect placement. Name in edits each placement that lacks its role, and never write a role or a layer into the edit by hand."
+        }
+      ]
+    }
+  ]
+}

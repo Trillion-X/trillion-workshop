@@ -285,3 +285,17 @@ segments that show the part) to each clarity part, required, and keep the answer
 `make-one-piece-checks-fix-once-hands-the-clarity-parts-to-the-render-check` (checks#recheck) put that answer and the cut's edit
 into the spec the render check reads, so a serves or told-apart FAIL is a failed check. Each changes its recipe once and nothing on a
 second apply.
+
+The edit step that changes an existing cut (Dec 9 2026, workflow:make-one-piece-edit; applied by
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database trillion_x_pursuits_for_who_runs_it --by ACTOR`, read back,
+the embedded copy in workflow:make-one-piece-of-content-from-audience-to-publish following by its trigger):
+- `edit-continue-branches-each-correction-and-merges-n-way` (edit#continue, edit#keep): the render names the person's render-check
+  limits (their check-a-rendered-video settings row, read with tools/settings), every operation tool:continue-an-existing-cut
+  names, one try/<name> branch per independent correction from the head applied at once, one N-way merge into main through
+  tool:merge-changes-from-branches (a conflict parks on conflict/main/<id8>), the merged edit previewed at 540p, and edit#keep
+  keeping the cut after the merge (lesson L232; Brian, Dec 9 2026 4:22 PM CST). Measured by
+  grade_rule:independent-edits-of-a-piece-branch-and-merge-n-way.
+- `edit-continue-lays-audio-by-role` (edit#continue): every audio placement carries its role (voice, music, effect, room) and music
+  and effects are placements of their own; the step names each placement lacking a role, since continue-an-existing-cut writes none yet.
+- `edit-prior-cut-reads-the-timeline-the-piece-names` (edit#prior-cut): the head is read from the thing the piece row names in
+  facts.timeline, never from an id built from the piece id. Measured by grade_rule:a-piece-names-its-timeline-as-a-fact.
