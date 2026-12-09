@@ -280,7 +280,7 @@ export async function materializePackageStoredBytesBuilds(setRoot, options = {})
 
 const scriptPath = fileURLToPath(import.meta.url);
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath)) {
-  const setRoot = process.argv[2] ?? process.cwd();
+  const setRoot = process.argv[2] ?? path.resolve(process.env.WF_WORK_PLACE ?? '.');
   const packageNames = process.argv
     .flatMap((value, index) => value === '--package' ? [process.argv[index + 1]] : [])
     .map((value) => String(value ?? '').trim())

@@ -36,7 +36,7 @@ function run(args = process.argv.slice(2), deps = {}) {
   const launch = buildWrappedLaunch(args, deps.readFileSync ?? readFileSync);
   const spawnImpl = deps.spawn ?? spawn;
   const child = spawnImpl(launch.command, launch.args, {
-    cwd: process.cwd(),
+    cwd: process.env.WF_WORK_PLACE ?? '.',
     env: process.env,
     stdio: 'inherit',
   });

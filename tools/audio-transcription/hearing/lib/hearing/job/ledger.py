@@ -29,6 +29,11 @@ from ..common import ShowtimeError, home, log, read_json, skill_dir, slugify, ti
 
 PathLike = Union[str, "os.PathLike[str]"]
 
+
+def work_place() -> Path:
+    """The folder this program works in: the run's recorded work place (WF_WORK_PLACE), else the folder it was started in."""
+    return Path(os.environ.get("WF_WORK_PLACE") or ".").resolve()
+
 SCHEMA = 1
 MODES = ("quick", "studio")
 STATUSES = ("started", "done", "failed", "skipped")
@@ -845,14 +850,14 @@ def out_roots(base: Optional[PathLike] = None) -> List[Path]:
     cands = [Path(base)] if base else []
     if os.environ.get("SHOWTIME_OUT"):
         cands.append(Path(os.environ["SHOWTIME_OUT"]))
-    cands.append(Path.cwd())
+    cands.append(work_place())
     for c in cands:
         c = c.expanduser().resolve()
         r = c if c.name == "showtime-out" else c / "showtime-out"
         if r.is_dir() and r not in roots:
             roots.append(r)
     # run from inside a job (or deeper): the showtime-out/ folder above the current folder
-    for up in list(Path.cwd().resolve().parents)[:8]:
+    for up in list(work_place().parents)[:8]:
         if up.name == "showtime-out":
             if up not in roots:
                 roots.append(up)
@@ -964,13 +969,13 @@ def resolve(arg: Optional[PathLike] = None, base: Optional[PathLike] = None) -> 
     A bare slug resolves to the newest `showtime-out/<slug>-<timestamp>/`.
     """
     if arg is None or str(arg) == "":
-        here = enclosing_job(Path.cwd())
+        here = enclosing_job(work_place())
         if here is not None:
             return here
         j = latest(base)
         if j is None:
             raise ShowtimeError("no showtime job found under %s" % (", ".join(str(r) for r in out_roots(base)) or
-                                                                    str(Path.cwd() / "showtime-out")),
+                                                                    str(work_place() / "showtime-out")),
                                 hint="start one: showtime job init <slug>, or pass the job folder")
         return j
     raw = str(arg)
@@ -1000,7 +1005,7 @@ def resolve(arg: Optional[PathLike] = None, base: Optional[PathLike] = None) -> 
     j = resolve_name(raw, base)
     if j is None:
         raise ShowtimeError("no job named %r under %s" % (raw, ", ".join(str(r) for r in out_roots(base)) or
-                                                          str(Path.cwd() / "showtime-out")),
+                                                          str(work_place() / "showtime-out")),
                             hint="list jobs with: showtime job list (or create it: showtime job init %s)" % raw)
     return j
 
@@ -1396,7 +1401,7 @@ def init(slug: str, mode: str = "quick", goal: Optional[str] = None, base: Optio
     if review_mode is not None and rmode.normalize(review_mode) is None:
         raise ShowtimeError("unknown review mode %r" % review_mode, hint="use quality (the default) or lean")
     rv, rv_src = rmode.resolve(review_mode)
-    root = Path(base).expanduser().resolve() if base else Path(os.environ.get("SHOWTIME_OUT") or Path.cwd()).resolve()
+    root = Path(base).expanduser().resolve() if base else Path(os.environ.get("SHOWTIME_OUT") or work_place()).resolve()
     if root.name != "showtime-out":
         root = root / "showtime-out"
     root.mkdir(parents=True, exist_ok=True)
@@ -1749,7 +1754,7 @@ def note(job: Path, *, stage: Optional[str] = None, status: Optional[str] = None
                                       else "pass the rendered video, e.g. --output %s=final.mp4" % kind))
         rp = Path(raw).expanduser()
         if not rp.is_absolute():
-            rp = Path.cwd() / rp
+            rp = work_place() / rp
         op = str(rp.resolve()) if rp.exists() else raw
         why = variant_reason(job, kind, op, data) if auto and not in_studio(job, op) else None
         asked = kind
@@ -1793,7 +1798,7 @@ def discard(job: Path, target: PathLike) -> Dict[str, Any]:
     data = load(job)
     p = Path(str(target)).expanduser()
     if not p.is_absolute():
-        p = (job / p) if (job / p).exists() else (Path.cwd() / p)
+        p = (job / p) if (job / p).exists() else (work_place() / p)
     p = p.resolve()
     if not p.is_file():
         raise ShowtimeError("not found: %s" % p, hint="pass a file inside %s (showtime job show %s lists them)" % (job, job.name))

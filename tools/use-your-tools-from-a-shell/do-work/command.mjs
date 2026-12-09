@@ -471,7 +471,7 @@ export function aiRecordOf(me, { account, held = null, now = new Date(), reposit
 /** Where this AI works, as its card says it: the repository's name and branch from git in the current folder, or {}
  *  outside a repository. Only names: the remote's last part (never its address, which may carry a sign-in) or the top
  *  folder's own name, each cut to place_chars printable characters. */
-export function placeOf({ cwd = process.cwd(), exec = run, rules = settings } = {}) {
+export function placeOf({ cwd = resolvePath(process.env.WF_WORK_PLACE ?? '.'), exec = run, rules = settings } = {}) {
   const git = args => exec('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000 });
   const clean = value => String(value ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, rules.agent_card.place_chars) || null;
   const top = git(['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD']);

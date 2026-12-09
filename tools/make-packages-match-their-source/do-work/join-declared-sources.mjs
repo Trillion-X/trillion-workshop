@@ -41,7 +41,7 @@ async function main() {
     'BITFIELD_PACKAGE_BUILD_REQUEST',
   ), 'utf8'));
   await joinDeclaredSources({
-    packageRoot: process.cwd(),
+    packageRoot: path.resolve(process.env.WF_WORK_PLACE ?? '.'),
     sourceFiles: request.source_files,
     outputFile: process.env.BITFIELD_PACKAGE_BUILD_OUTPUT,
   });
