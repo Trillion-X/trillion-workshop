@@ -19,6 +19,8 @@ The request:
   cut_words    the edit's own words in the cut's seconds (a path or the JSON): [{text, start, end, line_db?}] or {words: [...]} (the
                cutter's words.json); read by caption_sync, breath_s and room_join. A word without text, start and end makes those
                checks not run, named
+  geometry, framing, edit  the cutter's geometry.json, framing.json and edit.json (paths or the JSON); framing and edit are read
+               beside geometry.json when not given
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
                wordtime.py (model default auto: the hearing road chooses), each word's start and end set from the cut's own sound at
                sound_floor_db (a number or {"row": ...}, the row's silence threshold; default the timer's -45 dBFS); words that
@@ -118,6 +120,21 @@ Measures (the field each reads):
                        segments outside a limit; detail.spans lists every segment with its numbers, start_s, end_s and what is
                        outside. Why (Dec 2 2026, a short-form cut, v18): a blown span stayed far too bright and an
                        already-graded span was graded again into dark and green, and no measure looked at the picture
+  same_recording_framing  how many recordings are shown at more than one framing: every clip of one recording (an upscaled
+                       stand-in counted as the recording it was made from, by the cutter's framing.json) must fill the same share
+                       of the frame (geometry.json output box) within tolerance (default 0.02). Reads the request's geometry,
+                       framing and edit (paths or the JSON; framing.json and edit.json beside geometry.json when not given).
+                       same_recording.py. Why (Dec 4 2026, a short-form cut, v21): one recording was fitted with bars, cropped at
+                       1.1x and filled at 1.78x in one cut
+  same_recording_look  how many recordings are shown with more than one look: each moving clip of a recording read by
+                       match-shots.mjs --stats inside its picture box (as span_picture reads), median L*, chroma and cast; the
+                       clips' spread must stay within tolerance {median_L, chroma, cast}. same_recording.py. Why (the same cut):
+                       a recording graded in one span showed ungraded after the cut
+  text_on_screen       how many words on screen break the check's patterns: forbid [regex] (never shown), label {when, must}
+                       (a part label reads only "Part N"), opening {within_s, max_words} (no title card before the piece
+                       starts), allow [regex]; the words are the overlay spec's and the cut's own frames read by tesseract (so a
+                       marker burned into a source clip is found). on_screen_text.py. Why (the same cut): a 0.5x speed label
+                       burned into a matched comparison was published
 
 Each check is measured on its own: a check that cannot be measured (a field it lacks, a row the rows do not hold, words never
 heard) comes back with passed null and not_run naming why, and every other check is still measured (Dec 2 2026: one breath
@@ -171,6 +188,9 @@ FIELDS = {
     'picture_detail': (('floor',), ('band_from', 'blockiness_max', 'brisque_max')),
     'bar_fill': (('fill',), ('min_texture', 'tolerance', 'samples')),
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s', 'person_reader')),
+    'same_recording_framing': ((), ('tolerance',)),
+    'same_recording_look': (('tolerance',), ('boxes', 'samples', 'edge_s', 'min_s')),
+    'text_on_screen': ((), ('forbid', 'label', 'opening', 'allow', 'read', 'every_s', 'min_conf')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -812,6 +832,14 @@ def cut_picture_detail(c, url, framing, timeline, size, read=None):
 COLOURS = {'black': (0, 0, 0), 'white': (255, 255, 255)}
 
 
+def cutter_files(ctx):
+    """{geometry, framing, edit}: the request's, else the cutter's framing.json and edit.json beside its geometry.json"""
+    import same_recording
+    g = ctx.get('geometry')
+    return {'geometry': g, 'framing': ctx.get('framing') or same_recording.beside(g, 'framing.json'),
+            'edit': ctx.get('edit') or same_recording.beside(g, 'edit.json')}
+
+
 def bar_fill(c, url, geometry, timeline, read=None):
     """(count of clips whose bars are not the format's fill, detail): each clip shown with bars (its picture's box in geometry.json
     smaller than the frame) read at samples places in the cut; its bars (the frame outside the picture's box, 4 px clear of it) must
@@ -1046,6 +1074,27 @@ def measure(c, cut, ctx):
                                'room_line_db': line, 'problems': problems[:40]}
     if kind == 'span_picture':
         return span_picture(c, cut, ctx)
+    if kind in ('same_recording_framing', 'same_recording_look'):
+        import same_recording
+        cutter = cutter_files(ctx)
+        try:
+            if kind == 'same_recording_framing':
+                return same_recording.framing(c, cutter['geometry'], cutter['framing'], cutter['edit'])
+            width, height = cut.probe()['width'], cut.probe()['height']
+            boxes = c.get('boxes') or {}
+            return same_recording.look(c, cutter, lambda frames: picture_stats(cut.url, frames),
+                                       lambda t: overlay_masks(handed(ctx, 'events'), boxes, t, width, height))
+        except same_recording.Unmeasurable as err:
+            raise Refused(str(err))
+    if kind == 'text_on_screen':
+        import on_screen_text
+        if not any(c.get(k) for k in ('forbid', 'label', 'opening')):
+            raise Refused('text_on_screen needs at least one of forbid, label and opening')
+        duration = cut.probe()['duration_s'] if 'frames' in (c.get('read') or ['spec', 'frames']) else 0
+        try:
+            return on_screen_text.measure(c, cut.url, duration, handed(ctx, 'events'),ctx.setdefault('_text_cache', {}))
+        except RuntimeError as err:
+            raise Refused(str(err))
     if kind == 'inside_zone':
         zone, boxes = c['zone'], c['boxes']
         if isinstance(zone, dict) and 'x0' in zone:  # a rect {x0, x1, y0, y1}, as a platform safe-zone row keeps it
@@ -1135,7 +1184,8 @@ def run(req, work):
         if script is None:
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'script': script, 'script_from': script_from,
-           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
+           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing'),
+           'edit': req.get('edit')}
     for key, read in (('events', lambda: overlay_events(req.get('spec'))), ('cut_words', lambda: edit_words(req.get('cut_words')))):
         try:
             ctx[key] = read()
@@ -1275,6 +1325,12 @@ def places_of(kind, detail):
         if kind == 'bars_where_fill_fits':
             return [(f"{x['id']} is shown with bars; {x['fill_layout']} holds the whole movement at {x['fill_zoom']}x", x['start_s'], x['end_s'])
                     for x in detail.get('clips', [])]
+        if kind in ('same_recording_framing', 'same_recording_look'):
+            import same_recording
+            return same_recording.places(kind, detail)
+        if kind == 'text_on_screen':
+            import on_screen_text
+            return on_screen_text.places(detail)
         if kind == 'frame_gaps':
             return [(f'the picture steps {d} s after {t} s', t, round(t + d, 4)) for t, d in detail.get('gaps', [])]
         if kind == 'longest_silence_s' and detail.get('runs'):
