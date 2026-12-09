@@ -35,8 +35,6 @@ The request:
   spoken_forms pairs counted as the same word in the word diff ({"going to": "gonna"}); either way round, since both the script
                and the words heard are rewritten the same way
   rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
-  stage        optional: 'preview' (the cut the person looks at) or 'final' (the cut as delivered): only the checks rows.stages names for it,
-               and those it names no stage for, run; the answer names the ones left for the other stage
   checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
                relation: at_least, at_most, equals, one_of, or within [target, tolerance];
                a limit (or any field) may be {"row": "loudness.true_peak_max_db"}: read from rows, so a number has one home
@@ -1168,32 +1166,12 @@ def load_check(raw, rows):
         return err
 
 
-STAGES = ('preview', 'final')
-
-
-def at_stage(checks, rows, stage):
-    """The checks that run at `stage` and the ids left for the other. rows.stages is limits.stages of the format's render-check limits row
-    ({check: 'preview' | 'final'}; the one home of the split, read by rendercheck's --stage too): 'preview' is the cut the person looks at (540
-    rows at most; loudness, sound, timing and placement do not depend on the size), 'final' the cut as delivered (its encode, its size). A
-    check the row names no stage for runs at both; with no stage asked every check runs."""
-    if stage is None:
-        return checks, []
-    if stage not in STAGES:
-        raise Refused(f'stage must be preview or final, not {stage!r}')
-    stages = rows.get('stages') or {}
-    if not isinstance(stages, dict) or any(value not in STAGES for value in stages.values()):
-        raise Refused("rows.stages must be {check id: 'preview' or 'final'}")
-    later = [raw.get('id') for raw in checks if isinstance(raw, dict) and stages.get(raw.get('id')) not in (None, stage)]
-    return [raw for raw in checks if not (isinstance(raw, dict) and raw.get('id') in later)], later
-
-
 def run(req, work):
     t0 = time.monotonic()
     rows = req.get('rows') or {}
     checks = req.get('checks')
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
-    checks, other_stage = at_stage(checks, rows, req.get('stage'))
     try:
         # the cutter's timeline: the list, or a continued cut's {segments, audio_segments, length_s?} (Dec 8 2026: handed whole, its keys
         # were read as segments and checks#measure failed on 'str' object has no attribute 'get'); one reader, the render check's too
@@ -1265,7 +1243,6 @@ def run(req, work):
         cut.close()
     not_run = [x['id'] for x in out if 'not_run' in x]
     return {'cut': req.get('cut'), 'passed': not not_run and all(x['passed'] is not False for x in out), 'checks': out, 'not_run': not_run,
-            **({'stage': req['stage'], 'left_for_the_other_stage': other_stage} if req.get('stage') else {}),
             'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {}), **({'word_timer': cut.timer} if cut.timer else {})}
 
 

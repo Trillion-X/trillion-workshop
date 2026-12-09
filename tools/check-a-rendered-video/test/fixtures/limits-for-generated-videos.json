@@ -55,6 +55,31 @@
       "overlay_b"
     ]
   },
+  "seen": {
+    "shot": 0.5,
+    "insert": 1.0
+  },
+  "cut_placement": {
+    "edit_globs": ["{id}.edit.json"],
+    "panels": [
+      {"name": "the whole frame", "x": 0, "y": 0, "w": 1, "h": 1},
+      {"name": "the top half", "x": 0, "y": 0, "w": 1, "h": 0.5},
+      {"name": "the bottom half", "x": 0, "y": 0.5, "w": 1, "h": 0.5}
+    ],
+    "sample_long_px": 96,
+    "tile_px": [9, 12],
+    "tile_diff": 10,
+    "cut_share": 0.4,
+    "cut_ratio": 4,
+    "window_frames": 3,
+    "still_floor": 0.4,
+    "insert_match": 0.5,
+    "rest_frames": 3,
+    "moving_tiles": 3,
+    "moving_ratio": 1.6,
+    "alpha_threshold": 8,
+    "alpha_dilate_frames": 3
+  },
   "joins": {
     "window_frames_before": 3,
     "window_frames_after": 8,

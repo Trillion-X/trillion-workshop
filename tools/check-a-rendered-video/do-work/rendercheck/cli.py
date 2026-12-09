@@ -29,24 +29,6 @@ def _checks(selected):
     return {name: importlib.import_module(f'rendercheck.checks.{pins.CHECK_MODULES[name]}') for name in CHECK_ORDER if name in selected}
 
 
-STAGES = ('preview', 'final')
-
-
-def at_stage(selected, cfg, stage):
-    """The checks of `selected` that run at `stage`, and the ones left for the other stage. limits.stages names, per check (by its command-line
-    name, or by the id of a measure_a_cut check: the one map serves both), the one stage it runs at: 'preview' (the cut the person looks at, 540 rows at most: it does not depend on the picture's size or the
-    delivery encode) or 'final' (the cut as delivered). A check it names no stage for runs at both. This is the one home of that split; no check
-    reads it, so a check's pin does not move with it. With no stage asked, every check runs."""
-    if stage is None:
-        return selected, []
-    stages = cfg.get('stages', {})
-    bad = {name: value for name, value in stages.items() if value not in STAGES}
-    if bad:
-        raise ValueError(f"limits.stages must give each check 'preview' or 'final': {bad}")
-    later = sorted(name for name in selected if stages.get(name) not in (None, stage))
-    return {name for name in selected if name not in later}, later
-
-
 def _without_limits(name, cfg):
     """The limit sections a check's code reads (pins.required_sections) that the person's file does not hold, or []."""
     return [s for s in pins.required_sections(name) if s not in cfg]
@@ -188,7 +170,6 @@ def main(argv=None):
         p.add_argument('--spec' if name == 'check' else '--specs', dest='spec', help='spec .json' if name == 'check' else 'folder of <id>.json specs')
         p.add_argument('--limits', required=True, help='the person\'s limits file (JSON): which checks run and the numbers and word lists they use')
         p.add_argument('--only', help='comma list of checks: ' + ','.join(CHECK_ORDER))
-        p.add_argument('--stage', choices=STAGES, help="run only the checks the limits' stages name for this stage (and those naming none); default every check")
         p.add_argument('--overlay', help='overlay .mov with alpha (default: the spec\'s overlay_file, else out*/<id>/overlay.mov beside the videos folder)')
         p.add_argument('--timeline', help='timeline.json of the overlay')
         p.add_argument('--cut-timeline' if name == 'check' else '--cut-timelines', dest='cut_timeline',
@@ -225,7 +206,7 @@ def main(argv=None):
         for pack in review_pack.run(args.target, args.out, args.rules, cfg, args.ids.split(',') if args.ids else None, args.kind, args.cache_dir):
             print(pack)
         return 0
-    selected, other_stage = at_stage(set(args.only.split(',')) if args.only else set(CHECK_ORDER), cfg, args.stage)
+    selected = set(args.only.split(',')) if args.only else set(CHECK_ORDER)
     videos = [args.target] if args.cmd == 'check' else sorted(glob.glob(os.path.join(args.target, '*.mp4')))
     if args.cmd == 'batch' and args.ids:
         wanted = set(args.ids.split(','))
@@ -254,7 +235,7 @@ def main(argv=None):
     if args.json_out:
         jsonio.write(args.json_out, dump, indent=1, default=str)
     overall = 'FAIL' if any_fail else 'WARN' if any(a['verdict'] == 'WARN' for a in answer) else 'NOT_MEASURED' if all(a['verdict'] == 'NOT_MEASURED' for a in answer) else 'PASS'
-    print(json.dumps({'result': {'verdict': overall, 'videos': answer, **({'stage': args.stage, 'left_for_the_other_stage': other_stage} if args.stage else {})}}))      # the last line, read by whoever runs this
+    print(json.dumps({'result': {'verdict': overall, 'videos': answer}}))      # the last line, read by whoever runs this
     return 1 if any_fail else 0
 
 
