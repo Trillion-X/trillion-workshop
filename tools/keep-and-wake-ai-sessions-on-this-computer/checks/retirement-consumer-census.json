@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "read-only-consumer-census",
+      "run": [
+        "/opt/homebrew/bin/python3",
+        "-c",
+        "import json, pathlib, subprocess, re, sys\nroot=pathlib.Path(\"/Users/brianakhtar/dev\")\nout=pathlib.Path(sys.argv[1]); out.mkdir(parents=True,exist_ok=True)\npatterns=r\"take-given-tasks-on-this-computer|keep-taking-given-tasks|take-open-work(\\.computer\\.json|(-in-a-run)?\\.mjs)|take-given-tasks|runs\\.units\"\nrepos=[\"trillion-workshop\",\"trillion-x\",\"trillion-rust\",\"trillion\",\"ai-command-center\",\"ethos-school-of-tennis\",\"bitfield-packages\",\"bitfield-runtime-kit\"]\ndef cmd(args,cwd):\n    return subprocess.run(args,cwd=cwd,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=60)\ndef census(path):\n    if not path.is_dir(): return {\"path\":str(path),\"missing\":True}\n    h=cmd([\"git\",\"rev-parse\",\"HEAD\"],path)\n    if h.returncode: return {\"path\":str(path),\"error\":h.stderr[:500]}\n    res=cmd([\"git\",\"grep\",\"-I\",\"-n\",\"-E\",patterns,\"HEAD\",\"--\"],path)\n    rows=[]\n    for line in res.stdout.splitlines():\n        # Paths, locations and matched terms only; never include config or credential contents.\n        m=re.match(r\"HEAD:(.*?):(\\d+):(.*)\",line)\n        if m:\n            rows.append({\"path\":m.group(1),\"line\":int(m.group(2)),\"terms\":sorted(set(re.findall(patterns,m.group(3))))})\n    # summarize per file while keeping each line and matching term in evidence\n    files={}\n    for r in rows:\n        files.setdefault(r[\"path\"],[]).append({\"line\":r[\"line\"],\"terms\":r[\"terms\"]})\n    return {\"path\":str(path),\"head\":h.stdout.strip(),\"status\":res.returncode,\"matches\":len(rows),\"files\":files,\"error\":res.stderr[:500]}\ncandidate=pathlib.Path.cwd()\nreport={\"candidate\":census(candidate),\"repos\":[census(root/p) for p in repos],\n\"local_retired_settings_exists\":(pathlib.Path.home()/\".trillion/take-open-work/take-open-work.computer.json\").exists(),\n\"package_test_files\":sorted(str(p.relative_to(candidate)) for p in (candidate/\"tools/keep-and-wake-ai-sessions-on-this-computer/test\").glob(\"*\") if p.is_file())}\n(out/\"consumer-census.json\").write_text(json.dumps(report,indent=2))\nprint(json.dumps({\"candidate\":report[\"candidate\"][\"head\"],\"repos\":[{\"path\":r[\"path\"],\"head\":r.get(\"head\"),\"matches\":r.get(\"matches\"),\"files\":len(r.get(\"files\",{})),\"error\":r.get(\"error\")} for r in report[\"repos\"]],\"local_retired_settings_exists\":report[\"local_retired_settings_exists\"],\"package_test_files\":report[\"package_test_files\"]}))",
+        "{out}"
+      ],
+      "seconds": 180
+    }
+  ]
+}

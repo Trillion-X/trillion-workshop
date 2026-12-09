@@ -1,21 +1,38 @@
 {
-  "what": "Verify the existing task-settings owner's settings-only mode and original startup contracts using synthetic settings in disposable folders. Install this checkout's locked dependencies with lifecycle scripts disabled before imports. The checks cover the actual no-start entry, stale digests, shared writer locking, competing writers, malformed requests and kept files, symbolic links, retained task state and truthful write receipts. They do not read real settings, call an AI, claim a task, start a worker, change a computer row or change provider choice.",
+  "what": "Verify retired dedicated task-taking entrypoints refuse without creating or changing historical files, and preserve ordinary harness routes. This focused check reads no real settings, calls no AI, claims no tasks, and starts no worker. Verify explicit harness choices do not inherit retired row settings; preserve ordinary program resolution and pure source-fold behavior.",
   "steps": [
     {
-      "id": "install-workshop-lockfile",
-      "run": ["npm", "ci", "--workspaces=false", "--ignore-scripts", "--no-audit", "--no-fund", "--fetch-retries=0"],
-      "seconds": 300
+      "id": "install-declared-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 240
     },
     {
-      "id": "verify-settings-only-and-startup-contracts",
+      "id": "verify-retired-routes-and-historical-bytes",
       "run": [
         "node",
         "--test",
-        "--test-timeout=30000",
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/settings-only.test.mjs",
-        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-in-a-run.test.mjs"
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/chosen-ai-from-the-row.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/resolve-program.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/quiet-open-source-work.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-in-a-run.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/triage-open-work.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/observer-retired-settings.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-login-rests.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-settings-names.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-priorities.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-claim-return.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-reads-own-tasks.test.mjs",
+        "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-owner-transfer.test.mjs"
       ],
-      "seconds": 90
+      "seconds": 180
     }
   ]
 }
