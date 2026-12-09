@@ -16,8 +16,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import * as React from 'react';
-import { Card, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Slider, Switch, Text } from '../../../../ui';
-import settings from '../../../../screens/web/src/workspace/alone-page.json';
+import { Card, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Slider, Switch, Text } from '../../../ui';
+import settings from '../../../screens/web/src/workspace/alone-page.json';
 import { askPanelSettings, panelSettingsState, setPanelSetting } from './panel-settings.mjs';
 
 export const PANEL_SETTINGS_EVENT = 'trillion-panel-settings';

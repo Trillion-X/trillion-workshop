@@ -1452,7 +1452,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/calendar-controls.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/calendar-controls.json",
+      "to": "tools/name-my-next-commitment/show/workspace/calendar-controls.json",
       "source_identity": "1f:ba457ff2b4ffeb033eea92ae07c0205a3d15efc83d827767b394677706708fef",
       "identity": "1f:ba457ff2b4ffeb033eea92ae07c0205a3d15efc83d827767b394677706708fef",
       "found_by": "byte copy"
@@ -1992,7 +1992,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/keep-next-commitment.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/keep-next-commitment.ts",
+      "to": "tools/name-my-next-commitment/show/workspace/keep-next-commitment.ts",
       "source_identity": "1f:7aefdca4f7971d6272415f6fb9c8ae6d6f8ea3cc44b3ec2c697a32f6e33d9f6c",
       "identity": "1f:7aefdca4f7971d6272415f6fb9c8ae6d6f8ea3cc44b3ec2c697a32f6e33d9f6c",
       "found_by": "byte copy"
@@ -2445,7 +2445,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-settings.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-settings.mjs",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-settings.mjs",
       "source_identity": "1f:19b32dd1712b420a76da3ac0fe2fbe4af7fd0873ae3574006c84bbe99dfeb9e8",
       "identity": "1f:19b32dd1712b420a76da3ac0fe2fbe4af7fd0873ae3574006c84bbe99dfeb9e8",
       "found_by": "byte copy"
@@ -2454,7 +2454,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-settings.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-settings.tsx",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-settings.tsx",
       "source_identity": "1f:d08332022f1fdfe57c3de9b49f673da5f05ba7977e279db86a806521da142c8d",
       "identity": "1f:d08332022f1fdfe57c3de9b49f673da5f05ba7977e279db86a806521da142c8d",
       "found_by": "byte copy"
@@ -2463,7 +2463,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-setup.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-setup.mjs",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-setup.mjs",
       "source_identity": "1f:536ee993037e080bea85c178016200e8c81161faf44a1823944a3738f63134ea",
       "identity": "1f:536ee993037e080bea85c178016200e8c81161faf44a1823944a3738f63134ea",
       "found_by": "byte copy"
@@ -2472,7 +2472,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-setup.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-setup.tsx",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-setup.tsx",
       "source_identity": "1f:682395e150b1541f28af3765470399e4442778c992b9e302a192885fcd2ccb91",
       "identity": "1f:682395e150b1541f28af3765470399e4442778c992b9e302a192885fcd2ccb91",
       "found_by": "byte copy"
@@ -2481,7 +2481,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-shortcut.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-shortcut.mjs",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-shortcut.mjs",
       "source_identity": "1f:c46801c7ba919f6501bbd217218406c0ae8f27cd507257800c78331149aefb24",
       "identity": "1f:c46801c7ba919f6501bbd217218406c0ae8f27cd507257800c78331149aefb24",
       "found_by": "byte copy"
@@ -2490,7 +2490,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/panel-shortcut.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/panel-shortcut.tsx",
+      "to": "tools/read-the-menu-bar-settings/show/workspace/panel-shortcut.tsx",
       "source_identity": "1f:b6224e054a256900bd245a4ccdb57f6ea44e6b6b88fd42163bacb3c23fd66619",
       "identity": "1f:b6224e054a256900bd245a4ccdb57f6ea44e6b6b88fd42163bacb3c23fd66619",
       "found_by": "byte copy"

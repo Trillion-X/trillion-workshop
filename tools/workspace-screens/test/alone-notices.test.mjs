@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FROM_HOST_KINDS, NOTICE_WORKFLOWS, TO_HOST_KINDS, deviceIdOf, keepNotices } from '../web/src/workspace/alone-notices.mjs';
+import { FROM_HOST_KINDS, NOTICE_WORKFLOWS, TO_HOST_KINDS, deviceIdOf, keepNotices } from '../../notifications/show/workspace/alone-notices.mjs';
 
 const page = JSON.parse(readFileSync(new URL('../../screens/web/src/workspace/alone-page.json', import.meta.url), 'utf8'));
 const memoryStorage = () => { const map = new Map(); return { getItem: key => (map.has(key) ? map.get(key) : null), setItem: (key, value) => { map.set(key, String(value)); } }; };
