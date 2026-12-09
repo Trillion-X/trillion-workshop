@@ -19,7 +19,7 @@
 //   4. This file writes no markup: every state is drawn by the shared screen-state part.
 
 import comparison from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-comparison.json';
-import { needsPlanTitle } from '../plan-needs.mjs';
+import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { mountScreenState, type AskYourAi, type EmptyScreenState, type FailedScreenState, type StateAction } from '../../../../ui/show/screen-state';
 import { NotForPersonError } from './api';
 import type { OpenableChoice } from '../../../../ui/show/choice-tiles/OpenChoice';

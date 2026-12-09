@@ -5420,7 +5420,7 @@
     {
       "from": "tools/send-to-trillion-from-my-browser/src/plan-offer.tsx",
       "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/workspace-screens/web/src/plan-needs.mjs"
+      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
     },
     {
       "from": "tools/send-to-trillion-from-my-browser/src/popup.tsx",
@@ -5440,7 +5440,7 @@
     {
       "from": "tools/send-to-trillion-from-my-browser/src/trillion.mjs",
       "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/workspace-screens/web/src/plan-needs.mjs"
+      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
     },
     {
       "from": "tools/serve-and-publish-a-package-sets-public-app/processes/ask-the-host-provider-for-a-certificate.mjs",

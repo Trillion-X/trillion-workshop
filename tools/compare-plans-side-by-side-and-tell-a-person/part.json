@@ -1,5 +1,5 @@
 {
-  "public": ["src/plan-comparison.json"],
+  "public": ["src/plan-comparison.json", "src/plan-needs.mjs"],
   "imported_by": [
     "Trillion-X/trillion"
   ]
