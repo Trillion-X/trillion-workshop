@@ -468,7 +468,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches",
-        "commit": "ecf9b197f2f4657ff4c3d9e9454542e29dd062ab"
+        "commit": "61b120306a05ac4d0eeddb9b207673131241f991"
       },
       "synced": true,
       "projection": {
@@ -478,11 +478,16 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches"
       },
-      "copied_at_commit": "ecf9b197f2f4657ff4c3d9e9454542e29dd062ab",
-      "copied_at_files_blake3": "3b3c164c838ba94ad38afbc0a1041f6f085209e4ee1d323533abf6565aeea8b7",
+      "copied_at_commit": "61b120306a05ac4d0eeddb9b207673131241f991",
+      "copied_at_files_blake3": "15380c50b15a4bc7dcfefeac1ce0edc60457ef53753fdde9994af1b9d2fa91aa",
       "files": {
         "README.md": "a9e05bb63d457bf3c7d7aa59e9fe48f4a42ed62c0b1f3337122e4008b7eeb4f1",
+        "do-work/landing_imports.py": "65aa59399a9784efb3d7a8ca4fae7d0a6f3c89fbefa99048245ecd9ad9e6a467",
+        "do-work/landing_reconciliation.py": "920823e6e2d6e21cf68e048778a4a2ab0995bcbd10d744febb521287a6b060a9",
+        "do-work/landing_unique_row_ids.py": "87736b5d26c6842246a47a2e1fd5e8152354ea70168024e9a089f2ec6f416baa",
+        "do-work/lane_job_gate.py": "416ee028d2d8527314e27bd5bb61583c4141a2c9f8f6124d9b1e98de27e3129c",
         "do-work/merge.ts": "09df6898f9ac48a5a267f48e99aea069d95e276028d9fab293411d8c7283b3b4",
+        "do-work/replay_row_changes.py": "600dc7e4eb0be1c9032d4ae3017661487503a60d9cd8b030b5b0392a8dae2dd4",
         "kits/merge-changes-from-branches.json": "5fba819780db07b604864e9259b964ef4b98bfc1b13c9a21b4e5cdde9e5142e4",
         "moved-from.json": "786974792e35eb46486ffdf585f82c4ecd7a1600c3f586e1b1eb9d967fac081b",
         "read-data/golden-cases.json": "2b15f22e06094e92c3766b8794d0722c7cd33a0e050d5dac5c9c01a8935d5396",
@@ -496,11 +501,15 @@
         "test/contention.test.mjs": "c68aa1be2c9f6c587162e084c41b4ec84a444c20d2e29ab82b0611091be840a9",
         "test/database.ts": "29a20bd37cb0af92dbfc51a68eaaa241bbf4eac53d15e07caf282d8b6169a92b",
         "test/golden.test.ts": "ce542629153bf4505a76003e82d824be7927f7b62b4331ed57b5c74ba8b561c2",
+        "test/landing-reconciliation.test.py": "bccf8946545328cb61b238337f5f9a10bd1ac5b1c0981b8f937b1748b8153c96",
+        "test/landing-unique-row-ids.test.py": "15398dcef7f23cf6ac2ad954f6c47a2e305ddb92883331a139d1bb3c6ef88a0e",
+        "test/lane-job-gate.test.py": "105ff3401de8b0211766eb439a5d2a43b3ab2551db96d8d79942c4d6ac5cb67a",
         "test/merge-base.test.ts": "87ae48af631a59dedaa26caacc4429c013412f3377c2bfd0c47607c96aa9fba9",
         "test/merge-text.test.ts": "13d2cc3bdf1403d4e84faad389ee279ee32e74b20cb1fbb0f4b4f23241c4c93a",
         "test/operations.test.ts": "473ff728c51dfbc29807f2a71853799bb81098f409da32a4d56beb70affcc0cb",
         "test/owner-database.sql": "a4d694cf0d0e8c73a313900edbe0ebbafb58c2468f79c4d66dd5e997617f7920",
         "test/sql-reader.test.ts": "cee14a403c9b823e976eea39046efc120a1505008a2b779b663d10446da7c2fb",
+        "test/test_replay_row_changes.py": "670db3c629d44e483dc648f3c362f2c592caed194fa6d78f2c46e2d1f74f8b43",
         "test/ways.test.ts": "03403ae4186e47399f9f5ebf6cc8e51674914dd06e6b9546d8d98b417bd70e76",
         "what-this-tool-does-and-how-to-run-it.json": "b06fa374b6a8757bda29bc9dbe26e951c98fb7e944d5260dd3222053fb49d551"
       },
