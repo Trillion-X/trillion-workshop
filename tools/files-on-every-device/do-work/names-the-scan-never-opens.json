@@ -1,0 +1,4 @@
+{
+  "says": "Names of files find_files_does_not_hold.py never opens when it is given classes, not even to hash them: a key belongs in the vault, never in Files. The same names as live-namespace send-a-local-folder.mjs (secret-file-names.json).",
+  "names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "credentials", "credentials.json", "secrets", "secrets.*", "id_rsa", "id_rsa.*", "id_ed25519", "id_ed25519.*", "id_ecdsa", "id_ecdsa.*", ".npmrc", ".netrc", ".pgpass", "*.keychain", "*.keychain-db", "service-account*.json"]
+}

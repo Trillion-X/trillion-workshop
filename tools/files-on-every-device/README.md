@@ -8,6 +8,7 @@ The person's files as a native folder on every device: Finder and Files on macOS
 |------|---------|
 | `part.json` | What other trees import: the C ABI header, the crate, the contract DATA (imported by trillion-apps' shells) |
 | `core/` | The files core, a Rust crate with no I/O; see `core/README.md` |
+| `do-work/find_files_does_not_hold.py` | Hashes files on this computer by BLAKE3 and says which ones Files does not hold (identity and byte length in `ns_file`). Media by default (the map row `media_working_copies`); any kind of file when the caller gives `roots` and `classes` as DATA, as `workflow:keep-files-of-a-kind-in-files` does. Tested by `do-work/test_find_files_does_not_hold.py` |
 
 ## How a shell uses it
 
