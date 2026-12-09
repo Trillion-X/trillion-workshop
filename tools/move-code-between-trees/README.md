@@ -84,6 +84,9 @@ runs the proof above against that tree, where a file changed after its copy is p
 | `read-data/settle-receipts.mjs` | Each receipt entry that does not say what its file is made to say it. |
 | `index.js` | `node tools/move-code-between-trees check`: the receipts judged, and proved against `--source` when given. |
 | `move-rows/` | One row per pair of trees. |
+| `read-data/move-inside-one-tree.mjs` | A move inside one tree: a row of `moves` (`from`, `to`) gives the files to write (each new place and each importer, with its requests rewritten) and the old places to remove. A move row's `to` that holds a file in the base is refused (`place_taken`). |
+| `do-work/move-inside-one-tree.mjs` | `ROW plan [COMMIT]` prints that plan; `ROW apply [COMMIT]`, run from a checkout of COMMIT, makes the move; `ROW write PATH [COMMIT]` prints one file's bytes for a landing's `--edit`. |
+| `test/move-inside-one-tree.test.mjs` | Throwaway git repositories: requests and `#names` rewritten, receipts naming a moved path, refusals, and apply. |
 | `test/move-code.test.mjs` | Two made-up trees in throwaway git repositories: placement, holds, swaps, apply, a lane that moves some groups, check, a changed byte caught, and receipts judged with no source: a map of names, short commits, a change after the copy said and unsaid; a kept file imported from its home in a package; a data file with calls proved once they are swapped, and another change caught. |
 
 ## Dependencies

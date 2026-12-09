@@ -1,0 +1,12 @@
+{
+  "id": "move:workspace-screens-leaves-to-their-owners",
+  "about": "The leaves of the retired workspace app that already had an owner by job: check-uses (the owner already held a copy that differed only in its import paths) to tool:keep-and-wake-ai-sessions-on-this-computer; plan-needs to tool:compare-plans-side-by-side-and-tell-a-person; the failure contract (failure.mjs, which the owner held only as a one-line shim, and failure-codes, platform-failures, effect-outcomes) to tool:say-why-a-call-failed. Made with tool:move-code-between-trees (move-inside-one-tree), Dec 8 2026, dec8-d4.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/check-uses.mjs", "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs" },
+    { "from": "tools/workspace-screens/web/src/plan-needs.mjs", "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs" },
+    { "from": "tools/workspace-screens/web/src/failure.mjs", "to": "tools/say-why-a-call-failed/failure.mjs" },
+    { "from": "tools/workspace-screens/web/src/failure-codes.json", "to": "tools/say-why-a-call-failed/src/failure-codes.json" },
+    { "from": "tools/workspace-screens/web/src/platform-failures.json", "to": "tools/say-why-a-call-failed/src/platform-failures.json" },
+    { "from": "tools/workspace-screens/web/src/effect-outcomes.json", "to": "tools/say-why-a-call-failed/src/effect-outcomes.json" }
+  ]
+}

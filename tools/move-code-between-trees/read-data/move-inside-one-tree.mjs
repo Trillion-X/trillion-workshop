@@ -1,0 +1,102 @@
+// tools/move-code-between-trees/read-data/move-inside-one-tree.mjs
+//
+// A move inside one tree: files go from one folder of a repository to another (the job a file does belongs to another
+// tool), and every file that asked for a moved file, and every moved file that asked for anything, asks for the same
+// file at its new place. The moves are a row (`moves`: [{ from, to }]; `names`: the tree's own import names, such as
+// `#name`, that the root package.json points at a moved file's new place). Read from one commit (code-tree.mjs), so what
+// is judged is exactly the base a landing edits.
+//
+//   movedText({ tree, row, path, text }) -> the text `path` holds after the move. `path` is where the file is after the
+//     move; `text` is its bytes before (a moved file's bytes at its old place). A code file's requests are rewritten
+//     with this tool's own request reader (imports.mjs); any other file has each moved path it names written as the new
+//     path (a receipt, a list of files by path).
+//   planInsideOneTree({ tree, row }) -> { write: [paths whose bytes change], remove: [old places] }
+import { posix } from 'node:path';
+import { aliasesOf, isCode, isRelative, replaceRequests, requestFor, requestsIn, resolveRequest } from './imports.mjs';
+import { MoveRefusal } from './code-tree.mjs';
+
+const TEXT = /\.(?:json|md|txt|ya?ml|html|css)$/;
+
+/** The row's moves as maps both ways, refused when a move is not a plain file-to-file move inside the tree. */
+export function movesOf(tree, row) {
+  if (!Array.isArray(row?.moves) || !row.moves.length) throw new MoveRefusal('moves_missing', 'Give moves: [{ from, to }], one per file.');
+  const forward = new Map();
+  const back = new Map();
+  for (const { from, to } of row.moves) {
+    if (typeof from !== 'string' || typeof to !== 'string' || !from || !to || from === to) throw new MoveRefusal('move_unclear', `A move needs a from and a different to: ${JSON.stringify({ from, to })}.`);
+    if (!tree.exists(from)) throw new MoveRefusal('file_missing', `${from} is not in the tree at ${tree.commit.slice(0, 10)}.`);
+    if (tree.exists(to)) throw new MoveRefusal('place_taken', `${to} is already in the tree: a move does not write over a file.`);
+    if (forward.has(from) || back.has(to)) throw new MoveRefusal('move_repeated', `${from} or ${to} is named by two moves.`);
+    forward.set(from, to);
+    back.set(to, from);
+  }
+  return { forward, back };
+}
+
+/** The package.json that governs `path` (the nearest one above it), as { folder, names(specifier) -> path or null }. */
+function governingNames(tree, path, extra) {
+  let folder = posix.dirname(path);
+  for (;;) {
+    const manifest = folder === '.' ? 'package.json' : `${folder}/package.json`;
+    if (tree.exists(manifest)) {
+      let parsed = null;
+      try { parsed = JSON.parse(tree.read(manifest).toString('utf8')); } catch { parsed = null; }
+      const own = aliasesOf(folder === '.' ? { imports: { ...(parsed?.imports ?? {}), ...extra } } : parsed);
+      return specifier => { const named = own(specifier); return named ? posix.normalize(posix.join(folder, named)) : null; };
+    }
+    if (folder === '.') return () => null;
+    folder = posix.dirname(folder);
+  }
+}
+
+export function movedText({ tree, row, path, text, moves = movesOf(tree, row) }) {
+  const { forward, back } = moves;
+  const origin = back.get(path) ?? path;
+  if (!isCode(path)) {
+    if (!TEXT.test(path)) return text;
+    let out = text;
+    for (const [from, to] of forward) out = out.split(from).join(to);
+    return out;
+  }
+  const before = path => tree.exists(path);
+  const after = path => back.has(path) || (tree.exists(path) && !forward.has(path));
+  const names = Object.fromEntries(Object.entries(row.names ?? {}).map(([name, target]) => [name, `./${target}`]));
+  const namesBefore = governingNames(tree, origin, {});
+  const namesAfter = governingNames(tree, path, names);
+  const changes = [];
+  for (const request of requestsIn(text)) {
+    const { specifier } = request;
+    const named = !isRelative(specifier) && namesBefore(specifier);
+    const target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
+    if (!target) continue;
+    const moved = forward.get(target) ?? target;
+    if (!isRelative(specifier)) {
+      // A name stays when it still reaches the same file from where the file is now.
+      const still = namesAfter(specifier);
+      if (still && resolveRequest('_', `./${still}`, after) === moved) continue;
+    } else if (path === origin && moved === target) continue;
+    const written = requestFor(path, moved, isRelative(specifier) ? specifier : `./${posix.basename(named)}`, target);
+    if (written !== specifier) changes.push({ start: request.start, end: request.end, specifier: written });
+  }
+  return changes.length ? replaceRequests(text, changes) : text;
+}
+
+/** Every path whose bytes the move changes (each new place, and each file that asks for a moved file), and the old places. */
+export function planInsideOneTree({ tree, row }) {
+  const moves = movesOf(tree, row);
+  // Every new place is written; a file that stays is written when the move changes its bytes.
+  const write = [...moves.back.keys()];
+  const unread = [];
+  const paths = [...tree.files].filter(path => !moves.forward.has(path) && (isCode(path) || TEXT.test(path))
+    && !/(?:^|\/)(?:node_modules|built|built-stored-bytes)\//.test(path));
+  tree.readMany(paths);
+  for (const path of paths) {
+    const text = tree.read(path).toString('utf8');
+    let changed;
+    try { changed = movedText({ tree, row, path, text, moves }) !== text; }
+    catch { unread.push(path); continue; }
+    if (changed) write.push(path);
+  }
+  // A code file the request reader cannot parse is named, never passed over in silence.
+  return { write: write.sort(), remove: [...moves.forward.keys()].sort(), unread: unread.sort() };
+}

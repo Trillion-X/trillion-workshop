@@ -1,0 +1,104 @@
+// A move inside one tree (read-data/move-inside-one-tree.mjs): each moved file and each file that asked for one asks for
+// the same file at its new place, written the way it was written; a name the root package.json now points at the new
+// place stays; a name that no longer reaches the file from where it is becomes a relative path; a file that names a
+// moved path as text names the new one.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { openTreeAt } from '../read-data/code-tree.mjs';
+import { movedText, planInsideOneTree } from '../read-data/move-inside-one-tree.mjs';
+
+const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
+const made = [];
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }); });
+
+function repository(files) {
+  const folder = mkdtempSync(join(tmpdir(), 'move-inside-'));
+  made.push(folder);
+  git(folder, 'init', '-q', '-b', 'main');
+  git(folder, 'config', 'user.email', 'maker@example.invalid');
+  git(folder, 'config', 'user.name', 'Maker');
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+  git(folder, 'add', '-A');
+  git(folder, 'commit', '-q', '-m', 'start');
+  return folder;
+}
+
+// The case's import paths are made from their parts: written out whole, they would be paths that leave this test's owner.
+const up = (...parts) => parts.join('/');
+const files = {
+  'package.json': JSON.stringify({ name: 'tree', type: 'module', imports: { '#tools/*': './tools/*' } }),
+  'tools/old-app/web/package.json': JSON.stringify({ name: 'old-app', imports: { '#records': './src/records.ts', '#app/*': './src/*' } }),
+  'tools/old-app/web/src/records.ts': `import { words } from './words.json';\nimport { card } from '${up('..', '..', '..', 'ui', 'show', 'card.ts')}';\nexport const records = [words, card];\n`,
+  'tools/old-app/web/src/words.json': '{"words":"kept"}\n',
+  'tools/old-app/web/src/menu.ts': "import { records } from '#records';\nimport { words } from '#app/words.json';\nimport { records as again } from './records';\nexport const menu = [records, words, again];\n",
+  'tools/ui/show/card.ts': 'export const card = 1;\n',
+  'tools/ui/show/list.tsx': "import { records } from '#records';\nexport const list = records;\n",
+  'tools/find/show/screen.ts': `import { records } from '${up('..', '..', 'old-app', 'web', 'src', 'records.ts')}';\nimport type { R } from '${up('..', '..', 'old-app', 'web', 'src', 'records')}';\nexport const screen = records;\n`,
+  'tools/old-app/moved-from.json': JSON.stringify({ files: [{ to: 'tools/old-app/web/src/records.ts' }] }),
+};
+const row = {
+  moves: [
+    { from: 'tools/old-app/web/src/records.ts', to: 'tools/screens/show/what-every-screen-uses/records.ts' },
+    { from: 'tools/old-app/web/src/words.json', to: 'tools/screens/show/what-every-screen-uses/words.json' },
+  ],
+  names: { '#records': 'tools/screens/show/what-every-screen-uses/records.ts' },
+};
+
+test('each moved file and each file that asked for one asks for the same file at its new place', () => {
+  const folder = repository(files);
+  const tree = openTreeAt(folder, 'HEAD');
+  const read = path => tree.read(path).toString('utf8');
+  const moved = movedText({ tree, row, path: 'tools/screens/show/what-every-screen-uses/records.ts', text: read('tools/old-app/web/src/records.ts') });
+  assert.equal(moved, `import { words } from './words.json';\nimport { card } from '${up('..', '..', '..', 'ui', 'show', 'card.ts')}';\nexport const records = [words, card];\n`);
+  const screen = movedText({ tree, row, path: 'tools/find/show/screen.ts', text: read('tools/find/show/screen.ts') });
+  const fromFind = up('..', '..', 'screens', 'show', 'what-every-screen-uses');
+  assert.equal(screen, `import { records } from '${fromFind}/records.ts';\nimport type { R } from '${fromFind}/records';\nexport const screen = records;\n`);
+  // The old app's own names no longer reach the moved files from inside the old app: each becomes a relative path.
+  const menu = movedText({ tree, row, path: 'tools/old-app/web/src/menu.ts', text: read('tools/old-app/web/src/menu.ts') });
+  const toNew = up('..', '..', '..', 'screens', 'show', 'what-every-screen-uses');
+  assert.equal(menu, `import { records } from '${toNew}/records.ts';\nimport { words } from '${toNew}/words.json';\nimport { records as again } from '${toNew}/records';\nexport const menu = [records, words, again];\n`);
+  // A file under the root package keeps the name the root now points at the new place.
+  assert.equal(movedText({ tree, row, path: 'tools/ui/show/list.tsx', text: read('tools/ui/show/list.tsx') }), read('tools/ui/show/list.tsx'));
+  // A file that names a moved path as text names the new one.
+  assert.match(movedText({ tree, row, path: 'tools/old-app/moved-from.json', text: read('tools/old-app/moved-from.json') }), /tools\/screens\/show\/what-every-screen-uses\/records\.ts/);
+});
+
+test('the plan writes every new place and every file the move changes, and removes every old place', () => {
+  const folder = repository(files);
+  const plan = planInsideOneTree({ tree: openTreeAt(folder, 'HEAD'), row });
+  assert.deepEqual(plan.remove, ['tools/old-app/web/src/records.ts', 'tools/old-app/web/src/words.json']);
+  assert.deepEqual(plan.write, [
+    'tools/find/show/screen.ts',
+    'tools/old-app/moved-from.json',
+    'tools/old-app/web/src/menu.ts',
+    'tools/screens/show/what-every-screen-uses/records.ts',
+    'tools/screens/show/what-every-screen-uses/words.json',
+  ]);
+  assert.deepEqual(plan.unread, []);
+});
+
+test('a move onto a file the tree holds, or of a file it does not hold, is refused', () => {
+  const folder = repository(files);
+  const tree = openTreeAt(folder, 'HEAD');
+  assert.throws(() => planInsideOneTree({ tree, row: { moves: [{ from: 'tools/ui/show/card.ts', to: 'tools/ui/show/list.tsx' }] } }), { code: 'place_taken' });
+  assert.throws(() => planInsideOneTree({ tree, row: { moves: [{ from: 'tools/ui/show/none.ts', to: 'tools/ui/show/x.ts' }] } }), { code: 'file_missing' });
+  assert.throws(() => planInsideOneTree({ tree, row: { moves: [] } }), { code: 'moves_missing' });
+});
+
+test('apply makes the move in the folder it runs from: new places and importers written, old places gone', () => {
+  const folder = repository(files);
+  const rowFile = join(folder, 'row.json');
+  writeFileSync(rowFile, JSON.stringify(row));
+  const run = execFileSync('node', [join(import.meta.dirname, '..', 'do-work', 'move-inside-one-tree.mjs'), rowFile, 'apply', 'HEAD'], { cwd: folder, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(run), { written: 5, removed: 2, unread: [] });
+  assert.equal(existsSync(join(folder, 'tools/old-app/web/src/records.ts')), false);
+  assert.equal(readFileSync(join(folder, 'tools/screens/show/what-every-screen-uses/words.json'), 'utf8'), '{"words":"kept"}\n');
+  assert.match(readFileSync(join(folder, 'tools/find/show/screen.ts'), 'utf8'), /screens\/show\/what-every-screen-uses\/records\.ts/);
+});
