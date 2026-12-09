@@ -12,8 +12,7 @@
    ],
    "payload": {
     "uses_tools": [
-      "trillion-workshop/read-glance-feeds",
-      "trillion-workshop/tell-the-person"
+      "trillion-workshop/read-glance-feeds"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:choose-the-feed-each-widget-shows",
