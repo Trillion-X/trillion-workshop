@@ -99,7 +99,7 @@
             },
             "stream": {
               "type": "object",
-              "description": "{ base } of a running Files stream; or none, and the tool starts one with { read_cap_bytes?, caller? }."
+              "description": "{ base } of a running Files stream; or no base, and the tool starts one with { caller, read_cap_bytes?, run? } for whatever it reads by identity (the piece when it is an identity, original sounds, recordings heard for their speech); a piece given as { file } is read from that file."
             },
             "words": {
               "type": "object",
