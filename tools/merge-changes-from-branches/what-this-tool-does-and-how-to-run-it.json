@@ -137,6 +137,10 @@
               "minimum": 0,
               "description": "The told number of the ref as read; a move answers stale when it changed."
             },
+            "parent": {
+              "type": ["string", "null"],
+              "description": "record: the version id this version is made from (null for the first). The record answers stale, naming stale.found_head, and writes nothing unless it is the ref's head now."
+            },
             "from": {
               "description": "branch: a ref or version id. merge: the list of refs to merge."
             },

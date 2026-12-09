@@ -294,3 +294,29 @@ test('a fork of 1,000 refs is one branch op: every ref made at the version, read
   assert.equal(again.status, 'refused');
   assert.match(again.refused?.why ?? '', /fork\/7/);
 });
+
+test('a record that names its parent is a fast-forward only: a stale parent is refused naming the head, the head moves on a current one', async () => {
+  const thing = 'project_folder:timeline';
+  const first = await op({ op: 'record', thing, kind: 'project_folder', content: { files: { 'edit.json': 'v1' } }, parent: null });
+  assert.equal(first.status, 'done', JSON.stringify(first));
+  const second = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v2' }, parent: first.version });
+  assert.equal(second.status, 'done', JSON.stringify(second));
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, second.version);
+
+  const before = await statementsOf(thing);
+  const stale = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v2-from-v1' }, parent: first.version });
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.stale?.found_head, second.version);
+  assert.equal(stale.stale?.parent, first.version);
+  assert.deepEqual(stale.wrote, { versions: 0, statements: 0, rows: 0 });
+  const orphan = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'from-nowhere' }, parent: null });
+  assert.equal(orphan.status, 'stale');
+  assert.equal(orphan.stale?.found_head, second.version);
+  assert.equal(await statementsOf(thing), before);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, second.version);
+
+  const third = await op({ op: 'record', thing, set: { 'files["edit.json"]': 'v3' }, parent: second.version });
+  assert.equal(third.status, 'done');
+  assert.deepEqual(third.parents, [second.version]);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, third.version);
+});
