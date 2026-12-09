@@ -15,8 +15,9 @@
 // names files whose content the caller needs in the run itself ({ name, path, as: json | text }, the path may name the same
 // places): each is read after the steps and answered under read.<name> (null when the file is not there), at most 4 MB each.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { text } from 'node:stream/consumers';
 
@@ -29,6 +30,15 @@ const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 const LAST_LINES = 20;
 const DEFAULT_SECONDS = 1800;
 const READ_BACK_BYTES = 4 * 1024 * 1024;
+
+// Native build tools create Unix-domain sockets under TMPDIR. A deep execution directory can exceed
+// Darwin's sockaddr_un limit before the compiler even starts. Give the check its own short private
+// scratch directory rather than changing any compiler wrapper, supervisor or permission.
+export function stepScratch() {
+  const parent = tmpdir();
+  const short = process.platform !== 'win32' && Buffer.byteLength(parent) > 48 ? '/tmp' : parent;
+  return mkdtempSync(join(short, 'trillion-check-'));
+}
 
 export class Refused extends Error {}
 
@@ -120,7 +130,7 @@ function runStep(step, places) {
       partial = parts.pop();
       for (const line of parts) { lines.push(line.slice(0, 400)); if (lines.length > LAST_LINES) lines.shift(); }
     };
-    const env = { ...process.env, ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, filled(value, places)])) };
+    const env = { ...process.env, TMPDIR: places.scratch, ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, filled(value, places)])) };
     const [program, ...args] = step.run.map(word => filled(word, places));
     const child = spawn(program, args, { cwd: places.checkout, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     child.stdout.setEncoding('utf8').on('data', keep);
@@ -144,6 +154,7 @@ const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
 
 /** Checks the commit by its own steps file: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
 export async function checkACommit(input, { now = () => Date.now() } = {}) {
+  let scratch;
   try {
     const checked = checkedInput(input);
     const checkout = checkoutOf(checked);
@@ -151,7 +162,8 @@ export async function checkACommit(input, { now = () => Date.now() } = {}) {
     const out = join(checked.out_folder, `${checked.commit.slice(0, 12)}-${stamp}`);
     mkdirSync(out, { recursive: true });
     const listed = stepsOf(checkout, checked.steps_file);
-    const places = { checkout, commit: checked.commit, short: checked.commit.slice(0, 12), out };
+    scratch = stepScratch();
+    const places = { checkout, commit: checked.commit, short: checked.commit.slice(0, 12), out, scratch };
     const steps = [];
     for (const step of listed) {
       const done = await runStep(step, places);
@@ -169,6 +181,8 @@ export async function checkACommit(input, { now = () => Date.now() } = {}) {
   } catch (error) {
     if (error instanceof Refused) return { commit: input?.commit ?? null, ok: false, refused: { said: error.message } };
     throw error;
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
   }
 }
 
