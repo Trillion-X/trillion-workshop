@@ -62,3 +62,27 @@ def test_a_real_mismatch_still_fails():
     assert not judge(line, 'Find it at x dot com slash clips dash today, 6 percent off.', 'Find it at')['matches']['whole']
     assert not judge('Welcome to Möbius.', 'Welcome to Mobius shop.', 'Welcome to')['matches']['whole']
     assert words('U.S. players') == ['u', 's', 'players']
+
+
+def test_money_is_heard_as_it_is_said_whichever_way_it_is_written():
+    # Dec 9 2026: V2 line 3 reads "$N"; the take says "N dollars".
+    for said in ('40 dollars', 'forty dollars', '$40', '$ 40'):
+        assert words(said) == ['forty', 'dollars'], said
+    assert words('$1') == ['one', 'dollar']
+    assert words('$3.50') == words('three dollars fifty cents')
+    assert words('$1,250') == words('one thousand two hundred fifty dollars')
+    assert words('$1.5 million') == words('one point five million dollars')
+    assert words('Pay £5 or €5') == words('Pay five pounds or five euros')
+    assert not judge('Pay $40 today.', 'Pay 50 dollars today.', 'Pay 50')['matches']['whole']
+    assert judge('Pay $40 today.', 'Pay forty dollars today.', 'Pay forty')['heard_as_written']
+
+
+def test_homophones_are_one_word_only_where_the_table_says_so():
+    # Dec 9 2026: V2 line 29 reads "cue"; the transcriber wrote "queue".
+    assert words('Wait for the cue') == words('Wait four the queue')
+    assert words("It's there, write too two") == words('Its their right to to')
+    assert words('they’re here') == words('there here')
+    assert words('the cue') != words('the cute')
+    assert words('a cue') != words('a cues')
+    assert not judge('Wait for the cue.', 'Wait for the cute.', 'Wait for the')['matches']['whole']
+    assert judge('Wait for the cue.', 'Wait for the queue.', 'Wait for the')['heard_as_written']

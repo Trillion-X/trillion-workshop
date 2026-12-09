@@ -35,13 +35,3 @@ The algebra is pure: rows, bytes and tools are reached only through the hooks th
 `node_modules/trillion-workshop`: `node --test tools/merge-changes-from-branches/test/*.test.ts`.
 offer-changes keeps its own held-equal tests (`test/classify.test.ts`, `test/golden.test.ts`) through its two re-export files
 `read-data/classify.ts` and `read-data/merge-text.ts`, which hold no logic.
-
-## Accepted releases, delivery variants and experiments
-
-A thing that is delivered keeps three kinds of refs beside `main`, all governed by `ref_rule` rows of its owner (One History plan V5,
-Dec 9 2026). `release/accepted/<the 8 hex after 1f: of the version>` is made once by `branch` from the accepted version and is
-frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`, `undo: revert`): a record, move, merge or undo of it is refused
-and writes nothing. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`
-refuses a move of main to a variant's head (a fast-forward) or to a merge whose `note.from` names a variant. `try/<name>` is an
-experiment: merged into main when it wins, otherwise left unmerged. `test/operations.test.ts` proves the two rows' exact facts.
-
