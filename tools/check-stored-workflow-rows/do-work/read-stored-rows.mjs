@@ -99,13 +99,13 @@ const SERVER = 'select system_identifier::text as server from pg_control_system(
 // each costs (the first row always, whatever it costs), and whether rows follow. A row's `wire` is what its definition takes
 // as a JSON string: the bytes its fetch will carry.
 const LIST_PAGE = `with r as (select recipe, md5(definition::text) as md5, length(definition::text) as bytes, octet_length(to_json(definition::text)::text) as wire,
-  octet_length(to_json(recipe)::text) + ${LIST_ROW_OVERHEAD} as cost from workflow_recipes where $1::text is null or recipe > $1::text),
+  octet_length(to_json(recipe)::text) + ${LIST_ROW_OVERHEAD} as cost from workflow_recipes where ($1::text is null or recipe > $1::text) and ($3::text[] is null or recipe = any($3::text[]))),
   n as (select *, sum(cost) over (order by recipe) - cost as before from r), page as (select * from n where before < $2::bigint)
   select recipe, md5, bytes, wire, (select count(*) from n) > (select count(*) from page) as more from page order by recipe`;
 // The same fields of the named recipes as they are now (rows read again after they changed).
 const LIST_NAMED = `select recipe, md5(definition::text) as md5, length(definition::text) as bytes, octet_length(to_json(definition::text)::text) as wire, false as more
   from workflow_recipes where recipe = any($1) order by recipe`;
-const FETCH = 'select md5(definition::text) as md5, definition::text as body from workflow_recipes where md5(definition::text) = any($1)';
+const FETCH = 'select md5(definition::text) as md5, definition::text as body from workflow_recipes where ($2::text[] is null or recipe = any($2::text[])) and md5(definition::text) = any($1)';
 const SLICE = 'select substr(definition::text, $2::int, $3::int) as body from workflow_recipes where recipe = $1';
 
 const md5Of = text => createHash('md5').update(text).digest('hex');
@@ -113,13 +113,13 @@ const listed = row => ({ recipe: row.recipe, md5: row.md5, bytes: Number(row.byt
 
 /** The whole listing of a place, read from `road`: the first page (already read) and the keyset pages after it, each under the
  *  reply budget, until a page says no rows follow. Each row is {recipe, md5, bytes, wire}. */
-async function restOfListing({ command, road, first }) {
+async function restOfListing({ command, road, first, recipes }) {
   const rows = [];
   let page = first;
   for (;;) {
     rows.push(...page.map(listed));
     if (!page.length || page.at(-1).more !== true) return rows;
-    const [next] = await readSql({ command, ...road, statements: [{ sql: LIST_PAGE, params: [page.at(-1).recipe, REPLY_BYTES] }] });
+    const [next] = await readSql({ command, ...road, statements: [{ sql: LIST_PAGE, params: [page.at(-1).recipe, REPLY_BYTES, recipes] }] });
     if (next.error) throw new Error(`the listing after ${page.at(-1).recipe}: ${next.error}`);
     page = next.rows;
   }
@@ -130,7 +130,7 @@ async function restOfListing({ command, road, first }) {
  *  held rows at a full listing, kept by the caller). They are read `width` at once. A place is one database of one server
  *  (its system identifier), however many roads reach it; it takes its rows from the quickest road that could list them (one
  *  login may not read the table another can), and that road is first in its `roads`. */
-export async function listPlaces({ command, computers, only = null, roads = null, width = 8 }) {
+export async function listPlaces({ command, computers, only = null, roads = null, recipes = null, width = 8 }) {
   const unread = [];
   let pairs = roads;
   if (!pairs) {
@@ -144,7 +144,7 @@ export async function listPlaces({ command, computers, only = null, roads = null
   const read = await eachAtMost(pairs, width, async road => {
     const started = Date.now();
     try {
-      const answers = await readSql({ command, ...road, statements: [{ sql: WHERE, params: [] }, { sql: LIST_PAGE, params: [null, REPLY_BYTES] }, { sql: SERVER, params: [] }] });
+      const answers = await readSql({ command, ...road, statements: [{ sql: WHERE, params: [] }, { sql: LIST_PAGE, params: [null, REPLY_BYTES, recipes] }, { sql: SERVER, params: [] }] });
       return { road, answers, ms: Date.now() - started };
     } catch (error) { return { road, said: error.message }; }
   });
@@ -174,7 +174,7 @@ export async function listPlaces({ command, computers, only = null, roads = null
   }
   // The rest of each listing, places `width` at once.
   await eachAtMost([...places.values()].filter(place => place.listing), width, async place => {
-    place.rows = await restOfListing({ command, road: place.listing.road, first: place.listing.first });
+    place.rows = await restOfListing({ command, road: place.listing.road, first: place.listing.first, recipes });
     delete place.listing;
   });
   return { places: [...places.values()], unread };
@@ -209,7 +209,7 @@ async function sliced({ command, pin, credential, row }) {
 
 /** Each definition text the keep folder lacks, fetched from the first road of its place under the reply budget; then every
  *  row's text. */
-export async function definitionsOf({ command, place, keep }) {
+export async function definitionsOf({ command, place, keep, recipes = null }) {
   const folder = join(keep, 'rows');
   mkdirSync(folder, { recursive: true });
   const path = md5 => join(folder, `${md5}.json`);
@@ -220,7 +220,7 @@ export async function definitionsOf({ command, place, keep }) {
     const wanted = wantedOf(rows);
     const whole = wanted.filter(row => row.wire + FETCH_ROW_OVERHEAD <= REPLY_BYTES);
     for (const page of pagesOf(whole)) {
-      const [fetched] = await readSql({ command, pin, credential, statements: [{ sql: FETCH, params: [page.rows.map(row => row.md5)] }] });
+      const [fetched] = await readSql({ command, pin, credential, statements: [{ sql: FETCH, params: [page.rows.map(row => row.md5), recipes] }] });
       if (fetched.error) throw new Error(`${place.place}: ${fetched.error}`);
       for (const row of fetched.rows) keepText(row.md5, row.body);
     }
