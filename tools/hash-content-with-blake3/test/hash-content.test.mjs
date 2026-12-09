@@ -62,7 +62,8 @@ test('transport handling leaves the exactly-one-input contract strict', () => {
 });
 test('the descriptor needs no capability and no folder, so any computer can run it', async () => {
   const descriptor = JSON.parse(await readFile(path.join(tool,'what-this-tool-does-and-how-to-run-it.json'),'utf8')).records[0].payload;
-  assert.equal(descriptor.invoke.capabilities, undefined);
+  // The engine reads invoke.capabilities as a list (an absent key answers "not the shape this engine reads"): empty here.
+  assert.deepEqual(descriptor.invoke.capabilities, []);
   assert.deepEqual(descriptor.invoke.may_reach, []);
   assert.deepEqual(Object.keys(descriptor.input_schema.properties).sort(), ['base64','text']);
   assert.ok(descriptor.invoke.run.every(part => typeof part === 'string'));
