@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-test-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "source-executable-reference-regression",
+      "run": [
+        "node",
+        "--test",
+        "tools/move-code-between-trees/test/program-requests.test.mjs",
+        "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
+        "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts"
+      ],
+      "seconds": 300
+    }
+  ]
+}
