@@ -221,4 +221,7 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   workflow:keep-a-thing as the next version of `project_folder:PIECE_ID` (kind `project_folder`, `facts.version_ref` main,
   `facts.version_parent` the head prior-cut read, `facts.version_set` the `content.files` places it changes, `facts.version_note`
   the run and step), never as a thing of its own; a stale head is refused naming the head and nothing is written.
+- `fix-once-keeps-the-fix-on-the-piece-history.json` (workflow:make-one-piece-checks-fix-once, `edit#fix#keep`): the program
+  answers `version`, the version its keep recorded (read back from the ref's head, which must hold the cut and name the given
+  parent), and edit#fix#keep hands that as the parent of the fixed cut, so a fix is the next version of the piece, never a cut row.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
