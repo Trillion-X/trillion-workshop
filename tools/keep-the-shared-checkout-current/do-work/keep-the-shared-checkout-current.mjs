@@ -352,31 +352,35 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const candidates = [...new Set([...incoming, ...dirty, ...Object.keys(marker)])].sort();
   const disk = workingState(root, candidates, now, readHashes(stateFile));
   lap('files read');
-  const versions = historyVersions(root, origin, gitPath(HISTORY_FILE));
-  lap('history read');
+  // The history of every path takes minutes at load (Dec 9 2026: 18 minutes of `git log --raw` for the first full read, with 35 paths
+  // waiting that needed none of it). Only a path whose bytes are on disk and are neither origin's, HEAD's nor a skipped pass's is
+  // judged by it (an older version origin held, or a file origin deleted), so every other path is classified, the index moved and
+  // the paths written first, and the history is read after that.
+  let history = null;
+  const versions = () => (history ??= historyVersions(root, origin, gitPath(HISTORY_FILE)));
   const plan = { update: [], removal: [], keep: [], skip: [], marker: {} };
   // Where origin holds each blob now: an untracked file whose bytes are one of these is a stale copy left by a move.
   const originPathOfBlob = new Map();
   for (const [q, oid] of originBlobs) if (!originPathOfBlob.has(oid)) originPathOfBlob.set(oid, q);
   const held = readHeld(gitPath(HOLD_FILE));
-  for (const p of candidates) {
+  const classify = (p) => {
     const headOid = headBlobs.get(p) ?? null;
     const originOid = originBlobs.get(p) ?? null;
     const { oid: work, recent } = disk.get(p);
-    if (work === originOid) continue;
+    if (work === originOid) return;
     // Clean: the bytes are HEAD's, a skipped pass's, or an older version of this path that origin's history holds (a stale
     // copy left by a reset). Someone's edit is none of these.
-    const known = work !== null && (versions.get(p)?.has(work) === true || work === headOid);
     // A tracked path missing from disk whose bytes HEAD and origin share is a path nothing wrote (a move that left it behind),
     // not an edit: the working tree is a mirror of origin's main, and the rescue ref of this pass saved the state with the file missing.
     const unwritten = work === null && headOid !== null && headOid === originOid;
-    const clean = work === headOid || unwritten || (work !== null && marker[p] === work) || (headOid !== null && known);
+    const clean = work === headOid || unwritten || (work !== null && marker[p] === work)
+      || (headOid !== null && work !== null && versions().get(p)?.has(work) === true);
     if (clean && recent) {
       plan.skip.push({ path: p, why: 'edited in the last 120 s; left for the next pass' });
       if (work !== null) plan.marker[p] = work;
     } else if (clean && originOid !== null) {
       plan.update.push({ path: p, was: work });
-    } else if (originOid === null && work !== null && versions.get(p)?.has(work) === true && (clean || rescueHolds(root, result.rescue_ref, p, work))) {
+    } else if (originOid === null && work !== null && versions().get(p)?.has(work) === true && (clean || rescueHolds(root, result.rescue_ref, p, work))) {
       plan.removal.push({ path: p, was: work });
     } else if (headOid === null && originOid === null && work !== null && work !== EMPTY_BLOB && !recent && originPathOfBlob.has(work)
       && !held.some((prefix) => p.startsWith(prefix)) && rescueHolds(root, result.rescue_ref, p, work)) {
@@ -386,11 +390,15 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       const clash = headOid === null && originOid !== null;
       plan.keep.push({ path: p, why: `${reasonToKeep({ head: headOid, origin: originOid, work, clash })}${recent ? ' (edited in the last 120 s)' : ''}` });
     }
-  }
-  result.kept.push(...plan.keep.map(({ path, why }) => ({ path, why })));
-  result.skipped.push(...plan.skip);
-
-  lap('paths classified');
+  };
+  const needsHistory = (p) => {
+    const work = disk.get(p).oid;
+    return work !== null && work !== (originBlobs.get(p) ?? null) && ((originBlobs.get(p) ?? null) === null || (work !== (headBlobs.get(p) ?? null) && marker[p] !== work));
+  };
+  const waiting = candidates.filter(needsHistory);
+  const waitingSet = new Set(waiting);
+  candidates.filter((p) => !waitingSet.has(p)).forEach(classify);
+  lap(`paths classified without the history (${waiting.length} wait for it)`);
   // Step 3: HEAD and the index move to the commit step 2 classified against, never to the name origin/main: another process's
   // fetch moves that name while this pass reads files (a pass takes minutes), and a path origin added in between would be in
   // the index, written by nobody, and later read as "deleted here" (Dec 9 2026: 24 files, then more with every move).
@@ -405,21 +413,38 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   // Step 4: a clean path takes the classified commit's bytes, if it still holds the bytes classified above. The paths go to git
   // in groups, one checkout per group: each checkout runs the repository's post-checkout gate chain, and one process per path
   // took a minute each at load 26 (Dec 9 2026: 38 paths, one per minute, while the checkout stayed dirty).
-  lap(`write-back of ${plan.update.length} paths starting`);
-  for (let from = 0; from < plan.update.length; from += WRITE_GROUP) {
-    const group = plan.update.slice(from, from + WRITE_GROUP);
-    const states = workingState(root, group.map((u) => u.path), new Date());
-    const unchanged = [];
-    for (const u of group) {
-      if (states.get(u.path).oid !== u.was) result.kept.push({ path: u.path, why: 'changed while the pass was running' });
-      else unchanged.push(u.path);
+  let written = 0;
+  const writeClean = () => {
+    const todo = plan.update.slice(written);
+    written = plan.update.length;
+    for (let from = 0; from < todo.length; from += WRITE_GROUP) {
+      const group = todo.slice(from, from + WRITE_GROUP);
+      const states = workingState(root, group.map((u) => u.path), new Date());
+      const unchanged = [];
+      for (const u of group) {
+        if (states.get(u.path).oid !== u.was) result.kept.push({ path: u.path, why: 'changed while the pass was running' });
+        else unchanged.push(u.path);
+      }
+      if (unchanged.length === 0) continue;
+      git(root, ['checkout', origin, '--', ...unchanged]);
+      result.updated.push(...unchanged);
     }
-    if (unchanged.length === 0) continue;
-    git(root, ['checkout', origin, '--', ...unchanged]);
-    result.updated.push(...unchanged);
-  }
-
+    return todo.length;
+  };
+  lap(`write-back of ${plan.update.length} paths starting`);
+  writeClean();
   lap(`write-back done: ${result.updated.length} written, ${result.kept.length} kept`);
+  // The paths only the history can judge: read it now, and write what it clears.
+  if (waiting.length) {
+    versions();
+    lap('history read');
+    waiting.forEach(classify);
+    lap('paths classified with the history');
+    const later = writeClean();
+    if (later) lap(`write-back of ${later} more paths done: ${result.updated.length} written, ${result.kept.length} kept`);
+  }
+  result.kept.push(...plan.keep.map(({ path, why }) => ({ path, why })));
+  result.skipped.push(...plan.skip);
 
   // Step 5: a clean file origin deleted is not removed here: the pass names it with its removal proof, and disk-guard's
   // removal list removes it after reading the proof back. Nothing is moved or deleted by this pass.
@@ -429,7 +454,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       result.kept.push({ path: r.path, why: 'changed while the pass was running' });
       continue;
     }
-    const holder = r.holder ?? { path: r.path, commit: versions.get(r.path)?.get(r.was) };
+    const holder = r.holder ?? { path: r.path, commit: versions().get(r.path)?.get(r.was) };
     if (!holder.commit) {
       result.kept.push({ path: r.path, why: 'no commit of origin holds these bytes at this path' });
       continue;
