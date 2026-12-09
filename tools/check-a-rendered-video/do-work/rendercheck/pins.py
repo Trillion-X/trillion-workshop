@@ -27,6 +27,7 @@ TOOL_FILE = re.compile(r'[\w-]+/do-work/[\w./-]+\.(py|mjs)')
 CHECK_MODULES = {
     'in-frame': 'in_frame',
     'joins': 'joins',
+    'cut-placement': 'cut_placement',
     'word-clip': 'word_clip',
     'jitter': 'jitter',
     'text': 'text',

@@ -797,10 +797,6 @@ def over_clip_id(i, k):
     return seg_id(i) + ('' if k == 0 else chr(ord('a') + k))
 
 
-def last_picture_second(clip, fr):
-    return clip['still']['at'] if 'still' in clip else max(clip['in'], clip['out'] - fr)
-
-
 def shot_of(spans, clip, t):
     """the recorded span whose shot match a held frame of clip at source second t takes: the span of that clip holding t, else
     the nearest one (None when the clip has no recorded span in the cut)"""
@@ -816,6 +812,42 @@ def held(p, i, clip, src, t, n, spans):
     if shot is not None:
         seg['shot_match'] = {'like': seg_id(shot)}
     return seg
+
+
+def flashed(x):
+    """{"flash": true} when the plan entry x (a segment, or an over span of one) marks its picture as a deliberate flash, else {}:
+    the edit clip carries the mark, so the render check (check-a-rendered-video cut-placement) reads the same word from the edit"""
+    return {'flash': True} if x.get('flash') is True else {}
+
+
+def refuse_misplaced_cuts(p, clips, rules):
+    """refuse the cut when a cut is in the wrong place (a correction, Dec 9 2026: "there are several frames in here that are blips from another
+    frame that shouldnt have been there"; "this is not just an issue for tennis but for anything"), each by the numbers of rules.seen,
+    the person's one table of how long a thing must be on screen to be seen:
+      - an edit clip shown for fewer frames than seen.shot;
+      - an insert: a clip of another source between two clips of one source (A, B, A) shown for fewer frames than seen.insert;
+      - a replay: a moving clip that shows again seconds of its source the moving clip just before it showed.
+    A clip whose plan entry says "flash": true is meant and kept. The fix is in the plan: lengthen the span or over, join it to the
+    picture beside it, continue from the frame the last one stopped, or mark the flash it is meant to be."""
+    seen, fr = rules['seen'], media.frame_s(rules)
+    shot, insert = media.frames(seen['shot'], rules), media.frames(seen['insert'], rules)
+    wrong = []
+    for k, c in enumerate(clips):
+        if c.get('flash'):
+            continue
+        if c['frames'] < shot:
+            wrong.append(f"{c['id']} is shown for {c['frames']} frames, under seen.shot {seen['shot']} s ({shot} frames)")
+        elif 0 < k < len(clips) - 1 and c['frames'] < insert and clips[k - 1].get('source') == clips[k + 1].get('source') != c.get('source'):
+            wrong.append(f"{c['id']} is an insert of {c['frames']} frames between {clips[k - 1]['id']} and {clips[k + 1]['id']} of one source, "
+                         f"under seen.insert {seen['insert']} s ({insert} frames)")
+        before = clips[k - 1] if k else None
+        if (before and before.get('source') == c.get('source') and 'in' in before and 'in' in c
+                and c['in'] < before['in'] + before['frames'] * fr - fr / 2 and c['in'] + c['frames'] * fr > before['in'] + fr / 2
+                and abs(c['in'] - (before['in'] + before['frames'] * fr)) > fr / 2):
+            wrong.append(f"{c['id']} shows again {c['in']:.3f} s onward of its source, which {before['id']} showed just before it")
+    if wrong:
+        raise Refused(f"{p.slug}: a cut in the wrong place: {'; '.join(wrong)}. Lengthen it, join it to the picture beside it, continue from "
+                      'the frame the last clip stopped, or mark its plan entry "flash": true when it is meant')
 
 
 def pictures(p, lay, reader, work, rules):
@@ -863,30 +895,17 @@ def pictures(p, lay, reader, work, rules):
     dissolve = rules['hold']['dissolve_frames']
     for i, s in enumerate(segs):
         if (lay.get('pause') or {}).get(i):
-            # a breath before this segment: the earlier span's last frame held, in silence (lay_out's breath_pauses)
-            # the frame the viewer saw last, whatever kind the earlier segment is: a voiced line has no 'clip' of its own
-            # (its picture is its 'over' span or a held frame), so the last edit clip with a source names it
-            prev = next(c for c in reversed(clips) if c.get('source'))
-            clip = next(c for c, src in srcs.items() if src == prev['source'])
-            if prev.get('region_filters'):
-                raise Refused(f'{p.slug}: segment {i} would hold a raw frame of a masked span. End the preceding beat on an unmasked shot.')
-            t = last_picture_second(prev, fr)
-            hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
-            hold['id'] = seg_id(i) + 'p'
-            # A breath continues the picture just shown. A voiced line's over, or the last part of a split span, can have
-            # no entry in spans: searching that recording again can borrow another shot's crop and colour instead.
-            # Keep the exact preceding moving shot (or the measured shot its still already follows) through framing,
-            # upscaled-source substitution and shot matching.
-            previous_match = prev.get('shot_match') or {}
-            if previous_match.get('group'):
-                hold['shot_match'] = {'like': prev['id']}
-            elif previous_match.get('like'):
-                hold['shot_match'] = {'like': previous_match['like']}
-            clips.append(hold)
+            # a breath before this segment (lay_out's breath_pauses) is more frames of the edit clip the viewer saw last, never
+            # an edit clip of its own: the renderer cuts that clip's picture at its out and holds its last composed frame
+            # (crop, grade, masks and all) to its frames, so the breath shows exactly the picture before it. A breath kept as
+            # its own few-frame clip was a shown run of 5 to 10 frames that a later edit could fill from another moment
+            # (a correction, Dec 9 2026: "there are several frames in here that are blips from another frame that shouldnt have
+            # been there"; a short-form cut version 20b, spans 03p, 04p, 05p and 06p)
+            clips[-1]['frames'] += lay['pause'][i]
         n = lay['frames'][i]
         if piece[i] == 'card':
             text, c = card_of(p, s)
-            clips.append({**cards.card(seg_id(i), text, c, round(n * fr, 4)), 'frames': n})
+            clips.append({**cards.card(seg_id(i), text, c, round(n * fr, 4)), 'frames': n, **flashed(s)})
             continue
         if i in lay['over']:
             parts = spans_of(lay['over'][i])
@@ -895,7 +914,7 @@ def pictures(p, lay, reader, work, rules):
             for k, (o, m) in enumerate(zip(parts, counts)):
                 seg = {'id': over_clip_id(i, k), 'kind': 'clip', 'source': srcs[o['clip']],
                        'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
-                       'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
+                       'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {}), **flashed(o)}
                 seg.update(p.look_fields(o['clip']))
                 clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
@@ -903,7 +922,7 @@ def pictures(p, lay, reader, work, rules):
         if piece[i] == 'clip' and i in spans:
             a = max(0.0, s['from'] - edge[i][2])
             seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[s['clip']], 'in': round(a, 3), 'out': round(a + n * fr, 4), 'frames': n,
-                   'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
+                   'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}, **flashed(s)}
             seg.update(p.look_fields(s['clip']))
             o = (lay.get('shown_over') or {}).get(i)
             if not o:
@@ -916,7 +935,7 @@ def pictures(p, lay, reader, work, rules):
             k3 = n - k1 - k2
             over_seg = {'id': seg_id(i) + 'b', 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + k2 * fr, 4),
                         'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS},
-                        **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
+                        **({'region_filters': o['region_filters']} if 'region_filters' in o else {}), **flashed(o)}
             over_seg.update(p.look_fields(o['clip']))
             parts = [({**seg, 'out': round(a + k1 * fr, 4), 'frames': k1}, k1), (over_seg, k2),
                      ({**seg, 'id': seg_id(i) + 'c', 'in': round(a + (k1 + k2) * fr, 4), 'frames': k3}, k3)]
@@ -924,7 +943,7 @@ def pictures(p, lay, reader, work, rules):
             continue
         if piece[i] == 'clip':
             clip, t = stand[i]
-            seg = held(p, i, clip, srcs[clip], t, n, spans)
+            seg = {**held(p, i, clip, srcs[clip], t, n, spans), **flashed(s)}
             seg['ken_burns'] = {'zoom_from': 1, 'zoom_to': 1 + p.req['devices']['stand_in']['push']}
             clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
@@ -947,13 +966,14 @@ def pictures(p, lay, reader, work, rules):
                 t, eyes, mouth, ok, _ = found[f'q{i:02d}']
         holds.append({'seg': i, 'line': s['text'], 'clip': clip, 't': round(t, 3), 'eyes': eyes, 'mouth': mouth, 'open_eyed': ok})
         # a dissolve overlaps the next span's first frames: the held frame runs that much longer under it, so the timeline keeps
-        clips.append(held(p, i, clip, srcs[clip], t, n + (dissolve if joins else 0), spans))
+        clips.append({**held(p, i, clip, srcs[clip], t, n + (dissolve if joins else 0), spans), **flashed(s)})
         if joins:
             transitions[i] = {'renderer': 'xfade', 'type': 'fade', 'duration': round(dissolve * fr, 4)}
         stills[i] = work / f'{seg_id(i)}.png'
     # a segment over several spans is several edit clips: its transition follows its last clip, none between its own clips
     seg_of = [int(c['id'][:2]) for c in clips]
     per_clip = [transitions[s] if k + 1 == len(clips) or seg_of[k + 1] != s else None for k, s in enumerate(seg_of)]
+    refuse_misplaced_cuts(p, clips, rules)
     return clips, per_clip, holds, stills
 
 
@@ -1513,20 +1533,10 @@ def card_of(p, s):
 
 
 def picture_credit_windows(over, clips, fr):
-    """Credit windows follow frame-rounded edit clips and any hold of the final clip's last picture."""
+    """Credit windows follow the frame-rounded edit clips each over part is shown in (a breath after the last part is that
+    clip's own frames)."""
     by_id = {clip['id']: clip for clip in clips}
-    windows = {}
-    for i, o in over.items():
-        parts = spans_of(o)
-        shown = [by_id[over_clip_id(i, k)] for k in range(len(parts))]
-        frames = [clip['frames'] for clip in shown]
-        last = shown[-1]
-        pause = by_id.get(seg_id(i + 1) + 'p')
-        if (pause and pause.get('source') == last['source']
-                and pause.get('still', {}).get('at') == round(last_picture_second(last, fr), 3)):
-            frames[-1] += pause['frames']
-        windows[i] = [(part, count * fr) for part, count in zip(parts, frames)]
-    return windows
+    return {i: [(part, by_id[over_clip_id(i, k)]['frames'] * fr) for k, part in enumerate(spans_of(o))] for i, o in over.items()}
 
 
 def credits(devices, windows, i, cut_at=0.0, *, clear_by=None):
