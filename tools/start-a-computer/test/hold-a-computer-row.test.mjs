@@ -168,7 +168,7 @@ function applyWorld(db) {
     startProbe: async ({ urls }) => ({ stop: async () => ({ started: '2026-11-25T11:00:00Z', stopped: '2026-11-25T11:00:01Z', sent: 1, ok: 1, failed: 0, retried: 0, slow: 0, urls }) }),
     runApply: () => new Promise(done => gates.push(() => done({ exit: 0, receipt: { row_apply_protocol: 1, written: [], restarted: [] } }))),
     addressesOf: async () => ['192.0.2.7'],
-    isAncestor: async () => true,
+    isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null,
     sleep: async () => {}, now: () => Date.parse('2026-11-25T11:00:00Z'),
     holdRow: name => holdComputerRow(name, { connect: db.connect, holder: holder(`apply of ${name}`) }),
   };

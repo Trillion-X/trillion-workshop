@@ -817,7 +817,7 @@ test('a provider refusal after a slot switch keeps the row and pages aligned wit
           read: async () => ({ computer: structuredClone(row), siteSetting: null }),
           write: async (_, value) => { writes++; row = structuredClone(value); return { read_back_equal: true }; },
         },
-        isAncestor: async () => true, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
         runFolder: () => root, archive: async (_, folder) => mkdirSync(folder), checkApplyProtocol: async () => {},
         startProbe: async () => ({ stop: async () => { stoppedProbes++; return { started: new Date(0).toISOString(), stopped: new Date(1).toISOString(), sent: 1, ok: 1, failed: 0, retried: 0, slow: 0 }; } }),
         now: () => 0, sleep: async () => {},
@@ -1187,7 +1187,7 @@ test('one pinned engine scope overlaps only its own slots and refuses unrelated 
             writes++; stored = structuredClone(row); return { read_back_equal: true };
           } },
         targets: { machines: { [machine.address]: { ssh: { known_hosts: '/fixture-hosts', identity_file: '/fixture-id' }, pages_folder: '/do-not-read-pages' } }, probe: { startup_deadline_ms: 3000, stop_after_ms: 200 } },
-        isAncestor: async () => true, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
         startProbe: async args => {
           assert.deepEqual(args.urls, ['https://page.example.test/.well-known/oauth-protected-resource']);
           assert.equal(args.expectedResource, 'https://page.example.test/mcp');
