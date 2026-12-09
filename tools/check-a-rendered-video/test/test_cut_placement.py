@@ -133,6 +133,10 @@ class CutPlacement(unittest.TestCase):
     def test_a_replay_of_seconds_just_shown_fails(self):
         found, failed = self.run_on(shot(7, 80), [clip('a', 40, REC, 10.0), clip('b', 40, REC, 10.8)])
         self.assertEqual([(x.data['case'], x.data['clip']) for x in failed], [('a replay', 'b')])
+        # a held still of the span's first frame (a voiced line's picture) and then the span: one frame shown, then the span; no replay
+        held = {**clip('held', 40, REC, None), 'still': {'at': 10.0}}
+        found, failed = self.run_on(shot(7, 80), [held, clip('b', 40, REC, 10.0)])
+        self.assertEqual([x for x in failed if x.data.get('case') == 'a replay'], [])
 
     def test_a_cut_mid_movement_within_one_recording_fails_and_after_the_movement_passes(self):
         base = shot(8, 80)
