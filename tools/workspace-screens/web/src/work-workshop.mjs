@@ -34,7 +34,7 @@
 //      the store said it, with its status, so the screen draws the same plan and failure states every screen draws.
 //   4. What a run returned is shown as its own values under labels made from their field names; nothing is invented,
 //      and a value too deep to read as a line is shown as its text.
-import looks from './workshop-looks.json' with { type: 'json' };
+import looks from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workshop-looks.json' with { type: 'json' };
 import { personReportVerified } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs';
 import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
 import workspaceScreens, { SCREEN_TOOL_ROWS } from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';

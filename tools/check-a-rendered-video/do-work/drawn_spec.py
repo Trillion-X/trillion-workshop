@@ -12,7 +12,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DRAWN_OVERLAY = 'overlay.mov'      # what the overlay renderer draws into its request's out folder (its card's output)
+# What the overlay renderer (tools/render-a-motion-graphics-overlay, overlay/render.py and its card's answer) draws into its request's out folder:
+# facts of the renderer, read here once for every checker, never a person's limit.
+DRAWN_OVERLAY = 'overlay.mov'
+DRAWN_TIMELINE = 'timeline.json'      # every element, box and placed sound, in seconds from the overlay's first frame
+DRAWN_EFFECTS = ('sfx-only.wav', 'sound.wav')      # the effect stem: the effects alone (drawn when the spec mixes a voice), else the whole stem, which is then the effects
 
 
 class NotASpec(ValueError):
@@ -50,3 +54,16 @@ def drawn_spec(value, what: str = 'spec') -> dict:
         raise NotASpec(f"{what} is the overlay spec {{events: [{{type, at, ...}}]}} or the overlay renderer's request that drew it {{spec: ..., out: ...}}; "
                        f'this one holds {sorted(spec)[:8]}')
     return spec
+
+
+def follows_speech(event: dict) -> tuple[bool, bool]:
+    """(True|False, marked): whether an overlay event follows the spoken words, for every checker of this tool. An event that carries word
+    times is a caption, by what it is, whatever its mark says (Dec 2 2026: 45 word captions of one cut, 0.32-0.97 s each, were counted as
+    cards and failed the reading minimum); else the cutter's follows_speech mark; an unmarked event without word times is read text (a
+    card, a pill). A caption is read as it is spoken, so no reading time is owed to it (Dec 9 2026: the render check's dwell counted a
+    cut's spoken captions, and the maker's note on them, as a card of 35 to 54 words to read)."""
+    if event.get('times'):
+        return True, isinstance(event.get('follows_speech'), bool)
+    if isinstance(event.get('follows_speech'), bool):
+        return event['follows_speech'], True
+    return False, False

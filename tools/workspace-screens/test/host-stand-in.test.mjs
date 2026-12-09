@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 
-const source = await readFile(new URL('../web/src/workspace/host-channel.ts', import.meta.url), 'utf8');
-const settings = JSON.parse(await readFile(new URL('../web/src/alone-page.json', import.meta.url), 'utf8'));
+const source = await readFile(new URL('../../screens/web/src/workspace/host-channel.ts', import.meta.url), 'utf8');
+const settings = JSON.parse(await readFile(new URL('../../screens/web/src/workspace/alone-page.json', import.meta.url), 'utf8'));
 const { code } = await transform(source.replace(/^import settings from .*$/m, `const settings = ${JSON.stringify(settings)};`), { loader: 'ts', format: 'esm' });
 const load = () => import(`data:text/javascript;base64,${Buffer.from(`${code}\n// ${Math.random()}`).toString('base64')}`);
 const inHost = () => { globalThis.window = { webkit: { messageHandlers: { [settings.host_channel]: { postMessage() {} } } } }; };

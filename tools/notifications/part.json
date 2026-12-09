@@ -1,7 +1,9 @@
 {
   "public": [
     "web/src/workspace/person-notifications.ts",
-    "web/src/workspace/show-rules-settings.tsx"
+    "web/src/workspace/show-rules-settings.tsx",
+    "show/workspace/alone-notices.mjs",
+    "show/workspace/menu-device-notices.mjs"
   ],
   "offers": [
     {

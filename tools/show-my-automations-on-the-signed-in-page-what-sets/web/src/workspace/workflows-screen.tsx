@@ -54,13 +54,13 @@ import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { askFor, reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { goTo, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { openAutomation } from './automation-preview-source';
-import { BoardOf } from './board-of';
+import { openAutomation } from '../../../../screens/web/src/workspace/automation-preview-source';
+import { BoardOf } from '../../../../organize-the-sidebar/show/workspace/board-of';
 import { whereWords } from './where-words.mjs';
 import { dateText, lastRunWords } from './last-run-words.mjs';
 import workflowLooks from '../workflow-looks.json';
-import { shareAction } from './sharing-sheet';
-import { addSelectedToTrayAction } from './tray';
+import { shareAction } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
+import { addSelectedToTrayAction } from '../../../../send-to-a-place/web/src/workspace/tray';
 import { controlShown, useShowChange } from '../../../../ui/show/show-rules/show-of';
 
 type Look = { label: string; tone: string };

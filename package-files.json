@@ -2025,16 +2025,6 @@
    "at": "/opt/say-why-a-call-failed"
   },
   {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
-  },
-  {
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs"
@@ -2649,7 +2639,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -2675,13 +2666,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:answer-the-pursuits-page": [
@@ -7973,7 +7957,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -7999,13 +7984,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:check-a-booking-is-ready": [
@@ -55982,14 +55960,6 @@
    "at": "/opt/screen-look"
   },
   {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/workspace/account-records.json",
-    "web/src/workspace/looks.json"
-   ],
-   "at": "/opt/workspace-screens"
-  },
-  {
    "package": "screen-looks",
    "paths": [
     "do-work/read-current-worn-look.mjs",
@@ -56034,7 +56004,8 @@
    "package": "records-door",
    "paths": [
     "read-data/raw-pieces.mjs",
-    "read-data/large-file.json"
+    "read-data/large-file.json",
+    "show/workspace/account-records.json"
    ],
    "at": "/opt/records-door"
   },
@@ -56083,6 +56054,13 @@
     "read-data/find-the-running-app-and-send-requests-to-it.mjs"
    ],
    "at": "/opt/send-requests-to-an-engine"
+  },
+  {
+   "package": "choose-and-publish-screen-looks",
+   "paths": [
+    "src/workspace/looks.json"
+   ],
+   "at": "/opt/choose-and-publish-screen-looks"
   }
  ],
  "tool:read-this-computers-load": [
@@ -64991,7 +64969,8 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data"
+    "read-data",
+    "web/src/card-sections.mjs"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -65017,13 +64996,6 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/card-sections.mjs"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:see-what-is-left-to-set-up": [

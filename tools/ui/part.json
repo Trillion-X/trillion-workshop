@@ -541,7 +541,9 @@
     "show/scroll-return/index.ts",
     "show/cart/ShoppingCart.tsx",
     "show/segmented-control/SegmentedControl.tsx",
-    "show/moment-name/moment-name.ts"
+    "show/moment-name/moment-name.ts",
+    "show/pane-slots.ts",
+    "show/local-screen-answers/local-screen-answers.ts"
   ],
   "controls_what": "The controls this part draws, each a show-rules `control` (show/show-rules/show-of.ts controlShown). Each row of show/placeable-surface-intent/open-choices.json is also the control `open.<its id>`, and each action a list or record offers is `record.action.<its id>`. The app's own screens declare theirs here too: Your tray (`selection.tray`, src/workspace/tray.json), asking your AI (`ai.*`) and automations (`automations.*`, src/workspace/workflows-screen.tsx).",
   "controls": [

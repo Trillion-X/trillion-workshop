@@ -1,0 +1,2504 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-film",
+  "why": "The spoken-output check on film and film#again was a sentence in the step's checks that nothing ran (T12, Dec 9 2026). It is now a grade-rule check (tools/workflows/recipe-check-kinds.json): after the step answers, the engine runs the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs) on grade_rule:one-voice-model-is-ming-tiny-with-sound-tags over exactly the rows the step names in its new speech answer (the database it kept them in and each take's Files identity), with no AI turn. A take with another voice model, or one no row holds, refuses the step; a judge that does not answer refuses it too. The step's words now say to keep each take as a thing row with its voice_model and to answer speech.",
+  "source_key": "film_enforces_the_voice_model_rule",
+  "steps": [
+    {
+      "step": "film",
+      "original_step_sha256": "70e906c0ce467077e8de8c428f71a66c4116910c08033ea19372372ddcc53b53",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once.",
+          "value_after": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "recordings",
+            "open_cards"
+          ],
+          "value_after": [
+            "recordings",
+            "open_cards",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once.",
+          "value_after": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "recordings",
+            "open_cards"
+          ],
+          "value_after": [
+            "recordings",
+            "open_cards",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "5639ae750303135a0070b383a762f682c492e1c3e3deb4f3134a58078a656455"
+    },
+    {
+      "step": "film#checks",
+      "original_step_sha256": "6dfd7240f3f4b7ecaaca8e557a0d3e3f6a1ce8a8ec73c818e8aa7ececb0e47df",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "film",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "film",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "film#run-1",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "6f9395d031a9ac3a9bae762e10ac0a4eb379fcc2150554ad6ca15e74f0544d51"
+    },
+    {
+      "step": "film#wrong",
+      "original_step_sha256": "b3e281e71b78675a1b1463ccd6332aa9a4f28683409b61d54a1d502b2f5fdbfd",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "film#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Every recording answers a card",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "film",
+                  "recordings",
+                  "*",
+                  "for"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "shoot-sheet#answer",
+                                "cards",
+                                "*",
+                                "for"
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Every recording answers a card",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "film",
+                  "recordings",
+                  "*",
+                  "for"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "shoot-sheet#answer",
+                                "cards",
+                                "*",
+                                "for"
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#run-1",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "b2621a91d1e83f8d2989671ab8f9559d4f3633fccee93427d4275a771625e02f"
+    },
+    {
+      "step": "film#again",
+      "original_step_sha256": "d0feb859fee11c8a435138fd5b3b072a8e4bb725b25e7c89a4b54b3b6183ec64",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "value_before": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once.",
+          "value_after": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            "Every recording answers a card",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "recordings",
+            "open_cards"
+          ],
+          "value_after": [
+            "recordings",
+            "open_cards",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_before": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once.",
+          "value_after": "Wait for the person to film. When they say it is done, list each new recording against the card it answers, read from where they saved it (tool:list-a-drive-folder or the folder they name). A card not filmed stays open; ask with workflow:tell-the-person whether to film it, cut its beat, or replace it with another filmed point. Before waiting for anyone, apply standing_rules (the owner's rows for this step, handed): a card a rule gives to the owner's own voice (a line that needs no new footage of his body) is said through voice.say_with with voice.say_input, after its words pass voice.judge_with (every name is handed in voice; search for none), and is answered as filmed with the kept clip; only a card that needs new footage stays open for filming. Review what was filmed or made without exporting a review file: play the composition (player link) or show stills / a frame range; a file, when required, is 540p at no more than 2 Mbps and is removed after review; render the final once. Keep each speech take this step made or kept as its owner's thing row through workflow:keep-a-thing, with facts.voice_model (the model that said it) and its Files identity, and answer speech: the database those rows are in and each take's Files identity. The grade-rule check then runs the Workshop's rule judge on exactly those rows with no AI turn, and any take that records another voice model, or that no row holds, refuses this step."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ],
+          "value_after": [
+            {
+              "of": [
+                "steps",
+                "shoot-sheet#answer",
+                "cards",
+                "*",
+                "for"
+              ],
+              "kind": "subset-of",
+              "path": [
+                "this",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "says": "Every recording answers a card"
+            },
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            {
+              "kind": "grade-rule",
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "rule": "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+              "database_at": [
+                "this",
+                "speech",
+                "database"
+              ],
+              "scope": [
+                "this",
+                "speech",
+                "files",
+                "*"
+              ],
+              "scope_column": "file"
+            }
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "recordings",
+            "open_cards"
+          ],
+          "value_after": [
+            "recordings",
+            "open_cards",
+            "speech"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "submit",
+            "properties",
+            "speech"
+          ],
+          "value_after": {
+            "type": "object",
+            "required": [
+              "database",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The speech this step made or kept, as its owner's rows: the database the rows are in and each take's Files identity",
+            "properties": {
+              "database": {
+                "type": "string",
+                "minLength": 1
+              },
+              "files": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "corrected_step_sha256": "dc85a4a0f2fb2c9a07c472e9883ddabbf82a01eac9945c2eb016a2e7c81ee3b3"
+    },
+    {
+      "step": "film#again#checks",
+      "original_step_sha256": "e741fb1a9dce809d24dcd0d7ba8f682d22eaf4409df278ea809784f8d4f2a81f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held"
+          ],
+          "value_before": [
+            {
+              "take": "all",
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "film#again",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "key": "$v",
+                        "from": "vars"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              }
+                            },
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "take": "all",
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "key": "$v",
+                                "from": "vars"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      }
+                                    },
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "value_after": [
+            {
+              "$kind": "binding",
+              "values": [
+                "steps",
+                "film#again",
+                "recordings",
+                "*",
+                "for"
+              ],
+              "take": "all",
+              "transform": [
+                {
+                  "op": "op:core.map_to_nodes",
+                  "args": {
+                    "item_var": "$v",
+                    "template": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "vars",
+                        "key": "$v"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.type_of"
+                        },
+                        {
+                          "op": "op:core.equals",
+                          "args": {
+                            "value": "string"
+                          }
+                        },
+                        {
+                          "op": "op:core.if",
+                          "args": {
+                            "then": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.trim"
+                                }
+                              ]
+                            },
+                            "else": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.concat_arrays",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "op": "op:core.array_unique"
+                },
+                {
+                  "op": "op:core.array_length"
+                },
+                {
+                  "op": "op:core.eq",
+                  "args": {
+                    "value": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "shoot-sheet#answer",
+                        "cards",
+                        "*",
+                        "for"
+                      ],
+                      "take": "all",
+                      "transform": [
+                        {
+                          "op": "op:core.map_to_nodes",
+                          "args": {
+                            "item_var": "$v",
+                            "template": {
+                              "$kind": "binding",
+                              "select": {
+                                "from": "vars",
+                                "key": "$v"
+                              },
+                              "transform": [
+                                {
+                                  "op": "op:core.type_of"
+                                },
+                                {
+                                  "op": "op:core.equals",
+                                  "args": {
+                                    "value": "string"
+                                  }
+                                },
+                                {
+                                  "op": "op:core.if",
+                                  "args": {
+                                    "then": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    },
+                                    "else": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.array_unique"
+                        },
+                        {
+                          "op": "op:core.array_length"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "film#again#run-1",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "e0cd88b974b73223d857d2ce3b7241e60a627c6b0d24fe2d179fb66a0cce3507"
+    },
+    {
+      "step": "film#again#wrong",
+      "original_step_sha256": "a6515b3b7f61421cebc5e0eb73f43ee2f20c3ea6b2725340d73632e62f4626c2",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems"
+          ],
+          "value_before": [
+            {
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "key": "film#again#checks",
+                  "from": "steps",
+                  "path": "output.held.0"
+                }
+              },
+              "says": "Every recording answers a card",
+              "wrong": {
+                "take": "all",
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "film#again",
+                  "recordings",
+                  "*",
+                  "for"
+                ],
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$v",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                }
+                              },
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "key": "$v",
+                                  "from": "vars"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "take": "all",
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "shoot-sheet#answer",
+                                "cards",
+                                "*",
+                                "for"
+                              ],
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "key": "$v",
+                                        "from": "vars"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              }
+                                            },
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "key": "$v",
+                                                "from": "vars"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "key": "$value",
+                          "from": "vars"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "value_after": [
+            {
+              "says": "Every recording answers a card",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#again#checks",
+                  "path": "output.held.0"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "values": [
+                  "steps",
+                  "film#again",
+                  "recordings",
+                  "*",
+                  "for"
+                ],
+                "take": "all",
+                "transform": [
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$v",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$v"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.type_of"
+                          },
+                          {
+                            "op": "op:core.equals",
+                            "args": {
+                              "value": "string"
+                            }
+                          },
+                          {
+                            "op": "op:core.if",
+                            "args": {
+                              "then": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                },
+                                "transform": [
+                                  {
+                                    "op": "op:core.to_string"
+                                  },
+                                  {
+                                    "op": "op:core.trim"
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "$kind": "binding",
+                                "select": {
+                                  "from": "vars",
+                                  "key": "$v"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.in_list",
+                          "args": {
+                            "values": {
+                              "$kind": "binding",
+                              "values": [
+                                "steps",
+                                "shoot-sheet#answer",
+                                "cards",
+                                "*",
+                                "for"
+                              ],
+                              "take": "all",
+                              "transform": [
+                                {
+                                  "op": "op:core.map_to_nodes",
+                                  "args": {
+                                    "item_var": "$v",
+                                    "template": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$v"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.type_of"
+                                        },
+                                        {
+                                          "op": "op:core.equals",
+                                          "args": {
+                                            "value": "string"
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.if",
+                                          "args": {
+                                            "then": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              },
+                                              "transform": [
+                                                {
+                                                  "op": "op:core.to_string"
+                                                },
+                                                {
+                                                  "op": "op:core.trim"
+                                                }
+                                              ]
+                                            },
+                                            "else": {
+                                              "$kind": "binding",
+                                              "select": {
+                                                "from": "vars",
+                                                "key": "$v"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_unique"
+                  },
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  },
+                  {
+                    "op": "op:core.map_to_nodes",
+                    "args": {
+                      "item_var": "$value",
+                      "template": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "vars",
+                          "key": "$value"
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.stringify",
+                            "args": {
+                              "format": "json"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "says": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+              "held": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#again#checks",
+                  "path": "output.held.1"
+                }
+              },
+              "wrong": {
+                "$kind": "binding",
+                "select": {
+                  "from": "steps",
+                  "key": "film#again#run-1",
+                  "path": "output.problems"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.take",
+                    "args": {
+                      "count": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "corrected_step_sha256": "a2c309761c21418bf78a758b094a555dd22f8627b2235f41647ce8331168e8fc"
+    },
+    {
+      "step": "film#unjudged-1",
+      "added_step": {
+        "id": "film#unjudged-1",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "film#run-1",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "a104e8e4d71cd4fab04b198294b051f09007240b8fe48da187e157ce75ade2f4"
+    },
+    {
+      "step": "film#run-1",
+      "added_step": {
+        "id": "film#run-1",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "film",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "film",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "film#run-1",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "film"
+          }
+        }
+      },
+      "corrected_step_sha256": "352e4b6bc58e97748a3f782c214b2a376959efe93f627f3f3e3502ee6cf1ee94"
+    },
+    {
+      "step": "film#again#unjudged-1",
+      "added_step": {
+        "id": "film#again#unjudged-1",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "resolve_nested_bindings": true,
+            "transform": [
+              {
+                "op": "op:core.concat",
+                "args": {
+                  "values": [
+                    "The grade rule ",
+                    "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags",
+                    " was not judged, so this step is refused: its judge gave no report. ",
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "steps",
+                        "key": "film#again#run-1",
+                        "path": "error"
+                      },
+                      "transform": [
+                        {
+                          "op": "op:core.stringify",
+                          "args": {
+                            "format": "json"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "corrected_step_sha256": "1e171ebc138bf3c6ad6609d11fcd786d9ddf46d2bec9d1a6f797c1e4a6dbee43"
+    },
+    {
+      "step": "film#again#run-1",
+      "added_step": {
+        "id": "film#again#run-1",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "input": {
+            "argv": [
+              "-c",
+              "exec node \"$WF_WORKSHOP_PLACE/tools/page-critic/do-work/judge-database-rules.mjs\""
+            ],
+            "stdin": {
+              "rules": [
+                "grade_rule:one-voice-model-is-ming-tiny-with-sound-tags"
+              ],
+              "rules_in": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "subjects": [
+                {
+                  "kind": "database",
+                  "name": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "film#again",
+                      "speech",
+                      "database"
+                    ],
+                    "take": "all",
+                    "transform": [
+                      {
+                        "op": "op:core.first"
+                      }
+                    ]
+                  },
+                  "only": {
+                    "column": "file",
+                    "values": {
+                      "$kind": "binding",
+                      "values": [
+                        "steps",
+                        "film#again",
+                        "speech",
+                        "files",
+                        "*"
+                      ],
+                      "take": "all"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "context": {
+            "step_id": "film#again#run-1",
+            "title": "The speech this step made or kept keeps grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every take it names in speech.files is a kept row that records mlx-community/Ming-3.0-tts-tiny-bf16 as its voice_model",
+            "checks_for": "film#again"
+          }
+        }
+      },
+      "corrected_step_sha256": "1619020cd412d4506873e945311921a97bdc324f7cd31a6b39519362dbe71df0"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "film#checks",
+            "from": "film",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "film#again#checks",
+            "from": "film#again",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "film",
+            "to": "film#run-1",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "film#run-1",
+            "to": "film#unjudged-1",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "film#run-1",
+            "to": "film#checks",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "film#again",
+            "to": "film#again#run-1",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "film#again#run-1",
+            "to": "film#again#unjudged-1",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "after": {
+            "from": "film#again#run-1",
+            "to": "film#again#checks",
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import React from 'react';
 import { mountReactSurface } from '../../../../ui';
 import { Badge, Button, Card, Container, ImageBlock, Text } from '../../../../ui';
 import words from './private-deal-page-words.json';
-import { lookFor, PAGE_LOOK } from '../../../../workspace-screens/web/src/page-look.mjs';
+import { lookFor, PAGE_LOOK } from '../../../../screen-look/read-data/page-look.mjs';
 import { lookDocumentCss } from '../../../../screen-look/read-data/look-document-css.js';
 import { signSection } from '../../../read-data/sign-through-deal-link.mjs';
 

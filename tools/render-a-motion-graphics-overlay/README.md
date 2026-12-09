@@ -7,7 +7,7 @@ underlines, cut-out photos, footage insets, endcards, chips (`pill`), reel capti
 - `overlay.mov`: ProRes 4444 with alpha.
 - `sound.wav`: its sound stem, with the voice when the spec mixes one.
 - `sfx-only.wav`: the sounds without the voice.
-- `timeline.json`: every element, sound and placed box, with its time.
+- `timeline.json`: every element, sound and placed box, with its time (a box: `t0`, and `t1` when it leaves before the end).
 
 With `stills`, it writes single frames over the spec's still background instead.
 
@@ -113,6 +113,7 @@ plate?, plate_graded?, preview?, stills?, copied_to?}]}}`.
 | `paper_pieces` | `helpers/paper_pieces.py` | `{tear_sound: {file, gain_db, max_s}}` |
 | `marker_and_slide` | `helpers/marker_and_slide.py` | `{highlight: colour}` |
 | `pen_page` | `events/pen_page.py` | `{marker_sound: file}` |
+| `caption_tail` | `events/boxed_words.py` (optional: without it nothing is held) | `{hold_to_end_s: s}`: the last caption of the cut, timed with `ends`, stays to the end of the picture when the picture runs on after its last word by no more than s seconds |
 
 ## Dependencies
 

@@ -61,14 +61,14 @@ import { ArrangedContents } from '../../../../screen-arrangement/show/ArrangedCo
 import { subscribeRecordChanges } from '../../../../records-door/show/records';
 import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { keepFileUse, whenWatched } from './file-uses';
-import { NoteShareRow, openSharing } from './sharing-sheet';
-import { DockedComposer } from './global-composer';
+import { NoteShareRow, openSharing } from '../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet';
+import { DockedComposer } from '../../../../messages-screen/web/src/workspace/global-composer';
 import { SayAboutThis, isRecording, type PlayClock } from './say-about-this';
 import { NoteTranscript } from './note-transcript';
 import { canEditTextDocument, EditableTextDocument } from './editable-text-document';
 import type { FilePreviewProps } from '../../../../ui/show/file-preview/FilePreview';
 import { timedTextOf } from '../../../../media-playback/read-data/kept-timed-text';
-import { wordsOfRecording, type TimedPassage } from './media-transcribe';
+import { wordsOfRecording, type TimedPassage } from '../../../../show-the-media-library-and-search-what-was/web/src/workspace/media-transcribe';
 import { ProcessingStepsPill } from '../../../../record-voice-and-meetings/show/ProcessingStepsPill';
 import { processingSteps, recordingFacts, type WordsState } from '../../../../record-voice-and-meetings/read-data/processing-steps';
 import widgets from '../../../../record-audio/read-data/recording-widgets.json';

@@ -73,7 +73,7 @@ def run(ctx):
     if not rows:
         return [Finding(NAME, 'INFO', 'no element is set to jitter')]
     budget = sum(a * (e - s) for _, _, s, e, a in rows)
-    base = ctx.overlay_t0 or 0.0
+    base = ctx.overlay_t0
     # peak simultaneous jitterers
     events = sorted([(s, 1) for _, _, s, _, _ in rows] + [(e, -1) for _, _, _, e, _ in rows])
     cur = peak = 0

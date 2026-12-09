@@ -1,5 +1,5 @@
 """sound-balance: each sound class keeps a consistent, clearly audible level.
-Two measures, on the effects as they are in the delivered video (sfx.effects: the video's audio minus the same range without the added sounds, where that is known; otherwise the video's own effect stem, said in the result):
+Two measures, on the effects as they are in the delivered video (delivered_effects.effects: the video's audio minus the same range without the added sounds, where that is known; otherwise the video's own effect stem, said in the result):
   - an exit sound (slide_out, card_out, word_out, whoosh, tear) is never quieter than the median appear sound of its graphic, the appear sounds since the previous
     exit, by more than exit_tolerance_db (peak level of the loudest window_s after the sound starts);
   - every effect that is not ambient reaches floor_db against the loud part of the voice: its peak against the voice_pct percentile of the video's 50 ms
@@ -7,7 +7,7 @@ Two measures, on the effects as they are in the delivered video (sfx.effects: th
 A video with no added sound is an empty set."""
 import numpy as np
 
-from .. import sfx
+from .. import delivered_effects, sfx
 from ..report import Finding
 
 EMPTY_SET = 'no added sound'
@@ -26,9 +26,9 @@ def needs(ctx):
 
 def run(ctx):
     c = ctx.cfg['sound_balance']
-    x, sr, source = sfx.effects(ctx)
+    x, sr, source = delivered_effects.effects(ctx)
     evs = sfx.events(ctx)
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     a, asr = ctx.audio()
     env = sfx.envelope_db(a, asr)
     hop = 0.05

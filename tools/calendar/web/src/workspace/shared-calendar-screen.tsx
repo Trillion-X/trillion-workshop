@@ -40,11 +40,11 @@ import { postJson, postJsonByKey, readJson } from '../../../../send-requests-to-
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { focusChoices, focusNow, onFocusChange, type Dimension } from './scope-focus';
+import { focusChoices, focusNow, onFocusChange, type Dimension } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { openAddress, openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { runCalendarBatchRemoval } from './calendar-batch-actions.mjs';
-import { recordConfigurationSource } from './record-configurations';
+import { recordConfigurationSource } from '../../../../keep-lists-of-rows/show/workspace/record-configurations';
 import { makeConfigurationController } from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 import taskListData from '../calendar-tasks.json';
 import listData from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';
@@ -75,7 +75,7 @@ import slotWords from '../../../../calendar-booker/read-data/slot-sharing.json';
 import { NamedIcon } from '../../../../ui/show/icon';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { releaseNode } from '../../../../ui/show/one-owner-per-node';
-import { DockedComposer } from './global-composer';
+import { DockedComposer } from '../../../../messages-screen/web/src/workspace/global-composer';
 
 /** One day's change to the standing working hours (the planner subtracts it). */
 type DayHours = { day: string; off?: boolean; start_minute?: number; end_minute?: number; blocks?: { start_minute: number; end_minute: number }[] };
@@ -742,7 +742,7 @@ export function mountSharedCalendarScreen(element: HTMLElement, props: { surface
     mutate: (action: import('../../../../calendar-booker/show/AvailabilityLinks').AvailabilityLinkAction, input: Record<string, unknown>, requestKey: string) =>
       postJsonByKey('/work/api/calendar/availability', { action, input: { ...input, request_key: requestKey }, request_key: requestKey }),
     onShare: async (id: string, title: string, anchor: Element | null) => {
-      (await import('./sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
+      (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(`availability-link:${id}`, { title, anchor });
     },
     onCopy: (value: string) => copyTextToClipboard(value),
     onRefreshCalendars: () => { void readConnections(); },

@@ -25,7 +25,7 @@ import { Container } from '../../../../ui';
 import { newRecordId, slotFields, writable, type ViewDesignProps } from '../../../../ui/show/record-views/view-designs';
 import { OPEN_ACTION, recordsOnABoard } from '../../../../ui/show/record-views/designs/records-on-a-board';
 import type { RecordAddRow } from '../../../../ui/show/record-views/record-views';
-import { BoardOf, type BoardOfSource } from './board-of';
+import { BoardOf, type BoardOfSource } from '../../../../organize-the-sidebar/show/workspace/board-of';
 
 type DrawOptions = { height?: string; add_label?: string; add_placeholder?: string; new_label?: string; open?: string };
 type Edits = { edits?: { id: string; text: string }[] };

@@ -45,7 +45,9 @@ test('a text found twice or not at all, a value changed since the review, or a p
 
 test('the landed records each name a recipe, a reason and steps with both hashes', () => {
   for (const name of ['checks-name-the-owner-database-and-carry-checks-the-person-answers', 'checks-fix-once-names-the-owner-database-and-carries-checks',
-    'person-sees-asks-the-carried-checks']) {
+    'person-sees-asks-the-carried-checks', 'speech-says-record-their-model-and-check-it', 'film-checks-the-spoken-output-rules',
+    'explainer-2d-checks-the-spoken-output-rules', 'explainer-stickman-checks-the-spoken-output-rules', 'explainer-map-checks-the-spoken-output-rules',
+    'explainer-personalised-checks-the-spoken-output-rules', 'content-checks-the-spoken-output-rules']) {
     const rule = correction(name);
     assert.match(rule.recipe, /^workflow:/);
     assert.ok(rule.why.length > 80 && rule.source_key);
@@ -56,4 +58,25 @@ test('the landed records each name a recipe, a reason and steps with both hashes
     }
   }
   assert.ok(fs.existsSync(new URL('../corrections/README.md', import.meta.url)));
+});
+
+test('a program text inside a list (a step\'s argv) and a step of a workflow the recipe carries in its uses are changed like any other path', () => {
+  const program = () => ({ id: 'join', kind: 'ask', config: { name: 'python3', input: { argv: ['-I', '-c', "item = {'engine': first.get('engine'), 'produced_by': first.get('produced_by')}"] } } });
+  const fixedProgram = () => ({ ...program(), config: { name: 'python3', input: { argv: ['-I', '-c', "item = {'engine': first.get('engine'), 'voice_model': first.get('voice_model'), 'produced_by': first.get('produced_by')}"] } } });
+  const inner = () => ({ id: 'line', kind: 'return', config: { value: { out: 1 } } });
+  const fixedInner = () => ({ id: 'line', kind: 'return', config: { value: { out: 1, voice_model: { from: 'line' } } } });
+  const given = () => ({ steps: [program()], uses: [{ id: 'workflow:w:one', steps: [inner()] }, { id: 'workflow:w:two', steps: [inner()] }], edges: [] });
+  const rule = () => ({ steps: [
+    { step: 'join', original_step_sha256: hash(program()), corrected_step_sha256: hash(fixedProgram()),
+      changes: [{ path: ['config', 'input', 'argv', '2'], text_before: "'produced_by': first", text_after: "'voice_model': first.get('voice_model'), 'produced_by': first" }] },
+    { step: 'line', inside: 'workflow:w:one', original_step_sha256: hash(inner()), corrected_step_sha256: hash(fixedInner()),
+      changes: [{ path: ['config', 'value', 'voice_model'], value_after: { from: 'line' } }] }] });
+  const answer = correctedDefinition(given(), rule());
+  assert.deepEqual(answer.definition, { ...given(), steps: [fixedProgram()], uses: [{ id: 'workflow:w:one', steps: [fixedInner()] }, { id: 'workflow:w:two', steps: [inner()] }] });
+  assert.equal(correctedDefinition(answer.definition, rule()).changed, false);
+  const refused = [
+    [{ ...rule(), steps: [{ ...rule().steps[0], changes: [{ ...rule().steps[0].changes[0], path: ['config', 'input', 'argv', 'length'] }] }] }, /change_path_missing/],
+    [{ ...rule(), steps: [{ ...rule().steps[0], changes: [{ ...rule().steps[0].changes[0], path: ['config', 'input', 'argv', '7'] }] }] }, /change_path_missing/],
+    [{ ...rule(), steps: [{ ...rule().steps[1], inside: 'workflow:w:none' }] }, /inside_workflow_missing_or_duplicated/]];
+  for (const [bad, why] of refused) assert.throws(() => correctedDefinition(given(), bad), why);
 });

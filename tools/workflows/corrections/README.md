@@ -73,3 +73,93 @@ value set or removed after its current value is compared). Applied by the same
   command and gated at their stage before publish; they are never dropped.
 Why (Dec 9 2026): a short cut whose every measured check passed was refused at its checks by a list read from another
 database, a "nothing of this kind" check written as failed, and a check only the person can answer.
+
+Spoken output and its one voice model (Dec 9 2026). `grade_rule:one-voice-model-is-ming-tiny-with-sound-tags` reads
+`facts.voice_model` of kept speech rows and refuses any model but `mlx-community/Ming-3.0-tts-tiny-bf16`.
+`tool:say-with-a-voice-model` (and `say-lines.mjs`, `say-lines-until-heard.mjs`) now answer `voice_model`, the model id that made
+the sound, beside `engine`. Records of the `changes` form (a record may name `inside`, a workflow the recipe carries in its
+`uses`, and a path may go through a list by position, such as `config.input.argv.2`):
+- `speech-says-record-their-model-and-check-it.json` (workflow:say-a-script-in-his-own-voice): the three `line-kept` steps of its
+  per-line workflow dropped the engine, voice, model and day the tool answered (the items reaching `keep-clips` held only file,
+  text, timing and read-back), so a kept clip's row had to be written by hand; they now hand on `engine`, `voice`, `voice_model`,
+  `produced_by` and `made_on`, the `join` of a line said in parts keeps `voice_model`, and `keep-clips` names the check.
+- `film-checks-the-spoken-output-rules.json` (workflow:make-one-piece-film, `film` and `film#again`): the check names the rules
+  whose `reads.sql` names a database, and the voice_line row is written with `facts.voice_model` as the said line carries it.
+- `explainer-2d-`, `explainer-stickman-`, `explainer-map-` and `explainer-personalised-checks-the-spoken-output-rules.json`: the
+  voice step of each explainer-video workflow (`speak` and `speak#again` in the personalised one) carries the same check.
+- `content-checks-the-spoken-output-rules.json` (workflow:make-one-piece-of-content-from-audience-to-publish, `person-sees` and
+  `person-sees#again`): the step where the person is shown the cut with its voice carries the same check. The speech itself is made by
+  workflow:make-one-piece-film, which carries it too.
+All apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`. The check's decision is
+`tools/page-critic/do-work/judge-database-rules.mjs`: the rule's own SQL is run in the owner's database and `fails_when` decides.
+
+The spoken-output check is enforced (T12, Dec 9 2026). The records above put the check in words that nothing ran. Seven records
+`*-enforces-the-voice-model-rule.json` (say-a-script `keep-clips`; film `film`, `film#again`; explainer-2d, explainer-stickman,
+explainer-map `voice`; explainer-personalised `speak`, `speak#again`; content `person-sees`, `person-sees#again`) make the sentence a
+`grade-rule` check (`tools/workflows/recipe-check-kinds.json`). Each step now answers `speech`: the database its speech takes are kept
+in and each take's Files identity. Its words say to keep each take as a thing row with `facts.voice_model` through
+workflow:keep-a-thing. After the step answers, the engine runs the judge's named-rules entry as `S#run-N`, over exactly those rows
+(`scope_column: file`), with no AI turn. A take with another model, or one no row holds, goes to `S#refused` in the finding's words
+(then the correction round `S#again`, which is judged the same way); a judge that does not answer reaches `S#unjudged-N`. The three
+`voice` steps had no check steps before, so they also gain the round and `voice#answer`, which their next step now reads. The rule's
+reading answers `file` (`coalesce(identity, facts->>'file')`) for the scope. The records were made from the stored definitions with
+the same `checkSteps` and `withCorrections` the engine's definitions come from. Each applies once, and applying it again changes nothing.
+
+The learner explainer's voice (Dec 9 2026). `explainer-personalised-speaks-with-ming-stock-voice.json`
+(workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner, `speak` and `speak#again`): the steps named Kokoro-82M and
+Chatterbox, which `grade_rule:one-voice-model-is-ming-tiny-with-sound-tags` refuses. Both now say every line with Ming-3.0-TTS Tiny
+BF16 through `tool:say-with-a-voice-model`; the stock voice is Ming's `voice_design` mode with no reference, and its one style, one
+seed and the tempo that slows Ming to a learner's pace are DATA in the step input `stock_voice`, the same for every line. Measured on
+six 18 to 24 word lines: every line read back word for word, 137 to 171 words a minute after tempo 0.70 (Ming alone says about 230),
+-19.4 to -20.2 LUFS. Likeness between lines (wespeaker cosine, `grade-and-repair-speech-audio` `speaker_check.py`) is 0.28 to 0.71,
+mean 0.49: `voice_design` draws a new speaker from each line's words, whatever the seed (18 style and seed trials gave 0.44 to 0.61).
+The same six lines said by Ming's clone task from one Ming-made line as the reference came out at 0.80 to 0.89, so a voice kept as
+a reference made once by `voice_design` holds one speaker where the style alone does not.
+`explainer-personalised-ming-stock-voice-names-its-voice-row.json` (the same two steps): `tool:say-with-a-voice-model` says a line
+with Ming and no reference only when a Voices row names the engine; a request naming no voice falls to the neutral Kokoro voice, which
+refuses a delivery style (measured Dec 9 2026 with `sayHere`). The step DATA `stock_voice` therefore holds that row (`voice_row`,
+engine `ming3-tts-tiny`) and the step hands the tool `voices`, `voice` and `delivery` from it; said that way the line came out as the
+5.84 s clip of the trial and the tool's answer held `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`.
+
+The step that hands in a cut keeps it, with the recipe it can be made again from (Dec 9 2026). Two record forms are added
+to `correctedDefinition`, each applied once by the same rule as a step change: `added_step` (a part whose `step` is a new
+step id, with the whole reviewed step and its `corrected_step_sha256`; a step of that id that is not exactly it is refused)
+and `edges_changed` (a list of `{before?, after?}`: an edge `before` found exactly once is replaced by `after` or removed, an
+`after` with no `before` is added; a record already applied changes nothing, and an edge in any other state is refused).
+- `edit-keeps-the-cut-it-hands-in.json` (workflow:make-one-piece-edit): `edit#keep` runs after `edit`, `edit#again` and
+  `edit#continue` and before `review`. It is a program step (`python3 -I .claude/hooks/lib/keep_a_handed_cut.py` in the
+  ai-command-center checkout, stdin the run, the owner database and the handed answers) that keeps, through keep_first and
+  workflow:keep-a-thing, every recipe file the answer names and every source its edit names in Files by identity (a held
+  source sends no byte) and the cut as the owner's deliverable with `facts.made_by_run` naming the step that handed it in
+  and `facts.recipe` (`cut-recipe/1`: made_by, root, files, sources, not_found, renderer). `edit#continue` no longer asks
+  its answerer to keep the cut by hand (its command named `--role final`, which keep_first refuses).
+- `fix-once-keeps-the-cut-it-hands-in.json` (workflow:make-one-piece-checks-fix-once): `edit#fix#keep` does the same after
+  `edit#fix` and before `checks#regather`; the re-gather refuses a cut no one kept as below.
+- `checks-refuse-a-cut-no-one-kept.json` (workflow:make-one-piece-checks): when no kept thing names this run's edit step,
+  `checks#gather` routes `no-kept-cut` to `checks#gather#no-kept-cut`, which fails with "no kept cut for <identity>: <why>"
+  instead of `checks#after-lips` failing on a missing `clip_quality_ready` binding.
+Why: run 1796769923 (Dec 9 2026) waited at its checks until its corrected cut was kept by hand, and a kept cut named only
+its own bytes, so its inputs were lost when its run's scratch drained after the run completed.
+`explainer-personalised-ming-stock-voice-from-its-own-reference.json` (the same two steps): `voice_design` alone is a new speaker for
+each line (likeness between six lines 0.28 to 0.71, mean 0.49, whatever the seed). The step now makes the stock voice's reference once
+per video (`voice_design` says `stock_voice.reference_text` with the style and seed) and says every line with Ming's clone task from
+that Ming-made sound: likeness 0.80 to 0.89 on the six lines, 0.917 through `sayHere` with a Voices row holding the reference, its
+answer holding `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`. The same style, seed and words make byte-identical sound (two
+runs, one PCM hash), so the reference is the same in every video. No real person's voice is used.
+`explainer-personalised-ming-stock-voice-tempo-from-reference.json` (the same two steps): said from the Ming-made reference, Ming
+speaks at about 265 words a minute, so tempo 0.70 left six lines at 150 to 214. Tempo 0.60 gives 128 to 184, mean 159, every word of
+the six lines read back (whisper-small; only "seven" written as 7), -19.9 to -20.2 LUFS.
+
+`speech-says-one-line-at-a-time.json` (workflow:say-a-script-in-his-own-voice, `say-each` and `say-each2`, Dec 9 2026): the two loops ran
+their lines in parallel and each re-say starts a speech program, so several copies of the speech model (17.99 GB active each) could be in
+memory at once; `config.parallel` is now false. Applied with `do-work/correct-checks-read-bindings.mjs`; read back from the row, both loops
+`parallel: false`. The program itself also waits for the one model slot (tools/generate-speech, PR 640).
+
+`checks-gate-hands-the-cut-timeline.json` (workflow:make-one-piece-checks, `checks` and `checks#again`),
+`checks-fix-once-gate-hands-the-cut-timeline.json` (workflow:make-one-piece-checks-fix-once, `checks#recheck`) and
+`audience-to-publish-checks-gate-hands-the-cut-timeline.json` (the same two steps inside workflow:make-one-piece-of-content-from-audience-to-publish),
+Dec 9 2026: before the gate, the piece folder also holds `cuts/timelines/<the cut file's name without .mp4>.json`, the cutter's timeline the
+measure read (`steps.checks#gather.measure.timeline`). The checklist's render check reads where an assembled cut's joins are from it
+(tool:check-a-rendered-video `batch --cut-timelines`); before, it read joins only from the spec's `edit.cuts`, which no assembled cut has, so the
+15 joins of a 16-segment cut went unchecked and the joins check passed. Without the timeline the joins are reported not measured. Applied with
+`do-work/correct-checks-read-bindings.mjs`.

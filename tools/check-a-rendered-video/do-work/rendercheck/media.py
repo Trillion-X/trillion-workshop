@@ -16,6 +16,14 @@ def probe(path):
             'duration': float(j['format']['duration']), 'has_audio': has_audio}
 
 
+def detect_size(info, budget_w, budget_h):
+    """(w, h) to sample a video (its probe() info) at for a detector, from a size budget: the long side is the budget's longer side and the short side
+    keeps the video's own aspect. A detector sees the shapes it was trained on: a 1080x1920 portrait cut sampled into a 640x360 budget is 360x640,
+    never squeezed into 640x360 landscape, where faces are a third as wide as they are tall and a face detector finds almost none."""
+    scale = max(budget_w, budget_h) / max(info['width'], info['height'])
+    return max(1, round(info['width'] * scale)), max(1, round(info['height'] * scale))
+
+
 def _raw(cmd):
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode:

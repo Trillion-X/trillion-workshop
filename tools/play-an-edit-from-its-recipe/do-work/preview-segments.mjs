@@ -1,0 +1,205 @@
+/**
+ * file: tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs
+ *
+ * PURPOSE: The flat preview file of an edit, for the moments a file is needed (a phone, a message). Each spine segment
+ * is rendered once at the preview size, kept in the cache under the BLAKE3 key of its own recipe, and reused by every
+ * later version whose segment recipe is the same. The segments are joined with ffmpeg concat and stream copy (no picture
+ * is encoded twice), then the edit's own sound (made by the final's renderer) is laid on with the picture stream copied. An edit that changed four segments
+ * renders four segments.
+ *
+ * NON-NEGOTIABLE INVARIANTS:
+ * 1. A segment is rendered by video-compose.mjs as its own process, the same renderer the final uses; this file adds no filter.
+ * 2. A cached segment holds the picture only, so the join keeps every segment at exactly its frame count. The joined file is never encoded again: concat uses -c copy and the narration step uses -c:v copy.
+ * 3. A preview over the preview rate (render-an-edit's PREVIEW_MAX_MBPS, the one owner of the preview budget) is refused, never handed on.
+ * 4. The captions and labels (video_overlays, image_overlays) are not in this file; the player draws them. The result says so.
+ *
+ * Without --out the flat file is kept in the cache under the key of the joined recipe, so an edit whose joined recipe is unchanged writes nothing.
+ *
+ * Usage: node preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
+ * Output (stdout, last line): {"result": {...}} or {"error": "what to change"}
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { diffEdits, framesPerSecond, namedFileFingerprints, pathResolver, previewEdit, secondsOf, segmentKeys } from './recipe.mjs';
+
+const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
+const SEGMENTS_AT_ONCE = 4;
+
+const refuse = message => { throw new Error(message); };
+
+function probe(file) {
+  const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }));
+  return Number(out.format?.duration);
+}
+
+/** Render one segment alone into `file`; the pieces video-compose makes are in a folder removed after. */
+function renderSegment(edl, segment, file, root) {
+  const work = `${file}.work`;
+  mkdirSync(work, { recursive: true });
+  const one = { encode: edl.encode, spine: { segments: [segment] } };
+  const started = Date.now();
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${file}.part.mp4`, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+    child.on('close', code => {
+      rmSync(work, { recursive: true, force: true });
+      if (code !== 0) return fail(new Error(`Segment ${segment.id} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
+      // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
+      // that surplus into every later segment's time. The narration is laid on after the join.
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
+      rmSync(`${file}.part.mp4`, { force: true });
+      for (const sidecar of ['made-from.json', 'result.json']) rmSync(`${file}.part.mp4.${sidecar}`, { force: true });
+      done((Date.now() - started) / 1000);
+    });
+  });
+}
+
+/** Run `jobs` (functions returning promises) `limit` at a time, keeping the results in order. */
+async function inParallel(jobs, limit) {
+  const results = new Array(jobs.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, async () => {
+    while (next < jobs.length) {
+      const at = next++;
+      results[at] = await jobs[at]();
+    }
+  }));
+  return results;
+}
+
+/**
+ * The edit's own sound, made by the same renderer the final uses. The sound does not depend on the picture, so video-compose is
+ * given the edit's audio graph and loudness settings over a tiny black picture of the cut's length, and only the sound is kept
+ * (levels, room-tone bridges, fades and the mastered loudness are the final's own). Kept in the cache under the key of the audio
+ * graph, its master settings, the cut's length and the size and time of the files it names.
+ */
+async function soundOf(edit, edl, seconds, resolveFile, cache, root) {
+  const graph = edit.audio_graph;
+  if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
+  const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
+  const key = makeHashCodeHexFromJson({ protocol: 'sound/1', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
+  try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
+  const work = `${file}.work`;
+  mkdirSync(work, { recursive: true });
+  const fps = framesPerSecond(edl.encode);
+  mkdirSync(join(work, 'pieces'), { recursive: true });
+  const tiny = join(work, 'black.mp4');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', tiny]);
+  const frames = Math.round(seconds * fps);
+  const one = {
+    ...master,
+    encode: { width: 64, height: 112, fps: edl.encode.fps ?? fps, crf: 40, preset: 'ultrafast', audio_bitrate: '96k' },
+    spine: { segments: [{ id: 'sound', kind: 'clip', source: tiny, in: 0, out: frames / fps, frames, muted: true }] },
+    audio_graph: graph,
+  };
+  await new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', join(work, 'sound.mp4'), '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+    child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
+  });
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', '-c:a', 'aac', '-b:a', '96k', file]);
+  rmSync(work, { recursive: true, force: true });
+  return { file, key, made: true };
+}
+
+export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut }) {
+  const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+  const resolveFile = pathResolver(editFile, root);
+  const edl = previewEdit(edit, previewEncode);
+  const segments = edl.spine?.segments ?? [];
+  if (!segments.length) refuse('The edit has no spine segments to preview.');
+  mkdirSync(cache, { recursive: true });
+  const started = Date.now();
+  const keyed = segmentKeys(edl, resolveFile);
+  const state = keyed.map(item => {
+    const file = join(cache, `${item.key.replace(':', '-')}.mp4`);
+    let ok = false;
+    try { ok = existsSync(file) && probe(file) > 0; } catch { ok = false; }
+    return { ...item, file, reused: ok };
+  });
+  const rendered = [];
+  await inParallel(state.filter(item => !item.reused).map(item => async () => {
+    const seconds = await renderSegment(edl, segments[item.index], item.file, root);
+    rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds });
+  }), SEGMENTS_AT_ONCE);
+
+  const fps = framesPerSecond(edl.encode);
+  const seconds = Math.round(segments.reduce((sum, segment) => sum + secondsOf(segment, fps), 0) * 1000) / 1000;
+  const sound = await soundOf(edit, edl, seconds, resolveFile, cache, root);
+  const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
+  const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
+  let flatReused = false;
+  try { flatReused = !out && existsSync(target) && probe(target) > 0; } catch { flatReused = false; }
+  if (!flatReused) {
+    const list = join(cache, `join-${basename(target)}.txt`);
+    writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
+    const joined = `${target}.joined.mp4`;
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), target]);
+    rmSync(joined, { force: true });
+    rmSync(list, { force: true });
+  }
+
+  const bytes = statSync(target).size;
+  const duration = probe(target);
+  const mbps = (bytes * 8) / duration / 1e6;
+  if (mbps > PREVIEW_MAX_MBPS) refuse(`The preview is ${mbps.toFixed(2)} Mbps, over the ${PREVIEW_MAX_MBPS} Mbps a preview may be; it was not handed on.`);
+
+  let version = null;
+  if (parentFile) {
+    const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
+    version = {
+      protocol: 'edit-version/1',
+      edit: { file: resolve(editFile), identity: makeHashCodeHexFromBytes(readFileSync(editFile)) },
+      parent: { file: resolve(parentFile), identity: makeHashCodeHexFromBytes(readFileSync(parentFile)) },
+      operations: diffEdits(previewEdit(parent, previewEncode), edl, resolveFile),
+    };
+    if (versionOut) writeFileSync(versionOut, `${JSON.stringify(version, null, 2)}\n`);
+  }
+  return {
+    out: target,
+    flat_key: flat,
+    sound_made: sound.made,
+    flat_reused: flatReused,
+    seconds: Math.round(duration * 1000) / 1000,
+    bytes,
+    mbps: Math.round(mbps * 100) / 100,
+    segments: state.length,
+    segments_rendered: rendered.length,
+    segments_reused: state.length - rendered.length,
+    rendered: rendered.sort((a, b) => a.id.localeCompare(b.id)),
+    reused: state.filter(item => item.reused).map(item => ({ id: item.id, key: item.key })),
+    segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-')).length,
+    layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
+    render_seconds: Math.round((Date.now() - started)) / 1000,
+    version,
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = new Map();
+  for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
+  try {
+    for (const name of ['edit', 'cache']) if (!args.get(name)) refuse('usage: preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]');
+    const editFile = resolve(args.get('edit'));
+    const result = await previewSegments({
+      editFile,
+      cache: resolve(args.get('cache')),
+      out: args.get('out') ? resolve(args.get('out')) : null,
+      root: resolve(args.get('root') ?? dirname(dirname(editFile))),
+      parentFile: args.get('parent') ? resolve(args.get('parent')) : null,
+      versionOut: args.get('version-out') ? resolve(args.get('version-out')) : null,
+    });
+    process.stdout.write(`${JSON.stringify({ result })}\n`);
+  } catch (error) {
+    process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
+    process.exit(1);
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "drafted_from": "do-work/play-an-edit-from-its-recipe programs, README.md and test/recipe.test.mjs",
+  "start_here": "Say to your AI: \"Show me film/v2/edit.json in my browser, marking what changed since film/v1/edit.json.\" It starts the player, puts the page on your screen and tells you which segments were made for this version.",
+  "lists": [],
+  "no_lists_because": "It reads an edit file and writes preview files into a cache folder; it names no list of yours.",
+  "workflows": [
+    "workflow:do-a-thing-on-the-macs-screen"
+  ],
+  "tools": [
+    "tool:play-an-edit-from-its-recipe",
+    "tool:preview-an-edit-by-its-changed-segments"
+  ],
+  "instructions": [
+    "1. Choose the edit file and one cache folder for the film.",
+    "2. Start the player with --edit and --cache (and --parent with the edit this one continues); read the first line for the url.",
+    "3. Put the url on the person's screen through the screen route, and say which segments were made for this version (prepared.rendered).",
+    "4. When the edit changes, the person reloads the page; the next preparation renders only what changed."
+  ],
+  "worked_examples": [
+    {
+      "title": "Play a new iteration without exporting it",
+      "ask": "Show me film/v2/edit.json and mark what changed since film/v1/edit.json.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:play-an-edit-from-its-recipe"
+          }
+        }
+      },
+      "given": "An edit of 12 segments, 35.2 seconds, with a caption layer, two label images and 14 narration rows.",
+      "hands_back": "A url such as http://127.0.0.1:8765/, segments 12, seconds 35.2 and prepared.rendered naming the 5 segments made for this version."
+    }
+  ]
+}

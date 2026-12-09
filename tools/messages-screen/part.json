@@ -5,7 +5,13 @@
     "web/src/workspace/message-files.json",
     "web/src/workspace/send-to-seeds.json",
     "web/src/workspace/send-to-seeds.ts",
-    "web/src/workspace/send-message.ts"
+    "web/src/workspace/send-message.ts",
+    "web/src/workspace/send-choices.ts",
+    "web/src/workspace/send-routed.ts",
+    "web/src/workspace/action-picker.ts",
+    "web/src/workspace/conversation-navigation-rows.mjs",
+    "web/src/workspace/global-composer.tsx",
+    "web/src/workspace/snippets.ts"
   ],
   "offers": [
     {

@@ -1,1 +1,89 @@
-{"public": ["read-data/resource-usage.mjs", "do-work/resource-usage-reporting.mjs", "do-work/resource-usage.mjs"]}
+{
+  "public": [
+    "read-data/resource-usage.mjs",
+    "do-work/resource-usage-reporting.mjs",
+    "do-work/resource-usage.mjs"
+  ],
+  "offers": [
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-plan",
+      "listed_on": "2026-09-27T11:11:57Z",
+      "label": "Plan",
+      "job": "The plans Trillion offers, the one you are on and what is left this month.",
+      "description": "The plans Trillion offers, the one you are on and what is left this month.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "CreditCard",
+        "surface": {
+          "id": "trillion.plan",
+          "surface_id": "trillion.plan",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 120,
+          "surface_input": {
+            "screen": "plan"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000120:trillion.plan",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/plan"
+          ],
+          "actions": []
+        }
+      }
+    },
+    {
+      "kind": "ai-tool-descriptor",
+      "id": "tool:screen-billing",
+      "listed_on": "2026-10-05T17:00:00Z",
+      "label": "Billing",
+      "job": "Who you pay for, the card each purchase uses, what each part of your deal costs and your usage day by day.",
+      "description": "Who you pay for, the card each purchase uses, what each part of your deal costs and your usage day by day.",
+      "status": "active",
+      "maker": "maker:trillion",
+      "licence_class": "licence:maker-own",
+      "screen": {
+        "kind": "app-entry",
+        "entry": "guide",
+        "icon": "Receipt",
+        "surface": {
+          "id": "trillion.billing",
+          "surface_id": "trillion.billing",
+          "kind": "placeable-surface",
+          "sidebar_settings": {
+            "remove_from_list": false,
+            "move_between_lists": false
+          },
+          "sidebar_collection": "settings",
+          "order": 121,
+          "surface_input": {
+            "screen": "billing"
+          },
+          "placement_labels": [
+            "trillion"
+          ],
+          "placement_order_key": "000000121:trillion.billing",
+          "wrap_material": false,
+          "material_target": "component:trillion-guide",
+          "route_paths": [
+            "/billing"
+          ],
+          "actions": []
+        }
+      }
+    }
+  ]
+}

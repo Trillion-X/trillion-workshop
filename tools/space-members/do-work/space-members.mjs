@@ -17,6 +17,10 @@ const TITLE_MOST = 120;
 // The labels a space can start with here (DATA: tools/space-member-types). A community is joined by its own rules, not made here.
 const MADE_LABELS = ['group', 'project', 'event', 'one-to-one', 'stay'];
 
+// Whether a person's email is verified, for a purchase to count as theirs: the caller says so for the person it asks about
+// (email_verified, as tool:see-who-holds-paid-access takes it), and a member row keeps it from the join that admitted them.
+const emailVerified = (input, subject, member) => (input?.email_verified === true && subjectOf(input) === subject) || member?.email_verified === true;
+
 /** The answer, with the rows a call would change under `keep` (none when it changes nothing). */
 function answered(result, ...keeps) {
   const keep = keeps.filter(Boolean);
@@ -36,7 +40,7 @@ export function joinASpace(input) {
   const { id, value: space } = readSpace(records, input?.space);
   const handed = readMember(records, id, subject);
   const existing = handed?.value ?? null;
-  const held = heldAccessOf(records, space, subject, Date.now());
+  const held = heldAccessOf(records, space, subject, Date.now(), emailVerified(input, subject, existing));
   const now = memberNow({ space, subject, member: existing, held_access_refs: held });
   if (now.member) return { space: id, subject, joined: false, state: now.state, member_type: existing.member_type, how: existing.how };
   if (existing?.state === 'removed') refuse(wordsFor(space, 'removed'));
@@ -46,6 +50,7 @@ export function joinASpace(input) {
   const value = {
     space: id, subject, member_type: joinsAs(space), state: 'member', how,
     joined_at: new Date(Date.now()).toISOString(), ...(name ? { name } : {}),
+    ...(emailVerified(input, subject, existing) ? { email_verified: true } : {}),
   };
   return answered({ space: id, subject, joined: true, state: 'member', member_type: value.member_type, how },
     keepRow('member', rowId('member', id, subject), value, handed));
@@ -94,7 +99,7 @@ export function checkSomeoneIsInASpace(input) {
   const subject = subjectOf(input);
   const { id, value: space } = readSpace(records, input?.space);
   const member = readMember(records, id, subject)?.value ?? null;
-  const now = memberNow({ space, subject, member, held_access_refs: heldAccessOf(records, space, subject, Date.now()) });
+  const now = memberNow({ space, subject, member, held_access_refs: heldAccessOf(records, space, subject, Date.now(), emailVerified(input, subject, member)) });
   return { space: id, subject, ...now, member_type: member?.member_type ?? null, how: member?.how ?? null };
 }
 
@@ -104,12 +109,12 @@ export function listASpacesMembers(input) {
   const { id, value: space } = readSpace(records, input?.space);
   const requester = subjectOf(input);
   const reader = asksForAccess(space) ? heldAccessReader(records, Date.now()) : null;
-  const heldBy = subject => (reader ? reader.heldBy(subject) : []);
+  const heldBy = (subject, member) => (reader ? reader.heldBy(subject, emailVerified(input, subject, member)) : []);
   const rows = rowsWithPrefix(records, 'member', prefixOf('member', id));
   const mine = rows.find(row => row.value.subject === requester)?.value ?? null;
-  if (!memberNow({ space, subject: requester, member: mine, held_access_refs: heldBy(requester) }).member) refuse(wordsFor(space, 'refused', { how: howToJoin(space) }));
+  if (!memberNow({ space, subject: requester, member: mine, held_access_refs: heldBy(requester, mine) }).member) refuse(wordsFor(space, 'refused', { how: howToJoin(space) }));
   const types = new Map(memberTypesOf(space).map(type => [type.id, type.label]));
-  const members = rows.map(row => ({ row: row.value, now: memberNow({ space, subject: row.value.subject, member: row.value, held_access_refs: heldBy(row.value.subject) }) }))
+  const members = rows.map(row => ({ row: row.value, now: memberNow({ space, subject: row.value.subject, member: row.value, held_access_refs: heldBy(row.value.subject, row.value) }) }))
     .filter(({ now }) => now.member || input?.include_ended === true)
     .map(({ row, now }) => ({
       member_id: row.subject, name: row.name ?? null, member_type: row.member_type,
@@ -127,7 +132,7 @@ export function chooseTheNameIShowInASpace(input) {
   const { id, value: space } = readSpace(records, input?.space);
   const handed = readMember(records, id, subject);
   const existing = handed?.value ?? null;
-  const now = memberNow({ space, subject, member: existing, held_access_refs: heldAccessOf(records, space, subject, Date.now()) });
+  const now = memberNow({ space, subject, member: existing, held_access_refs: heldAccessOf(records, space, subject, Date.now(), emailVerified(input, subject, existing)) });
   if (!now.member) refuse(now.reason);
   return answered({ space: id, subject, name }, keepRow('member', rowId('member', id, subject), { ...existing, name }, handed));
 }
@@ -137,9 +142,9 @@ export function chooseTheNameIShowInASpace(input) {
 const POST_OWN_FIELDS = ['subject', 'author', 'space', 'posted_at', 'revision', 'idempotency_ref'];
 
 /** Refuses unless the person counts as a member of the space now, the one answer memberNow gives. */
-function refuseUnlessMember(records, id, space, subject) {
+function refuseUnlessMember(records, id, space, subject, input) {
   const member = readMember(records, id, subject)?.value ?? null;
-  const now = memberNow({ space, subject, member, held_access_refs: heldAccessOf(records, space, subject, Date.now()) });
+  const now = memberNow({ space, subject, member, held_access_refs: heldAccessOf(records, space, subject, Date.now(), emailVerified(input, subject, member)) });
   if (!now.member) refuse(now.reason);
 }
 
@@ -155,7 +160,7 @@ export function postInASpace(input) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) refuse('fields must be an object: what the post says.');
   const taken = POST_OWN_FIELDS.filter(name => name in fields);
   if (taken.length) refuse(`fields may not set ${taken.join(', ')}: the post sets those.`);
-  refuseUnlessMember(records, id, space, subject);
+  refuseUnlessMember(records, id, space, subject, input);
   const itemId = rowId('item', id, key);
   if (recordOf(records, KINDS.item, itemId)) return { space: id, subject, posted: false, item_id: itemId, replay: true };
   const value = { space: id, author: subject, fields, idempotency_ref: key, revision: 1, posted_at: new Date(Date.now()).toISOString() };
@@ -167,7 +172,7 @@ export function listASpacesPosts(input) {
   const records = recordsIn(input);
   const subject = subjectOf(input);
   const { id, value: space } = readSpace(records, input?.space);
-  refuseUnlessMember(records, id, space, subject);
+  refuseUnlessMember(records, id, space, subject, input);
   const items = rowsWithPrefix(records, 'item', prefixOf('item', id))
     .map(row => ({ item_id: row.id, author: row.value.author, fields: row.value.fields, posted_at: row.value.posted_at }))
     .sort((a, b) => (a.posted_at < b.posted_at ? 1 : -1));
@@ -187,7 +192,7 @@ export function listMySpacesAndEvents(input) {
     const id = row.value.space;
     const space = recordOf(records, KINDS.space, rowId('space', id))?.value;
     if (!space) continue;
-    const now = memberNow({ space, subject, member: row.value, held_access_refs: heldAccessOf(records, space, subject, Date.now()) });
+    const now = memberNow({ space, subject, member: row.value, held_access_refs: heldAccessOf(records, space, subject, Date.now(), emailVerified(input, subject, row.value)) });
     if (!now.member) continue;
     spaces.push({ space: id, title: space.title, label: space.label ?? null, member_type: row.value.member_type, state: now.state });
     for (const item of rowsWithPrefix(records, 'item', prefixOf('item', id))) {
@@ -217,7 +222,7 @@ export function handOverASpace(input) {
   const subject = subjectOf(input);
   const { id, value: space } = readSpace(records, input?.space);
   if (space.owner !== subject) refuse('Only the person who runs this space can hand it over.');
-  refuseUnlessMember(records, id, space, subject);
+  refuseUnlessMember(records, id, space, subject, input);
   const code = [...globalThis.crypto.getRandomValues(new Uint8Array(24))].map(byte => byte.toString(16).padStart(2, '0')).join('');
   const hash = codeHashOf(code);
   const expires_at = new Date(Date.now() + HANDOVER_DAYS * 86400000).toISOString();

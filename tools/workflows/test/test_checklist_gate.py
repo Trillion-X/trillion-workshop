@@ -561,6 +561,16 @@ class ReportAndSweep(GateCase):
         self.answers_from(report)
         self.assertEqual({r['check_id'] for r in self.rows()}, {'B1.Q2', 'B1.Q3'})
 
+    def test_current_pins_at_reads_pins_the_command_wraps_in_its_last_line(self):
+        bakery.write(self.lib / 'tools/checker_pins_wrapped.py', "import json\nprint(json.dumps({'result': {'pins': {'crust': 'p-crust-1', 'crumb': 'p-crumb-1'}, 'changed': []}}))\n")
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['current_pins_command'] = ['python3', '-I', '{library}/tools/checker_pins_wrapped.py']
+        schema['checkers']['current_pins_at'] = ['result', 'pins']
+        wrapped = bakery.write(self.lib / 'wrapped-pins-schema.json', json.dumps(schema))
+        code, out, _ = self.cli('answers-from-report', self.piece, '--json', self.clean_report(), schema=wrapped)
+        self.assertEqual(code, 0, out)
+        self.assertEqual({(r['check_id'], r['answer']) for r in out['rows']}, {('B1.Q1', 'pass'), ('B1.Q2', 'pass'), ('B1.Q3', 'pass')})
+
     def test_a_report_with_no_current_pins_command_is_a_plain_error(self):
         schema = json.loads(self.schema.read_text())
         del schema['checkers']['current_pins_command']
@@ -582,6 +592,19 @@ class ReportAndSweep(GateCase):
         self.assertEqual(out['options_not_fully_measured'], [], 'a failed rule is a measured one: the sweep row is recorded and the fault is listed')
         self.assertIn(('B1.Q4', 'm1-r2'), rows)
         self.assertEqual(len(list((self.piece / 'lane-a').glob('sweep-*-report.json'))), 1)
+
+    def test_a_sweep_whose_rule_no_checklist_item_names_records_only_the_checker_rows(self):
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['sweep']['rule'] = 'sweep-of-no-item'
+        own = bakery.write(self.lib / 'sweep-rule-of-no-item.json', json.dumps(schema))
+        (self.piece / 'lane-a/previews-round-2/m1-r2.txt').write_text('a BURNT loaf')
+        code, out, _ = self.cli('sweep', self.piece, '--previews', 'lane-a/previews-round-2', schema=own)
+        self.assertEqual(code, 1)
+        self.assertEqual(out['sweep_rows_recorded_for'], [])
+        self.assertEqual([f['option'] for f in out['faults_by_rule']['B1.Q1']], ['m1-r2'])
+        rows = self.rows()
+        self.assertNotIn('sweeper', {r['by'] for r in rows}, 'no checklist item carries the sweep rule, so the sweep records no row of its own')
+        self.assertIn('taste-checker', {r['by'] for r in rows})
 
     def test_the_sweep_lists_items_with_no_spec_and_refuses_a_missing_folder(self):
         (self.piece / 'lane-a/specs-round-2/m2.json').unlink()

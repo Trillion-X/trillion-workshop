@@ -48,8 +48,10 @@ before(() => {
   ffmpeg(['-f', 'lavfi', '-i', `color=black:s=${W}x${H}:d=3:r=${FPS}`, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
     '-t', '3', '-map', '0:v', '-map', '1:a', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
   const lines = [{ start: 0, end: 2, words: [
-    { text: 'AAAAAAAA', start: 0, end: 1 },
-    { text: 'BBBBBBBB', start: 1, end: 2 },
+    // Two words short enough to share one line at this size (8 letters each wrapped onto two centred lines, one above the
+    // other, so the left and right halves could not tell them apart).
+    { text: 'AAAA', start: 0, end: 1 },
+    { text: 'BBBB', start: 1, end: 2 },
   ] }];
   const ass = karaokeAss(lines, { highlight: '#ff0000', base: '#ffffff', size: 54, alignment: 5, marginV: 0, playResX: W, playResY: H });
   const edl = {

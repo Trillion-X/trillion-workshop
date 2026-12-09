@@ -162,7 +162,7 @@ def base_boxes(ctx, c, diffs):
     A result is {'heat', 'frames', 'from', 'to'} (video-frame count, overlay seconds), or {'heat': None, 'why', 'from', 'to'} when no frame qualified."""
     w, h = c['heat_width'], c['heat_height']
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
-    fps, t0 = ctx.info['fps'], ctx.overlay_t0 or 0.0
+    fps, t0 = ctx.info['fps'], ctx.overlay_t0
     alpha, ofps = ctx.overlay_alpha(), ctx.overlay_fps()
     ah, aw = alpha.shape[1:]
     covers = cover_spans(ctx, c)
@@ -226,7 +226,7 @@ def exit_note(r, t0, c):
 def base_run(ctx, c, base):
     """The placement findings from the base footage, time by time (see base_boxes)."""
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     diffs, why = base_diffs(ctx, c, base)
     if why:
         return side_balance(ctx, c) + [Finding(NAME, 'WARN', f'UNREACHED: {why}, so the placement of the graphics is not measured', data={'not_measured': True, 'unreached': True})]
@@ -259,7 +259,7 @@ def composite_heat(ctx, c):
     fps = ctx.info['fps']
     a = ctx.overlay_alpha()
     ofps = ctx.overlay_fps()
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     d = np.abs(np.diff(g, axis=0))
     heat, seen = np.zeros((h, w)), np.zeros((h, w))
     for k in range(len(d)):
@@ -274,7 +274,7 @@ def run(ctx):
     c = ctx.cfg['placement']
     w, h = c['heat_width'], c['heat_height']
     fw, fh = ctx.cfg['frame']['width'], ctx.cfg['frame']['height']
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     base = base_footage(ctx, c)
     if base:      # the motion under a graphic is a property of the footage: read it from the base, so a graphic that covers the frame hides nothing
         return base_run(ctx, c, base)

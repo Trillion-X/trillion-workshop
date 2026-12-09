@@ -1,0 +1,105 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "checks_refuse_a_cut_no_one_kept",
+  "why": "When no kept thing named this run's edit step, checks#gather answered made_by_this_run false with no lip_sync_ready or clip_quality_ready and routed to checks#after-lips, which failed with binding-missing: steps.checks#gather found nothing at output.clip_quality_ready, a missing binding instead of the cause (run 1796769923, Dec 9 2026). The gather now routes that answer to checks#gather#no-kept-cut, which refuses with \"no kept cut for <identity>\" and the reason it found.",
+  "steps": [
+    {
+      "step": "checks#gather",
+      "original_step_sha256": "8db7b36d4e04e9b39af095470c48c64c68f4537466661c4e3662a0a1c7d454c0",
+      "corrected_step_sha256": "5a2d136f1367b67bff2236473d9c77a602d8910693ffde630997b97f664e0948",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    route = 'after-lips'\n    if answer.get('piece_format_refused'):",
+          "text_after": "    route = 'after-lips'\n    if answer.get('made_by_this_run') is False:\n        # no kept thing names this run's edit step: refuse in those words (no-kept-cut), never fall through to a missing binding\n        route = 'no-kept-cut'\n        answer = dict(answer, no_kept_cut_error='no kept cut for ' + str(answer.get('cut')) + ': '\n                      + '; '.join(str(item.get('why')) for item in answer.get('not_run') or [] if isinstance(item, dict)))\n    elif answer.get('piece_format_refused'):"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "gather_route"
+          ],
+          "value_before": {
+            "enum": [
+              "piece-format-refused",
+              "lip-sync",
+              "after-lips"
+            ]
+          },
+          "value_after": {
+            "enum": [
+              "piece-format-refused",
+              "lip-sync",
+              "after-lips",
+              "no-kept-cut"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "no_kept_cut_error"
+          ],
+          "value_after": {
+            "type": "string",
+            "description": "Why the cut is not measured: no kept thing of kind cut or render names this run's edit step for its identity"
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#gather#no-kept-cut",
+      "added_step": {
+        "id": "checks#gather#no-kept-cut",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "checks#gather",
+              "path": "output.no_kept_cut_error"
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "86773fe214cff491f17410afa2b5d1dc71feeecd28cbb0fca58d91d1e469e448"
+    },
+    {
+      "edges_changed": [
+        {
+          "after": {
+            "from": "checks#gather",
+            "kind": "on_result",
+            "to": "checks#gather#no-kept-cut",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.gather_route"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": "no-kept-cut"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

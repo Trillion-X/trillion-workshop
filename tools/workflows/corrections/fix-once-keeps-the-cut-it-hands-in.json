@@ -1,0 +1,265 @@
+{
+  "recipe": "workflow:make-one-piece-checks-fix-once",
+  "source_key": "fix_once_keeps_the_cut_it_hands_in",
+  "why": "The fix loop's edit#fix hands in a new cut that the re-gather measures only when a kept thing names this run's edit step; nothing kept it as part of handing it in, and its recipe and inputs were not kept for after the run. edit#fix#keep keeps it with its recipe through the one keeper before checks#regather, and the re-gather refuses a cut no one kept with \"no kept cut for <identity>\" instead of a missing binding.",
+  "steps": [
+    {
+      "step": "edit#fix#keep",
+      "added_step": {
+        "id": "edit#fix#keep",
+        "kind": "ask",
+        "config": {
+          "name": "sh",
+          "context": {
+            "step_id": "edit#fix#keep",
+            "title": "Keep the cut the edit step handed in, with the recipe it can be made again from"
+          },
+          "input": {
+            "do": "Keep each cut the step that handed it in made (edit#fix: the first with an answer), through the one keeper (keep_first: the Files sender, then workflow:keep-a-thing): every recipe file the answer names (edit, plan_file, receipt, timeline, words, geometry, spec, lut_file) and every source file its edit names go to Files by identity (a source Files already holds sends no byte), and each cut is kept as the owner's deliverable with facts.made_by_run naming that step and facts.recipe (cut-recipe/1) naming every file by identity, so the cut can be made again after its run's scratch is gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks.",
+            "argv": [
+              "-c",
+              "exec python3 -I \"$HOME/dev/ai-command-center/.claude/hooks/lib/keep_a_handed_cut.py\""
+            ],
+            "stdin": {
+              "$kind": "binding",
+              "resolve_nested_bindings": true,
+              "select": {
+                "from": "literal",
+                "value": 0
+              },
+              "transform": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "run": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "start",
+                            "path": "start_id"
+                          }
+                        },
+                        "owner": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "steps",
+                            "key": "read-records#rows",
+                            "path": "output.database"
+                          }
+                        },
+                        "order": [
+                          "edit#fix"
+                        ],
+                        "handed": {
+                          "edit#fix": {
+                            "$kind": "binding",
+                            "omit_if_missing": true,
+                            "select": {
+                              "from": "steps",
+                              "key": "edit#fix",
+                              "path": "output"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "submit": {
+              "type": "object",
+              "required": [
+                "kept",
+                "step",
+                "cuts",
+                "recipe"
+              ],
+              "properties": {
+                "kept": {
+                  "type": "boolean"
+                },
+                "step": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "cuts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^1f:[0-9a-f]{64}$"
+                  }
+                },
+                "recipe": {
+                  "type": "object",
+                  "description": "cut-recipe/1: made_by, root, files [{role, identity, bytes, file_name}], sources [{path, named_at, identity, bytes}], not_found, renderer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "b1b4f80bdfa61f4904c69a4ae7e0f8dc2d5828925e4012499b24a888bc239b39"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "checks#regather",
+            "from": "edit#fix#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          "after": {
+            "to": "edit#fix#keep",
+            "from": "edit#fix#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "after": {
+            "from": "edit#fix#keep",
+            "kind": "always",
+            "to": "checks#regather"
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#regather",
+      "original_step_sha256": "f25d3bc095f9cda71071ded553475dc9b180f1a09d7dbe9998e16950716c97d2",
+      "corrected_step_sha256": "6f0cfaf2a81a72fbbdad8f0d67fed6e718573154bf6e615e39b8a6ee0f5555e4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    route = 'after-lips'\n    if answer.get('piece_format_refused'):",
+          "text_after": "    route = 'after-lips'\n    if answer.get('made_by_this_run') is False:\n        # no kept thing names this run's edit step: refuse in those words (no-kept-cut), never fall through to a missing binding\n        route = 'no-kept-cut'\n        answer = dict(answer, no_kept_cut_error='no kept cut for ' + str(answer.get('cut')) + ': '\n                      + '; '.join(str(item.get('why')) for item in answer.get('not_run') or [] if isinstance(item, dict)))\n    elif answer.get('piece_format_refused'):"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "gather_route"
+          ],
+          "value_before": {
+            "enum": [
+              "piece-format-refused",
+              "lip-sync",
+              "after-lips"
+            ]
+          },
+          "value_after": {
+            "enum": [
+              "piece-format-refused",
+              "lip-sync",
+              "after-lips",
+              "no-kept-cut"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "no_kept_cut_error"
+          ],
+          "value_after": {
+            "type": "string",
+            "description": "Why the cut is not measured: no kept thing of kind cut or render names this run's edit step for its identity"
+          }
+        }
+      ]
+    },
+    {
+      "step": "checks#regather#no-kept-cut",
+      "added_step": {
+        "id": "checks#regather#no-kept-cut",
+        "kind": "fail",
+        "config": {
+          "error": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "checks#regather",
+              "path": "output.no_kept_cut_error"
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "8446212f113d35f4258625870707c7bdaffaf22ac22bfc2b19af2c09c10e62ee"
+    },
+    {
+      "edges_changed": [
+        {
+          "after": {
+            "from": "checks#regather",
+            "kind": "on_result",
+            "to": "checks#regather#no-kept-cut",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.gather_route"
+              },
+              "transform": [
+                {
+                  "op": "op:core.equals",
+                  "args": {
+                    "value": "no-kept-cut"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

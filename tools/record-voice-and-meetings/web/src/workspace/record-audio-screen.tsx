@@ -29,7 +29,7 @@ import { MeetingNotesSettings, type MeetingNotesChange } from '../../../show/Mee
 import { AiInstructionsSettings, type AiInstructionsChange } from '../../../show/AiInstructionsSettings';
 import manifest from '../../../../record-audio/things-to-store-and-run.json';
 import visualDatabase from '../../../../keep-lists-of-rows/source-data/published-for-every-consumer.json';
-import { partManifestFeeds, partManifestInputValues } from './part-records';
+import { partManifestFeeds, partManifestInputValues } from '../../../../records-door/show/part-records';
 import {
   readInputValue,
   showMissing,
@@ -41,7 +41,7 @@ import {
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { keepAdhocRecordingEvent } from './adhoc-recording-event';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { recordConfigurationSource } from './record-configurations';
+import { recordConfigurationSource } from '../../../../keep-lists-of-rows/show/workspace/record-configurations';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import './recordings';
 import { preferredMicrophone } from './recording-widgets';

@@ -38,6 +38,10 @@
        "type": "string",
        "description": "The space's id, the last part of its record:space row id"
       },
+      "email_verified": {
+       "type": "boolean",
+       "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+      },
       "subject": {
        "type": "string",
        "description": "The person, the way the space and your access rules name them"
@@ -498,6 +502,10 @@
             "type": "string",
             "description": "The space's id, the last part of its record:space row id"
           },
+          "email_verified": {
+           "type": "boolean",
+           "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+          },
           "subject": {
             "type": "string",
             "description": "The person, the way the space and your access rules name them"
@@ -733,6 +741,10 @@
             "type": "string",
             "description": "The space's id, the last part of its record:space row id"
           },
+          "email_verified": {
+           "type": "boolean",
+           "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+          },
           "subject": {
             "type": "string",
             "description": "The person, the way the space and your access rules name them"
@@ -940,6 +952,10 @@
         ],
         "additionalProperties": false,
         "properties": {
+          "email_verified": {
+           "type": "boolean",
+           "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+          },
           "subject": {
             "type": "string",
             "description": "The person, the way the space and your access rules name them"
@@ -1161,6 +1177,10 @@
           "space": {
             "type": "string",
             "description": "The space's id, the last part of its record:space row id"
+          },
+          "email_verified": {
+           "type": "boolean",
+           "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
           },
           "subject": {
             "type": "string",
@@ -2071,6 +2091,10 @@
        "type": "string",
        "description": "The space's id, the last part of its record:space row id"
       },
+      "email_verified": {
+       "type": "boolean",
+       "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+      },
       "subject": {
        "type": "string",
        "description": "The person, the way the space and your access rules name them"
@@ -2305,6 +2329,10 @@
        "type": "string",
        "description": "The space's id, the last part of its record:space row id"
       },
+      "email_verified": {
+       "type": "boolean",
+       "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
+      },
       "subject": {
        "type": "string",
        "description": "The person, the way the space and your access rules name them"
@@ -2520,6 +2548,10 @@
       "space": {
        "type": "string",
        "description": "The space's id, the last part of its record:space row id"
+      },
+      "email_verified": {
+       "type": "boolean",
+       "description": "true when you have verified the subject's email, so a purchase under that email counts as theirs"
       },
       "subject": {
        "type": "string",

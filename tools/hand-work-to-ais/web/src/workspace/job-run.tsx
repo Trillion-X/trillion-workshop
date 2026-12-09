@@ -31,7 +31,7 @@ import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
-import { BoardOf } from './board-of';
+import { BoardOf } from '../../../../organize-the-sidebar/show/workspace/board-of';
 import { graphAsBoardSource } from '../graph-board-source.mjs';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

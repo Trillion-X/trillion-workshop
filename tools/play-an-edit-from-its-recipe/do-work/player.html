@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Play this edit</title>
+<style>
+  :root { color-scheme: dark; --ink: #f2efe8; --quiet: #a8a398; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  main { display: flex; gap: 24px; height: 100dvh; padding: 20px; }
+  #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: 6px; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; overflow: hidden; }
+  #main, .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+  .layer { background: transparent; pointer-events: none; }
+  .image { position: absolute; display: none; pointer-events: none; }
+  aside { flex: 1; min-width: 280px; max-width: 520px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  .quiet { color: var(--quiet); margin: 0; }
+  .bar { display: flex; align-items: center; gap: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--quiet); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #play { min-width: 84px; background: var(--accent); color: #1c1b19; border-color: var(--accent); font-weight: 650; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  #clock { font-variant-numeric: tabular-nums; color: var(--quiet); min-width: 110px; text-align: right; }
+  ol { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  li button { width: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 8px 12px; }
+  li button[aria-current=true] { background: var(--panel); box-shadow: inset 3px 0 var(--accent); }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #3b2a05; color: var(--accent); }
+  .num { color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .notes p { margin: 0 0 4px; }
+  @media (max-width: 760px) { main { flex-direction: column; overflow: auto; height: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="viewport" role="region" aria-label="The edit, playing from its source clips"><div id="stage"></div></div>
+  <aside>
+    <h1 id="title">Play this edit</h1>
+    <p class="quiet" id="what"></p>
+    <div class="bar">
+      <button id="play" type="button">Play</button>
+      <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the edit">
+      <span id="clock" aria-live="off">0.0 / 0.0 s</span>
+    </div>
+    <ol id="list" aria-label="Segments of the edit"></ol>
+    <div class="notes" id="notes"></div>
+  </aside>
+</main>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
+  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what');
+  what.textContent = 'Preparing the preview: only the segments that changed since the last one are made.';
+  const plan = await (await fetch('/plan.json')).json();
+  const W = plan.width, H = plan.height;
+  stage.style.width = `${W}px`; stage.style.height = `${H}px`;
+
+  function fit() {
+    const room = viewport.parentElement;
+    const scale = Math.min(Math.max(240, room.clientHeight - 40) / H, Math.max(200, room.clientWidth - 340) / W);
+    stage.style.transform = `scale(${scale})`;
+    viewport.style.width = `${W * scale}px`; viewport.style.height = `${H * scale}px`;
+  }
+  addEventListener('resize', fit); fit();
+
+  // One video holds the picture and the narration, so one clock drives both and a seek moves both.
+  const main = make('video', { id: 'main', src: '/preview.mp4', preload: 'auto', playsInline: true });
+  stage.append(main);
+  const overlays = plan.overlays.map(row => {
+    const video = make('video', { className: 'layer', muted: true, playsInline: true, preload: 'auto', src: `/m/${row.media}` });
+    video.muted = true; video.style.display = 'none';
+    stage.append(video);
+    return { ...row, video };
+  });
+  const images = plan.images.map(row => {
+    const img = make('img', { className: 'image', src: `/m/${row.media}`, alt: '' });
+    Object.assign(img.style, { left: `${row.x}px`, top: `${row.y}px` });
+    if (row.w) img.style.width = `${row.w}px`;
+    stage.append(img);
+    return { ...row, img };
+  });
+  await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
+  const total = main.duration;
+  scrub.max = String(Math.round(total * 1000));
+
+  function syncLayers() {
+    const time = main.currentTime;
+    images.forEach(row => { row.img.style.display = time >= row.start && time < row.end ? 'block' : 'none'; });
+    overlays.forEach(row => {
+      const layerTime = time - row.start;
+      if (layerTime < 0) { row.video.style.display = 'none'; if (!row.video.paused) row.video.pause(); return; }
+      row.video.style.display = 'block';
+      if (!row.video.seeking && Math.abs(row.video.currentTime - layerTime) > 0.08) row.video.currentTime = layerTime;
+      if (!main.paused && row.video.paused && layerTime < row.video.duration) row.video.play().catch(() => {});
+      if (main.paused && !row.video.paused) row.video.pause();
+    });
+    const index = plan.segments.reduce((at, segment, i) => (segment.start <= time + 1e-3 ? i : at), 0);
+    list.querySelectorAll('button').forEach((button, i) => { if (i === index) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
+    if (document.activeElement !== scrub) scrub.value = String(Math.round(time * 1000));
+    clock.textContent = `${time.toFixed(1)} / ${total.toFixed(1)} s`;
+    playButton.textContent = main.paused ? 'Play' : 'Pause';
+  }
+  // The layers follow the picture's own time every animation frame, and at once on a seek, play or pause.
+  (function keepUp() { syncLayers(); requestAnimationFrame(keepUp); })();
+  ['seeked', 'play', 'pause', 'ended'].forEach(name => main.addEventListener(name, syncLayers));
+
+  plan.segments.forEach(segment => {
+    const li = make('li');
+    const button = make('button', { type: 'button' });
+    button.append(make('span', { textContent: segment.id }), make('span', { className: 'tag', textContent: segment.change ? segment.change.replace('-segment', '') : '', hidden: !segment.change }), make('span', { className: 'num', textContent: `${segment.start.toFixed(1)} s` }));
+    button.addEventListener('click', () => { main.currentTime = segment.start; });
+    li.append(button); list.append(li);
+  });
+  const prepared = plan.prepared;
+  what.textContent = `${plan.segments.length} segments, ${total.toFixed(1)} seconds, 540p. ${prepared.rendered.length} of ${prepared.segments} segments were made for this version (${prepared.rendered.join(', ') || 'none'}); ${prepared.reused} came from the cache. No full video is exported.`;
+  const notes = $('notes');
+  const note = text => notes.append(make('p', { className: 'quiet', textContent: text }));
+  if (plan.removed.length) note(`Removed since the parent edit: ${plan.removed.join(', ')}.`);
+  if (plan.missing.length) note(`Files the edit names that were not found: ${plan.missing.join(', ')}.`);
+  note('Narration here is laid at its recorded level; the final render sets the mastered loudness.');
+
+  playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
+  scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
+  addEventListener('keydown', event => {
+    if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
+    if (event.key === ' ') { event.preventDefault(); playButton.click(); }
+    if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
+    if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
+  });
+  window.__player = { main, overlays, plan, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), total };
+})();
+</script>
+</body>
+</html>

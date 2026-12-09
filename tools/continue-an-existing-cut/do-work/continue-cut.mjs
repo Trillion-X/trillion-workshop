@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dependencySettings, prepareNodeDependencies } from './prepare-dependencies.mjs';
 // apply-operations lives with the other correction phases; the two modules import each other only for functions used at call time.
-import { continueByOperations } from './prepare-revision.mjs';
+import { continueByOperations, renderFinalOfRevision } from './prepare-revision.mjs';
 
 const CUTTER = 'tools/assemble-a-plan-into-a-cut/do-work/assemble.py';
 const PHASES = new Set(['inspect', 'prepare-runtime', 'inspect-streams', 'timeline', 'lay-out', 'storyboard', 'storyboard-samples', 'keep-storyboard', 'resume-quality', 'build', 'build-checkpoint', 'render-checkpoint', 'keep-checkpoint']);
@@ -329,10 +329,12 @@ export function continueCut({ jobFile, phase, out }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json | operations.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|render-checkpoint|keep-checkpoint|apply-operations --out <new check output folder>');
+    if (args.length !== 6 || args[0] !== '--job' || args[2] !== '--phase' || args[4] !== '--out') refuse('Usage: continue-cut.mjs --job <committed job.json | operations.json> --phase inspect|prepare-runtime|inspect-streams|timeline|lay-out|storyboard|storyboard-samples|keep-storyboard|resume-quality|build|build-checkpoint|render-checkpoint|keep-checkpoint|apply-operations|render-final --out <new check output folder>');
     // apply-operations: the job is an operations file on the cut's saved edit (prepare-revision.mjs continueByOperations).
+    // render-final: the job is the operations-applied.json of a previewed revision the person accepted (renderFinalOfRevision).
     const result = args[3] === 'apply-operations'
       ? continueByOperations({ operationsFile: resolve(args[1]), out: resolve(args[5]) })
+      : args[3] === 'render-final' ? renderFinalOfRevision({ receiptFile: resolve(args[1]), out: resolve(args[5]) })
       : continueCut({ jobFile: args[1], phase: args[3], out: args[5] });
     console.log(JSON.stringify({ result }));
     if (!result.ok) process.exitCode = 1;

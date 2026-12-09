@@ -45,7 +45,7 @@ test('no two offered screens claim the same address', () => {
 // The page opens an offered row by its screen.kind through tool-screen.tsx SHOWS; a kind a tool may offer that SHOWS
 // does not draw would open as "This tool has no screen here" (a parts board did, 9:05 PM Nov 21).
 test('every kind a tool offers is one the page draws straight from its row', () => {
-  const source = readFileSync(new URL('../web/src/workspace/tool-screen.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../screens/web/src/workspace/tool-screen.tsx', import.meta.url), 'utf8');
   const table = source.match(/const SHOWS: Record<string, Show> = \{([^}]*)\}/);
   assert.ok(table, 'tool-screen.tsx has no SHOWS table');
   assert.doesNotMatch(source, /own\??\.screen\??\.kind\s*[!=]==/, 'tool-screen.tsx filters offered rows by a kind list of its own');

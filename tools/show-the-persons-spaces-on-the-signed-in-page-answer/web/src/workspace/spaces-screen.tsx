@@ -60,7 +60,7 @@ import type { ThreadAction, ThreadPost } from '../../../../ui/show/coss/thread';
 import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import type { Ref as Mention } from '../../../../ui/show/mention-field';
 import { RecordChipProvider, keptMentions } from '../../../../ui/show/record-chip';
-import { useMentionChips, useMentions } from './mentions';
+import { useMentionChips, useMentions } from '../../../../find-anything-from-one-box/show/workspace/mentions';
 import { CommandPalette, type CommandPaletteItem } from '../../../../ui/show/command-palette';
 import { CollectionHeader } from '../../../../ui/show/collection-header';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
@@ -85,7 +85,7 @@ import type { RuleBuilderFact, RuleBuilderOption, RuleBuilderProblem, RuleBuilde
 import { later, lazyPart } from '../../../../ui/show/load-later/later';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
-import spaceKinds from './space-kinds.json';
+import spaceKinds from '../../../../keep-goals-and-focus/web/src/workspace/space-kinds.json';
 import spaceActions from './space-actions.json';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { itemAddressOf, replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
@@ -96,7 +96,7 @@ import spaceSettings from '../space-settings.json';
 import reactionChoices from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 import type { Reaction } from '../../../../ui/show/reactions/ReactionRow';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { focusOn } from './scope-focus';
+import { focusOn } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { mountSpacesPlanGate } from './spaces-plan-gate';
@@ -105,7 +105,7 @@ import { keepFiles, readPastedLink, wordsWithLinks } from '../../../../messages-
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { partPlacesOf, type CommunityView, type TurnedOn } from './community-places';
-import { rememberParts } from './pursuit-parts';
+import { rememberParts } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-parts';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { parseSpaceInviteEmails } from './space-create-recipients.mjs';
 import { offerWalkthroughDefinitions } from '../../../../guided-overlay/show/walkthrough-events';
@@ -481,14 +481,14 @@ const ROADS: Record<string, (road: Road, context: Context, verbs: Verbs) => Prom
     const named = road.words ? words(road.words, context) : null;
     if (named) {
       const anchor = document.activeElement;
-      (await import('./sharing-sheet')).openSharing(named, { title: (context.space as { title?: string } | undefined)?.title, anchor });
+      (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(named, { title: (context.space as { title?: string } | undefined)?.title, anchor });
       return null;
     }
     const picked = context.picked as { record_id?: string; file?: string; title?: string } | undefined;
     const record = picked?.record_id ?? (picked?.file ? `file:${picked.file}` : null);
     if (!record) throw new Error('Pick one thing to share.');
     const anchor = document.activeElement;
-    (await import('./sharing-sheet')).openSharing(record, { title: picked?.title, anchor });
+    (await import('../../../../open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet')).openSharing(record, { title: picked?.title, anchor });
     return null;
   },
   screen: async (road, context, verbs) => {
@@ -1636,7 +1636,7 @@ function ScreenPlace({ id, tool }: { id: string; tool: string }) {
     if (!element) return undefined;
     let unmount: (() => void) | null = null;
     let gone = false;
-    void Promise.all([import('./tool-screen'), import('./screen-mounts')]).then(([module, mounts]) => { if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: tool, space_id: id } }, mounts.screens); });
+    void Promise.all([import('../../../../screens/web/src/workspace/tool-screen'), import('./screen-mounts')]).then(([module, mounts]) => { if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: tool, space_id: id } }, mounts.screens); });
     return () => { gone = true; unmount?.(); };
   }, [id, tool]);
   return <Container ref={host} layout="vertical" flex="1" minHeight="0" />;

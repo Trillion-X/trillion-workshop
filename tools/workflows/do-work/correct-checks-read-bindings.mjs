@@ -1,7 +1,9 @@
 /** Correct only the named steps of one recipe, one reviewed correction record at a time: the unexecuted checks gather program and
  * its input bindings, the input keys a tool step carries that its tool's input schema refuses, moved to its context
  * (`input_keys_moved_to_context`), or reviewed changes at named paths of a step (`changes`: a text replaced once, a value set or
- * removed). A record in ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes. The recipe's declared Files allowance, all edges, other steps,
+ * removed), a reviewed step added (`added_step`) or reviewed edges moved, removed or added (`edges_changed`). A record in
+ * ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes, and each
+ * edge it changes exactly as it was. The recipe's declared Files allowance, every edge and step a record does not name,
  * permissions, approval rules and measurement limits remain the original owner's values.
  */
 import fs from 'node:fs';
@@ -64,13 +66,17 @@ function changeGather(step,rule) {
 function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
+  // A key reaches into an object by its name and into a list by its position (a whole number written as text, such as the
+  // program text of an inline step at config.input.argv.2); a list's value is only ever replaced, never removed.
+  const reaches=(holder,key)=>holder&&typeof holder==='object'&&Object.hasOwn(holder,key)&&(!Array.isArray(holder)||/^(0|[1-9]\d*)$/.test(key));
   let holder=step;
   for(const key of path.slice(0,-1)) {
-    if(!holder||typeof holder!=='object'||Array.isArray(holder)||!Object.hasOwn(holder,key))throw new Error('change_path_missing');
+    if(!reaches(holder,key))throw new Error('change_path_missing');
     holder=holder[key];
   }
-  if(!holder||typeof holder!=='object'||Array.isArray(holder))throw new Error('change_path_missing');
+  if(!holder||typeof holder!=='object')throw new Error('change_path_missing');
   const key=path.at(-1);
+  if(Array.isArray(holder)&&!reaches(holder,key))throw new Error('change_path_missing');
   if(Object.hasOwn(change,'text_before')) {
     const text=holder[key];
     if(typeof text!=='string'||typeof change.text_before!=='string'||!change.text_before||typeof change.text_after!=='string'
@@ -81,18 +87,68 @@ function changeAtPath(step,change) {
   const had=Object.hasOwn(holder,key);
   if(had!==Object.hasOwn(change,'value_before')||(had&&!same(holder[key],change.value_before)))throw new Error('change_value_changed');
   if(Object.hasOwn(change,'value_after'))holder[key]=structuredClone(change.value_after);
+  else if(Array.isArray(holder))throw new Error('change_list_value_removed');
   else delete holder[key];
+}
+
+/** A reviewed step the recipe does not hold yet (`added_step`, its id the part's `step`): added once. A step of that id that is
+ * not exactly the reviewed one is refused, never overwritten. */
+function addStep(steps,part) {
+  const step=part.added_step;
+  if(!step||typeof step!=='object'||step.id!==part.step||hash(step)!==part.corrected_step_sha256)throw new Error('added_step_differs');
+  const found=steps.filter(held=>held.id===part.step);
+  if(found.length===1&&hash(found[0])===part.corrected_step_sha256)return false;
+  if(found.length)throw new Error('step_changed');
+  steps.push(structuredClone(step));
+  return true;
+}
+
+/** Reviewed changes to a workflow's edges (`edges_changed`, each {before?, after?}): an edge `before` is found exactly once and
+ * replaced by `after`, or removed when there is no `after`; an `after` with no `before` is added. A record already applied (every
+ * `after` there once, no `before` left) changes nothing; an edge in any other state is refused, and nothing is written. */
+function changeEdges(edges,part) {
+  const list=part.edges_changed;
+  if(!Array.isArray(list)||!list.length||list.some(change=>!change||typeof change!=='object'||(change.before===undefined&&change.after===undefined)))
+    throw new Error('edges_changed_required');
+  const count=edge=>edges.filter(held=>same(held,edge)).length;
+  if(list.every(change=>(change.after===undefined||count(change.after)===1)&&(change.before===undefined||count(change.before)===0)))return false;
+  for(const change of list) {
+    if(change.after!==undefined&&count(change.after)!==0)throw new Error('edge_changed');
+    if(change.before===undefined) {
+      edges.push(structuredClone(change.after));
+      continue;
+    }
+    if(count(change.before)!==1)throw new Error('edge_changed');
+    const at=edges.findIndex(held=>same(held,change.before));
+    if(change.after===undefined)edges.splice(at,1);
+    else edges[at]=structuredClone(change.after);
+  }
+  return true;
 }
 
 /** The definition with each step a record names corrected: a record names one step (its fields at the top) or several of one
  * recipe (`steps`, each with its own hashes). A step already corrected is left alone; a step that is neither the reviewed
- * original nor the corrected step is refused, and nothing is written. */
+ * original nor the corrected step is refused, and nothing is written. A part may instead add a reviewed step (`added_step`)
+ * or change the workflow's edges (`edges_changed`), each applied once by the same rule. */
 export function correctedDefinition(before,rule) {
   const definition=structuredClone(before);
   if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
   let changed=false;
   for(const part of rule.steps??[rule]) {
-    const matches=definition.steps.filter(step=>step.id===part.step);
+    // `inside` names a workflow the recipe carries in its `uses` (a step of that inline workflow); without it the step is the recipe's own.
+    const holders=part.inside===undefined?[definition]:(definition.uses??[]).filter(used=>used?.id===part.inside);
+    if(holders.length!==1||!Array.isArray(holders[0].steps))throw new Error('inside_workflow_missing_or_duplicated');
+    const {steps,edges}=holders[0];
+    if(part.edges_changed!==undefined) {
+      if(!Array.isArray(edges))throw new Error('definition_shape_changed');
+      changed=changeEdges(edges,part)||changed;
+      continue;
+    }
+    if(part.added_step!==undefined) {
+      changed=addStep(steps,part)||changed;
+      continue;
+    }
+    const matches=steps.filter(step=>step.id===part.step);
     if(matches.length!==1)throw new Error('step_missing_or_duplicated');
     const step=matches[0];
     if(hash(step)===part.corrected_step_sha256)continue;

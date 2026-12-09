@@ -1,0 +1,15 @@
+{
+  "id": "move:workspace-screens-sharing-sheet-to-its-owners",
+  "about": "The sharing sheet the menu bar and the signed-in workspace open leaves the retired workspace app by job (dec8-d5, Dec 9 2026): the sheet, its note-share plan and words and the space-open link to tool:open-the-sharing-sheet-for-a-record-preview-the-copy; share-anything.ts to tool:share-anything; the mail accounts to tool:read-and-write-mail, whose provider rows they read; the note list menu to tool:show-the-media-library-and-search-what-was, whose notes list reads it. Each is named public where another tool imports it.",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx", "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/sharing-sheet.tsx" },
+    { "from": "tools/workspace-screens/web/src/workspace/note-share-plan.mjs", "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/note-share-plan.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/note-share.json", "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/note-share.json" },
+    { "from": "tools/workspace-screens/web/src/space-open.mjs", "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/space-open.mjs" },
+    { "from": "tools/workspace-screens/web/src/space-open.json", "to": "tools/open-the-sharing-sheet-for-a-record-preview-the-copy/web/src/workspace/space-open.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/share-anything.ts", "to": "tools/share-anything/show/workspace/share-anything.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/mail-accounts.ts", "to": "tools/read-and-write-mail/show/workspace/mail-accounts.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/note-list-menu.json", "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list-menu.json" }
+  ],
+  "replaces": []
+}

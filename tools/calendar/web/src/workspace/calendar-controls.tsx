@@ -6,7 +6,7 @@ import { CalendarControls as SharedCalendarControls, type CalendarControlsProps 
 import calendarData from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar.json';
 import spaceSettings from '../space-settings.json';
 import { calendarSelectionSourceId } from '../../../../keep-my-calendar-in-my-accounts-own-records-with-its-lists-files/src/calendar-connections.mjs';
-import words from './calendar-controls.json';
+import words from '../../../../name-my-next-commitment/show/workspace/calendar-controls.json';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { ArrangedContents } from '../../../../screen-arrangement/show/ArrangedContents';
 import type { AvailabilityLinksProps } from '../../../../calendar-booker/show/AvailabilityLinks';

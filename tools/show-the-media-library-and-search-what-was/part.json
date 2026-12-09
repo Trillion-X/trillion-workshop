@@ -1,4 +1,9 @@
 {
+  "public": [
+    "web/src/workspace/note-list-menu.json",
+    "web/src/workspace/media-transcribe.ts",
+    "web/src/workspace/note-actions.ts"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ],

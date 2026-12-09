@@ -19,7 +19,6 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { parseColour, toLinear, colourOf, contrast, screenLookScheme } from './look-scheme.mjs';
-import { timeZoneName } from '../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs';
 export { colourOf, contrast, screenLookScheme };
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -75,8 +74,15 @@ export function startOfDay(instant, zone) {
     const wall = wallOf(instant, zone);
     return instant - ((wall.h * 60 + wall.min) * 60 + wall.s) * 1000 - instant % 1000;
 }
+/** Whether `zone` is a time zone name the platform knows (a name like Europe/London or UTC; a clock offset such as +05:00
+ *  is not a name). The platform's own Intl answers, so a page that reads a plan carries no scheduling engine for it. */
 export function isTimeZone(zone) {
-    return timeZoneName({ value: zone }) !== null;
+    if (typeof zone !== 'string' || zone === '') return false;
+    try {
+        return !/^[+-]/.test(new Intl.DateTimeFormat(undefined, { timeZone: zone }).resolvedOptions().timeZone);
+    } catch {
+        return false;
+    }
 }
 // ---------------------------------------------------------------------------------------------------------------------
 // The sun (the standard low-precision solar position formulae: mean anomaly, ecliptic longitude, declination and the

@@ -1,4 +1,7 @@
 {
+  "public": [
+    "src/passkey-authority.json"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

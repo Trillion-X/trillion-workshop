@@ -1,3 +1,3 @@
 {
-  "public": ["DATA.json", "read-data/composition.mjs", "screen.mjs", "main.mjs", "do-work/prepare-tool-save.mjs"]
+  "public": ["DATA.json", "read-data/composition.mjs", "screen.mjs", "main.mjs", "do-work/prepare-tool-save.mjs", "show/workspace/felt-speed.ts"]
 }

@@ -15,3 +15,12 @@ A person's goals and what the app is focused on. The Home screen that keeps goal
 | `moved-from.json` | Where `pursuit-hierarchy-view.mjs` came from and the identity of its bytes |
 | `what-this-tool-does-and-how-to-run-it.json` | The row `tool:order-my-goals-under-the-goals-they-serve`, with a sample run that shows two goals under the one they serve |
 | `README.md` | This file |
+
+## The Focus, moved from the retired workspace app (dec8-d7, Dec 9 2026)
+
+Files under `web/src/workspace/`, public in `part.json`.
+
+| File | Purpose |
+|------|---------|
+| `scope-focus.ts`, `focus.json` | The workspace's Focus: one pursuit or space (or Everything) the whole app is about. `loadScopeFocus()` reads the saved levels once from the workspace record `rule-filter::focus-chain` (`/work/api/records`), and every change is merged into it there; no dimension is offered, since the values a focus picks from (`/work/api/scope/values`) have no owner in the engine; `focusChoices()` the dimensions with their values; `focusNow()`; `onFocusChange(listener)`; `focusOn(param, id)` sets it (opening a space you are in does, `spaces-screen.tsx`); every change tells `api.ts` `narrowListsBy` and reads every open screen again. `focus.json` holds the switcher's words, drawn by the shared `FocusEditor` at the top of the sidebar (`surfaces.json` `sidebar_header_content_host`). |
+| `space-kinds.json` | How each kind of thing, kind of space, origin, work state, invite state and place inside a space reads (Messages, Files, Board, Calendar: a place naming `screen` is that app screen narrowed to the space), how the places a space's turned-on parts add are named and when they show (`turned_on_places`), and which Focus dimension opening a space sets (`focus_param`). |

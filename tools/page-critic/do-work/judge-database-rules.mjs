@@ -17,6 +17,18 @@
 //
 //   node judge-database-rules.mjs < { "rubrics": [...], "subjects": [...] }     prints the report as JSON
 //
+//   import { judgeNamedRules } from '.../judge-database-rules.mjs';
+//   await judgeNamedRules({ rules: ['grade_rule:<id>', ...], rules_in, subjects, readRows })
+//   -> the report above, plus held (no finding and no refused rule) and problems (each finding's says and each refusal's why)
+//   node judge-database-rules.mjs < { "rules": [...], "rules_in": "<database>", "subjects": [...] }     the same as JSON
+//   This is the entry a workflow step's grade-rule check runs (tools/workflows/recipe-check-kinds.json): it reads each named
+//   rule's grade_rule row (things, kind grade_rule) from rules_in itself (a database name, or { credential_name } as a run's
+//   store names its held connection), and a named rule this module cannot decide is refused.
+//
+//   A database subject may carry only: { column, values }: of the rule's reading only the rows whose `column` holds one of
+//   `values` are judged (the rows one workflow step kept), and each value no row of the reading holds is a finding, since
+//   what was not read cannot be said to keep the rule. An `only` with no values refuses the rule for that subject.
+//
 // Non-negotiable invariants
 //   1. Only a rule that names its own SQL (reads.sql) or whose reads.kind has a reader, and whose fails_when is a measured
 //      comparison, is decided here. Any other rule is not this module's: it is left out of every list (page rules belong to judge-words.mjs).
@@ -26,6 +38,9 @@
 //      refusal. Any other error in reading a subject is a refusal of that rule for that subject, with the reader's words.
 //   4. A column the database gives as a whole number in text (a count) is a number in the comparison.
 //   5. A rule is read only over the subjects of its own kind; a subject of another kind is never read for it.
+//   6. A rule named to judgeNamedRules is never left out: no row, or a row this module cannot decide, is a refusal, so a
+//      step's enforced check never passes a rule nobody judged.
+//   7. A subject's `only` values are each judged or each a finding; a scoped reading never passes by reading nothing.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
@@ -57,11 +72,26 @@ export async function judgeDatabaseRules({ rubrics, subjects, readRows }) {
     report.calibration.push({ rubric: rubric.id, decided_by: 'measured', ...score });
     if (!score.passed) { report.refused.push({ rubric: rubric.id, why: score.why }); continue; }
     for (const subject of subjects.filter(one => one.kind === kind)) {
+      const only = subject.only;
+      if (only !== undefined && !(typeof only?.column === 'string' && only.column && Array.isArray(only.values) && only.values.length)) {
+        report.refused.push({ rubric: rubric.id, subject: nameOf(subject), why: 'only must name a column and at least one value of it to judge' });
+        continue;
+      }
       let rows;
       try { rows = kind === 'database' ? await readRows(subject.name, rubric.reads.sql) : await SUBJECT_READERS[kind](subject); } catch (error) {
         if (error?.missing_relation) report.not_applicable.push({ rubric: rubric.id, subject: nameOf(subject), why: error.message });
         else report.refused.push({ rubric: rubric.id, subject: nameOf(subject), why: String(error?.message ?? error) });
         continue;
+      }
+      if (only) {
+        const wanted = new Set(only.values.map(String));
+        rows = rows.filter(row => wanted.has(String(row[only.column])));
+        const read = new Set(rows.map(row => String(row[only.column])));
+        for (const value of [...wanted].filter(one => !read.has(one))) {
+          const says = `${value}: no row of ${rubric.id}'s reading of ${nameOf(subject)} holds it as ${only.column}, so it is not judged`;
+          report.verdicts.push({ rubric: rubric.id, subject: nameOf(subject), state: says, decided_by: 'measured', accepted: false });
+          report.findings.push({ rubric: rubric.id, subject: nameOf(subject), state: says, decided_by: 'measured', accepted: false, says, values: { [only.column]: value } });
+        }
       }
       for (const row of rows) {
         const values = { subject: nameOf(subject), ...(kind === 'database' ? { database: subject.name } : {}), ...Object.fromEntries(Object.entries(row).map(([name, value]) => [name, numberOf(value)])) };
@@ -77,12 +107,32 @@ export async function judgeDatabaseRules({ rubrics, subjects, readRows }) {
   return report;
 }
 
+// The named grade_rule rows, read from their owner's database (rules_in), judged over the subjects; a named rule with no
+// row, or one this module does not decide (no calibration entry after judging), is refused by name.
+const RULE_ROWS = "SELECT id, facts FROM things WHERE kind = 'grade_rule' AND id = ANY($1::text[])";
+export async function judgeNamedRules({ rules, rules_in, subjects, readRows }) {
+  if (!Array.isArray(rules) || !rules.length || !rules.every(rule => typeof rule === 'string' && rule)) throw new Error('rules is required: the grade_rule ids to judge');
+  const heldBy = typeof rules_in?.credential_name === 'string' && rules_in.credential_name;
+  if (!(typeof rules_in === 'string' && rules_in) && !heldBy) throw new Error('rules_in is required: the database that keeps the grade_rule rows, by name or as { credential_name }');
+  const found = new Map((await readRows(rules_in, RULE_ROWS, [rules])).map(row => [row.id, { ...(typeof row.facts === 'string' ? JSON.parse(row.facts) : row.facts), id: row.id }]));
+  const report = await judgeDatabaseRules({ rubrics: rules.filter(rule => found.has(rule)).map(rule => found.get(rule)), subjects, readRows });
+  for (const rule of rules) {
+    if (!found.has(rule)) report.refused.push({ rubric: rule, why: `${heldBy || rules_in} keeps no grade_rule row ${rule}` });
+    else if (!report.calibration.some(one => one.rubric === rule)) report.refused.push({ rubric: rule, why: `${rule} names no SQL or reader of a kind this judge reads, or no measured fails_when, so it is not judged here` });
+  }
+  report.held = report.findings.length === 0 && report.refused.length === 0;
+  report.problems = [...report.findings.map(finding => finding.says), ...report.refused.map(one => `${one.rubric}${one.subject ? ` (${one.subject})` : ''} refused: ${one.why}`)];
+  report.said = `${report.findings.length} finding(s) in ${report.verdicts.length} reading(s); ${report.refused.length} refused, ${report.not_applicable.length} not applicable.`;
+  return report;
+}
+
 // The reader for this computer: one request to the SQL tool's own entry, answered as {"result": {rows}} or {"error"}.
 const SQL_HERE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'run-sql-in-my-database', 'do-work', 'sql_here.py');
 const MISSING_RELATION = /does not exist|undefined_table|undefined table/i;
-export function readThroughSqlHere(database, sql) {
+export function readThroughSqlHere(database, sql, params) {
   return new Promise((resolve, reject) => {
-    const child = spawn('python3', ['-I', SQL_HERE, '--answer', JSON.stringify({ database, sql })], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const named = typeof database?.credential_name === 'string' ? { credential_name: database.credential_name } : { database };
+    const child = spawn('python3', ['-I', SQL_HERE, '--answer', JSON.stringify({ ...named, sql, ...(params ? { params } : {}) })], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     child.stdout.on('data', chunk => { out += chunk; });
     child.stderr.on('data', chunk => { err += chunk; });
@@ -102,6 +152,7 @@ export function readThroughSqlHere(database, sql) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
-  const { rubrics, subjects } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  process.stdout.write(`${JSON.stringify(await judgeDatabaseRules({ rubrics, subjects, readRows: readThroughSqlHere }), null, 1)}\n`);
+  const { rubrics, rules, rules_in, subjects } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const report = rules ? await judgeNamedRules({ rules, rules_in, subjects, readRows: readThroughSqlHere }) : await judgeDatabaseRules({ rubrics, subjects, readRows: readThroughSqlHere });
+  process.stdout.write(`${JSON.stringify(report, null, 1)}\n`);
 }
