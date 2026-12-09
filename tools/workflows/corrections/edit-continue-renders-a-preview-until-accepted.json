@@ -6,8 +6,8 @@
     {
       "inside": "workflow:make-one-piece-edit",
       "step": "edit#continue",
-      "original_step_sha256": "4f2b754bf23c00efa48f33fa4605fa38ad7c2ba6b7c5770cdbb8c97032eaaa49",
-      "corrected_step_sha256": "0b2b01053308915dae79568e0471c2643ea822c0cbf9701dd3d203d0d776f19a",
+      "original_step_sha256": "4d3ad15d4f5ab7fce6d1f64ae894e7294d21ca1f9f2738e55f5cc651a733d949",
+      "corrected_step_sha256": "36a58d47c1804460aa6f30b2be92959ad18c735a883270295b357106956289f3",
       "changes": [
         {
           "path": [
