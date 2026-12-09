@@ -707,13 +707,12 @@ test('a persisted native waiting step uses its full event identity for read, tak
   const { fake, store } = await account([...AIS, { id, type: 'calendar-task', value }]);
   assert.ok(id.length > RULES.limits.id_chars);
   assert.equal((await see({ input: { id } }, { store: store(), now: at(0) })).tasks[0].id, id);
-  const denied = await take({ input: { id, as: 'ai:south' } }, { store: store(), now: at(0) });
-  assert.equal(denied.taken, null);
+  await assert.rejects(take({ input: { id, as: 'ai:south' } }, { store: store(), now: at(0) }), /does not hold/);
   assert.equal(task(fake, id).status, 'To do');
   const claimed = await take({ input: { id, as: 'ai:north' }, task: { request_key: 'native-long-id-take' } }, { store: store(), now: at(0) });
   assert.equal(claimed.taken.id, id);
   assert.equal(task(fake, id).taken_by, 'ai:north');
-  const released = await move({ input: { id, as: 'ai:north', action: 'release', words: 'Return to queue' }, task: { request_key: 'native-long-id-release' } }, { store: store(), now: at(1) });
+  const released = await move({ input: { id, as: 'ai:north', action: 'release', because: 'Return to queue' }, task: { request_key: 'native-long-id-release' } }, { store: store(), now: at(1) });
   assert.equal(released.moved, true);
   assert.equal(task(fake, id).status, 'To do');
   assert.deepEqual(task(fake, id).told_as, value.told_as);
