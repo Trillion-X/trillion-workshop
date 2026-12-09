@@ -20,7 +20,7 @@ from cut_timeline import NotATimeline      # beside this package in do-work: the
 from drawn_spec import NotASpec, drawn_spec      # beside this package in do-work: the one reader of a cut's overlay spec
 
 from . import config as config_mod
-from . import jsonio, pins
+from . import jsonio, pins, shown, stamp
 from .ctx import Context
 from .report import CHECK_ORDER, Finding, render, verdict
 
@@ -104,7 +104,23 @@ def pins_report(cfg, reviewed):
             'added': sorted(k for k in now if k not in reviewed), 'gone': sorted(k for k in reviewed if k not in now)}
 
 
-NEEDS_LIMITS = {'check', 'batch', 'pins', 'variety', 'review-pack', 'export-spans', 'inspect'}
+def shown_main(edit_file, cfg):
+    """`shown`: the edit's held, slowed and laid-over pictures judged against cfg['seen'] before anything is rendered, by the
+    reader the dwell check uses (rendercheck/shown.py), so a maker refuses exactly what the check would fail. Prints
+    {result: {edit, shown, short}}; exits 1 when one is shorter than its kind needs."""
+    from .checks.cut_placement import edit_clips, edit_rate
+    edit = jsonio.read(edit_file)
+    fps = edit_rate(edit)
+    if not fps:
+        print(json.dumps({'error': f'{edit_file} says no encode.fps: its segments\' lengths on screen are unknown'}))
+        return 2
+    things = shown.judged(shown.in_edit(edit, edit_clips(edit, fps), cfg['dwell']['slow_below']), cfg['seen'], cfg['dwell']['tolerance_s'])
+    short = [t for t in things if t['short']]
+    print(json.dumps({'result': {'edit': os.path.abspath(edit_file), 'shown': things, 'short': short}}))
+    return 1 if short else 0
+
+
+NEEDS_LIMITS = {'check', 'batch', 'pins', 'variety', 'review-pack', 'export-spans', 'inspect', 'shown'}
 
 
 def request_argv(request, folder):
@@ -183,6 +199,9 @@ def main(argv=None):
     rp.add_argument('--limits', required=True, help='the person\'s limits file (transcription settings)')
     rp.add_argument('--ids', help='comma list of video ids: pack only these')
     rp.add_argument('--cache-dir', dest='cache_dir', help='where transcriptions are kept between runs (default: a folder under the system temp folder)')
+    sp = sub.add_parser('shown', help="before a render: every freeze, slowed stretch and laid-over picture of an edit against the limits' seen minimums (exit 1 when one is too short)")
+    sp.add_argument('--edit', required=True, help='the media-composition edit (spine.segments, image_overlays) about to be rendered')
+    sp.add_argument('--limits', required=True, help="the person's limits file, or their list:settings row for this tool (its seen, dwell and cut_placement sections)")
     for name in ('check', 'batch'):
         p = sub.add_parser(name)
         p.add_argument('target', help='video .mp4' if name == 'check' else 'folder of video .mp4 files')
@@ -217,6 +236,8 @@ def main(argv=None):
             return 2
         return 0
     cfg = config_mod.load(args.limits)
+    if args.cmd == 'shown':
+        return shown_main(args.edit, cfg)
     if args.cmd == 'pins':
         print(json.dumps({'result': pins_report(cfg, config_mod.load_reviewed(args.reviewed) if args.reviewed else {})}))
         return 0
@@ -241,6 +262,7 @@ def main(argv=None):
     for pv in videos:
         spec = args.spec if args.cmd == 'check' else _spec_for(pv, args.spec)
         cut_timeline = args.cut_timeline if args.cmd == 'check' else _spec_for(pv, args.cut_timeline)
+        before = stamp.identity_of(pv)
         ctx, results, skipped = check_one(pv, spec, args, cfg, selected, spec_required=args.cmd == 'batch' or bool(args.spec), cut_timeline=cut_timeline)
         text, failed = render(pv, results, skipped)
         print(text)
@@ -248,7 +270,8 @@ def main(argv=None):
         verdicts = {k: verdict(v) for k, v in results.items()}
         summary.append((os.path.basename(pv), verdicts))
         answer.append({'video': os.path.abspath(pv), 'verdict': 'FAIL' if 'FAIL' in verdicts.values() else 'WARN' if 'WARN' in verdicts.values() else 'PASS' if verdicts else 'NOT_MEASURED',
-                       'failed': [k for k, v in verdicts.items() if v == 'FAIL'], 'warned': [k for k, v in verdicts.items() if v == 'WARN'], 'not_measured': skipped})
+                       'failed': [k for k, v in verdicts.items() if v == 'FAIL'], 'warned': [k for k, v in verdicts.items() if v == 'WARN'], 'not_measured': skipped,
+                       'stamp': stamp.make(before, stamp.identity_of(pv), cfg, results, skipped, verdicts, complete=not args.only, stage=args.stage)})
         dump[os.path.abspath(pv)] = {k: [f.__dict__ for f in v] for k, v in results.items()}
     if args.cmd == 'batch':
         print('\nsummary')

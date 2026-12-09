@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "why": "Nothing is shown to a person unless the fast measured checks ran on exactly what is shown and passed (the person, Dec 9 2026 ~1:25 PM CST, about v26 previews rendered by hand and shown with no check run: \"so again idk how that was structurally able to be done by hand that should've been an automated thing via rules and programs and checks\"). The checks gate keeps a checks stamp (the BLAKE3 identity of the cut's check results over its bytes) on each passing cut's own row and reads it back, and a cut whose stamp is not kept does not pass; person-sees shows only checks#gate ready_passed cuts and says that each is shown only after its stamp reads back for its own bytes.",
+  "source_key": "checks_gate_keeps_the_checks_stamp",
+  "steps": [
+    {
+      "step": "checks#gate",
+      "original_step_sha256": "1c95717225e2d3c8b83601c5cc8f2282be9641e96efe9aa7deff1b31d64e6655",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "optional_because (a reason of 10 characters or more). Prints {passed, ready_passed, problems}; always exits 0.",
+          "text_after": "optional_because (a reason of 10 characters or more). A cut that passes gets its checks stamp (checks-stamp/1: the BLAKE3\nidentity of its results over its bytes) kept on its own row by .claude/hooks/lib/checks_stamp.py and read back; a cut whose stamp\nis not kept does not pass, so nothing is shown that the checks did not measure (the person, Dec 9 2026: \"idk how that was\nstructurally able to be done by hand\"). Prints {passed, ready_passed, problems}; always exits 0."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    if bad:\n        problems.append(f\"{cut[:16]}…: \" + '; '.join(bad[:12]))\n    else:\n        passed_cuts.append(cut)\n",
+          "text_after": "    if not bad:\n        # a cut every check passed gets its checks stamp kept on its own row and read back (standing_rule:only-a-checked-cut-is-shown)\n        try:\n            sys.path.insert(0, LIB)\n            import checks_stamp\n            checks_stamp.keep_for_gate(cut, mine, str(given.get('run') or ''), db or '')\n        except Exception as error:\n            bad.append(f'its checks stamp was not kept: {str(error)[:240]}')\n    if bad:\n        problems.append(f\"{cut[:16]}…: \" + '; '.join(bad[:12]))\n    else:\n        passed_cuts.append(cut)\n"
+        }
+      ],
+      "corrected_step_sha256": "44244902b960e5104fddc43515e0584b43910ca5c30cffbf253a74abd7ccd320"
+    },
+    {
+      "step": "checks#gate#again",
+      "original_step_sha256": "773c4b66606ea47bda54dee86014457f6b523934fa66bd5b649b311d0267bda7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "optional_because (a reason of 10 characters or more). Prints {passed, ready_passed, problems}; always exits 0.",
+          "text_after": "optional_because (a reason of 10 characters or more). A cut that passes gets its checks stamp (checks-stamp/1: the BLAKE3\nidentity of its results over its bytes) kept on its own row by .claude/hooks/lib/checks_stamp.py and read back; a cut whose stamp\nis not kept does not pass, so nothing is shown that the checks did not measure (the person, Dec 9 2026: \"idk how that was\nstructurally able to be done by hand\"). Prints {passed, ready_passed, problems}; always exits 0."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "argv",
+            "2"
+          ],
+          "text_before": "    if bad:\n        problems.append(f\"{cut[:16]}…: \" + '; '.join(bad[:12]))\n    else:\n        passed_cuts.append(cut)\n",
+          "text_after": "    if not bad:\n        # a cut every check passed gets its checks stamp kept on its own row and read back (standing_rule:only-a-checked-cut-is-shown)\n        try:\n            sys.path.insert(0, LIB)\n            import checks_stamp\n            checks_stamp.keep_for_gate(cut, mine, str(given.get('run') or ''), db or '')\n        except Exception as error:\n            bad.append(f'its checks stamp was not kept: {str(error)[:240]}')\n    if bad:\n        problems.append(f\"{cut[:16]}…: \" + '; '.join(bad[:12]))\n    else:\n        passed_cuts.append(cut)\n"
+        }
+      ],
+      "corrected_step_sha256": "64c3c44078fec978cdd616ce25a6b2516ab57246a6d873125d3ea5e27b4ccea6"
+    },
+    {
+      "step": "person-sees",
+      "original_step_sha256": "ac0ecc46c46f24033a8c89d33e4aedaf5f6973933308db6ea963be4e7606b003",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Show the ready cuts to the person with workflow:tell-the-person,",
+          "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Show the ready cuts to the person with workflow:tell-the-person,",
+          "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
+        }
+      ],
+      "corrected_step_sha256": "b5a3dc89f5fd08f99cdbcbf6eb2718928c5ac5877d70c27bbf944ea9b31ca61a"
+    },
+    {
+      "step": "person-sees#again",
+      "original_step_sha256": "be43d087fb38ac58cedd51a70a73b42654dbe3b0ff027c20a52387c6fc356483",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Show the ready cuts to the person with workflow:tell-the-person,",
+          "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "Show the ready cuts to the person with workflow:tell-the-person,",
+          "text_after": "Show the ready cuts to the person with workflow:tell-the-person (each only after its checks stamp reads back for its own bytes: python3 .claude/hooks/lib/checks_stamp.py --lookup FILE answers passed; a file with no passing stamp, such as one rendered by hand, is never shown; standing_rule:only-a-checked-cut-is-shown),"
+        }
+      ],
+      "corrected_step_sha256": "49b74dc31f439592a77398582e498efb91506e1202bdf98ab4f38b641b121644"
+    }
+  ]
+}

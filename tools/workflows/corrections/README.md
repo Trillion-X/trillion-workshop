@@ -197,6 +197,16 @@ A piece has one timeline (T20-10, Dec 9 2026). The cut rows are not it: each cut
 
 `keep-a-thing-passes-the-versions-set-and-expected.json` (workflow:keep-a-thing, steps `keep` and `record`; T20-10, Dec 9 2026): a piece's project thing holds its timeline as `content.files`, not as the row a keep writes, so a keep of it says which place it changes (`facts.version_set`, the record's `set`) and may name the told number it read (`facts.version_expected`, the record's `expected`). Both reach the record beside `ref`, `parent` and `note`. keep-a-thing has no list of allowed kinds: any kind with a `where_each_kind_lives` row for its owner (or a `*` row) is kept, and a kind with none is refused naming the missing row; a project thing is kept once its owner has a `project_folder` row. `test/keep-passes-the-versions-set-and-expected.test.mjs` keeps a project thing from its head (the head moves) and from an older version or told number (refused naming the head, nothing written).
 
+Nothing is shown that the checks did not measure (Dec 9 2026). `checks-gate-keeps-the-checks-stamp.json`
+(workflow:make-one-piece-of-content-from-audience-to-publish: `checks#gate`, `checks#gate#again`, `person-sees`,
+`person-sees#again`): the gate keeps a checks stamp (`checks-stamp/1`: `of`, the cut's Files identity; `checks_run`, the
+BLAKE3 identity of its check results over those bytes; `passed`) on the row of each ready cut every check passed, through
+the agency's `.claude/hooks/lib/checks_stamp.py` (`keep_for_gate`: the kept copy's bytes verified by BLAKE3, kept through
+keep_first and workflow:keep-a-thing, read back), and a cut whose stamp is not kept does not pass; person-sees says each cut
+is shown only after its stamp reads back for its own bytes (`checks_stamp.py --lookup FILE`). Why: the person, Dec 9 2026 ~1:25
+PM CST, about v26 previews rendered by hand and shown with no check run: "so again idk how that was structurally able to be
+done by hand". The corrected gate program, run on the v26 preview's identity with every result passed, answered
+`passed: false` with "its checks stamp was not kept: no kept copy ... with those bytes".
 One history for everything that changes (One History plan, Dec 9 2026). A piece's history is its `project_folder` thing in
 `tool:merge-changes-from-branches`; these records make the steps around it read and write that history instead of loose files.
 Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR` and checked by

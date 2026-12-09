@@ -869,6 +869,28 @@ function renderEdit({ edl, renderer, out, final }) {
 }
 
 /**
+ * Refuse, before anything is rendered, an edit that shows a viewer something too briefly to see and understand: a freeze, a
+ * held frame, a slowed stretch or a picture laid over the cut shorter than the person's limits' `seen` minimum for its kind
+ * (standing_rule:each-shown-thing-stays-long-enough-to-understand; the person, Dec 9 2026, about a 0.4 s slowed contact and 0.4 s
+ * arrows: "no one can even tell what ... one is trying to demonstrate"). The measure is the render check's own
+ * (check-a-rendered-video `shown`, the reader its dwell check fails with), run from the same Workshop that renders, so what is
+ * refused here and what the check fails are one measure. Answers {limits: {file, identity}, shown}.
+ */
+function refuseBriefShowing({ edlPath, workshop, limits }) {
+  const checker = join(workshop, 'tools', 'check-a-rendered-video', 'do-work', 'check_a_rendered_video.py');
+  if (!existsSync(checker)) refuse(`The Workshop named to render has no render check to measure the edit with: ${checker}`);
+  const ran = spawnSync('python3', ['-I', checker, 'shown', '--edit', edlPath, '--limits', limits], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let answer = null;
+  try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { answer = null; }
+  if (!object(answer) || ![0, 1].includes(ran.status)) refuse(`The render check could not measure what ${edlPath} shows (exit ${ran.status}): ${(answer?.error ?? ran.stderr ?? '').slice(-400)}`);
+  if (ran.status === 1) {
+    const said = answer.result.short.map((t) => `${t.what} for ${t.seconds.toFixed(2)} s at ${t.at.toFixed(2)} s (a ${t.kind} needs ${t.need} s)`).join('; ');
+    refuse(`The edit shows something too briefly to see: ${said}. Hold it at least its kind's minimum (the limits' seen table), or take it out.`);
+  }
+  return { limits: { file: limits, identity: identityOfFile(limits) }, shown: answer.result.shown };
+}
+
+/**
  * Lay again, by the cutter's one room rule, every narration row an older cutter laid as an ffmpeg aloop of a short room sample: room is
  * filled from recorded room as long as its span, or from distinct stretches each played once, or left silent, never looped
  * (assemble-a-plan-into-a-cut room_fill.py, the one owner; Dec 9 2026, a 0.31 s sample looped for 11.87 s read as 'hh hh hh hh' and
@@ -889,7 +911,8 @@ function relayLoopedRoom(edl) {
 /**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
- * render?: {workshop}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new edit.
+ * render?: {workshop, limits, final?}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
+ * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first.
  */
 export function continueByOperations({ operationsFile, out, measureContact: measured }) {
   absoluteFile(operationsFile, 'the operations file');
@@ -903,8 +926,9 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
   let renderer = null;
   if (operations.render !== undefined) {
-    fields(operations.render, ['workshop', 'final'], 'operations.render');
+    fields(operations.render, ['workshop', 'limits', 'final'], 'operations.render');
     if (operations.render.final !== undefined && typeof operations.render.final !== 'boolean') refuse('operations.render.final must be true or false.');
+    absoluteFile(operations.render.limits, 'operations.render.limits (the person\'s render-check limits: what is shown is measured against their seen minimums before it is rendered)');
     renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
   }
   fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
@@ -925,6 +949,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   // A revision is shown as a preview (540 rows, at most 2 Mbps; grade_rule:previews-are-played-not-exported) and is not kept in Files:
   // its recipe is the edit. The full-size cut is made once, when the person accepts, by render-final (or render.final: true here).
   const final = operations.render?.final === true;
+  const seen = renderer ? refuseBriefShowing({ edlPath, workshop: operations.render.workshop, limits: operations.render.limits }) : null;
   const rendered = renderer ? renderEdit({ edl, renderer, out, final }) : null;
   const made = final && rendered ? [{ file_identity: rendered.identity, kind: operations.kind, piece: operations.piece }] : [];
   const helper = fileURLToPath(import.meta.url);
@@ -933,7 +958,8 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
@@ -985,6 +1011,8 @@ export function renderFinalOfRevision({ receiptFile, out }) {
   if (receipt.protocol !== 'cut-edit-operations/1' || !object(receipt.edl) || typeof receipt.render_workshop !== 'string') refuse('The file is not a revision receipt that named a Workshop to render with.');
   const edlBytes = readFileSync(receipt.edl.file), edlIdentity = makeHashCodeHexFromBytes(edlBytes);
   if (edlIdentity !== receipt.edl.identity) refuse(`The revision's edit changed: ${receipt.edl.file} is ${edlIdentity}, not ${receipt.edl.identity}.`);
+  if (!object(receipt.render_limits) || typeof receipt.render_limits.file !== 'string') refuse('The revision receipt names no render_limits: its edit was never measured against the seen minimums, so it is not rendered.');
+  refuseBriefShowing({ edlPath: receipt.edl.file, workshop: receipt.render_workshop, limits: receipt.render_limits.file });
   const reviewed = [...new Set([receiptFile, ...reviewedFiles])].map(file => {
     const held = JSON.parse(readFileSync(file, 'utf8'));
     if (held.protocol !== 'cut-edit-operations/1' || held.piece !== receipt.piece) refuse(`${file} is not a revision receipt of the piece ${receipt.piece}.`);

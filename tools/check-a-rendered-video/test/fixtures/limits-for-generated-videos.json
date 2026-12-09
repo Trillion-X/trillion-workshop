@@ -57,7 +57,11 @@
   },
   "seen": {
     "shot": 0.5,
-    "insert": 1.0
+    "insert": 1.0,
+    "freeze": 1.0,
+    "slow": 1.0,
+    "graphic": 1.0,
+    "text": 1.5
   },
   "cut_placement": {
     "edit_globs": ["{id}.edit.json"],
@@ -297,7 +301,6 @@
   "dwell": {
     "min_cover_frac": 0.002,
     "gap_s": 0.3,
-    "min_hold_s": 1.5,
     "s_per_word": 0.25,
     "s_per_item": 0.4,
     "dense_words": 14,
@@ -371,7 +374,14 @@
       "overlay_b",
       "overlay_b2",
       "figure_s"
-    ]
+    ],
+    "slow_below": 0.95,
+    "sample_long_px": 96,
+    "same_diff": 0.2,
+    "move_diff": 1.0,
+    "cut_ratio": 3,
+    "window_frames": 3,
+    "freeze_min_frames": 3
   },
   "type_sync": {
     "type_on_keys": [
