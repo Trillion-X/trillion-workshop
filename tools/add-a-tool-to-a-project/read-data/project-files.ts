@@ -17,8 +17,9 @@
 //      and one that leaves every tool folder (a test helper of the source repository) stays byte for byte as it is.
 //      When the source is itself a copied project, its record at the pinned source commit resolves its import names to
 //      source folders before the same dependency discovery and projection. A registry's copy is an ordinary source.
-//   2. The tool folders a copy's files import are its needs (foldersReached), read by the same parser as the rewrite:
-//      nothing else is a need. The add brings each one in the same call. A request reaching a folder the project has no
+//   2. The source folders a copy's code and recognized manifests reference are its needs (foldersReached), read by
+//      the same parser as the rewrite. A source-format adapter exposes semantic path references; the copy graph is generic.
+//      The add brings each reachable source folder in the same call. A request reaching a folder the project has no
 //      one copy of is listed as Unplaced, naming that tool: the copy would not run, so the sync refuses it
 //      (import-reaches-no-copy). Only runtime files make needs: a test file (isTestFile) never does, so a tool's closure is
 //      what its code imports, never what its tests import.
@@ -41,6 +42,7 @@
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
+import { isManifest, manifestRequestsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
 import type { Fetched, FileMap, SourceImports } from './fetch-folder.ts';
 import type { ModuleRequests } from './record.ts';
 
@@ -83,7 +85,8 @@ function withinSource(source: string, target: string): string | null {
 }
 
 function requestsOf(file: string, bytes: Buffer, source: string, imports: SourceImports = {}): { text: string; requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside' }> } | null {
-  if (!isCode(file) || (!bytes.includes('./') && !Object.keys(imports).some(name => bytes.includes(name))) || bytes.includes(0)) return null;
+  const manifest = isManifest(file);
+  if ((!manifest && (!isCode(file) || (!bytes.includes('./') && !Object.keys(imports).some(name => bytes.includes(name))))) || bytes.includes(0)) return null;
   const text = bytes.toString('utf8');
   if (!Buffer.from(text).equals(bytes)) return null;
   const sourceDir = posix.dirname(posix.join(source, file));
@@ -91,14 +94,18 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
   const top = tools === '.' ? '' : `${tools}/`;
   const requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside'; target: string }> = [];
   let found: ReturnType<typeof requestsIn>;
-  try { found = requestsIn(text); } catch (error) {
+  try { found = manifest ? manifestRequestsIn(file, text) : requestsIn(text); } catch (error) {
     // A declaration file (.d.ts, .d.mts) holds ambient types the module grammar does not take (`export const x: T;`): no request is read from it.
     if (/\.d\.[cm]?ts$/u.test(file)) return null;
     throw error;
   }
   for (const request of found) {
-    const [path] = request.specifier.split(/[?#]/u, 1);
-    if (!isRelative(request.specifier)) {
+    const sourcePath = request.how === 'manifest-path';
+    const path = sourcePath ? request.specifier : request.specifier.split(/[?#]/u, 1)[0];
+    if (sourcePath && (posix.isAbsolute(path) || /^[A-Za-z]:/u.test(path) || /[\\\x00-\x1f\x7f]/u.test(path))) {
+      throw new Error(source + '/' + file + ': dependency path leaves the pinned source: ' + path);
+    }
+    if (!sourcePath && !isRelative(request.specifier)) {
       // Only the source project's recorded names are aliases. External/builtin requests and URL paths remain untouched.
       if (request.how === 'url') continue;
       const named = Object.entries(imports).find(([name]) => path === name || path.startsWith(`${name}/`));
@@ -112,6 +119,14 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
     }
     const target = posix.normalize(posix.join(sourceDir, path));
     if (withinSource(source, target) !== null) { requests.push({ request, path, folder: source, rest: '', kind: 'own', target }); continue; }
+    if (sourcePath && (target === '.' || target === '..' || target.startsWith('../') || source.startsWith(target + '/'))) {
+      throw new Error(source + '/' + file + ': dependency path needs an enclosing or outside source: ' + path);
+    }
+    if (sourcePath && source !== '.' && (!target.startsWith(top) || target.length === top.length)) {
+      // A manifest path names the dependency's actual directory, including a standalone
+      // source beyond sibling tools. The existing pinned-source copy graph owns it.
+      requests.push({request,path,folder:target,rest:'',target,kind:'tool'}); continue;
+    }
     if (source === '.' || !target.startsWith(top) || target.length === top.length) { requests.push({ request, path, folder: '', rest: '', kind: 'outside', target }); continue; }
     const folder = top + target.slice(top.length).split('/')[0];
     requests.push({ request, path, folder, rest: target.slice(folder.length), kind: 'tool', target });
@@ -149,7 +164,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       if (inside === null) continue;
       const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
       const relative = relativeFrom(posix.dirname(posix.join(source, file)), target);
-      const found = isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
+      const found = request.how === 'manifest-path' ? exists(posix.join(target, 'Cargo.toml')) : isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
         ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
         : resolveRequest(posix.join(source, file), relative, exists) !== null;
       if (!found) missing.push({ file, request: request.specifier, target });
@@ -177,13 +192,20 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
   const projectDir = posix.dirname(posix.join(own.at, file));
   const edits: Array<{ start: number; end: number; specifier: string }> = [];
   for (const { request, path, folder, rest, kind } of found.requests) {
-    const ownAlias = kind === 'own' && !isRelative(request.specifier);
+    const ownAlias = kind === 'own' && request.how !== 'manifest-path' && !isRelative(request.specifier);
     if (kind !== 'tool' && !ownAlias) continue;
     const copy = ownAlias ? { name: '', at: own.at, source: own.source } : copyOf(folder, copies);
     if (copy === null) { unplaced.push({ file, request: request.specifier, missing_tool: posix.basename(folder) }); continue; }
     if (!ownAlias) reached.add(copy.name);
     const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
     const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
+    if (request.how === 'manifest-path') {
+      const destination = posix.join(copy.at, rest);
+      if (posix.normalize(posix.join(projectDir, request.specifier)) !== destination) {
+        edits.push({start:request.start,end:request.end,specifier:JSON.stringify(relativeFrom(projectDir,destination))});
+      }
+      continue;
+    }
     const named = ownAlias || request.how === 'url' || own.module_requests === 'relative'
       ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${own.root}${copy.name}${inFolder}`;
     const quote = text[request.start - 1];
@@ -256,8 +278,8 @@ export function testReach(file: string, bytes: Buffer, source: string, own: Read
         const relative = withinSource(source, candidate);
         return relative !== null && set.has(relative);
       };
-      const there = request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, relative, inside(ownAll)) !== null;
-      const kept = request.how === 'url' ? inside(own)(target) : resolveRequest(from, relative, inside(own)) !== null;
+      const there = request.how === 'manifest-path' ? inside(ownAll)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, relative, inside(ownAll)) !== null;
+      const kept = request.how === 'manifest-path' ? inside(own)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(own)(target) : resolveRequest(from, relative, inside(own)) !== null;
       if (there && !kept) return request.specifier;
       continue;
     }
@@ -265,7 +287,7 @@ export function testReach(file: string, bytes: Buffer, source: string, own: Read
     if (inside === null) return request.specifier;
     if (isLooseFile(folder)) { if (target !== folder || !inside.has(posix.basename(folder))) return request.specifier; continue; }
     const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
-    const found2 = request.how === 'url'
+    const found2 = request.how === 'manifest-path' ? exists(posix.join(target,'Cargo.toml')) : request.how === 'url'
       ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
       : resolveRequest(from, relative, exists) !== null;
     if (!found2) return request.specifier;
