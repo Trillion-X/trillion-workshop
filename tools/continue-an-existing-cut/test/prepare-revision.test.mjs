@@ -251,6 +251,12 @@ function opsFolder(t) {
 }
 const media = (at, name, body) => { const path = join(at, name); writeFileSync(path, body); return { path, identity: makeHashCodeHexFromBytes(Buffer.from(body)) }; };
 const span = (id, source, frames, extra = {}) => ({ id, kind: 'clip', source, in: 0, out: frames / 30, frames, muted: true, ...extra });
+// A stack is lined up at contact: the pose reader is replaced by planned contacts (the clip's at clipAt, the span's ownAfter seconds into its range).
+const ALIGN = { at: 'contact', search: [3, 7], pose: { python: 'python3', checkpoint: '/models/pose.pt' } };
+const contacts = (clipPath, clipAt, ownAfter, asked = []) => ({ measureContact: (read) => {
+  asked.push(read);
+  return { contact_s: read.video === clipPath ? clipAt : read.from + ownAfter, length_s: 10, by: { program: 'swing_contact.py' } };
+} });
 function savedEdit(at) {
   return {
     encode: { width: 1080, height: 1920, fps: '30/1', crf: 14 },
@@ -288,12 +294,15 @@ test('an operation list that changes only span 3 leaves every other span, narrat
 test('each operation kind changes only its own span or row, recorded before and after', t => {
   const at = opsFolder(t), base = savedEdit(at);
   const voice = media(at, 'new-hook.wav', 'new hook bytes'), clip = media(at, 'hard-swing.mp4', 'hard swing bytes'), other = media(at, 'other.mp4', 'other bytes');
+  const asked = [];
   const { edl, changes, carried_over } = applyEditOperations(base, [
     { op: 'replace-narration', row: 0, artifact: voice.path, artifact_identity: voice.identity, text: 'Do you swing super hard and not get a lot of power?', why: 'Exact hook words.' },
-    { op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 4 }, from: 0.5, to: 1.5, why: 'Show the hard, low-power swing above his.' },
+    { op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 0.5, to: 1.5, align: ALIGN, why: 'Show the hard, low-power swing above his.' },
     { op: 'replace-source', span: '02', source: other.path, identity: other.identity, why: 'A continuous take.' },
     { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'Fill the frame.' },
-  ]);
+  ], contacts(clip.path, 4.5, 0.5, asked));
+  assert.deepEqual(asked.map(r => [r.video, r.from, r.to]), [[base.spine.segments[0].source, 0.5, 1.5], [clip.path, 3, 7]]);
+  assert.deepEqual(edl.spine.segments[1].alignment.output_frame, 15);
   assert.equal(edl.audio_graph.narration[0].artifact_identity, voice.identity);
   assert.equal(edl.audio_graph.narration[0].name, 'Do you swing super hard and not get a lot of power?');
   assert.equal('picture_over' in edl.audio_graph.narration[0], false);
@@ -310,10 +319,30 @@ test('each operation kind changes only its own span or row, recorded before and 
   assert.deepEqual(carried_over.spans.map(row => row.span), ['03']);
   assert.deepEqual(carried_over.narration.map(row => row.narration), [1]);
   assert.deepEqual(changes.map(c => c.op), ['replace-narration', 'stack', 'replace-source', 'change-framing']);
-  const below = applyEditOperations(base, [{ op: 'stack', span: '04', position: 'below', clip: { source: clip.path, identity: clip.identity, in: 0 }, why: 'Whole span.' }]).edl;
+  const below = applyEditOperations(base, [{ op: 'stack', span: '04', position: 'below', clip: { source: clip.path, identity: clip.identity }, align: ALIGN, why: 'Whole span.' }], contacts(clip.path, 3.4, 0.4)).edl;
   assert.deepEqual(below.spine.segments.map(s => s.id), ['01', '02', '03', '04:stacked']);
   assert.equal(below.spine.segments[3].sources[1].identity, clip.identity);
   assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s);
+});
+
+test('a stack is lined up at its measured contact, never at a typed start', t => {
+  const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'hard-swing.mp4', 'hard swing bytes');
+  const stack = extra => ({ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 0.5, to: 1.5, why: 'Compare the swings.', ...extra });
+  const refuses = (op, pattern, ctx = contacts(clip.path, 4.5, 0.5)) => assert.throws(() => applyEditOperations(base, [op], ctx), pattern);
+  // The corrected case: the span's contact 0.3 s into the split, the clip's 1.7 s into its own 3 s: lined up, the clip starts 1.4 s in
+  const { edl, changes } = applyEditOperations(base, [stack({ align: { ...ALIGN, search: [0, 3] } })], contacts(clip.path, 1.7, 0.3));
+  const split = edl.spine.segments[1];
+  assert.deepEqual([split.sources[0].in, split.sources[0].out], [1.4, 2.4]);
+  assert.deepEqual([split.alignment.output_frame, split.alignment.span.contact_s, split.alignment.clip.contact_s], [9, 0.8, 1.7]);
+  assert.deepEqual(changes[0].aligned, split.alignment);
+  refuses(stack({}), /align is needed/);
+  refuses(stack({ clip: { source: clip.path, identity: clip.identity, in: 4 }, align: ALIGN }), /unsupported fields/);
+  refuses(stack({ align: { ...ALIGN, at: 'takeback' } }), /must be "contact"/);
+  refuses(stack({ align: { ...ALIGN, search: [5, 2] } }), /search must be/);
+  refuses(stack({ align: { ...ALIGN, pose: { checkpoint: '/m.pt' } } }), /needs python/);
+  refuses(stack({ align: ALIGN }), /start before its file does/, contacts(clip.path, 0.2, 0.9));
+  refuses(stack({ align: ALIGN }), /past its file's 10 s/, contacts(clip.path, 9.8, 0.1));
+  refuses(stack({ align: ALIGN }), /could not be measured|no swing/, { measureContact: () => { throw new Error('no swing in the stretch'); } });
 });
 
 test('cut-away shows another framing or file for a range inside a span and keeps the cut, its words and every other span', t => {
@@ -362,7 +391,7 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   refuses([{ op: 'change-framing', span: '02', crop: { w: 1 } }], /needs why/);
   refuses([{ op: 'change-framing', span: '02', crop: { w: 1 }, why: 'a' }, { op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, why: 'b' }], /more than one operation/);
   refuses([{ op: 're-render-everything', why: 'w' }], /must be one of/);
-  refuses([{ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 0 }, from: 1, to: 9, why: 'w' }], /range inside span/);
+  refuses([{ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 1, to: 9, align: ALIGN, why: 'w' }], /range inside span/);
   refuses([{ op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, in: 0, out: 3, why: 'w' }], /keeps its 45 frames/);
   const baseFile = join(at, 'prior.json'), out = join(at, 'out'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
@@ -385,8 +414,8 @@ function renderFixture(t, { size = [90, 160], render, name = 'out' }) {
   writeFileSync(baseFile, JSON.stringify(base));
   writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
     base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
-    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity, in: 0 }, why: 'Stack a clip over span 3 only.' }] }));
-  return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name) }) };
+    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] }));
+  return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name), ...contacts(top.path, 0.5, 0.5) }) };
 }
 
 test('render with final: true renders the cut at the edit\'s own size and names it by identity in made', { timeout: 180000 }, t => {

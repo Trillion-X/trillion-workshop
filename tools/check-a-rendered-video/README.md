@@ -95,6 +95,7 @@ Exit code 1 when any check is FAIL (WARN does not fail), 2 when there is nothing
 | `type-sync` | Typing sounds that do not follow the letters | A key onset within a tolerance of every run of typed letters. |
 | `backing` | A card, strip or label that does not stand out from the surface behind it | Grey-level difference between the element and its surround. |
 | `movement` | Movement that is fast and small, or wide, instead of slow and small | Per-element step size and net travel. |
+| `comparison-sync` | Two movements shown at once (a split of two or more cells) reaching contact on different frames | Each cell of every such split in the composition edit beside the video (or `spec.composition_edit`), placed by clip_geometry.spine_places and media-composition `split-cells.mjs`, measured by track-and-compare-movement `swing_contact.py`; FAIL when the contact frames differ by more than `comparison_sync.max_frames`, a cell with no readable swing leaves the split not measured. |
 | `sound-balance` | An exit sound quieter than the appear sound of its graphic; an effect too quiet to hear over the voice | The effect track at each timeline sound against the voice in the video. |
 | `sound-harsh` | Scratchy, grating effects | High-band share, brightness and crest factor of each effect. |
 | `sound-loops` | One recording laid down again and again like a loop | Runs of several copies of the same effect (cross-correlation above a limit). |

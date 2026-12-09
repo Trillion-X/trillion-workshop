@@ -410,6 +410,34 @@ function drawCaptions(edl, captions, index, context, part = null) {
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
 
+const SWING_CONTACT = fileURLToPath(new URL('../../track-and-compare-movement/do-work/swing_contact.py', import.meta.url));
+/** A stack's alignment: the phase (contact), the stretch [from, to] of the clip's source that holds its movement, and the pose reader's settings. */
+function alignOf(align, index) {
+  const label = `ops[${index}].align`;
+  if (!object(align)) refuse(`${label} is needed: two movements stacked are lined up at their measured contact, never by a typed start ({at: "contact", search: [from, to], pose: {python, checkpoint, ...}}).`);
+  fields(align, ['at', 'search', 'pose'], label);
+  if (align.at !== 'contact') refuse(`${label}.at must be "contact" (the phase swing_contact.py reads).`);
+  if (!(Array.isArray(align.search) && align.search.length === 2 && align.search.every(finite) && align.search[0] >= 0 && align.search[1] > align.search[0])) refuse(`${label}.search must be [from, to]: the seconds of the clip's file that hold its movement.`);
+  fields(align.pose, ['python', 'checkpoint', 'shell', 'device', 'height', 'min_speed', 'min_arc'], `${label}.pose`);
+  if (typeof align.pose.python !== 'string' || !align.pose.python || align.pose.checkpoint === undefined) refuse(`${label}.pose needs python (the interpreter with the pose model's libraries) and checkpoint (the pose model, a path or its kept row).`);
+  return align;
+}
+/** The contact of the swing in a stretch of a video, by swing_contact.py: {contact_s, length_s, by}; refuses with the reader's words. */
+function measureContact({ video, from, to, crop, pose }, label) {
+  const argv = [SWING_CONTACT, '--video', video, '--from', String(from), '--to', String(to),
+    '--checkpoint', typeof pose.checkpoint === 'string' ? pose.checkpoint : JSON.stringify(pose.checkpoint)];
+  if (crop) argv.push('--crop', `${crop.w}:${crop.h}:${crop.x}:${crop.y}`);
+  for (const key of ['shell', 'device', 'height', 'min_speed', 'min_arc']) if (pose[key] !== undefined && pose[key] !== null) argv.push(`--${key.replace('_', '-')}`, String(pose[key]));
+  const ran = spawnSync(pose.python, argv, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let answer = null;
+  try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
+  if (ran.status !== 0 || !answer?.result) refuse(`${label}: its contact could not be measured (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', video], { encoding: 'utf8' });
+  const length = Number.parseFloat(probe.stdout);
+  return { contact_s: answer.result.contact_s, fps: answer.result.fps, length_s: Number.isFinite(length) ? length : null,
+    by: { program: SWING_CONTACT, identity: identityOfFile(SWING_CONTACT), engine: answer.result.engine } };
+}
+
 const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
@@ -431,35 +459,55 @@ const EDIT_OPERATIONS = {
       return { target: { narration: context?.origin ? context.origin[op.row] : op.row }, before, after };
     },
   },
-  /** Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split. */
+  /**
+   * Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split.
+   * Two movements shown at once are a comparison, so the stacked clip's start is never typed: `align` names the stretch of the
+   * clip's source that holds its movement, and the contact of each (the frame its hands are fastest, track-and-compare-movement
+   * swing_contact.py, the reading check-a-rendered-video's comparison-sync measures the delivered cut by) is measured in the span's
+   * own range and in that stretch; the clip starts where its contact lands on the span's contact frame (the owner's correction, Dec 9 2026: "the
+   * bottom swing (the good one) is way ahead the contact is way earlier like it doesnt make sense").
+   */
   stack: {
-    fields: ['op', 'why', 'span', 'position', 'clip', 'own', 'from', 'to', 'weights'],
-    apply(edl, op, index) {
+    fields: ['op', 'why', 'span', 'position', 'clip', 'own', 'from', 'to', 'weights', 'align'],
+    apply(edl, op, index, context = {}) {
       const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
       if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can have a clip stacked on it (${op.span} is ${span.kind}).`);
       if (!['above', 'below'].includes(op.position)) refuse(`ops[${index}].position must be above or below.`);
       const cell = ['crop', 'flip', 'fit', 'grade', 'label'];
-      fields(op.clip, ['source', 'identity', 'in', 'out', ...cell], `ops[${index}].clip`);
+      fields(op.clip, ['source', 'identity', 'out', ...cell], `ops[${index}].clip`);
       if (op.own !== undefined) fields(op.own, cell, `ops[${index}].own`);
+      const align = alignOf(op.align, index);
       const media = pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
       const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
       const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
       const length = counted ? counted / rate : finite(span.out) ? span.out - spanIn : null;
       if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
+      if (!rate) refuse(`ops[${index}]: the edit has no encode.fps, so a contact cannot be placed on an output frame.`);
       const from = op.from ?? 0, to = op.to ?? length;
       if (!finite(from) || !finite(to) || from < 0 || to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
-      if (!finite(op.clip.in) || op.clip.in < 0) refuse(`ops[${index}].clip.in must be the source second the stacked clip starts at.`);
       if (op.weights !== undefined && !(Array.isArray(op.weights) && op.weights.length === 2 && op.weights.every(w => finite(w) && w > 0))) refuse(`ops[${index}].weights must be two positive numbers.`);
       // A span that counts frames is cut on frames, so the cut keeps its length to the frame.
       const frameOf = s => counted ? Math.round(s * rate) : null;
       const timeOf = (f, s) => counted ? f / rate : s;
       const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
       if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
-      if (finite(op.clip.out) && Math.abs(op.clip.out - op.clip.in - duration) > (rate ? 1 / rate : 1e-3)) refuse(`ops[${index}].clip plays ${op.clip.out - op.clip.in} s but the stacked range is ${duration} s.`);
+      const ownSource = isAbsolute(span.source) ? span.source : resolve(process.cwd(), span.source);
+      const measure = context.measureContact ?? measureContact;
+      const ownContact = measure({ video: ownSource, from: spanIn + a, to: spanIn + b, crop: op.own?.crop, pose: align.pose }, `ops[${index}] span ${op.span}`);
+      const clipContact = measure({ video: media.path, from: align.search[0], to: align.search[1], crop: op.clip.crop, pose: align.pose }, `ops[${index}].clip`);
+      // the span's contact frame in the split, and the clip started so its contact lands on that same frame
+      const frame = Math.round((ownContact.contact_s - (spanIn + a)) * rate);
+      // on the clip's own frame grid, so the renderer starts the cell on the very frame planned and the cell keeps every frame
+      const clipFps = clipContact.fps ?? rate;
+      const clipIn = Math.round(Math.round((clipContact.contact_s - frame / rate) * clipFps) / clipFps * 1e6) / 1e6;
+      if (clipIn < 0) refuse(`ops[${index}]: the clip's contact (${clipContact.contact_s} s) is ${frame / rate} s into the split, so the clip would start before its file does; stack a range whose contact comes earlier.`);
+      if (finite(clipContact.length_s) && clipIn + duration > clipContact.length_s + 1e-6) refuse(`ops[${index}]: lined up at contact the clip plays ${clipIn} to ${clipIn + duration} s, past its file's ${clipContact.length_s} s.`);
+      if (finite(op.clip.out) && Math.abs(op.clip.out - clipIn - duration) > 1 / rate) refuse(`ops[${index}].clip.out ${op.clip.out} is not where the lined-up clip ends (${clipIn + duration} s).`);
       const own = { source: span.source, in: spanIn + a, out: spanIn + b, ...(op.own ?? {}) };
-      const inserted = { source: media.path, identity: media.identity, in: op.clip.in, out: op.clip.in + duration };
+      const inserted = { source: media.path, identity: media.identity, in: clipIn, out: Math.round((clipIn + duration) * 1e6) / 1e6 };
       for (const key of cell) if (op.clip[key] !== undefined) inserted[key] = op.clip[key];
-      const split = { id: `${span.id}:stacked`, kind: 'split', layout: 'v', duration, sources: op.position === 'above' ? [inserted, own] : [own, inserted], stacked_on: span.id };
+      const split = { id: `${span.id}:stacked`, kind: 'split', layout: 'v', duration, sources: op.position === 'above' ? [inserted, own] : [own, inserted], stacked_on: span.id,
+        alignment: { at: 'contact', output_frame: frame, span: { contact_s: ownContact.contact_s }, clip: { contact_s: clipContact.contact_s, search: align.search }, by: ownContact.by } };
       if (span.muted === true) split.muted = true;
       if (op.weights) split.weights = op.weights;
       if (counted) split.frames = toF - fromF;
@@ -474,7 +522,7 @@ const EDIT_OPERATIONS = {
       replaced.push(split);
       if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
       segments.splice(at, 1, ...replaced);
-      return { target: { span: span.id }, before: span, after: replaced };
+      return { target: { span: span.id }, before: span, after: replaced, aligned: split.alignment };
     },
   },
   /**
@@ -824,7 +872,7 @@ function renderEdit({ edl, renderer, out, final }) {
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
  * render?: {workshop}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new edit.
  */
-export function continueByOperations({ operationsFile, out }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
@@ -846,7 +894,7 @@ export function continueByOperations({ operationsFile, out }) {
   if (operations.base.cut_identity !== undefined && !IDENTITY.test(operations.base.cut_identity)) refuse('operations.base.cut_identity must be a Files identity.');
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
-  const { edl, changes, carried_over } = applyEditOperations(JSON.parse(baseBytes.toString('utf8')), operations.ops, { out });
+  const { edl, changes, carried_over } = applyEditOperations(JSON.parse(baseBytes.toString('utf8')), operations.ops, { out, ...(measured ? { measureContact: measured } : {}) });
   mkdirSync(out, { recursive: true });
   const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });

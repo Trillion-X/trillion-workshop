@@ -937,7 +937,8 @@ class PinScope(Base):
                 src = pins._read(os.path.join(pins.TOOLS, f))
                 read = set(re.findall(r"\.cfg(?:\[|\.get\()['\"]([a-z_]+)['\"]", src)) & known
                 self.assertLessEqual(read, set(scope['sections']), f'{name}: {f} reads a section its pin does not cover')
-                ast.parse(src)
+                if f.endswith('.py'):      # another tool's program (a .mjs) is pinned as its bytes, not read for imports
+                    ast.parse(src)
 
     def test_a_change_to_any_imported_file_voids_exactly_the_checks_that_run_it(self):
         from rendercheck import pins
