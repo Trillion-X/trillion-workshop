@@ -512,7 +512,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "c21509423912eaa51729597990780a6eee237495"
+        "commit": "61b120306a05ac4d0eeddb9b207673131241f991"
       },
       "synced": true,
       "projection": {
@@ -522,8 +522,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "c21509423912eaa51729597990780a6eee237495",
-      "copied_at_files_blake3": "2d68c5e0e34625d78f2e3cd78ea8f8baaf0c15e20e97f02dd6f0b3ab397b47a5",
+      "copied_at_commit": "61b120306a05ac4d0eeddb9b207673131241f991",
+      "copied_at_files_blake3": "81e1a4251a21543716c1a8e64a9272dc193890f996c78d1429c27246a313602a",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
@@ -572,14 +572,14 @@
         "ports/from-bitfield-packages-do-work-mechanisms-filesystem-volume-attachment.json": "34deb2921db3855d66185b2940b2a2f925e90b85f2257c1ff813dee3c08016ef",
         "ports/from-bitfield-packages-do-work-mechanisms-inbound-http-delivery.json": "c4fa2bcb2fe7d0cb6566f4528c5bb56165b0075a9330387a32668d21b295ad0c",
         "receivers/github-pull-request-review.json": "608675c192b54646a9a7a8c8040d749cd1adb06b546554a6aa9b0252e52f0bf7",
-        "receivers/github-push.json": "3f63d5666477b5931fdb5347497793c6139090cecaf12228422918a822c57efa",
+        "receivers/github-push.json": "b45fd64c85b2c71870bc330aa0f0ea632b349fee93fed10e2cdb62952face91c",
         "receivers/sample.json": "d24d3a27192a1be424e5e733303e84f30189f6649a3fa7c9fae123b04d55282e",
         "tests/README.md": "802b910b9f8ce4cdc9d28a6c7c67bc114d6075c6b03fac7dec3ca133c0b6989a",
         "tests/due-time-kept-one-offs.test.mjs": "2ac0e2c330c19e74c1efa9b6eb5b85d891002adf54b46b5dad92976c076eb20f",
         "tests/due-time.test.mjs": "42b4944ed75bd0eba0112f840e7f6347eb683eadfd1367699fa0824082aee2dd",
         "tests/emit-arrival-fact.test.mjs": "87f01615254054ad48357eaa367f437e20a14b67575301aa69c86d95d93e2bc7",
         "tests/files-someone-finished-putting-here.test.mjs": "0cdc24b1c304a306af922ffe72de63f3b959e4cf41b2551aae47a599d8073241",
-        "tests/github-push-shape.test.mjs": "15dcc30dcc6f8274ad56cddfbeabafe794ccfadb121180fa7de85a306a552da4",
+        "tests/github-push-shape.test.mjs": "259752a55df55204de506cda75cd13104a41c16d72dd3ead0055f04b39ef7885",
         "tests/github-reviewed-edit.test.mjs": "f5aa032012f413dd162f434efe40b048cd00d688c6903c6081058f7dced1824c",
         "tests/github-signed-webhook-rule.test.mjs": "6b3c113fa8746c6d5053785a962f035b839a2a47f736a2473cfde3e8960c7bf2",
         "tests/given-credential-read-once.test.mjs": "305a008b835a3b67304ddccdb36c9d6c45bb0b311c06aeedffb844af6d1861b6",
@@ -616,7 +616,7 @@
         "tests/waiter-health.test.mjs": "b7625a5e438b8cb9f27d13c6fc1f6f7364588a932375158858de18ead94fa0c5",
         "tests/whatsapp-linked-device.test.mjs": "fcd8a6ede3382418c2d2507630462955e9332f8698530eeadb65a9b518f5b933",
         "things-to-store-and-run.json": "e047f06779543f75ef69815d756a1a0d6a00cb020e52a2bd461f8b6837eedf4a",
-        "what-this-tool-does-and-how-to-run-it.json": "3ba001571c051646fe027c6618171b30c04928d3b76ab38ff317a0565fb399a9",
+        "what-this-tool-does-and-how-to-run-it.json": "1502004c2775c1b460b41bc7212793c0ad620589de2fb952aa897b3a3e1fe55f",
         "read-data/workshop-projection.mjs": "b57124d08c81d50c2e7ec38fbc49eb92ef71cecc357aff725e94005001ece6b5"
       },
       "needs_tools": [],
