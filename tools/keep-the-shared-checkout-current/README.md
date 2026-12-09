@@ -21,7 +21,9 @@ Otherwise, in order:
    - anything else (someone's edit, an untracked file, a local deletion): kept, with the reason.
 3. **Move.** HEAD and the index go to `origin/main` with `git reset --mixed`. The working tree is not touched by this step. HEAD is re-read just before it; if it moved, the pass stops and the next one retries.
 4. **Write.** Clean paths take origin's bytes with `git checkout origin/main -- <path>`, only if the bytes still match what step 2 saw.
-5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, proof}` (the proof is the sha256 of its whole bytes from that history). This pass removes nothing: disk-guard's removal list does, reading the proof back first. Untracked files origin deleted also need their bytes in this pass's rescue ref.
+5. **Removal.** Each file origin deleted and that holds bytes from origin's history is named in `removal_entries` with `{path, size, origin: {repo, commit, path}}` (a commit of origin's history that holds its bytes at that path), and the same list is written to `.git/keep-the-shared-checkout-current.removal.json`. This pass removes nothing: disk-guard's checkout removal pass reads that file for every shared checkout and removes each entry after reading the blob itself and comparing it with the file.
+
+The pass adds the working state with `diff.ignoreSubmodules=all`: a repository nested in an untracked folder is added as one entry and git does not run `git status` inside it on every pass (Dec 9 2026: four nested Workshop clones made `git add -A` take 702 s of a 719 s pass). Untracked files origin deleted also need their bytes in this pass's rescue ref.
 
 It never runs `git reset --hard`, `git clean`, `git push`, `git gc`, or `rm`.
 
