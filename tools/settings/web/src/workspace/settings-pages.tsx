@@ -29,7 +29,7 @@ import { PanelSettings } from '../../../../read-the-menu-bar-settings/show/works
 import { PanelSetup } from '../../../../read-the-menu-bar-settings/show/workspace/panel-setup';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
-import { CurrentFeelSettings } from './feel-settings';
+import { CurrentFeelSettings } from '../../../../feel/show/workspace/feel-settings';
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 

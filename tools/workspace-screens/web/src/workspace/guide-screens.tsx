@@ -25,12 +25,12 @@
 //   4. Every control is the shared guide's, or a shared part the description places by name (LENT_PARTS); this file
 //      only hosts them and wires their actions.
 
-import { openSettingsPage } from './settings-page-request';
-import { confirmWithPasskey, makePasskey, passkeyStepEnded } from '../passkey-step.mjs';
-import passkeyAuthority from '../passkey-authority.json';
+import { openSettingsPage } from '../../../../settings/web/src/workspace/settings-page-request';
+import { confirmWithPasskey, makePasskey, passkeyStepEnded } from '../../../../sign-in-with-a-passkey/passkey-step.mjs';
+import passkeyAuthority from '../../../../decide-who-may-change-a-cap/src/passkey-authority.json';
 import { guideReveals, mountGuide, type GuideAction, type GuideDescription, type GuideOptions, type GuideReveal } from '../../../../ui/show/coss/guide';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import {recordConfigurationSource} from './record-configurations';
+import {recordConfigurationSource} from '../../../../keep-lists-of-rows/show/workspace/record-configurations';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
@@ -42,16 +42,16 @@ import { queuedJobDone, sendQueuedJob } from '../../../../turn-a-button-press-li
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
-import {CurrentFeelSettings} from './feel-settings';
+import {CurrentFeelSettings} from '../../../../feel/show/workspace/feel-settings';
 import { emitWalkthroughEvent } from '../../../../guided-overlay/show/walkthroughs';
 import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/show/surface-placement';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { yourFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/your-files';
-import { AddPages } from './add-pages';
+import { AddPages } from '../../../../organize-the-sidebar/show/workspace/add-pages';
 import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { ScreenInPlace } from './screen-in-place';
+import { ScreenInPlace } from '../../../../screens/web/src/workspace/screen-in-place';
 import { guideRefresh } from './guide-refresh.mjs';
-import { heldGetStarted } from './get-started-hold.mjs';
+import { heldGetStarted } from '../../../../set-up-my-account/show/workspace/get-started-hold.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';

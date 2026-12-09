@@ -22,7 +22,8 @@
     "web/src/workspace/one-row-per-id.mjs",
     "web/src/workspace/screen-own-arrangement.ts",
     "web/src/workspace/native-screen-program.json",
-    "web/src/workspace/alone-page.json"
+    "web/src/workspace/alone-page.json",
+    "web/src/workspace/screen-in-place.tsx"
   ],
   "workspace_pages": {
     "outputs": [

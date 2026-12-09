@@ -5560,7 +5560,7 @@
     {
       "from": "tools/sign-in-with-a-passkey/passkey.mjs",
       "spec": "../workspace-screens/web/src/passkey-step.mjs",
-      "to": "tools/workspace-screens/web/src/passkey-step.mjs"
+      "to": "tools/sign-in-with-a-passkey/passkey-step.mjs"
     },
     {
       "from": "tools/sign-in-with-a-passkey/read-data/known-passkey-authority.mjs",

@@ -14,12 +14,12 @@
 //   4. Every word is DATA (add-pages.json); no id is shown.
 
 import React from 'react';
-import { Button, Container, Input, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text } from '../../../../ui';
-import { notify } from '../../../../ui/show/coss/notifications';
-import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
-import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { Button, Container, Input, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text } from '../../../ui';
+import { notify } from '../../../ui/show/coss/notifications';
+import { ScreenState, useScreenLoad } from '../../../ui/show/screen-state';
+import { errorWords } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
+import { postJson, readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../say-why-a-call-failed/show/workspace/failure';
 import settings from './add-pages.json' with { type: 'json' };
 
 const words = settings.words;

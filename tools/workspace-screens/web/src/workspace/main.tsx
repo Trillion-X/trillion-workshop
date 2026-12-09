@@ -256,13 +256,13 @@ async function start() {
     .then(async ([host, definitions, connection]) => host.default({ el: tours, props: { definitions: forViewer(await definitions.default), presentationSource: connection.currentTourPresentation, subscribe: onStoreChange } }));
   // A small moment when something good happens (a tour finished, work done, a phrase typed): the moments are DATA in
   // records/delight-moments.json, played by tools/delight-moments, fetched once the page has started.
-  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('./presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
-    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
+  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
+    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
   // How each thing that happens feels on this device (touch, sound, motion): rows in records/feel-moments.json, played by
   // tools/feel through the device's own players (the iPhone and Mac apps play touch natively), quieted or changed by
   // the person's show rules (subject feel).
-  void Promise.all([import('../../../../feel/show/mount-feel'), import('./presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
-    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
+  void Promise.all([import('../../../../feel/show/mount-feel'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
+    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
   // The same catalog owner serves the browser and the AI-app view. Available rows stay usable while later tool pages
   // and conversations arrive. Newer answers cancel older traversals, and a failed read keeps its rows with a retry.
   const catalog = createScreenCatalog({

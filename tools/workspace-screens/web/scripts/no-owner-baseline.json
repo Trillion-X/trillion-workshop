@@ -171,15 +171,15 @@
     "tools/what-is-waiting-on-me/web/src/workspace/needs-you.tsx /work/api/waiting-on-you",
     "tools/what-is-waiting-on-me/web/src/workspace/needs-you.tsx /work/api/waiting-on-you/done",
     "tools/what-is-waiting-on-me/web/src/workspace/waiting-screen.tsx /work/api/waiting-on-you",
-    "tools/workspace-screens/web/src/tour-word-content.mjs /work/api/ai-connection",
+    "tools/tours-screen/web/src/workspace/tour-word-content.mjs /work/api/ai-connection",
     "tools/workspace-screens/web/src/work-mentions.mjs /work/api/mentions",
     "tools/workspace-screens/web/src/work-workshop.mjs /work/api/workshop",
     "tools/workspace-screens/web/src/work-workshop.mjs /work/api/workshop/",
     "tools/workspace-screens/web/src/workspace/account-notifications.ts /work/api/notifications",
     "tools/workspace-screens/web/src/workspace/account-notifications.ts /work/api/notifications/read",
     "tools/workspace-screens/web/src/workspace/account-own-answers.ts /work/api/workshop/screen-context",
-    "tools/workspace-screens/web/src/workspace/add-pages.json /work/api/sidebar",
-    "tools/workspace-screens/web/src/workspace/add-pages.json /work/api/sidebar/change",
+    "tools/organize-the-sidebar/show/workspace/add-pages.json /work/api/sidebar",
+    "tools/organize-the-sidebar/show/workspace/add-pages.json /work/api/sidebar/change",
     "tools/workspace-screens/web/src/workspace/ask-my-ai.ts /work/api/job-run",
     "tools/screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows",
     "tools/screens/web/src/workspace/automation-preview-source.tsx /work/api/workflows/preview/",
@@ -205,7 +205,7 @@
     "tools/organize-the-sidebar/show/workspace/menu-rows.tsx /work/api/share-destinations/deliver",
     "tools/organize-the-sidebar/show/workspace/menu-rows.tsx /work/api/workshop/for-thing",
     "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts /work/api/spaces/",
-    "tools/workspace-screens/web/src/workspace/record-configurations.ts /work/api/configurations",
+    "tools/keep-lists-of-rows/show/workspace/record-configurations.ts /work/api/configurations",
     "tools/screens/web/src/workspace/resource-presentation-host.mjs /work/api/resources/invoke",
     "tools/workspace-screens/web/src/workspace/send-actions-tree.ts /work/api/share-destinations",
     "tools/messages-screen/web/src/workspace/send-choices.ts /work/api/pursuits",
@@ -219,6 +219,6 @@
     "tools/screens/web/src/workspace/tool-screen-requests.mjs /work/api/workshop/screen-context",
     "tools/screens/web/src/workspace/tool-screen.tsx /work/api/namespace/leases",
     "tools/screens/web/src/workspace/tool-screen.tsx /work/api/spaces/",
-    "tools/workspace-screens/web/src/workspace/tour-words.json /work/api/ai-connection"
+    "tools/tours-screen/web/src/workspace/tour-words.json /work/api/ai-connection"
   ]
 }

@@ -55,7 +55,7 @@ import { postNothingRead, readJson } from '../../../../send-requests-to-an-engin
 import { onStoreHeadChange } from '../../../../records-door/show/store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
 import { thisDeviceId } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
-import { heldGetStarted } from './get-started-hold.mjs';
+import { heldGetStarted } from '../../../../set-up-my-account/show/workspace/get-started-hold.mjs';
 import { readInitialPersonalHold as readInitial } from './initial-personal-hold.mjs';
 import firstAnswers from './first-answers.json';
 
