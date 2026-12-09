@@ -1,0 +1,25 @@
+{
+  "recipe": "workflow:keep-a-thing",
+  "source_key": "keep_records_a_keep_that_names_its_ref",
+  "why": "A keep of a thing with no history yet wrote only its row: the record route was taken only for an accepted keep or a thing whose refs already exist, so the first cut of a new piece got no version and its main had no head (proved Dec 9 2026 on project_folder:one-history-proof-1796850862: three keeps, zero versions). A keep that names facts.version_ref asks for a version, so it is recorded, and the first keep starts the history (One History plan V2, Dec 9 2026). A keep without version_ref behaves as before.",
+  "steps": [
+    {
+      "step": "keep",
+      "original_step_sha256": "7e9845fb2fcbfb149e32d8531145c6ab74ca92412d546061e91f524d0046428c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "statements",
+            "0",
+            "sql"
+          ],
+          "text_before": "when c.versioned and (c.accepted or exists (select 1 from ref_heads h where h.thing = $8::text)) then 'record'",
+          "text_after": "when c.versioned and (c.accepted or c.x->'facts' ? 'version_ref' or exists (select 1 from ref_heads h where h.thing = $8::text)) then 'record'"
+        }
+      ],
+      "corrected_step_sha256": "8a879cf526b0920839788152762a8f3b03a65561c35f41923d75c2c4550f2779"
+    }
+  ]
+}
