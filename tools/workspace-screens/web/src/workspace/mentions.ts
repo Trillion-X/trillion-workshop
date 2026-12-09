@@ -39,7 +39,7 @@ export const readLocalMentions = (query = '', kinds?: string[]): Promise<Mention
     if (pathname === '/search') {
       return readLocalScreenAnswer('find.files', { question: searchParams.get('q'), limit: Number(searchParams.get('limit')) });
     }
-    const { findOnDevice } = await import('./device-copy');
+    const { findOnDevice } = await import('../../../../device-copy/show/workspace/device-copy');
     const answer = await findOnDevice(body);
     if (!answer) throw new Error('No copy of your records is open here.');
     return answer;
@@ -50,7 +50,7 @@ export const readLocalMentions = (query = '', kinds?: string[]): Promise<Mention
 // first (device-copy.ts findRecordsFirst). device-copy.ts is loaded once the page is idle (main.tsx), so the first
 // paint never carries it and offline it is already here.
 const recordsFirst = async (space: string | undefined, query: string): Promise<Mentions> =>
-  (await import('./device-copy')).recordMentionsFirst(space ?? '', query) as Promise<Mentions>;
+  (await import('../../../../device-copy/show/workspace/device-copy')).recordMentionsFirst(space ?? '', query) as Promise<Mentions>;
 
 /** The Composer's mention props for a box written in `space` (none: the person's own things only). */
 export function useMentions(space?: string, localFiles = false) {

@@ -29,7 +29,7 @@ import { MeetingNotesSettings, type MeetingNotesChange } from '../../../show/Mee
 import { AiInstructionsSettings, type AiInstructionsChange } from '../../../show/AiInstructionsSettings';
 import manifest from '../../../../record-audio/things-to-store-and-run.json';
 import visualDatabase from '../../../../keep-lists-of-rows/source-data/published-for-every-consumer.json';
-import { partManifestFeeds, partManifestInputValues } from './part-records';
+import { partManifestFeeds, partManifestInputValues } from '../../../../records-door/show/part-records';
 import {
   readInputValue,
   showMissing,

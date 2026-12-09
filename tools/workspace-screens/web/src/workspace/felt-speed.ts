@@ -21,7 +21,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { ensureList, putRows } from '../../../../records-door/show/workspace/list-records';
-import { thisDevice } from './device-facts';
+import { thisDevice } from '../../../../device-copy/show/workspace/device-facts';
 import { feltRow, feltSettings as settings, withTiming, writeDueAt } from './felt-speed-rows.mjs';
 
 /** The longest a wait is timed for (felt-speed.json). */

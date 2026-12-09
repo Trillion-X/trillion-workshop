@@ -5,6 +5,7 @@
   "public": [
     "src/queued-work.json",
     "show/workspace/owner-routes.json",
-    "show/workspace/queue-job.ts"
+    "show/workspace/queue-job.ts",
+    "show/workspace/ask-my-ai.ts"
   ]
 }

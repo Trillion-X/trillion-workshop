@@ -365,7 +365,7 @@ async function start() {
   // What the person did just before they ask their AI for something (recent-steps), kept on this device and sent with each press.
   watchSteps();
   // The person's records kept in this browser, settled with their store in one request (device-copy.ts), once idle.
-  idle(() => { void import('./device-copy').then(module => module.startDeviceCopy()); });
+  idle(() => { void import('../../../../device-copy/show/workspace/device-copy').then(module => module.startDeviceCopy()); });
   // The floating cards and microphone pill of a recording in progress (recording-widgets.ts), for the person's own page only.
   if (!(viewer as { looking?: unknown; throwaway?: boolean }).looking && !(viewer as { throwaway?: boolean }).throwaway) {
     idle(() => { void import('./recording-widgets').then(module => module.keepRecordingWidgets()); });

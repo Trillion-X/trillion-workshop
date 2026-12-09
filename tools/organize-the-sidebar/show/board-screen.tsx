@@ -85,7 +85,7 @@ import { buildEngineWriteBatchRequestFromLabels, placeOf, placedLabel, sendReque
 import { sectionsToContent } from '../../documents/index.ts';
 import { LIVE_SURFACE_FOOTPRINT } from './placeable-surface-shelf.ts';
 import type { BoardItem } from '../read-data/group-board-model.ts';
-import { askMyAI } from '#workspace/ask-my-ai.ts';
+import { askMyAI } from '../../turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts';
 import { planBoardSource, sourceEdits, sourceMarkOf, type BoardSource } from '../do-work/board-source.ts';
 import settings from './board-screen.json';
 import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/upload.ts';

@@ -11,7 +11,7 @@
 //   2. Refusals keep their HTTP status (readJson), which the session reads: 404 not kept yet, 409 changed meanwhile.
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { readJson } from '../../send-requests-to-an-engine/show/workspace/api';
 
 const PATH = '/work/api/records/document-operations';
 export const documentOperationsAddress = (name: string) => `file:${bytesToHex(blake3(new TextEncoder().encode(name)))}`;

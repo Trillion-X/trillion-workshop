@@ -1250,7 +1250,7 @@
     {
       "from": "tools/documents/do-work/page-operation-writes.mjs",
       "spec": "#workspace/document-operation-sync.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/document-operation-sync.mjs"
+      "to": "tools/documents/do-work/document-operation-sync.mjs"
     },
     {
       "from": "tools/documents/do-work/publish-authored-thing.ts",
@@ -1275,12 +1275,12 @@
     {
       "from": "tools/documents/show/write-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
-      "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts"
     },
     {
       "from": "tools/documents/show/write-screen.tsx",
       "spec": "#workspace/part-records.ts",
-      "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
+      "to": "tools/records-door/show/part-records.ts"
     },
     {
       "from": "tools/draft-and-send-a-sales-contract-to-a-customer-from/read-data/contract-templates-listing.mjs",
@@ -1300,7 +1300,7 @@
     {
       "from": "tools/edit-a-document-together/do-work/page-operation-writes.mjs",
       "spec": "#workspace/document-operation-sync.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/document-operation-sync.mjs"
+      "to": "tools/documents/do-work/document-operation-sync.mjs"
     },
     {
       "from": "tools/edit-a-document-together/do-work/projection-runners-pack.ts",
@@ -1395,17 +1395,17 @@
     {
       "from": "tools/edit-a-document-together/show/mount-documents.tsx",
       "spec": "#workspace/document-operations-transport.ts",
-      "to": "tools/workspace-screens/web/src/workspace/document-operations-transport.ts"
+      "to": "tools/documents/show/document-operations-transport.ts"
     },
     {
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
-      "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts"
     },
     {
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
       "spec": "#workspace/part-records.ts",
-      "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
+      "to": "tools/records-door/show/part-records.ts"
     },
     {
       "from": "tools/edit-a-site-visually/web/src/workspace/public-apps-screen.tsx",
@@ -3465,7 +3465,7 @@
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
-      "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/ask-my-ai.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -6595,11 +6595,6 @@
   ],
   "_what_compiled_edges": "Imports the Workshop's page build compiles into a page that no file scan sees, because the page build's shell homes (tools/workspace-pieces/scripts/workshop-shell-homes.json) answer them with another tool's file: the importing file names a path that does not exist where it says, and the page gets the web shell's or another tool's file instead. tools/workspace-pieces/scripts/build-owned-workspace-pages.mjs reads this list with `edges` and fails a page build that compiles any other import past an owner's public files. The list only shrinks; the outcome is none.",
   "compiled_edges": [
-    {
-      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
-      "spec": "./device-copy",
-      "to": "tools/workspace-screens/web/src/workspace/device-copy.ts"
-    },
     {
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "../work-title.mjs",

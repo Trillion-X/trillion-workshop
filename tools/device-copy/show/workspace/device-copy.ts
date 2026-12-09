@@ -28,15 +28,15 @@
 // SECURITY
 //   The worker settles through the page's own sign-in (same origin); it holds no key.
 
-import recordIndexes from '../record-indexes.json' with { type: 'json' };
-import recordModel from '../record-model.json' with { type: 'json' };
-import recordCopySettings from '../record-copies.json' with { type: 'json' };
-import { showOf, showReady, onShowChange } from '../../../../ui/show/show-rules/show-of';
-import { accountBucket, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
+import recordIndexes from '../../../records-door/read-data/record-indexes.json' with { type: 'json' };
+import recordModel from '../../../keep-and-wake-ai-sessions-on-this-computer/src/record-model.json' with { type: 'json' };
+import recordCopySettings from '../../../copy-records-into-this-browser/src/record-copies.json' with { type: 'json' };
+import { showOf, showReady, onShowChange } from '../../../ui/show/show-rules/show-of';
+import { accountBucket, readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { keptAccount } from '../../../ui/show/page-storage/page-storage';
 import settings from './device-copy.json' with { type: 'json' };
-import { findArguments, foundRecords } from '../record-find.mjs';
-import { mentionRowsReading, mentionsFrom } from '../work-mentions.mjs';
+import { findArguments, foundRecords } from '../../../records-door/read-data/record-find.mjs';
+import { mentionRowsReading, mentionsFrom } from '../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
 
 type Answer = { id: number; result?: unknown; error?: string; account_closed?: boolean };
 type Opened = { kept: string; copy_id: string; root: string };

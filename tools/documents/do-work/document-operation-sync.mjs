@@ -22,7 +22,7 @@
 //
 //   blocksFromNodes(nodes) / nodesFromBlocks(view): a scene node list <-> the engine's { id, text, props } blocks.
 //   sameBlocks(a, b): whether two block lists show the same thing (key order aside).
-import { applyOperations, documentFromBlocks, documentView, editsToward, openDocument, pushUndo, takeUndo, DOCUMENT_LIMITS } from './document-operations.mjs';
+import { applyOperations, documentFromBlocks, documentView, editsToward, openDocument, pushUndo, takeUndo, DOCUMENT_LIMITS } from '../../read-one-workspace-record-by-its-label-and-save-a-change/src/workspace/document-operations.mjs';
 
 // A node's words are the block text; its kind, other props and other fields are one prop each, so changing one of
 // them is one register and the node comes back exactly.

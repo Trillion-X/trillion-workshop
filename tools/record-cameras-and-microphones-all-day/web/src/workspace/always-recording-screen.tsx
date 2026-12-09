@@ -41,7 +41,7 @@ import { growingFiles, keepText } from '../../../../browse-and-upload-my-files/w
 import settings from './always-recording.json';
 import { DeviceSwitches } from './device-switch';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import { reportDeviceFacts } from './device-facts';
+import { reportDeviceFacts } from '../../../../device-copy/show/workspace/device-facts';
 import { NetworkLiveInputs } from './network-live-inputs';
 
 const KEPT = 'trillion.always-recording';
