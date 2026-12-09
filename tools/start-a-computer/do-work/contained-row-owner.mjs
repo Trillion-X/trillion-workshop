@@ -11,8 +11,8 @@ import { openBearerDoor, openRecordsDoor } from '../../records-door/read-data/re
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
-import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
-import { engineScopeSiteFile, readEngineScope } from './start-a-computer.mjs';
+import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, commitIsInRepository, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
+import { engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache } from './start-a-computer.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 import { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
 import { requestIdentity } from './contained-ssh-worker.mjs';
@@ -140,6 +140,8 @@ export async function runContainedOwner(input, { store, connect, door, inspectio
       source_identity: input.source_identity, inspection, probe: measured };
   }
   const deps = { store: boundStore, targets, isAncestor: source.isAncestor, archive: source.archive,
+    commitIsIn: commitIsInRepository(repositoryCache()),
+    programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
     runFolder: newFolder, now, sleep: wait,
     heldValues: async () => { throw refuse('The contained engine scope never reads whole-computer unit credentials.'); },
     holdRow: name => hold(name, { connect, holder: { by: 'contained-computer-row-owner', pid: process.pid, host: 'contained-run', holder_nonce: holderNonce } }),
