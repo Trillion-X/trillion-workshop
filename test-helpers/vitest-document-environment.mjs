@@ -5,7 +5,7 @@
 // (`new URL('x.wasm', import.meta.url)`) keep a file address, and a file under a folder named .git (a checkout made
 // under the git directory) is not refused as the browser environment refuses it. jsdom lays nothing out, so it has no
 // ResizeObserver; here one stands in that observes and never reports, as a screen that is never resized sees.
-// A tool's vitest.config.mjs names it for the globs of its tests that draw (test-helpers/vitest-config.mjs `document`).
+// A tool's package.json `vitest.document` names its tests that draw (test-helpers/vitest-config.mjs).
 import { builtinEnvironments } from 'vitest/runtime';
 
 class ResizeObserverOfAScreenNeverResized {
