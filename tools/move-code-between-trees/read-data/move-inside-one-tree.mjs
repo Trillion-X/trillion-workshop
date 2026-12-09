@@ -60,32 +60,33 @@ function governingNames(tree, path, extra) {
 export function movedLayouts(text, forward) {
   const found = JSON.parse(text);
   const where = path => { const [, tool, ...inside] = path.split('/'); return { tool, inside: inside.join('/') }; };
-  const isItems = value => Array.isArray(value) && value.length > 0 && value.every(item => item && typeof item.package === 'string' && Array.isArray(item.paths));
+  const isItem = item => item && typeof item.package === 'string' && Array.isArray(item.paths);
   let changed = false;
   const visit = value => {
-    if (isItems(value)) {
+    if (Array.isArray(value) && value.some(isItem)) {
+      const items = value.filter(isItem);
       for (const [from] of forward) {
         const { tool, inside } = where(from);
-        for (const item of value) {
+        for (const item of items) {
           const folder = item.package === tool && item.paths.find(held => inside.startsWith(`${held}/`));
           if (folder) throw new MoveRefusal('folder_laid_out', `${item.package}/${folder} is laid out as a folder that holds ${from}.`);
         }
       }
       const added = [];
-      for (const item of value) {
+      for (const item of items) {
         const kept = [];
         for (const held of item.paths) {
           const to = forward.get(`tools/${item.package}/${held}`);
           if (!to) { kept.push(held); continue; }
           const { tool, inside } = where(to);
-          let target = added.find(entry => entry.package === tool) ?? value.find(entry => entry !== item && entry.package === tool);
+          let target = added.find(entry => entry.package === tool) ?? items.find(entry => entry !== item && entry.package === tool);
           if (!target) { target = { package: tool, paths: [], at: `/opt/${tool}` }; added.push(target); }
           if (!target.paths.includes(inside)) target.paths.push(inside);
           changed = true;
         }
         item.paths = kept;
       }
-      value.splice(0, value.length, ...value.filter(item => item.paths.length), ...added);
+      value.splice(0, value.length, ...value.filter(item => !isItem(item) || item.paths.length), ...added);
     } else if (value && typeof value === 'object') Object.values(value).forEach(visit);
   };
   visit(found);

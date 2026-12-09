@@ -120,11 +120,13 @@ test('a list of laid-out files (package-files.json, a card) lays a moved file ou
     'tool:a': [{ package: 'old-app', paths: ['web/src/words.json', 'web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts'], at: '/opt/screens' }],
     'tool:b': [{ package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }],
     'tool:c': [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }],
+    'tool:e': [{ package: 'react', version: '19' }, { package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }],
   }, null, 1)}\n`;
   const out = JSON.parse(movedLayouts(text, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])));
   assert.deepEqual(out['tool:a'], [{ package: 'old-app', paths: ['web/src/menu.ts'], at: '/opt/old-app' }, { package: 'screens', paths: ['show/x.ts', 'show/words.json'], at: '/opt/screens' }]);
   assert.deepEqual(out['tool:b'], [{ package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
   assert.deepEqual(out['tool:c'], JSON.parse(text)['tool:c']);
+  assert.deepEqual(out['tool:e'], [{ package: 'react', version: '19' }, { package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
   assert.equal(movedLayouts(text, new Map([['tools/old-app/web/src/none.ts', 'tools/screens/show/none.ts']])), text);
   const card = `${JSON.stringify({ invoke: { files: { package_files: [{ package: 'old-app', paths: ['web/src/words.json'], at: '/opt/old-app' }] } } }, null, 1)}\n`;
   assert.deepEqual(JSON.parse(movedLayouts(card, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']]))).invoke.files.package_files, [{ package: 'screens', paths: ['show/words.json'], at: '/opt/screens' }]);
