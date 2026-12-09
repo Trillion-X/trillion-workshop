@@ -18,6 +18,8 @@ import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
 import busySentence from 'sign-in-busy-sentence';
 import { isBusy, busyWords } from './busy.mjs';
 import { TEAM_ACTIONS, invitationLink, refusedWords, teamRequest, teamsWords } from '../web/teams-guide.ts';
+import grantsWords from '../web/grants-words.json' with { type: 'json' };
+import { SHARE_REQUEST_PATHS, STATUS } from '../share-request-paths.mjs';
 
 const authBase = '/api/auth';
 const client = createAuthClient({ plugins: [passkeyClient(), emailOTPClient(), twoFactorClient()] });
@@ -220,6 +222,7 @@ async function submit(form) {
   }
   if (action === '/teams/join') return teamAction(TEAM_ACTIONS.accept, { invitationId: field(form, 'invitation_id') }, {});
   if (action === '/teams/decline') return teamAction(TEAM_ACTIONS.decline, { invitationId: field(form, 'invitation_id') }, {});
+  if (action === '/grants/ask') return askToShare(form);
   if (action === '/sign-in/change-email') {
     const { error } = await client.changeEmail({ newEmail: field(form, 'new_email'), callbackURL: '/' });
     return error ? (signedOut(error) ? toSignIn() : refusal(error)) : status(words.email_change_sent);
@@ -675,9 +678,83 @@ async function teamAction(kind, body, values) {
   if (kind === TEAM_ACTIONS.invite && answer.data?.id) status(`${teamFill(T.invited_reveal, { email: String(planned.body.email) })}: ${invitationLink(`${location.origin}${location.pathname}`, answer.data.id)}`);
 }
 
+// /grants: the share requests waiting for this person's decision, the ones they decided and the ones they asked (share-requests.mjs,
+// SHARE_REQUEST_PATHS). Each waiting request is a row with Allow and Refuse; Allow keeps the grant at the person's computer through the
+// sign-in, with their own pass, and the page is read again after each decision, so what it shows is what the sign-in holds. A member of a
+// team someone else owns may ask that owner for a tool from the form below the lists.
+const G = grantsWords;
+const grantFill = (template, values) => template.replace(/\{(\w+)\}/g, (gap, key) => values[key] ?? gap);
+const personName = person => person?.name || person?.email || '';
+const grantWhen = iso => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const requestValues = request => ({ person: personName(request.asked_by), tool: request.tool, computer: request.computer, team: request.team?.name ?? request.team?.id,
+  when: grantWhen(request.decided_at ?? request.asked_at), status: G.status_words[request.status] ?? request.status });
+const decideButton = (request, decision) => {
+  const button = endingButton({ grantDecide: decision, requestId: request.id }, G[decision]);
+  if (decision === 'refuse') button.className = 'page-action page-action--link';
+  return button;
+};
+const waitingRow = request => {
+  const values = requestValues(request);
+  const row = listRow(grantFill(G.request_title, values), grantFill(G.request_detail, values));
+  if (request.said) { const line = document.createElement('p'); line.className = 'page-item-detail'; line.textContent = grantFill(G.not_kept, { said: request.said }); row.append(line); }
+  const actions = document.createElement('div'); actions.className = 'page-item-actions';
+  actions.append(decideButton(request, 'allow'), decideButton(request, 'refuse'));
+  row.append(actions);
+  return row;
+};
+const lineRows = (rows, template) => rows.map(request => listRow(grantFill(template, requestValues(request)), ''));
+async function grantsPage() {
+  for (const node of document.querySelectorAll('[data-grants-word]')) node.textContent = G[node.dataset.grantsWord];
+  const session = await signedInPerson();
+  if (!session) return;
+  const listed = await json(`${authBase}${SHARE_REQUEST_PATHS.list}`);
+  if (listed.status === 401) return toSignIn();
+  if (!listed.ok) return refusal(listed, G.load_failed, 'try-again');
+  const requests = listed.data.requests;
+  const mine = requests.filter(request => request.yours_to_decide);
+  const waiting = mine.filter(request => request.status === STATUS.waiting);
+  const decided = mine.filter(request => request.status !== STATUS.waiting);
+  const asked = requests.filter(request => !request.yours_to_decide);
+  document.querySelector('[data-fill-list="grants-waiting"]').replaceChildren(...(waiting.length ? waiting.map(waitingRow) : [listRow(G.waiting_empty, '')]));
+  document.querySelector('[data-fill-list="grants-decided"]').replaceChildren(...lineRows(decided, G.decided_line));
+  document.querySelector('[data-grants-decided]').hidden = !decided.length;
+  document.querySelector('[data-fill-list="grants-asked"]').replaceChildren(...lineRows(asked, G.asked_line));
+  document.querySelector('[data-grants-asked]').hidden = !asked.length;
+  // The teams this person may ask as: the ones they are in that someone else owns.
+  const organizations = await json(`${authBase}/organization/list`);
+  const teams = organizations.ok ? (await Promise.all(organizations.data.map(organization => readTeam(organization, session.user.id)))).filter(team => team && !team.owns) : [];
+  document.querySelector('[data-grants-ask]').hidden = !teams.length;
+  document.querySelector('[data-grants-ask] [name="team"]').replaceChildren(...teams.map(team => new Option(team.name, team.teamId)));
+}
+// One decision on one waiting request. A refusal shares nothing, and the person can ask again.
+async function decideShare(button) {
+  clearAlerts();
+  const decision = button.dataset.grantDecide;
+  if (decision === 'allow') { button.disabled = true; button.textContent = G.allow_busy; }
+  const answer = await post(`${authBase}${SHARE_REQUEST_PATHS.decide}`, { id: button.dataset.requestId, decision });
+  if (answer.status === 401) return toSignIn();
+  await grantsPage();
+  if (answer.data?.said && answer.data.status === STATUS.waiting) return fail(grantFill(G.not_kept, { said: answer.data.said }), 'try-again');
+  if (!answer.ok) return fail(answer.data?.message ?? G.failed, 'try-again');
+  status(answer.data.status === STATUS.allowed ? grantFill(G.allowed_status, requestValues(answer.data)) : G.refused_status);
+}
+async function askToShare(form) {
+  const answer = await post(`${authBase}${SHARE_REQUEST_PATHS.ask}`, { teamId: field(form, 'team'), tool: field(form, 'tool'), computer: field(form, 'computer') });
+  if (answer.status === 401) return toSignIn();
+  if (!answer.ok) return fail(answer.data?.message ?? G.failed, 'try-again');
+  await grantsPage();
+  status(grantFill(G.asked_status, requestValues(answer.data)));
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-grant-decide]');
+  if (!button) return;
+  event.preventDefault();
+  decideShare(button).catch(() => fail(G.failed, 'try-again'));
+});
+
 offerPasskeysInTheEmailBox();
 nameTheAsker().catch(() => {});
 // The pages that are for a signed-in person send one who is not to sign in and come back.
 const needsSession = async () => { await signedInPerson(); };
-const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
+const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/grants': grantsPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
 connectPage?.().catch(() => fail(words.unavailable, 'try-again'));

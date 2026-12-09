@@ -66,6 +66,13 @@ export function pageOf(url) {
   return Buffer.from(drawn(shell.replace('{{title}}', () => escaped(title)).replace('{{description}}', () => escaped(description)).replace('{{sections}}', () => sections)));
 }
 
+/** Where a GET of `url` sends a person with no session (routes.json `signed_in`): /sign-in with the address as `next`, or null for a route anyone may open. */
+export function signInFirst(url) {
+  const { pathname, search } = new URL(url, 'http://page');
+  const route = table.routes.find(({ path }) => path === pathname);
+  return route?.signed_in === true ? `/sign-in?${new URLSearchParams({ next: pathname + search })}` : null;
+}
+
 /** An asset under assets_path, by its plain file name only, or null. */
 export function assetOf(url) {
   const { pathname } = new URL(url, 'http://page');

@@ -53,10 +53,18 @@ confidence it lost and the ms its offset moved, and its offset must still be wit
 
 ### Where it applies
 
-The measure applies only where the source recording's own kept word times say someone is speaking (`words.folder` of `<clip>.words.json` files,
-matched by identity; at least `min_speech_s`, 0.5 s, of words inside the stretch) and the face is at least `min_face_px` tall. Elsewhere a span
-answers `not_applicable` with the reason (`spoken_seconds`, `face_height_px`), which does not fail the piece. A span whose recording's words are
-not known is measured as before.
+The measure applies only where the picture's own recording says someone is speaking (at least `min_speech_s`, 0.5 s, of words inside the stretch)
+and the face is at least `min_face_px` tall. Elsewhere a span answers `not_applicable` with the reason (`spoken_seconds`, `speech_from`,
+`face_height_px`), which does not fail the piece; a new voice over a picture where nobody speaks has the state `voice-over`.
+
+The speech is read from the recording's kept word times when the caller hands them in (`words.folder` of `<clip>.words.json` files, matched by
+identity). A recording with none handed in is heard over that stretch by `tools/audio-transcription/do-work/wordtime.py` (the word timer that keeps
+word times), from the recording's sound-only address through the same Files stream, and `speech_from` says `heard`. A span whose speech can be
+neither read nor heard is `cannot_measure` and fails by name: it is never measured as if someone spoke. Why (Dec 9 2026, a short tennis lesson,
+cut 1f:a4f6a8bc): the hook and title voice lines play over swing footage of C2979 (69.4-72.68 s, 72.7-73.8 s, 112.2-114.46 s), where the
+recording's kept words hold 0.00 s of speech; the check's request named no words, so they were measured and failed at -340 ms and +500 ms.
+Heard on that recording, an own-speech stretch (12.06-16.8 s) gave 2.47 s of words and the three silent stretches 0.13 to 0.30 s (one word
+the recognizer puts at the window's first second), 13 to 16 s and 5 to 11 MB each.
 
 ### Every span, and what judges it (Dec 3 2026)
 

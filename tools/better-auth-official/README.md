@@ -108,6 +108,18 @@ proves it for a member (the owner is named, never the member), for a member take
 that grants such a team admits each person this sign-in vouches for (a school's own students, say), and what each may then do is the granted tools'
 own check; they count toward `most`. test/teams-everyone.test.mjs proves it for a person in no team, beside a team by row, and for the cap.
 
+Share requests (share-requests.mjs, while `settings.teams` and `settings.grants` are on; the page is /grants, `pages/sections/grants.html`).
+A member of a team asks the team's owner for one tool on one of the owner's computers (`POST /api/auth/share-request/ask` {teamId, tool,
+computer}); the owner sees it waiting at /grants (`GET /api/auth/share-request/list`) and presses Allow or Refuse (`POST
+/api/auth/share-request/decide` {id, decision}). Allow signs the owner's own session pass on the server (the jwt plugin's `getJwtToken`; `/token`
+stays off, so no pass reaches a browser) and keeps the grant at the named computer through the one MCP tool of the door at
+`settings.mcp.resource` (`sharing.keep`, label `team-<team>-<tool>`, people `[{principal: team-<team>, team, issuer: settings.issuer}]`,
+identity self); the request is marked allowed only when the computer kept it, else it stays waiting with the computer's words. Refuse keeps
+nothing. Only a member asks, only an owner of the team's organization decides, once. The requests are the plugin's own `shareRequest` rows,
+made by the migration every start runs. /grants is a `signed_in` route: a GET with no session is sent to `/sign-in?next=/grants`
+(server.mjs, pages.mjs `signInFirst`). test/share-requests.test.mjs proves asking, listing, Allow with the owner's pass and the keep's exact
+input at a stand-in door, Refuse, a door that refuses, and who may ask and decide.
+
 Invitations are the plugin's own. Only the person whose proven address an invitation names may see, accept or decline it
 (`requireEmailVerificationOnInvitation`); a sign-in by email code proves the address. `settings.teams.invitation_url` (null: none)
 names the screen where invitations are accepted; while it is set, the plugin's `sendInvitationEmail` sends each invitation through

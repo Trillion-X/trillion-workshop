@@ -479,8 +479,7 @@
        {
         "package": "workflows",
         "paths": [
-         "read-data/public-recipes.mjs",
-         "recipes"
+         "read-data/public-recipes.mjs"
         ],
         "at": "/opt/workflows"
        },
@@ -1017,8 +1016,7 @@
        {
         "package": "workflows",
         "paths": [
-         "read-data/public-recipes.mjs",
-         "recipes"
+         "read-data/public-recipes.mjs"
         ],
         "at": "/opt/workflows"
        },

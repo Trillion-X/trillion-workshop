@@ -1,6 +1,0 @@
-{
-  "kind": "tool-rows",
-  "record_set": "tell-the-person-tool-rows",
-  "what_this_is": "The Workshop rows for tools/tell-the-person: none. What Trillion told the person is kept in the person's own store and read there directly; the four notice tools were retired into workflows (see README).",
-  "records": []
-}

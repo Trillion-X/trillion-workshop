@@ -2,49 +2,6 @@
   "records": [
     {
       "payload": {
-        "kind": "tool-row-source",
-        "id": "source:workflow-recipes",
-        "label": "Workflow recipes: step-by-step playbooks any person's AI can follow, one file each in recipes/",
-        "list": {
-          "records": {
-            "package": "workflows",
-            "kind": "workflow-recipe",
-            "file": "recipes"
-          }
-        },
-        "invoke_with": "tool:run-a-workflow",
-        "invoke_with_why": "A listed workflow row runs on the workflow component (tool:run-a-workflow): every ask is a wake effect the engine runs, and each pass is kept for tools:read {workflow_run} | {fact} (run_steps). Its definition is read from the row the person keeps (workflow_recipes) in the database the run names: its switch's kept_in.database, the kept_in of the fact that chose it (the same field the asked-row starter hands every run it starts), or the run's own database, so this shared row names none; a run whose reader names no database runs the definition it carries, and with none fails naming kept_in. tool:run-workflow-definition (the JS walker) is retired once every behaviour it alone has runs here (L101).",
-        "listed_input": {
-          "read_definition": {
-            "tool": "tool:run-sql-in-my-database",
-            "input": {
-              "sql": "SELECT recipe, definition, kept_at::text AS kept_at FROM workflow_recipes WHERE (recipe = $1::text OR recipe = ANY(coalesce($2::text[], '{}'))) AND jsonb_typeof(definition) = 'object' ORDER BY recipe = $1::text DESC, recipe",
-              "params": [
-                null,
-                []
-              ]
-            },
-            "recipe_at": "params.0",
-            "uses_ids_at": "params.1",
-            "uses_at": "rows",
-            "with": {
-              "database": [
-                "input.kept_in.database",
-                "input.fact.kept_in.database",
-                "input.database"
-              ]
-            },
-            "needs": [
-              "database"
-            ],
-            "definition_at": "rows.0.definition",
-            "version_at": "rows.0.kept_at"
-          }
-        }
-      }
-    },
-    {
-      "payload": {
         "uses_tools": [
           "trillion-workshop/account-dashboard",
           "trillion-workshop/account-session",
@@ -231,7 +188,7 @@
         "label": "Choose which of my workflows fire for these parts of a seed",
         "status": "active",
         "job": "Say which of all my workflows, and the Workshop's I have installed, fire for each part of something that arrived, from the conditions each workflow carries on its own row",
-        "description": "Every workflow is a candidate branch of the one tree. Takes parts: the parts of one seed, each an object of its typed fields (for example kinds, subjects, people, niches, own_words; the fields are whatever the conditions read). Is given the person's own workflow rows as values (own), read by the caller from wherever the person keeps them, beside every recipe this Workshop installs; it reaches no database; an id the person holds a row for always shadows the installed recipe of that id, whatever the row's conditions (a row with none is unconditioned), and shadow_ids names every id the person holds a row for, so the installed copy of each is left out. Each workflow's conditions are its fires_when (branches/fires-when.json): a list of { label, condition: { fields, tree }, made_by, state }, the same fields and tree tool:filter-rows-by-rules takes, evaluated by the same formulas engine over the parts. Answers chosen (one row per workflow, part and condition that kept it: workflow, part, condition, input, installed, score, rank, and kept_in for an own row kept in a store, or definition for one handed in with it; ranked within each part by specificity: score is the sum over the tags or rules the part met of log(workflows with a condition / workflows holding that tag), times the condition's measured weight, rank 1 best), named (how many conditions are unfinished: a rule the engine cannot evaluate, no rule at all, or a field a part does not carry, which choose nothing; how many workflows are unconditioned, with no condition On; how many conditions are broad, keeping more than half of the parts; how many parts are unmatched), within and the counts. This answer is what a workflow run holds and carries in every later envelope, so it stays small. With explain: true it also names them, to be fixed: unfinished, unconditioned (by id and label, to be judged by their words), broad (to be rewritten) and unmatched_parts, and each choice's label, made_by, from, matched and weight. Nothing is written; no workflow, branch or tag is named in the tool.",
+        "description": "Every workflow is a candidate branch of the one tree. Takes parts: the parts of one seed, each an object of its typed fields (for example kinds, subjects, people, niches, own_words; the fields are whatever the conditions read). Is given the person's own workflow rows as values (own), read by the caller from wherever the person keeps them, beside every recipe this Workshop installs; it reaches no database; an id the person holds a row for always shadows the installed recipe of that id, whatever the row's conditions (a row with none is unconditioned), and shadow_ids names every id the person holds a row for, so the installed copy of each is left out. Each workflow's conditions are its fires_when (branches/fires-when.json): a list of { label, condition: { fields, tree }, made_by, state }, the same fields and tree tool:filter-rows-by-rules takes, evaluated by the same formulas engine over the parts. Answers chosen (one row per workflow, part and condition that kept it: workflow, part, condition, input, installed, score, rank, and kept_in for an own row kept in a store, or definition for one handed in with it; ranked within each part by specificity: score is the sum over the tags or rules the part met of log(workflows with a condition / workflows holding that tag), times the condition's measured weight, rank 1 best), named (how many conditions are unfinished: a rule the engine cannot evaluate, no rule at all, or a field a part does not carry, which choose nothing; how many workflows are unconditioned, with no condition On; how many conditions are broad, keeping more than half of the parts; how many parts are unmatched), within and the counts. This answer is what a workflow run holds and carries in every later envelope, so it stays small. With explain: true it also names them, to be fixed: unfinished, unconditioned (by id and label, to be judged by their words), broad (to be rewritten) and unmatched_parts, and each choice's label, made_by, from, matched and weight. Nothing is written; no workflow, branch or tag is named in the tool. Published recipes are explicit input in published; this tool reads no bundled catalog. The owner rows in own take precedence.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -289,6 +246,22 @@
             "explain": {
               "type": "boolean",
               "description": "true also names what named counts (unfinished, unconditioned, broad, unmatched_parts) and why each choice was made (label, made_by, from, matched, weight), for whoever judges or fixes them. Left out, false: the answer a workflow run carries"
+            },
+            "published": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "description": "Optional recipe payloads supplied by their publisher. Omitted means no publication catalog; the owner rows in own still work and take precedence."
             }
           }
         },
@@ -462,9 +435,7 @@
                 "paths": [
                   "do-work/run-a-function.mjs",
                   "read-data/choose-the-workflows-that-fire.mjs",
-                  "read-data/public-recipes.mjs",
                   "read-data/fires-when.mjs",
-                  "recipes",
                   "branches"
                 ],
                 "at": "/opt/workflows"
@@ -501,10 +472,15 @@
                   "table_name": "lesson_request",
                   "op": "INSERT",
                   "before": null,
-                  "after": { "id": 7, "topic": "tides" }
+                  "after": {
+                    "id": 7,
+                    "topic": "tides"
+                  }
                 }
               ],
-              "within": ["workflow:route-each-row-change"]
+              "within": [
+                "workflow:route-each-row-change"
+              ]
             }
           }
         ]
@@ -844,7 +820,9 @@
                 "at": "/opt/content-identity"
               },
               {
-                "packages": ["node_modules/@noble/hashes"],
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
                 "paths": [
                   "LICENSE",
                   "package.json",
@@ -1180,7 +1158,27 @@
         "provenance": {
           "source": "A pre-delivery gate over a person's own checklist where every answer is bound to the identity of the files it judged and every measuring tool's answer to the reviewed version of that tool"
         },
-        "verify": [{"kind": "sample-run", "input": {"schema": "schema.json", "command": "checklist --problems"}, "files": [{"grant": "read-a-folder", "path": "schema.json", "text": "{\"checklist\":\"checklist.json\"}"}, {"grant": "read-a-folder", "path": "checklist.json", "text": "{\"stages\":[{\"id\":\"S1\",\"name\":\"Bake\",\"checks\":[{\"id\":\"S1.1\",\"check\":\"Oven is preheated\",\"routes\":\"all\",\"verify\":\"Read the dial\",\"kind\":\"habit\",\"must\":true}]}],\"check_count\":1,\"must_count\":1,\"delivery_stages\":{}}"}]}]
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "schema": "schema.json",
+              "command": "checklist --problems"
+            },
+            "files": [
+              {
+                "grant": "read-a-folder",
+                "path": "schema.json",
+                "text": "{\"checklist\":\"checklist.json\"}"
+              },
+              {
+                "grant": "read-a-folder",
+                "path": "checklist.json",
+                "text": "{\"stages\":[{\"id\":\"S1\",\"name\":\"Bake\",\"checks\":[{\"id\":\"S1.1\",\"check\":\"Oven is preheated\",\"routes\":\"all\",\"verify\":\"Read the dial\",\"kind\":\"habit\",\"must\":true}]}],\"check_count\":1,\"must_count\":1,\"delivery_stages\":{}}"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -1374,11 +1372,23 @@
         "description": "Reads a person's checklist text (one section per stage, one table row per check, notes that annotate a check, an optional file of rules whose wording is read from there and never copied) through the `checklist_source` part of the schema the person gives, which holds the regular expressions and constant fields that say how their text is laid out. `checklist` prints the document the text generates, `--check` says in words which checks differ from the file on disk, `--write` writes the file, and `--problems` checks the file on disk for repeated ids, a required flag that is not true or false, a route no reader can evaluate, a per-item check with no rule, an advisory stage that is not a delivery stage, a phase that names no check and counts that do not add up. It refuses a rule that has no row and a note that names no check. It knows no row kind, id shape or route tag.",
         "input_schema": {
           "type": "object",
-          "required": ["library", "schema"],
+          "required": [
+            "library",
+            "schema"
+          ],
           "properties": {
-            "library": { "type": "string", "description": "The folder the schema's files are relative to, put where {library} is in the command." },
-            "schema": { "type": "string", "description": "The schema file on the person's computer (its checklist_source part is described in the README), put where {schema} is in the command." },
-            "mode": { "type": "string", "description": "One of: --check, --write, --problems, or leave it out to print the generated document. Put it where {mode} is in the command." }
+            "library": {
+              "type": "string",
+              "description": "The folder the schema's files are relative to, put where {library} is in the command."
+            },
+            "schema": {
+              "type": "string",
+              "description": "The schema file on the person's computer (its checklist_source part is described in the README), put where {schema} is in the command."
+            },
+            "mode": {
+              "type": "string",
+              "description": "One of: --check, --write, --problems, or leave it out to print the generated document. Put it where {mode} is in the command."
+            }
           }
         },
         "output_schema": {
@@ -1391,11 +1401,15 @@
             "clone the Workshop repository (package.json repository.url)"
           ],
           "run": "python3 tools/workflows/do-work/checklist_gate.py --library {library} --schema {schema} checklist {mode}",
-          "needs": ["python"],
+          "needs": [
+            "python"
+          ],
           "say": "This runs on the person's own computer, from the root of the Workshop checkout. After the person edits their written checklist, run it with `--check`; if it says the file differs, run `--write`, then `--problems`, and tell the person what the text now generates and any problem found. Never edit the generated file by hand: the text is the source."
         },
         "licence_class": "licence:maker-own",
-        "placements": ["placement:your-computer"],
+        "placements": [
+          "placement:your-computer"
+        ],
         "maker": "maker:generate-a-checklist-from-my-text",
         "provenance": {
           "source": "A checklist document generated from the person's own text by declared patterns, so there is one source and a check that the generated file has not drifted"
@@ -1685,14 +1699,36 @@
         "provenance": {
           "source": "tools/workflows/do-work/checklist_gate.py: answer and checker operations share the same criterion, file and checker pins as the read-only gate"
         },
-        "verify": [{"kind": "sample-run", "input": {"schema": "schema.json", "command": "checklist --write"}, "files": [{"grant": "change-a-folder", "path": "schema.json", "text": "{\"checklist\":\"checklist.json\",\"checklist_source\":{\"file\":\"checklist-source.md\",\"header\":{\"note\":\"Generated from checklist-source.md.\"},\"stage\":{\"pattern\":\"^## (S[0-9])[.] (.+?)$([^#]*)\",\"fields\":{}},\"delivery\":{\"pattern\":\"^[*][*]Delivery stages:[*][*] (.+)$\",\"default\":\"final\"},\"row_kinds\":[{\"pattern\":\"^[|] (S[0-9][.][0-9]) [|] (.+?) [|] (.+?) [|] (.+?) [|] (.+?) [|] (yes|no) [|]$\",\"fields\":[\"id\",\"check\",\"routes\",\"verify\",\"kind\",\"must\"]}]}}"}, {"grant": "change-a-folder", "path": "checklist-source.md", "text": "# Sample checklist\n\n**Delivery stages:** final = a loaf put on the shelf.\n\n## S1. Bake\n| S1.1 | Oven is preheated | all | Read the dial | habit | yes |\n| S1.2 | Tray is clean | all | Look at it | habit | no |\n\n## Notes\n"}]}]
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "schema": "schema.json",
+              "command": "checklist --write"
+            },
+            "files": [
+              {
+                "grant": "change-a-folder",
+                "path": "schema.json",
+                "text": "{\"checklist\":\"checklist.json\",\"checklist_source\":{\"file\":\"checklist-source.md\",\"header\":{\"note\":\"Generated from checklist-source.md.\"},\"stage\":{\"pattern\":\"^## (S[0-9])[.] (.+?)$([^#]*)\",\"fields\":{}},\"delivery\":{\"pattern\":\"^[*][*]Delivery stages:[*][*] (.+)$\",\"default\":\"final\"},\"row_kinds\":[{\"pattern\":\"^[|] (S[0-9][.][0-9]) [|] (.+?) [|] (.+?) [|] (.+?) [|] (.+?) [|] (yes|no) [|]$\",\"fields\":[\"id\",\"check\",\"routes\",\"verify\",\"kind\",\"must\"]}]}}"
+              },
+              {
+                "grant": "change-a-folder",
+                "path": "checklist-source.md",
+                "text": "# Sample checklist\n\n**Delivery stages:** final = a loaf put on the shelf.\n\n## S1. Bake\n| S1.1 | Oven is preheated | all | Read the dial | habit | yes |\n| S1.2 | Tray is clean | all | Look at it | habit | no |\n\n## Notes\n"
+              }
+            ]
+          }
+        ]
       }
-    }
-  ,
+    },
     {
       "id": "package::workflows::tool::measure-page-citation-coverage",
       "address": "package::workflows::tool::measure-page-citation-coverage",
-      "path": ["current-item", "published-record"],
+      "path": [
+        "current-item",
+        "published-record"
+      ],
       "payload": {
         "uses_tools": [
           "trillion-workshop/account-dashboard",
@@ -1881,16 +1917,352 @@
         "job": "Compare every planned page × question × answer engine cell against recorded answer observations, keeping exact page citations, unavailable answers and unasked cells distinct",
         "description": "Builds the complete page × question × engine matrix from a plan and supplied observations. A citation counts only when its parsed HTTP(S) URL exactly matches the page URL, its supplied checked canonical URL, or an explicitly supplied verified redirect URL; a path prefix is never enough. Query strings remain significant and fragments are ignored. Original answers and citation links are preserved. Missing/not-run and unavailable cells stay unknown; only an observed answer with an explicit citations array can be cited or not cited. This tool measures supplied observations and does not query engines, establish who observed them, or prove why an engine cited a page.",
         "status": "active",
-        "input_schema": {"type":"object","required":["pages","engines"],"properties":{"pages":{"type":"array","minItems":1,"items":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"questions":{"type":"array","minItems":1,"items":{"type":"string"},"description":"Questions this exact page answers; otherwise shared questions must be supplied."},"canonical_url":{"type":"string","format":"uri","description":"Canonical address observed from the page; include only when checked."},"verified_redirects":{"type":"array","items":{"type":"string","format":"uri"},"description":"Redirect addresses actually observed while reaching this page."}}}},"questions":{"type":"array","minItems":1,"items":{"type":"string"},"description":"Shared questions planned for every page that does not provide its own questions."},"engines":{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string"},{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"address":{"type":"string","format":"uri"}}}]}},"observations":{"type":"array","items":{"type":"object","required":["page_url","question","engine","status"],"properties":{"page_url":{"type":"string","format":"uri"},"question":{"type":"string"},"engine":{"x-not-a-program-because": "The name of the search engine an observation came from; nothing runs it.", "type":"string"},"status":{"enum":["observed","unavailable","not-run"]},"observed_at":{"type":"string"},"locale":{"type":["string","null"]},"mode":{"type":["string","null"]},"source":{"type":["string","null"]},"answer":{"type":"string"},"citations":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}}}}}},
-        "output_schema": {"type":"object","required":["planned","measured","cited","not_cited","unknown","citation_rate","cells"],"properties":{"planned":{"type":"object","required":["pages","questions","engines","cells"],"properties":{"pages":{"type":"integer"},"questions":{"type":"integer"},"engines":{"type":"integer"},"cells":{"type":"integer"}}},"measured":{"type":"integer"},"cited":{"type":"integer"},"not_cited":{"type":"integer"},"unknown":{"type":"integer"},"citation_rate":{"type":["number","null"]},"cells":{"type":"array","items":{"type":"object","required":["cell_id","page_url","question","engine","status","citation"],"properties":{"cell_id":{"type":"string"},"page_url":{"type":"string"},"question":{"type":"string"},"engine":{"type":"string"},"status":{"enum":["observed","unavailable","not-run"]},"citation":{"type":["boolean","null"]},"observed_at":{"type":"string"},"locale":{"type":["string","null"]},"mode":{"type":["string","null"]},"source":{"type":["string","null"]},"answer":{"type":"string"},"citations":{"type":"array","items":{"type":"string"}},"reason":{"type":["string","null"]}}}}}},
-        "invoke": {"kind":"container","workdir":"/work","stdout":"json","run":["/usr/local/bin/node","/opt/workflows/do-work/measure-citation-coverage.mjs"],"stdin":{"fill":{"from":"input"}},"files":{"package_files":{"package":"workflows","paths":["do-work/measure-citation-coverage.mjs","read-data/citation-coverage.mjs"],"at":"/opt/workflows"}}},
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "pages",
+            "engines"
+          ],
+          "properties": {
+            "pages": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "questions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Questions this exact page answers; otherwise shared questions must be supplied."
+                  },
+                  "canonical_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Canonical address observed from the page; include only when checked."
+                  },
+                  "verified_redirects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "description": "Redirect addresses actually observed while reaching this page."
+                  }
+                }
+              }
+            },
+            "questions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Shared questions planned for every page that does not provide its own questions."
+            },
+            "engines": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "observations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "page_url",
+                  "question",
+                  "engine",
+                  "status"
+                ],
+                "properties": {
+                  "page_url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "engine": {
+                    "x-not-a-program-because": "The name of the search engine an observation came from; nothing runs it.",
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "observed",
+                      "unavailable",
+                      "not-run"
+                    ]
+                  },
+                  "observed_at": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "answer": {
+                    "type": "string"
+                  },
+                  "citations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "planned",
+            "measured",
+            "cited",
+            "not_cited",
+            "unknown",
+            "citation_rate",
+            "cells"
+          ],
+          "properties": {
+            "planned": {
+              "type": "object",
+              "required": [
+                "pages",
+                "questions",
+                "engines",
+                "cells"
+              ],
+              "properties": {
+                "pages": {
+                  "type": "integer"
+                },
+                "questions": {
+                  "type": "integer"
+                },
+                "engines": {
+                  "type": "integer"
+                },
+                "cells": {
+                  "type": "integer"
+                }
+              }
+            },
+            "measured": {
+              "type": "integer"
+            },
+            "cited": {
+              "type": "integer"
+            },
+            "not_cited": {
+              "type": "integer"
+            },
+            "unknown": {
+              "type": "integer"
+            },
+            "citation_rate": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cells": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "cell_id",
+                  "page_url",
+                  "question",
+                  "engine",
+                  "status",
+                  "citation"
+                ],
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  },
+                  "page_url": {
+                    "type": "string"
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "engine": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "observed",
+                      "unavailable",
+                      "not-run"
+                    ]
+                  },
+                  "citation": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "observed_at": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "answer": {
+                    "type": "string"
+                  },
+                  "citations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "workdir": "/work",
+          "stdout": "json",
+          "run": [
+            "/usr/local/bin/node",
+            "/opt/workflows/do-work/measure-citation-coverage.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": {
+              "package": "workflows",
+              "paths": [
+                "do-work/measure-citation-coverage.mjs",
+                "read-data/citation-coverage.mjs"
+              ],
+              "at": "/opt/workflows"
+            }
+          }
+        },
         "result_selector": "$",
-        "needs":{"expected_seconds":5,"network_egress":false,"memory_mb":128},
-        "licence_class":"licence:permissive",
-        "placements":["placement:small-container"],
-        "maker":"maker:workflows",
-        "verify":[{"kind":"sample-run","input":{"pages":[{"url":"https://example.com/a"}],"questions":["What is A?"],"engines":["engine-one"],"observations":[{"page_url":"https://example.com/a","question":"What is A?","engine":"engine-one","status":"observed","observed_at":"2026-10-31T18:00:00-06:00","answer":"A is useful.","citations":["https://example.com/a"]}]}}],
-        "provenance":{"source":"tools/workflows/read-data/citation-coverage.mjs: complete planned matrix and exact checked page URL identities"}
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false,
+          "memory_mb": 128
+        },
+        "licence_class": "licence:permissive",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:workflows",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "pages": [
+                {
+                  "url": "https://example.com/a"
+                }
+              ],
+              "questions": [
+                "What is A?"
+              ],
+              "engines": [
+                "engine-one"
+              ],
+              "observations": [
+                {
+                  "page_url": "https://example.com/a",
+                  "question": "What is A?",
+                  "engine": "engine-one",
+                  "status": "observed",
+                  "observed_at": "2026-10-31T18:00:00-06:00",
+                  "answer": "A is useful.",
+                  "citations": [
+                    "https://example.com/a"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "provenance": {
+          "source": "tools/workflows/read-data/citation-coverage.mjs: complete planned matrix and exact checked page URL identities"
+        }
       }
     },
     {
@@ -2117,7 +2489,7 @@
             },
             "run": {
               "type": "string",
-              "description": "The run's name; left out, the cause that started it"
+              "description": "The run's name; left out, the wake cause key or the engine's request key for a direct call. An answer continues the original run carried in its envelope."
             }
           },
           "additionalProperties": true
@@ -2161,20 +2533,31 @@
           "source_tree": {
             "env": "WF_WORKSHOP_PLACE"
           },
+          "installed_store": {
+            "env": "WF_INSTALLED_ARTEFACTS"
+          },
           "programs": {
             "wf": {
               "fetch": {
                 "macos-aarch64": {
-                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1137eeab0d58b47a_d20261209_m022935_c005_v0501051_t0042_u01796783375591",
+                  "version": "0.1.0-main-0123d2f",
+                  "blake3": "d42949b3781fbd8733ec82921cb03c8832112970ee5d75ee818d7fca615e5a91",
+                  "executable": "wf",
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1033c43e0cac7dbf_d20261209_m022952_c005_v0501054_t0057_u01796783392948"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f117c187f50fb4da8_d20261209_m022947_c005_v0501047_t0042_u01796783387376",
+                  "version": "0.1.0-main-0123d2f",
+                  "blake3": "db902651014966ad8c2a6c8567cc7b7a8bbce4e8486f5ea770c17d9085b6f83c",
+                  "executable": "wf",
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106f1b5aab0d6048_d20261209_m022957_c005_v0501041_t0038_u01796783397143"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 }
               },
               "search": "wf",
@@ -2188,6 +2571,12 @@
             "input": {
               "fill": {
                 "from": "input"
+              }
+            },
+            "request_key": {
+              "fill": {
+                "from": "task",
+                "field": "request_key"
               }
             },
             "cause": {
@@ -2208,7 +2597,6 @@
             "runs": "party"
           }
         },
-        "result_selector": "$",
         "wakes": [
           {
             "id": "a-workflow-was-chosen",
@@ -2250,6 +2638,7 @@
                   "params.6": "input.fact_id",
                   "database": [
                     "input.fact.database",
+                    "input.kept_in.database",
                     "input.fact.input.kept_in.database",
                     "input.fact.kept_in.database"
                   ]
@@ -2455,8 +2844,14 @@
                       "do": "Say hello.",
                       "submit": {
                         "type": "object",
-                        "properties": { "words": { "type": "string" } },
-                        "required": ["words"]
+                        "properties": {
+                          "words": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "words"
+                        ]
                       }
                     }
                   }
@@ -2470,7 +2865,8 @@
         ],
         "provenance": {
           "source": "trillion-rust/tools/workflow-host (wf woken) over trillion-rust/tools/workflows/crates/workflow-component: workflow-core through workflow-engine, walked in one process"
-        }
+        },
+        "result_selector": "$"
       }
     },
     {
@@ -2799,7 +3195,7 @@
         "label": "Find the workflows for a job: by words, and by the kinds of moment they wait for",
         "status": "active",
         "job": "Find which of the person's workflows fit a job: rank the shipped workflows and the person's own by the words of the job, and with kinds of moment let the chooser pick by those kinds; each match names the exact input its start takes",
-        "description": "Give words (the job in a few words) and optionally kinds (the kinds of moment a workflow waits for, from the kinds it names) and own (the person's own workflow rows, each { id, value: { title, job?, steps?, fires_when? } }, read by the caller from wherever the person keeps them). Returns matches (at most eight, each with workflow, label, job, kinds, own, why and next: the input for the start op (wf start: the start op is not built yet)), unknown_kinds (kinds no workflow waits for) and chooser (whether the kinds were answered). Reaches no database and keeps nothing; a find is a read.",
+        "description": "Give words (the job in a few words) and optionally kinds (the kinds of moment a workflow waits for, from the kinds it names) and own (the person's own workflow rows, each { id, value: { title, job?, steps?, fires_when? } }, read by the caller from wherever the person keeps them). Returns matches (at most eight, each with workflow, label, job, kinds, own, why and next: the input for the start op (wf start: the start op is not built yet)), unknown_kinds (kinds no workflow waits for) and chooser (whether the kinds were answered). Reaches no database and keeps nothing; a find is a read. Published recipes are explicit input in published; this tool reads no bundled catalog. The owner rows in own take precedence.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -2831,6 +3227,22 @@
                 }
               },
               "description": "The person's own workflow rows (id and value), read by the caller"
+            },
+            "published": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "description": "Optional recipe payloads supplied by their publisher. Omitted means no publication catalog; the owner rows in own still work and take precedence."
             }
           },
           "additionalProperties": false
@@ -2890,9 +3302,7 @@
                   "do-work/run-a-function.mjs",
                   "read-data/workflow-run-find.mjs",
                   "read-data/choose-the-workflows-that-fire.mjs",
-                  "read-data/public-recipes.mjs",
                   "read-data/fires-when.mjs",
-                  "recipes",
                   "branches"
                 ],
                 "at": "/opt/workflows"
@@ -3278,4 +3688,3 @@
     }
   ]
 }
-

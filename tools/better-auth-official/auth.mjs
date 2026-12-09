@@ -28,6 +28,7 @@ import { safeNext } from './pages/safe-next.mjs';
 import { CHECKOUT_API_PATH, sellPlugins, stripCheckoutVisitor } from './sell.mjs';
 import { mintScopedKeyByPass, revokeScopedKeyByPass } from './scoped-key.mjs';
 import { bearerOf, passCaller } from './pass-caller.mjs';
+import { shareRequests } from './share-requests.mjs';
 import { randomBytes } from 'node:crypto';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -463,6 +464,8 @@ export const auth = betterAuth({
     connected(),
     webLink(),
     ...(settings.api_key?.scoped_create?.by_pass ? [scopedKeysByPass(settings.api_key.scoped_create)] : []),
+    // Share requests a team member asks of the team's owner, and the owner's Allow or Refuse at /grants (share-requests.mjs), while teams and settings.grants are on.
+    ...(settings.teams && settings.grants ? [shareRequests(settings, jwtOptions)] : []),
     // A plan on the account, sold through Stripe, while settings.sell is on (sell.mjs).
     ...sellPlugins(settings.sell),
   ],

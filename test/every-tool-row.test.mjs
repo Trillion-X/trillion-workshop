@@ -10,12 +10,14 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSyn
 import { builtinModules } from 'node:module';
 import { join, posix, resolve } from 'node:path';
 import { CARD, folders, json, programOf, root, rows as readRows, tools } from '../test-helpers/tool-rows.mjs';
+import { laidSpecs } from '../test-helpers/run-a-row.mjs';
 
 const classes = new Set(json(resolve(root, 'licence-classes.json')).records.map(record => record.payload.id));
 const rows = readRows();
 
-// A folder with no row of its own is a library: some row packs files from it (invoke.files.package_files).
-const packed = new Set(rows.flatMap(({ payload }) => [payload.invoke?.files?.package_files ?? []].flat().map(item => item.package)));
+// A folder with no row of its own is a library: some row is laid out with files from it (the items the engine lays it out
+// with, package-files.json, else its card's invoke.files.package_files: run-a-row laidSpecs).
+const packed = new Set(rows.flatMap(({ payload }) => (payload.invoke ? laidSpecs(payload) : []).map(item => item.package)));
 
 // Or it is a part another code tree imports from this package (moved here by tools/move-code-between-trees): its
 // part.json names that tree in imported_by, and its moved-from.json names where each file came from.
@@ -122,9 +124,10 @@ function packedFiles(specs) {
     for (const entry of readdirSync(here)) lay(join(here, entry), posix.join(there, entry));
   };
   for (const spec of specs) {
-    // A module's files come from the install, which a fresh checkout may not have yet: its places count as packed.
-    if (spec.module !== undefined) {
-      for (const path of spec.paths ?? []) placed.set(posix.join(spec.at, path), null);
+    // A pinned package's files (`packages`, the one form the engine reads) are fetched by its pin, which a fresh checkout may
+    // not have: its places count as packed, the whole folder when the item names no paths.
+    if (spec.packages !== undefined) {
+      for (const path of spec.paths ?? ['.']) placed.set(posix.join(spec.at, path), null);
       continue;
     }
     for (const path of spec.paths ?? []) lay(join(tools, spec.package, path), posix.join(spec.at, path));
@@ -164,7 +167,8 @@ function packedAt(placed, place) {
 test('every import a row\'s run loads is packed by that row: its relative imports and its modules', () => {
   const missing = [];
   for (const { payload } of rows) {
-    const specs = [payload.invoke?.files?.package_files ?? []].flat();
+    // The layout the engine lays the row out with: its items in package-files.json, else its card's (run-a-row laidSpecs).
+    const specs = payload.invoke ? laidSpecs(payload) : [];
     if (!specs.length) continue;
     const placed = packedFiles(specs);
     // A run loads the packed files its run names, then every file those import, and so on.

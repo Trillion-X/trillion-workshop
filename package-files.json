@@ -12482,7 +12482,6 @@
     "read-data/choose-the-workflows-that-fire.mjs",
     "read-data/public-recipes.mjs",
     "read-data/fires-when.mjs",
-    "recipes",
     "branches"
    ],
    "at": "/opt/workflows"
@@ -53489,8 +53488,7 @@
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs",
-    "read-data/public-recipes.mjs",
-    "recipes"
+    "read-data/public-recipes.mjs"
    ],
    "at": "/opt/workflows"
   },
@@ -61147,7 +61145,6 @@
     "ask-rights.json",
     "kit-observe.json",
     "kit-template.json",
-    "kits",
     "read-data/ask-step-ids.mjs",
     "read-data/check-bindings.mjs",
     "read-data/draft-a-kit.mjs",
@@ -70206,8 +70203,7 @@
   {
    "package": "workflows",
    "paths": [
-    "read-data/public-recipes.mjs",
-    "recipes"
+    "read-data/public-recipes.mjs"
    ],
    "at": "/opt/workflows"
   },
@@ -74428,8 +74424,7 @@
   {
    "package": "workflows",
    "paths": [
-    "read-data/public-recipes.mjs",
-    "recipes"
+    "read-data/public-recipes.mjs"
    ],
    "at": "/opt/workflows"
   },
@@ -75977,7 +75972,6 @@
     "read-data/choose-the-workflows-that-fire.mjs",
     "read-data/public-recipes.mjs",
     "read-data/fires-when.mjs",
-    "recipes",
     "branches"
    ],
    "at": "/opt/workflows"
