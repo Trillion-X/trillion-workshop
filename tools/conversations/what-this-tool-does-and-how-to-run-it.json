@@ -262,6 +262,11 @@
               "minimum": 1,
               "maximum": 3000
             },
+            "now": {
+              "type": "string",
+              "format": "date-time",
+              "description": "The time the import is made at (read-data/chat-import.mjs clockOf). Give the same time on every round of one import: the message records a round asks for are named by it, so a round run at a new time asks for new ones and never completes."
+            },
             "stored": {
               "type": "object",
               "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and handed in: records: [{id, type, value}] of message, message-source-key, message-resend-key, message-content-key, setting (the row setting:hybrid-clock-state), list (the row list:ai-conversations), record:ai-conversation, conversation-import-cursor, conversation-import-source; files: {name: text or {base64}} under /, as this row's `stored` lists. Anything the run needs and is not given is answered as needs (records, lists, files) and nothing is written: the caller reads those from its store and runs again until needs is empty. The answer carries keep: the records and files this run wrote, to be written where the person keeps them."
