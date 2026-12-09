@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
+import { historyVersions, keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
 
 const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@localhost'];
 const git = (cwd, args) => execFileSync('git', [...IDENTITY, '-C', cwd, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).trim();
@@ -204,6 +204,50 @@ test('a tracked path missing from disk, with the bytes HEAD and origin share, is
   assert.deepEqual(result.updated, ['tools/new/part.json']);
   assert.equal(read(env, 'tools/new/part.json'), 'new\n');
   assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+const asPlain = (versions) => JSON.stringify([...versions].sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, blobs]) => [p, [...blobs].sort(([a], [b]) => (a < b ? -1 : 1))]));
+
+test('the history a pass kept is extended by the commits after it and equals a full read', () => {
+  // Dec 9 2026: reading all 6,655 commits with --raw took 3 min 33 s at load 26 for 20 new ones.
+  const env = setup();
+  const file = join(env.base, 'history.json');
+  publish(env, { 'a.txt': 'a two\n', 'new.txt': 'n one\n' }, 'second');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const first = historyVersions(env.shared, 'origin/main', file);
+  assert.equal(readFileSync(file, 'utf8').includes(git(env.shared, ['rev-parse', 'origin/main'])), true);
+  // A path only the kept map holds survives the extension: the old commits were not read again.
+  const kept = JSON.parse(readFileSync(file, 'utf8'));
+  kept.versions['only-in-the-kept-map'] = [['1'.repeat(40), 'a'.repeat(40)]];
+  writeFileSync(file, JSON.stringify(kept));
+  publish(env, { 'a.txt': 'a three\n', 'gone.txt': null, 'new.txt': 'n two\n' }, 'third');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const extended = historyVersions(env.shared, 'origin/main', file);
+  assert.equal(extended.has('only-in-the-kept-map'), true);
+  extended.delete('only-in-the-kept-map');
+  const full = historyVersions(env.shared, 'origin/main', join(env.base, 'no-history-yet.json'));
+  assert.equal(asPlain(extended), asPlain(full));
+  assert.equal(asPlain(first) === asPlain(full), false);
+  const again = historyVersions(env.shared, 'origin/main', file);
+  again.delete('only-in-the-kept-map');
+  assert.equal(asPlain(again), asPlain(full));
+});
+
+test('a kept history built to a commit that is not an ancestor is read again in full', () => {
+  const env = setup();
+  const file = join(env.base, 'history.json');
+  publish(env, { 'a.txt': 'a two\n' }, 'second');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  historyVersions(env.shared, 'origin/main', file);
+  git(env.publisher, ['reset', '-q', '--hard', 'HEAD~1']);
+  write(env.publisher, { 'a.txt': 'a other\n' });
+  git(env.publisher, ['add', '-A']);
+  git(env.publisher, ['commit', '-q', '-m', 'rewritten second']);
+  git(env.publisher, ['push', '-q', '-f', 'origin', 'main']);
+  git(env.shared, ['fetch', '-q', 'origin']);
+  const rebuilt = historyVersions(env.shared, 'origin/main', file);
+  const full = historyVersions(env.shared, 'origin/main', join(env.base, 'no-history-yet.json'));
+  assert.equal(asPlain(rebuilt), asPlain(full));
 });
 
 test('commits not on origin are saved in the rescue ref and reported', () => {
