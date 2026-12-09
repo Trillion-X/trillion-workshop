@@ -7,8 +7,9 @@ intonation change.
 Same line data, units, pauses and inner-pause ceiling as say_a_line_in_kokoro.py. Each unit is made N times (best of N); the take kept is
 the one whose mlx-whisper transcript has the fewest word errors against the unit's words, then the one whose length is
 nearest the median of the N (an outlier length is a rushed or dragged take). Speech is never stretched.
-Engines (all run by mlx-audio 0.5.8 with python3):
-  qwen3       mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16 (Apache-2.0), reference audio + its exact words
+Engines (all run by mlx-audio with python3; ming needs mlx-audio 0.6.5 or later):
+  ming        mlx-community/Ming-3.0-tts-tiny-bf16 (Ming-3.0-TTS Tiny BF16, the speech tool's one clone engine), reference audio + its
+              exact words; it ends a generate call at its first sentence end, so each unit is one sentence
   chatterbox  mlx-community/synthetic-b198f86bcd39-8bit (Resemble Chatterbox Turbo, MIT), reference audio
   pocket      mlx-community/pocket-tts (Kyutai Pocket TTS, CC-BY-4.0), reference audio
 The settings' clone_engines add others ({name: [model, takes the reference's words]}).
@@ -28,7 +29,7 @@ import say_a_line_in_kokoro as kt  # noqa: E402  (read_line, join: one definitio
 
 # engine -> (model, takes the reference's exact words too)
 ENGINES = {
-    'qwen3': ('mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16', True),
+    'ming': ('mlx-community/Ming-3.0-tts-tiny-bf16', True),
     'chatterbox': ('mlx-community/synthetic-b198f86bcd39-8bit', False),
     'pocket': ('mlx-community/pocket-tts', False),
 }
