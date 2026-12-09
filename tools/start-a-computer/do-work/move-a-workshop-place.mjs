@@ -7,6 +7,7 @@
 //                                  --modules FOLDER --check-import FILE [--check-run FILE --check-says TEXT] [--wf PROGRAM]
 //                                  --move-variable NAME [--label workshop] [--packages tools]
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --at COMMIT_FOLDER --cards-repo REPO [--label workshop] [--packages tools]
+//   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --store FOLDER --modules FOLDER [--label workshop] [--packages tools]
 //
 // CLI is the person's engine command (it runs `CLI run-an-engine-operation tools:place JSON --address @tools --pin PIN`), and
 // NAME the environment variable the place's ref guard admits a pin move by (set to 1 for this program's own git commands): a
@@ -56,7 +57,19 @@
 //    home folder, so one layout serves the same place on any of the person's computers.
 //  - `--at COMMIT_FOLDER` (a server): the computer's row unit lays the commit out (a Workshop place unit lays it at
 //    <its state folder>/commits/<commit>, read-only to the engine), and this keeps it.
-// Either way the engine's answer must name the commit and be sealed, or the move is refused (exit 1), the place stays as it
+//  - `--repo REPO --store FOLDER --modules FOLDER` (a person's computer that keeps no checkout as its place, Dec 9 2026, T18-14).
+//    REPO is any git repository on this computer that holds the commit (its objects are read, its checkout is never touched), and
+//    STORE and MODULES are absolute folders. The commit is laid out as one installed tree, `STORE/<identity>`, where identity is
+//    the BLAKE3 of the files `git archive` makes (tools/content-identity manifestIdentity, the identity free Trillion's
+//    installed_artefact keeps, so one tree is one folder however many times it is installed), with `STORE/records/<identity>.json`
+//    naming it ({tool_id, source_commit, artefact_hash, store_path, read_only, pinned_by}, as installed_artefact reads it). It is
+//    extracted into a folder of its own, its npm packages are linked as for the first form (installed once per lockfile identity
+//    under MODULES), its tool-owned pages are built, then no file or folder of it keeps a write bit, and it is renamed to its
+//    identity. A tree that is there already is checked against its record and left. The engine keeps `{at: STORE/<identity>}`
+//    sealed (a tree made by git archive has no git folder, so the engine names no commit; the identity and the record's
+//    source_commit say which bytes and which commit). Nothing is removed here: which old trees go is the caller's, who knows
+//    which runs and which kept place still read them.
+// Either way the engine's answer must be sealed (and, for a git folder, name the commit), or the move is refused (exit 1), the place stays as it
 // was, and the summary says why. A branch or HEAD move in a Workshop place needs the ref guard's pin-move variable set to 1
 // (places.txt): this program is the pin owner's move and sets it (--move-variable) for its own git commands only.
 //
@@ -85,6 +98,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
+import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
 import { readProcessSnapshotSync, checkedSnapshot } from '../../running-programs/read-data/process-snapshot.mjs';
 export { readProcessSnapshotSync };
 
@@ -96,7 +110,7 @@ const refused = message => Object.assign(new Error(message), { refused: true });
 /** The command line as named fields; a field given twice, or one this program does not take, is refused. */
 export function readArguments(argv) {
   const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'place', 'modules', 'check-import', 'check-run', 'check-says', 'wf',
-    'at', 'label', 'packages', 'move-variable', 'cards-repo']);
+    'at', 'label', 'packages', 'move-variable', 'cards-repo', 'store']);
   const fields = {};
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index]?.replace(/^--/, '');
@@ -105,13 +119,22 @@ export function readArguments(argv) {
     }
     fields[name] = argv[index + 1];
   }
-  const { command, pin, commit, repo, trees, place, modules, at, label = 'workshop', packages = 'tools' } = fields;
+  const { command, pin, commit, repo, trees, place, modules, at, store, label = 'workshop', packages = 'tools' } = fields;
   const { 'move-variable': moveVariable, 'check-import': checkImport, 'check-run': checkRun, 'check-says': checkSays, wf } = fields;
   if (!command) throw refused('--command names the engine command that keeps the place');
   if (!pin) throw refused('--pin names the computer whose engine keeps the place');
   if (!COMMIT.test(commit ?? '')) throw refused('--commit is one 40-hex commit id');
+  if (store !== undefined) {
+    if ([at, trees, place, checkImport, checkRun, checkSays, wf, moveVariable].some(field => field !== undefined)) {
+      throw refused('--store takes --repo and --modules only, not --at, --trees, --place, --check-import, --check-run, --check-says, --wf or --move-variable');
+    }
+    if (![repo, store, modules].every(folder => typeof folder === 'string' && isAbsolute(folder))) {
+      throw refused('--store names one absolute folder, with --repo and --modules absolute folders as well');
+    }
+    return { command, pin, commit, repo, modules, store, label, packages, cardsRepo: fields['cards-repo'] ?? repo };
+  }
   const local = [repo, trees, place, modules, checkImport, checkRun, checkSays, moveVariable].some(field => field !== undefined);
-  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees, --place and --modules');
+  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees, --place and --modules, or --repo REPO with --store and --modules');
   if (at !== undefined && !isAbsolute(at)) throw refused('--at is one absolute folder');
   if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(place) || !ORDINARY(modules))) {
     throw refused('--repo names a repository, and --trees, --place and --modules three folders relative to the home folder');
@@ -151,7 +174,7 @@ function lockFolders(folder) {
 }
 
 /** The tree's own `node_modules` links, one beside each lock: the only untracked entries a tree holds. */
-const moduleLinks = folder => lockFolders(folder).map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
+const moduleLinks = (folder, locks = lockFolders(folder)) => locks.map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
 
 // The generated files belong to each tool. The receipt lives with this checkout's Git metadata.
 const pageReceipt = folder => join(partsOf(folder)[1], 'workshop-pages.json');
@@ -198,9 +221,9 @@ function whole(folder, commit) {
 }
 
 /** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, in path order. */
-function lockIdentity(folder) {
+function lockIdentity(folder, locks = lockFolders(folder)) {
   const chunks = [];
-  for (const lock of lockFolders(folder)) {
+  for (const lock of locks) {
     const path = lock ? `${lock}/package-lock.json` : 'package-lock.json';
     const bytes = readFileSync(join(folder, path));
     chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
@@ -213,13 +236,13 @@ function lockIdentity(folder) {
  * The packages for `folder`'s locks, installed once per lockfile identity under `modules`: each lock's folder gets the tree's
  * package.json and lock, then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
  */
-function installed(folder, modules) {
-  const identity = lockIdentity(folder);
+function installed(folder, modules, locks = lockFolders(folder)) {
+  const identity = lockIdentity(folder, locks);
   const home = join(modules, identity);
   if (existsSync(home)) return { identity, home, made: false };
   mkdirSync(modules, { recursive: true });
   const making = mkdtempSync(join(modules, `.making-${identity.slice(0, 12)}-`));
-  for (const lock of lockFolders(folder)) {
+  for (const lock of locks) {
     const into = join(making, lock);
     mkdirSync(into, { recursive: true });
     for (const name of ['package.json', 'package-lock.json']) {
@@ -233,8 +256,8 @@ function installed(folder, modules) {
 }
 
 /** Link each lock's `node_modules` in the tree to the install; a link there already must name it. */
-function linkModules(folder, home) {
-  for (const link of moduleLinks(folder)) {
+function linkModules(folder, home, locks = lockFolders(folder)) {
+  for (const link of moduleLinks(folder, locks)) {
     const at = join(folder, link), target = join(home, link);
     let named = null;
     try { named = readlinkSync(at); } catch { /* none yet */ }
@@ -291,8 +314,66 @@ function layOut(repo, folder, commit, move, modules, pagesFrom) {
   return install;
 }
 
+/** Whether `commit` is in `repo`'s objects; a commit it lacks is fetched from origin once. */
+function haveCommit(repo, commit) {
+  try {
+    git(repo, ['cat-file', '-e', `${commit}^{commit}`]);
+  } catch {
+    git(repo, ['fetch', '-q', 'origin', commit]);
+  }
+}
+
+/** The record of an installed tree: free Trillion's installed_artefact record, `records/<identity>.json` under the store. */
+const treeRecord = (commit, identity) => ({ tool_id: 'tool:the-workshop', source_commit: commit, artefact_hash: identity, store_path: identity, read_only: true, pinned_by: [] });
+
+/**
+ * Lay `commit` out as an installed tree (the third form, above): `store/<identity>` read-only, `store/records/<identity>.json`.
+ * Answers { identity, folder, record, modules, made }. A tree already there is checked against its record and left; a record
+ * for another commit or another identity is refused, never overwritten.
+ */
+export function installTree({ repo, commit, store, modules }) {
+  haveCommit(repo, commit);
+  const archive = execFileSync('git', ['-C', repo, 'archive', '--format=tar', commit], { maxBuffer: 2 ** 31 - 1 });
+  const files = tarFiles(archive);
+  const identity = manifestIdentity(files);
+  const folder = join(store, identity), record = join(store, 'records', `${identity}.json`);
+  const expected = treeRecord(commit, identity);
+  if (existsSync(folder) || existsSync(record)) {
+    const held = existsSync(record) ? JSON.parse(readFileSync(record, 'utf8')) : null;
+    if (!existsSync(folder) || JSON.stringify(held) !== JSON.stringify(expected)) {
+      throw refused(`${folder} or its record is there but is not the tree of ${commit}: ${JSON.stringify(held)}`);
+    }
+    return { identity, folder, record, made: false };
+  }
+  mkdirSync(join(store, 'records'), { recursive: true });
+  const making = mkdtempSync(join(store, '.installing-'));
+  try {
+    const extracted = spawnSync('tar', ['-x', '-C', making], { input: archive, maxBuffer: 64 * 1024 * 1024 });
+    if (extracted.status !== 0) throw refused(`the files of ${commit} did not unpack: ${String(extracted.stderr).trim().slice(0, 300)}`);
+    const locks = files.map(([path]) => path).filter(path => path === 'package-lock.json' || path.endsWith('/package-lock.json'))
+      .map(path => (dirname(path) === '.' ? '' : dirname(path))).sort();
+    const install = installed(making, modules, locks);
+    linkModules(making, install.home, locks);
+    const pages = join(making, 'tools/move-a-place-to-a-commit/do-work/prepare-workspace-pages.mjs');
+    if (existsSync(pages)) {
+      const ran = spawnSync(process.execPath, [pages, realpathSync(making)], { cwd: making, encoding: 'utf8' });
+      if (ran.status !== 0) throw refused(`could not prepare tool-owned pages for ${commit}: ${(ran.stderr || '').trim().slice(0, 600)}`);
+    }
+    execFileSync('chmod', ['-R', 'a-w', making], { stdio: ['ignore', 'pipe', 'pipe'] });
+    renameSync(making, folder);
+    writeFileSync(record, `${JSON.stringify(expected, null, 2)}\n`, { mode: 0o444, flag: 'wx' });
+    return { identity, folder, record, modules: install, made: true };
+  } catch (error) {
+    if (existsSync(making)) {
+      execFileSync('chmod', ['-R', 'u+w', making], { stdio: ['ignore', 'pipe', 'pipe'] });
+      rmSync(making, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
 /** Keep the place with the engine at `pin`, and check the answer names the commit and is sealed. */
-function keep({ command, pin, label, packages, commit }, place) {
+function keep({ command, pin, label, packages, commit }, place, { names = 'commit' } = {}) {
   const input = JSON.stringify({ source: label, place, packages });
   const printed = execFileSync(command, ['run-an-engine-operation', 'tools:place', input, '--address', '@tools', '--pin', pin], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -300,7 +381,8 @@ function keep({ command, pin, label, packages, commit }, place) {
   const start = printed.indexOf('{');
   if (start < 0) throw refused(`the engine answered no place: ${printed.trim().slice(0, 300)}`);
   const { approvals_kept: _approvals, ...kept } = JSON.parse(printed.slice(start));
-  if (kept.commit !== commit) throw refused(`the engine kept commit ${kept.commit}, not ${commit}: ${JSON.stringify(kept)}`);
+  if (names === 'commit' && kept.commit !== commit) throw refused(`the engine kept commit ${kept.commit}, not ${commit}: ${JSON.stringify(kept)}`);
+  if (names === 'folder' && kept.place?.at !== place.at) throw refused(`the engine kept ${JSON.stringify(kept.place)}, not ${place.at}: ${JSON.stringify(kept)}`);
   if (kept.sealed !== true) throw refused(`the engine kept the place unsealed, so it holds no value: ${JSON.stringify(kept)}`);
   return kept;
 }
@@ -619,6 +701,15 @@ export function move(options) {
   if (running) {
     throw Object.assign(refused(`a mover for ${options.pin} is running (pid ${running.pid}, moving to ${running.target}); this run moves nothing`),
       { exit: 4, a_mover_is_running: running });
+  }
+  if (options.store !== undefined) {
+    const tree = installTree(options);
+    const standing = switchesBefore(options);
+    const kept = { at: tree.folder };
+    const summary = { commit, tree, place: kept, kept: keep(options, kept, { names: 'folder' }), removed: [] };
+    summary.switches_fell = switchesAfter(options, standing);
+    summary.switches_retired = standing.retired;
+    return summary;
   }
   if (at !== undefined) {
     const standing = switchesBefore(options);
