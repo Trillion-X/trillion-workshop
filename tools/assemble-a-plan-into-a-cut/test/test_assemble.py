@@ -776,7 +776,8 @@ class World(unittest.TestCase):
         self.assertEqual(memo['ken_burns'], {'zoom_from': 1, 'zoom_to': 1.04})
         self.assertTrue(first['muted'] and second['muted'])
         sounds = edit['audio_graph']['narration']
-        self.assertEqual(len(sounds), 7, 'four spans, the voiced line, the room under it and the overlay sound')
+        self.assertEqual(len(sounds), 6, 'four spans, the voiced line and the overlay sound (the room beside the voiced line cannot '
+                                         'cover it without being looped, so it has no bed: test_2e)')
         self.assertEqual(sounds[0]['level'], {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 1.0})
         self.assertEqual(sounds[0]['audio_filters'], 'alimiter=limit=0.89:level=false')
         self.assertTrue(sounds[0]['name'], 'a span is named, so a refusal names it')

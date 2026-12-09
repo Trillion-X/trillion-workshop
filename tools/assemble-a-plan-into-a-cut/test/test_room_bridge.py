@@ -116,7 +116,6 @@ class RoomBridge(unittest.TestCase):
             store = root / 'store.py'
             store.write_text(test_kept_facts.STORE)
             req['facts'] = {'sql': [sys.executable, '-I', str(store), str(root / 'facts.json')], 'database': 'x', 'table': 'recording_facts'}
-            req['overlay_renderer']['specs']['cut']['encode'] = {'codec': 'qtrle'}  # no owner rows to read on a test computer
             req['rows'] = {'format': {'breath_min': 0.3, 'room_join_max_db': 3, 'bridge_joins': True},
                            'room': {'donor': {'clip': 'room', 'from': 1.5, 'to': 8.6}}}
             req['rules'] = {'edges': {'breath_s': {'row': 'format.breath_min'}},
