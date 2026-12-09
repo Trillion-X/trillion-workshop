@@ -458,6 +458,35 @@ test('render-final renders the saved edit of an accepted preview once, at the ed
   assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'again') }), /edit changed/);
 });
 
+test('an accept after 540p reviews and one full render passes the four facts of the rule; an earlier full render counts and fails it', { timeout: 300000 }, t => {
+  const { at, result } = renderFixture(t, { size: [360, 640], render: { workshop: WORKSHOP } });
+  const before = Date.now() / 1000;
+  const done = renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'accepted') });
+  const facts = done.accept;
+  assert.equal(facts.full_render_count, 1);
+  assert.equal(facts.largest_review_height, 540);
+  assert.ok(facts.accepted_at_s >= before - 1 && facts.first_full_render_at_s >= facts.accepted_at_s, JSON.stringify(facts));
+  // the person looked at a full-size revision before, and at the 540p one now: two full renders, so the rule fails
+  const earlier = renderFixture(t, { size: [360, 640], render: { workshop: WORKSHOP, final: true }, name: 'earlier' });
+  const job = join(at, 'accept-job.json');
+  writeFileSync(job, JSON.stringify({ version: 1, receipt: result.receipt, reviewed: [earlier.result.receipt], accepted_at_s: before - 5 }));
+  const twice = renderFinalOfRevision({ receiptFile: job, out: join(at, 'accepted-twice') }).accept;
+  assert.equal(twice.full_render_count, 2);
+  assert.equal(twice.accepted_at_s, before - 5);
+  assert.ok(twice.first_full_render_at_s >= Date.parse(earlier.result.applied_at) / 1000 - 1);
+  assert.equal(twice.largest_review_height, 540);
+});
+
+test('an accept job refuses a time after now, another piece\'s receipt and an unknown field', t => {
+  const { at, result } = renderFixture(t, { render: { workshop: WORKSHOP } });
+  const job = (body, name) => { const file = join(at, name); writeFileSync(file, JSON.stringify({ version: 1, receipt: result.receipt, ...body })); return file; };
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ accepted_at_s: Date.now() / 1000 + 3600 }, 'late.json'), out: join(at, 'o1') }), /later than now/);
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ approved: true }, 'extra.json'), out: join(at, 'o2') }), /unsupported fields/);
+  const other = JSON.parse(readFileSync(result.receipt, 'utf8'));
+  writeFileSync(join(at, 'other.json'), JSON.stringify({ ...other, piece: 'another-piece' }));
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ reviewed: [join(at, 'other.json')] }, 'mix.json'), out: join(at, 'o3') }), /not a revision receipt of the piece/);
+});
+
 test('render-final refuses a receipt of a revision that rendered nothing to name a Workshop', t => {
   const at = opsFolder(t);
   const base = savedEdit(at), ops = join(at, 'ops.json'), baseFile = join(at, 'prior-edit.json');
