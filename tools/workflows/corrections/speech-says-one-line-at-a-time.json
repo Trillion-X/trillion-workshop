@@ -1,0 +1,24 @@
+{
+  "recipe": "workflow:say-a-script-in-his-own-voice",
+  "source_key": "speech_says_one_line_at_a_time",
+  "version": 1,
+  "why": "The loops say-each and say-each2 ran their lines in parallel, and each re-say starts its own speech program, so several copies of the speech model (17.99 GB active each, measured Dec 9 2026 11:30 AM CST) could be in memory at once. A run now says its lines one at a time: say-all and say-all2 say all their lines through one program, and a re-say waits for the one before it.",
+  "steps": [
+    {
+      "step": "say-each",
+      "original_step_sha256": "9d5ad4d23d192a6bae9b5bf3affb17428f77b88f842ae9eec93cda0526357027",
+      "corrected_step_sha256": "37277f8cbf75e7f0fcb3c240612cf88de1267b8e3babaa0c140b88d3585ffd13",
+      "changes": [
+        {"path": ["config", "parallel"], "value_before": true, "value_after": false}
+      ]
+    },
+    {
+      "step": "say-each2",
+      "original_step_sha256": "3555aa4d1568b66e6983e1ff6c6235cdee240a59419c6d14defdedf09938605f",
+      "corrected_step_sha256": "66f34c78b5f1b8fdf4909b922515b216c6d6341f4619287dff2a619cd41363af",
+      "changes": [
+        {"path": ["config", "parallel"], "value_before": true, "value_after": false}
+      ]
+    }
+  ]
+}

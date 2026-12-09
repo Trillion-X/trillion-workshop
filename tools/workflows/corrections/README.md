@@ -137,3 +137,8 @@ runs, one PCM hash), so the reference is the same in every video. No real person
 `explainer-personalised-ming-stock-voice-tempo-from-reference.json` (the same two steps): said from the Ming-made reference, Ming
 speaks at about 265 words a minute, so tempo 0.70 left six lines at 150 to 214. Tempo 0.60 gives 128 to 184, mean 159, every word of
 the six lines read back (whisper-small; only "seven" written as 7), -19.9 to -20.2 LUFS.
+
+`speech-says-one-line-at-a-time.json` (workflow:say-a-script-in-his-own-voice, `say-each` and `say-each2`, Dec 9 2026): the two loops ran
+their lines in parallel and each re-say starts a speech program, so several copies of the speech model (17.99 GB active each) could be in
+memory at once; `config.parallel` is now false. Applied with `do-work/correct-checks-read-bindings.mjs`; read back from the row, both loops
+`parallel: false`. The program itself also waits for the one model slot (tools/generate-speech, PR 640).
