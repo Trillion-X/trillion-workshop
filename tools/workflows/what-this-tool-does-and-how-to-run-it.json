@@ -2842,6 +2842,108 @@
               "steps": 2,
               "wall_ms": 120000
             }
+          },
+          {
+            "id": "a-piece-to-run",
+            "on": {
+              "fact": {
+                "from": [
+                  "run"
+                ],
+                "kind": "piece-to-run"
+              }
+            },
+            "budget": {
+              "steps": 60,
+              "wall_ms": 600000
+            }
+          },
+          {
+            "id": "a-wake-stopped",
+            "on": {
+              "fact": {
+                "kind": "wake-failed",
+                "from": [
+                  "wake"
+                ],
+                "fold": true
+              }
+            },
+            "budget": {
+              "steps": 16,
+              "wall_ms": 1920000
+            }
+          },
+          {
+            "id": "a-waiter-is-held-back",
+            "on": {
+              "fact": {
+                "kind": "something-showed-up",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "condition": "became-unreachable",
+                  "tool": "tool:notice-when-something-shows-up"
+                }
+              }
+            },
+            "budget": {
+              "steps": 16,
+              "wall_ms": 1920000
+            }
+          },
+          {
+            "id": "send-the-link-to-each-keyword-commenter-every-10-minutes",
+            "on": {
+              "fact": {
+                "from": [
+                  "run"
+                ],
+                "kind": "due-time",
+                "match": {
+                  "schedule_id": "schedule:workflow:send-the-link-to-each-keyword-commenter:every-10-minutes"
+                },
+                "watch": {
+                  "schedules": [
+                    {
+                      "dst": {
+                        "gap": "next-valid",
+                        "fold": "earlier"
+                      },
+                      "action": {
+                        "operation": "tell-the-engine",
+                        "owner_ref": "workflow:send-the-link-to-each-keyword-commenter",
+                        "completion": {
+                          "mode": "synchronous-owner-return"
+                        },
+                        "owner_dispatch": {
+                          "name": "workflow:send-the-link-to-each-keyword-commenter",
+                          "input": {}
+                        }
+                      },
+                      "cadence": {
+                        "unit": "minute",
+                        "interval": 10
+                      },
+                      "timezone": "UTC",
+                      "schedule_id": "schedule:workflow:send-the-link-to-each-keyword-commenter:every-10-minutes",
+                      "local_window": {
+                        "start": "00:00",
+                        "duration_minutes": 1
+                      },
+                      "start_local_date": "1970-01-01",
+                      "schedule_revision": 2,
+                      "source_generation": 2
+                    }
+                  ]
+                }
+              }
+            },
+            "budget": {
+              "steps": 160,
+              "wall_ms": 900000
+            }
           }
         ],
         "needs": {
