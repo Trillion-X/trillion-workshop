@@ -1,0 +1,1452 @@
+{
+  "recipe": "workflow:list-the-people-my-prints-can-name",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "8370488a844686524b7dc4e8aac3955ed00ff7d33cb19e120dcde05cef84308f",
+      "corrected_step_sha256": "8db48dee27f9e9e1d738ff97299cfbb505aa51f76070337cf073136d0d1eabd1",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The list holds each person once, with the counts and consent words the intent gives, and no sample numbers",
+            "values": [
+              [
+                {
+                  "id": "ann",
+                  "me": true,
+                  "name": "Ann Sample",
+                  "consent": [
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "voice",
+                      "said": "Agreed aloud"
+                    },
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "face",
+                      "said": "Agreed for pictures"
+                    }
+                  ],
+                  "face_samples": 1,
+                  "voice_samples": 2
+                },
+                {
+                  "id": "sam",
+                  "me": false,
+                  "name": "Sam Sample",
+                  "consent": [
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "voice",
+                      "said": "Agreed in writing"
+                    }
+                  ],
+                  "face_samples": 0,
+                  "voice_samples": 1
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The list holds each person once, with the counts and consent words the intent gives, and no sample numbers",
+            "values": [
+              {
+                "id": "ann",
+                "me": true,
+                "name": "Ann Sample",
+                "consent": [
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "voice",
+                    "said": "Agreed aloud"
+                  },
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "face",
+                    "said": "Agreed for pictures"
+                  }
+                ],
+                "face_samples": 1,
+                "voice_samples": 2
+              },
+              {
+                "id": "sam",
+                "me": false,
+                "name": "Sam Sample",
+                "consent": [
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "voice",
+                    "said": "Agreed in writing"
+                  }
+                ],
+                "face_samples": 0,
+                "voice_samples": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "da588b192881413d9010f8d59576ffe9dc7585d748a2e0b25e5669f0e4183244",
+      "corrected_step_sha256": "93cba2ca4bab8691addb3178503d29162c95cd346c45c2d7c536576b7a6125a9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "id": "ann",
+                            "me": true,
+                            "name": "Ann Sample",
+                            "consent": [
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "voice",
+                                "said": "Agreed aloud"
+                              },
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "face",
+                                "said": "Agreed for pictures"
+                              }
+                            ],
+                            "face_samples": 1,
+                            "voice_samples": 2
+                          },
+                          {
+                            "id": "sam",
+                            "me": false,
+                            "name": "Sam Sample",
+                            "consent": [
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "voice",
+                                "said": "Agreed in writing"
+                              }
+                            ],
+                            "face_samples": 0,
+                            "voice_samples": 1
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "id": "ann",
+                      "me": true,
+                      "name": "Ann Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed aloud"
+                        },
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "face",
+                          "said": "Agreed for pictures"
+                        }
+                      ],
+                      "face_samples": 1,
+                      "voice_samples": 2
+                    },
+                    {
+                      "id": "sam",
+                      "me": false,
+                      "name": "Sam Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed in writing"
+                        }
+                      ],
+                      "face_samples": 0,
+                      "voice_samples": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "5efdb8477dbb9c918c840d0901215cacbdd51a98351692e92bdad4c0e94d934b",
+      "corrected_step_sha256": "f3813a7a09c5a7885a2cea2eb390d6ac5223e16b06dd64d313d65bbe4611d5fb",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "id": "ann",
+                    "me": true,
+                    "name": "Ann Sample",
+                    "consent": [
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "voice",
+                        "said": "Agreed aloud"
+                      },
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "face",
+                        "said": "Agreed for pictures"
+                      }
+                    ],
+                    "face_samples": 1,
+                    "voice_samples": 2
+                  },
+                  {
+                    "id": "sam",
+                    "me": false,
+                    "name": "Sam Sample",
+                    "consent": [
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "voice",
+                        "said": "Agreed in writing"
+                      }
+                    ],
+                    "face_samples": 0,
+                    "voice_samples": 1
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "id": "ann",
+                      "me": true,
+                      "name": "Ann Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed aloud"
+                        },
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "face",
+                          "said": "Agreed for pictures"
+                        }
+                      ],
+                      "face_samples": 1,
+                      "voice_samples": 2
+                    },
+                    {
+                      "id": "sam",
+                      "me": false,
+                      "name": "Sam Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed in writing"
+                        }
+                      ],
+                      "face_samples": 0,
+                      "voice_samples": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "669799d6e48c40483578341a6ec6ca6570cbb147436d07bdf4682376d8e0d18f",
+      "corrected_step_sha256": "a425a134c095573fb8d70dc255664b665c26a178d4a34c56184fd66be10e1a1c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The list holds each person once, with the counts and consent words the intent gives, and no sample numbers",
+            "values": [
+              [
+                {
+                  "id": "ann",
+                  "me": true,
+                  "name": "Ann Sample",
+                  "consent": [
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "voice",
+                      "said": "Agreed aloud"
+                    },
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "face",
+                      "said": "Agreed for pictures"
+                    }
+                  ],
+                  "face_samples": 1,
+                  "voice_samples": 2
+                },
+                {
+                  "id": "sam",
+                  "me": false,
+                  "name": "Sam Sample",
+                  "consent": [
+                    {
+                      "at": "2026-10-01T00:00:00Z",
+                      "kind": "voice",
+                      "said": "Agreed in writing"
+                    }
+                  ],
+                  "face_samples": 0,
+                  "voice_samples": 1
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The list holds each person once, with the counts and consent words the intent gives, and no sample numbers",
+            "values": [
+              {
+                "id": "ann",
+                "me": true,
+                "name": "Ann Sample",
+                "consent": [
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "voice",
+                    "said": "Agreed aloud"
+                  },
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "face",
+                    "said": "Agreed for pictures"
+                  }
+                ],
+                "face_samples": 1,
+                "voice_samples": 2
+              },
+              {
+                "id": "sam",
+                "me": false,
+                "name": "Sam Sample",
+                "consent": [
+                  {
+                    "at": "2026-10-01T00:00:00Z",
+                    "kind": "voice",
+                    "said": "Agreed in writing"
+                  }
+                ],
+                "face_samples": 0,
+                "voice_samples": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "fad69c80bf3e52e6a4ad9802ba31f40fa39d0892b4112908cf226450cb0fdaba",
+      "corrected_step_sha256": "644940f88a73fdd1674c57021a179520d82924457ecf7918a6379034893fb89b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "id": "ann",
+                            "me": true,
+                            "name": "Ann Sample",
+                            "consent": [
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "voice",
+                                "said": "Agreed aloud"
+                              },
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "face",
+                                "said": "Agreed for pictures"
+                              }
+                            ],
+                            "face_samples": 1,
+                            "voice_samples": 2
+                          },
+                          {
+                            "id": "sam",
+                            "me": false,
+                            "name": "Sam Sample",
+                            "consent": [
+                              {
+                                "at": "2026-10-01T00:00:00Z",
+                                "kind": "voice",
+                                "said": "Agreed in writing"
+                              }
+                            ],
+                            "face_samples": 0,
+                            "voice_samples": 1
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "id": "ann",
+                      "me": true,
+                      "name": "Ann Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed aloud"
+                        },
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "face",
+                          "said": "Agreed for pictures"
+                        }
+                      ],
+                      "face_samples": 1,
+                      "voice_samples": 2
+                    },
+                    {
+                      "id": "sam",
+                      "me": false,
+                      "name": "Sam Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed in writing"
+                        }
+                      ],
+                      "face_samples": 0,
+                      "voice_samples": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "2b3f88919705cee3186056c11eb6c5fd6d492f6e45e1adb37b026a09c0849f15",
+      "corrected_step_sha256": "d0f80fe1c73477b8c40b559e57aaeb3f71abd0a1f22111600e6fb9ac55d1ad5b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "id": "ann",
+                    "me": true,
+                    "name": "Ann Sample",
+                    "consent": [
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "voice",
+                        "said": "Agreed aloud"
+                      },
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "face",
+                        "said": "Agreed for pictures"
+                      }
+                    ],
+                    "face_samples": 1,
+                    "voice_samples": 2
+                  },
+                  {
+                    "id": "sam",
+                    "me": false,
+                    "name": "Sam Sample",
+                    "consent": [
+                      {
+                        "at": "2026-10-01T00:00:00Z",
+                        "kind": "voice",
+                        "said": "Agreed in writing"
+                      }
+                    ],
+                    "face_samples": 0,
+                    "voice_samples": 1
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "id": "ann",
+                      "me": true,
+                      "name": "Ann Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed aloud"
+                        },
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "face",
+                          "said": "Agreed for pictures"
+                        }
+                      ],
+                      "face_samples": 1,
+                      "voice_samples": 2
+                    },
+                    {
+                      "id": "sam",
+                      "me": false,
+                      "name": "Sam Sample",
+                      "consent": [
+                        {
+                          "at": "2026-10-01T00:00:00Z",
+                          "kind": "voice",
+                          "said": "Agreed in writing"
+                        }
+                      ],
+                      "face_samples": 0,
+                      "voice_samples": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1704 @@
+{
+  "recipe": "workflow:read-what-i-pulled-from-an-account",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "7bcc4ffd864810dec5266aee1e737ca8c1f0e2a77c289dc011a2bd1e8eebe439",
+      "corrected_step_sha256": "0350a9c03e006c20f636a0ae43d7d336c1e9b8fd1b99648095134d8559e5dd66",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the answer the intent says",
+            "values": [
+              [
+                {
+                  "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                  "cursor": "1700000200.000300",
+                  "source": "example-source",
+                  "account": "sample",
+                  "self_id": "U0BOT",
+                  "threads": [
+                    {
+                      "id": "C1",
+                      "title": "orders",
+                      "messages": 3
+                    }
+                  ],
+                  "pulled_at": "2026-10-30T12:00:00Z",
+                  "collections": {
+                    "saved": 1
+                  }
+                },
+                {
+                  "said": "3 messages in orders; the last 2 are shown.",
+                  "cursor": "1700000200.000300",
+                  "source": "example-source",
+                  "thread": {
+                    "id": "C1",
+                    "title": "orders",
+                    "total": 3,
+                    "messages": [
+                      {
+                        "ts": "2",
+                        "text": "b"
+                      },
+                      {
+                        "ts": "3",
+                        "text": "c"
+                      }
+                    ]
+                  },
+                  "account": "sample",
+                  "self_id": "U0BOT",
+                  "pulled_at": "2026-10-30T12:00:00Z"
+                },
+                {
+                  "said": "Nothing has been pulled from example-source for the account other yet.",
+                  "cursor": null,
+                  "source": "example-source",
+                  "account": "other",
+                  "self_id": null,
+                  "threads": [],
+                  "pulled_at": null,
+                  "collections": {}
+                },
+                {
+                  "error": "There is no conversation C9 for this account; read without thread to list them."
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the answer the intent says",
+            "values": [
+              {
+                "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                "cursor": "1700000200.000300",
+                "source": "example-source",
+                "account": "sample",
+                "self_id": "U0BOT",
+                "threads": [
+                  {
+                    "id": "C1",
+                    "title": "orders",
+                    "messages": 3
+                  }
+                ],
+                "pulled_at": "2026-10-30T12:00:00Z",
+                "collections": {
+                  "saved": 1
+                }
+              },
+              {
+                "said": "3 messages in orders; the last 2 are shown.",
+                "cursor": "1700000200.000300",
+                "source": "example-source",
+                "thread": {
+                  "id": "C1",
+                  "title": "orders",
+                  "total": 3,
+                  "messages": [
+                    {
+                      "ts": "2",
+                      "text": "b"
+                    },
+                    {
+                      "ts": "3",
+                      "text": "c"
+                    }
+                  ]
+                },
+                "account": "sample",
+                "self_id": "U0BOT",
+                "pulled_at": "2026-10-30T12:00:00Z"
+              },
+              {
+                "said": "Nothing has been pulled from example-source for the account other yet.",
+                "cursor": null,
+                "source": "example-source",
+                "account": "other",
+                "self_id": null,
+                "threads": [],
+                "pulled_at": null,
+                "collections": {}
+              },
+              {
+                "error": "There is no conversation C9 for this account; read without thread to list them."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "e2c583007e76fbdbf951aad0735f4691e8c4049245921c31a949812d77687e4b",
+      "corrected_step_sha256": "6aa2e27d63e777571c9002fb296e6a85bafe920544dfe20695c302845fd98013",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                            "cursor": "1700000200.000300",
+                            "source": "example-source",
+                            "account": "sample",
+                            "self_id": "U0BOT",
+                            "threads": [
+                              {
+                                "id": "C1",
+                                "title": "orders",
+                                "messages": 3
+                              }
+                            ],
+                            "pulled_at": "2026-10-30T12:00:00Z",
+                            "collections": {
+                              "saved": 1
+                            }
+                          },
+                          {
+                            "said": "3 messages in orders; the last 2 are shown.",
+                            "cursor": "1700000200.000300",
+                            "source": "example-source",
+                            "thread": {
+                              "id": "C1",
+                              "title": "orders",
+                              "total": 3,
+                              "messages": [
+                                {
+                                  "ts": "2",
+                                  "text": "b"
+                                },
+                                {
+                                  "ts": "3",
+                                  "text": "c"
+                                }
+                              ]
+                            },
+                            "account": "sample",
+                            "self_id": "U0BOT",
+                            "pulled_at": "2026-10-30T12:00:00Z"
+                          },
+                          {
+                            "said": "Nothing has been pulled from example-source for the account other yet.",
+                            "cursor": null,
+                            "source": "example-source",
+                            "account": "other",
+                            "self_id": null,
+                            "threads": [],
+                            "pulled_at": null,
+                            "collections": {}
+                          },
+                          {
+                            "error": "There is no conversation C9 for this account; read without thread to list them."
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "threads": [
+                        {
+                          "id": "C1",
+                          "title": "orders",
+                          "messages": 3
+                        }
+                      ],
+                      "pulled_at": "2026-10-30T12:00:00Z",
+                      "collections": {
+                        "saved": 1
+                      }
+                    },
+                    {
+                      "said": "3 messages in orders; the last 2 are shown.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "thread": {
+                        "id": "C1",
+                        "title": "orders",
+                        "total": 3,
+                        "messages": [
+                          {
+                            "ts": "2",
+                            "text": "b"
+                          },
+                          {
+                            "ts": "3",
+                            "text": "c"
+                          }
+                        ]
+                      },
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "pulled_at": "2026-10-30T12:00:00Z"
+                    },
+                    {
+                      "said": "Nothing has been pulled from example-source for the account other yet.",
+                      "cursor": null,
+                      "source": "example-source",
+                      "account": "other",
+                      "self_id": null,
+                      "threads": [],
+                      "pulled_at": null,
+                      "collections": {}
+                    },
+                    {
+                      "error": "There is no conversation C9 for this account; read without thread to list them."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "1a9056b30a7af6a9a844ea6163b6b0d9ff4001841728461f6380f0960c5258be",
+      "corrected_step_sha256": "f9bee3d1cc147c85c904f62e2b657ec760c58a2bf88314642bab4750d5f51002",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                    "cursor": "1700000200.000300",
+                    "source": "example-source",
+                    "account": "sample",
+                    "self_id": "U0BOT",
+                    "threads": [
+                      {
+                        "id": "C1",
+                        "title": "orders",
+                        "messages": 3
+                      }
+                    ],
+                    "pulled_at": "2026-10-30T12:00:00Z",
+                    "collections": {
+                      "saved": 1
+                    }
+                  },
+                  {
+                    "said": "3 messages in orders; the last 2 are shown.",
+                    "cursor": "1700000200.000300",
+                    "source": "example-source",
+                    "thread": {
+                      "id": "C1",
+                      "title": "orders",
+                      "total": 3,
+                      "messages": [
+                        {
+                          "ts": "2",
+                          "text": "b"
+                        },
+                        {
+                          "ts": "3",
+                          "text": "c"
+                        }
+                      ]
+                    },
+                    "account": "sample",
+                    "self_id": "U0BOT",
+                    "pulled_at": "2026-10-30T12:00:00Z"
+                  },
+                  {
+                    "said": "Nothing has been pulled from example-source for the account other yet.",
+                    "cursor": null,
+                    "source": "example-source",
+                    "account": "other",
+                    "self_id": null,
+                    "threads": [],
+                    "pulled_at": null,
+                    "collections": {}
+                  },
+                  {
+                    "error": "There is no conversation C9 for this account; read without thread to list them."
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "threads": [
+                        {
+                          "id": "C1",
+                          "title": "orders",
+                          "messages": 3
+                        }
+                      ],
+                      "pulled_at": "2026-10-30T12:00:00Z",
+                      "collections": {
+                        "saved": 1
+                      }
+                    },
+                    {
+                      "said": "3 messages in orders; the last 2 are shown.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "thread": {
+                        "id": "C1",
+                        "title": "orders",
+                        "total": 3,
+                        "messages": [
+                          {
+                            "ts": "2",
+                            "text": "b"
+                          },
+                          {
+                            "ts": "3",
+                            "text": "c"
+                          }
+                        ]
+                      },
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "pulled_at": "2026-10-30T12:00:00Z"
+                    },
+                    {
+                      "said": "Nothing has been pulled from example-source for the account other yet.",
+                      "cursor": null,
+                      "source": "example-source",
+                      "account": "other",
+                      "self_id": null,
+                      "threads": [],
+                      "pulled_at": null,
+                      "collections": {}
+                    },
+                    {
+                      "error": "There is no conversation C9 for this account; read without thread to list them."
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "027805197e906139355e2792e10f94869cd2203c43d7827559404480b8f1e423",
+      "corrected_step_sha256": "b4bbcba999527648ec7cf52c5579b9a617c88ad5aaf7b2e1355c4be01ed714fa",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the answer the intent says",
+            "values": [
+              [
+                {
+                  "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                  "cursor": "1700000200.000300",
+                  "source": "example-source",
+                  "account": "sample",
+                  "self_id": "U0BOT",
+                  "threads": [
+                    {
+                      "id": "C1",
+                      "title": "orders",
+                      "messages": 3
+                    }
+                  ],
+                  "pulled_at": "2026-10-30T12:00:00Z",
+                  "collections": {
+                    "saved": 1
+                  }
+                },
+                {
+                  "said": "3 messages in orders; the last 2 are shown.",
+                  "cursor": "1700000200.000300",
+                  "source": "example-source",
+                  "thread": {
+                    "id": "C1",
+                    "title": "orders",
+                    "total": 3,
+                    "messages": [
+                      {
+                        "ts": "2",
+                        "text": "b"
+                      },
+                      {
+                        "ts": "3",
+                        "text": "c"
+                      }
+                    ]
+                  },
+                  "account": "sample",
+                  "self_id": "U0BOT",
+                  "pulled_at": "2026-10-30T12:00:00Z"
+                },
+                {
+                  "said": "Nothing has been pulled from example-source for the account other yet.",
+                  "cursor": null,
+                  "source": "example-source",
+                  "account": "other",
+                  "self_id": null,
+                  "threads": [],
+                  "pulled_at": null,
+                  "collections": {}
+                },
+                {
+                  "error": "There is no conversation C9 for this account; read without thread to list them."
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the answer the intent says",
+            "values": [
+              {
+                "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                "cursor": "1700000200.000300",
+                "source": "example-source",
+                "account": "sample",
+                "self_id": "U0BOT",
+                "threads": [
+                  {
+                    "id": "C1",
+                    "title": "orders",
+                    "messages": 3
+                  }
+                ],
+                "pulled_at": "2026-10-30T12:00:00Z",
+                "collections": {
+                  "saved": 1
+                }
+              },
+              {
+                "said": "3 messages in orders; the last 2 are shown.",
+                "cursor": "1700000200.000300",
+                "source": "example-source",
+                "thread": {
+                  "id": "C1",
+                  "title": "orders",
+                  "total": 3,
+                  "messages": [
+                    {
+                      "ts": "2",
+                      "text": "b"
+                    },
+                    {
+                      "ts": "3",
+                      "text": "c"
+                    }
+                  ]
+                },
+                "account": "sample",
+                "self_id": "U0BOT",
+                "pulled_at": "2026-10-30T12:00:00Z"
+              },
+              {
+                "said": "Nothing has been pulled from example-source for the account other yet.",
+                "cursor": null,
+                "source": "example-source",
+                "account": "other",
+                "self_id": null,
+                "threads": [],
+                "pulled_at": null,
+                "collections": {}
+              },
+              {
+                "error": "There is no conversation C9 for this account; read without thread to list them."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "a402027939b29608be1d7a9c4f6dde2096c89aa8bf1af3935186794fb9055e38",
+      "corrected_step_sha256": "ba5423ee9d97318d52e3dba2a9b4e4a96309bb83f066aadddf3a9bd53e8c2833",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                            "cursor": "1700000200.000300",
+                            "source": "example-source",
+                            "account": "sample",
+                            "self_id": "U0BOT",
+                            "threads": [
+                              {
+                                "id": "C1",
+                                "title": "orders",
+                                "messages": 3
+                              }
+                            ],
+                            "pulled_at": "2026-10-30T12:00:00Z",
+                            "collections": {
+                              "saved": 1
+                            }
+                          },
+                          {
+                            "said": "3 messages in orders; the last 2 are shown.",
+                            "cursor": "1700000200.000300",
+                            "source": "example-source",
+                            "thread": {
+                              "id": "C1",
+                              "title": "orders",
+                              "total": 3,
+                              "messages": [
+                                {
+                                  "ts": "2",
+                                  "text": "b"
+                                },
+                                {
+                                  "ts": "3",
+                                  "text": "c"
+                                }
+                              ]
+                            },
+                            "account": "sample",
+                            "self_id": "U0BOT",
+                            "pulled_at": "2026-10-30T12:00:00Z"
+                          },
+                          {
+                            "said": "Nothing has been pulled from example-source for the account other yet.",
+                            "cursor": null,
+                            "source": "example-source",
+                            "account": "other",
+                            "self_id": null,
+                            "threads": [],
+                            "pulled_at": null,
+                            "collections": {}
+                          },
+                          {
+                            "error": "There is no conversation C9 for this account; read without thread to list them."
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "threads": [
+                        {
+                          "id": "C1",
+                          "title": "orders",
+                          "messages": 3
+                        }
+                      ],
+                      "pulled_at": "2026-10-30T12:00:00Z",
+                      "collections": {
+                        "saved": 1
+                      }
+                    },
+                    {
+                      "said": "3 messages in orders; the last 2 are shown.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "thread": {
+                        "id": "C1",
+                        "title": "orders",
+                        "total": 3,
+                        "messages": [
+                          {
+                            "ts": "2",
+                            "text": "b"
+                          },
+                          {
+                            "ts": "3",
+                            "text": "c"
+                          }
+                        ]
+                      },
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "pulled_at": "2026-10-30T12:00:00Z"
+                    },
+                    {
+                      "said": "Nothing has been pulled from example-source for the account other yet.",
+                      "cursor": null,
+                      "source": "example-source",
+                      "account": "other",
+                      "self_id": null,
+                      "threads": [],
+                      "pulled_at": null,
+                      "collections": {}
+                    },
+                    {
+                      "error": "There is no conversation C9 for this account; read without thread to list them."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "a5b8346cb7f1bf00f883186723dde6c57fb1851d3cd34ef4e36484943284c3ad",
+      "corrected_step_sha256": "57340bb19f36f8ae80fc63f56c046698cf7868412f060859cb813402e77ff24f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                    "cursor": "1700000200.000300",
+                    "source": "example-source",
+                    "account": "sample",
+                    "self_id": "U0BOT",
+                    "threads": [
+                      {
+                        "id": "C1",
+                        "title": "orders",
+                        "messages": 3
+                      }
+                    ],
+                    "pulled_at": "2026-10-30T12:00:00Z",
+                    "collections": {
+                      "saved": 1
+                    }
+                  },
+                  {
+                    "said": "3 messages in orders; the last 2 are shown.",
+                    "cursor": "1700000200.000300",
+                    "source": "example-source",
+                    "thread": {
+                      "id": "C1",
+                      "title": "orders",
+                      "total": 3,
+                      "messages": [
+                        {
+                          "ts": "2",
+                          "text": "b"
+                        },
+                        {
+                          "ts": "3",
+                          "text": "c"
+                        }
+                      ]
+                    },
+                    "account": "sample",
+                    "self_id": "U0BOT",
+                    "pulled_at": "2026-10-30T12:00:00Z"
+                  },
+                  {
+                    "said": "Nothing has been pulled from example-source for the account other yet.",
+                    "cursor": null,
+                    "source": "example-source",
+                    "account": "other",
+                    "self_id": null,
+                    "threads": [],
+                    "pulled_at": null,
+                    "collections": {}
+                  },
+                  {
+                    "error": "There is no conversation C9 for this account; read without thread to list them."
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "said": "Pulled from example-source (sample): 1 conversations, 1 saved.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "threads": [
+                        {
+                          "id": "C1",
+                          "title": "orders",
+                          "messages": 3
+                        }
+                      ],
+                      "pulled_at": "2026-10-30T12:00:00Z",
+                      "collections": {
+                        "saved": 1
+                      }
+                    },
+                    {
+                      "said": "3 messages in orders; the last 2 are shown.",
+                      "cursor": "1700000200.000300",
+                      "source": "example-source",
+                      "thread": {
+                        "id": "C1",
+                        "title": "orders",
+                        "total": 3,
+                        "messages": [
+                          {
+                            "ts": "2",
+                            "text": "b"
+                          },
+                          {
+                            "ts": "3",
+                            "text": "c"
+                          }
+                        ]
+                      },
+                      "account": "sample",
+                      "self_id": "U0BOT",
+                      "pulled_at": "2026-10-30T12:00:00Z"
+                    },
+                    {
+                      "said": "Nothing has been pulled from example-source for the account other yet.",
+                      "cursor": null,
+                      "source": "example-source",
+                      "account": "other",
+                      "self_id": null,
+                      "threads": [],
+                      "pulled_at": null,
+                      "collections": {}
+                    },
+                    {
+                      "error": "There is no conversation C9 for this account; read without thread to list them."
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
