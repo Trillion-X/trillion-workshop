@@ -163,3 +163,30 @@ measure read (`steps.checks#gather.measure.timeline`). The checklist's render ch
 (tool:check-a-rendered-video `batch --cut-timelines`); before, it read joins only from the spec's `edit.cuts`, which no assembled cut has, so the
 15 joins of a 16-segment cut went unchecked and the joins check passed. Without the timeline the joins are reported not measured. Applied with
 `do-work/correct-checks-read-bindings.mjs`.
+
+Every part says what it is about and makes its point demonstrably clear (Dec 9 2026). The person: "IS IT DEMONSTRABLY CLEAR
+ENOUGH THE POINT THAT IS BEING MADE? ... we can pull 1 2 5 10 of those techniques for each part of the video", and "the
+entire swing should've been slow motion for both not just the contact point ... what is the video ABOUT ... this is a
+BLIND UNIVERSAL AGNOSTIC GENERIC thing". The techniques are the owner's rows of kind `clarity_technique` (placed by the
+owner's `where_each_kind_lives` row; writer workflow:keep-a-thing), each with `makes_clear`, `fits_when` (what a part must
+be about for the move to fit), `per_medium`, `parameters`, `made_by`, `how` and `sources`. One record per recipe, applied
+with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`:
+- `*-asks-what-each-part-is-about-and-if-it-is-clear.json`: the step that plans each part (or the cover) first answers
+  what the part is about from the piece's own row or brief and script words, picks 1 to 10 rows whose `fits_when`
+  matches, names what each serves, checks every edit instruction for the part against that answer whoever gave it, and
+  answers a required `clarity` list: `{part, about, about_from, point, techniques: [{technique, serves, parameters}],
+  instructions_checked: [{instruction, by, verdict, corrected_to}]}`. Steps: workflow:make-one-piece-edit (`edit`,
+  `edit#again`, `edit#continue`), workflow:make-one-piece-film (`film`, `film#again`), workflow:make-a-2d-explainer-video
+  and workflow:make-a-stickman-explainer-video (`build`), workflow:make-a-map-explainer-short (`beats`),
+  workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner (`draw-the-scenes`, `draw-the-scenes#again`),
+  workflow:make-one-piece-of-content-from-audience-to-publish (the cover: `titles-and-hooks`, `titles-and-hooks#again`;
+  its embedded copies of edit and film follow their rows by trigger).
+- `comments-ask-for-clarity-grow-the-technique-rows.json` (workflow:keep-customer-phrases-from-new-comments) adds
+  `clarity#asks` (new comments that ask for something to be made clearer), `clarity#keep` (each adds or strengthens a row
+  with the comment and its link as a source) and `clarity#research` (a web search adds rows with URL and a quoted line)
+  between `read` and `sift`. Its filter, run in a rolled-back transaction on 8 shaped comments, found the 5 that ask and
+  left out praise, a creator's own comment and one with no link.
+The owner's rows were corrected in three passes on Dec 9 2026 and now hold exactly these final steps; each record,
+applied to them again, answered `changed: false`. A recipe definition larger than an argument list (the content recipe,
+2.3 MB: spawnSync E2BIG from the corrector's command call) is applied with the same `applyCorrection` given a `sqlRows`
+that sends the statement to psql in a file.
