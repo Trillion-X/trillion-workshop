@@ -12,7 +12,9 @@
     "built-stored-bytes/formula-engine/formula_engine_bg.wasm",
     "built-stored-bytes/component/formula-engine.wasm",
     "rules/rule-operators.json",
-    "rules/evaluation-guards.json"
+    "rules/evaluation-guards.json",
+    "show/formula-engine-in-the-page.ts",
+    "show/record-filter.ts"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

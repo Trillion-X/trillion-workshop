@@ -12,7 +12,7 @@
 
 import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson, readCollectionJson } from './api';
 import { askFor, refusal } from './failure';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';

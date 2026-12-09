@@ -49,7 +49,7 @@ import { mountExpandableTabs } from '../../../../ui/show/expandable-tabs';
 import { Button, Container, DisclosureSection, Input, StatusDot, StructuredValueEditor, Switch, Text, Textarea } from '../../../../ui';
 import { NameAndCreate } from '../../../../ui/show/name-and-create';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { onStoreChange } from './store-changes';
 import { askFor, reasonOf, refusal } from './failure';

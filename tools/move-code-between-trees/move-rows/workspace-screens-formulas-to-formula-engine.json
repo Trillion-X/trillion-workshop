@@ -8,7 +8,7 @@
     ]
   },
   "moves": [
-    { "from": "tools/workspace-screens/web/src/workspace/formula-engine-in-the-page.ts", "to": "tools/formula-engine/show/formula-engine-in-the-page.ts" },
-    { "from": "tools/workspace-screens/web/src/workspace/record-filter.ts", "to": "tools/formula-engine/show/record-filter.ts" }
+    { "from": "tools/formula-engine/show/formula-engine-in-the-page.ts", "to": "tools/formula-engine/show/formula-engine-in-the-page.ts" },
+    { "from": "tools/formula-engine/show/record-filter.ts", "to": "tools/formula-engine/show/record-filter.ts" }
   ]
 }

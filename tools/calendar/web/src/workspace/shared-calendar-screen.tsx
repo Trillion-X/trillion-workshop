@@ -38,7 +38,7 @@ import screenData from './shared-calendar.json';
 import sourceData from '../calendar.json';
 import { postJson, postJsonByKey, readJson } from './api';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from './store-changes';
 import { focusChoices, focusNow, onFocusChange, type Dimension } from './scope-focus';
 import { openAddress, openScreen, openScreenOn } from './open-screen';

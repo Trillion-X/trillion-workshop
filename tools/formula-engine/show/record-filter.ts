@@ -5,10 +5,10 @@
 //   rules are decided by the engine, never by code here. The engine is loaded once for the page
 //   (formula-engine-in-the-page.ts); the shared record views call `loadRecordFilter` only when a rule is in force.
 
-import operators from '../../../../formula-engine/rules/rule-operators.json';
-import { provideMeasureEngine } from '../../../../query-and-change-list-rows/src/list-aggregates.mjs';
-import { setConditionEngine } from '../../../../build-a-screen-from-patches/read-data/screen-spec.mjs';
-import type { RecordViewsOptions } from '../../../../ui/show/record-views/record-views';
+import operators from '../rules/rule-operators.json';
+import { provideMeasureEngine } from '../../query-and-change-list-rows/src/list-aggregates.mjs';
+import { setConditionEngine } from '../../build-a-screen-from-patches/read-data/screen-spec.mjs';
+import type { RecordViewsOptions } from '../../ui/show/record-views/record-views';
 import { formulaEngine, loadFormulaEngine } from './formula-engine-in-the-page';
 
 type Field = { id: string; kind: string };

@@ -31,7 +31,7 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import providerNames from './activity-providers.json';
 import type { AppMarks } from '../../../../see-what-my-ais-did/web/src/workspace/activity-screen';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { titleOf } from '../work-title.mjs';
 import { refusal } from './failure';

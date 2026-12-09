@@ -26,7 +26,7 @@ import { decideSidebarRules, hasSidebarRules } from '../../../../set-up-my-accou
 import { sidebarCollections, type DecidedRules, type ScreenRow, type SidebarList, type SidebarListsData } from './sidebar-lists';
 import { replaceProjectedGraph } from '../../../../sidebar/read-data/live-graph';
 import { readInputValue, subscribe, writeInputValue } from './records';
-import { filterRowsByRules } from './record-filter';
+import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';
 import { publishSurfaceChips, type SurfaceChip } from '../../../../ui/show/surface-chips/surface-chips';
 
 type Facts = { from?: string }[];

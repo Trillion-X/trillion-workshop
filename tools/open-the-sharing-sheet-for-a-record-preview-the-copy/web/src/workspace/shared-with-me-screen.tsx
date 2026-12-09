@@ -26,7 +26,7 @@ import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floatin
 import sharing from '../record-sharing.json';
 import { postJson, readJson } from './api';
 import { failedState, refusal, reasonOf } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from './store-changes';
 
 type Offer = { offer_id: string; from: string; kind: string; title: string | null; offered_at: string };
