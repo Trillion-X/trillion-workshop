@@ -796,6 +796,29 @@ export function timelineOfEdit(edl) {
   return { segments, audio_segments, length_s: Math.round(at * 1000) / 1000 };
 }
 
+const rendererOf = (workshop, label) => {
+  const renderer = join(absoluteFile(workshop, label), 'tools', 'media-composition', 'do-work', 'render-an-edit.mjs');
+  if (!existsSync(renderer)) refuse(`The Workshop named to render has no media-composition renderer: ${renderer}`);
+  return renderer;
+};
+
+/**
+ * Render one edit into `out` with the named media-composition renderer and measure it. Not final: out/preview.mp4 at the preview
+ * budget (the renderer's --preview, which refuses a file over 2 Mbps). Final: out/cut.mp4 at the edit's own size.
+ * The answer names the file, its identity, the edit identity it came from and what the renderer measured.
+ */
+function renderEdit({ edl, renderer, out, final }) {
+  const output = join(out, final ? 'cut.mp4' : 'preview.mp4'), work = join(out, final ? 'render-work' : 'preview-work');
+  mkdirSync(work);
+  const started = Date.now();
+  const ran = spawnSync(process.execPath, [renderer, '--edl', JSON.stringify(edl), '--output', output, '--workdir', work, ...(final ? [] : ['--preview', 'true'])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(join(out, final ? 'render-stdout.txt' : 'preview-stdout.txt'), ran.stdout ?? '');
+  writeFileSync(join(out, final ? 'render-stderr.txt' : 'preview-stderr.txt'), ran.stderr ?? '');
+  if (ran.status !== 0 || !existsSync(output)) refuse(`The ${final ? 'render' : 'preview'} failed (exit ${ran.status}); its words are in ${join(out, final ? 'render-stderr.txt' : 'preview-stderr.txt')}.`);
+  return { file: output, identity: identityOfFile(output), role: final ? 'final' : 'preview', edl_identity: makeHashCodeHexFromBytes(Buffer.from(`${JSON.stringify(edl, null, 2)}\n`)),
+    seconds: Math.round((Date.now() - started) / 10) / 100, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
+}
+
 /**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
@@ -813,9 +836,9 @@ export function continueByOperations({ operationsFile, out }) {
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
   let renderer = null;
   if (operations.render !== undefined) {
-    fields(operations.render, ['workshop'], 'operations.render');
-    renderer = join(absoluteFile(operations.render.workshop, 'operations.render.workshop'), 'tools', 'media-composition', 'do-work', 'render-an-edit.mjs');
-    if (!existsSync(renderer)) refuse(`The Workshop named to render has no media-composition renderer: ${renderer}`);
+    fields(operations.render, ['workshop', 'final'], 'operations.render');
+    if (operations.render.final !== undefined && typeof operations.render.final !== 'boolean') refuse('operations.render.final must be true or false.');
+    renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
   }
   fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
   absoluteFile(operations.base.edl, 'operations.base.edl');
@@ -829,36 +852,55 @@ export function continueByOperations({ operationsFile, out }) {
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
   const timeline = timelineOfEdit(edl);
   writeFileSync(join(out, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`, { flag: 'wx' });
-  let rendered = null, made = [];
-  if (renderer) {
-    const output = join(out, 'cut.mp4'), work = join(out, 'render-work');
-    mkdirSync(work);
-    const ran = spawnSync(process.execPath, [renderer, '--edl', JSON.stringify(edl), '--output', output, '--workdir', work], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    writeFileSync(join(out, 'render-stdout.txt'), ran.stdout ?? '');
-    writeFileSync(join(out, 'render-stderr.txt'), ran.stderr ?? '');
-    if (ran.status !== 0 || !existsSync(output)) refuse(`The render failed (exit ${ran.status}); its words are in ${join(out, 'render-stderr.txt')}.`);
-    const identity = identityOfFile(output);
-    rendered = { file: output, identity, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
-    made = [{ file_identity: identity, kind: operations.kind, piece: operations.piece }];
-  }
+  // A revision is shown as a preview (540 rows, at most 2 Mbps; grade_rule:previews-are-played-not-exported) and is not kept in Files:
+  // its recipe is the edit. The full-size cut is made once, when the person accepts, by render-final (or render.final: true here).
+  const final = operations.render?.final === true;
+  const rendered = renderer ? renderEdit({ edl, renderer, out, final }) : null;
+  const made = final && rendered ? [{ file_identity: rendered.identity, kind: operations.kind, piece: operations.piece }] : [];
   const helper = fileURLToPath(import.meta.url);
   const receipt = {
-    protocol: 'cut-edit-operations/1', status: rendered ? 'rendered' : 'edit_written', ok: true, applied_at: new Date().toISOString(), applied_by: process.env.WF_ACTOR ?? null,
+    protocol: 'cut-edit-operations/1', status: !rendered ? 'edit_written' : final ? 'rendered' : 'preview_rendered', ok: true, applied_at: new Date().toISOString(), applied_by: process.env.WF_ACTOR ?? null,
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, rendered, made, approved: false,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
 }
 
+/**
+ * Accept a previewed revision: render its saved edit once at the edit's own size. The input is that revision's
+ * operations-applied.json; its edit is checked against the identity the receipt recorded, nothing is applied again. Writes
+ * cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity, kind, piece}] for the step that keeps it.
+ */
+export function renderFinalOfRevision({ receiptFile, out }) {
+  absoluteFile(receiptFile, 'the revision receipt');
+  absoluteFile(out, 'the output folder');
+  const finalPath = join(out, 'final-rendered.json');
+  if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const raw = readFileSync(receiptFile), receipt = JSON.parse(raw.toString('utf8'));
+  if (receipt.protocol !== 'cut-edit-operations/1' || !object(receipt.edl) || typeof receipt.render_workshop !== 'string') refuse('The file is not a revision receipt that named a Workshop to render with.');
+  const edlBytes = readFileSync(receipt.edl.file), edlIdentity = makeHashCodeHexFromBytes(edlBytes);
+  if (edlIdentity !== receipt.edl.identity) refuse(`The revision's edit changed: ${receipt.edl.file} is ${edlIdentity}, not ${receipt.edl.identity}.`);
+  mkdirSync(out, { recursive: true });
+  const rendered = renderEdit({ edl: JSON.parse(edlBytes.toString('utf8')), renderer: rendererOf(receipt.render_workshop, 'the receipt render_workshop'), out, final: true });
+  const result = {
+    protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: receipt.piece, kind: receipt.kind,
+    revision: { receipt: receiptFile, identity: makeHashCodeHexFromBytes(raw) }, edl: receipt.edl, rendered,
+    made: [{ file_identity: rendered.identity, kind: receipt.kind, piece: receipt.piece }], approved: false,
+  };
+  writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+  return { ...result, receipt: finalPath };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
-    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations]');
+    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations', 'render-final'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations|render-final]');
     const options = { settingsFile: resolve(args[1]), out: resolve(args[3]) };
     const result = args[5] === 'apply-operations' ? continueByOperations({ operationsFile: options.settingsFile, out: options.out })
+      : args[5] === 'render-final' ? renderFinalOfRevision({ receiptFile: options.settingsFile, out: options.out })
       : args.length === 4 || args[5] === 'prepare' ? prepareRevision(options) : revisionCompanions({ ...options, repair: args[5] === 'repair-companions' });
     console.log(JSON.stringify({ result }));
   } catch (error) { console.log(JSON.stringify({ error: error.message })); process.exitCode = 1; }

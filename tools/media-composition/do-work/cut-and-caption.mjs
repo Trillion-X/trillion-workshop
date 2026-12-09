@@ -26,7 +26,7 @@
 import { execFileSync } from 'node:child_process';
 import { captionLinesForCut, wordsOf } from '../read-data/caption-lines.ts';
 import { captionAss, resolveCaptionStyle } from '../read-data/caption-styles.mjs';
-import { renderEdl } from './render-an-edit.mjs';
+import { renderEdl, renderPreview } from './render-an-edit.mjs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
 
@@ -41,26 +41,13 @@ export function styleFromArgument(text) {
   return resolveCaptionStyle(parsed);
 }
 
-// A cut shown before the person accepts it is one 540p file at no more than 2 Mbps (rule: previews are played, not exported);
-// a final (--final true) is made only when the person accepts and keeps the video's own size.
-const PREVIEW_HEIGHT = 540;
-const PREVIEW_MAX_MBPS = 2;
-const PREVIEW_CRF = 28;
-const PREVIEW_CRF_TIGHTER = 34;
-
-/** The encode of a preview: 540 rows tall (never enlarged), an even width in the video's shape, a rate the crf keeps low. */
-export function previewEncode(width, height, crf = PREVIEW_CRF) {
-  const rows = Math.min(PREVIEW_HEIGHT, height);
-  return { width: 2 * Math.round((width * rows / height) / 2), height: rows, crf, audio_bitrate: '96k' };
-}
-
 /** The one edit: a single cut of the video, with the captions burned in when there are lines to show. */
-export function cutCaptionEdl({ video, from, to, lines = [], style, width, height, preview = false, crf = PREVIEW_CRF }) {
+export function cutCaptionEdl({ video, from, to, lines = [], style, width, height }) {
   if (typeof video !== 'string' || !video) throw new Error('A video address is needed.');
   if (!(Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to > from)) throw new Error(`The cut must start at 0 or later and end after it starts; it was ${from} to ${to}.`);
-  // A final keeps the video's own frame size; without it the render would use its default canvas and stretch
-  // anything that is not that shape (a vertical clip, a square one). A preview is previewEncode's size and rate.
-  const encode = preview ? previewEncode(width, height, crf) : { width, height };
+  // The edit keeps the video's own frame size; without it the render would use its default canvas and stretch
+  // anything that is not that shape (a vertical clip, a square one). A preview is this edit rendered by renderPreview.
+  const encode = { width, height };
   const edl = { ...(width > 0 && height > 0 ? { encode } : {}), spine: { segments: [{ kind: 'clip', id: 'cut', source: video, in: from, out: to }] } };
   const ass = lines.length ? captionAss(lines, style, { width, height }) : undefined;
   if (ass) edl.subtitles = { ass };
@@ -98,15 +85,8 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     if (!Number.isFinite(transcriptFrom)) throw new Error('--transcript-from must be a number of seconds.');
     const lines = transcript ? captionLinesForCut(wordsOf(transcript), from, to, style.grouping, transcriptFrom) : [];
     const preview = args.get('final') !== 'true';
-    let rendered = renderEdl(cutCaptionEdl({ video, from, to, lines, style, width, height, preview }), output);
-    let mbps = rendered.bytes * 8 / rendered.duration_seconds / 1e6;
-    // A preview over the rate is made once more at a tighter crf; it is never handed on over 2 Mbps.
-    if (preview && mbps > PREVIEW_MAX_MBPS) {
-      rendered = renderEdl(cutCaptionEdl({ video, from, to, lines, style, width, height, preview, crf: PREVIEW_CRF_TIGHTER }), output);
-      mbps = rendered.bytes * 8 / rendered.duration_seconds / 1e6;
-    }
-    if (preview && mbps > PREVIEW_MAX_MBPS) throw new Error(`The preview is ${mbps.toFixed(2)} Mbps, over the ${PREVIEW_MAX_MBPS} Mbps a preview may be; it was not handed on.`);
-    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...rendered, mbps: Math.round(mbps * 100) / 100, preview, captions: lines.length } })}\n`);
+    const rendered = (preview ? renderPreview : renderEdl)(cutCaptionEdl({ video, from, to, lines, style, width, height }), output);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...rendered, preview, captions: lines.length } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

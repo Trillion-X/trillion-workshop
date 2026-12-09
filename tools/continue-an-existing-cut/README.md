@@ -68,6 +68,18 @@ Each operation names one span (a spine segment `id`), one narration row or one o
 
 `replace-overlay` replaces one entry of `video_overlays` (the pre-rendered graphics and captions drawn over the cut), named by its `overlay` index (or its `id` when the entries carry one); the entry keeps its other keys (`start`) unless `start` is given. `was_identity` (optional) is the Files identity of the overlay file now there and refuses if the entry holds anything else. Give exactly one source. `artifact` with `artifact_identity` swaps in a finished overlay file (the exact bytes its identity names). `captions` draws the overlay again with the installed overlay renderer, `tools/render-a-motion-graphics-overlay` of the named Workshop, from a pinned request file `{assets, root, settings, spec}` (the same request the project's earlier overlay was drawn from, its spec's caption events carrying the corrected words and their measured word times); the tool adds no caption style of its own, draws into `overlay-<index>/drawn/` in the new folder, and records the request, renderer and drawn-overlay identities in the receipt. Before drawing it refuses a spec whose `boxed_words` captions are not centred on the canvas (`center_x` equal to half `encode.width`), do not time each of their words, end after the cut, or whose `duration_s` is not the cut's length to a frame. Every other overlay is measured to be the same bytes (`carried_over.overlays`).
 
+### A revision is shown as a preview and rendered full size once, when accepted
+
+`render: {workshop}` renders the revised edit as a PREVIEW, not a final: `preview.mp4`, 540 rows tall (never enlarged) and at most 2 Mbps, the budget of `grade_rule:previews-are-played-not-exported`. The numbers are kept once, in `tools/media-composition/do-work/render-an-edit.mjs` (`previewEncode`, `renderPreview`, `PREVIEW_MAX_MBPS`), and `cut-and-caption` reads the same ones. Only the picture size, rate and audio rate change; every span, overlay and sound is the edit's own. A preview over 2 Mbps is made once more at a tighter rate and never handed on over it. The preview is not kept in Files: its recipe is its `edit.json`. Interface for a preview player or a segment cache: the receipt `operations-applied.json` has `edl: {file, identity}` (the edit in), `rendered: {file, role: "preview", edl_identity, seconds, measured: {width, height, mbps, preview: true}}` (the preview out and the edit it came from), `render_workshop`, `made: []` and `status: "preview_rendered"`.
+
+The full-size cut is made once, when the person accepts that revision:
+
+```sh
+node tools/continue-an-existing-cut/do-work/continue-cut.mjs --job /owner/revision/operations-applied.json --phase render-final --out /owner/accepted
+```
+
+`render-final` refuses a saved edit whose bytes are not the identity the receipt recorded, renders it at the edit's own size with the Workshop the receipt names, and writes `cut.mp4` and `final-rendered.json` (`cut-render-final/1`: `edl`, `rendered` with `role: "final"`, `made: [{file_identity, kind, piece}]`). A second run into the same folder refuses. `render: {workshop, final: true}` renders full size at once, for a person who asked for the final with no preview. Nothing is approved.
+
 The new folder holds `edit.json`, `timeline.json` (picture spans and narration placements in cut seconds) and `operations-applied.json`: the operations, base, new edit and helper identities, each change with its before and after, and, with `render`, the rendered `cut.mp4` identity and `made: [{file_identity, kind, piece}]` for the workflow step that hands it in. Without `render` nothing is rendered. Nothing is approved (`approved: false`): the cut still goes to its review and checks.
 
 ### Stream failure evidence
