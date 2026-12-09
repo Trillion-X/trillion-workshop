@@ -700,7 +700,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/recently-deleted-and-storage",
-        "commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890"
+        "commit": "8d9045e1ff6355c71ab538e12f59759163208358"
       },
       "synced": true,
       "projection": {
@@ -710,7 +710,7 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/recently-deleted-and-storage"
       },
-      "copied_at_commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890",
+      "copied_at_commit": "8d9045e1ff6355c71ab538e12f59759163208358",
       "copied_at_files_blake3": "274d948b0fff2e950721f4bb6d355bdb22a8b4987f3490952a90f8a97d58a251",
       "files": {
         "README.md": "31bc829d72c24fb5b1eab1bcbca799c342f566907576d808a7706895d8a602aa",
