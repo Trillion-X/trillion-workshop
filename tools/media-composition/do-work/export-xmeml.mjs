@@ -10,7 +10,8 @@ const fileUrl=file=>windowsPath(file)?`file://localhost/${file.slice(0,2)}${file
 
 const escape=value=>String(value).replace(/[<>&"']/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[char]));
 function rate(value){
-  const fps=typeof value==='object'&&value?value.numerator/value.denominator:Number(value);
+  const fraction=typeof value==='string'?value.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/):null;
+  const fps=fraction?Number(fraction[1])/Number(fraction[2]):typeof value==='object'&&value?value.numerator/value.denominator:Number(value);
   if(!Number.isFinite(fps)||fps<1||fps>120)throw new Error('Use a supported sequence frame rate.');
   if(Number.isInteger(fps))return {fps,timebase:fps,ntsc:false};
   for(const nominal of [24,30,60,120])if(Math.abs(fps-nominal*1000/1001)<.001)return {fps:nominal*1000/1001,timebase:nominal,ntsc:true};
@@ -39,7 +40,7 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
   if(!Array.isArray(segments)||!segments.length||segments.length>10000)throw new Error('Choose a nonempty clip sequence.');
   const limitations=[];
   const note=(code,details)=>limitations.push({code,...details});
-  const timeline=[],files=new Map();let elapsed=0;
+  const timeline=[],stacked=[],files=new Map();let elapsed=0;
   function source(file,audioOnly=false){
     if(typeof file!=='string'||!(path.posix.isAbsolute(file)||windowsPath(file))||/[\x00-\x1f]/.test(file))throw new Error('XMEML needs resolved absolute source files.');
     if(files.has(file))return files.get(file);
@@ -48,20 +49,35 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
     const item={file,id,metadata,rate:sourceRate,audioOnly};files.set(file,item);return item;
   }
   for(const [index,segment] of segments.entries()){
+    if(segment.kind==='split'){
+      // A split shows its cells at once for the segment's length: the first cell goes on the main video track and each
+      // other cell on a track above it, all over the same frames. The layout, crops and retime are the renderer's.
+      const frames=Number.isFinite(segment.frames)?segment.frames:Math.round(segment.duration*sequenceRate.fps);
+      if(!Number.isInteger(frames)||frames<1||!Array.isArray(segment.sources)||!segment.sources.length)throw new Error('A split needs its length and its cells.');
+      const start=Math.round(elapsed*sequenceRate.fps);elapsed+=frames/sequenceRate.fps;const end=Math.round(elapsed*sequenceRate.fps);
+      for(const [cell,item] of segment.sources.entries()){
+        if(!Number.isFinite(item.in)||!Number.isFinite(item.out)||item.in<0||item.out<=item.in)throw new Error('A split cell needs a valid source range.');
+        const cut={id:'clip-'+(index+1)+'-'+(cell+1),media:source(item.source),start,end,inFrame:Math.round(item.in*sequenceRate.fps),outFrame:Math.round(item.out*sequenceRate.fps),muted:true};
+        if(cell===0)timeline.push(cut);else (stacked[cell-1]??=[]).push(cut);
+      }
+      note('split-layout-not-translated',{clip_id:segment.id??index,cells:segment.sources.length,message:'Each cell is a clip over the same frames on its own video track. The layout, crops and grade are the renderer\'s.'});
+      if(segment.speed!==undefined&&segment.speed!==1)note('retime-not-translated',{clip_id:segment.id??index,speed:segment.speed});
+      continue;
+    }
     if(segment.kind!=='clip'||!Number.isFinite(segment.in)||!Number.isFinite(segment.out)||segment.in<0||segment.out<=segment.in)throw new Error('XMEML supports forward clip cuts with valid source ranges.');
     if(['speed','reverse','loop_count','loop_boomerang','time_remap','speed_ramp'].some(key=>segment[key]!==undefined))throw new Error('Retimed or repeated clips need a verified export adapter before their timeline can be preserved.');
     const media=source(segment.source);
-    if(media.metadata.has_audio===undefined)note('source-audio-assumed',{source:segment.source});
+    if(media.metadata.has_audio===undefined&&segment.muted!==true)note('source-audio-assumed',{source:segment.source});
     if(Number.isFinite(media.metadata.duration)&&segment.out>media.metadata.duration+.000001)throw new Error('A cut extends past its source duration.');
-    const start=Math.round(elapsed*sequenceRate.fps);elapsed+=segment.out-segment.in;const end=Math.round(elapsed*sequenceRate.fps);
+    const start=Math.round(elapsed*sequenceRate.fps);elapsed+=Number.isFinite(segment.frames)?segment.frames/sequenceRate.fps:segment.out-segment.in;const end=Math.round(elapsed*sequenceRate.fps);
     // Premiere interprets clipitem in/out in the sequence timebase, even when
     // file metadata reports a different native source rate. Keep that native
     // rate on <file>, and describe edit positions in the sequence timebase.
     const inFrame=Math.round(segment.in*sequenceRate.fps),outFrame=Math.round(segment.out*sequenceRate.fps);
     if(end<=start||outFrame<=inFrame)throw new Error('A cut is shorter than one exportable frame.');
-    const unsupported=Object.keys(segment).filter(key=>!['kind','id','source','in','out'].includes(key));
+    const unsupported=Object.keys(segment).filter(key=>!['kind','id','source','in','out','muted','frames'].includes(key));
     if(unsupported.length)note('clip-transforms-not-translated',{clip_id:segment.id??index,fields:unsupported});
-    timeline.push({id:'clip-'+(index+1),media,start,end,inFrame,outFrame});
+    timeline.push({id:'clip-'+(index+1),media,start,end,inFrame,outFrame,muted:segment.muted===true});
   }
   if(edl.subtitles)note('captions-not-translated',{fields:Object.keys(edl.subtitles)});
   const extra=Object.keys(edl).filter(key=>!['spine','encode','audio_graph','audio','subtitles','video_overlays','image_overlays'].includes(key));
@@ -124,11 +140,11 @@ export function exportXmeml({title,edl,sourceMetadata={}}){
     return `<file id="${media.id}"><name>${escape(baseName(media.file))}</name><pathurl>${escape(fileUrl(media.file))}</pathurl>${rateXml(r)}${Number.isFinite(m.duration)?`<duration>${Math.round(m.duration*r.fps)}</duration>`:''}<media>${media.audioOnly?'':`<video><samplecharacteristics>${rateXml(r)}${dimension(m.width)&&dimension(m.height)?`<width>${m.width}</width><height>${m.height}</height>`:''}</samplecharacteristics></video>`}<audio>${Number.isInteger(m.sample_rate)&&m.sample_rate>0?`<samplecharacteristics><samplerate>${m.sample_rate}</samplerate></samplecharacteristics>`:''}</audio></media></file>`;
   };
   let audioIndex=0;
-  timeline.forEach((cut,index)=>{cut.videoIndex=index+1;if(cut.media.metadata.has_audio!==false)cut.audioIndex=++audioIndex;});
+  timeline.forEach((cut,index)=>{cut.videoIndex=index+1;if(cut.media.metadata.has_audio!==false&&!cut.muted)cut.audioIndex=++audioIndex;});
   const clipXml=(cut,kind)=>`<clipitem id="${kind}-${cut.id}"><name>${escape(baseName(cut.media.file))}</name>${rateXml(sequenceRate)}${cut.still?'<stillframe>TRUE</stillframe>':''}<start>${cut.start}</start><end>${cut.end}</end><in>${cut.inFrame}</in><out>${cut.outFrame}</out>${fileXml(cut.media)}<sourcetrack><mediatype>${kind}</mediatype><trackindex>1</trackindex></sourcetrack>${kind==='audio'&&cut.gain!==undefined?gainXml(cut.gain):''}${cut.audioIndex?['video','audio'].map(type=>`<link><linkclipref>${type}-${cut.id}</linkclipref><mediatype>${type}</mediatype><trackindex>1</trackindex><clipindex>${type==='video'?cut.videoIndex:cut.audioIndex}</clipindex></link>`).join(''):''}</clipitem>`;
   const video=timeline.map(cut=>clipXml(cut,'video')).join('');
   const sourceAudio=timeline.filter(cut=>cut.audioIndex).map(cut=>clipXml(cut,'audio')).join('');
   if(sourceAudio||music||placements.length)note('audio-channel-routing-unverified',{message:'One source audio track is referenced per clip; multichannel routing requires editor verification.'});
-  const xml=`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE xmeml><xmeml version="5"><sequence id="sequence-1"><name>${escape(title)}</name><duration>${totalFrames}</duration>${rateXml(sequenceRate)}<media><video><format><samplecharacteristics>${rateXml(sequenceRate)}<width>${width}</width><height>${height}</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>${video}</track>${visualPlacements.map(item=>`<track>${clipXml(item,'video')}</track>`).join('')}</video><audio><format><samplecharacteristics><samplerate>48000</samplerate></samplecharacteristics></format><track>${sourceAudio}</track>${music?`<track>${clipXml(music,'audio')}</track>`:''}${placements.map(item=>`<track>${clipXml(item,'audio')}</track>`).join('')}</audio></media></sequence></xmeml>`;
+  const xml=`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE xmeml><xmeml version="5"><sequence id="sequence-1"><name>${escape(title)}</name><duration>${totalFrames}</duration>${rateXml(sequenceRate)}<media><video><format><samplecharacteristics>${rateXml(sequenceRate)}<width>${width}</width><height>${height}</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>${video}</track>${stacked.map(cuts=>`<track>${cuts.map(cut=>clipXml(cut,'video')).join('')}</track>`).join('')}${visualPlacements.map(item=>`<track>${clipXml(item,'video')}</track>`).join('')}</video><audio><format><samplecharacteristics><samplerate>48000</samplerate></samplecharacteristics></format><track>${sourceAudio}</track>${music?`<track>${clipXml(music,'audio')}</track>`:''}${placements.map(item=>`<track>${clipXml(item,'audio')}</track>`).join('')}</audio></media></sequence></xmeml>`;
   return {xml,support:{format:'xmeml',version:5,editor_import_verified:false,retained:[...(edl.image_overlays?.length?['image-placements']:[]),...(edl.video_overlays?.length?['video-placements']:[]),'source-cuts','sequence-frame-rate','sequence-dimensions',...(sourceAudio?['source-audio']:[]),...(music?['music-track','music-volume']:[]),...(placements.length?['audio-placements','audio-placement-volume']:[])],limitations,sequence:{width,height,fps:sequenceRate.fps,timebase:sequenceRate.timebase,ntsc:sequenceRate.ntsc,duration_frames:totalFrames},quantization:{timeline:'nearest sequence frame at cumulative cut boundaries',source:'nearest sequence frame (native source rate retained in file metadata)',maximum_error_frames:0.5}}};
 }

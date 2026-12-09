@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1230 tools in 425 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1231 tools in 425 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -254,7 +254,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `measurement-ledger` | `tool:cost-measurement-ledger` |
 | `measurement-workspace` | `tool:measurement-workspace` |
 | `media-analysis` | `tool:media-analysis` |
-| `media-composition` | `tool:add-captions`, `tool:apply-a-pair-state-message`, `tool:arrange-videos`, `tool:blur-faces-not-agreed`, `tool:blur-faces-not-agreed-in-a-picture`, `tool:change-speed-over-a-range`, `tool:cut-and-caption`, `tool:edit-local-image`, `tool:export-editor-timeline`, `tool:extract-sound`, `tool:find-action-moments`, `tool:find-beats`, `tool:find-events-against-a-running-baseline`, `tool:find-recurring-voices`, `tool:find-scene-changes`, `tool:find-silence`, `tool:generate-local-image`, `tool:grade-a-video`, `tool:layer-pictures-over-video`, `tool:make-cut-out`, `tool:make-sound-effect-forged-on-my-computer`, `tool:make-sound-effect-from-moss-on-my-computer`, `tool:make-sound-effect-from-stable-audio-3-on-my-computer`, `tool:make-sound-effects-for-a-video-from-hunyuan-foley-on-my-computer`, `tool:match-colour`, `tool:measure-loudness`, `tool:mix-sound-layers`, `tool:name-a-voice`, `tool:pick-cover-frame`, `tool:point-editor-projects-at-new-places`, `tool:reframe-video`, `tool:render-an-edit`, `tool:suggest-media-cuts`, `tool:use-an-app-on-this-computer` |
+| `media-composition` | `tool:add-captions`, `tool:apply-a-pair-state-message`, `tool:arrange-videos`, `tool:blur-faces-not-agreed`, `tool:blur-faces-not-agreed-in-a-picture`, `tool:change-speed-over-a-range`, `tool:cut-and-caption`, `tool:edit-local-image`, `tool:export-an-edit-cut-list`, `tool:export-editor-timeline`, `tool:extract-sound`, `tool:find-action-moments`, `tool:find-beats`, `tool:find-events-against-a-running-baseline`, `tool:find-recurring-voices`, `tool:find-scene-changes`, `tool:find-silence`, `tool:generate-local-image`, `tool:grade-a-video`, `tool:layer-pictures-over-video`, `tool:make-cut-out`, `tool:make-sound-effect-forged-on-my-computer`, `tool:make-sound-effect-from-moss-on-my-computer`, `tool:make-sound-effect-from-stable-audio-3-on-my-computer`, `tool:make-sound-effects-for-a-video-from-hunyuan-foley-on-my-computer`, `tool:match-colour`, `tool:measure-loudness`, `tool:mix-sound-layers`, `tool:name-a-voice`, `tool:pick-cover-frame`, `tool:point-editor-projects-at-new-places`, `tool:reframe-video`, `tool:render-an-edit`, `tool:suggest-media-cuts`, `tool:use-an-app-on-this-computer` |
 | `merge-changes-from-branches` | `tool:merge-changes-from-branches` |
 | `messages-screen` | `tool:list-my-conversations-newest-first` |
 | `models-on-this-computer` | `tool:ask-a-model`, `tool:check-the-model-server-and-restart-it-if-stuck`, `tool:get-free-models`, `tool:turn-texts-into-meaning-vectors` |

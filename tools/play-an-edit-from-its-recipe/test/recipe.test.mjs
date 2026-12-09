@@ -5,9 +5,10 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { previewEncode as finalPreviewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { sendFile } from '../do-work/play-an-edit.mjs';
-import { previewSegments } from '../do-work/preview-segments.mjs';
-import { diffEdits, pathResolver, playPlan, previewEdit, segmentKeys } from '../do-work/recipe.mjs';
+import { dryRunOfFiles, previewSegments } from '../do-work/preview-segments.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, pathResolver, playPlan, previewEdit, segmentKeys } from '../do-work/recipe.mjs';
 
 const previewEncode = (width, height) => ({ width: width / 2, height: height / 2, crf: 28 });
 const folder = mkdtempSync(join(tmpdir(), 'recipe-'));
@@ -98,4 +99,59 @@ test('a second preview reuses every segment, and a changed segment renders alone
   assert.deepEqual(changed.rendered.map(item => item.id), ['r']);
   assert.equal(changed.segments_reused, 2);
   assert.ok(Math.abs(changed.seconds - 3) < 0.05, `seconds ${changed.seconds}`);
+});
+
+test('diffEdits does not call a segment moved when it only shifted because segments before it were added or removed', () => {
+  const parent = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4'), clip('three', 'c.mp4'), clip('four', 'a.mp4')]);
+  const child = edit([clip('three', 'c.mp4'), clip('four', 'a.mp4'), clip('one', 'a.mp4')]);
+  const moved = diffEdits(previewEdit(parent, previewEncode), previewEdit(child, previewEncode), resolve).filter(item => item.op === 'move-segment').map(item => item.segment);
+  assert.deepEqual(moved.sort(), ['four', 'one', 'three']);
+  const shifted = edit([clip('x', 'a.mp4'), clip('one', 'a.mp4'), clip('three', 'c.mp4'), clip('four', 'a.mp4')]);
+  const ops = diffEdits(previewEdit(parent, previewEncode), previewEdit(shifted, previewEncode), resolve).map(item => [item.op, item.segment]);
+  assert.deepEqual(ops, [['add-segment', 'x'], ['remove-segment', 'two']]);
+});
+
+test('dryRunDiff names the cuts that change with their time ranges and says which preview segments render again', () => {
+  const parent = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4', { in: 0, out: 1, frames: 30 }), clip('three', 'c.mp4')]);
+  const child = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4', { in: 0.5, out: 1.5, frames: 45 }), clip('three', 'c.mp4'), clip('four', 'a.mp4', { frames: 15 })]);
+  const diff = dryRunDiff(parent, child, resolve, previewEncode);
+  assert.equal(diff.empty, false);
+  assert.deepEqual(diff.seconds, { parent: 3, child: 4 });
+  const [changed, added] = diff.operations;
+  assert.deepEqual([changed.op, changed.segment, changed.in_parent, changed.in_child], ['change-segment', 'two', { start: 1, end: 2 }, { start: 1, end: 2.5 }]);
+  assert.deepEqual(changed.fields, [{ field: 'in', from: 0, to: 0.5 }, { field: 'out', from: 1, to: 1.5 }, { field: 'frames', from: 30, to: 45 }]);
+  assert.deepEqual([added.op, added.segment, added.in_child], ['add-segment', 'four', { start: 3.5, end: 4 }]);
+  assert.deepEqual(diff.preview.rerender.map(item => item.id), ['two', 'four']);
+  assert.equal(diff.preview.reused, 2);
+  assert.equal(diff.preview.cache, 'assumed to hold the parent edit');
+  const everything = new Set(segmentKeys(previewEdit(child, previewEncode), resolve).map(item => item.key));
+  assert.deepEqual(dryRunDiff(parent, child, resolve, previewEncode, everything).preview.rerender, []);
+  assert.equal(cacheFileOf('1f:ab'), '1f-ab.mp4');
+});
+
+test('dryRunDiff of an edit against itself is empty, and a layer change names the item that changed', () => {
+  const parent = edit([clip('one', 'a.mp4')], { image_overlays: [{ image_path: 'a.mp4', x: 1, y: 2, start: 0, end: 1 }], audio_graph: { narration: [{ artifact: 'a.mp4', start: 0 }] } });
+  const same = dryRunDiff(parent, parent, resolve, previewEncode);
+  assert.deepEqual([same.empty, same.operations, same.preview.rerender], [true, [], []]);
+  const child = edit([clip('one', 'a.mp4')], { image_overlays: [{ image_path: 'a.mp4', x: 9, y: 2, start: 0, end: 1 }], audio_graph: { narration: [{ artifact: 'a.mp4', start: 0 }, { artifact: 'b.mp4', start: 1 }] } });
+  const layers = Object.fromEntries(dryRunDiff(parent, child, resolve, previewEncode).operations.map(item => [item.layer, item.items]));
+  assert.deepEqual(layers.image_overlays, [{ item: 'items:a.mp4', change: 'changed', fields: [{ field: 'x', from: 1, to: 9 }] }]);
+  assert.deepEqual(layers.audio_graph, [{ item: 'narration:b.mp4', change: 'added' }]);
+});
+
+test('a dry run reads the preview cache: a segment with a file there is reused, the others render again', () => {
+  const parentFile = join(folder, 'head.json');
+  const childFile = join(folder, 'next.json');
+  const head = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4')]);
+  const next = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4', { out: 2, frames: 60 })]);
+  writeFileSync(parentFile, JSON.stringify(head));
+  writeFileSync(childFile, JSON.stringify(next));
+  const cache = mkdtempSync(join(tmpdir(), 'recipe-cache-'));
+  const encoded = value => segmentKeys(previewEdit(value, finalPreviewEncode), resolve);
+  assert.equal(dryRunOfFiles({ editFile: childFile, parentFile, cache, root: folder }).preview.rerender.length, 2, 'an empty cache renders everything');
+  writeFileSync(join(cache, cacheFileOf(encoded(head)[0].key)), 'segment one');
+  const answer = dryRunOfFiles({ editFile: childFile, parentFile, cache, root: folder });
+  assert.deepEqual(answer.preview.rerender.map(item => item.id), ['two']);
+  assert.equal(answer.preview.cache, 'read');
+  assert.equal(dryRunOfFiles({ editFile: parentFile, parentFile, cache, root: folder }).empty, true);
 });

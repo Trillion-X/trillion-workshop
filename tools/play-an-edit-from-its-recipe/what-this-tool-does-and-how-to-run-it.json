@@ -15,7 +15,7 @@
         "id": "tool:preview-an-edit-by-its-changed-segments",
         "label": "Make a small preview of an edit, rendering only the segments that changed (runs on your computer)",
         "job": "Make a 540p preview file of my edit for a phone or a message without exporting the whole video again, rendering only the stretches that changed since the last version",
-        "description": "Reads an edit (edit.json) and keys each spine segment by the BLAKE3 identity of its own recipe: the segment, the preview encode (540 rows tall, no more than 2 Mbps, the budget render-an-edit keeps) and the size and time of every file the segment names, grade tables included. A segment whose key is already in the cache is reused; only the others are rendered, each by the same video-compose the final uses, as picture alone. The segments are joined with ffmpeg concat and stream copy, then the edit's own sound is laid on with the picture copied. The sound is made by video-compose from the edit's audio graph and master loudness over a tiny black picture, so levels, room-tone bridges, fades and loudness are the final's own; it is kept in the cache by the key of the audio graph and its files. The joined file is kept under the key of its segment keys and sound, so an edit with nothing changed writes nothing. A preview over 2 Mbps is refused. The caption and label layers (video_overlays, image_overlays) are not in this file; tool:play-an-edit-from-its-recipe draws them. With a parent edit it also answers the version: this edit's identity, the parent's identity and the operations between them (add, remove, move or change a segment, change a layer). It never writes a full-size video.",
+        "description": "Reads an edit (edit.json) and keys each spine segment by the BLAKE3 identity of its own recipe: the segment, the preview encode (540 rows tall, no more than 2 Mbps, the budget render-an-edit keeps) and the size and time of every file the segment names, grade tables included. A segment whose key is already in the cache is reused; only the others are rendered, each by the same video-compose the final uses, as picture alone. The segments are joined with ffmpeg concat and stream copy, then the edit's own sound is laid on with the picture copied. The sound is made by video-compose from the edit's audio graph and master loudness over a tiny black picture, so levels, room-tone bridges, fades and loudness are the final's own; it is kept in the cache by the key of the audio graph and its files. The joined file is kept under the key of its segment keys and sound, so an edit with nothing changed writes nothing. A preview over 2 Mbps is refused. The caption and label layers (video_overlays, image_overlays) are not in this file; tool:play-an-edit-from-its-recipe draws them. With a parent edit it also answers the version: this edit's identity, the parent's identity and the operations between them (add, remove, move or change a segment, change a layer). With dry_run (and the parent, the head) it renders and writes nothing and answers what keeping this edit as the next version would do: the operations between the head and this edit, the time range each covers on the timeline, the fields that differ, and which preview segments would render again (those whose key has no file in the cache). An edit that differs from its head in nothing answers empty. It never writes a full-size video.",
         "status": "active",
         "result_selector": "$.result",
         "input_schema": {
@@ -49,12 +49,19 @@
             "version_out": {
               "type": "string",
               "description": "Optional (add --version-out FILE.json): where to write the version record (this edit, its parent, the operations). Needs parent."
+            },
+            "dry_run": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Optional (add --dry-run true): render and write nothing; answer what keeping this edit as the next version of its parent would do. Needs parent; cache is then optional (a segment with no file in it renders again; without a cache the parent's segments are taken as made)."
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "The last line printed: {\"result\": {out, flat_key, seconds, bytes, mbps, segments, segments_rendered, segments_reused, rendered: [{id, key, bytes, seconds}], reused, sound_made, flat_reused, layers_not_in_flat_file, render_seconds, version}} or {\"error\": \"what to change\"}. The preview file is the answer."
+          "description": "The last line printed: {\"result\": {out, flat_key, seconds, bytes, mbps, segments, segments_rendered, segments_reused, rendered: [{id, key, bytes, seconds}], reused, sound_made, flat_reused, layers_not_in_flat_file, render_seconds, version}} or {\"error\": \"what to change\"}. With dry_run the last line is {\"result\": {protocol: \"edit-dry-run/1\", empty, seconds: {parent, child}, segments: {parent, child}, operations: [{op, segment|layer, in_parent, in_child, fields|items|sources}], preview: {cache, rerender: [{id, key, start, end}], reused}}}. Otherwise the preview file is the answer."
         },
         "invoke": {
           "kind": "on-your-computer",

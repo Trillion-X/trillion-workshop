@@ -4187,6 +4187,240 @@
   },
   {
    "type": "record",
+   "id": "package::media-composition::tool::export-an-edit-cut-list",
+   "address": "package::media-composition::tool::export-an-edit-cut-list",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:export-an-edit-cut-list",
+    "label": "Export an edit's cut list",
+    "status": "active",
+    "job": "Write an edit's cuts and their times as an OpenTimelineIO timeline or a plain JSON cut list, to open in another editor or to read by program",
+    "description": "Writes the edit (the same format render-an-edit takes, with encode width, height and fps) as an OpenTimelineIO timeline (otio) or as its cut list in plain JSON (edl_json): every cut with its place on the timeline in seconds and frames and the part of each source it shows. A split shows each cell on its own track. Sources are written by file name and identity, never by path. It is kept in your files only because you asked for the export, and it says what the file could not carry.",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "edl",
+      "format"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "edl": {
+       "type": "object",
+       "required": [
+        "spine",
+        "encode"
+       ],
+       "description": "The edit; each source is named as the edit names it"
+      },
+      "format": {
+       "type": "string",
+       "enum": [
+        "otio",
+        "edl_json"
+       ],
+       "description": "otio is OpenTimelineIO; edl_json is the cut list as plain JSON"
+      },
+      "title": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The timeline's name"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "result"
+     ],
+     "properties": {
+      "result": {
+       "type": "object",
+       "required": [
+        "format",
+        "sequence",
+        "bytes"
+       ]
+      },
+      "files": {
+       "type": "object",
+       "required": [
+        "cut_list"
+       ],
+       "properties": {
+        "cut_list": {
+         "type": "object",
+         "required": [
+          "identity",
+          "bytes",
+          "media_type",
+          "name"
+         ],
+         "properties": {
+          "identity": {
+           "type": "string",
+           "minLength": 67
+          },
+          "bytes": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "media_type": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "files": {
+      "package_files": [
+       {
+        "package": "media-composition",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/media-composition",
+        "exclude": [
+         "__tests__"
+        ]
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       }
+      ]
+     },
+     "workdir": "/opt/media-composition",
+     "may_reach": [],
+     "stdout": "json",
+     "run": [
+      "node",
+      "do-work/export-editor-timeline.mjs",
+      "--edl",
+      {
+       "from": "edl"
+      },
+      "--format",
+      {
+       "from": "format"
+      },
+      "--title",
+      {
+       "from": "title",
+       "otherwise": {
+        "const": "Edit"
+       }
+      },
+      "--output",
+      "/opt/media-composition/cut-list.json"
+     ],
+     "outputs": [
+      {
+       "name": "cut_list",
+       "path": "/opt/media-composition/cut-list.json",
+       "keep_in": "files",
+       "media_type": "application/json",
+       "max_bytes": 100000000
+      }
+     ]
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 30,
+     "network_egress": true,
+     "memory_mb": 4096
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "maker": "maker:media-composition",
+    "provenance": {
+     "source": "bitfield-packages packages/media-composition/do-work"
+    },
+    "verify": [
+     {
+      "kind": "output-number-within",
+      "output_selector": "$.result.sequence.cuts",
+      "at_least": 1
+     },
+     {
+      "kind": "output-numbers-close",
+      "left": {
+       "output_selector": "$.files.cut_list.bytes"
+      },
+      "right": {
+       "output_selector": "$.result.bytes"
+      },
+      "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "edl": {
+        "encode": {
+         "width": 1920,
+         "height": 1080,
+         "fps": 30
+        },
+        "spine": {
+         "segments": [
+          {
+           "kind": "clip",
+           "id": "a",
+           "source": "bakery-day.mp4",
+           "in": 0,
+           "out": 2
+          },
+          {
+           "kind": "clip",
+           "id": "b",
+           "source": "bakery-day.mp4",
+           "in": 4,
+           "out": 6.5
+          }
+         ]
+        }
+       },
+       "format": "otio",
+       "title": "Bakery reel"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "record",
    "id": "package::media-composition::tool::extract-sound",
    "address": "package::media-composition::tool::extract-sound",
    "path": [
