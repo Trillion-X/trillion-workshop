@@ -1,0 +1,143 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "edit_continue_renders_a_preview_until_accepted",
+  "why": "A revision by edit operations was rendered at the video's own size every time: one piece went through 28 full-size revisions of 1.2 to 1.6 GB each on Dec 9 2026, none at preview size. grade_rule:previews-are-played-not-exported (Dec 8 2026) says a cut shown before it is accepted is 540p at no more than 2 Mbps and is not exported. tool:continue-an-existing-cut now renders a preview by default (preview.mp4, role preview, the budget kept once in media-composition's render-an-edit) and renders full size only in its render-final phase or with render.final. edit#continue now hands in every preview it showed (previews), the accepted cut rendered from the edit of one of them (final_receipt), and carries the two checks that judge the previews by the grade_rule and tie the final to a shown edit (Dec 9 2026).",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#continue",
+      "original_step_sha256": "4f2b754bf23c00efa48f33fa4605fa38ad7c2ba6b7c5770cdbb8c97032eaaa49",
+      "corrected_step_sha256": "0b2b01053308915dae79568e0471c2643ea822c0cbf9701dd3d203d0d776f19a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and writes edit.json, timeline.json and operations-applied.json naming the new edit and the rendered cut by identity.",
+          "text_after": "and writes edit.json, timeline.json and operations-applied.json naming the new edit. With render: {workshop} it also renders a PREVIEW for the person to look at (preview.mp4 (540 rows tall, at most 2 Mbps: the budget of grade_rule:previews-are-played-not-exported)); the receipt's rendered names it: {file, role: 'preview', edl_identity, seconds, measured.mbps}. A preview is never handed in as made and is never kept in Files, because its recipe is its edit. Show the person the preview; each further correction is a new operations file in a new folder. Only when the person accepts one revision, render the full-size cut once from that revision's saved edit: node WORKSHOP/tools/continue-an-existing-cut/do-work/continue-cut.mjs (WORKSHOP is the folder render.workshop names) --job THAT_REVISION_operations-applied.json --phase render-final --out NEW_FOLDER. It checks the saved edit is the bytes the receipt names and writes cut.mp4 and final-rendered.json ({made, edl, rendered}). render: {workshop, final: true} in an operations file renders full size at once; use it only when the person asked for the final with no preview."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Hand in made = the receipt's made;",
+          "text_after": "Hand in made = final-rendered.json's made (the accepted full-size cut);"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "receipt = operations-applied.json;",
+          "text_after": "receipt = the accepted revision's operations-applied.json; final_receipt = final-rendered.json; previews = one per preview shown to the person, read from that revision's receipt rendered: {file, edl_identity, seconds, role: 'preview'}, the accepted revision's among them;"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity"
+          ],
+          "value_after": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity",
+            "previews",
+            "final_receipt"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "previews"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "edl_identity",
+                "role"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The preview file the person was shown (preview.mp4 of a revision), at the preview budget"
+                },
+                "role": {
+                  "const": "preview"
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How long the preview took to render, from the receipt"
+                },
+                "edl_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The Files identity of the edit the preview was rendered from"
+                }
+              }
+            },
+            "description": "Every preview shown to the person before the accept. A preview is not a made file and is not kept in Files; the accepted cut is rendered from the edit of one of them."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "final_receipt"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "final-rendered.json the render-final phase wrote: the accepted full-size cut, made from the saved edit of a preview shown"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_after": [
+            "Every preview handed in is judged by grade_rule:previews-are-played-not-exported: run tool:page-critic judge-database-rules with that rubric and subjects [{kind: 'media-file', path: the preview file, role: 'preview'}], and it reports no finding and no refused rule",
+            "The accepted cut was rendered once from the exact edit a preview showed: final_receipt's edl.identity equals the edl_identity of one of previews, and no made file is a preview"
+          ]
+        }
+      ]
+    }
+  ]
+}

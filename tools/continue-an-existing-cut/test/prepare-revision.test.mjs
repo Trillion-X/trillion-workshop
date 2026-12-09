@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -371,27 +371,73 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   assert.equal(existsSync(join(out, 'edit.json')), false);
 });
 
-test('with render it renders through media-composition and names the rendered file by identity in made', { timeout: 180000 }, t => {
+/** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. */
+function renderFixture(t, { size = [90, 160], render, name = 'out' }) {
   const at = opsFolder(t);
-  const make = (name, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, name)]); return { path: join(at, name), identity: identityOfFile(join(at, name)) }; };
-  const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=90x160:r=30:d=1`, '-pix_fmt', 'yuv420p']);
+  const make = (file, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, file)]); return { path: join(at, file), identity: identityOfFile(join(at, file)) }; };
+  const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=${size[0]}x${size[1]}:r=30:d=1`, '-pix_fmt', 'yuv420p']);
   const [red, green, blue, top] = ['red', 'green', 'blue', 'white'].map(clip);
   const voice = make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
-  const base = { encode: { width: 90, height: 160, fps: '30/1', crf: 30, preset: 'ultrafast' },
+  const base = { encode: { width: size[0], height: size[1], fps: '30/1', crf: 30, preset: 'ultrafast' },
     spine: { segments: [span('01', red.path, 30), span('02', green.path, 30), span('03', blue.path, 30)] },
     audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] } };
   const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render: { workshop: WORKSHOP },
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
     base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
     ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity, in: 0 }, why: 'Stack a clip over span 3 only.' }] }));
-  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name) }) };
+}
+
+test('render with final: true renders the cut at the edit\'s own size and names it by identity in made', { timeout: 180000 }, t => {
+  const { result } = renderFixture(t, { render: { workshop: WORKSHOP, final: true } });
   assert.equal(result.status, 'rendered');
+  assert.equal(result.rendered.role, 'final');
   assert.equal(result.rendered.identity, identityOfFile(result.rendered.file));
   assert.deepEqual(result.made, [{ file_identity: result.rendered.identity, kind: 'Video', piece: 'fixture-piece' }]);
   assert.equal(result.rendered.measured.width, 90);
   assert.ok(Math.abs(result.rendered.measured.duration_seconds - 3) < 0.1);
   assert.deepEqual(result.carried_over.spans.map(row => row.span), ['01', '02']);
+});
+
+test('render by default makes a preview: 540 rows at most, no more than 2 Mbps, nothing handed on to keep', { timeout: 180000 }, t => {
+  const { result } = renderFixture(t, { size: [1080, 1920], render: { workshop: WORKSHOP } });
+  assert.equal(result.status, 'preview_rendered');
+  assert.equal(result.rendered.role, 'preview');
+  assert.match(result.rendered.file, /preview\.mp4$/);
+  assert.equal(result.rendered.measured.height, 540);
+  assert.equal(result.rendered.measured.width, 304);
+  assert.equal(result.rendered.measured.preview, true);
+  assert.ok(result.rendered.measured.mbps <= 2, `${result.rendered.measured.mbps} Mbps`);
+  assert.deepEqual(result.made, []);
+  assert.equal(result.rendered.edl_identity, result.edl.identity);
+  assert.equal(result.render_workshop, WORKSHOP);
+});
+
+test('render-final renders the saved edit of an accepted preview once, at the edit\'s own size, and refuses a changed edit or a second run', { timeout: 240000 }, t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const finalOut = join(at, 'accepted');
+  const done = renderFinalOfRevision({ receiptFile: result.receipt, out: finalOut });
+  assert.equal(done.protocol, 'cut-render-final/1');
+  assert.equal(done.rendered.role, 'final');
+  assert.equal(done.rendered.measured.width, 180);
+  assert.equal(done.rendered.measured.height, 320);
+  assert.deepEqual(done.made, [{ file_identity: done.rendered.identity, kind: 'Video', piece: 'fixture-piece' }]);
+  assert.equal(done.rendered.edl_identity, result.edl.identity);
+  assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: finalOut }), /already holds a final render receipt/);
+  writeFileSync(result.edl.file, '{}');
+  assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'again') }), /edit changed/);
+});
+
+test('render-final refuses a receipt of a revision that rendered nothing to name a Workshop', t => {
+  const at = opsFolder(t);
+  const base = savedEdit(at), ops = join(at, 'ops.json'), baseFile = join(at, 'prior-edit.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  const first = base.spine.segments[0];
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'p', kind: 'Video', base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, ops: [{ op: 'change-framing', span: first.id, framing: { layout: 'crop-to-fill' }, why: 'w' }] }));
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  assert.equal(result.status, 'edit_written');
+  assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'final') }), /named a Workshop to render with/);
 });
 
 // ---- replace-overlay -------------------------------------------------------------------------------------------------

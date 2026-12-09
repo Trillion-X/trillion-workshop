@@ -11,14 +11,23 @@
  * 2. What is reported is MEASURED from the written file (ffprobe), never copied from the edit.
  * 3. Failures carry video-compose's own words and exit non-zero.
  *
- * Usage: node render-an-edit.mjs --edl JSON --output FILE [--workdir DIR]
+ * Usage: node render-an-edit.mjs --edl JSON --output FILE [--workdir DIR] [--preview true]
  * --workdir names an existing folder video-compose makes its pieces in (kept after the render); without it a new temporary folder.
- * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }
+ * --preview true renders the budget size (540 rows, at most 2 Mbps) instead of the edit's own size.
+ * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }; a preview adds mbps, preview: true, render_seconds.
  */
 import { execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// A cut shown before the person accepts it is one 540p file at no more than 2 Mbps (grade_rule:previews-are-played-not-exported);
+// a final is made only when the person accepts and keeps the video's own size. These numbers are the one owner of that budget:
+// cut-and-caption and continue-an-existing-cut both render a preview through renderPreview and keep no constant of their own.
+export const PREVIEW_HEIGHT = 540;
+export const PREVIEW_MAX_MBPS = 2;
+const PREVIEW_CRF = 28;
+const PREVIEW_CRF_TIGHTER = 34;
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), 'video-compose.mjs');
 
@@ -64,6 +73,48 @@ export function withFilePaths(edl, files, folder) {
   return walk(edl);
 }
 
+/** The encode of a preview: 540 rows tall (never enlarged), an even width in the video's shape, a rate the crf keeps low. */
+export function previewEncode(width, height, crf = PREVIEW_CRF) {
+  const rows = Math.min(PREVIEW_HEIGHT, height);
+  return { width: 2 * Math.round((width * rows / height) / 2), height: rows, crf, audio_bitrate: '96k' };
+}
+
+/** The picture size of an edit as it would be rendered: the size its encode names, else its first clip's own size (read from the file). */
+function sizeOfEdit(edl) {
+  const { width, height } = edl?.encode ?? {};
+  if (width > 0 && height > 0) return { width, height };
+  const first = edl?.spine?.segments?.[0];
+  if (first?.kind !== 'clip' || typeof first.source !== 'string') throw new Error('A preview needs the edit to name its picture size (encode.width and encode.height) or to open on a clip that has one.');
+  const probed = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', first.source], { encoding: 'utf8' }));
+  const picture = probed.streams?.[0] ?? {};
+  if (!(picture.width > 0 && picture.height > 0)) throw new Error('The first clip of the edit has no picture size ffprobe can read.');
+  return { width: picture.width, height: picture.height };
+}
+
+/** The same edit at the preview budget: only its picture size, rate and audio rate change; every span, overlay and sound stays as written. */
+export function previewEdl(edl, crf = PREVIEW_CRF) {
+  const { width, height } = sizeOfEdit(edl);
+  const encode = { ...edl.encode, ...previewEncode(width, height, crf) };
+  delete encode.resolution;
+  return { ...edl, encode };
+}
+
+/**
+ * Render `edl` as a preview: 540 rows, no more than 2 Mbps. A preview over the rate is made once more at a tighter crf and is
+ * never handed on over it. Returns the measured render with mbps, preview: true and render_seconds.
+ */
+export function renderPreview(edl, output, options = {}) {
+  const started = Date.now();
+  const attempt = crf => {
+    const rendered = renderEdl(previewEdl(edl, crf), output, options);
+    return { rendered, mbps: rendered.bytes * 8 / rendered.duration_seconds / 1e6 };
+  };
+  let { rendered, mbps } = attempt(PREVIEW_CRF);
+  if (mbps > PREVIEW_MAX_MBPS) ({ rendered, mbps } = attempt(PREVIEW_CRF_TIGHTER));
+  if (mbps > PREVIEW_MAX_MBPS) throw new Error(`The preview is ${mbps.toFixed(2)} Mbps, over the ${PREVIEW_MAX_MBPS} Mbps a preview may be; it was not handed on.`);
+  return { ...rendered, mbps: Math.round(mbps * 100) / 100, preview: true, render_seconds: Math.round((Date.now() - started) / 10) / 100 };
+}
+
 /** Render `edl` to `output` with video-compose (its pieces made in `workdir` when given) and return the measured result. */
 export function renderEdl(edl, output, { workdir } = {}) {
   try {
@@ -83,13 +134,14 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   let inputListing = '';
   try { inputListing = execFileSync('ls', ['-la', '/input'], { encoding: 'utf8' }).trim(); } catch (error) { inputListing = `no /input folder: ${error.message}`; }
   try {
-    if (!args.get('edl') || !args.get('output')) throw new Error('usage: render-an-edit.mjs --edl JSON --output FILE [--workdir DIR]');
+    if (!args.get('edl') || !args.get('output')) throw new Error('usage: render-an-edit.mjs --edl JSON --output FILE [--workdir DIR] [--preview true]');
     let edl;
     try { edl = JSON.parse(args.get('edl')); } catch { throw new Error('The edit is not JSON.'); }
     let files = [];
     try { files = args.get('files') ? JSON.parse(args.get('files')) : []; } catch { throw new Error('The files are not JSON.'); }
     edl = withFilePaths(edl, files, '/input');
-    process.stdout.write(`${JSON.stringify({ result: renderEdl(edl, args.get('output'), { workdir: args.get('workdir') }) })}\n`);
+    const render = args.get('preview') === 'true' ? renderPreview : renderEdl;
+    process.stdout.write(`${JSON.stringify({ result: render(edl, args.get('output'), { workdir: args.get('workdir') }) })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message} [/input listing: ${inputListing}]\n`);
     process.exit(1);
