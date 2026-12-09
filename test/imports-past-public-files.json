@@ -1215,7 +1215,7 @@
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/guide-screen",
-      "to": "tools/workspace-screens/web/src/workspace/guide-screen.ts"
+      "to": "tools/screens/web/src/workspace/guide-screen.ts"
     },
     {
       "from": "tools/describe-the-workshop/web/src/workspace/workshop-screen.tsx",

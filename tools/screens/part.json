@@ -1,9 +1,11 @@
 {
   "public": [
+    "do-work/build-owned-page.mjs",
+    "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
     "show/placeable-surface-intent/",
     "show/visual-layer-intent/",
-    "show/placeable-surface-host/PlaceableSurfaceHost.tsx",
-    "do-work/build-owned-page.mjs"
+    "web/src/workspace/guide-screen.ts",
+    "web/src/workspace/guide-screens.tsx"
   ],
   "workspace_pages": {
     "outputs": [
