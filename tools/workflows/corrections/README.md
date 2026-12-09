@@ -196,3 +196,29 @@ A piece has one timeline (T20-10, Dec 9 2026). The cut rows are not it: each cut
 `keep-a-thing-names-the-version-it-was-made-from.json` (workflow:keep-a-thing, step `keep` and `record` of its inline `workflow:keep-a-thing:record-one`; T20-10, Dec 9 2026): a keep that gives `facts.version_parent` (a version id, null for the first) is refused, writing nothing, when that is not the head of its ref (`facts.version_ref`, main when not given), and the refusal names the head; the same keep passes `ref`, `parent` and `note` to the record (`facts.version_note`), which checks the parent again atomically. A keep with no `version_parent` behaves as before. `test/keep-names-the-version-it-was-made-from.test.mjs` runs the refusal's own SQL on a throwaway PostgreSQL against versions the merge tool recorded.
 
 `keep-a-thing-passes-the-versions-set-and-expected.json` (workflow:keep-a-thing, steps `keep` and `record`; T20-10, Dec 9 2026): a piece's project thing holds its timeline as `content.files`, not as the row a keep writes, so a keep of it says which place it changes (`facts.version_set`, the record's `set`) and may name the told number it read (`facts.version_expected`, the record's `expected`). Both reach the record beside `ref`, `parent` and `note`. keep-a-thing has no list of allowed kinds: any kind with a `where_each_kind_lives` row for its owner (or a `*` row) is kept, and a kind with none is refused naming the missing row; a project thing is kept once its owner has a `project_folder` row. `test/keep-passes-the-versions-set-and-expected.test.mjs` keeps a project thing from its head (the head moves) and from an older version or told number (refused naming the head, nothing written).
+
+One history for everything that changes (One History plan, Dec 9 2026). A piece's history is its `project_folder` thing in
+`tool:merge-changes-from-branches`; these records make the steps around it read and write that history instead of loose files.
+Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR` and checked by
+`test/one-history-records.test.mjs`:
+- `keep-media-edits-and-versions-keeps-each-snapshot-as-a-version.json` (workflow:keep-media-edits-and-versions, `prove`,
+  `prove#again` and their check steps): the live row kept a snapshot as one current state replaced whole while its kit lists
+  `tool:merge-changes-from-branches`; the published recipe (trillion-x `marketplace/published-workflows`) keeps each snapshot as a
+  version naming its parent, refuses one that names none, and joins two sessions through the merge tool. The row now says the same,
+  with the tenth example attempt (a parentless snapshot, refused) in its words and in every check list.
+- `person-sees-names-the-version-shown.json` (workflow:make-one-piece-of-content-from-audience-to-publish, `person-sees`,
+  `person-sees#again`): a shown cut is answered with `version`, the version id of the piece it is, and each stand on it is kept
+  with that version id as its `artifact_ref`, so the person's words name the version they judged.
+- `publish-and-learn-keep-the-piece-history.json` (the same recipe, `publish`, `publish#again`, `learn`, `learn#again`): publish
+  branches `release/accepted/<id8>` from the accepted version (frozen by the owner's row `ref_rule:*:release-accepted-is-frozen`),
+  keeps each delivery shape on its own `variant/<shape>` (never merged into main: `ref_rule:*:main-never-takes-a-variant`) and each
+  hook experiment on `try/<name>`, and answers `history`; learn merges the winning try into main and drops the others, answering
+  `tries`. The two rule rows are things rows of kind `ref_rule` in each owner database; their facts are the ones
+  `tools/merge-changes-from-branches/test/operations.test.ts` proves.
+- `edit-keep-records-the-cut-on-the-piece-history.json` (inside the content workflow) and `...-standalone.json`
+  (workflow:make-one-piece-edit), step `edit#keep`: the step hands its program (`.claude/hooks/lib/keep_a_handed_cut.py` in the
+  ai-command-center checkout) `piece_id` and `prior` (edit#prior-cut's answer), and the program keeps the cut through
+  workflow:keep-a-thing as the next version of `project_folder:PIECE_ID` (kind `project_folder`, `facts.version_ref` main,
+  `facts.version_parent` the head prior-cut read, `facts.version_set` the `content.files` places it changes, `facts.version_note`
+  the run and step), never as a thing of its own; a stale head is refused naming the head and nothing is written.
+The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
