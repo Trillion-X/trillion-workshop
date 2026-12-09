@@ -22,7 +22,7 @@ from checklist_gate import main as gate_main
 
 
 READ_ONLY_COMMANDS = {'gate', 'scope', 'audit', 'checklist', 'library-pending'}
-WRITE_COMMANDS = {'answer', 'answers-from-report', 'sweep', 'run-gates', 'run-files', 'library-assess', 'library-remove'}
+WRITE_COMMANDS = {'add-item', 'answer', 'answers-from-report', 'sweep', 'run-gates', 'run-files', 'library-assess', 'library-remove'}
 ALL_COMMANDS = READ_ONLY_COMMANDS | WRITE_COMMANDS
 
 

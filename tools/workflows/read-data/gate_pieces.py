@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from gate_library import Library, dotted_get, file_blake3, natural_key, read_json, values_at
+from gate_library import Library, dotted_get, file_blake3, natural_key, read_json, values_at, write_json
 
 
 # --------------------------------------------------------------------------- header and routes
@@ -115,6 +115,44 @@ def piece_files(lib: Library, piece: Path) -> list[Path]:
     skip = re.compile(lib.section('items')['not_items_pattern'])
     found = {Path(f) for g in item_globs(lib, root) for f in glob.glob(str(root / g))}
     return sorted(f for f in found if f.is_file() and not skip.search(str(f.relative_to(root).parent)))
+
+
+def add_item(lib: Library, piece: Path, file: Path) -> dict:
+    """Offer a file to the piece's gate: its path under the piece goes into the piece's item globs (its own config file, made from the schema's
+    defaults when the piece had none), so the file is an item the gate's batch finds and an answer can name. A handed-in cut that no glob matched
+    was refused by every answer ("unknown option <id>") however many checks had run on it. A file a glob already matches changes nothing.
+    A file outside the piece, under a folder the schema says holds no deliverables, or a compilation is refused. Returns {item, glob, config, added}."""
+    root = piece.expanduser().resolve()
+    target = Path(file).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError(f'Piece directory does not exist: {root}')
+    if not target.is_file():
+        raise ValueError(f'{file} is not a file')
+    try:
+        relative = target.relative_to(root)
+    except ValueError:
+        raise ValueError(f'{target} is not inside the piece {root}') from None
+    if re.search(lib.section('items')['not_items_pattern'], str(relative.parent)):
+        raise ValueError(f'{relative} is under a folder the checklist does not take deliverables from')
+    if re.search(lib.section('items')['compilation_pattern'], target.stem):
+        raise ValueError(f'{relative} stands for every item in its folder; offer the items, not the compilation')
+    item = item_id(lib, root, target)
+    spec = lib.section('piece')['config']
+    config_file = root / spec['file']
+    if os.path.realpath(target) in {os.path.realpath(f) for f in piece_files(lib, root)}:
+        return {'item': item, 'glob': None, 'config': str(config_file), 'added': False}
+    key = spec['keys']['item_globs']
+    config = json.loads(json.dumps(piece_config(lib, root)))
+    holder = config
+    *parents, last = key.split('.')
+    for part in parents:
+        holder = holder.setdefault(part, {})
+    glob_text = glob.escape(relative.as_posix())
+    holder[last] = [*holder.get(last, []), glob_text]
+    write_json(config_file, config)
+    if item not in all_items(lib, root):
+        raise ValueError(f'{relative} was written to {config_file} but is still not an item of the piece')
+    return {'item': item, 'glob': glob_text, 'config': str(config_file), 'added': True}
 
 
 def offered_paths(lib: Library, piece: Path) -> set[str] | None:
