@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
 import busySentence from 'sign-in-busy-sentence';
 import { isBusy, busyWords } from './busy.mjs';
+import { TEAM_ACTIONS, invitationLink, refusedWords, teamRequest, teamsWords } from '../web/teams-guide.ts';
 
 const authBase = '/api/auth';
 const client = createAuthClient({ plugins: [passkeyClient(), emailOTPClient(), twoFactorClient()] });
@@ -212,6 +213,13 @@ async function submit(form) {
     return error ? (signedOut(error) ? toSignIn() : refusal(error)) : afterSignIn();
   }
   if (action === '/account/delete') return deleteAccount(form);
+  if (action === '/teams/make') return teamAction(TEAM_ACTIONS.makeTeam, {}, { team_name: field(form, 'team_name') });
+  if (action === '/teams/invite') {
+    const [organizationId, teamId] = field(form, 'team').split(' ');
+    return teamAction(TEAM_ACTIONS.invite, { organizationId, teamId }, { email: field(form, 'email') });
+  }
+  if (action === '/teams/join') return teamAction(TEAM_ACTIONS.accept, { invitationId: field(form, 'invitation_id') }, {});
+  if (action === '/teams/decline') return teamAction(TEAM_ACTIONS.decline, { invitationId: field(form, 'invitation_id') }, {});
   if (action === '/sign-in/change-email') {
     const { error } = await client.changeEmail({ newEmail: field(form, 'new_email'), callbackURL: '/' });
     return error ? (signedOut(error) ? toSignIn() : refusal(error)) : status(words.email_change_sent);
@@ -600,9 +608,76 @@ document.addEventListener('click', event => {
   finish();
 });
 
+// /teams: the person's teams and invitations, read from the sign-in's own organization plugin (organization/list, get-full-organization,
+// list-team-members, list-user-invitations) and changed through it with the routes web/teams-guide.ts plans (teamRequest), the planner and
+// words the Workspace's Teams screen uses too. A team is one organization with its one team. The controls are the section's own forms
+// (teams.html); this fills their words, the invitation they act on and the teams the invite form offers, and draws the teams as text rows.
+// An invitation's link is this page with ?invitation=<id>, the address the invitation email names (settings.teams.invitation_url).
+const T = teamsWords;
+const manages = role => String(role).split(',').some(one => ['owner', 'admin'].includes(one.trim()));
+const teamWhen = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const teamFill = (template, values) => template.replace(/\{(\w+)\}/g, (gap, key) => values[key] ?? gap);
+async function readTeam(organization, myId) {
+  const full = (await json(`${authBase}/organization/get-full-organization?${new URLSearchParams({ organizationId: organization.id })}`)).data;
+  const team = [...(full?.teams ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0];
+  if (!team) return null;
+  const inTeam = new Set(((await json(`${authBase}/organization/list-team-members?${new URLSearchParams({ teamId: team.id })}`)).data ?? []).map(row => row.userId));
+  return {
+    organizationId: full.id, teamId: team.id, name: full.name,
+    owns: manages(full.members.find(member => member.userId === myId)?.role ?? 'member'),
+    people: full.members.filter(member => inTeam.has(member.userId)).map(member => member.user.name?.trim() || member.user.email),
+    pending: full.invitations.filter(one => one.status === 'pending' && String(one.teamId ?? '').split(',').includes(team.id)),
+  };
+}
+async function teamsPage() {
+  for (const node of document.querySelectorAll('[data-teams-word]')) node.textContent = T[node.dataset.teamsWord];
+  const session = await signedInPerson();
+  if (!session) return;
+  const me = session.user;
+  const here = `${location.origin}${location.pathname}`;
+  const organizations = await json(`${authBase}/organization/list`);
+  if (!organizations.ok) return refusal(organizations, T.load_failed, 'try-again');
+  const teams = (await Promise.all(organizations.data.map(organization => readTeam(organization, me.id)))).filter(Boolean);
+  document.querySelector('[data-fill-list="teams"]').replaceChildren(...(teams.length ? teams.map(team => {
+    const row = listRow(team.name, teamFill(T.team_line, { people: team.people.join(', ') }));
+    for (const invitation of team.owns ? team.pending : []) {
+      const line = document.createElement('p'); line.className = 'page-item-detail';
+      line.textContent = teamFill(T.pending_line, { email: invitation.email, link: invitationLink(here, invitation.id) });
+      row.append(line);
+    }
+    return row;
+  }) : [listRow(T.teams_empty, '')]));
+  const owned = teams.filter(team => team.owns);
+  document.querySelector('[data-teams-invite]').hidden = !owned.length;
+  document.querySelector('[name="team"]').replaceChildren(...owned.map(team => new Option(team.name, `${team.organizationId} ${team.teamId}`)));
+  if (!me.emailVerified) {
+    document.querySelector('[data-teams-prove]').href = `/sign-in?${new URLSearchParams({ next: location.pathname + location.search })}`;
+    document.querySelector('[data-teams-unproven]').hidden = false;
+    document.querySelector('[data-teams-invited]').hidden = true;
+    return;
+  }
+  // The invitation this page acts on: the one its link names, else the person's first; joining or declining it shows the next.
+  const invited = (await json(`${authBase}/organization/list-user-invitations`)).data ?? [];
+  const chosen = invited.find(one => one.id === query.get('invitation')) ?? invited[0];
+  document.querySelector('[data-teams-invited]').hidden = !chosen;
+  if (!chosen) return;
+  document.querySelector('[data-teams-invitation]').textContent = teamFill(T.invitation_line, { team: chosen.organizationName, when: teamWhen(chosen.expiresAt) });
+  for (const box of document.querySelectorAll('[data-teams-invited] [name="invitation_id"]')) box.value = chosen.id;
+}
+// One change to a team, sent to the route teamRequest plans; the page is read again after it, so what it shows is what the sign-in holds.
+async function teamAction(kind, body, values) {
+  const planned = teamRequest(kind, body, values, Array.from(crypto.getRandomValues(new Uint8Array(4)), byte => byte.toString(16).padStart(2, '0')).join(''));
+  if ('problem' in planned) return fail(planned.problem);
+  const answer = await post(`${authBase}${planned.path}`, planned.body);
+  if (answer.status === 401) return toSignIn();
+  await teamsPage();
+  if (!answer.ok) return fail(refusedWords(answer.data?.code, answer.status), 'try-again');
+  if (kind === TEAM_ACTIONS.invite && answer.data?.id) status(`${teamFill(T.invited_reveal, { email: String(planned.body.email) })}: ${invitationLink(`${location.origin}${location.pathname}`, answer.data.id)}`);
+}
+
 offerPasskeysInTheEmailBox();
 nameTheAsker().catch(() => {});
 // The pages that are for a signed-in person send one who is not to sign in and come back.
 const needsSession = async () => { await signedInPerson(); };
-const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
+const connectPage = { '/consent': consentPage, '/connected': connectedPage, '/account': accountPage, '/teams': teamsPage, '/device': devicePage, '/sign-in/add-passkey': needsSession, '/sign-in/change-email': needsSession, '/sign-in/your-name': needsSession }[location.pathname];
 connectPage?.().catch(() => fail(words.unavailable, 'try-again'));

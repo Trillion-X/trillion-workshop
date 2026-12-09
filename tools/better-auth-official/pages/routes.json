@@ -181,6 +181,14 @@
       "description": "Your name, your email and how you sign in to {{name}}, and deleting your account."
     },
     {
+      "path": "/teams",
+      "sections": [
+        "teams"
+      ],
+      "title": "Teams",
+      "description": "Make a team, invite people to it by email, and join a team you were invited to on {{name}}."
+    },
+    {
       "path": "/device",
       "sections": [
         "device"

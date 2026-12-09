@@ -108,7 +108,9 @@ names the screen where invitations are accepted; while it is set, the plugin's `
 the sign-in's own email sender (`email-words.json` kind `invitation`), linking that screen with `?invitation=<id>`. A send the sender
 refused answers the inviter `EMAIL_NOT_SENT`, as the other mail paths do, and the invitation stays. The Teams screen
 (`tool:invite-people-to-a-team`, card in tools/invite-people-to-a-space-by-link-email-address) is `web/teams-guide.ts`, drawn by
-`web/account-screen-mount.tsx` when the card's input says `screen: "teams"`. test/team-invitations.test.mjs proves an owner making a
+`web/account-screen-mount.tsx` when the card's input says `screen: "teams"`. The sign-in answers the same work at its own page `/teams`
+(pages/sections/teams.html, filled by pages/sign-in-client.mjs with the same planner and words), which is the address an invitation email
+links and the one a person reaches in a browser. test/team-invitations.test.mjs proves an owner making a
 team and inviting a test address, the email's link, the proven invitee joining and the team id in their next pass.
 
 ## Removing a user
