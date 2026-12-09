@@ -1,0 +1,11 @@
+{
+  "name": "ask-questions-sort-answers-follow-up",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'test/**/*.test.mjs' 'test/**/*.test.ts'"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
