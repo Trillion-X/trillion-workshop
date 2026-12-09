@@ -26,7 +26,7 @@ Choose the Screen Look in the host and load its module once as a shared part. A 
 Open a saved screen by its own address when checking its look. `mountA2UIScreen` wears the host's Screen Look itself before it draws (`/pages/tool:screen-look/built/start-owned-screen-look.mjs`: the shared sheets, the fonts and the chosen look), unless the page already wears one; a host that serves no Screen Look there keeps the styles its boot module links. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
 
 In a Node host, `acceptCustomScreen` receives the tool ID, path, maker and
-SHA-256 digest. Return true only for the file the project owner approved.
+`blake3` digest: `1f:` followed by the file's lowercase BLAKE3 hex. Return true only for the file the project owner approved.
 The approved page opens directly and its script can handle local input.
 The response gives it a separate browser origin, so it cannot use the
 host application's browser storage or read its cookies with JavaScript.
@@ -45,9 +45,11 @@ The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/l
 The native host can open a reviewed level-3 HTML file directly. Its tool card
 declares the file as level 3 and records its `made_by`. The computer owner
 keeps an array of approvals in `approved-screen-files.json` beside its computer
-config. Each entry names `tool`, `path`, `made_by`, and the file’s lowercase
-`sha256`. The native host reads this file at startup and compares the bytes
-on every load. A direct reviewed document can render and respond to local input.
+config. Each entry names `tool`, `path`, `made_by`, and the file’s `blake3`
+digest (`1f:` followed by lowercase hex). An entry that still carries a
+`sha256` digest is refused and named in the host's error output; approve it
+again with its `blake3` digest. The native host reads this file at startup and
+compares the bytes on every load. A direct reviewed document can render and respond to local input.
 It has its own browser origin and cannot use the signed-in page’s storage
 or call the account door. To wear a shared look, the approval can name one
 `stylesheet` as a literal `/pages/tool:<style-owner>/...css` address. The document
