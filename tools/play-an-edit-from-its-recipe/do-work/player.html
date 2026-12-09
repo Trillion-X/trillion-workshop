@@ -53,38 +53,43 @@
 (async () => {
   const $ = id => document.getElementById(id);
   const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
-  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what');
-  what.textContent = 'Preparing the preview: only the segments that changed since the last one are made.';
-  const plan = await (await fetch('/plan.json')).json();
-  const W = plan.width, H = plan.height;
-  stage.style.width = `${W}px`; stage.style.height = `${H}px`;
+  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what'), notes = $('notes'), title = $('title');
+  let plan = await (await fetch('/plan.json')).json();
+  stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
   function fit() {
     const room = viewport.parentElement;
-    const scale = Math.min(Math.max(240, room.clientHeight - 40) / H, Math.max(200, room.clientWidth - 340) / W);
+    const scale = Math.min(Math.max(240, room.clientHeight - 40) / plan.height, Math.max(200, room.clientWidth - 340) / plan.width);
     stage.style.transform = `scale(${scale})`;
-    viewport.style.width = `${W * scale}px`; viewport.style.height = `${H * scale}px`;
+    viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
   }
   addEventListener('resize', fit); fit();
 
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
-  const main = make('video', { id: 'main', src: '/preview.mp4', preload: 'auto', playsInline: true });
+  const main = make('video', { id: 'main', src: `/preview.mp4?head=${encodeURIComponent(plan.head)}`, preload: 'auto', playsInline: true });
   stage.append(main);
-  const overlays = plan.overlays.map(row => {
-    const video = make('video', { className: 'layer', muted: true, playsInline: true, preload: 'auto', src: `/m/${row.media}` });
-    video.muted = true; video.style.display = 'none';
-    stage.append(video);
-    return { ...row, video };
-  });
-  const images = plan.images.map(row => {
-    const img = make('img', { className: 'image', src: `/m/${row.media}`, alt: '' });
-    Object.assign(img.style, { left: `${row.x}px`, top: `${row.y}px` });
-    if (row.w) img.style.width = `${row.w}px`;
-    stage.append(img);
-    return { ...row, img };
-  });
+  let overlays = [];
+  let images = [];
+  function drawLayers() {
+    overlays.forEach(row => row.video.remove());
+    images.forEach(row => row.img.remove());
+    overlays = plan.overlays.map(row => {
+      const video = make('video', { className: 'layer', muted: true, playsInline: true, preload: 'auto', src: row.media });
+      video.muted = true; video.style.display = 'none';
+      stage.append(video);
+      return { ...row, video };
+    });
+    images = plan.images.map(row => {
+      const img = make('img', { className: 'image', src: row.media, alt: '' });
+      Object.assign(img.style, { left: `${row.x}px`, top: `${row.y}px` });
+      if (row.w) img.style.width = `${row.w}px`;
+      stage.append(img);
+      return { ...row, img };
+    });
+  }
+  drawLayers();
   await new Promise(done => { if (main.readyState >= 1) done(); else main.addEventListener('loadedmetadata', done, { once: true }); });
-  const total = main.duration;
+  let total = main.duration;
   scrub.max = String(Math.round(total * 1000));
 
   function syncLayers() {
@@ -108,20 +113,58 @@
   (function keepUp() { syncLayers(); requestAnimationFrame(keepUp); })();
   ['seeked', 'play', 'pause', 'ended'].forEach(name => main.addEventListener(name, syncLayers));
 
-  plan.segments.forEach(segment => {
-    const li = make('li');
-    const button = make('button', { type: 'button' });
-    button.append(make('span', { textContent: segment.id }), make('span', { className: 'tag', textContent: segment.change ? segment.change.replace('-segment', '') : '', hidden: !segment.change }), make('span', { className: 'num', textContent: `${segment.start.toFixed(1)} s` }));
-    button.addEventListener('click', () => { main.currentTime = segment.start; });
-    li.append(button); list.append(li);
-  });
-  const prepared = plan.prepared;
-  what.textContent = `${plan.segments.length} segments, ${total.toFixed(1)} seconds, 540p. ${prepared.rendered.length} of ${prepared.segments} segments were made for this version (${prepared.rendered.join(', ') || 'none'}); ${prepared.reused} came from the cache. No full video is exported.`;
-  const notes = $('notes');
   const note = text => notes.append(make('p', { className: 'quiet', textContent: text }));
-  if (plan.removed.length) note(`Removed since the parent edit: ${plan.removed.join(', ')}.`);
-  if (plan.missing.length) note(`Files the edit names that were not found: ${plan.missing.join(', ')}.`);
-  note('Narration here is laid at its recorded level; the final render sets the mastered loudness.');
+  const operationWords = operation => {
+    const span = operation.in_child ? ` at ${operation.in_child.start.toFixed(1)} to ${operation.in_child.end.toFixed(1)} s` : operation.in_parent ? ` (was ${operation.in_parent.start.toFixed(1)} to ${operation.in_parent.end.toFixed(1)} s)` : '';
+    const what = operation.segment ? `segment ${operation.segment}` : operation.layer;
+    return `${operation.op.replace('-', ' ')} ${what}${span}`;
+  };
+  function describe() {
+    title.textContent = `${plan.piece.replace('project_folder:', '')}, version ${plan.generation}`;
+    what.textContent = `${plan.segments.length} segments, ${total.toFixed(1)} seconds, 540p. ${plan.prepared.rendered.length} of ${plan.prepared.segments} segments were made for this version (${plan.prepared.rendered.join(', ') || 'none'}); ${plan.prepared.reused} came from the cache. No full video is exported.`;
+    list.replaceChildren();
+    plan.segments.forEach(segment => {
+      const li = make('li');
+      const button = make('button', { type: 'button' });
+      button.append(make('span', { textContent: segment.id }), make('span', { className: 'tag', textContent: segment.change ? segment.change.replace('-segment', '') : '', hidden: !segment.change }), make('span', { className: 'num', textContent: `${segment.start.toFixed(1)} s` }));
+      button.addEventListener('click', () => { main.currentTime = segment.start; });
+      li.append(button); list.append(li);
+    });
+    notes.replaceChildren();
+    note(`Version ${plan.head.slice(0, 12)} of ${plan.ref}${plan.parent ? `, after ${plan.parent.slice(0, 12)}` : ''}.`);
+    if (plan.operations.length) {
+      note(`What landed (${plan.operations.length} operation${plan.operations.length === 1 ? '' : 's'}):`);
+      plan.operations.forEach(operation => note(`- ${operationWords(operation)}`));
+    }
+    if (plan.removed.length) note(`Removed since the parent: ${plan.removed.join(', ')}.`);
+    if (plan.local_only.length) note(`Local only, not in Files: ${plan.local_only.map(entry => entry.name.split('/').slice(-1)[0] + (entry.missing ? ' (missing)' : '')).join(', ')}.`);
+    note('Narration here is laid at its recorded level; the final render sets the mastered loudness.');
+  }
+  describe();
+
+  // A new head arrives over server-sent events: the page swaps to it, keeps its play position and its play or pause, and
+  // says what landed. Nothing here asks the server whether anything changed.
+  let shown = plan.head;
+  const events = new EventSource('/events');
+  events.addEventListener('head', async event => {
+    const landed = JSON.parse(event.data);
+    if (landed.head === shown) return;
+    const position = main.currentTime;
+    const playing = !main.paused;
+    plan = await (await fetch('/plan.json')).json();
+    shown = plan.head;
+    total = main.duration;
+    main.src = `/preview.mp4?head=${encodeURIComponent(plan.head)}`;
+    await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
+    total = main.duration;
+    scrub.max = String(Math.round(total * 1000));
+    drawLayers();
+    main.currentTime = Math.min(position, Math.max(0, total - 0.05));
+    await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
+    if (playing) main.play().catch(() => {});
+    describe();
+    window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
+  });
 
   playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
@@ -131,7 +174,7 @@
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
-  window.__player = { main, overlays, plan, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), total };
+  window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
 })();
 </script>
 </body>

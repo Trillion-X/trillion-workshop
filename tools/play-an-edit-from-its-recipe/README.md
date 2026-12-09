@@ -2,7 +2,7 @@
 
 Shows a person a new iteration of an edit without exporting a full video. Two programs, one reading of the edit:
 
-- `play-an-edit.mjs` serves a page that plays the edit (`edit.json`) in a browser. The picture and the narration are one small 540p file, so one clock drives both and a seek moves both. The grade is the real one. Captions and labels are drawn over the picture by the page. A reload re-reads the edit.
+- `play-an-edit.mjs` takes a piece and a ref, reads that version of the piece's timeline (`head.mjs`) and its sources from Files as byte ranges (`files-road.mjs`), and serves a page that plays it in a browser; when the ref moves, the page follows it. The picture and the narration are one small 540p file, so one clock drives both and a seek moves both. The grade is the real one. Captions and labels are drawn over the picture by the page. A page that is reloaded shows the head the server holds.
 - `preview-segments.mjs` makes that 540p file (and leaves it for a phone or a message). Each spine segment is rendered once and kept under the BLAKE3 key of its own recipe; a version renders only the segments whose recipe changed, then joins all of them with ffmpeg concat and stream copy. With `--dry-run true` it renders and writes nothing and answers what keeping the edit as the next version of its head would do (below).
 
 Full size is made once, when the person accepts the cut, by the edit step's own render. Nothing here writes a full-size video.
@@ -13,7 +13,7 @@ From the root of the Workshop checkout:
 
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
-node $D/play-an-edit.mjs --edit EDIT.json --cache DIR [--root DIR] [--parent PARENT_EDIT.json] [--port N]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -22,6 +22,14 @@ node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
 Both print one JSON line: `{"result": {...}}` or `{"error": "what to change"}`. The player then keeps running until it is stopped; its `url` is the answer.
 
 `--root` is the folder the edit's relative paths and grade tables are read from (a render runs there); it defaults to the edit's parent folder. Keep one `--cache` per film and give the same one every time.
+
+## The player: a piece and a ref
+
+`--piece` is the part after `project_folder:`, `--database` the held database that keeps the piece's versions, `--ref` a ref name (`main` by default) or a version id to compare. A file path is not accepted. The version is read the way `edit#prior-cut` reads the piece's timeline head: the version the ref is at, its saved edit (`src/rebuild/timeline/edit.json`) by Files identity, and the parent's saved edit, which is what the change is shown against (`dryRunDiff`; only segments with no kept file render again). The grade tables the edit names are written into the cache from the version.
+
+- **Sources.** A name the version holds in Files is read through live-namespace's `files-stream.mjs` as byte ranges and never copied. A source the version does not hold (an absolute path on this computer) is used from that path and shown as "local only, not in Files" on the page and in `plan.local_only`.
+- **Files read label.** Each piece reads under its own label, `play-an-edit-from-its-recipe:PIECE`, released once by a lead with a byte allowance (`caller-read-budget.mjs release`). An unreleased label is refused by name before any byte is read.
+- **Following the head.** `POST /head` (this computer only; body `{}` for the ref's head now, or `{"head": "1f:..."}`) prepares that head and tells every open page over `GET /events` (server-sent events); the page swaps to the new preview, keeps its play position and play or pause, and lists the operations that landed. `POST /head` is called by the workflow whose `fires_when` matches the piece's ref move, after the notice engine's `row-changes` waiter tells the engine. Nothing polls. A head that did not change moves nothing.
 
 ## Dry run: what a new version would do, before it is kept
 
@@ -37,6 +45,8 @@ Both print one JSON line: `{"result": {...}}` or `{"error": "what to change"}`. 
 |------|---------|
 | `do-work/recipe.mjs` | The one reading of an edit: segment keys, the diff between a parent and a child edit (`diffEdits`), the dry-run diff with time ranges and re-render list (`dryRunDiff`), the preview encode, the plan the page shows. Pure; it writes nothing. Cut times come from `media-composition/do-work/edit-cuts.mjs`. |
 | `do-work/preview-segments.mjs` | The segment cache and the join, and the dry run over files (`dryRunOfFiles`). Renders missing segments (picture alone) with `media-composition/do-work/video-compose.mjs`, joins them by stream copy, makes the edit's own sound with the same renderer over a tiny black picture, and keeps each by key. |
+| `do-work/head.mjs` | The piece's head: the version a ref is at, its saved edit and its parent's, read through run-sql-in-my-database's `sql_here.py --request` with parameters. |
+| `do-work/files-road.mjs` | The two Files roads: a small file whole as raw spans of `read_file_span`, and live-namespace's stream server for the sources. |
 | `do-work/play-an-edit.mjs` | The server: the page, the plan, the preview and the layer files, by id, with HTTP byte ranges. Makes a small VP9 alpha proxy of a ProRes caption layer once. |
 | `do-work/player.html` | The page: one video, the caption layer and still labels at its time, a segment list marked with what changed. |
 | `test/recipe.test.mjs` | Keys, diffs, the plan, byte ranges, and a real run: three tiny clips, a second preview that reuses all three, a changed segment that renders alone. |

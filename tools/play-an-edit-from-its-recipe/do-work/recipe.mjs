@@ -21,15 +21,38 @@ export function searchFolders(editFile, root) {
   return [...new Set([root, dirname(editFile), dirname(dirname(editFile))].filter(Boolean).map(folder => resolve(folder)))];
 }
 
-/** One resolver for every path an edit names: an absolute path as it is, a relative one in the first folder that holds it. */
-export function pathResolver(editFile, root) {
+const isUrl = text => /^https?:\/\//.test(text);
+
+/**
+ * One resolver for every path an edit names: a name the Files road serves (`remote`: name -> {identity, url}) as its stream
+ * address, an absolute path as it is, a relative one in the first folder that holds it. `identityOf(name)` is the Files
+ * identity of a remote name, so a recipe key follows the bytes and not the address.
+ */
+export function pathResolver(editFile, root, remote = null) {
   const folders = searchFolders(editFile, root);
-  return name => {
+  const resolveName = name => {
     if (typeof name !== 'string' || !name) return null;
+    if (remote?.has(name)) return remote.get(name).url;
     if (isAbsolute(name)) return existsSync(name) ? name : null;
     for (const folder of folders) if (existsSync(join(folder, name))) return join(folder, name);
     return null;
   };
+  resolveName.identityOf = name => remote?.get(name)?.identity ?? null;
+  resolveName.remote = remote;
+  return resolveName;
+}
+
+/** The value with every name the Files road serves replaced by its stream address, so a renderer reads the bytes where they are. */
+export function withStreamAddresses(value, resolveFile) {
+  const remote = resolveFile.remote;
+  if (!remote || remote.size === 0) return value;
+  const walk = item => {
+    if (typeof item === 'string') return remote.get(item)?.url ?? item;
+    if (Array.isArray(item)) return item.map(walk);
+    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, inner]) => [key, walk(inner)]));
+    return item;
+  };
+  return walk(value);
 }
 
 /** The file names inside a grade filter text (`lut3d=file=a.cube,...`). */
@@ -41,7 +64,7 @@ function gradeFiles(grade) {
 function namedFiles(value, resolveFile, found = []) {
   if (typeof value === 'string') {
     const direct = resolveFile(value);
-    if (direct && statSync(direct).isFile()) found.push([value, direct]);
+    if (direct && (isUrl(direct) || statSync(direct).isFile())) found.push([value, direct]);
     for (const file of gradeFiles(value)) {
       const path = resolveFile(file);
       if (path) found.push([file, path]);
@@ -51,8 +74,10 @@ function namedFiles(value, resolveFile, found = []) {
   return found;
 }
 
-/** A file as the recipe knows it: its name in the edit, its size and its time, never its bytes. */
-function fingerprint([name, path]) {
+/** A file as the recipe knows it: its name in the edit and its Files identity, or else its size and its time; never its bytes. */
+function fingerprint([name, path], resolveFile) {
+  const identity = resolveFile.identityOf?.(name);
+  if (identity) return { name, identity };
   const stat = statSync(path);
   return { name, bytes: stat.size, modified_ms: Math.round(stat.mtimeMs) };
 }
@@ -71,7 +96,7 @@ export function segmentRecipe(edl, segment, resolveFile) {
     protocol: 'segment-picture/1',
     segment,
     encode: edl.encode,
-    files: namedFiles(segment, resolveFile).map(fingerprint),
+    files: namedFiles(segment, resolveFile).map(entry => fingerprint(entry, resolveFile)),
   };
 }
 
@@ -116,7 +141,7 @@ export function diffEdits(parent, child, resolveFile) {
 
 /** A layer with the size and time of every file it names, so a replaced file shows as a change though its name stayed. */
 function withFiles(layer, resolveFile) {
-  return { layer, files: namedFiles(layer, resolveFile).map(fingerprint) };
+  return { layer, files: namedFiles(layer, resolveFile).map(entry => fingerprint(entry, resolveFile)) };
 }
 
 /** The file name a rendered preview segment is kept under in the cache: the one place that names it. */
@@ -224,7 +249,7 @@ export function mediaOf(edl, resolveFile) {
 
 /** The size and time of every file a value names, for a key that follows the files as well as the words. */
 export function namedFileFingerprints(value, resolveFile) {
-  return namedFiles(value, resolveFile).map(fingerprint);
+  return namedFiles(value, resolveFile).map(entry => fingerprint(entry, resolveFile));
 }
 
 /**
