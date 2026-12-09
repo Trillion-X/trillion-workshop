@@ -164,7 +164,8 @@ class VaryTest(unittest.TestCase):
                               input=json.dumps({'settings_record': 'record:setting:fill-a-template-without-changing-its-words~film~sample'}),
                               capture_output=True, text=True)
         self.assertEqual(done.returncode, 2)
-        self.assertIn('run-with-settings.mjs', json.loads(done.stdout.strip().splitlines()[-1])['error'])
+        # The reader takes its rows from its input since 707855d4c6 (Nov 19 2026); the refusal says to hand the row in.
+        self.assertIn('hand it in stored.records', json.loads(done.stdout.strip().splitlines()[-1])['error'])
 
     def test_the_command_says_what_to_change_as_json_with_exit_2(self):
         done = subprocess.run([sys.executable, '-I', os.path.join(DO_WORK, 'vary_slots_one_at_a_time.py')], input=json.dumps({'slots': []}),

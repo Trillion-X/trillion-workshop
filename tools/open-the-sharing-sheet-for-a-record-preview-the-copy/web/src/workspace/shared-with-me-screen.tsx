@@ -24,10 +24,10 @@ import { SharedCopy, type SharingPreview } from '../../parts/ui/show/sharing-she
 import { mountSharedContent } from '../../parts/ui/show/coss/shared-content';
 import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floating-panel';
 import sharing from '../record-sharing.json';
-import { postJson, readJson } from './api';
-import { failedState, refusal, reasonOf } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { failedState, refusal, reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Offer = { offer_id: string; from: string; kind: string; title: string | null; offered_at: string };
 type Copy = { kind: string; title: string | null; preview: SharingPreview; provenance: { from?: string; shared_at?: string } };

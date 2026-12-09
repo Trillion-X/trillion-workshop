@@ -1,0 +1,74 @@
+{
+  "id": "move:workspace-screens-sole-importer-files-2",
+  "about": "Files of the retired workspace app that only one tool imports, and that import nothing private of it, move into that tool (33-A C2, Dec 9 2026, dec8-d4): show-the-persons-spaces-on-the-signed-in-page-answer, calendar, hand-work-to-ais, organize-the-sidebar, show-any-file-as-itself, social-posts, what-is-waiting-on-me, decide-with-a-method, funnels-and-offers, keep-lists-of-rows, messages-screen and show-my-automations-on-the-signed-in-page-what-sets. Each goes to the same place under the tool's own web/src (or show/ for a tool with no web/src), so the page's same-place answer for a tool's page file now finds the file in the tool itself.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/home-records.json",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/home-records.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/space-create-recipients.mjs",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/space-create-recipients.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/calendar-task-views.mjs",
+      "to": "tools/calendar/web/src/calendar-task-views.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/calendar-task-tray.json",
+      "to": "tools/calendar/web/src/workspace/calendar-task-tray.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/graph-board-source.mjs",
+      "to": "tools/hand-work-to-ais/web/src/graph-board-source.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/job-run.json",
+      "to": "tools/hand-work-to-ais/web/src/workspace/job-run.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/media-publication.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/media-publication.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/process-result.ts",
+      "to": "tools/organize-the-sidebar/show/workspace/process-result.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/recent-files.json",
+      "to": "tools/show-any-file-as-itself/web/src/recent-files.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/played-time.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/played-time.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/social-posts.json",
+      "to": "tools/social-posts/web/src/social-posts.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/live-check-words.json",
+      "to": "tools/what-is-waiting-on-me/web/src/workspace/live-check-words.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/record-stance.json",
+      "to": "tools/decide-with-a-method/web/src/record-stance.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/funnel-read.mjs",
+      "to": "tools/funnels-and-offers/web/src/funnel-read.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/row-clipboard.json",
+      "to": "tools/keep-lists-of-rows/web/src/workspace/row-clipboard.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/live-scopes.json",
+      "to": "tools/messages-screen/web/src/live-scopes.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workflow-looks.json",
+      "to": "tools/show-my-automations-on-the-signed-in-page-what-sets/web/src/workflow-looks.json"
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 {
   "entry": "do-work/serve-a-site-worker.mjs",
+  "public": [
+    "do-work/serve-a-site-worker.mjs"
+  ],
   "release_contract": {
     "mount": "host",
     "program": "do-work/serve-a-site-worker.mjs",

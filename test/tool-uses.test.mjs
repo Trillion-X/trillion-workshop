@@ -68,3 +68,22 @@ test('uses_tools is set on a tool row in its own layout, replaced when it change
   }
   assert.equal(JSON.parse(rowsWithUses(packed, ['w/a'])).records[1].payload.uses_tools, undefined);
 });
+
+test('a tool needs the files it reaches, not every tool the folder it imports from imports: a card lists only the tools its own files use', () => {
+  const root = tempFolder(join(tmpdir(), 'closures-reach-'));
+  const put = (path, text) => {
+    mkdirSync(join(root, path, '..'), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  put('test-helpers/test-names.json', testNames);
+  put('tools/a/run.mjs', "import { one } from '../b/read-data/one.mjs';\n");
+  put('tools/b/read-data/one.mjs', 'export const one = 1;\n');
+  put('tools/b/read-data/two.mjs', "import { z } from '../../c/read-data/z.mjs';\nexport const two = z;\n");
+  put('tools/c/read-data/z.mjs', 'export const z = 1;\n');
+  assert.deepEqual(toolClosures(root), { a: ['b'], b: ['c'], c: [] });
+  const before = toolClosures(root);
+  put('tools/d/read-data/unrelated.mjs', 'export const d = 1;\n');
+  assert.deepEqual(toolClosures(root), { ...before, d: [] }, 'adding a tool that nothing reaches changes no other tool\'s list');
+  put('tools/e/run.mjs', "import { z } from '../c/read-data/z';\nimport '../b/read-data';\n");
+  assert.deepEqual(toolClosures(root).e, ['b', 'c'], 'a name without its extension and a folder both reach their files');
+});

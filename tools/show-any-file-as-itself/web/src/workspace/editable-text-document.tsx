@@ -1,10 +1,10 @@
 import React from 'react';
 import { Button, Container, Text, Textarea } from '../../../../ui';
 import { DocumentEditor, documentFromMarkdown, documentToMarkdown, emptyDocument, mintBlockId, DEFAULT_EDITING_RULES, type DocumentValue } from '../../../../documents';
-import { files, readFileLookup } from './api';
-import { saveTextVersion } from './upload';
+import { files, readFileLookup } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { saveTextVersion } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { documentOperationsAddress, documentOperationsTransport } from './document-operations-transport';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { blocksFromNodes, documentOperationSession, nodesFromBlocks, sameBlocks } from './document-operation-sync.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 

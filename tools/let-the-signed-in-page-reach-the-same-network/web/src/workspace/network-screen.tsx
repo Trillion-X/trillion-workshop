@@ -33,12 +33,12 @@ import { mountReactSurface } from '../../parts/ui/show/react-surface-mount';
 import { ScreenState, useScreenLoad } from '../../parts/ui/show/screen-state';
 import { mountSharedContent } from '../../parts/ui/show/coss/shared-content';
 import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floating-panel';
-import providerNames from './activity-providers.json';
-import networkRules from '../network-settings.json';
-import { postJson, readJson } from './api';
-import { reasonOf, refusal } from './failure';
+import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
+import networkRules from '../../../../introduce-two-people/src/network-settings.json';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { openAddress } from './open-screen';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 type Profile = { findable: boolean; name: string; given_name?: string; family_name?: string; handle: string; about: string; offering: string; seeking: string; contact: string; links: string[]; open_to_messages: boolean; show_ais: boolean; show_counts: boolean; show_pursuits: boolean; share_service_names: boolean };
 type Person = { relay: string; name: string; handle: string | null; about: string; offering: string; seeking: string; links: string[]; open_to_messages: boolean };

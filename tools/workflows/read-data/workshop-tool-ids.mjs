@@ -25,7 +25,10 @@ export function workshopRows(tools, reader = disk) {
     const file = join(tools, folder, 'what-this-tool-does-and-how-to-run-it.json');
     if (!reader.exists(file)) continue;
     for (const { payload } of reader.json(file).records) {
-      if (payload.kind === 'tool-row-source' && payload.list?.records) for (const listed of listedRows(tools, payload, reader)) rows.push({ folder, payload: listed });
+      // A source that lists each account's own kept rows (list.records.own_prefix) names no file here: the engine reads those
+      // rows per account from the person's own vault, so it is a row of its folder and lists none.
+      const listsFile = payload.kind === 'tool-row-source' && payload.list?.records && payload.list.records.own_prefix === undefined;
+      if (listsFile) for (const listed of listedRows(tools, payload, reader)) rows.push({ folder, payload: listed });
       else rows.push({ folder, payload });
     }
   }

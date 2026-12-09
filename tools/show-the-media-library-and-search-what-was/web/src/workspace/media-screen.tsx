@@ -22,7 +22,7 @@
 //      with every name it has out of view into Recently Deleted or Archived; the library leaves it out until put back.
 //   5. Every control is a shared component (record views, notifications, loading and failed states).
 
-import { fileTab as openingFile } from '../../../../workspace-screens/web/src/workspace/open-screen';
+import { fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountRecordViews, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { Button } from '../../../../ui';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
@@ -36,8 +36,8 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import noteList from '../../../../workspace-screens/web/src/workspace/note-list-menu.json' with { type: 'json' };
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
-import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../workspace-screens/web/src/workspace/file-picture';
-import { fileResults } from '../../../../workspace-screens/web/src/workspace/api';
+import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readMediaLibrary } from './media-library-read';
 import { searchPictures } from './media-search';
 import { pictureOf } from './media-pictures';
@@ -46,14 +46,14 @@ import { MediaPlayer } from './media-player';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { releaseNode } from '../../../../ui/show/one-owner-per-node';
 import { DockedComposer } from '../../../../workspace-screens/web/src/workspace/global-composer';
-import { refusal } from '../../../../workspace-screens/web/src/workspace/failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import type { SearchAnswer } from '../../../../workspace-screens/web/src/workspace/search-results';
 import { setAsideActions } from '../../../../workspace-screens/web/src/workspace/set-aside';
 import { editedFact, factFields, findFactField, personFieldKinds } from '../../../../workspace-screens/web/src/workspace/file-facts.mjs';
 import { addPersonField, personFields, readFactsFromFiles, setFacts } from '../../../../workspace-screens/web/src/workspace/file-facts-store';
 import { copyPublicLink } from '../../../../workspace-screens/web/src/workspace/sharing-sheet';
 import { addSelectedToTrayAction } from '../../../../workspace-screens/web/src/workspace/tray';
-import { observedMediaKind, observedMediaType } from '../../../../workspace-screens/web/src/file-type.mjs';
+import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Row = { identity: string; file: string | null; origin: string; name: string; title: string | null; path: string | null; media_kind: string | null; media_type: string | null; stored: boolean; captured_ms: number | null; duration: number | null; facts: Record<string, unknown> | null; edits: number | null; words: number | null };

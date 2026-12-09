@@ -3,11 +3,11 @@
 import * as React from 'react';
 import { createAddressedPresentationClient } from './addressed-presentation.mjs';
 import { nativeResourcePresentationHost, resourcePresentationHost, onResourceAction } from './resource-presentation-host.mjs';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { RecordSet, type RecordSetAnswer, type RecordSetKept } from '../../../../ui/show/record-views/record-set';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { Container } from '../../../../ui/show/container';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { focusPathFor } from './scope-focus';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';

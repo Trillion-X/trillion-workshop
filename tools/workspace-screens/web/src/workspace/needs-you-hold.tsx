@@ -48,11 +48,11 @@ import { addressOpensOneOfSurfaces, placeOfAddress, watchWorkspaceAddress } from
 import { HOLD_API, primeHold, readCurrentPersonalHold, useHold, type HoldView } from './hold-ways-out';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import type { ScreenRow } from './offered-screens';
-import waitingOnYou from '../waiting-on-you.json';
+import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import { setupScreenComplete } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
-import { postNothingRead, readJson } from './api';
-import { onStoreHeadChange } from './store-changes';
+import { postNothingRead, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { onStoreHeadChange } from '../../../../records-door/show/store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
 import { thisDeviceId } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { heldGetStarted } from './get-started-hold.mjs';

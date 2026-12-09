@@ -6,13 +6,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { esbuildPageBuilderNames } from '../../../test-helpers/page-builder-names.mjs';
 
 const packageRoot = new URL('..', import.meta.url);
 const repoRoot = new URL('../../..', import.meta.url);
 const boundaryPath = new URL('things-to-store-and-run.json', packageRoot);
-const requestSource = new URL('do-work/record-video-requests.ts', packageRoot);
-const artifactSource = new URL('do-work/recorded-file-artifact.ts', packageRoot);
-const sessionSource = new URL('read-data/recording-session.ts', packageRoot);
+// The record-video package's request, artifact and session sources are kept once, in record-video-with-teleprompter
+// (8598c86cde, Nov 18 2026); its manifest and checks stay here.
+const keptOnce = new URL('../../record-video-with-teleprompter/', import.meta.url);
+const requestSource = new URL('do-work/record-video-requests.ts', keptOnce);
+const artifactSource = new URL('do-work/recorded-file-artifact.ts', keptOnce);
+const sessionSource = new URL('read-data/recording-session.ts', keptOnce);
 
 async function bundleModule(entryUrl, outfile) {
   await build({
@@ -22,6 +26,7 @@ async function bundleModule(entryUrl, outfile) {
     platform: 'browser',
     format: 'esm',
     alias: { '@': repoRoot.pathname.replace(/\/$/, '') },
+    plugins: [esbuildPageBuilderNames],
     logLevel: 'silent',
   });
   return import(pathToFileURL(outfile));

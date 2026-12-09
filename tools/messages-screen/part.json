@@ -1,7 +1,11 @@
 {
   "public": [
     "read-data/paste-policy.mjs",
-    "read-data/paste-policy.json"
+    "read-data/paste-policy.json",
+    "web/src/workspace/message-files.json",
+    "web/src/workspace/send-to-seeds.json",
+    "web/src/workspace/send-to-seeds.ts",
+    "web/src/workspace/send-message.ts"
   ],
   "offers": [
     {

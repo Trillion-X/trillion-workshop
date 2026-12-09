@@ -44,7 +44,8 @@ test('c. each program reads its settings with its tables in place', () => {
 test('c. a program that adjusts what it read never changes the shipped rows', () => {
   const first = localModelSettings();
   first.chat.length = 0;
-  first.jobs.default.models.length = 0;
+  // A job that chooses its answerer names no models list (models-on-this-computer, Dec 2026); its choice is what a caller adjusts.
+  first.jobs.default.choose.fit.push('changed');
   assert.deepEqual(shipped(localModelSettings().chat), golden.local_chat);
   assert.deepEqual(localModelSettings().jobs, golden.local_jobs);
 });

@@ -14,7 +14,7 @@
 //   3. A screen that is its tool folder's own code (a screen module: the board, Write) is not listed here; it opens
 //      through 'tool-screen' (tool-screen.tsx, kind `module`).
 
-import { lazyScreen, type ScreenProps, type WarmMount } from './lazy-screen';
+import { lazyScreen, type ScreenProps, type WarmMount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 
 // Each screen's code is its own file, fetched the first time the screen opens (lazy-screen.ts).

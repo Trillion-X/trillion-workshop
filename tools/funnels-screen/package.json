@@ -1,0 +1,16 @@
+{
+  "name": "funnels-screen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../test-helpers/vitest-config.mjs"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
+  "vitest": {
+    "include": [
+      "funnel-offer-graph/**/*.test.ts"
+    ]
+  }
+}

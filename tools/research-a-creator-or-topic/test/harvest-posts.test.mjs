@@ -5,6 +5,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownAsk } from '../../../test-helpers/tool-closures.mjs';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -145,7 +146,7 @@ test('the row packs what the tool reads, keeps its file by the settings\' bound,
   for (const file of ['do-work/harvest-posts.mjs', 'do-work/harvest-parts.mjs', 'do-work/harvest-settings.json']) assert.ok(at.paths.includes(file), file);
   assert.deepEqual(invoke.outputs.map(output => [output.name, output.path, output.max_bytes]), [['posts', `${at.at}/out/posts.jsonl`, shipped.file_bytes_at_most]]);
   assert.equal(invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs');
-  assert.ok(!JSON.stringify(row).includes('records-door'), 'no records door is mounted or named');
+  assert.ok(!JSON.stringify(ownAsk(row)).includes('records-door'), 'no records door is mounted or named');
   assert.deepEqual(row.output_schema.properties.keep.items.required, ['id', 'type', 'value', 'expected']);
   assert.equal(row.input_schema.properties.links.maxItems, shipped.posts.links_at_most);
   assert.equal(row.input_schema.properties.skip_ids.maxItems, shipped.posts.skip_ids_at_most);

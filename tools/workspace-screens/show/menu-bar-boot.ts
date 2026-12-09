@@ -5,7 +5,7 @@ import { mount as mountGreeting } from '/pages/tool:keep-goals-and-focus/built/m
 import { mountNotificationPanel } from '/pages/tool:ui/built/notification-panel.mjs';
 import { mountScreensTogether } from '/pages/tool:workspace-screens/built/screens-together.mjs';
 import { installScreenRunner, mountScreen } from '../web/src/workspace/screen-runner';
-import { setPageDoor } from '../web/src/workspace/api';
+import { setPageDoor } from '../../send-requests-to-an-engine/show/workspace/api';
 import { standForHost } from '../web/src/workspace/host-channel';
 import { readLocalScreenAnswer } from '../../ui/show/local-screen-answers/local-screen-answers';
 import screens from '../web/src/workspace/native-screen-program.json';

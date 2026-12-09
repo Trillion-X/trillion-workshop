@@ -4,6 +4,15 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
@@ -333,7 +342,25 @@
                 "/opt/homebrew/bin",
                 "/usr/local/bin",
                 "/usr/bin"
-              ]
+              ],
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+                  "version": "2.56.1",
+                  "blake3": "5562bd3be8e85cbdbd082c0ed00641a61336d34f4b511277e9d4e16b94b7b854",
+                  "bytes": 63505330,
+                  "executable": "bin/git",
+                  "checked_against": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz.sha256"
+                },
+                "linux-x86_64": {
+                  "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz",
+                  "version": "2.56.1",
+                  "blake3": "53796c5d7354d889241e5960de0bf480d6c51fd486a8c9004bb01a7f3a46fd2b",
+                  "bytes": 67476577,
+                  "executable": "bin/git",
+                  "checked_against": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz.sha256"
+                }
+              }
             }
           },
           "workdir": "/opt/merge-changes-from-branches",

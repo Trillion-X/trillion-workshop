@@ -30,8 +30,8 @@ import { PanelSetup } from './panel-setup';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
 import { CurrentFeelSettings } from './feel-settings';
-import { postJson } from './api';
-import { runWorkshopTool } from './workshop-tool-api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 type Post = { id: string; date: string; title: string; summary: string; points: string[]; picture: { src: string; alt: string } | null; open: string };
 

@@ -1,0 +1,49 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-2",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 2 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/waiting-on-you.json",
+      "to": "tools/what-is-waiting-on-me/web/src/waiting-on-you.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/activity-providers.json",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/activity-providers.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/activity-trace-view.mjs",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/colour-names.json",
+      "to": "tools/calendar/web/src/workspace/colour-names.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/documents-words.json",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/documents-words.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/failure-words.json",
+      "to": "tools/say-why-a-call-failed/show/workspace/failure-words.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/file-input-bindings.mjs",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/file-input-bindings.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/file-previews.json",
+      "to": "tools/recently-deleted-and-storage/workspace/file-previews.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/files-owner.json",
+      "to": "tools/send-requests-to-an-engine/show/workspace/files-owner.json"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/job-runs-later.tsx",
+      "to": "tools/hand-work-to-ais/web/src/workspace/job-runs-later.tsx"
+    }
+  ],
+  "replaces": [
+    "tools/recently-deleted-and-storage/workspace/file-previews.json"
+  ]
+}

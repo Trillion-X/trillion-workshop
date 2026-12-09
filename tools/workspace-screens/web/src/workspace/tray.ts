@@ -20,7 +20,7 @@ import { contributeNodeActions } from '../../../../ui/show/node-actions';
 import { installPicking, makeTrayStore, trayKeyOf, type PickRule, type SelectedRecordDrag, type TrayThing } from '../../../../ui/show/selection';
 import type { BulkAction } from '../../../../ui/show/record-views/record-views';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { controlShown } from '../../../../ui/show/show-rules/show-of';
 import settings from './tray.json';
 

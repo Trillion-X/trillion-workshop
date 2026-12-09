@@ -20,15 +20,15 @@
 //   5. A catalogue row's screen is what its tool declares: the list answer's own, else the one this computer kept from
 //      the tool's last description (tool-catalogue-rows.mjs).
 
-import { keptAnswerOf, readJson, setPageDoor } from './api';
+import { keptAnswerOf, readJson, setPageDoor } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { answerAtTheDoor } from './account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
-import { keepPersonNotifications } from './person-notifications';
+import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
 import { pass, takeCallback } from './account-pass';
-import { remoteRecordsSource, setWorkspaceRecordsSource } from './records-source';
+import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { sqlRecordsTransport } from './sql-records';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import kept from './account-records.json' with { type: 'json' };
 import { answerTargets } from './targets';
 import { installScreenRunner } from './screen-runner';
@@ -36,8 +36,8 @@ import { screens } from './screen-mounts';
 import { offeredScreens, startScreenRecords, type ScreenRow } from './offered-screens';
 import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace';
 import { openRouted, routedRequests } from './routed-open.mjs';
-import { readStartupRecords, showRecords } from './records';
-import { keepShowRules } from './show-rules-live';
+import { readStartupRecords, showRecords } from '../../../../records-door/show/records';
+import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
 import { toolScreenRequest } from './tool-screen-requests.mjs';

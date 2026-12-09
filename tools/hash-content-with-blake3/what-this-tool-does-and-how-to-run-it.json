@@ -4,15 +4,16 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:hash-content-with-blake3",
         "status": "active",
         "label": "Hash content with BLAKE3",
         "job": "Return the BLAKE3 hex identity of exact text or exact bytes given as base64",
         "description": "Give exactly one of text (UTF-8, no normalization) or base64 (the exact bytes, standard base64 with its padding, for example the content a Files read returns). Returns blake3 (64 lowercase hex digits), identity (1f: plus that hex), and bytes. Reads no folder and no network, so any computer can run it (a container row). Uses the declared content-identity owner. The input is held in memory.",
-        "uses_tools": [
-          "trillion-workshop/content-identity"
-        ],
         "input_schema": {
           "type": "object",
           "additionalProperties": false,

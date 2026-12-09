@@ -4,10 +4,14 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import EmbeddedPostgres from 'embedded-postgres';
-import pg from 'pg';
+import { createRequire } from 'node:module';
 import { runSql } from '../../run-sql-in-my-database/do-work/run-sql.mjs';
 import type { Io, SqlRequest } from '../do-work/merge.ts';
+
+// The PostgreSQL test packages are tool:run-sql-in-my-database's, installed once from its lockfile (as tools/calendar reads them).
+const fromTheSqlTool = createRequire(new URL('../../run-sql-in-my-database/package.json', import.meta.url));
+const EmbeddedPostgres = fromTheSqlTool('embedded-postgres').default ?? fromTheSqlTool('embedded-postgres');
+const pg = fromTheSqlTool('pg');
 
 export type Throwaway = { io: Io; asked: string[]; plain: (database: string, sql: string, params?: unknown[]) => Promise<Record<string, any>[]>; stop: () => Promise<void> };
 

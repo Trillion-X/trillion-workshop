@@ -134,6 +134,48 @@ const withCredentials = (unit, where) => {
   };
 };
 
+const q = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
+const ROW_DOCKERFILE = 'Dockerfile.from-the-row';
+const ARG_NAME = /^[A-Z][A-Z0-9_]*$/, FIELD_NAME = /^[a-z][a-z0-9_]*$/, COMPOSE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/, ARG_VALUE = /^[A-Za-z0-9._-]{1,200}$/;
+
+/** The build of a program a container stack builds on the computer from a checkout (`runs.engine_build`, Elestio's engine
+ * pipeline: its Dockerfile names each pin as an ARG with a default). The row gives the checkout's `directory`, the compose
+ * `service`, the running `container`, `args` (each Docker build argument's name, mapped to the field of this same object that
+ * holds its value) and `verify_in_container` (each { argv, output_starts_with: a field }, a command run in the container whose
+ * first word of output must be that field's value). The file written is the stack's `docker-compose.override.yml`, which
+ * compose reads beside the checkout's own compose file, and names a Dockerfile copy (`Dockerfile.from-the-row`) in which each
+ * of those arguments has no default, so the Dockerfile on the branch holds no pin that matters and a branch push is no road to
+ * one. Its `then` makes that copy, builds, recreates the container and reads each check back: an apply whose
+ * build fails or whose container does not hold the row's value fails, and the file it wrote is put back (T26, Dec 9 2026:
+ * three pins reached the build by direct pushes to the branch while the row recorded the same pins and nothing built from it). */
+export function engineBuildFile(build) {
+  const { directory, service, container, args, verify_in_container: verify = [] } = build;
+  if (typeof directory !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(directory) || directory.split('/').includes('..')) throw new Error('engine_build.directory takes the absolute folder of the checkout the stack is built from');
+  if (!COMPOSE_NAME.test(service ?? '') || !COMPOSE_NAME.test(container ?? '')) throw new Error('engine_build.service and engine_build.container take names');
+  const entries = Object.entries(args ?? {});
+  if (!entries.length) throw new Error('engine_build.args maps each Docker build argument to the field of engine_build that holds its value');
+  const lines = entries.map(([arg, field]) => {
+    if (!ARG_NAME.test(arg) || !FIELD_NAME.test(field ?? '')) throw new Error(`engine_build.args names ${arg} and ${field}: an argument is upper case, a field lower case`);
+    if (typeof build[field] !== 'string' || !ARG_VALUE.test(build[field])) throw new Error(`engine_build.${field} (the value of ${arg}) is missing or is not a plain value`);
+    return `        ${arg}: ${JSON.stringify(build[field])}`;
+  });
+  const checks = verify.map(({ argv, output_starts_with: field }) => {
+    if (!Array.isArray(argv) || !argv.length || argv.some(word => typeof word !== 'string') || typeof build[field] !== 'string' || !ARG_VALUE.test(build[field])) throw new Error('engine_build.verify_in_container takes { argv, output_starts_with: a field of engine_build }');
+    return `[ "$(docker exec ${q(container)} ${argv.map(q).join(' ')} | cut -d' ' -f1)" = ${q(build[field])} ] || { echo ${q(`${container}: ${argv.join(' ')} does not give ${build[field]}`)} >&2; exit 1; }`;
+  });
+  // The image is built from a copy of the checkout's Dockerfile with each of the row's arguments declared without a default
+  // (`ARG NAME`), so the Dockerfile holds no second source of a pin: an argument the row does not give builds empty and the build
+  // fails, and `docker compose up -d --build` builds before it recreates, so the container that ran keeps serving. The copy is
+  // made from the checkout's own text each time, so a branch's Dockerfile can never put a default back. An argument the Dockerfile
+  // does not declare, or still gives a default in the copy, stops the apply before any build.
+  const names = entries.map(([arg]) => arg);
+  const strip = `sed -E 's/^ARG (${names.join('|')})=.*$/ARG \\1/' Dockerfile > ${q(ROW_DOCKERFILE)}.new`;
+  const declared = names.map(arg => `grep -qx ${q(`ARG ${arg}`)} ${q(ROW_DOCKERFILE)}.new || { echo ${q(`the Dockerfile declares no ARG ${arg}, which engine_build.args gives`)} >&2; exit 1; }`);
+  const script = ['set -eu', `cd ${q(directory)}`, strip, ...declared, `mv -f ${q(ROW_DOCKERFILE)}.new ${q(ROW_DOCKERFILE)}`, 'docker compose up -d --build', ...checks].join('\n');
+  const text = `# Written from this computer's row (runs.engine_build). It gives the build arguments of the ${service} image and the Dockerfile copy\n# that declares them with no default (${ROW_DOCKERFILE}, made from the checkout's Dockerfile when this file changes), so the row is\n# the only source of what is built and a branch push is not.\nservices:\n  ${service}:\n    build:\n      dockerfile: ${ROW_DOCKERFILE}\n      args:\n${lines.join('\n')}\n`;
+  return { path: `${directory}/docker-compose.override.yml`, text, then: [['sh', '-c', script]] };
+}
+
 /** Every file a computer's `runs` declares: { path, text, binary?, check?, then? }. A unit's drop-ins are the files it lists in
  * `drop_ins`. A unit with no `template` is one whose unit file the computer already has (a package's own); only its drop-ins and
  * files are written. The machine's own files (`machine.files`: a file that decides how a package installs) are rendered too, so
@@ -157,6 +199,7 @@ export function renderWhatItRuns(given) {
     if (typeof file?.path !== 'string' || !file.path.startsWith('/') || typeof file.text !== 'string') throw new Error('machine.files takes { path, text }: an absolute path and its text');
     files.push({ path: file.path, text: file.text });
   }
+  if (runs.engine_build !== undefined) files.push(engineBuildFile(runs.engine_build));
   for (const unit of runs.units ?? []) {
     const where = `unit ${unit.unit}`;
     if (unit.workshop_commit !== undefined && !/^[0-9a-f]{40}$/.test(unit.workshop_commit)) throw new Error(`${where} workshop_commit must be a full commit id`);

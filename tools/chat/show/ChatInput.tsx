@@ -111,7 +111,7 @@ import {
   PLACEABLE_SURFACE_FILE_DROP_OWNER,
   readPlaceableSurfaceFile,
   type PlaceableSurfaceFile,
-} from '#tools/ui/show/placeable-surface-intent/placeable-surface-intent.ts';
+} from '../../ui/show/placeable-surface-intent/placeable-surface-intent.ts';
 import { pasteDecision } from '../read-data/paste-policy.mjs';
 
 /** Stored files attached to the next message, owned by the composer's parent (which sends them). */

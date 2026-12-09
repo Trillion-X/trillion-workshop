@@ -2,6 +2,9 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/ui"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:screens",
         "label": "Screens",

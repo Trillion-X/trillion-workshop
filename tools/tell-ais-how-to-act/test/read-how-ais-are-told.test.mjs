@@ -92,7 +92,8 @@ test('the lane instruction distinguishes run tags from task rows and keeps landi
   assert.match(lane.text, /launch-a-lane-job\.py writes those rows to the task database/);
   assert.match(lane.text, /from the shared checkout/);
   assert.doesNotMatch(lane.text, /--from DIR|retired records door/);
-  assert.match(lane.text, /cloud/);
-  assert.match(lane.text, /where-agents-run/);
-  assert.match(lane.text, /Needs this Mac:/);
+  // f8979dd5f (Dec 7 2026) separated computer placement from AI delegation: the row no longer sends lanes to the cloud by
+  // the where-agents-run data; it says a computer is an execution target, and helper lanes are for separately asked work.
+  assert.match(lane.text, /an execution target, not an assignment to a different AI/);
+  assert.match(lane.text, /not as a way to reach a computer/);
 });

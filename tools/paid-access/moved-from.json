@@ -19,13 +19,6 @@
       "identity": "1f:7fe51c72fa4bc356b077be0835bfdabde0c57cedc43dca4a03925bd5de701ef7"
     },
     {
-      "from": "packages/access-scoped-content/show/AccessScopedContent.shipped-library.test.ts",
-      "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
-      "to": "tools/paid-access/packages/access-scoped-content/show/AccessScopedContent.shipped-library.test.ts",
-      "source_identity": "1f:25f78170577e936bdc2acb902d88992a682ba29ca95c8974a60c7d6a00293f5a",
-      "identity": "1f:4545590e7a81ffc7eed2ed99ce8bd94f69985e2c303fcffeeb31e02baeb89bef"
-    },
-    {
       "from": "packages/access-scoped-content/show/mount-access-scoped-content.tsx",
       "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641",
       "to": "tools/paid-access/packages/access-scoped-content/show/mount-access-scoped-content.tsx",

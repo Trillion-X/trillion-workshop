@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { decodePublishedRecordRows } from '../AgentsHubSurface';
+
+// The surface reads its records through the retired bitfield entry scope, which this tree does not hold; decoding never reads.
+vi.mock('@/packages/agents-hub/.bitfield-entry-scope/agents-hub/runtime-kit-react', () => ({ useBitfieldData: vi.fn() }));
 
 // L126 scoped-feed compatibility: agents-hub's `published-records` input can be
 // repointed from the global aggregate (rows shaped {address, payload}) to a scoped

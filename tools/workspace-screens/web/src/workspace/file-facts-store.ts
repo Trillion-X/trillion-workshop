@@ -14,7 +14,7 @@
 
 import { readContainerFacts } from '../container-facts.mjs';
 import { FILE_FACTS, factsFromFile, personField } from './file-facts.mjs';
-import { fileResults } from './api';
+import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readWorkspacePreference, writeWorkspacePreference } from '#workspace-records';
 
 export type Facts = Record<string, unknown>;

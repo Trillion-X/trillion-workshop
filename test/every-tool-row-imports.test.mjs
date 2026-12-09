@@ -240,7 +240,9 @@ test('a bare import of a package the row pins counts as declared only where the 
 // an entry whose file is gone names something that loads nothing. Every entry names a file (or, for `<name>/*`, a folder) the tool holds.
 test('every part.json export and public entry names a file or folder its tool holds', () => {
   const gone = [];
-  const holds = (tool, target) => existsSync(join(repo, 'tools', tool, target.replace(/\/\*$/, '')));
+  // A target is a path in the tool's own folder, or, when it starts with tools/, a file of another tool named from the repository's top (a
+  // part that exports another tool's file as its own).
+  const holds = (tool, target) => existsSync(join(repo, 'tools', tool, target.replace(/\/\*$/, ''))) || target.startsWith('tools/') && existsSync(join(repo, target.replace(/\/\*$/, '')));
   for (const tool of readdirSync(join(repo, 'tools'), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
     const file = join(repo, 'tools', tool.name, 'part.json');
     if (!existsSync(file)) continue;

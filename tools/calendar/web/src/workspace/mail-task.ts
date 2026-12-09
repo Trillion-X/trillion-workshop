@@ -10,7 +10,7 @@
 //   2. A read never makes a task (find_source); only a plan verb does (from_source).
 //   3. Nothing here decides a rule: the owner refuses a bad priority, time or deadline in its own words, which pass through.
 
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 const TASKS = '/work/api/calendar/tasks';
 

@@ -1,7 +1,7 @@
 // Both signed-in entry points install the same account owner before any list
 // draws, including lists shown alone in a chat card. Public shares never load it.
 import { keepRecordViewPreferencesIn } from '../../../../ui/show/record-views/record-view-preferences'
-import { useWorkspacePreference, writeWorkspacePreference, sendRequestToBitfieldTarget } from './records'
+import { useWorkspacePreference, writeWorkspacePreference, sendRequestToBitfieldTarget } from '../../../../records-door/show/records'
 
 keepRecordViewPreferencesIn({ use: useWorkspacePreference, write: writeWorkspacePreference })
 

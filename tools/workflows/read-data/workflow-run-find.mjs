@@ -2,12 +2,11 @@
 //
 // The workflows for this moment, as the door's find (the same ranking as wf find on the Mac): the words are scored over each
 // workflow's title, job, output and identifier (BM25), and with kinds the chooser (choose-the-workflows-that-fire) picks by the kinds of
-// moment each workflow waits for, the words breaking ties. Candidates are the shipped recipes (recipes/*.json) and the
+// moment each workflow waits for, the words breaking ties. Candidates are published recipe payloads supplied by the caller and the
 // person's own workflow rows, which the caller reads from wherever the person keeps them and passes as own; an own row wins
 // over a shipped one of the same id. Reaches no database and no door: nothing is kept.
 //
 // The answer is small: at most MATCH_LIMIT matches, each with a short job and the exact input a start takes (next).
-import { publicRecipes } from './public-recipes.mjs';
 import { chooseTheWorkflowsThatFire } from './choose-the-workflows-that-fire.mjs';
 import { FIRES_WHEN } from './fires-when.mjs';
 
@@ -49,9 +48,10 @@ function entryOf(id, value, own) {
 }
 
 // Shipped recipes first, then the person's own rows over them (by id).
-function candidates(ownRows) {
+function candidates(ownRows, published) {
+  if (!Array.isArray(published) || !published.every(row => row && typeof row === 'object' && !Array.isArray(row) && typeof row.id === 'string' && row.id)) throw new Error('published must be a list of recipe payloads, each with its id.');
   const byId = new Map();
-  for (const payload of publicRecipes()) if (payload.id && !byId.has(payload.id)) byId.set(payload.id, entryOf(payload.id, payload, false));
+  for (const payload of published) if (payload.id && !byId.has(payload.id)) byId.set(payload.id, entryOf(payload.id, payload, false));
   for (const row of ownRows) {
     const value = row?.value ?? {};
     if (typeof row?.id !== 'string' || !row.id) throw new Error('each own row needs its id.');
@@ -90,8 +90,9 @@ export async function workflowRunFind(input = {}) {
   const words = typeof input.words === 'string' ? input.words : '';
   const kinds = Array.isArray(input.kinds) ? input.kinds.map(kind => String(kind).trim()).filter(Boolean) : [];
   const own = Array.isArray(input.own) ? input.own : [];
+  const published = input.published ?? [];
   if (!words.trim() && !kinds.length) throw new Error('give words (the job in a few words) or kinds (the kinds of moment), or both.');
-  const entries = candidates(own);
+  const entries = candidates(own, published);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const vocabulary = new Set(entries.flatMap(entry => entry.kinds));
   const unknownKinds = kinds.filter(kind => !vocabulary.has(kind));
@@ -100,7 +101,7 @@ export async function workflowRunFind(input = {}) {
   let chooser = 'not asked: no kinds given';
   if (kinds.length) {
     try {
-      const answer = await chooseTheWorkflowsThatFire({ parts: [{ words, kinds }], own });
+      const answer = await chooseTheWorkflowsThatFire({ parts: [{ words, kinds }], own, published });
       for (const pick of answer.chosen ?? []) {
         if (!ranked.has(pick.workflow)) ranked.set(pick.workflow, { kinds: pick.score ?? 0 });
       }

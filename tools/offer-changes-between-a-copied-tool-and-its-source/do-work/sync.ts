@@ -1188,7 +1188,7 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const declared = () => {
       const manifest = published!.manifest as { paths: string[]; test_paths: string[] };
       return { ...manifest, paths: [...manifest.paths, ...[...needed.paths].filter(one => !manifest.paths.includes(one))],
-        test_paths: [...manifest.test_paths, ...[...needed.test_paths].filter(one => !manifest.test_paths.includes(one) && !manifest.paths.includes(one))] };
+        test_paths: [...manifest.test_paths, ...[...needed.test_paths].filter(one => !manifest.test_paths.includes(one) && !manifest.paths.includes(one) && !needed.paths.has(one))] };
     };
     const outsideOf = (path: string) => (specifier: string): string | null => {
       if (!published || !isRelative(specifier)) return null;

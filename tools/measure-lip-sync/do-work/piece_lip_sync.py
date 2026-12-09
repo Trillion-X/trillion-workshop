@@ -6,15 +6,20 @@ usage: python3 -I piece_lip_sync.py < request.json     (one JSON value on stdout
                                          carry `converted_voice: true` are the spans. Nothing is guessed from a file's name.
     "piece": { "file": "/path/piece.mp4" | "identity": "1f:..." },   the RENDERED piece (small), never the recordings it was cut from
     "rule":  { "max_offset_ms", "min_confidence", "min_face_fraction" },   read by the caller from the person's required-checks row
-    "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }               needed for an identity }
+    "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }               a running Files stream; without a base, one is started with
+                                                                       { caller, read_cap_bytes?, run? } whenever anything is read by
+                                                                       identity: the piece, an original sound, a recording heard }
 A span is [start, start + out - in] on the piece's timeline (its sound placement).
 When the placement names its `original` (the span's own unconverted sound: { file | identity, in }, converted_original.py in the cutter) and the
 rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with that sound, and the span is judged by what the
 conversion changed: the drop in confidence and the change in offset (a person's action footage can score low with the original too). A span
 with no original, or one that could not be measured, is judged by the absolute rule alone.
-A span whose original recording's kept word times (request.words.folder: the <clip>.words.json files, matched by their `source` identity) hold
-less than rule.min_speech_s (0.5) of speech in its stretch is not_applicable (nobody speaks, so there is no mouth to match), and so is one whose face
-is under rule.min_face_px tall: neither fails the piece. A converted span whose picture shows the person's face in fewer pictures than rule.min_face_fraction has no mouth to be out of sync with: it passes with the
+A span whose picture's own recording holds less than rule.min_speech_s (0.5) of speech in its stretch is not_applicable (nobody on screen speaks,
+so the voice is a voice-over with no mouth to match: state "voice-over" for a new voice, "no one speaking" for the recording's own sound), and so is
+one whose face is under rule.min_face_px tall: neither fails the piece. The speech is read from the recording's kept word times (request.words.folder:
+the <clip>.words.json files, matched by their `source` identity); a recording with none handed in is heard over that stretch by the Workshop's word
+timer (audio-transcription/do-work/wordtime.py, the hearing that keeps word times), and `speech_from` says which. A span whose speech can be
+neither read nor heard is cannot_measure (it fails by name): it is never measured as if someone spoke. A converted span whose picture shows the person's face in fewer pictures than rule.min_face_fraction has no mouth to be out of sync with: it passes with the
 state "no talking face shown" (the person's ruling). Any other span that cannot be measured (no sound read) fails. One shorter than 2 s is widened evenly to 2 s (inside the piece)
 and says so. Answer: { "verdict": "pass" | "fail", "converted_spans": n, "spans": [ lip_sync.measure's answer + start, end, widened,
 stream_bytes_read ], "failed": [span index...] } -- a span that cannot be measured counts as failed (a person has to look), and a piece with
@@ -23,6 +28,7 @@ no converted span passes with "converted_spans": 0.
 import glob
 import json
 import os
+import subprocess
 import sys
 from fractions import Fraction
 
@@ -123,13 +129,19 @@ def run(request):
     if not spans:
         result['verdict'] = 'pass'
         return result
-    if request['piece'].get('identity') and not (request.get('stream') or {}).get('base'):
-        # no stream was handed in: start the Files stream here, with the caller's read budget (stream.read_cap_bytes), and say what it read.
-        # Unless given, the budget is 15 MB a span for the piece's pictures and 30 MB for each original sound read from a recording.
+    piece = [request['piece']['identity']] if request['piece'].get('identity') else []
+    wanted = [x['original']['identity'] for x in spans if (x.get('original') or {}).get('identity')] if relative(request) else []
+    heard = to_hear(spans, kept_words(request))
+    if (piece or wanted or heard) and not (request.get('stream') or {}).get('base'):
+        # something is read by its Files identity and no stream was handed in: start the Files stream here, with the caller's read budget
+        # (stream.read_cap_bytes), and say what it read. A piece handed as its local file (the gather's verified copy) is read from that file,
+        # and the stream still serves the recordings heard for their speech and the original sounds (Dec 9 2026: with the piece as a file no
+        # stream was started, so every span's recording could not be heard: "give stream.base"). Unless given, the budget is 15 MB a span
+        # for the piece's pictures when the piece is an identity, 30 MB for each original sound read from a recording and 15 MB for each
+        # stretch of a recording heard for its speech (5 to 11 MB measured for 2 to 5 s of a 4K recording's sound, Dec 9 2026).
         options = dict(request.get('stream') or {})
-        wanted = relative(request) and [x['original']['identity'] for x in spans if (x.get('original') or {}).get('identity')]
-        options.setdefault('read_cap_bytes', 5_000_000 + 15_000_000 * len(spans) + 30_000_000 * len(wanted or []))
-        with L.files_stream([request['piece']['identity'], *(wanted or [])], options) as stream:
+        options.setdefault('read_cap_bytes', 5_000_000 + 15_000_000 * len(spans) * len(piece) + 30_000_000 * len(wanted) + 15_000_000 * len(heard))
+        with L.files_stream(list(dict.fromkeys([*piece, *wanted, *heard])), options) as stream:
             result = measure_spans(request, spans, stream, edit)
             result['files'] = {'read_bytes': L.stream_total(stream), 'read_cap_bytes': options['read_cap_bytes']}
             return result
@@ -142,12 +154,57 @@ def no_talking_face(answer, rule):
             and answer['faces_found_fraction'] < rule.get('min_face_fraction', 0.8) and 'offset_ms' not in answer)
 
 
+def recording_of(ref):
+    """the Files identity of the recording a span's picture (or original sound) comes from, or None"""
+    return (ref or {}).get('recording') or (ref or {}).get('identity')
+
+
+def seconds_in(words, start, end):
+    return sum(max(0.0, min(w['end'], end) - max(w['start'], start)) for w in words)
+
+
 def spoken_seconds(words_by_recording, original, start, end):
     """seconds of the recording's own kept word times inside [start, end) (source seconds), or None when the recording's words are not known"""
-    words = words_by_recording.get((original or {}).get('recording') or (original or {}).get('identity'))
+    words = words_by_recording.get(recording_of(original))
     if words is None:
         return None
-    return sum(max(0.0, min(w['end'], end) - max(w['start'], start)) for w in words)
+    return seconds_in(words, start, end)
+
+
+def to_hear(spans, words_by_recording):
+    """the recording identities a span's speech must be heard from: it names one and no kept word times of it were handed in"""
+    return list(dict.fromkeys(recording_of(r) for r in (s.get('recording') or s.get('original') for s in spans)
+                              if r and not r.get('file') and recording_of(r) and recording_of(r) not in words_by_recording))
+
+
+def hearing():
+    """The Workshop's word timer (audio-transcription/do-work/wordtime.py beside this tool: the hearing that keeps a recording's word times),
+    run as its own program: its recognizer (mlx) in the same process as SyncNet's torch and the face finder's onnxruntime ended the process
+    with a segmentation fault (Dec 9 2026). Answers hear(request) -> the words file it wrote."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'audio-transcription', 'do-work', 'wordtime.py')
+    if not os.path.exists(path):
+        raise L.Refusal('the word timer audio-transcription/do-work/wordtime.py is not beside this tool in its Workshop')
+
+    def hear(request):
+        done = subprocess.run([sys.executable, '-I', path], input=json.dumps(request), capture_output=True, text=True)
+        lines = done.stdout.strip().splitlines()
+        answer = json.loads(lines[-1]) if lines else {'error': done.stderr.strip()[-300:] or 'no answer (exit %d)' % done.returncode}
+        if done.returncode or 'error' in answer:
+            raise L.Refusal('the word timer: %s' % answer.get('error', 'exit %d' % done.returncode))
+        return request['out']
+    return hear
+
+
+def heard_seconds(hear, ref, start, end, stream):
+    """seconds of words heard in the recording's own sound over [start, end) (source seconds): the sound-only address of its identity
+    through the Files stream, or its kept file"""
+    import tempfile
+    source = ref['file'] if ref.get('file') else L.source_of({'identity': recording_of(ref), 'sound_only': True}, stream)
+    with tempfile.TemporaryDirectory() as folder:
+        out = os.path.join(folder, 'heard.words.json')
+        hear({'source': source, 'out': out, 'from': start, 'to': end})
+        with open(out) as f:
+            return seconds_in(json.load(f)['words'], start, end)
 
 
 def kept_words(request):
@@ -206,6 +263,7 @@ def measure_spans(request, spans, stream, edit):
     device = L.device_for()
     model, app = L.load_model(device), L.detector()
     words = kept_words(request)
+    hear = None
     least_speech = request['rule'].get('min_speech_s', 0.5)
     for i, span in enumerate(spans):
         start, end, widened = window(span, total)
@@ -217,16 +275,29 @@ def measure_spans(request, spans, stream, edit):
                 continue
             if (start, end) != kept:
                 start, end, widened = kept[0], kept[1], False
-        said = None
+        said, speech_from = None, None
         ref = span.get('recording') or span.get('original')
         if ref:
             at = float(ref['in']) + (start - span['start'])
-            said = spoken_seconds(words, ref, at, at + (end - start))
+            said, speech_from = spoken_seconds(words, ref, at, at + (end - start)), 'kept word times'
+            if said is None:
+                # no kept word times of this recording were handed in: hear its own sound over the stretch, never measure as if someone spoke
+                try:
+                    hear = hear or hearing()
+                    said, speech_from = heard_seconds(hear, ref, at, at + (end - start), stream), 'heard'
+                except (L.Refusal, OSError, ValueError, KeyError) as e:
+                    result['spans'].append({'verdict': 'cannot_measure', 'reasons': ['whether anyone speaks in the recording under this picture could be neither read from its kept word times nor heard (%s): a person has to look' % e],
+                                            'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened, 'converted': span['converted']})
+                    result['failed'].append(i)
+                    continue
         if said is not None and said < least_speech:
-            # the recording's own kept word times say no one speaks here: there is no mouth to match
-            result['spans'].append({'verdict': 'not_applicable', 'reasons': ['the recording has %.2f s of spoken words in this stretch (at least %g s needed): no one is speaking, so there is no mouth to match' % (said, least_speech)],
+            # the picture's own recording says no one speaks here: there is no mouth to match (a new voice over it is a voice-over)
+            state = 'voice-over' if span['converted'] else 'no one speaking'
+            result['spans'].append({'verdict': 'not_applicable', 'state': state, 'speech_from': speech_from,
+                                    'reasons': ['the recording under this picture has %.2f s of spoken words in this stretch (%s; at least %g s needed): no one is speaking, so there is no mouth to match%s' % (
+                                        said, speech_from, least_speech, ': the voice is a voice-over' if span['converted'] else '')],
                                     'spoken_seconds': round(said, 3), 'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened,
-                                    'converted': span['converted']})
+                                    'converted': span['converted'], **({'recording': {'identity': recording_of(ref), 'from': round(at, 3)}} if recording_of(ref) else {})})
             continue
         try:
             answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],
@@ -251,7 +322,7 @@ def measure_spans(request, spans, stream, edit):
         if answer['verdict'] == 'not_applicable':
             answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3)})
         if said is not None:
-            answer['spoken_seconds'] = round(said, 3)
+            answer.update({'spoken_seconds': round(said, 3), 'speech_from': speech_from})
         result['spans'].append(answer)
         if answer['verdict'] not in ('pass', 'not_applicable'):
             result['failed'].append(i)

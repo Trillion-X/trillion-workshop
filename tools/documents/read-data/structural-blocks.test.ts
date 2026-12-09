@@ -1,6 +1,6 @@
 import { describe, expect, it } from '../../../test-helpers/vitest-shim.mjs';
 import type { SceneNode } from './documents.ts';
-import { applyScenePatches } from '../do-work/apply-scene-patches.ts';
+import { applyScenePatches } from '../../edit-a-document-together/do-work/apply-scene-patches.ts';
 import {
   makeStructuralListItem,
   nestIndentableBlock,
@@ -13,7 +13,7 @@ import {
   structuralizeListBlocks,
   unwrapStructuralListItem,
 } from '../../edit-a-document-together/read-data/structural-blocks.ts';
-import { DEFAULT_STRUCTURAL_MATERIALS } from './default-structural-materials.ts';
+import { DEFAULT_STRUCTURAL_MATERIALS } from '../../edit-a-document-together/read-data/default-structural-materials.ts';
 
 const toggle = (id: string, title: string, placement?: 'body' | 'sibling'): SceneNode => ({
   id,

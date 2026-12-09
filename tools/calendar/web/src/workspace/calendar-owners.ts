@@ -15,7 +15,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { runWorkshopTool } from '../../../../workspace-screens/web/src/workspace/workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import type { Item, SourceState, Task } from './calendar-screen-core';
 import type { CalendarAccount } from './calendar-controls';
 import { pass } from '../../../../workspace-screens/web/src/workspace/account-pass';

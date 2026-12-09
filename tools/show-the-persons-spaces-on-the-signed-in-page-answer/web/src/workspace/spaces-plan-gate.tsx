@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { PricingOverlay, type PricingOverlayOffer } from '../../../../ui/show/pricing-overlay/PricingOverlay';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
-import { planNeededTitle } from './failure';
-import { PlanNeeded, postJson } from './api';
+import { planNeededTitle } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { PlanNeeded, postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { rememberSpaceInviteForCheckout } from './pending-space-invite.mjs';
 import { planCards } from '../plan-cards.mjs';
 

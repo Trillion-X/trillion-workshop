@@ -19,7 +19,7 @@
 //      later reads answer nothing held without asking until this page makes the table or asks fresh (each statement is
 //      a tool run, and a first open reads many labels).
 
-import { identityOf, type RecordsConflict, type RecordsRead, type RecordsWriteBody, type RecordsWriteReply } from './records-source.ts';
+import { identityOf, type RecordsConflict, type RecordsRead, type RecordsWriteBody, type RecordsWriteReply } from '../../../../records-door/show/records-source.ts';
 
 export type RunStatement = (sql: string, params: unknown[]) => Promise<Array<Record<string, unknown>>>;
 

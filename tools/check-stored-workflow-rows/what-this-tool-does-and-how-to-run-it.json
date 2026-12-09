@@ -2,6 +2,10 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:check-stored-workflow-rows",
         "label": "Check every stored workflow row with the workflow engine",

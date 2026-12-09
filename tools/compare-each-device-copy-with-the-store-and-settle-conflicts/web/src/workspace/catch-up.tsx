@@ -40,10 +40,10 @@ const TwoVersions = lazyPart(() => import('../../../../ui/show/catch-up/TwoVersi
 import { notificationCenter } from '../../../../ui/show/coss/notifications';
 import { onShowChange, showOf } from '../../../../ui/show/show-rules/show-of';
 import { publishSurfaceBadge } from '../../../../ui/show/surface-badges/surface-badges';
-import { discardQuietDeadLetters, onQuietDeadLettersChange, onQuietWriteRefused, onQuietWritesChange, quietDeadLetters, quietWritesAcceptedAt, quietWritesWaiting, retryQuietDeadLetters, sendQuietWritesNow } from './quiet-writes';
-import { onStoreChange } from './store-changes';
-import { postNothingRead, readJson } from './api';
-import { refusal } from './failure';
+import { discardQuietDeadLetters, onQuietDeadLettersChange, onQuietWriteRefused, onQuietWritesChange, quietDeadLetters, quietWritesAcceptedAt, quietWritesWaiting, retryQuietDeadLetters, sendQuietWritesNow } from '../../../../records-door/show/quiet-writes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
+import { postNothingRead, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { loadScreen, type EmptyScreenState } from '../../../../ui/show/screen-state';
 import { Container } from '../../../../ui/show/container';
 import data from './catch-up.json';

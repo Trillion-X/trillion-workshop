@@ -5,7 +5,12 @@
  "records": [
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/content-identity",
+      "trillion-workshop/headless-browser",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/ui"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-the-site-head",
     "label": "Read the site head",

@@ -12,7 +12,7 @@
 
 import initArrangement, { arrange_screen } from 'screen-arrangement-in-the-page';
 import { applyGroupMutationTarget, loadGroupGraphTarget } from '../../../../organize-the-sidebar/do-work/group-membership-actions';
-import { answerTarget } from './records';
+import { answerTarget } from '../../../../records-door/show/records';
 import { keepBackgroundPicture, readBackgroundPicture } from './backgrounds';
 import { answerListTargets } from './list-targets';
 import { runAddressedResourceAction } from './resource-target';

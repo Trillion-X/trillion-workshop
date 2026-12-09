@@ -11,7 +11,19 @@
  "records": [
   {
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-a-booking-page",
     "label": "Read a booking page",
@@ -434,7 +446,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:start-a-booking",
     "label": "Start a booking",
@@ -873,7 +897,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:answer-a-booking-question",
     "label": "Answer a booking question",
@@ -1306,7 +1342,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:work-out-a-bookings-window",
     "label": "Work out a booking's window",
@@ -1736,7 +1784,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-a-bookings-open-times",
     "label": "Read a booking's open times",
@@ -2181,7 +2241,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:choose-a-bookings-time",
     "label": "Choose a booking's time",
@@ -2639,7 +2711,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:check-a-booking-is-ready",
     "label": "Check a booking is ready",
@@ -3092,7 +3176,19 @@
     "published-record"
    ],
    "payload": {
-    "uses_tools": [],
+    "uses_tools": [
+      "trillion-workshop/ask-questions-sort-answers-follow-up",
+      "trillion-workshop/book-time",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/formula-engine",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/query-and-change-list-rows",
+      "trillion-workshop/run-sql-in-my-database",
+      "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/screen-arrangement",
+      "trillion-workshop/ui",
+      "trillion-workshop/workflows"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:keep-a-made-booking",
     "label": "Keep a made booking",

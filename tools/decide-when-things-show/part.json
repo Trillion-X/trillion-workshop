@@ -4,7 +4,10 @@
     "read-data/show-rules-store.mjs",
     "read-data/account-facts.mjs",
     "read-data/declared-controls.mjs",
-    "read-data/record-sharing.json"
+    "read-data/record-sharing.json",
+    "web/src/workspace/show-rules-map.mjs",
+    "web/src/workspace/show-rules.mjs",
+    "web/src/workspace/show-rules-live.ts"
   ],
   "exports": {
     "open-choices.json": "read-data/open-choices.json"

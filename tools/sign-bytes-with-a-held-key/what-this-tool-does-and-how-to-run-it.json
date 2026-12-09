@@ -5,6 +5,17 @@
   "records": [
     {
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows"
+        ],
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",

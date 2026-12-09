@@ -71,7 +71,8 @@
     "read-data/row-record-address.d.mts",
     "do-work/field-kind-migration.mjs",
     "source-data/field-kind-primitives.json",
-    "do-work/field-kind-migration-run.mjs"
+    "do-work/field-kind-migration-run.mjs",
+    "show/workspace/list-rules.ts"
   ],
   "imported_by": [
     "Trillion-X/trillion-apps"

@@ -21,7 +21,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import type { GuideField } from '../../../../ui/show/coss/guide';
-import { boundToolInput, referenceFileValues, toolInputBindings } from './file-input-bindings.mjs';
+import { boundToolInput, referenceFileValues, toolInputBindings } from '../../../../browse-and-upload-my-files/web/src/workspace/file-input-bindings.mjs';
 import { recordPart, validRecordField, type RecordFrom, type RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
 
 type RecordPart = 'id' | 'title' | 'list_id';

@@ -161,7 +161,7 @@ test('the shipped types: switched off and on as the person\'s starting switch, n
   const back = await run('switch-a-kept-show-type', { use: { type: id, on: true } }, record.value);
   assert.equal(back.error, undefined);
   assert.ok(back.result.in_use.includes(id));
-  assert.equal(kept(back.result).value.starting[id], undefined, 'switched back on by leaving the default to say');
+  assert.equal(kept(back.result).value.starting?.[id], undefined, 'switched back on by leaving the default to say');
 });
 
 test('a shipped type is not taken away; a person\'s own copy of one is, and the shipped one comes back as switched', async () => {

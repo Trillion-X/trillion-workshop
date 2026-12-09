@@ -19,11 +19,11 @@
 // - Recovering an interrupted publication and swapping the new generation in hold the published folder's own lock
 //   (compiled-modules.mjs withPublishedModules), taken inside the target ownership, so readers wait only for the swap.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { ENGINE_REPOSITORIES, engineRepositoryOf, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
-import { BUILT_CRATES_FOLDER, COMPILED_MODULES, ENGINE_COMPONENTS, PAGE_COMPILED_MODULES, TOOLS, WORKSHOP, committedModulesCurrent, compiledFileIdentities, crateSourceFingerprint, recoverCompiledModulePublication, withPublishedModules } from './compiled-modules.mjs';
+import { BUILT_CRATES_FOLDER, COMPILED_MODULES, PAGE_COMPILED_MODULES, TOOLS, WORKSHOP, committedModulesCurrent, compiledFileIdentities, crateSourceFingerprint, recoverCompiledModulePublication, withPublishedModules } from './compiled-modules.mjs';
 import { verifyEngineToolData } from './verify-engine-tool-data.mjs';
 
 // One existing target ownership scope covers source validation, every crate and
@@ -31,7 +31,7 @@ import { verifyEngineToolData } from './verify-engine-tool-data.mjs';
 // acquiring ownership and does not delete or rebuild that completed output.
 await withCrateBuilds(async builds => {
   await withPublishedModules(recoverCompiledModulePublication);
-  const crateRows = [...COMPILED_MODULES, ...PAGE_COMPILED_MODULES, ...ENGINE_COMPONENTS].filter(row => row.crate);
+  const crateRows = [...COMPILED_MODULES, ...PAGE_COMPILED_MODULES].filter(row => row.crate);
   // Each crate's closure comes from its own workspace's resolution (an engine crate resolves in the engine's workspace).
   const metadataOf = new Map();
   const crateDirSet = new Set();
@@ -114,11 +114,9 @@ await withCrateBuilds(async builds => {
   const previous = join(stage, 'previous');
   let retainStage = false;
   try {
-    // Preserve entries this builder does not own, including unrelated siblings.
-    if (existsSync(BUILT_CRATES_FOLDER)) cpSync(BUILT_CRATES_FOLDER, next, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
-    else mkdirSync(next);
-    if (!lstatSync(next).isDirectory()) throw new Error('The compiled-module output must be an owned directory');
-    for (const folder of new Set(crateRows.map(row => row.folder))) rmSync(join(next, folder), { recursive: true, force: true });
+    // A generation holds exactly the files its fingerprint names (the push gate refuses any other file in the folder), so it
+    // starts empty: a folder no row builds any more (workflow-component, Dec 9 2026) leaves with the generation that drops it.
+    mkdirSync(next);
     for (const { crate, cargoArgs, folder, target } of crateRows) {
       mkdirSync(join(next, folder), { recursive: true });
       if (target) {

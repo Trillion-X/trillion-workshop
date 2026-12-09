@@ -50,13 +50,13 @@ import type { GuideAction, GuideDescription, GuideRow, GuideSection } from '../.
 import type { ThreadPost } from '../../../../ui/show/coss/thread';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { postJson, readAnswer, readJson } from './api';
+import { postJson, readAnswer, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { IsolatedModuleSurface } from '../../../../ui/show/isolated-module-surface/IsolatedModuleSurface';
 import { lessonPracticeLabel, moduleSurfaceRequest, moduleSurfaceRequestCanRetry, moduleSurfaceScopeKey, validateModuleSurfaceRequests } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { runAddressedResourceAction } from './resource-target';
 import { guideScreen, LOCAL, type Act } from './guide-screen';
 import { communityPlacesOf, toolPlace, type Post, type Event, type TribeMember, type Tribe, type FoundTool, type CommunityView } from './community-places';
-import { goTo, openScreen } from './open-screen';
+import { goTo, openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenState, type EmptyScreenState } from '../../../../ui/show/screen-state';
 

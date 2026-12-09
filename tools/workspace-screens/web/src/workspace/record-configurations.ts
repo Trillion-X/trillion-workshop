@@ -1,6 +1,6 @@
 // Transport for the shared configuration controller. The account boundary and
 // original sharing owner authorize every read/write for the UI and AI alike.
-import {readJson} from './api';
+import {readJson} from '../../../../send-requests-to-an-engine/show/workspace/api';
 import {notify} from '../../../../ui/show/coss/notifications';
 import type {ConfigurationRecord, ConfigurationSource} from '../../../../keep-lists-of-rows/read-data/configuration-controller.mjs';
 

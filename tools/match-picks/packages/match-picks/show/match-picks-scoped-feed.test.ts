@@ -1,65 +1,17 @@
 // packages/match-picks/show/match-picks-scoped-feed.test.ts
 //
-// L126 read-path regression guard: `things-to-store-and-run.json`'s
-// `package::match-picks::input::published-records` descriptor was repointed off
-// the raw 34.7MB `published-records` aggregate onto the scoped
-// `record_from_matching_records` json_array sink
-// `package::match-picks::match-picks-owned-feed`. That sink matches every record
-// whose ADDRESS contains "match-picks::" — every record this package publishes
-// (match/pick/result rows) — delivering rows shaped `{record:{address},payload}`,
-// the same shape every other scoped sink emits (see live-match-score,
+// L126 read-path regression guard. A scoped feed delivers every record this package publishes (match/pick/result rows)
+// shaped `{record:{address},payload}`, the same shape every other scoped sink emits (see live-match-score,
 // service-connections, vision-board).
 //
 // `readMatchPicksState` (read-match-picks.ts) never reads `row.address` — it only
 // reads `row.payload ?? row.value ?? row` and discriminates by `payload.kind` —
 // so the wider address-scoped feed still decodes correctly into matches/picks/
-// results. Proven end-to-end against the REAL manifest data below.
+// results. The package manifest that wired the sink (packages/match-picks/things-to-store-and-run.json of the retired
+// bitfield-packages tree) was never carried into the Workshop, so its wiring checks went with it (dec8-g10, Dec 9 2026).
 
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { readMatchPicksState } from '../../../read-data/read-match-picks';
-
-interface ManifestThing {
-  type: string;
-  address: string;
-  payload?: unknown;
-  payload_bytes?: {
-    value_to_bytes?: string;
-    rows?: { match?: Array<{ path: string[]; contains?: string; not_equals?: unknown }> };
-  };
-}
-
-const manifest = JSON.parse(
-  readFileSync(join(__dirname, '..', 'things-to-store-and-run.json'), 'utf8'),
-) as { things: ManifestThing[] };
-
-const ownedFeedSink = manifest.things.find(
-  (t) => t.type === 'record_from_matching_records' && t.address === 'package::match-picks::match-picks-owned-feed',
-);
-const publishedRecordsInput = manifest.things.find(
-  (t) => t.type === 'record' && t.address === 'package::match-picks::input::published-records',
-);
-
-describe('match-picks manifest is wired onto the scoped owned-feed sink (L126)', () => {
-  it('the match-picks-owned-feed record_from_matching_records sink exists, emits json_array, scopes by address segment', () => {
-    expect(ownedFeedSink).toBeDefined();
-    expect(ownedFeedSink?.payload_bytes?.value_to_bytes).toBe('json_array');
-    const addressMatch = ownedFeedSink?.payload_bytes?.rows?.match?.find((m) => m.path.join('.') === 'record.address');
-    expect(addressMatch?.contains).toBe('match-picks::');
-  });
-
-  it('the published-records input descriptor points at the scoped sink as json, not the raw cell_table aggregate', () => {
-    expect(publishedRecordsInput).toBeDefined();
-    const payload = publishedRecordsInput?.payload as {
-      selected_payload?: { value_address_label?: string; value?: { source_bytes?: { bytes_to_value?: string } } };
-      value_address_label?: string;
-    };
-    expect(payload.selected_payload?.value_address_label).toBe('package::match-picks::match-picks-owned-feed');
-    expect(payload.selected_payload?.value?.source_bytes?.bytes_to_value).toBe('json');
-    expect(payload.value_address_label).toBeUndefined();
-  });
-});
 
 describe('a synthetic scoped-feed row decodes through readMatchPicksState (shape compatibility proof)', () => {
   it('extracts pick-match / match-pick / match-pick-result from the {record:{address},payload} shape', () => {

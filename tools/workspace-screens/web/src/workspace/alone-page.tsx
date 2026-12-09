@@ -59,10 +59,10 @@ import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store
 import { Button, Container, NamedIcon, Text } from '../../../../ui';
 import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import type { ScreenRow } from './offered-screens';
-import { screenMountFor } from './open-screen';
-import type { Unmount } from './lazy-screen';
+import { screenMountFor } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { keepNextCommitment, type CommitmentReach } from './keep-next-commitment';
-import { newRunKey, runWorkshopTool } from './workshop-tool-api';
+import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import settings from '../alone-page.json';
 import { PANEL_SHORTCUT_EVENT } from './panel-shortcut';
 import { PANEL_SETTINGS_EVENT } from './panel-settings';
@@ -72,7 +72,7 @@ import { answerHost, hostChannel, tellHost } from './host-channel';
 import { deviceIdOf, keepNotices } from './alone-notices.mjs';
 import { receiveDeviceNotices } from './menu-device-notices.mjs';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
-import { setLiveChangesOffered } from './store-changes';
+import { setLiveChangesOffered } from '../../../../records-door/show/store-changes';
 import './alone-page.css';
 
 type Asked = { id: string; input?: Record<string, unknown> };

@@ -8,12 +8,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
 
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const here = join(folder, 'test');
 const rows = JSON.parse(readFileSync(join(folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8')).records.map(record => record.payload);
-const python = process.env.WORKSHOP_TEST_PYTHON;
-assert.ok(python, 'Run the owned Python test-environment setup and supply its verified WORKSHOP_TEST_PYTHON binding.');
+// The declared test environment (test-helpers/python-environment.mjs): it throws, naming the setup to run, when it is missing.
+const python = pythonForTests();
 
 test('each row runs on the person\'s computer and names a script that exists', () => {
   assert.deepEqual(rows.map(row => row.id), ['tool:say-lines-in-a-candidate-voice-model', 'tool:score-how-alike-lines-sound-to-a-reference-voice', 'tool:render-music-note-events-to-a-test-wav',

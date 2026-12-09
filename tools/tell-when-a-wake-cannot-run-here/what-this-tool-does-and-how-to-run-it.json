@@ -11,6 +11,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:tell-when-a-wake-cannot-run-here",
         "label": "Tell when a switched-on wake's tool cannot run on this computer",
@@ -472,6 +475,9 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/run-sql-in-my-database"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-the-first-byte-of-a-share-link",
         "label": "Read the first byte of a share link",

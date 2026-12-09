@@ -20,8 +20,8 @@
 import { mountIntoContentHost } from '../../../../sidebar/show/content-host';
 import { mountProjectTree, type ProjectTreeItem, type ProjectTreeOptions } from '../../../../ui/show/coss/project-tree';
 import { rowsInside } from '../action-folders.mjs';
-import { postJson, readJson } from './api';
-import { onStoreChange } from './store-changes';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import words from './send-actions.json';
 
 export type SendAction = { id: string; label: string; words: string; folder: string | null; workflow?: { workflow_id: string } };

@@ -37,12 +37,12 @@ import { loadScreen } from '../../ui/show/screen-state';
 import workLooks from '../../screen-look/show/work-state-looks.json';
 import { branchOf, joinRecords, valueAt } from '../read-data/join-records.mjs';
 import settings from '../read-data/work-map-sources.json';
-import providerNames from '#workspace/activity-providers.json';
-import { readJson } from '#workspace/api.ts';
-import { refusal } from '#workspace/failure.ts';
-import { openScreen, openScreenOn } from '#workspace/open-screen.ts';
+import providerNames from '../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
+import { readJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
+import { refusal } from '../../say-why-a-call-failed/show/workspace/failure.ts';
+import { openScreen, openScreenOn } from '../../organize-the-sidebar/show/workspace/open-screen.ts';
 import { recordFilter } from '../../formula-engine/show/record-filter.ts';
-import { AI_WORK, onStoreChange } from '#workspace/store-changes.ts';
+import { AI_WORK, onStoreChange } from '../../records-door/show/store-changes.ts';
 
 type Source = { id: string; icon?: string; start_from?: boolean; opens?: { surface: string; input?: Record<string, string[]> } };
 type Node = { id: string; source: string; kind: string; icon?: string; title: string; detail: string; at?: string; status?: string; who?: string; root?: boolean; row?: Record<string, unknown> };

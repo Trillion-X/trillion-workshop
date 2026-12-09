@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { readExportArtifact } from './MediaOutputPanel';
 
-const source = readFileSync(
-  join(process.cwd(), 'packages/media-composition/show/components/MediaOutputPanel.tsx'),
-  'utf8',
-);
+// The panel's sender comes from the retired bitfield entry scope, which this tree does not hold and this test never calls.
+vi.mock('@/packages/media-composition/.bitfield-entry-scope/media-composition/runtime-kit', () => ({ sendRequestToBitfieldTarget: vi.fn() }));
+
+const source = readFileSync(join(__dirname, 'MediaOutputPanel.tsx'), 'utf8');
 
 describe('media export visible copy boundary', () => {
   it('routes raw renderer failures through the shared plain-language gate', () => {

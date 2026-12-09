@@ -66,7 +66,7 @@ import {
 } from '../../ui/show/composition-scene-style';
 import { mountedSurfaceRegistry } from '../../ui/show/mounted-surface-registry';
 import { useBitfieldData } from '#workspace-records';
-import { readQuietDeviceDraft, keepQuietDeviceDraft, forgetQuietDeviceDraftIfValue } from '#workspace/quiet-writes.ts';
+import { readQuietDeviceDraft, keepQuietDeviceDraft, forgetQuietDeviceDraftIfValue } from '../../records-door/show/quiet-writes.ts';
 import { SourceBytesScreenMount } from '../../ui';
 import {
   canvasGridPosition,

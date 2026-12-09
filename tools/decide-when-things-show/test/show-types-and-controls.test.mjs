@@ -12,7 +12,7 @@ import simpleWorkspace from './fixtures/simple-workspace-profile.json' with { ty
 import accountFactsData from '../read-data/work-for-ais.json' with { type: 'json' };
 import openChoices from '../read-data/open-choices.json' with { type: 'json' };
 import trayData from './fixtures/tray.json' with { type: 'json' };
-import paletteData from './fixtures/command-palette.json' with { type: 'json' };
+import paletteData from '../../find-anything-from-one-box/show/workspace/command-palette.json' with { type: 'json' };
 import { readdirSync } from 'node:fs';
 import { accountFacts } from '../read-data/account-facts.mjs';
 import { changedRecord, givenEditRules, givenRules, heldTypes, showDecision, typesOf, withChanges } from '../../set-up-my-account/read-data/show-rules.mjs';

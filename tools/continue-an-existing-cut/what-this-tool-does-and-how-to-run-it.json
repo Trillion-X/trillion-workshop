@@ -11,6 +11,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/track-and-compare-movement"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:continue-an-existing-cut",
         "label": "Continue an existing cut from its preserved request",
@@ -75,14 +83,6 @@
           "say": "Run inspect first. Review existing artifacts before deciding to build. Preserve the original request and made_by_run. Use timeline to measure the already saved plan; build only after review and only when no final exists. The resulting cut still needs the original workflow's remaining review and delivery steps. This handback adds no computer permission; use an already authorized native host or a committed source step through check-a-commit-in-a-clean-checkout."
         },
         "result_selector": "$.result",
-        "uses_tools": [
-          "trillion-workshop/assemble-a-plan-into-a-cut",
-          "trillion-workshop/check-a-commit-in-a-clean-checkout",
-          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
-          "trillion-workshop/render-a-motion-graphics-overlay",
-          "trillion-workshop/media-composition",
-          "trillion-workshop/live-namespace"
-        ],
         "licence_class": "licence:maker-own",
         "placements": [
           "placement:your-computer"
@@ -101,6 +101,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/track-and-compare-movement"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:compare-a-built-cut-to-its-kept-storyboard",
         "label": "Compare a final cut layout with its kept storyboard",
@@ -170,6 +178,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/track-and-compare-movement"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:prepare-a-corrected-cut-revision",
         "label": "Prepare a corrected revision of the same cut",
@@ -222,10 +238,6 @@
           "say": "Review the declared correction first. Preserve the old request and artifacts for any in-flight keeper, then inspect the new job and prepare its pinned runtime before layout. This creates no workflow run and grants no new access."
         },
         "result_selector": "$.result",
-        "uses_tools": [
-          "trillion-workshop/continue-an-existing-cut",
-          "trillion-workshop/check-a-commit-in-a-clean-checkout"
-        ],
         "licence_class": "licence:maker-own",
         "placements": [
           "placement:your-computer"
@@ -244,6 +256,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/track-and-compare-movement"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:prepare-a-compiled-cut-checkpoint",
         "label": "Continue from a completed cut checkpoint",
@@ -287,11 +307,6 @@
           "say": "Review the copied dependency and correction manifest. Keep and review the corrected storyboard before build-checkpoint. All original downstream checks and delivery steps remain required. Execute through an already authorized native host or a source-pinned check-a-commit-in-a-clean-checkout step."
         },
         "result_selector": "$.result",
-        "uses_tools": [
-          "trillion-workshop/assemble-a-plan-into-a-cut",
-          "trillion-workshop/check-a-commit-in-a-clean-checkout",
-          "trillion-workshop/media-composition"
-        ],
         "licence_class": "licence:maker-own",
         "placements": [
           "placement:your-computer"
