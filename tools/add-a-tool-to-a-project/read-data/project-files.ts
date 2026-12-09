@@ -125,6 +125,17 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
     if (sourcePath && (target === '.' || target === '..' || target.startsWith('../') || source.startsWith(target + '/'))) {
       throw new Error(source + '/' + file + ': dependency path needs an enclosing or outside source: ' + path);
     }
+    // A copied project's own record is the source of truth for its layout. A
+    // relative dependency may reach a copy nested below a sibling directory,
+    // not the entire sibling directory. Select the most specific recorded
+    // source place before using the conventional tools-folder fallback.
+    const recordedFolder = [...new Set(Object.values(imports))]
+      .filter(folder => folder !== source && withinSource(folder, target) !== null)
+      .sort((a, b) => b.length - a.length || a.localeCompare(b))[0];
+    if (recordedFolder !== undefined) {
+      requests.push({ request, path, folder: recordedFolder, rest: target.slice(recordedFolder.length), kind: 'tool', target });
+      continue;
+    }
     if (sourcePath && source !== '.' && (!target.startsWith(top) || target.length === top.length)) {
       // A manifest path names the dependency's actual directory, including a standalone
       // source beyond sibling tools. The existing pinned-source copy graph owns it.
