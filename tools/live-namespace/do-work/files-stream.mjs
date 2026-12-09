@@ -1307,6 +1307,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       else response.writeHead(502).end();
     }
   });
+  // A reader such as ffmpeg opens its inputs at the start and may read the second one many seconds later (a lay run reads a 222 MB video for 44 s before it reads its sound): node's 5 s idle limit closed that connection and the late read failed with an I/O error (space-and-editing T11, Dec 9 2026). This server is local and ends with its caller, so an idle connection may wait.
+  server.keepAliveTimeout = 10 * 60 * 1000;
+  server.headersTimeout = server.keepAliveTimeout + 1000;
   // Every hold of this stream ends (its owner calls this when the stream ends).
   const releaseAll = () => Promise.all([...holding].map(releaseHold));
   return { server, route, releaseAll };
