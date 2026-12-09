@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1586,
+  "total": 1580,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -1144,18 +1144,8 @@
     },
     {
       "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/do-work/controls-check.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
-    },
-    {
-      "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/do-work/controls-check.mjs",
       "spec": "../../shared-code/src/workspace/screens.mjs",
       "to": "tools/shared-code/src/workspace/screens.mjs"
-    },
-    {
-      "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/scripts/waiting-controls.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
     },
     {
       "from": "tools/check-that-everything-waiting-on-a-person-reaches-them/scripts/waiting-controls.mjs",
@@ -1889,11 +1879,6 @@
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/addresses.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/addresses.mjs"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
     },
@@ -1931,11 +1916,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/records",
       "to": "tools/workspace-screens/web/src/workspace/records.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/screens.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/screens.mjs"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
@@ -5440,7 +5420,7 @@
     {
       "from": "tools/send-to-trillion-from-my-browser/src/plan-offer.tsx",
       "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/workspace-screens/web/src/plan-needs.mjs"
+      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
     },
     {
       "from": "tools/send-to-trillion-from-my-browser/src/popup.tsx",
@@ -5460,7 +5440,7 @@
     {
       "from": "tools/send-to-trillion-from-my-browser/src/trillion.mjs",
       "spec": "../../workspace-screens/web/src/plan-needs.mjs",
-      "to": "tools/workspace-screens/web/src/plan-needs.mjs"
+      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs"
     },
     {
       "from": "tools/serve-and-publish-a-package-sets-public-app/processes/ask-the-host-provider-for-a-certificate.mjs",
@@ -7064,11 +7044,6 @@
     },
     {
       "from": "tools/tell-one-person-something-through-every-way-they/read-data/tell-the-person.mjs",
-      "spec": "../../hand-off-jobs-between-agents/src/workspace/addresses.mjs",
-      "to": "tools/hand-off-jobs-between-agents/src/workspace/addresses.mjs"
-    },
-    {
-      "from": "tools/tell-one-person-something-through-every-way-they/read-data/tell-the-person.mjs",
       "spec": "../../tell-the-person-something-on-all-of-their-own-phones-computers/src/tell-devices.mjs",
       "to": "tools/tell-the-person-something-on-all-of-their-own-phones-computers/src/tell-devices.mjs"
     },
@@ -7583,11 +7558,6 @@
       "to": "tools/render-a-workflow-file-from-its-row/read-data/render.mjs"
     },
     {
-      "from": "tools/workspace-pieces/scripts/build-owned-workspace-pages.mjs",
-      "spec": "../../workspace-screens/web/scripts/parts-are-tools.mjs",
-      "to": "tools/workspace-screens/web/scripts/parts-are-tools.mjs"
-    },
-    {
       "from": "tools/workspace-screens/show/menu-bar-boot.ts",
       "spec": "../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
@@ -7931,6 +7901,129 @@
       "from": "tools/write-from-a-recipe/packages/content-generation/do-work/review-required-verdicts.mjs",
       "spec": "../../../../shared-code/packages/ask-a-small-model-for-a-verdict/do-work/judge-content.mjs",
       "to": "tools/shared-code/packages/ask-a-small-model-for-a-verdict/do-work/judge-content.mjs"
+    }
+  ],
+  "_what_compiled_edges": "Imports the Workshop's page build compiles into a page that no file scan sees, because the page build's shell homes (tools/workspace-pieces/scripts/workshop-shell-homes.json) answer them with another tool's file: the importing file names a path that does not exist where it says, and the page gets the web shell's or another tool's file instead. tools/workspace-pieces/scripts/build-owned-workspace-pages.mjs reads this list with `edges` and fails a page build that compiles any other import past an owner's public files. The list only shrinks; the outcome is none.",
+  "compiled_edges": [
+    {
+      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
+      "spec": "./api",
+      "to": "tools/workspace-screens/web/src/workspace/api.ts"
+    },
+    {
+      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
+      "spec": "./device-copy",
+      "to": "tools/workspace-screens/web/src/workspace/device-copy.ts"
+    },
+    {
+      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
+      "spec": "./failure",
+      "to": "tools/workspace-screens/web/src/workspace/failure.ts"
+    },
+    {
+      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
+      "spec": "./quiet-writes",
+      "to": "tools/workspace-screens/web/src/workspace/quiet-writes.ts"
+    },
+    {
+      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
+      "spec": "./store-changes",
+      "to": "tools/workspace-screens/web/src/workspace/store-changes.ts"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "../graph-board-source.mjs",
+      "to": "tools/workspace-screens/web/src/graph-board-source.mjs"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "../work-title.mjs",
+      "to": "tools/workspace-screens/web/src/work-title.mjs"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./activity-trace-view.mjs",
+      "to": "tools/workspace-screens/web/src/workspace/activity-trace-view.mjs"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./api",
+      "to": "tools/workspace-screens/web/src/workspace/api.ts"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./board-of",
+      "to": "tools/workspace-screens/web/src/workspace/board-of.tsx"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./failure",
+      "to": "tools/workspace-screens/web/src/workspace/failure.ts"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./job-run.json",
+      "to": "tools/workspace-screens/web/src/workspace/job-run.json"
+    },
+    {
+      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
+      "spec": "./store-changes",
+      "to": "tools/workspace-screens/web/src/workspace/store-changes.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./failure",
+      "to": "tools/workspace-screens/web/src/workspace/failure.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./instant-screen",
+      "to": "tools/workspace-screens/web/src/workspace/instant-screen.tsx"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./job-runs-later",
+      "to": "tools/workspace-screens/web/src/workspace/job-runs-later.tsx"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./mentions",
+      "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./screens.mjs",
+      "to": "tools/workspace-screens/web/src/workspace/screens.mjs"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./send-choices",
+      "to": "tools/workspace-screens/web/src/workspace/send-choices.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./send-message",
+      "to": "tools/workspace-screens/web/src/workspace/send-message.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./snippets",
+      "to": "tools/workspace-screens/web/src/workspace/snippets.ts"
+    },
+    {
+      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
+      "spec": "./workshop-tool-api",
+      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
+    },
+    {
+      "from": "tools/keep-lists-of-rows/read-data/saved-view-engine.mjs",
+      "spec": "../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs",
+      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
+    },
+    {
+      "from": "tools/screen-looks/read-data/look-over-time.mjs",
+      "spec": "../../run-work-later-or-on-a-repeat/do-work/timed-action.mjs",
+      "to": "tools/run-work-later-or-on-a-repeat/do-work/timed-action-in-a-page.mjs"
     }
   ]
 }

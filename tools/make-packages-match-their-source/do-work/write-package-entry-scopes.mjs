@@ -12,7 +12,7 @@ import path from 'node:path';
 // calls writeScope: as a `const` below that run it sat in the temporal dead zone and the
 // first real ship run died with "Cannot access before initialization" (2026-09-05).
 const esbuildImplicitExtensions = new Set(['.tsx', '.ts', '.jsx', '.js', '.css', '.json']);
-const root = process.cwd();
+const root = path.resolve(process.env.WF_WORK_PLACE ?? '.');
 const packagesRoot = path.join(root, 'packages');
 const sharedScopeBinding = JSON.parse(await readFile(path.join(root, 'package-entry-scope-binding.json'), 'utf8')).scope_binding;
 const selectedPackages = selectedNames(process.env.BITFIELD_PACKAGE_NAMES, 'BITFIELD_PACKAGE_NAMES');

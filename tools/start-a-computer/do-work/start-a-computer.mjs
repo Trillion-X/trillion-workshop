@@ -378,6 +378,10 @@ export async function buildOnTheComputer(machine, unit, held = {}, run = onMachi
  * (settings.json `prebuilt_store`, `~` being this computer's home). */
 export const prebuiltStore = () => SETTINGS.prebuilt_store.replace(/^~(?=\/)/, homedir());
 
+/** Where the computer running an apply keeps its commits-only copy of each repository a row's unit names: the folder `repositories`
+ * beside its prebuilt store, read to see that a pinned commit is in the repository its row names. */
+export const repositoryCache = () => resolvePath(dirname(prebuiltStore()), 'repositories');
+
 /** Place a program built elsewhere: the file named by its BLAKE3 in this computer's store is checked against that name, sent on
  * the SSH channel's standard input and kept at `builds/<commit>/<program>` once its sha256 there is the sent bytes' (a cut-off
  * copy is never a build), then `current` moves to it with one rename. A commit already placed with those bytes is only made

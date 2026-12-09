@@ -31,7 +31,7 @@ import sys
 # This file lives inside the `st` package, and st/platform.py would shadow
 # the stdlib `platform` module if our own directory stayed on sys.path[0].
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:] = [p for p in sys.path if os.path.abspath(p or os.getcwd()) != _HERE]
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or os.environ.get("WF_WORK_PLACE") or ".") != _HERE]
 
 import re  # noqa: E402
 import shutil  # noqa: E402
@@ -241,7 +241,7 @@ def workspace_home(start=None, homes=None):
     from then on every showtime command run in that project uses it without any variable.
     The search stops at any home folder (home_folders): their .showtime is the default home."""
     try:
-        d = Path(start or os.getcwd()).resolve()
+        d = Path(start or os.environ.get("WF_WORK_PLACE") or ".").resolve()
         tops = list(homes) if homes is not None else home_folders()
         tops = [Path(t).resolve() for t in tops]
     except OSError:
@@ -800,7 +800,7 @@ def mark_home(home: Path) -> None:
 def start_background(args: list, env: dict) -> int:
     from st import runs
     try:
-        data = runs.start(args, cwd=os.getcwd(), env=env, source=os.environ.get("SHOWTIME_RUN_SOURCE", "cli"))
+        data = runs.start(args, cwd=os.path.abspath(os.environ.get("WF_WORK_PLACE") or "."), env=env, source=os.environ.get("SHOWTIME_RUN_SOURCE", "cli"))
     except OSError as e:
         sys.stderr.write("%s could not start a background run: %s\n  why: showtime keeps runs in %s\n"
                          "  fix: check that folder is writable (`showtime doctor`), or run the command without "

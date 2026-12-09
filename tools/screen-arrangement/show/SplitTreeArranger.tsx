@@ -13,10 +13,9 @@ import type { LeafNode, SplitNode, SplitTreeNode, TabMeta } from '../read-data/l
 import { chromeZoneVisible } from '../read-data/chrome-visibility'
 import { regionZoneVisible, zoneControl } from '../read-data/region-chrome'
 import { containerRegion } from '../read-data/region-address'
-import { isPaneDragTarget, TAB_EDGE_DROP_PX } from './region-drop-intents'
+import { isOverChildDropOwner, isPaneDragTarget, TAB_EDGE_DROP_PX } from './region-drop-intents'
 import { layoutBoundsWithin } from './layout-bounds'
 import { controlShown, useShowChange } from '../../ui/show/show-rules/show-of'
-import { isOverSelectedRecordDropOwner } from '../../ui/show/selection'
 import { hasPlaceableSurface, readPlaceableSurfaceTab } from './placeable-surface-drag'
 import { ArrangementNavigator } from './ArrangementNavigator'
 import { useSwitchLayoutPastEdge } from './continuous-layout-navigation'
@@ -399,7 +398,7 @@ function SplitTreeArrangerMoving({
         data-arranger="split-tree"
         data-arrangement-placing={drag?.draggingId || tab?.draggingTabId || placeableDragging ? 'true' : undefined}
         onDragOverCapture={(event) => {
-          if (isOverSelectedRecordDropOwner(event.dataTransfer, event.clientX, event.clientY)) {
+          if (isOverChildDropOwner(event.dataTransfer, event.clientX, event.clientY)) {
             setPlaceableDragging(false)
             return
           }
@@ -979,7 +978,7 @@ function LeafView({
     // synthetic capture handler does not cross that root, but DOM capture does.
     const onEdgeDragOver = (event: DragEvent) => {
       if (!isPaneDragTarget(pane, event.target)) return
-      if (event.dataTransfer && isOverSelectedRecordDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
+      if (event.dataTransfer && isOverChildDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
       const edge = paneEdgeAt(pane, event.clientX, event.clientY)
       if (!edge) return
       const types = Array.from(event.dataTransfer?.types ?? [])
@@ -1001,7 +1000,7 @@ function LeafView({
     }
     const onEdgeDrop = (event: DragEvent) => {
       if (!isPaneDragTarget(pane, event.target)) return
-      if (event.dataTransfer && isOverSelectedRecordDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
+      if (event.dataTransfer && isOverChildDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
       const edge = paneEdgeAt(pane, event.clientX, event.clientY)
       if (!edge || !event.dataTransfer) return
       const types = Array.from(event.dataTransfer.types)
@@ -1042,7 +1041,7 @@ function LeafView({
     draggable: false, // drag is started by a chrome/handle inside the container
     onDragOverCapture: (e: React.DragEvent) => {
       if (!isPaneDragTarget(e.currentTarget as HTMLElement, e.target)) return
-      if (isOverSelectedRecordDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
+      if (isOverChildDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
       if (disableEdgeUI) return
       const hasContainer = e.dataTransfer.types.includes('application/x-container-id')
       const hasTab = e.dataTransfer.types.includes('application/x-tab-id')
@@ -1082,7 +1081,7 @@ function LeafView({
     // Accept drops in bubble phase for both tabs and containers
     onDragOver: (e: React.DragEvent) => {
       if (!isPaneDragTarget(e.currentTarget as HTMLElement, e.target)) return
-      if (isOverSelectedRecordDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
+      if (isOverChildDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
       const t = e.dataTransfer.types
       if (t.includes('application/x-tab-id') || t.includes('application/x-container-id') || hasPlaceableSurface(e.dataTransfer)) {
         e.preventDefault()
@@ -1106,7 +1105,7 @@ function LeafView({
     onDragEnterCapture: (_e: React.DragEvent) => {},
     onDropCapture: (e: React.DragEvent) => {
       if (!isPaneDragTarget(e.currentTarget as HTMLElement, e.target)) return
-      if (isOverSelectedRecordDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
+      if (isOverChildDropOwner(e.dataTransfer, e.clientX, e.clientY)) return
       // Run before children to avoid content stealing the drop.
       const types = e.dataTransfer.types
       const hasTab = types.includes('application/x-tab-id')

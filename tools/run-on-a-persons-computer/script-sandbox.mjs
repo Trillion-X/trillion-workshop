@@ -5,11 +5,14 @@
 //   hand it. Used by anything that runs user scripts on this computer.
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. Two walls around the child. It is started through confined-run.mjs (`read-only` tier: a deny-default Seatbelt profile,
-//      no writes, no network), the one owner of starting a program inside the OS sandbox, from a Node binary whose BLAKE3 is
-//      pinned (computer/script-sandbox.json `node`). Inside that, Node's permission model refuses files, child processes, workers,
+//   1. Two walls around the child. The OS wall comes from whoever starts it (`start`): a host that is not itself sandboxed
+//      starts it through confined-run.mjs (`confinedStart`: the `read-only` tier, no writes, no network), the one owner of
+//      starting a program inside the OS sandbox; an engine's tool run is already inside its row's containment (no network,
+//      no writes outside its private folders), and macOS refuses a second Seatbelt profile inside a sandboxed process
+//      (sandbox_apply: Operation not permitted), so tool:run-a-script starts the child directly from the run's own pinned Node
+//      (run-a-script.mjs). Inside that, Node's permission model refuses files, child processes, workers,
 //      addons and wasi (no allow flags), so the process refuses them even if the OS wall were missing. The child's environment is
-//      the confined environment allowlist. Inside the child, the script runs in a vm context whose global has no prototype, and `pm` is built
+//      the confined environment allowlist, or empty. Inside the child, the script runs in a vm context whose global has no prototype, and `pm` is built
 //      inside that context from one string-only host call, so no object of the child or Node reaches the script. The vm context
 //      keeps the script's realm clean; the process permission is the boundary, not the vm.
 //   2. A finite wall clock by default (computer/script-sandbox.json limits); a child still running is killed.
@@ -37,6 +40,9 @@ function stripFileBodies(request, kinds) {
   return request;
 }
 
+/** A refusal of a limit: it ends the run with its own words, so a script cannot catch it and carry on past the limit. */
+const refusal = words => Object.assign(new Error(words), { limit: true });
+
 /** The host side of each capability, over the objects the caller handed in. Returns an async function(kind, args) → value. */
 export function makeHostCalls({ settings = sandboxSettings(), files = null, cookies = null, sendRequest = null, loadPackage = null, setCookie = null, callTool = null } = {}) {
   const caps = settings.capabilities;
@@ -48,6 +54,7 @@ export function makeHostCalls({ settings = sandboxSettings(), files = null, cook
     if (real !== root && !real.startsWith(root + sep)) throw new Error(fill(settings.words.outside, { path }));
     return real;
   };
+  let calls = 0;
   const allowedDomain = domain => caps.cookies.domains.some(allowed => hostWithin(domain, allowed));
   return async (kind, args) => {
     if (kind === 'files_read') {
@@ -69,6 +76,8 @@ export function makeHostCalls({ settings = sandboxSettings(), files = null, cook
     }
     if (kind === 'call_tool') {
       if (!callTool) throw new Error(settings.words.no_tools);
+      if (settings.refused_tools.includes(args.tool_id)) throw refusal(fill(settings.words.self_call, { tool: args.tool_id }));
+      if (++calls > settings.limits.max_calls) throw refusal(fill(settings.words.too_many_calls, { max: settings.limits.max_calls }));
       return callTool(args.tool_id, args.input);
     }
     throw new Error(fill(settings.words.threw, { error: kind }));
@@ -105,6 +114,7 @@ function childMain(vm) {
   pm.require = name => ask('require', { name });
   const global = globalThis;
   global.pm = pm;
+  global.input = input;
   global.call = (toolId, input) => ask('call_tool', { tool_id: toolId, input: input ?? {} });
   for (const [name, source] of Object.entries(libraries)) global[name] = (0, eval)(source);
 })`;
@@ -144,11 +154,17 @@ function childMain(vm) {
 export const childArguments = heap_mb => ['--permission', `--max-old-space-size=${heap_mb}`, '--input-type=module',
   '--eval', `import('node:vm').then(vm => (${childMain.toString()})(vm.default));`];
 
-/** Runs `code` (a function body; `return` the result) with `input` in a child process; resolves { value } or { error }. */
-export async function runScript({ code, input = null, settings = sandboxSettings(), host = makeHostCalls({ settings }), wall_ms = settings.limits.wall_ms, node = { path: process.execPath, tier: 'read-only', pin: null } } = {}) {
+/** Starts the child from this process's Node inside confined-run's `read-only` tier: the OS wall for a host that is not itself sandboxed. */
+export const confinedStart = args => spawnConfined(process.execPath, args, { tier: 'read-only' });
+
+/**
+ * Runs `code` (a function body; `return` the result) with `input` in a child process; resolves { value } or { error }.
+ * `start(args)` starts the child's Node with `args` (childArguments) inside the OS wall and answers the child process.
+ */
+export async function runScript({ code, input = null, settings = sandboxSettings(), host = makeHostCalls({ settings }), wall_ms = settings.limits.wall_ms, start = confinedStart } = {}) {
   let child;
   try {
-    child = await spawnConfined(node.path, childArguments(settings.limits.heap_mb), { tier: node.tier, pin: node.pin ? { blake3: node.pin } : null });
+    child = await start(childArguments(settings.limits.heap_mb));
   } catch (error) {
     return { error: String(error?.message ?? error) };
   }
@@ -169,7 +185,10 @@ export async function runScript({ code, input = null, settings = sandboxSettings
     child.on('exit', () => finish({ error: fill(settings.words.threw, { error: 'the script ended without a result' }) }));
     const answer = async message => {
       let reply;
-      try { reply = { value: await host(message.request.kind, message.request.args) ?? null }; } catch (error) { reply = { error: String(error?.message ?? error) }; }
+      try { reply = { value: await host(message.request.kind, message.request.args) ?? null }; } catch (error) {
+        if (error?.limit) return finish({ error: error.message });
+        reply = { error: String(error?.message ?? error) };
+      }
       send({ type: 'answer', id: message.id, reply });
     };
     const handle = line => {

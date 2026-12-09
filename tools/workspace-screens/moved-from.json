@@ -237,7 +237,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/check-uses.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/check-uses.mjs",
+      "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/check-uses.mjs",
       "source_identity": "1f:f44a0863523fd045861048c7049cebc1442f616f893cea2387a4c6c0e3bb44a3",
       "identity": "1f:f44a0863523fd045861048c7049cebc1442f616f893cea2387a4c6c0e3bb44a3",
       "found_by": "byte copy"
@@ -669,7 +669,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/plan-needs.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/plan-needs.mjs",
+      "to": "tools/compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs",
       "source_identity": "1f:ab19160f17ec64554b77f6a8736c7608085226e3214afe441ace4e6145309fbe",
       "identity": "1f:ab19160f17ec64554b77f6a8736c7608085226e3214afe441ace4e6145309fbe",
       "found_by": "byte copy"

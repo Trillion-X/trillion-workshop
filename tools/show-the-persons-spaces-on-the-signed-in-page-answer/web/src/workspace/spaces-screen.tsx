@@ -87,8 +87,8 @@ import { contentTypeOf, familyOf, filePicture, previewFor } from './file-picture
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import spaceKinds from './space-kinds.json';
 import spaceActions from './space-actions.json';
-import surfaces from './screens.mjs';
-import { itemAddressOf, replaceWorkspaceAddress } from './addresses.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import { itemAddressOf, replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { onStoreChange } from './store-changes';
 import { sharedRecordReferencePage } from '../shared-record-references.mjs';
 import { SharedRecordPreview } from './shared-record-preview';

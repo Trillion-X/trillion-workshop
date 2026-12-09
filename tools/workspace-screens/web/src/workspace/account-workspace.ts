@@ -38,7 +38,7 @@ import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace
 import { openRouted, routedRequests } from './routed-open.mjs';
 import { readStartupRecords, showRecords } from './records';
 import { keepShowRules } from './show-rules-live';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers.ts';

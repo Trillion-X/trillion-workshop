@@ -70,6 +70,13 @@ test('a team member carries the team id in every pass and, taken out of the team
   const org = await ok(await call('/organization/create', { cookie: jane.cookie, body: { name: 'Janes people', slug: 'janes-people' } }));
   const team = await ok(await call('/organization/create-team', { cookie: jane.cookie, body: { name: 'Editors', organizationId: org.id } }));
   const invitation = await ok(await call('/organization/invite-member', { cookie: jane.cookie, body: { email: 'jeff@example.test', role: 'member', organizationId: org.id } }));
+  const unproven = await call('/organization/accept-invitation', { cookie: jeff.cookie, body: { invitationId: invitation.id } });
+  assert.equal(unproven.status, 403, 'an invitation is accepted only from a proven address (requireEmailVerificationOnInvitation)');
+  // Jeff proves his address (a sign-in by code would; team-invitations.test.mjs walks that), then accepts.
+  await pool.query('update "user" set "emailVerified" = true where id = $1', [jeff.user.id]);
+  // A new sign-in, so the session's cached user says the address is proven.
+  const again = await call('/sign-in/email', { body: { email: 'jeff@example.test', password: 'scratch-password-123' } });
+  jeff.cookie = again.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   await ok(await call('/organization/accept-invitation', { cookie: jeff.cookie, body: { invitationId: invitation.id } }));
   const jeffsAi = await aiOf(jeff);
   assert.deepEqual(claims(await accessTokenOf(jeff, jeffsAi))[CLAIM], [], 'in the organization but in no team yet');

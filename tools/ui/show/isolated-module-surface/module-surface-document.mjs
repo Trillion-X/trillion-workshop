@@ -41,6 +41,7 @@ function mountInlineScreen(element, { surfaceInput, host }, { apiName, css }) {
   style.textContent = css;
   doc.head.append(style);
   let answer = null;
+  let callInput = null;
   let whole = false;
   const hearers = new Set();
   const receive = input => {
@@ -49,10 +50,12 @@ function mountInlineScreen(element, { surfaceInput, host }, { apiName, css }) {
       answer = input.answer ?? null;
       for (const hear of hearers) hear(answer);
     }
+    if (Object.hasOwn(input, 'input')) callInput = input.input ?? null;
     if (!whole && typeof input.html === 'string') draw(input.html, input.whole);
   };
   win[apiName] = {
     get answer() { return answer; },
+    get input() { return callInput; },
     onAnswer(hear) { hearers.add(hear); if (answer !== null) hear(answer); return () => hearers.delete(hear); },
     run: host.call,
     tell: text => host.tell(String(text)),

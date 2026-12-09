@@ -47,7 +47,7 @@
 import { execFileSync } from 'node:child_process';
 import { constants, lstatSync, openSync, fstatSync, closeSync, readSync, readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { isSettingId, parseId, RECORD_TYPE, settingsOf } from '../../settings/read-data/settings.mjs';
@@ -388,7 +388,7 @@ if (process.argv[1] && startedAsThisProgram()) {
   if (value('--decider-python')) decider.python = value('--decider-python');
   if (value('--decider-layer')) decider.layer = value('--decider-layer');
   if (value('--reader-knowledge-python')) readerKnowledge.python = value('--reader-knowledge-python');
-  const root = value('--root') ?? process.cwd();
+  const root = value('--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.');
   // The person's own files a piece's plan needs (the plan, the word lists, the moment rows), read by name under the root.
   const sources = new Proxy({}, { get: (_, name) => (typeof name === 'string' && existsSync(join(root, name)) ? readFileSync(join(root, name), 'utf8') : undefined) });
   let selectedReader, ruleSet, coverage, verdictRules = null;

@@ -138,7 +138,7 @@ async function main() {
     throw new TypeError('package_root is retired; the process owner supplies the workspace cwd');
   }
   await buildNodeProcessBytes({
-    packageRoot: process.cwd(),
+    packageRoot: path.resolve(process.env.WF_WORK_PLACE ?? '.'),
     sourceFile: request.source_file,
     outputFile,
     outputKind: request.output_kind ?? 'javascript',

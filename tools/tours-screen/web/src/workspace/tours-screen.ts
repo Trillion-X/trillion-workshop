@@ -42,7 +42,7 @@ import { buildEngineReadCurrentRequestFromLabels, decodeEngineReadCurrentReply, 
 import { refusal } from './failure';
 import { recordFilter } from './record-filter';
 import { openScreenOn } from './open-screen';
-import { replaceWorkspaceAddress } from './addresses.mjs';
+import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 type Tour = ReturnType<typeof listWalkthroughs>[number];
 type Row = { id: string; tour: Tour; title: string; detail: string; taken: string; category: string; steps: number; by: string };

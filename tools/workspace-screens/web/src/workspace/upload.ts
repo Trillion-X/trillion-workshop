@@ -24,7 +24,7 @@
 import { loadChunking } from '../../../../live-namespace/do-work/content-chunks-browser.mjs';
 import { PlanNeeded, files, postJson, readJson } from './api';
 import { putFile } from './files-door.mjs';
-import { needsPlanTitle } from '../plan-needs.mjs';
+import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { SendProblem, sendProblemKind, type GrowingClient } from '../../../../live-namespace/do-work/growing-file-problem';
 import { readOrMakePreview } from '../../../../ui/show/media-preview';
 import { previewStore } from './made-previews';

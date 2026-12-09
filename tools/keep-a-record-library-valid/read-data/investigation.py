@@ -4,6 +4,7 @@ identity, not that the answer is true."""
 from __future__ import annotations
 
 import glob
+import os
 from pathlib import Path
 
 from library import PROGRAM, SCHEMA_VERSION, Store, content_identity, now, piece_rel, read_json, write_json
@@ -138,7 +139,7 @@ def record_evidence(store: Store, piece: Path, qid: str, status: str, files: lis
     paths = []
     for f in files:
         p = Path(f).expanduser()
-        p = p if p.is_absolute() else (Path.cwd() / p)
+        p = p if p.is_absolute() else (Path(os.environ.get('WF_WORK_PLACE') or '.').resolve() / p)
         if not p.is_file():
             errors.append(f'Evidence file does not exist (or is not a file): {f}')
         else:

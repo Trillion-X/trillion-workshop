@@ -12,7 +12,7 @@
 //   1. Nothing here decides a rule: the formula engine does.
 //   2. The rows are the page's own offered rows, the ones the sidebar draws.
 
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { decideSidebarRules } from '../../../../set-up-my-account/read-data/sidebar-rules.mjs';
 import { filterRowsByRules } from './record-filter';
 import { readInputValue } from './records';

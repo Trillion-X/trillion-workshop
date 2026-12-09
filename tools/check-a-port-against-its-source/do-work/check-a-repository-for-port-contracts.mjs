@@ -203,7 +203,7 @@ function option(args, name) {
 if (process.argv[1] && import.meta.url === `file://${realpathSync(process.argv[1])}`) {
   const args = process.argv.slice(2);
   try {
-    const root = option(args, '--root') ?? process.cwd();
+    const root = option(args, '--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.');
     const range = option(args, '--range');
     const command = option(args, '--for-command');
     const published = command === undefined ? undefined : spanForCommand(root, command);

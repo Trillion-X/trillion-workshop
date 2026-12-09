@@ -117,6 +117,7 @@ const world = ({ exit = 0, written = true, recorded, after = true } = {}) => {
     },
     runApply: async ({ requestFile, held }) => { seen.applied.push({ request: JSON.parse(readFileSync(requestFile, 'utf8')), held }); return { exit, receipt: applyReceipt(exit) }; },
     addressesOf: async () => ['192.0.2.7'],
+    commitIsIn: async () => true, programBytes: async () => null,
     isAncestor: async (older, newer) => { seen.ancestry.push([older, newer]); return after; },
     sleep: async () => {}, now: () => Date.parse('2026-11-22T06:00:00Z'),
   };

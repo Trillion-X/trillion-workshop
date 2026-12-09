@@ -228,7 +228,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   try {
     const creating = option(args, '--for-creation');
     if (creating !== undefined) {
-      const cwd = option(args, '--cwd') ?? option(args, '--root') ?? process.cwd();
+      const cwd = option(args, '--cwd') ?? option(args, '--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.');
       const devRoot = option(args, '--dev-root') ?? dirname(resolve(option(args, '--root') ?? cwd));
       const planned = option(args, '--planned-json');
       const result = judgeCreations({ command: creating, cwd, devRoot, planned: planned === undefined ? null : JSON.parse(planned), rules: JSON.parse(option(args, '--rules-json') ?? '{}') });
@@ -240,7 +240,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
       }
       process.exit();
     }
-    const root = option(args, '--root') ?? process.cwd();
+    const root = option(args, '--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.');
     const command = option(args, '--for-command');
     const range = option(args, '--range');
     const span = command !== undefined ? spanForCommand(root, command) : args.includes('--staged') ? { staged: true }

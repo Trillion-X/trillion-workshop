@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -238,7 +239,7 @@ def build_candidate_pair_pages(pairs: Sequence[Mapping[str, Any]], source_metada
     if not pairs:
         raise ValueError('Expected at least one native candidate pair')
     time_base, first_pts, origin_timestamp = source_clock(source_metadata)
-    base_dir = (base_dir or Path.cwd()).resolve()
+    base_dir = (base_dir or Path(os.environ.get('WF_WORK_PLACE') or '.')).resolve()
     normalized: list[dict[str, Any]] = []
     previous_after_seconds: float | None = None
     for pair_number, pair in enumerate(pairs, start=1):

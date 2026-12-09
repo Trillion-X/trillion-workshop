@@ -1,21 +1,98 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { workshopShellImportsPlugin } from './workshop-shell-imports.mjs';
-import { partsAreToolsPlugin } from '../../workspace-screens/web/scripts/parts-are-tools.mjs';
-import { classCandidates, workspaceUtilitiesOnlySource } from '../../screen-look/do-work/workspace-utility-source.mjs';
 
 /** The file that makes a folder under tools/ a tool. A folder without one is a part (part.json, files other tools use). */
 export const TOOL_CARD = 'what-this-tool-does-and-how-to-run-it.json';
+
+/** The key of a tool's (or part's) part.json that holds what it declares to the page build. */
+export const PAGE_DECLARATION = 'workspace_pages';
+
+// What an owner may declare under PAGE_DECLARATION. Every path is inside the declaring tool's folder.
+//   outputs               [{ file, source, page? }]  a browser module the owner serves at /pages/tool:<owner>/built/<file>, compiled
+//                         from `source`; `page: true` marks a screen's own entry, which no other screen may import.
+//   page_once             [path]  files that hold page-wide state (the records store): every page links each once, from the owner.
+//   address_aliases       { name: path }  an import name every page may use for one of the owner's files, linked once.
+//   root_files            [name]  files straight under tools/ that this owner serves unchanged.
+//   shell                 { folder, parts_plugin, parts_declaration }  the web shell the pages build against (exactly one owner).
+//   page_compiler         { file }  the module that compiles one owner's page (exactly one owner).
+//   stylesheet            { output, kept_sheet, theme, utility_source }  the one shared stylesheet (exactly one owner).
+//   browser_dependencies  { folder, always }  where the shared npm modules are served, and those every page needs (exactly one owner).
+const SINGLE = ['shell', 'page_compiler', 'stylesheet', 'browser_dependencies'];
+const DECLARED = new Set(['outputs', 'page_once', 'address_aliases', 'root_files', ...SINGLE]);
+
+const insideTool = value => typeof value === 'string' && value.length > 0 && !/[\\\u0000-\u001f\u007f]/.test(value)
+  && value.split('/').every(part => part && part !== '.' && part !== '..');
+
+/** Every tool's declaration to the page build, read from its part.json: Map of owner folder to what it declared. */
+export async function readPageDeclarations(tools) {
+  const found = await Promise.all((await readdir(tools)).map(async owner => {
+    const text = await readFile(join(tools, owner, 'part.json'), 'utf8').catch(error => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    });
+    const declared = text === undefined ? undefined : JSON.parse(text)[PAGE_DECLARATION];
+    return declared === undefined ? [] : [[owner, declared]];
+  }));
+  const declarations = new Map(found.flat().sort(([a], [b]) => (a < b ? -1 : 1)));
+  for (const [owner, declared] of declarations) {
+    for (const key of Object.keys(declared)) if (!DECLARED.has(key)) throw new Error(`${owner}/part.json ${PAGE_DECLARATION} names ${key}, which the page build does not read.`);
+  }
+  return declarations;
+}
+
+/** The one owner that declares `key`, and what it declared. */
+function declaredOnce(declarations, key) {
+  const owners = [...declarations].filter(([, declared]) => declared[key] !== undefined);
+  if (owners.length !== 1) throw new Error(`Exactly one tool declares ${PAGE_DECLARATION}.${key} in its part.json; ${owners.length} do.`);
+  return { owner: owners[0][0], declared: owners[0][1][key] };
+}
+
+/**
+ * The compiled edges that reach another tool's file that tool does not name public, and that no entry of `listed` allows.
+ * An edge is { from, spec, to } with repository-relative paths; `publicOf(owner)` tests a path inside that owner's folder.
+ */
+export function compiledEdgesPastPublicFiles(edges, { publicOf, listed }) {
+  const allowed = new Set(listed.map(edge => `${edge.from}\0${edge.to}`));
+  return edges.filter(edge => {
+    const [, owner, ...path] = edge.to.split('/');
+    const inside = path.join('/');
+    return inside !== 'part.json' && !publicOf(owner)(inside) && !allowed.has(`${edge.from}\0${edge.to}`);
+  });
+}
+
+/**
+ * Judge the edges one page build compiled: each edge that crosses into another tool must land on a file that tool names public
+ * (its part.json), unless test/imports-past-public-files.json lists that import (`edges`, the file scan's, or `compiled_edges`, the ones only a build sees). The list can only shrink (the push test reads
+ * it at the merge-base with origin/main), so a page cannot start compiling a new import past an owner's public files.
+ */
+export async function checkCompiledEdges(workshop, edges) {
+  const helpers = await import(pathToFileURL(join(workshop, 'test-helpers/imports-past-public-files.mjs')).href);
+  const kept = JSON.parse(await readFile(join(workshop, helpers.BASELINE_FILE), 'utf8'));
+  const listed = [...kept.edges, ...kept.compiled_edges];
+  const publics = new Map();
+  for (const owner of new Set(edges.map(edge => edge.to.split('/')[1]))) {
+    const text = await readFile(join(workshop, 'tools', owner, 'part.json'), 'utf8').catch(error => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    });
+    publics.set(owner, helpers.publicTest(text === undefined ? undefined : JSON.parse(text)));
+  }
+  const beyond = compiledEdgesPastPublicFiles(edges, { publicOf: owner => publics.get(owner), listed });
+  if (beyond.length) {
+    throw new Error(`${beyond.length} compiled import(s) reach a file its tool does not name public (part.json public or exports), ` +
+      'and test/imports-past-public-files.json does not list them. Name the file public in its owner, or move it to the tool whose job it is:\n' +
+      beyond.map(edge => `  ${edge.from} imports ${edge.spec} -> ${edge.to} (page ${edge.page})`).join('\n'));
+  }
+}
 
 /**
  * Build the requested Workshop pages in a staging directory. Every output is
  * under its own tool, including the browser modules other tools load by URL.
  * A part has no page address, so a file of a part is compiled into the page
  * of the tool that imports it, and a part never owns an output.
- * The inputs here are explicit entry points, never the Workshop's screen offers.
+ * What is built is each tool's own declaration in its part.json (PAGE_DECLARATION); no tool is named here.
  */
 export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage) {
   workshop = await realpath(workshop);
@@ -23,35 +100,43 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   if (output === workshop || relative(workshop, output).split(sep)[0] !== '..') {
     throw new Error('Stage generated pages outside the Workshop checkout.');
   }
-  const compiler = pathToFileURL(join(workshop, 'tools/screens/do-work/build-owned-page.mjs'));
+  const tools = join(workshop, 'tools');
+  const declarations = await readPageDeclarations(tools);
+  const own = (owner, path) => {
+    if (!insideTool(path)) throw new Error(`${owner}/part.json ${PAGE_DECLARATION} names ${JSON.stringify(path)}, which is not a path inside the tool.`);
+    return join(tools, owner, path);
+  };
+  const single = key => declaredOnce(declarations, key);
+  const compilerDeclaration = single('page_compiler');
+  const compiler = pathToFileURL(own(compilerDeclaration.owner, compilerDeclaration.declared.file));
   buildOwnedPage ??= (await import(compiler.href)).buildOwnedPage;
   const require = createRequire(join(workshop, 'package.json'));
   const { build } = require('esbuild');
-  const tools = join(workshop, 'tools');
   const dependencyRoot = join(workshop, 'node_modules');
   // A pinned Workshop tree links node_modules to its lockfile's shared install.
   const installedDependencies = await realpath(dependencyRoot);
-  const shell = join(tools, 'workspace-screens/web');
+  const shellDeclaration = single('shell');
+  const shell = own(shellDeclaration.owner, shellDeclaration.declared.folder);
+  const { partsAreToolsPlugin } = await import(pathToFileURL(join(shell, shellDeclaration.declared.parts_plugin)).href);
   const resolvers = [
     workshopShellImportsPlugin(shell, { workshop, modules: dependencyRoot }),
-    partsAreToolsPlugin(shell, tools, JSON.parse(await readFile(join(shell, 'scripts/parts-are-tools.json'), 'utf8'))),
+    partsAreToolsPlugin(shell, tools, JSON.parse(await readFile(join(shell, shellDeclaration.declared.parts_declaration), 'utf8'))),
   ];
   const names = new Map();
   const compiled = new Map();
+  // Every import a compiled module made into another tool's file, from the pages' own link answers.
+  const crossToolEdges = new Map();
   // Every script file a compiled module was made from: the class words the pages draw with are read from them.
   const classSources = new Set();
   const written = new Map();
+  const dependencies = single('browser_dependencies');
   // A catalog can be declared by a separate project at runtime.
-  const importsFromNpm = new Map([['zod', null]]);
-  const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts', 'store-changes.ts'].map(name =>
-    join(shell, 'src/workspace', name)));
-  const sources = [
-    ['screen-look', 'screen', 'screen-look/show/mount-screen-look-full-surface.tsx'],
-    ['find-anything-from-one-box', 'screen', 'find-anything-from-one-box/show/workspace-find.tsx'],
-    ['keep-goals-and-focus', 'screen', 'keep-goals-and-focus/show/mount-home-page.tsx'],
-    ['workspace-screens', 'menu-bar', 'workspace-screens/web/src/workspace/alone-page.tsx'],
-  ];
-  const noScreenImport = new Set(sources.map(([, , source]) => join(tools, source)));
+  const importsFromNpm = new Map(dependencies.declared.always.map(name => [name, null]));
+  const dependenciesAddress = '/pages/tool:' + dependencies.owner + '/built/' + dependencies.declared.folder + '/';
+  const fixedShared = new Set();
+  const noScreenImport = new Set();
+  const rootFiles = new Map();
+  const aliases = new Map();
   const pathsInside = (root, file) => file.startsWith(root + sep);
   const ownFolder = name => join(tools, name);
   // A file of a folder under tools/ that has no tool card: a part's file, compiled into the page that imports it.
@@ -74,7 +159,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
     return address;
   }
   function linkFile(path) {
-    if (path === join(tools, 'json-expansion.mjs')) return promiseOutput('shared-code', 'json-expansion.mjs', path, { direct: true });
+    const root = rootFiles.get(path);
+    if (root) return promiseOutput(root.owner, root.file, path, { direct: true });
 
     const [owner, local] = sourceOwner(path);
     const extension = extname(path);
@@ -83,19 +169,25 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
     return promiseOutput(owner, file, path, { direct });
   }
   const packageFile = name => name.replace(/^@/, 'npm-') + '.mjs';
-  for (const [owner, entry, source] of sources) promiseOutput(owner, entry + '.mjs', join(tools, source));
-  for (const file of fixedShared) linkFile(file);
-  promiseOutput('keep-goals-and-focus', 'home-card.mjs', join(tools, 'keep-goals-and-focus/show/home-card-mount.tsx'));
-  promiseOutput('keep-goals-and-focus', 'menu-greeting.mjs', join(tools, 'keep-goals-and-focus/show/home-mount.tsx'));
-  promiseOutput('workspace-screens', 'screens-together.mjs', join(shell, 'src/workspace/screen-own-arrangement.ts'));
-  promiseOutput('ui', 'notification-panel.mjs', join(tools, 'ui/show/coss/notification-panel.tsx'));
-  promiseOutput('ui', 'card.mjs', join(tools, 'ui/show/card/Card.tsx'));
-  promiseOutput('screens', 'a2ui.mjs', join(tools, 'screens/show/a2ui.ts'));
-  promiseOutput('screen-look', 'wear.mjs', join(tools, 'screen-look/show/apply-chosen-screen-look.ts'));
-  promiseOutput('screen-look', 'start-owned-screen-look.mjs', join(tools, 'screen-look/show/start-owned-screen-look.ts'));
-  for (const [owner, entry] of sources) {
-    const boot = entry === 'menu-bar' ? 'menu-bar-boot' : 'open-page';
-    promiseOutput(owner, `${boot}.mjs`, join(tools, owner, 'show', `${boot}.ts`));
+  for (const [owner, declared] of declarations) {
+    for (const name of declared.root_files ?? []) {
+      if (!insideTool(name) || name.includes('/')) throw new Error(`${owner}/part.json ${PAGE_DECLARATION}.root_files names ${JSON.stringify(name)}, which is not a file straight under tools/.`);
+      rootFiles.set(join(tools, name), { owner, file: name });
+    }
+    for (const [name, path] of Object.entries(declared.address_aliases ?? {})) {
+      if (aliases.has(name)) throw new Error(`${PAGE_DECLARATION}.address_aliases names ${name} in two tools.`);
+      aliases.set(name, own(owner, path));
+    }
+  }
+  for (const [owner, declared] of declarations) {
+    for (const { file, source, page } of declared.outputs ?? []) {
+      promiseOutput(owner, file, own(owner, source));
+      if (page) noScreenImport.add(own(owner, source));
+    }
+    for (const path of declared.page_once ?? []) {
+      fixedShared.add(own(owner, path));
+      linkFile(own(owner, path));
+    }
   }
   async function emit(owner, name, bytes) {
     const path = join(output, owner, 'show', name);
@@ -130,10 +222,25 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
     const filePath = join(output, owner, 'show', file);
     const assets = dirname(filePath);
     const name = file.split('/').at(-1).replace(/\.(mjs|css)$/, '').replaceAll('.', '-');
+    // An import of another tool's file is recorded with the file that made it (the compiled-graph check below).
+    const crossing = (request, requested) => {
+      if (!request.importer || !pathsInside(tools, request.importer) || !pathsInside(tools, requested) || rootFiles.has(requested)) return;
+      if (sourceOwner(request.importer)[0] === sourceOwner(requested)[0]) return;
+      const edge = {
+        from: relative(workshop, request.importer).split(sep).join('/'),
+        spec: request.path,
+        to: relative(workshop, requested).split(sep).join('/'),
+        page: address,
+      };
+      crossToolEdges.set(`${edge.from}\0${edge.to}\0${address}`, edge);
+    };
     const result = await buildOwnedPage({ build, folder: scope, entries: { [name]: entry }, outdir: assets, resolvers,
       link: async (request, lookup) => {
         if (request.path.startsWith('/pages/tool:')) return request.path;
-        if (request.path === '#workspace-records') return linkFile(join(shell, 'src/workspace/records.ts'));
+        if (aliases.has(request.path)) {
+          crossing(request, aliases.get(request.path));
+          return linkFile(aliases.get(request.path));
+        }
         const found = await lookup();
         if (found.errors.length) return undefined;
         const requested = await realpath(found.path);
@@ -147,9 +254,10 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
             if (!first.equals(next)) throw new Error('Browser dependency resolves to two different files: ' + request.path);
           }
           importsFromNpm.set(request.path, prior ?? requested);
-          return '/pages/tool:ui/built/dependencies/' + packageFile(request.path);
+          return dependenciesAddress + packageFile(request.path);
         }
         if (noScreenImport.has(requested) && requested !== source) throw new Error('Open the other screen by address: ' + requested);
+        crossing(request, requested);
         if (pathsInside(scope, requested) && !fixedShared.has(requested)) return undefined;
         if (partFile(requested)) return { compile: requested };
         return linkFile(requested);
@@ -167,8 +275,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
       if (pathsInside(tools, file) && /\.(m?[jt]sx?)$/.test(file)) classSources.add(file);
     }
   }
-  // React packages ship CommonJS entry points. Give the shared UI owner one browser module for each public dependency.
-  const vendorsAt = join(output, 'ui/show/dependencies');
+  // React packages ship CommonJS entry points. Give the shared dependencies' owner one browser module for each public dependency.
+  const vendorsAt = join(output, dependencies.owner, 'show', dependencies.declared.folder);
   const react = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime']);
   const entryPoints = Object.fromEntries([...importsFromNpm].sort().map(([name, path]) =>
     [packageFile(name).slice(0, -4), react.has(name) ? name : path ?? name]));
@@ -185,23 +293,27 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
         loader: 'js',
       }));
     } }] });
-  for (const asset of vendors.outputFiles) await emit('ui', relative(join(output, 'ui/show'), asset.path), asset.contents);
-  const screenLook = join(tools, 'screen-look');
-  const { things } = JSON.parse(await readFile(join(screenLook, 'things-to-store-and-run.json'), 'utf8'));
+  for (const asset of vendors.outputFiles) await emit(dependencies.owner, relative(join(output, dependencies.owner, 'show'), asset.path), asset.contents);
+  const { owner: lookOwner, declared: look } = single('stylesheet');
+  const { classCandidates, workspaceUtilitiesOnlySource } = await import(pathToFileURL(own(lookOwner, look.utility_source)).href);
+  const { things } = JSON.parse(await readFile(own(lookOwner, look.kept_sheet), 'utf8'));
   const utilities = things.map(row => row.payload).find(row =>
     row?.subject_id === 'resource:global-css' && row.value_json?.includes('tailwindcss v'));
-  if (!utilities) throw new Error('Screen Look did not declare its shared utility stylesheet.');
+  if (!utilities) throw new Error(`${lookOwner} did not declare its shared utility stylesheet.`);
   // The kept sheet carries the reset, the theme and the utilities of the day it was made; a class a shared part names since
   // (the option row's text-start, Dec 3 2026: every Find row's words sat in the middle of the row) was in no sheet. So the
-  // utilities every compiled module names are compiled against Screen Look's theme and laid after it: one later, sorted
+  // utilities every compiled module names are compiled against the look's theme and laid after it: one later, sorted
   // utilities layer, whose order wins for every class it holds.
   const { compile } = require('@tailwindcss/node');
-  const named = await compile(workspaceUtilitiesOnlySource(await readFile(join(screenLook, 'show/coss-workspace.css'), 'utf8')), {
+  const named = await compile(workspaceUtilitiesOnlySource(await readFile(own(lookOwner, look.theme), 'utf8')), {
     base: dirname(require.resolve('tailwindcss/package.json')), onDependency: () => {},
   });
   const candidates = new Set();
   for (const file of [...classSources].sort()) for (const word of classCandidates(await readFile(file, 'utf8'))) candidates.add(word);
-  await emit('screen-look', 'global.css', JSON.parse(utilities.value_json) + '\n' + named.build([...candidates]));
-  await writeFile(join(output, 'compiled.json'), JSON.stringify(Object.fromEntries(compiled), null, 2));
+  await emit(lookOwner, look.output, JSON.parse(utilities.value_json) + '\n' + named.build([...candidates]));
+  await writeFile(join(output, 'compiled.json'), JSON.stringify(Object.fromEntries([...compiled].sort(([a], [b]) => (a < b ? -1 : 1))), null, 2));
+  const edges = [...crossToolEdges.values()].sort((a, b) => `${a.from}\0${a.to}\0${a.page}`.localeCompare(`${b.from}\0${b.to}\0${b.page}`));
+  await writeFile(join(output, 'compiled-edges.json'), JSON.stringify(edges, null, 2));
+  await checkCompiledEdges(workshop, edges);
   return { modules: compiled.size, owners: [...new Set([...names.values()].map(item => item.owner))].sort() };
 }

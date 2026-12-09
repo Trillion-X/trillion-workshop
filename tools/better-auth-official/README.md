@@ -102,6 +102,15 @@ and a session JWT's own end. test/teams.test.mjs proves the claim for a member, 
 that grants such a team admits each person this sign-in vouches for (a school's own students, say), and what each may then do is the granted tools'
 own check; they count toward `most`. test/teams-everyone.test.mjs proves it for a person in no team, beside a team by row, and for the cap.
 
+Invitations are the plugin's own. Only the person whose proven address an invitation names may see, accept or decline it
+(`requireEmailVerificationOnInvitation`); a sign-in by email code proves the address. `settings.teams.invitation_url` (null: none)
+names the screen where invitations are accepted; while it is set, the plugin's `sendInvitationEmail` sends each invitation through
+the sign-in's own email sender (`email-words.json` kind `invitation`), linking that screen with `?invitation=<id>`. A send the sender
+refused answers the inviter `EMAIL_NOT_SENT`, as the other mail paths do, and the invitation stays. The Teams screen
+(`tool:invite-people-to-a-team`, card in tools/invite-people-to-a-space-by-link-email-address) is `web/teams-guide.ts`, drawn by
+`web/account-screen-mount.tsx` when the card's input says `screen: "teams"`. test/team-invitations.test.mjs proves an owner making a
+team and inviting a test address, the email's link, the proven invitee joining and the team id in their next pass.
+
 ## Removing a user
 
 The admin plugin's `POST /api/auth/admin/remove-user {"userId"}` (`authClient.admin.removeUser`) deletes a user and its

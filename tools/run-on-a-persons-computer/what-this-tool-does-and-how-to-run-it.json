@@ -195,7 +195,7 @@
         "id": "tool:run-a-script",
         "label": "Run a script over my tools",
         "job": "Run a JavaScript body that calls my Workshop tools with call(toolId, input) inside a sandbox with no files and no network, and return only the value it returns",
-        "description": "A model's script runs in a child process started through confined-run (read-only tier: no writes, no network) from the pinned Node, with node --permission inside. The script reaches the Workshop only through call(toolId, input), which the host answers as the person.",
+        "description": "A model's script runs as one container run of the person's engine (no network, no writes outside the run's own folders), in a child of the source's pinned Node under node --permission, in a vm context that holds only pm and call. The script reaches the Workshop only through call(toolId, input): one nested tools:run through the run's own capability, for the tools invoke.records.runs names, each held to this run's grant and deadline. Each of those tools works on its input alone (no records, files, keys or network of its own), since a nested run holds only rights its parent holds too.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -241,48 +241,72 @@
           },
           "description": "{ result } with the value the script returned, or { error } in words (the Mac helper's runAScript answer)."
         },
-        "result_selector": "$",
+        "result_selector": "$.result",
         "verify": [
           {
+            "kind": "sample-run",
+            "input": {
+              "code": "return input.n * 2;",
+              "input": {
+                "n": 21
+              }
+            },
+            "output_selector": "$.result",
+            "contains": "42"
+          },
+          {
             "kind": "needs-a-machine",
-            "requires": "a Mac running the person's helper host (mac-tools.json names run-a-script.mjs's runAScript export, which the file does not run as a standalone process, so a sample that starts the file prints nothing), with the Seatbelt sandbox for confined-run's read-only tier, the pinned Node 25.3.0 (macos-aarch64, checked by its BLAKE3 before the script starts), and the person's door key for the tools:run calls a script's call() makes",
+            "requires": "the person's engine, which hands the run its host actions on fd 3 and starts the nested tools:run calls a script's call() makes (invoke.records.runs), with its containment of a container row around the run",
             "proved_on": null
           }
         ],
         "invoke": {
           "max_run_ms": 60000,
-          "kind": "computer",
-          "capabilities": [
-            "start-a-program"
-          ],
+          "kind": "container",
+          "files": {
+            "package_files": [
+              {
+                "package": "run-on-a-persons-computer",
+                "paths": [
+                  "run-a-script.mjs",
+                  "script-sandbox.mjs",
+                  "script-sandbox.json",
+                  "confined-run.mjs",
+                  "confined-run.json"
+                ],
+                "at": "/opt/run-on-a-persons-computer"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs"
+                ],
+                "at": "/opt/workflows"
+              }
+            ]
+          },
           "workdir": "/opt/run-on-a-persons-computer",
           "stdout": "json",
           "run": [
             "node",
-            "/opt/run-on-a-persons-computer/run-a-script.mjs"
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/run-on-a-persons-computer/run-a-script.mjs",
+            "runAScript"
           ],
           "stdin": {
             "fill": {
               "from": "input"
             }
           },
-          "programs": {
-            "node": {
-              "fetch": {
-                "macos-aarch64": {
-                  "url": "https://nodejs.org/dist/v25.3.0/node-v25.3.0-darwin-arm64.tar.gz",
-                  "version": "25.3.0",
-                  "blake3": "b52c8ba09296f9048c0b1b4b95fe7e5c08baaf2406e38a0869a2f15c70c9f77b",
-                  "executable": "node-v25.3.0-darwin-arm64/bin/node",
-                  "executable_blake3": "3c2ad9874425285131914e0d178e5a1db6a11cb6ab0e5c60bc681feb0d57e2c2",
-                  "checked_against": "https://nodejs.org/dist/v25.3.0/SHASUMS256.txt"
-                },
-                "macos-x86_64": {
-                  "unverified": "No pinned download yet: the darwin-x64 archive of Node 25.3.0 was not downloaded or checked when this row was written."
-                }
-              },
-              "search": "node"
-            }
+          "records": {
+            "fd": 3,
+            "runs": [
+              "tool:work-out-measures",
+              "tool:match-rows",
+              "tool:compare-two-diagrams",
+              "tool:import-markdown-as-editable-document"
+            ]
           }
         },
         "maker": "maker:run-on-a-persons-computer",
