@@ -99,14 +99,20 @@ function fill(template, sources) {
 let packageFiles = null;
 const laidByTheEngine = () => (packageFiles ??= existsSync(join(root, 'package-files.json')) ? JSON.parse(readFileSync(join(root, 'package-files.json'), 'utf8')) : {});
 
-function lay(specs, there) {
+// The engine lays a row out with its items in package-files.json (test-helpers/write-package-files.mjs): the card's own
+// items, then every file its programs reach through relative imports in other tools (the one main guard,
+// tools/shared-code/src/started-as-this-program.mjs, among them) and the npm packages its bare imports need. A row that
+// file does not name is laid by its card.
+export const laidSpecs = row => laidByTheEngine()[row.id] ?? [row.invoke?.files?.package_files ?? []].flat();
+
+export function lay(specs, there) {
   for (const spec of specs) {
     if (spec.packages !== undefined) {
       // A pinned library of this checkout's node_modules is laid as the module form lays it; any other pin (a wheel) is not here.
       for (const pinned of spec.packages) {
         const library = String(pinned).replace(/^node_modules\//, '');
         if (library === pinned) continue;
-        lay([{ module: library, paths: spec.paths, at: spec.at }], there);
+        lay([{ module: library, paths: spec.paths ?? ['.'], at: spec.at }], there);
       }
       continue;
     }
@@ -224,10 +230,7 @@ export async function runRow(row, sampleInput, sample = {}) {
   const why = cannotRun(row);
   if (why) return { cannot: why };
   const { invoke } = row;
-  // The engine lays a row out with its items in package-files.json (test-helpers/write-package-files.mjs): the card's own
-  // items, then every file its programs reach through relative imports in other tools (the one main guard,
-  // tools/shared-code/src/started-as-this-program.mjs, among them). A row that file does not name is laid by its card.
-  const specs = laidByTheEngine()[row.id] ?? [invoke.files?.package_files ?? []].flat();
+  const specs = laidSpecs(row);
   // The real path of the temp folder: on macOS it is reached through the /var link, and a program that runs only when
   // it is the started script (argv[1] equal to its own module path) would otherwise do nothing and print nothing.
   const there = mkdtempSync(join(realpathSync(tmpdir()), 'workshop-row-'));
@@ -335,7 +338,7 @@ export async function runRow(row, sampleInput, sample = {}) {
     }
     const workdir = invoke.workdir ? join(there, invoke.workdir) : there;
     mkdirSync(workdir, { recursive: true });
-    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path)), { recursive: true });
+    for (const output of invoke.outputs ?? []) mkdirSync(dirname(join(there, output.path ?? output.folder)), { recursive: true });
     const stdio = ['pipe', 'pipe', 'pipe'];
     if (fake) stdio[invoke.records.fd ?? 3] = openSync(fake.descriptor, 'r');
     for (const [fd, read] of piped) stdio[fd] = read;

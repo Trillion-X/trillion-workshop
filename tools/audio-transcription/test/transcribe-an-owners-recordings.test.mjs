@@ -9,7 +9,8 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hearingWorkerRequests, compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { hearingWorkerRequests, compactArgs, dayOf, keepStatements, soundThingStatement, timedSegmentQuery, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { requestOneRecording } from '../batch/request-one-recording.mjs';
 
 // This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
 // no settings file (the engine road), unless a test names its own local_reader. HOME is never read for them.
@@ -364,4 +365,42 @@ test('malformed and foreign hearing output fail without accepting a different re
       await assert.rejects(hear('b','b'),/Invalid|Unexpected/);
     } finally {child.stdin.end();}
   }
+});
+
+test('the timed-segment query finds a recording by its entry reference or by its media and replace_where, and counts only non-empty words when the shape keeps them', () => {
+  const entry = timedSegmentQuery({ ...ENTRY, segment: { ...ENTRY.segment, words: 'words' } }, { identity: ID(1) });
+  assert.equal(entry.sql, "select 1 as timed from talk_line where talk_ref = $1 and words is not null and words not in ('', '[]') limit 1");
+  assert.deepEqual(entry.params, [`talk:${ID(1).slice(3, 19)}`]);
+  const rows = timedSegmentQuery({ ...ROWS, segment: { ...ROWS.segment, words: 'word_timings' } }, { identity: ID(2) });
+  assert.match(rows.sql, /^select 1 as timed from lines where media = \$1 and line_kind = \$2 and word_timings is not null and word_timings not in \('', '\[\]'\) limit 1$/);
+  assert.deepEqual(rows.params, [ID(2), 'own recording']);
+  assert.doesNotMatch(timedSegmentQuery(ROWS, { identity: ID(2) }).sql, /word/);
+  assert.throws(() => timedSegmentQuery({ segment: { ...ROWS.segment, media: 'm; drop' } }, { identity: ID(2) }), /plain lower-case name/);
+});
+
+test('one footage row makes one request file, zero jobs when it is already timed, and a refusal when its owner names no shape', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'request-one-'));
+  try {
+    const footage = { row_id: 'thing:a', identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' };
+    const asked = [];
+    const sqlWith = timed => async (database, statements, then) => { asked.push({ database, statements, then }); return { rows: [{ rows: timed ? [{ timed: 1 }] : [] }] }; };
+    const input = { footage, owner_keep_shape: ROWS, cli: 'x', computer: 'a-pin', state_root: root };
+    const made = await requestOneRecording(input, { sql: sqlWith(false) });
+    assert.equal(made.jobs, 1);
+    assert.equal(made.request, join(root, ID(3).slice(3, 19), 'request.json'));
+    assert.deepEqual(JSON.parse(readFileSync(made.request, 'utf8')), { cli: 'x', computer: 'a-pin', state: join(root, ID(3).slice(3, 19)),
+      jobs: [{ identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' }], keep: { a_db: ROWS }, videos_at_once: 1 });
+    assert.deepEqual([asked[0].database, asked[0].then], ['a_db', 'rollback'], 'the lookup writes nothing');
+    assert.deepEqual(await requestOneRecording(input, { sql: sqlWith(true) }), { request: '', jobs: 0 });
+    await assert.rejects(requestOneRecording({ ...input, owner_keep_shape: null }, { sql: sqlWith(false) }), /names no segment shape for a_db/);
+    await assert.rejects(requestOneRecording({ ...input, footage: { ...footage, identity: 'nope' } }, { sql: sqlWith(false) }), /footage needs identity/);
+    await assert.rejects(requestOneRecording({ ...input, footage: { ...footage, owner_db: 'a; drop' } }, { sql: sqlWith(false) }), /footage needs identity/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('run as a program the request builder answers one error line with exit 2 when the shape is missing', () => {
+  const program = fileURLToPath(new URL('../batch/request-one-recording.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [program], { input: JSON.stringify({ footage: { identity: ID(3), name: 'C.MP4', owner_db: 'a_db' }, cli: 'x' }), encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(JSON.parse(r.stdout.trim()).error, /names no segment shape/);
 });

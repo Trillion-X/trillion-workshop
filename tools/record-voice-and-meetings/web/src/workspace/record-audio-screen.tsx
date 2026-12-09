@@ -37,12 +37,12 @@ import {
   useWorkspacePreference,
   readSavedRecordFromOwner,
   updateWorkspacePreferenceDurably,
-} from './records';
+} from '../../../../records-door/show/records';
 import { openFile } from './open-screen';
 import { keepAdhocRecordingEvent } from './adhoc-recording-event';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordConfigurationSource } from './record-configurations';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import './recordings';
 import { preferredMicrophone } from './recording-widgets';
 import type { ScreenProps } from './lazy-screen';

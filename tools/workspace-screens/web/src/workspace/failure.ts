@@ -18,8 +18,8 @@
 //      written for an AI, an id or a reference never reach the person. The Worker's own words go only to their AI.
 //   4. This file writes no markup: every state is drawn by the shared screen-state part.
 
-import comparison from '../plan-comparison.json';
-import { needsPlanTitle } from '../plan-needs.mjs';
+import comparison from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-comparison.json';
+import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { mountScreenState, type AskYourAi, type EmptyScreenState, type FailedScreenState, type StateAction } from '../../../../ui/show/screen-state';
 import { NotForPersonError } from './api';
 import type { OpenableChoice } from '../../../../ui/show/choice-tiles/OpenChoice';

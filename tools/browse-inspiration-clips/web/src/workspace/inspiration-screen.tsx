@@ -25,7 +25,7 @@ import { filePicture } from './file-picture';
 import { readJson } from './api';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { refusal } from './failure';
-import { readWorkspacePreference, writeWorkspacePreference } from './records';
+import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import { runWorkshopTool } from './workshop-tool-api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

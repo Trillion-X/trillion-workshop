@@ -531,9 +531,11 @@ const ONE_HASH_READ: usize = 1 << 20;
 ///   the run was granted a folder (`granted`, the engine's read-a-folder grant, `--root`), only when it lies in that folder too.
 /// - The input is `{path, owner?}`; a `computer` field (the engine's: the capability targets a run is granted, such as
 ///   `computer.read-a-folder.folder`) is taken and not read here.
-/// - One such send runs on this computer at a time: a second waits for the first (a lock file `send-one.lock` in the shared
-///   priority folder, held for the send; the kernel gives it back when its process ends, however it ends), says `queued` on stderr
-///   while it waits, and answers how long it waited (`queued_seconds`). Its objects then go through the machine's send queue as an
+/// - One send of the same bytes runs on this computer at a time: a second send of that identity waits for the first (a lock file
+///   `send-one-<hex>.lock` in the shared priority folder, taken once the file is hashed and held for the send; the kernel gives it back
+///   when its process ends, however it ends), says `queued` on stderr while it waits, and answers how long it waited (`queued_seconds`).
+///   Sends of other files do not wait for each other (Dec 8 2026: a 50 KB file waited behind one multi-GB send; the machine's send queue
+///   already shares the uplink). Its objects then go through the machine's send queue as an
 ///   interactive sender's.
 /// - The file is hashed here, so its identity is its bytes'; a file Files already holds sends nothing (`held`).
 /// - A file whose length or modified time changes while it is hashed or sent is refused `still_being_written`; a file that is gone
@@ -547,6 +549,26 @@ pub fn one(namespace: &Namespace, priority: &Priority, roots: &[String], granted
     input.read_to_string(&mut text).map_err(|error| format!("stdin could not be read: {error}"))?;
     let answer = one_answer(namespace, priority, roots, granted, &text);
     writeln!(out, "{answer}").and_then(|()| out.flush()).map_err(|error| format!("the answer could not be written: {error}"))
+}
+
+/// The lock of one identity's send: a file `send-one-<hex>.lock` in `folder`, locked exclusively until the returned file drops (the kernel
+/// gives it back when the process ends, however it ends). `on_wait` runs once when another send of the same bytes holds it; the call then
+/// waits for that send to end. A send of other bytes never waits (a 50 KB file was held 300 s behind one multi-GB send, Dec 8 2026).
+fn send_lock(folder: &Path, identity: &str, on_wait: impl FnOnce()) -> Result<File, String> {
+    use std::os::fd::AsRawFd as _;
+    std::fs::create_dir_all(folder).map_err(|error| format!("the send queue's folder could not be made: {error}"))?;
+    let name = format!("send-one-{}.lock", identity.trim_start_matches("1f:"));
+    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(folder.join(name))
+        .map_err(|error| format!("the send queue's lock file could not be made: {error}"))?;
+    // SAFETY: flock on a descriptor this process owns; the lock goes with the descriptor.
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        on_wait();
+        // SAFETY: as above, waiting for the send of the same bytes before this one to end.
+        if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
+            return Err("the send queue's lock could not be taken".into());
+        }
+    }
+    Ok(lock)
 }
 
 fn one_refused(path: &str, code: &str, why: impl std::fmt::Display) -> Value {
@@ -577,26 +599,6 @@ fn one_answer(namespace: &Namespace, priority: &Priority, roots: &[String], gran
             return one_refused(asked, "original_input_refused", "the file is not in the folder this run was granted");
         }
     }
-    // One send at a time on this computer.
-    let waited = Instant::now();
-    let lock = std::fs::create_dir_all(&priority.folder).ok().and_then(|()| {
-        std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(priority.folder.join("send-one.lock")).ok()
-    });
-    let Some(lock) = lock else {
-        return one_refused(asked, "local_file_unreadable", "the send queue's lock file could not be made");
-    };
-    {
-        use std::os::fd::AsRawFd as _;
-        // SAFETY: flock on a descriptor this process owns; the lock goes with the descriptor (`lock`, held to the end of this call).
-        if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            live_namespace::quiet_eprintln!("{}", json!({"queued": true, "path": asked}));
-            // SAFETY: as above, waiting for the send before this one to end.
-            if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
-                return one_refused(asked, "local_file_unreadable", "the send queue's lock could not be taken");
-            }
-        }
-    }
-    let queued_seconds = round(waited.elapsed().as_secs_f64());
     let Some(before) = facts_of(&path) else {
         return one_refused(asked, "source_went_away", "the file is gone or not a plain file");
     };
@@ -624,6 +626,13 @@ fn one_answer(namespace: &Namespace, priority: &Priority, roots: &[String], gran
         return one_refused(asked, "source_went_away", format!("the file could not be read whole: {error}"));
     }
     let wanted = Wanted { path: path.clone(), identity: format!("1f:{}", hasher.finalize().to_hex()), bytes: before.0 };
+    // One send of these bytes at a time on this computer; sends of other bytes go together (the machine's send queue shares the uplink).
+    let waited = Instant::now();
+    let _same_bytes = match send_lock(&priority.folder, &wanted.identity, || live_namespace::quiet_eprintln!("{}", json!({"queued": true, "path": asked}))) {
+        Ok(held) => held,
+        Err(why) => return one_refused(asked, "local_file_unreadable", why),
+    };
+    let queued_seconds = round(waited.elapsed().as_secs_f64());
     let line = {
         let _interactive = match priority.announce() {
             Ok(held) => held,
@@ -1095,6 +1104,28 @@ mod tests {
         let began = Instant::now();
         let _small = queue.take(10, true);
         assert!(began.elapsed() < Duration::from_millis(50));
+    }
+
+    /// A send of other bytes does not wait for a long send; a second send of the same bytes waits until the first ends.
+    #[test]
+    fn only_a_send_of_the_same_bytes_waits_for_a_send() {
+        let folder = queue_folder("one");
+        let (long, small) = (format!("1f:{}", "a".repeat(64)), format!("1f:{}", "b".repeat(64)));
+        let held = send_lock(&folder, &long, || panic!("the first send waited")).unwrap();
+        let began = Instant::now();
+        let _other = send_lock(&folder, &small, || panic!("a send of other bytes waited")).unwrap();
+        assert!(began.elapsed() < Duration::from_millis(50));
+        let (waited, done) = (std::sync::atomic::AtomicBool::new(false), std::sync::atomic::AtomicBool::new(false));
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let _again = send_lock(&folder, &long, || waited.store(true, Ordering::SeqCst)).unwrap();
+                done.store(true, Ordering::SeqCst);
+            });
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(waited.load(Ordering::SeqCst) && !done.load(Ordering::SeqCst), "the same bytes did not wait");
+            drop(held);
+        });
+        assert!(done.load(Ordering::SeqCst));
     }
 
     /// While an interactive sender waits, a bulk sender takes no place: the interactive one gets the place given back first.

@@ -8,7 +8,7 @@
  * PURE DATA (a set of trimmed sub-clips), ZERO new render code (L069 emergence over the trim primitive).
  *
  * Usage: node detect-silence.mjs <video-path> [thresholdDb=-30] [minSilenceSec=0.5] [padSec=0.05]
- * Output (stdout, JSON): { silences:[{start,end}], keep:[{in,out}], duration, threshold_db, min_silence, pad, count }
+ * Output (stdout, JSON, last line): { result: { silences:[{start,end}], keep:[{in,out}], duration, threshold_db, min_silence, pad, count } }
  *
  * All knobs are DATA and sanitized (clamp + round), so a malformed value can never reach an ffmpeg arg.
  */
@@ -121,5 +121,5 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   }
   const { silences, duration, thresholdDb: thr, minSilenceSec: minSil } = found;
   const keep = keepSpansFromSilences(silences, duration, { pad });
-  process.stdout.write(`${JSON.stringify({ silences, keep, duration, threshold_db: thr, min_silence: minSil, pad: clamp(pad, 0, 0.5, 0.05), count: keep.length })}\n`);
+  process.stdout.write(`${JSON.stringify({ result: { silences, keep, duration, threshold_db: thr, min_silence: minSil, pad: clamp(pad, 0, 0.5, 0.05), count: keep.length } })}\n`);
 }

@@ -81,7 +81,14 @@ fn retained_policy_merge_preserves_authorities_legacy_effects_and_readiness_grap
     assert_eq!(bundle.rule_graph.reject, before.rule_graph.reject);
     assert_eq!(serde_json::to_value(&bundle.lifecycle_graph).unwrap(), serde_json::to_value(&before.lifecycle_graph).unwrap());
     assert_eq!(bundle.rule_graph.emit[..before.rule_graph.emit.len()], before.rule_graph.emit);
-    assert_eq!(evaluate_signed_event_effects(&bundle.rule_graph, &[signed]).unwrap(), old);
+    // The merged rule graph is a different rule set, so each effect names its hash;
+    // every other byte of the legacy evaluation stays identical.
+    let mut merged = evaluate_signed_event_effects(&bundle.rule_graph, &[signed]).unwrap();
+    let merged_hash = signed_event_effects::canonical_hash(&bundle.rule_graph).unwrap();
+    assert!(merged.effects.iter().all(|effect| effect.proof.rule_set_hash.as_deref() == Some(merged_hash.as_str())));
+    let mut old = old;
+    for effect in merged.effects.iter_mut().chain(old.effects.iter_mut()) { effect.proof.rule_set_hash = None; }
+    assert_eq!(merged, old);
     assert!(merge_payment_policy(&mut bundle, &payment_rules(), "commerce").unwrap().added_rule_ids.is_empty());
 }
 

@@ -12,7 +12,7 @@
 //   3. Published once per page; publishing again changes nothing.
 
 import { leaveBlockers, leaveRefusal, registerLeaveCounter } from './leave-blockers';
-import { quietWritesWaiting } from './quiet-writes';
+import { quietWritesWaiting } from '../../../../records-door/show/quiet-writes';
 
 export type UnsavedWork = { count: number; words: string | null };
 

@@ -103,7 +103,7 @@ def default_edit_dir(media: PathLike, create_job: bool = False) -> Path:
     Pass --edit-dir to choose any folder (e.g. next to the footage, when the user says so)."""
     from ..job import ledger
     src = Path(media).resolve()
-    job = ledger.enclosing_job(src) or ledger.enclosing_job(Path.cwd())
+    job = ledger.enclosing_job(src) or ledger.enclosing_job(Path(os.environ.get("WF_WORK_PLACE") or ".").resolve())
     if job is None:
         # the newest job only when it is already an edit job (an unrelated launch video's job is not)
         newest = ledger.latest()

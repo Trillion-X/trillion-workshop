@@ -10,7 +10,7 @@
  * 2. The video is any address ffmpeg opens; nothing here reads a machine path.
  *
  * Usage: node save-cover-frame.mjs --video VIDEO --output FILE.jpg [--at S] [--width PX] [--step S]
- * Output (stdout, JSON): { time, chosen_by, score, width, height, bytes }
+ * Output (stdout, JSON, last line): { result: { time, chosen_by, score, width, height, bytes } }
  */
 import { execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
@@ -39,7 +39,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const bytes = statSync(output).size;
     if (!bytes) throw new Error('No video frame could be read at the chosen time.');
     const [frameWidth, frameHeight] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', output], { encoding: 'utf8' }).trim().split(',').map(Number);
-    process.stdout.write(`${JSON.stringify({ time, chosen_by: given === null ? 'sharpness and exposure' : 'the time given', score: picked?.score ?? null, width: frameWidth, height: frameHeight, bytes })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { time, chosen_by: given === null ? 'sharpness and exposure' : 'the time given', score: picked?.score ?? null, width: frameWidth, height: frameHeight, bytes } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

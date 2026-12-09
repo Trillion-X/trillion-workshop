@@ -29,7 +29,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { toggleTheme } from '../../../../screen-look/show/theme-toggle';
 import { readJson } from './api';
-import { readWorkspacePreference, subscribeRecordLabel, updateWorkspacePreferenceDurably } from './records';
+import { readWorkspacePreference, subscribeRecordLabel, updateWorkspacePreferenceDurably } from '../../../../records-door/show/records';
 
 export type KeymapRow = Omit<(typeof table.rows)[number], 'chord'> & { chord: string | null; with?: Record<string, unknown>; id?: string };
 export type EffectiveRow = KeymapRow & { name: string; own: boolean };

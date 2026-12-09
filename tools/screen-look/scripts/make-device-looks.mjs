@@ -219,7 +219,7 @@ export const EMITTER_IDS = Object.keys(EMITTERS);
 
 if (process.argv[1] && startedAsThisProgram()) {
   for (const file of deviceLookFiles()) {
-    writeFileSync(join(process.cwd(), file.path), file.content); // host paths are the app repository's root paths: run it from there
+    writeFileSync(join(process.env.WF_WORK_PLACE ?? '.', file.path), file.content); // host paths are the app repository's root paths: the run's work place is that repository
     process.stdout.write(`wrote ${file.path} (${file.host})\n`);
   }
 }

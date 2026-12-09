@@ -2,7 +2,8 @@
 // are the shape tools/take-payments keeps. Every name, address and amount here is made up (a bakery's bread class).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heldAccess, heldAccessOfRequest, heldAccessRefsOf } from '../read-data/who-holds-access.mjs';
+import { readFileSync } from 'node:fs';
+import { heldAccess, heldAccessFromEffects, heldAccessOfRequest, heldAccessRefsOf } from '../read-data/who-holds-access.mjs';
 
 const offers = [
   { id: 'offer:crumbs', access_refs: ['access:recipes-free'], price_options: [] },
@@ -114,3 +115,41 @@ test('a price option can make one access ref last a number of days from the purc
   assert.deepEqual(heldAccess({ emailVerified: true, subject: ana, nowMs: Date.parse(at) + 2 * day, paymentEvents: [forever, refunded], offers: shop }).held_access_refs, [],
     'a refund ends both, the window does not outlive the purchase');
 });
+
+// Every case of test/fold-behaviours.json through this fold (heldAccessFromEffects), as rust/tests/behaviours_test.rs runs
+// them through the Rust fold, so the two keep answering alike. The JS holds the lifecycle row's kind lists as constants
+// (README, "The JS fold and the Rust fold"), so the two cases that change or leave out those lists are the Rust fold's alone;
+// a case that expects an error expects this fold to refuse too. `holds` and `next_change_ms` are answers only the Rust
+// fold gives (README, `rust/`), so they are not asked of this one.
+const behaviours = JSON.parse(readFileSync(new URL('./fold-behaviours.json', import.meta.url), 'utf8'));
+const RUST_FOLD_ONLY = new Set(['lifecycle_without_its_kind_lists_is_refused', 'ends_access_kinds_is_read_from_the_lifecycle_row']);
+const RUST_FOLD_ANSWERS = new Set(['holds', 'next_change_ms']);
+const behaviourEffect = given => {
+  if (typeof given === 'string') return structuredClone(behaviours.effects[given]);
+  if (given && Object.hasOwn(given, 'use')) {
+    const { use, material = {}, ...rest } = given;
+    const base = structuredClone(behaviours.effects[use]);
+    return { ...base, ...rest, material: { ...base.material, ...material } };
+  }
+  return given;
+};
+const behaviourAnswer = input => heldAccessFromEffects({
+  subject: input.subject, nowMs: input.now_ms ?? undefined, effects: input.effects.map(behaviourEffect), offers: input.offers,
+  lifecycle: input.lifecycle, grants: input.grants ?? [], manualGrantSubject: input.manual_grant_subject ?? input.subject,
+  includeEffectGrants: input.include_effect_grants === true, requireSubjectScope: input.require_subject_scope !== false,
+});
+for (const behaviour of behaviours.cases.filter(row => !RUST_FOLD_ONLY.has(row.name))) {
+  test(`fold behaviour: ${behaviour.name}`, () => {
+    const input = { ...behaviours.defaults, ...behaviour.input };
+    if (behaviour.error) return assert.throws(() => behaviourAnswer(input));
+    const answer = behaviourAnswer(input);
+    for (const [key, expected] of Object.entries(behaviour.expect ?? {}).filter(([key]) => !RUST_FOLD_ANSWERS.has(key))) {
+      assert.deepEqual(answer[key], expected, key);
+    }
+    for (const expected of behaviour.episodes_include ?? []) {
+      const episode = answer.episodes.find(row => row.episode_ref === expected.episode_ref);
+      assert.ok(episode, `no episode ${expected.episode_ref}`);
+      for (const [key, value] of Object.entries(expected)) assert.deepEqual(episode[key], value, `episode ${key}`);
+    }
+  });
+}

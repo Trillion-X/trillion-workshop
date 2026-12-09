@@ -490,7 +490,7 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
     except GuardsListUnreadable as error:
         guards = error.guards
         why = "%s%s" % (why + "; " if why else "", error)
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.path.abspath(os.environ.get("WF_WORK_PLACE") or ".")
     tools = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     event_name = event.get("hook_event_name", "")

@@ -37,7 +37,7 @@ test('no notices table is no notices', async () => {
 });
 
 test('the newest notices come first with their words and read state, and a mark changes only those named', async () => {
-  // The table as the notice workflows make it (tools/workflows/recipes/check-my-code-against-my-rules.json).
+  // The table as the notice workflows make it (marketplace/published-workflows/recipes/check-my-code-against-my-rules.json).
   await run('create table if not exists notices (id bigint generated always as identity primary key, device_id text, title text not null default \'\', body text not null default \'\', url text, made_at timestamptz not null default now(), read_at timestamptz, acted_at timestamptz)', []);
   await run('alter table notices add column if not exists kind text, add column if not exists key text', []);
   await run("insert into notices (title, body, made_at, kind) values ('older', '', now() - interval '1 hour', 'wake-stopped'), ('newer', 'what happened', now(), null)", []);

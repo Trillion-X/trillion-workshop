@@ -115,6 +115,7 @@ fn granted_effect(device: &str) -> EffectRecord {
         material,
         proof: HashProof {
             canonical_hash: "hash".to_string(),
+            rule_set_hash: None,
         },
     }
 }

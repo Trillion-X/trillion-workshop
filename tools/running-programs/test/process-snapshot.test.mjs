@@ -91,3 +91,23 @@ test('the existing getsid primitive excludes only definite ESRCH, not protected 
   assert.equal(context.existenceResult(45,3),'present');
   assert.equal(context.existenceResult(0,3),'unknown');
 });
+
+test('Mac kinfo_proc gives the exec name and real uid of a process libproc will not describe, and nothing from a short answer',()=>{
+  const context={ObjC:{import(){},bindFunction(){}}};vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('../read-data/read-programs.js',import.meta.url),'utf8'),context);
+  const info=Buffer.alloc(648);info.write('com.apple.NRD.Up\0',243,'latin1');info.writeUInt32LE(0,392);
+  assert.deepEqual({...context.kinfoFacts([...info])},{exec_name:'com.apple.NRD.Up',kernel_uid:0});
+  info.write('node\0',243,'latin1');info.writeUInt32LE(501,392);
+  assert.deepEqual({...context.kinfoFacts([...info])},{exec_name:'node',kernel_uid:501});
+  assert.deepEqual({...context.kinfoFacts([...info.subarray(0,300)])},{exec_name:null,kernel_uid:null});
+  const unterminated=Buffer.alloc(648,0x41);assert.equal(context.kinfoFacts([...unterminated]).exec_name,null);
+  const p={pid:process.pid,name:null,executable:null,argv:null,command_complete:false};
+  assert.equal(checkedSnapshot({list_complete:true,programs:[{...p,exec_name:'x'}]}).list_complete,true);
+  for(const exec_name of ['',7])assert.equal(checkedSnapshot({list_complete:true,programs:[{...p,exec_name}]}).list_complete,false);
+});
+
+test('the real Mac snapshot names every live process by its path, its argv or its kernel exec name',{skip:process.platform!=='darwin'},()=>{
+  const snapshot=readProcessSnapshotSync();assert.equal(snapshot.list_complete,true,JSON.stringify(snapshot).slice(0,400));
+  const unnamed=snapshot.programs.filter(p=>!p.zombie&&!p.exited&&!p.executable&&!p.command_complete&&!p.exec_name);
+  assert.deepEqual(unnamed,[]);
+});

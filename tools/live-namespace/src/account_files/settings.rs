@@ -25,7 +25,19 @@ pub struct Settings {
     pub transfer: Transfer,
     pub described: Described,
     pub new_account_files: NewAccountFilesSettings,
+    pub share: Share,
     pub media_type: super::media_type::MediaTypes,
+}
+
+/// Which files a share holds to a saved verdict (`share_files`): a file whose media type starts with one of
+/// `media_type_starts` goes out only when the newest result of one of `may_go_out_kinds` says `passed: true`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Share {
+    #[serde(rename = "_what")]
+    _what: String,
+    pub media_type_starts: Vec<String>,
+    pub may_go_out_kinds: Vec<String>,
 }
 
 /// The chunk size of a known-length upload (`chunks-v1`, paged_spans.rs): the most bytes one stored chunk holds.
@@ -136,6 +148,8 @@ impl Settings {
             && self.release.claim_stale_minutes > 0
             && self.retire.items_per_request > 0
             && self.media_type.valid()
+            && self.share.media_type_starts.iter().all(|start| !start.is_empty())
+            && self.share.may_go_out_kinds.iter().all(|kind| super::results::is_kind(kind))
             && self.results.max_value_bytes > 0
             && self.results.page_bytes >= self.results.max_value_bytes
             && (1..=self.results.max_page_limit).contains(&self.results.default_page_limit)

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { thingActions, handleWorkWorkshop } from '../src/work-workshop.mjs';
 import { takesFile, takesOf } from '../parts/ui/show/file-field/takes-file.mjs';
+import { offeredRows } from '../src/workspace/offered-screens.mjs';
 
 // Every Workshop row as /tools/list answers it: its screen, schema, and a run call only when it has something to run.
 // The rows are this tool's records/workshop-*.json and every tool folder's what-this-tool-does-and-how-to-run-it.json, where the Workshop's rows live now.
@@ -21,14 +22,16 @@ const rowFiles = [
   ...readdirSync(new URL('../records/', import.meta.url)).filter(name => name.startsWith('workshop-') && name.endsWith('.json')).map(name => new URL(`../records/${name}`, import.meta.url)),
   ...readdirSync(toolsDir).map(folder => new URL(`${folder}/what-this-tool-does-and-how-to-run-it.json`, toolsDir)).filter(file => existsSync(file)),
 ];
-const cards = rowFiles.flatMap(file => {
-  const set = JSON.parse(readFileSync(file, 'utf8'));
-  return (set.records ?? []).map(row => row.payload).filter(payload => payload?.id?.startsWith('tool:')).map(payload => ({
-    tool_id: payload.id, label: payload.label ?? payload.id, job: payload.job, input_schema: payload.input_schema ?? { type: 'object' },
-    ...(payload.screen ? { screen: payload.screen } : {}),
-    next_call: payload.invoke ? { tool: 'run_tool', arguments: { tool_id: payload.id } } : null,
-  }));
-});
+// Screen rows are offered in their own tool's part.json since 6de7d0b00b (Nov 14 2026), read by src/workspace/offered-screens.mjs.
+const payloads = [
+  ...rowFiles.flatMap(file => (JSON.parse(readFileSync(file, 'utf8')).records ?? []).map(row => row.payload)),
+  ...offeredRows().map(({ offeredBy, ...row }) => row),
+];
+const cards = payloads.filter(payload => payload?.id?.startsWith('tool:')).map(payload => ({
+  tool_id: payload.id, label: payload.label ?? payload.id, job: payload.job, input_schema: payload.input_schema ?? { type: 'object' },
+  ...(payload.screen ? { screen: payload.screen } : {}),
+  next_call: payload.invoke ? { tool: 'run_tool', arguments: { tool_id: payload.id } } : null,
+}));
 const ids = actions => actions.map(action => action.id);
 
 test('a video is offered its editor, posting, its folder and the tools that take a recording', () => {

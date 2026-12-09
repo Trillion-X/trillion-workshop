@@ -24,7 +24,7 @@ import { canRetainAfterReadFailure, loadScreen } from '../../../../ui/show/scree
 import { Button } from '../../../../ui/show/button';
 import { readJson } from './api';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openRow, type ActivityRow, type AppMarks } from './activity-screen';
 import { openScreenOn } from './open-screen';
 import { traceRows, traceCoverage, ORIGIN_VALUES, CAPTURE_VALUES, DISPATCH_VALUES, OUTCOME_VALUES, OBSERVATION_VALUES } from './activity-trace-view.mjs';

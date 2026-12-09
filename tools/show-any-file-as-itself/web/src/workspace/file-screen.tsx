@@ -58,7 +58,7 @@ import { MeetingAssociationPanel } from '../../../../record-voice-and-meetings/s
 import { momentInWords, stretchInWords } from '../../../../ui/show/relative-time/relative-time';
 import { MeetingNoteMetadata } from '../../../../record-voice-and-meetings/show/MeetingNoteMetadata';
 import { ArrangedContents } from '../../../../screen-arrangement/show/ArrangedContents';
-import { subscribeRecordChanges } from './records';
+import { subscribeRecordChanges } from '../../../../records-door/show/records';
 import { uploadFiles } from './upload';
 import { keepFileUse, whenWatched } from './file-uses';
 import { NoteShareRow, openSharing } from './sharing-sheet';
@@ -72,8 +72,8 @@ import { wordsOfRecording, type TimedPassage } from './media-transcribe';
 import { ProcessingStepsPill } from '../../../../record-voice-and-meetings/show/ProcessingStepsPill';
 import { processingSteps, recordingFacts, type WordsState } from '../../../../record-voice-and-meetings/read-data/processing-steps';
 import widgets from '../../../../record-audio/read-data/recording-widgets.json';
-import { AI_WORK, onStoreChange } from './store-changes';
-import meetingReview from './meeting-review.json' with { type: 'json' };
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
+import meetingReview from '../../../../show-the-workspace-screen-my-picture-name-and-account/src/workspace/meeting-review.json' with { type: 'json' };
 import { ActionItemsPanel, SummaryChoices, SummaryTools, useOwnTemplates, type SummaryChoice } from './note-review-tools';
 import { actionItemsOf, summaryAsk } from './note-review.mjs';
 

@@ -32,7 +32,7 @@ import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts'
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
-import { recordFilter } from '../../../../workspace-screens/web/src/workspace/record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import noteList from '../../../../workspace-screens/web/src/workspace/note-list-menu.json' with { type: 'json' };
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
@@ -53,7 +53,7 @@ import { editedFact, factFields, findFactField, personFieldKinds } from '../../.
 import { addPersonField, personFields, readFactsFromFiles, setFacts } from '../../../../workspace-screens/web/src/workspace/file-facts-store';
 import { copyPublicLink } from '../../../../workspace-screens/web/src/workspace/sharing-sheet';
 import { addSelectedToTrayAction } from '../../../../workspace-screens/web/src/workspace/tray';
-import { observedMediaKind, observedMediaType } from '../../../../workspace-screens/web/src/file-type.mjs';
+import { observedMediaKind, observedMediaType } from '../../../../recently-deleted-and-storage/file-type.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Row = { identity: string; file: string | null; origin: string; name: string; title: string | null; path: string | null; media_kind: string | null; media_type: string | null; stored: boolean; captured_ms: number | null; duration: number | null; facts: Record<string, unknown> | null; edits: number | null; words: number | null };

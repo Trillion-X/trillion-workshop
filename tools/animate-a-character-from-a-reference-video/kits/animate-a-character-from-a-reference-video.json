@@ -1,0 +1,38 @@
+{
+  "drafted_from": "This tool's row, do-work/animate_a_character.py, do-work/make_a_mannequin_picture.py and test/test_animate_a_character.py, and the first real run on an M5 Max (Dec 8 2026).",
+  "start_here": "Say to your AI: \"Make a grey-mannequin version of /work/forehand.mp4: its pose track is /work/forehand.pose.json and its person masks are in /work/people/masks; keep it at /work/forehand-mannequin.mp4 and check the movement afterwards.\" It draws the mannequin, runs tool:animate-a-character-from-a-reference-video on this computer and hands back the new clip with one frame per source frame.",
+  "lists": [],
+  "no_lists_because": "This tool reads local video, pose track, mask and picture files and writes one local video; the caller keeps the result and its facts with their existing owners, without another list.",
+  "workflows": [],
+  "tools": [
+    "tool:animate-a-character-from-a-reference-video",
+    "tool:read-peoples-poses-from-a-video",
+    "tool:measure-graphics-on-the-person",
+    "tool:check-a-videos-pose-at-the-same-time"
+  ],
+  "instructions": [
+    "1. Confirm the person may process this recording. Set up once: sh do-work/set_up_the_environment.sh ENV_FOLDER WEIGHTS_FOLDER (19 GB of weights; an external disk is fine).",
+    "2. Measure the person's pose in the exact source video with tool:read-peoples-poses-from-a-video, and make person masks with tool:measure-graphics-on-the-person analyze (optional; without them the region is a box round the joints).",
+    "3. Draw the reference: python3 -I do-work/tool_python.py make_a_mannequin_picture.py --out mannequin.png, or use the person's own character picture.",
+    "4. Write the request file (source_video, pose_track, person_masks, reference_image, model_dir, work, out, settings) and run python3 -I do-work/tool_python.py animate_a_character.py --request request.json. Read the last line: {result} with frames equal to source_frames, or {error}.",
+    "5. Measure the new clip's pose with the same pose model and check it with tool:check-a-videos-pose-at-the-same-time before calling it the same movement."
+  ],
+  "worked_examples": [
+    {
+      "title": "A 4-second forehand becomes a grey mannequin",
+      "ask": "Make a grey-mannequin version of my 96-frame forehand clip on this Mac.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:animate-a-character-from-a-reference-video"
+          }
+        }
+      },
+      "given": "A 1080x1920 clip at 24000/1001 fps with 96 frames, its yolo11x-pose track, person masks from analyze, the drawn mannequin, Wan2.1-VACE-1.3B-diffusers weights, settings steps 25 (segments of 21 frames, made fresh, follow crop).",
+      "hands_back": "{\"result\": {\"frames\": 96, \"source_frames\": 96, \"rate\": \"24000/1001\", \"model_grid\": [400, 592], \"segments\": [{\"start\": 0, \"frames\": 21, \"kept\": 0, \"seconds\": 148.1}, ...6 segments], \"region\": \"person silhouette\"}} after about 16 minutes; the pose check on that clip then failed (the mannequin read as a person in 71 of 96 frames)."
+    }
+  ]
+}

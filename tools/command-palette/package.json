@@ -1,0 +1,16 @@
+{
+  "name": "command-palette",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../test-helpers/vitest-config.mjs && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'show/**/*.test.ts'"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
+  "vitest": {
+    "include": [
+      "do-work/**/*.test.ts"
+    ]
+  }
+}

@@ -295,7 +295,7 @@
      },
      "workdir": "/opt/parts/write-a-sales-page",
      "stdout": "json",
-     "argv": [
+     "run": [
       "node",
       "do-work/write-a-sales-page.mjs",
       {

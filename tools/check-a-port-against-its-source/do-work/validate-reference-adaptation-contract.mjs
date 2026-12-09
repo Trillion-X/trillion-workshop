@@ -21,7 +21,7 @@ const BLAKE3_MULTIHASH = /^1f:[0-9a-f]{64}$/;
 const SOURCE_FIRST_WORDS = /\b(copy|copied|port|ported|exact same|same animation|bring (?:it|this) over|use that exact)\b/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function absolute(path) { return isAbsolute(path) ? path : resolve(process.cwd(), path); }
+function absolute(path) { return isAbsolute(path) ? path : resolve(process.env.WF_WORK_PLACE ?? '.', path); }
 function multihash(bytes) { return makeHashCodeHexFromBytes(bytes); }
 function readJson(path) { return JSON.parse(readFileSync(path, 'utf8')); }
 function meaningfulLines(text) { return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length >= 24); }

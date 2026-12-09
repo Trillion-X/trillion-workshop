@@ -65,6 +65,9 @@ export function rowsOf(folder) {
     assert.ok(payload?.kind && payload?.id, `${folder}/${CARD}: every record has a payload with kind and id`);
     refuseOldFields(payload);
     if (payload.kind !== 'tool-row-source' || !payload.list?.records) return [{ folder, payload }];
+    // A source that lists from each account's own kept rows (list.records.own_prefix) has no file here: the engine reads
+    // those rows per account from the person's own vault (trillion-x tools/managed-runtime catalog.rs `own_rows`).
+    if (payload.list.records.own_prefix !== undefined) return [{ folder, payload }];
     const { package: name, kind, file: records = 'records.json' } = payload.list.records;
     assert.ok(records.split('/').at(-1) !== OLD_CARD,
       `${payload.id} lists ${name}/${records}: ${OLD_CARD} is the old name of a card, it is ${CARD} now`);

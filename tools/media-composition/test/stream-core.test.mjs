@@ -72,7 +72,7 @@ test('through the detector row and a real clip: loud bursts are found by the ada
   const command = new URL('../do-work/detect-events.mjs', import.meta.url).pathname;
   const answer = spawnSync(process.execPath, [command, file, '--detector', 'adaptive', '--from', '0', '--to', '26'], { encoding: 'utf8', timeout: 170_000 });
   assert.equal(answer.status, 0, answer.stderr);
-  const report = JSON.parse(answer.stdout.trim());
+  const report = JSON.parse(answer.stdout.trim()).result;
   assert.equal(report.detector, 'adaptive');
   assert.deepEqual(report.events, events);
 });

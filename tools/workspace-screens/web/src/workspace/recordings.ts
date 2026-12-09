@@ -23,7 +23,7 @@
 //   5. A recording tied to a meeting (at its save, or when the person links or unlinks it) keeps that meeting beside its file as
 //      the `meeting` result, so the one search finds the recording by the meeting's title and the people invited.
 
-import { answerTarget, readInputValue, readInputValueFromOwner, updateInputValueDurably } from './records';
+import { answerTarget, readInputValue, readInputValueFromOwner, updateInputValueDurably } from '../../../../records-door/show/records';
 import { postJson, fileResults } from './api';
 import { keptNames, recordingJob, transcriptFileText, type scriptFor } from './recording.mjs';
 import settings from './recording.json';

@@ -12,9 +12,9 @@ import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identi
 import { checkedHost } from '../../administer-a-rented-host/do-work/administration-arguments.mjs';
 import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs';
 import { applyARow, applyEdits, checkApplyProtocol, checkRequest, checkWorkshopCommit, engineProbeOf, runFolder, sqlRowStore } from './apply-a-computer-row.mjs';
-import { engineScopeSiteFile, readEngineScope } from './start-a-computer.mjs';
+import { engineScopeSiteFile, prebuiltStore, readEngineScope } from './start-a-computer.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
-import { IDENTITY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
+import { IDENTITY, WORKSHOP_REPOSITORY, checkedCommits, object, onlyKeys, openSource, refuse } from './contained-source.mjs';
 import { requestIdentity } from './contained-ssh-worker.mjs';
 import { SESSION_MS } from './contained-session.mjs';
 import { connectRowClient, rowStatementQuery } from './contained-row-client.mjs';
@@ -85,8 +85,32 @@ function bindRow(input, computer) {
   return host;
 }
 
+/** Whether a pinned commit is in the repository its row names, read the way this place can: it reaches no network (its declaration
+ *  `may_reach` is empty), so it fetches no history and keeps no copy. A Workshop pin is shown from the source bundle it was given (a
+ *  commit the bundle's renderer descends from). Any other repository's pin is shown by the engine archive kept for it:
+ *  tool:build-a-linux-engine-archive builds only commits on that repository's main, and its workflow keeps one `engine_archives` row
+ *  (repository, commit, binary_blake3) per archive. The pin passes when a kept row matches the unit's repository, commit and pinned
+ *  BLAKE3 (`row()` is the edited row being checked); the SSH worker hashes the downloaded bytes to that BLAKE3 before it stages them
+ *  (contained-ssh-worker.mjs: verifiedFile, then "The artifact is not the edited row's executable pin"). A commit with no kept
+ *  archive, or a pin whose BLAKE3 is not the kept one, is refused in words. */
+export const membershipFrom = (source, renderer, archives, row) => async (repository, commit) => {
+  if (repository === WORKSHOP_REPOSITORY) return (await source.isAncestor(commit, renderer)) === true || null;
+  const kept = await archives(repository, commit);
+  if (!kept.length) throw refuse(`Commit ${commit} of ${repository} has no kept engine archive (no engine_archives row with status kept for that repository and commit), so this place cannot show the commit is in ${repository}: it fetches nothing, and an archive is built only from that repository's main. Keep the commit's archive first, or pin a commit that has one. Nothing was written.`);
+  const pinned = [...new Set((row().runs?.units ?? []).map(unit => unit.source)
+    .filter(pin => pin?.repository === repository && pin.commit === commit).map(pin => pin.prebuilt?.blake3 ?? 'none (no prebuilt program)'))];
+  const other = pinned.filter(blake3 => !kept.includes(blake3));
+  if (other.length) throw refuse(`Commit ${commit} of ${repository} is pinned with program BLAKE3 ${other.join(', ')}, but the engine archive kept for that commit holds ${kept.join(', ')}: the row names other bytes than the ones built from that commit. Pin the kept BLAKE3. Nothing was written.`);
+  return true;
+};
+
+/** The program BLAKE3s of the engine archives kept for one commit of one repository, read from the row database this owner already reads. */
+export const keptArchives = sql => async (repository, commit) => (await sql(
+  "select binary_blake3 from engine_archives where repository = $1 and commit = $2 and status = 'kept'", [repository, commit]))
+  .rows.map(found => (Array.isArray(found) ? found[0] : found.binary_blake3));
+
 /** Pure orchestration seams let tests prove ordering without a real host. */
-export async function runContainedOwner(input, { store, connect, door, inspectionCall, source: givenSource, sourceOptions, now = Date.now, wait = sleep,
+export async function runContainedOwner(input, { store, archives, connect, door, inspectionCall, source: givenSource, sourceOptions, now = Date.now, wait = sleep,
   hold = holdComputerRow, apply = applyARow, checkProtocol = checkApplyProtocol, newFolder = runFolder } = {}) {
   checkedOwnerInput(input);
   if (input.operation === 'contract') return OWNER_CONTRACT;
@@ -140,6 +164,8 @@ export async function runContainedOwner(input, { store, connect, door, inspectio
       source_identity: input.source_identity, inspection, probe: measured };
   }
   const deps = { store: boundStore, targets, isAncestor: source.isAncestor, archive: source.archive,
+    commitIsIn: membershipFrom(source, input.renderer_commit, archives, () => edited),
+    programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
     runFolder: newFolder, now, sleep: wait,
     heldValues: async () => { throw refuse('The contained engine scope never reads whole-computer unit credentials.'); },
     holdRow: name => hold(name, { connect, holder: { by: 'contained-computer-row-owner', pid: process.pid, host: 'contained-run', holder_nonce: holderNonce } }),
@@ -169,7 +195,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       const transport = input.operation === 'inspect'
         ? { inspectionCall: createInspectionCaller(openBearerDoor({ descriptor: 4 })) }
         : { door: openRecordsDoor({ descriptor: 4 }) };
-      const answer = await runContainedOwner(input, { store: sqlRowStore(sql), connect: () => openRowClient(connection), ...transport });
+      const answer = await runContainedOwner(input, { store: sqlRowStore(sql), archives: keptArchives(sql), connect: () => openRowClient(connection), ...transport });
       process.stdout.write(`${JSON.stringify(answer)}\n`);
     }
   } catch (error) {

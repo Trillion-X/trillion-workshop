@@ -291,7 +291,7 @@ export async function buildPackageEntryArtifact({ packageRoot, entryName, stored
   // build machine into otherwise portable package bytes and make the sealed
   // distribution depend on where it happened to be compiled. Normalize the
   // package-set root before the final semantics-preserving transform.
-  const portableSource = normalizeEntryBundleBuildPaths(source, packageSetRoot, process.cwd(), {
+  const portableSource = normalizeEntryBundleBuildPaths(source, packageSetRoot, path.resolve(process.env.WF_WORK_PLACE ?? '.'), {
     moduleRoot: packageRoot,
     externalRoots: [dependencyRoot, runtimeKitRoot, ...Object.values(externalAliases)],
   });
@@ -544,7 +544,7 @@ export function packageEntryArtifactPublicationDecision({ currentBytes, currentR
 export function normalizeEntryBundleBuildPaths(
   source,
   packageSetRoot,
-  processCwd = process.cwd(),
+  processCwd = path.resolve(process.env.WF_WORK_PLACE ?? '.'),
   portability = {},
 ) {
   if (typeof source !== 'string') throw new Error('entry bundle source must be a string');

@@ -3,7 +3,7 @@
 // PURPOSE
 //   The note-text parser: checkbox tasks and nested #tags written inside note text, read from the text handed in and
 //   handed back as values. It keeps nothing and reaches no store. The person's store keeps the tasks and tags it finds,
-//   through the workflow recipe workflow:keep-note-tasks-and-tags (tools/workflows/recipes), which calls this parser on
+//   through the workflow recipe workflow:keep-note-tasks-and-tags (the workflow_recipes rows), which calls this parser on
 //   the note text it is given (rule a-tool-is-only-what-the-store-cannot-do: computing what a store cannot hold).
 //
 //   Tasks: a paragraph that starts with a checkbox, `[ ]` open or `[x]` done, optionally behind a list marker.

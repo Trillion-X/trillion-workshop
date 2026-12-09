@@ -19,7 +19,7 @@
 
 import { postJson } from '../../workspace-screens/web/src/workspace/api';
 import { runWorkshopTool } from '../../workspace-screens/web/src/workspace/workshop-tool-api';
-import type { ReadDepends } from '../../workspace-screens/web/src/workspace/store-changes';
+import type { ReadDepends } from '../../records-door/show/store-changes';
 import type { RuleNode } from '../../ui/show/rule-filter/rule-tree';
 import lists from '../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';
 import data from './table-lists.json';

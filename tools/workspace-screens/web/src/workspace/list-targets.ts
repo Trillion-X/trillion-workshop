@@ -15,10 +15,10 @@
 //      (trillion-workshop/tools/keep-lists-of-rows) names only the `slot::formula-engine` target, and the page's one
 //      engine load (formula-engine-in-the-page.ts) is the only place that loads it.
 
-import { answerTarget } from './records';
+import { answerTarget } from '../../../../records-door/show/records';
 import { readJson } from './api';
 import { newRunKey, runWorkshopTool, type Ran } from './workshop-tool-api';
-import { formulaEngine, loadFormulaEngine } from './formula-engine-in-the-page';
+import { formulaEngine, loadFormulaEngine } from '../../../../formula-engine/show/formula-engine-in-the-page';
 
 type RunRequest = { operation?: string; input?: Record<string, unknown> };
 // The tool as the engine's Workshop lists it (GET /work/api/door/tools:list?input={"tool":<id>}): its row's input_schema among

@@ -28,15 +28,15 @@ import { keepSidebarNotes } from './sidebar-notes';
 import { showChanged } from '../../../../ui/show/show-rules/show-of';
 import { keepSidebarLooks, SCREEN_SUBJECT } from './sidebar-looks';
 import { keepSidebarRules } from './sidebar-rules-live';
-import { keepListRuleRows } from './list-rules';
+import { keepListRuleRows } from '../../../../keep-lists-of-rows/show/workspace/list-rules';
 import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from './scope-focus';
 import { setNodeRulePath, setNodeRuleStore } from '../../../../ui/show/rule-filter/focus-records';
 import { useWindowArrangement } from './screen-own-arrangement';
 import focusWords from './focus.json';
 import starterLayouts from './starter-layouts.json';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { startingScreenIds } from './starting-screens.mjs';
-import { showRecords } from './records';
+import { showRecords } from '../../../../records-door/show/records';
 import { createScreenCatalogPresence } from './screen-catalog.mjs';
 
 type Row = Record<string, unknown>;

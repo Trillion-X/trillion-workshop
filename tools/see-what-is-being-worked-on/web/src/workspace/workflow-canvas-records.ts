@@ -29,7 +29,7 @@
 //      throws them, so the canvas puts its change back.
 //   4. No words shown on screen are written here except a new workflow's name derived from what the person typed.
 
-import { answerTarget, readInputValue, showRecords, writeInputValue } from './records';
+import { answerTarget, readInputValue, showRecords, writeInputValue } from '../../../../records-door/show/records';
 import { readJson } from './api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text';

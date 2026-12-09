@@ -20,7 +20,7 @@ import { CutPlayer, type CutPlayerScope } from './media-edit/cut-player';
 import { CutTimeline, type TimelineAction } from './media-edit/cut-timeline';
 import { clipAt, cutComposition, cutOffsets, laneClipId, moveTo, readLaneClipId, removeRange, splitAt } from './media-edit/cut-list';
 import { useMeasuredLengths } from './media-edit/use-measured-lengths';
-import { readRecordAt, subscribeRecordLabel } from '../../../../workspace-screens/web/src/workspace/records';
+import { readRecordAt, subscribeRecordLabel } from '../../../../records-door/show/records';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type ClipInput = {

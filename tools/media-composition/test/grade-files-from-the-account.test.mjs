@@ -25,7 +25,7 @@ test('a look whose grade file the account has not supplied stops with a clear me
 
     const plain = spawnSync(process.execPath, [grade, '--video', video, '--output', join(work, 'brighter.mp4'), '--brightness', '0.1'], { encoding: 'utf8' });
     assert.equal(plain.status, 0, plain.stderr);
-    assert.equal(JSON.parse(plain.stdout.trim().split('\n').at(-1)).width, 160);
+    assert.equal(JSON.parse(plain.stdout.trim().split('\n').at(-1)).result.width, 160);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

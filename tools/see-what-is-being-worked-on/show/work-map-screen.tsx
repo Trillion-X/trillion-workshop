@@ -41,8 +41,8 @@ import providerNames from '#workspace/activity-providers.json';
 import { readJson } from '#workspace/api.ts';
 import { refusal } from '#workspace/failure.ts';
 import { openScreen, openScreenOn } from '#workspace/open-screen.ts';
-import { recordFilter } from '#workspace/record-filter.ts';
-import { AI_WORK, onStoreChange } from '#workspace/store-changes.ts';
+import { recordFilter } from '../../formula-engine/show/record-filter.ts';
+import { AI_WORK, onStoreChange } from '../../records-door/show/store-changes.ts';
 
 type Source = { id: string; icon?: string; start_from?: boolean; opens?: { surface: string; input?: Record<string, string[]> } };
 type Node = { id: string; source: string; kind: string; icon?: string; title: string; detail: string; at?: string; status?: string; who?: string; root?: boolean; row?: Record<string, unknown> };

@@ -32,10 +32,10 @@ import { shippedOff, shippedUnder } from '../../../../starting-set/read-data/shi
 import { changedRecord, deviceOf, everyRule, quickRule, rulesInForce, showDecision, withChanges } from './show-rules.mjs';
 import { decideEvery } from './show-rules-map.mjs';
 import { selfStartingToursMayShow } from './first-use-tour.mjs';
-import { readInputValue, subscribeRecordChanges, updateInputValueDurably } from './records';
-import { loadRowFilterNow } from './record-filter';
+import { readInputValue, subscribeRecordChanges, updateInputValueDurably } from '../../../../records-door/show/records';
+import { loadRowFilterNow } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { answerShowWith, announceShowChange, onShowSpaceMembershipChange, verifiedShowSpaceIds, type ShowAnswer, type ShowAnswerer, type ShowMenu, type ShowThing } from '../../../../ui/show/show-rules/show-of';
 
 type Rule = { id: string; label?: string; subject?: string; effect?: string; until?: string | null; on?: boolean; starting?: boolean; when?: unknown };

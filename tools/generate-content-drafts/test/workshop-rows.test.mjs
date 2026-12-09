@@ -2,9 +2,10 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lay } from '../../../test-helpers/run-a-row.mjs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compilePresentationPlan } from '../do-work/compile-presentation-plan.mjs';
 import { evaluatePresentationReadiness } from '../do-work/evaluate-presentation-readiness.mjs';
@@ -32,14 +33,8 @@ function runRow(row, input, root = repository) {
 function packaged(row, run) {
   const root = tempFolder(join(tmpdir(), 'content-rows-'));
   try {
-    for (const spec of row.invoke.files.package_files) {
-      const from = spec.package ? join(repository, 'tools', spec.package) : join(repository, 'node_modules', spec.module);
-      const destination = join(root, spec.at.slice(5));
-      for (const path of spec.paths) {
-        mkdirSync(dirname(join(destination, path)), { recursive: true });
-        cpSync(join(from, path), join(destination, path), { recursive: true });
-      }
-    }
+    // Laid by the container runner's own lay (test-helpers/run-a-row.mjs), with /opt standing for this folder.
+    lay(row.invoke.files.package_files.map(spec => ({ ...spec, at: spec.at.slice('/opt'.length) })), root);
     return run(root);
   } finally { rmSync(root, { recursive: true, force: true }); }
 }

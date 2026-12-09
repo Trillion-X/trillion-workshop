@@ -1,0 +1,16 @@
+{
+  "name": "media-composition",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../test-helpers/vitest-config.mjs && node --import ../../test-helpers/own-tmpdir.mjs --test --test-force-exit 'do-work/**/*.test.mjs' 'read-data/**/*.test.mjs' 'preview/**/*.test.mjs' 'show/__tests__/**/*.test.mjs' 'test/**/*.test.mjs'"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
+  "vitest": {
+    "include": [
+      "show/components/**/*.test.ts"
+    ]
+  }
+}

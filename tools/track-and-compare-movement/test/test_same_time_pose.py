@@ -28,9 +28,53 @@ class SameTimePoseTests(unittest.TestCase):
     def test_identical(self):
         self.assertTrue(self.compare()["passed"])
 
+    def test_ntsc_rate_written_to_four_decimals(self):
+        fps = 24000 / 1001
+        for track in (self.a, self.b):
+            track["video"]["fps"] = round(fps, 4)
+            for f in track["persons"][0]["frames"]:
+                f["t"] = round(f["i"] / fps, 4)
+        self.options["expected_fps"] = fps
+        self.assertTrue(self.compare()["passed"])
+
     def test_changed_joint(self):
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][0] += 25
         self.assertIn("joint_error:r_wrist", self.compare()["reasons"])
+
+    def test_review_ranges_distinguish_source_and_derivative_gaps(self):
+        idx = COCO.index("r_wrist")
+        for i in (0, 1):
+            self.a["persons"][0]["frames"][i]["kp"][idx][2] = 0
+        self.b["persons"][0]["frames"][1]["kp"][idx][2] = 0
+        self.b["persons"][0]["frames"][3]["kp"][idx][0] += 25
+        report = self.compare()
+        joint = report["joints"]["r_wrist"]
+        self.assertFalse(report["passed"])
+        self.assertEqual(joint["missing_source_frame_ranges"], [[0, 1]])
+        self.assertEqual(joint["missing_derivative_frame_ranges"], [[1, 1]])
+        self.assertEqual(joint["over_limit_frame_ranges"], [[3, 3]])
+        self.assertEqual(joint["max_error_frame_index"], 3)
+        self.assertEqual(joint["observed_frames"], 2)
+
+    def test_review_ranges_keep_contiguous_errors_and_first_maximum(self):
+        idx = COCO.index("r_wrist")
+        for i in (1, 2):
+            self.b["persons"][0]["frames"][i]["kp"][idx][1] += 25
+        joint = self.compare()["joints"]["r_wrist"]
+        self.assertEqual(joint["over_limit_frame_ranges"], [[1, 2]])
+        self.assertEqual(joint["max_error_frame_index"], 1)
+
+    def test_review_ranges_do_not_invent_a_maximum_without_evidence(self):
+        idx = COCO.index("r_wrist")
+        for f in self.b["persons"][0]["frames"]:
+            f["kp"][idx][2] = 0
+        report = self.compare()
+        joint = report["joints"]["r_wrist"]
+        self.assertFalse(report["passed"])
+        self.assertIsNone(joint["max_error_fraction"])
+        self.assertIsNone(joint["max_error_frame_index"])
+        self.assertEqual(joint["missing_derivative_frame_ranges"], [[0, 3]])
+        self.assertEqual(joint["over_limit_frame_ranges"], [])
 
     def test_time_shift(self):
         for f in self.b["persons"][0]["frames"]:
@@ -80,6 +124,44 @@ class SameTimePoseTests(unittest.TestCase):
         self.options["required_frame_indices"] = [2]
         self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][2] = 0
         self.assertIn("missing_required_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def hide_in_source(self, *frames):
+        for i in frames:
+            for track in (self.a, self.b):
+                track["persons"][0]["frames"][i]["kp"][COCO.index("r_wrist")][2] = 0
+
+    def test_a_joint_the_source_hides_fails_all_frames_coverage(self):
+        self.hide_in_source(1)
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_source_seen_coverage_passes_an_edit_that_shows_all_the_source_shows(self):
+        self.hide_in_source(1)
+        self.options["coverage_of"] = "source_seen_frames"
+        got = self.compare()
+        self.assertTrue(got["passed"], got["reasons"])
+        self.assertEqual(got["joints"]["r_wrist"]["source_seen_frames"], 3)
+        self.assertEqual(got["joints"]["r_wrist"]["coverage"], 1.0)
+
+    def test_source_seen_coverage_still_fails_a_joint_the_edit_loses(self):
+        self.hide_in_source(1)
+        self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_wrist")][2] = 0
+        self.options["coverage_of"] = "source_seen_frames"
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_source_seen_coverage_keeps_the_error_limit(self):
+        self.options["coverage_of"] = "source_seen_frames"
+        self.b["persons"][0]["frames"][2]["kp"][COCO.index("r_ankle")][0] += 25
+        self.assertIn("joint_error:r_ankle", self.compare()["reasons"])
+
+    def test_a_joint_the_source_never_shows_fails(self):
+        self.hide_in_source(0, 1, 2, 3)
+        self.options["coverage_of"] = "source_seen_frames"
+        self.assertIn("insufficient_joint_evidence:r_wrist", self.compare()["reasons"])
+
+    def test_unknown_coverage_basis_is_refused(self):
+        self.options["coverage_of"] = "most_frames"
+        with self.assertRaisesRegex(ValueError, "coverage_of"):
+            self.compare()
 
     def test_overwide_time_tolerance_is_refused(self):
         self.options["max_time_error_s"] = .02

@@ -24,7 +24,7 @@
 import { materializePackageEntryBytes } from './materialize-package-entry-bytes-lib.mjs';
 import { resolve } from 'node:path';
 
-const setRoot = resolve(process.argv[2] ?? process.cwd());
+const setRoot = resolve(process.argv[2] ?? process.env.WF_WORK_PLACE ?? '.');
 const packageNames = process.env.BITFIELD_PACKAGE_NAMES
   ? process.env.BITFIELD_PACKAGE_NAMES.split(',')
   : null;

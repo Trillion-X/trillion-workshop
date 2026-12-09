@@ -31,7 +31,7 @@ import { keepInPlacement, keptIn } from '../../../../ui/show/placement-kept/plac
 import { readJson } from './api';
 import { refusal } from './failure';
 import { goTo } from './open-screen';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import type { ScreenProps } from './lazy-screen';
 
 type ChartAnswer = RecordSetAnswer & { view: RecordSetAnswer['view'] & { charts?: Placement[] } };

@@ -26,8 +26,8 @@ import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floatin
 import sharing from '../record-sharing.json';
 import { postJson, readJson } from './api';
 import { failedState, refusal, reasonOf } from './failure';
-import { recordFilter } from './record-filter';
-import { onStoreChange } from './store-changes';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Offer = { offer_id: string; from: string; kind: string; title: string | null; offered_at: string };
 type Copy = { kind: string; title: string | null; preview: SharingPreview; provenance: { from?: string; shared_at?: string } };

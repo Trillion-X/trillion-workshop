@@ -427,7 +427,7 @@ mod tests {
                         )]),
                     }],
                     predicates: vec![],
-                    effects: vec![EffectTemplate {
+                    effects: vec![EffectTemplate { material_merge: Vec::new(),
                         effect_id: vec![
                             ValueSource::Literal {
                                 value: json!("license_access"),

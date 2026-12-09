@@ -161,7 +161,7 @@ export async function enterHeavyWork({ hosted = false, force = false } = {}) {
   let code = 0;
   try {
     await runHeavyProcess(process.execPath, [...process.execArgv, ...process.argv.slice(1)], {
-      cwd: process.cwd(), signal: controller.signal, input: process.stdin,
+      cwd: process.env.WF_WORK_PLACE ?? '.', signal: controller.signal, input: process.stdin,
       onStdout: chunk => process.stdout.write(chunk), onStderr: chunk => process.stderr.write(chunk),
     });
   } catch (error) {

@@ -124,37 +124,88 @@ class KeepAnySize(unittest.TestCase):
 
 
 
-class FetchSurvivesABrokenTransfer(unittest.TestCase):
-    """A transfer that breaks is tried again; bytes that never match are refused by name."""
+class FetchReadsSpansAndMakesNoShare(unittest.TestCase):
+    """fetch reads the whole file through live-namespace's read-a-whole-file.mjs (raw spans through the caller's own door) and
+    never makes a share (Dec 8 2026: the share door holds media to a saved verdict, Workshop PR 556). A failed or wrong read is
+    tried again after a pause; a refusal no try changes fails at once; bytes that never match are refused by name."""
 
     def setUp(self):
-        self.saved = (files_road._op, files_road.subprocess.run, files_road.blake3_identity)
-        files_road._op = lambda call, name, arguments, **kw: {"url": "https://x", "share": "s"} if name == "share_file" else {}
+        self.saved = (files_road._op, files_road.subprocess.run, files_road.blake3_identity, files_road.READ_PAUSE_S)
+        files_road.READ_PAUSE_S = 0
+        self.ops = []
+        files_road._op = lambda call, name, arguments, **kw: self.ops.append(name) or {}
         self.d = tempfile.mkdtemp()
         self.dest = os.path.join(self.d, "clip.mp4")
+        self.runs = []
 
     def tearDown(self):
-        files_road._op, files_road.subprocess.run, files_road.blake3_identity = self.saved
+        files_road._op, files_road.subprocess.run, files_road.blake3_identity, files_road.READ_PAUSE_S = self.saved
         shutil.rmtree(self.d)
 
-    def test_a_broken_transfer_is_tried_again(self):
-        runs = []
+    def reader(self, *outcomes):
+        """Each run of the reader writes the file and answers the next outcome: (exit code, stderr)."""
+        def run(cmd, input=None, **kw):
+            self.runs.append((cmd, json.loads(input)))
+            code, words = outcomes[min(len(self.runs), len(outcomes)) - 1]
+            open(self.dest, "wb").write(b"x")
+            return subprocess.CompletedProcess(cmd, code, "", words)
+        files_road.subprocess.run = run
 
-        def curl(cmd, **kw):
-            runs.append(cmd)
-            open(self.dest, "ab").write(b"x")
-            return subprocess.CompletedProcess(cmd, 92 if len(runs) == 1 else 0)
-        files_road.subprocess.run = curl
-        files_road.blake3_identity = lambda p: "1f:good" if len(runs) >= 2 else "1f:part"
+    def test_one_read_fetches_and_no_share_is_made(self):
+        self.reader((0, ""))
+        files_road.blake3_identity = lambda p: "1f:good"
+        self.assertEqual(files_road.fetch(["engine", "run-an-engine-operation"], "1f:good", self.dest), self.dest)
+        cmd, asked = self.runs[0]
+        self.assertEqual(cmd, ["node", files_road.WHOLE_FILE_READER])
+        self.assertTrue(files_road.WHOLE_FILE_READER.endswith(os.path.join("live-namespace", "do-work", "read-a-whole-file.mjs")))
+        self.assertTrue(os.path.exists(files_road.WHOLE_FILE_READER))
+        self.assertEqual((asked["identity"], asked["out"], asked["invoked"]), ("1f:good", self.dest, "engine"))
+        self.assertEqual(self.ops, [])                    # no share_file, no stop_share
+
+    def test_a_failed_read_is_tried_again(self):
+        self.reader((1, "read-a-whole-file: Files range retries exhausted (range broke before completion)"), (0, ""))
+        files_road.blake3_identity = lambda p: "1f:good" if len(self.runs) >= 2 else "1f:part"
         self.assertEqual(files_road.fetch(["engine"], "1f:good", self.dest), self.dest)
-        self.assertEqual(len(runs), 2)
-        self.assertIn("-C", runs[0])                    # resumes from the bytes already here
+        self.assertEqual(len(self.runs), 2)
+
+    def test_a_final_refusal_fails_at_once(self):
+        self.reader((1, "read-a-whole-file: Files refused show_file (not_found)"))
+        files_road.blake3_identity = lambda p: "1f:other"
+        with self.assertRaisesRegex(RuntimeError, "could not fetch 1f:good in 4 tries: .*not_found"):
+            files_road.fetch(["engine"], "1f:good", self.dest)
+        self.assertEqual(len(self.runs), 1)
+        self.assertFalse(os.path.exists(self.dest))      # a wrong file is never left behind
 
     def test_bytes_that_never_match_are_refused_by_name(self):
-        files_road.subprocess.run = lambda cmd, **kw: (open(self.dest, "ab").write(b"y"), subprocess.CompletedProcess(cmd, 0))[1]
+        self.reader((0, ""))
         files_road.blake3_identity = lambda p: "1f:other"
-        with self.assertRaisesRegex(RuntimeError, "could not fetch 1f:good in 4 tries"):
+        with self.assertRaisesRegex(RuntimeError, "could not fetch 1f:good in 4 tries: the read bytes do not match"):
             files_road.fetch(["engine"], "1f:good", self.dest)
+        self.assertEqual(len(self.runs), 4)
+
+
+class SendDirectNamesNoReader(unittest.TestCase):
+    """The direct sender refuses --reader (it reads the vault reader from this computer's settings): send_direct never
+    passes one, even when the job's files_direct still names a reader."""
+
+    def test_the_sender_is_run_without_a_reader(self):
+        seen = []
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "a.json")
+        open(path, "w").write("{}")
+
+        def run(cmd, **kw):
+            seen.append(cmd)
+            listing = cmd[cmd.index("--list") + 1]
+            identity = json.loads(open(listing).readline())["identity"]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"identity": identity, "name": "/2026-12-08/a.json", "held": True}) + "\n", "")
+        with mock.patch.object(files_road.subprocess, "run", run), \
+                mock.patch.object(files_road, "blake3_identity", lambda p: "1f:abc"):
+            got = files_road.send_direct({"sender": "s.mjs", "reader": "r.sh", "program": "p", "state": "st"}, [(path, "a.json")])
+        self.assertEqual(got, {path: ("1f:abc", "/2026-12-08/a.json")})
+        self.assertNotIn("--reader", seen[0])
+        self.assertEqual(seen[0][:4], ["node", "s.mjs", "--program", "p"])
 
 
 @unittest.skipIf(shutil.which("b3sum") is None, "b3sum is not installed")

@@ -469,6 +469,23 @@ fn a_share_is_one_row_of_the_files_facts_and_a_digest_of_a_key_answered_once_and
 }
 
 #[test]
+fn a_video_with_no_passed_review_is_refused_and_a_reviewed_one_is_shared() {
+    let (endpoint, kept) = stand_in();
+    let (account_files, origins) = account_files(&endpoint);
+    let mut account_files = account_files.with_share_origin("https://files.example.invalid/");
+    let made = account_files.write_file("/2026-12-07/cut.mp4", b"not really a video", "video/mp4", &origins).unwrap()["identity"].as_str().unwrap().to_owned();
+    let before = kept.requests.lock().unwrap().len();
+    let refused = account_files.share_file("/2026-12-07/cut.mp4", 60);
+    assert!(matches!(&refused, Err(AccountFilesError::Invalid(why, _)) if *why == "This file was not checked by a workflow. Make or correct it through its workflow, then share it."), "{refused:?}");
+    assert!(account_files.store.list_page(FILE_SHARES, "", 100).unwrap().items.is_empty(), "no row kept");
+    let review = json!({ "identity": made, "kind": "gate-decision", "value": { "run": "run-1", "step": "edit.review", "piece": "cut", "passed": true }, "produced_by": "run-1" });
+    account_files.call("record_file_results", &json!({ "results": [review] })).unwrap().unwrap();
+    let shared = account_files.share_file("/2026-12-07/cut.mp4", 60).unwrap();
+    assert!(shared["url"].as_str().unwrap().starts_with("https://files.example.invalid/share/"), "{shared}");
+    assert_eq!(kept.requests.lock().unwrap().len(), before, "reading the verdict asks the byte store for nothing");
+}
+
+#[test]
 fn a_file_kept_in_chunks_is_shared_like_any_other() {
     use live_namespace::account_files::{FILES, FILE_KIND};
     let (endpoint, _) = stand_in();

@@ -12,7 +12,7 @@
 //      is kept. A catalog field lists only what no row or item of its section already shows, so a rule is said once.
 //   3. Reading the person's automations can fail without failing the screen: then nothing is added.
 
-import surfaces from './workspace/screens.mjs';
+import surfaces from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { automationOpenId } from './automation-open-id.mjs';
 
 /** The surface ids that show the guide screen with this name. */

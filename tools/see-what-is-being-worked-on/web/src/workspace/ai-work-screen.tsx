@@ -31,12 +31,12 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import providerNames from './activity-providers.json';
 import type { AppMarks } from '../../../../see-what-my-ais-did/web/src/workspace/activity-screen';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { titleOf } from '../work-title.mjs';
 import { refusal } from './failure';
 import { openScreen, openScreenOn } from './open-screen';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Job = {
   handoff_id: string; state: string; status: string; in_the_way: string | null; in_the_way_by: string | null; in_the_way_at: string | null; job: string; said: string | null; to_agent: string | null; from_agent: string | null; asked_by_app: string | null;

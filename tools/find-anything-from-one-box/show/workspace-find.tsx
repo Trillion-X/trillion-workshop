@@ -43,15 +43,15 @@ import {
   withOpenChoice,
 } from '../../ui/show/placeable-surface-intent';
 import { controlShown } from '../../ui/show/show-rules/show-of';
-import { answerTarget, readInputValue } from '../../workspace-screens/web/src/workspace/records';
+import { answerTarget, readInputValue } from '../../records-door/show/records';
 import { readJson } from '../../workspace-screens/web/src/workspace/api';
 import { refusal } from '../../workspace-screens/web/src/workspace/failure';
 import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentions';
 import { fileTab } from '../../workspace-screens/web/src/workspace/open-screen';
 import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src/workspace/search-results';
-import { screenOfAddress } from '../../workspace-screens/web/src/workspace/addresses.mjs';
+import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sendToAllYourAis } from '../../workspace-screens/web/src/workspace/send-message';
-import surfaces from '../../workspace-screens/web/src/workspace/screens.mjs';
+import surfaces from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import settings from '../../workspace-screens/web/src/workspace/command-palette.json';
 import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';
 import { registerVerb } from '../../workspace-screens/web/src/workspace/keymap-runtime';

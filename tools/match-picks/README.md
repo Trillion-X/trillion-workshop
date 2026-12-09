@@ -69,3 +69,9 @@ Each file below is the package's own, byte for byte; `from-bitfield-packages/mov
 - 1 file: the package boundary file: record contracts, actions and surfaces for the retired package runtime (slot workflows, owner targets); not carried
 
 The receipt's `not_carried` names each path.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.

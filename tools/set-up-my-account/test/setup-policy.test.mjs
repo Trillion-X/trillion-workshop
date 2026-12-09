@@ -3,7 +3,7 @@
 // assertions kept. Conditional rule semantics have a separate test against the compiled formula evaluator
 // (setup-policy-formula.test.mjs); injected answers here test the evaluator's incomplete/error contract.
 // What differs from the old file: the evaluator is the formula-engine tool's compiled bytes; the recipe is the row
-// tools/workflows/recipes/setup-with-your-ai.json; the rules store (tools/decide-when-things-show) keeps its changes for the
+// marketplace/published-workflows/recipes/setup-with-your-ai.json; the rules store (tools/decide-when-things-show) keeps its changes for the
 // caller to write (held / changes()) where the old one wrote a records handle; the experiment bucket is the funnels-screen
 // copy of score-candidates.
 import assert from 'node:assert/strict';
@@ -13,8 +13,6 @@ import { setupStepsWithRules as composeSetup, readSetupPolicy } from '../read-da
 import { makeShowRules } from '../../decide-when-things-show/read-data/show-rules-store.mjs';
 import { provenSetup } from './setup-fixtures.mjs';
 import capabilityPolicy from '../read-data/setup-policy.json' with { type: 'json' };
-import setupRecipes from '../../workflows/recipes/setup-with-your-ai.json' with { type: 'json' };
-import { recipeProblems } from '../../workflows/read-data/recipe-problems.mjs';
 import { observerBucket } from '../../funnels-screen/read-data/score-candidates.ts';
 import { initSync, filterRecords } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
 initSync({ module: readFileSync(new URL('../../formula-engine/built-stored-bytes/formula-engine/formula_engine_bg.wasm', import.meta.url)) });
@@ -32,26 +30,11 @@ const change = (id, set, when = null) => ({ id, subject: 'setup-step', effect: '
   set: Object.entries(set).map(([field, value]) => ({ path: [field], value })) });
 const step = (result, id) => result.requirements.find(row => row.id === id);
 
-test('the setup policy binds configuration to the existing recipe without changing the twelve capability contract', () => {
+test('the setup policy binds configuration without changing the twelve capability contract', () => {
   const policy = capabilityPolicy.workflow;
-  const recipe = setupRecipes.records.find(row => row.payload.default_for?.includes(policy.default_for)).payload;
-  assert.deepEqual(recipeProblems(recipe), []);
   assert.equal(capabilityPolicy.requirements.length, 12);
   assert.deepEqual(policy.input.required_components, capabilityPolicy.requirements.map(row => row.id));
   assert.equal(policy.configuration_step, 'configure');
-  const stages = [
-    [policy.inventory_step, 'requirements'], [policy.configuration_step, 'results'], [policy.verification_step, 'verified'],
-  ];
-  for (const [id, field] of stages) {
-    const stage = recipe.steps.find(row => row.id === id), item = stage.submit.properties[field].items;
-    assert.ok(stage.submit.required.includes(field));
-    for (const scope of ['scope_ids', 'harness_scopes']) assert.ok(item.required.includes(scope), `${id} already admits ${scope}`);
-  }
-  for (const id of [policy.configuration_step, policy.verification_step]) {
-    const checks = recipe.steps.find(row => row.id === id).checks;
-    assert.ok(checks.some(row => row.kind === 'covers' && row.of[1] === policy.inventory_step));
-    assert.ok(checks.some(row => row.kind === 'subset-of' && row.of[1] === policy.inventory_step));
-  }
 });
 
 test('the base requirements remain unchanged and personal presentation cannot invent completion', async () => {

@@ -52,8 +52,7 @@
         "placements": [
           "placement:your-computer"
         ],
-        "maker": "maker:measure-graphics-on-the-person",
-        "uses_tools": []
+        "maker": "maker:measure-graphics-on-the-person"
       }
     }
   ]

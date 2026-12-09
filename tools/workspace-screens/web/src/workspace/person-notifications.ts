@@ -27,9 +27,9 @@ import { NOTIFICATION_TIMEOUT } from '../../../../ui/show/notifications/notifica
 import type { NotificationAction } from '../../../../ui/show/notifications/notification-center';
 import { postJson, readJson } from './api';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
-import { sendQuietly } from './quiet-writes';
+import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { openScreen, openScreenOn } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import providerNames from './activity-providers.json';
 
 type StoredAction = { id: string; label: string; press?: boolean; post?: { path: string; body: unknown }; open?: { surface_id: string; title?: string; input?: Record<string, unknown> } };

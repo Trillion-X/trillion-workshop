@@ -21,7 +21,7 @@
           "properties": {
             "repo": {
               "type": "string",
-              "description": "A GitHub https repository address ending in .git, fetched with your own git login, or an absolute existing local Git repository. This card's HTTP egress is limited to github.com and registry.npmjs.org; the npm registry allowance lets committed dependency-install steps such as npm ci obtain packages that are not already cached."
+              "description": "A GitHub https repository address ending in .git, fetched with your own git login, or an absolute existing local Git repository. This card's declared HTTP egress covers GitHub/npm plus the original Docker Hub image pull endpoints, crates.io index/artifacts, and Debian package repositories required by committed Linux Rust build steps. The exact hosts are the invoke.may_reach list; no caller-supplied host or private-target expansion is accepted."
             },
             "commit": {
               "type": "string",
@@ -180,12 +180,27 @@
           "workdir": "/opt/check-a-commit-in-a-clean-checkout",
           "may_reach": [
             "github.com",
-            "registry.npmjs.org"
+            "registry.npmjs.org",
+            "auth.docker.io",
+            "registry-1.docker.io",
+            "production.cloudfront.docker.com",
+            "index.crates.io",
+            "static.crates.io",
+            "deb.debian.org"
           ],
           "private_targets": [
-            { "host": "127.0.0.1", "port": 3106 },
-            { "host": "127.0.0.1", "port": 11434 },
-            { "host": "127.0.0.1", "port": 8099 }
+            {
+              "host": "127.0.0.1",
+              "port": 3106
+            },
+            {
+              "host": "127.0.0.1",
+              "port": 11434
+            },
+            {
+              "host": "127.0.0.1",
+              "port": 8099
+            }
           ],
           "stdout": "json",
           "run": [

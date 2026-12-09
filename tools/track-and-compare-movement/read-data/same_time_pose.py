@@ -27,8 +27,10 @@ def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
         raise ValueError("pose track needs decoded video metadata")
     if video.get("frames") != expected_frames:
         raise ValueError("decoded frame count does not match independently measured grid")
+    # Pose producers keep fps to 4 decimals (estimate_pose.py round(fps, 4)): a 24000/1001 camera file is written 23.976,
+    # 1.0e-6 from its grid, and every real NTSC-rate clip was refused (Dec 7 2026). Each frame's time is still held to the grid below.
     if not math.isclose(_number(video.get("fps"), "decoded fps", 1e-12),
-                        expected_fps, rel_tol=1e-6):
+                        expected_fps, rel_tol=1e-5):
         raise ValueError("decoded frame rate does not match independently measured grid")
     if (video.get("width"), video.get("height")) != tuple(size):
         raise ValueError("pose track frame size does not match measured video")
@@ -55,11 +57,19 @@ def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
     return frames, times
 
 
+def _add_frame(ranges, index):
+    """Compact, inclusive frame-index ranges for the existing visual reviewer."""
+    if ranges and ranges[-1][1] == index - 1:
+        ranges[-1][1] = index
+    else:
+        ranges.append([index, index])
+
+
 def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                            source_size, derivative_size, joints,
                            min_confidence, min_coverage, max_time_error_s,
                            max_joint_error_fraction, min_frames, expected_frames, expected_fps,
-                           required_frame_indices=()):
+                           required_frame_indices=(), coverage_of="all_frames"):
     """Return evidence and pass/fail. Frame timestamps use the same clip origin.
 
     Sizes are (width, height); joint error is screen distance / frame height.
@@ -69,7 +79,13 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
     different aspect ratios and timing mismatches fail rather than get aligned.
     Required frame indices identify moments at which all named joints must be
     visible, independently of the general joint coverage threshold.
+    coverage_of: "all_frames" (default) counts a joint's compared frames against every frame; "source_seen_frames"
+    counts them against the frames where the source itself shows the joint, for an edit that cannot show what the
+    source hides (Dec 8 2026: the re-encoded forehand source compared with itself failed "all_frames" on r_wrist,
+    0.667, and r_elbow, 0.781, because the racket arm is hidden behind the body in a third of the frames).
     """
+    if coverage_of not in ("all_frames", "source_seen_frames"):
+        raise ValueError('coverage_of must be "all_frames" or "source_seen_frames"')
     confidence = _number(min_confidence, "confidence", 1e-12, 1)
     coverage = _number(min_coverage, "coverage", 1e-12, 1)
     tolerance = _number(max_time_error_s, "time tolerance")
@@ -107,23 +123,41 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
         return report
     for name in joints:
         idx = COCO.index(name)
-        errors = []
+        observed_frames = source_seen = 0
+        worst = worst_frame = None
         missing_required = []
+        missing_source, missing_derivative, over_limit = [], [], []
         for frame_index, (x, y) in enumerate(zip(a, b)):
             ax, ay, ac = kp3(x["kp"][idx])
             bx, by, bc = kp3(y["kp"][idx])
-            if not (confidence <= ac <= 1 and confidence <= bc <= 1
-                    and 0 <= ax <= sw and 0 <= ay <= sh
-                    and 0 <= bx <= dw and 0 <= by <= dh):
+            source_ok = confidence <= ac <= 1 and 0 <= ax <= sw and 0 <= ay <= sh
+            derivative_ok = confidence <= bc <= 1 and 0 <= bx <= dw and 0 <= by <= dh
+            if not source_ok:
+                _add_frame(missing_source, frame_index)
+            else:
+                source_seen += 1
+            if not derivative_ok:
+                _add_frame(missing_derivative, frame_index)
+            if not (source_ok and derivative_ok):
                 if frame_index in required:
                     missing_required.append(frame_index)
                 continue
-            errors.append(math.hypot(ax/sh-bx/dh, ay/sh-by/dh))
-        observed = len(errors)/len(a)
-        worst = max(errors) if errors else None
-        report["joints"][name] = {"observed_frames": len(errors), "coverage": observed,
+            error = math.hypot(ax/sh-bx/dh, ay/sh-by/dh)
+            observed_frames += 1
+            if worst is None or error > worst:
+                worst, worst_frame = error, frame_index
+            if error > limit:
+                _add_frame(over_limit, frame_index)
+        basis = len(a) if coverage_of == "all_frames" else source_seen
+        observed = observed_frames/basis if basis else 0.0
+        report["joints"][name] = {"observed_frames": observed_frames, "coverage": observed,
+                                  "coverage_of": coverage_of, "source_seen_frames": source_seen,
                                   "max_error_fraction": worst,
-                                  "missing_required_frames": missing_required}
+                                  "missing_required_frames": missing_required,
+                                  "max_error_frame_index": worst_frame,
+                                  "missing_source_frame_ranges": missing_source,
+                                  "missing_derivative_frame_ranges": missing_derivative,
+                                  "over_limit_frame_ranges": over_limit}
         if missing_required:
             report["reasons"].append(f"missing_required_joint_evidence:{name}")
         if observed < coverage or worst is None:

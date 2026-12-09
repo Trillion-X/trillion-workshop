@@ -1470,7 +1470,7 @@ export async function runProviderDeployment({
     let stderr = '';
     let proof = null;
     let carriedConfigFile = null;
-    const workingDirectory = spawnOptionsBase.cwd ?? process.cwd();
+    const workingDirectory = spawnOptionsBase.cwd ?? resolve(process.env.WF_WORK_PLACE ?? '.');
     const runCommand = async (command, args) => {
       const child = spawnChild(command, args, { ...spawnOptionsBase, env });
       return awaitStep(child, { writeStdout, writeStderr });
@@ -1563,7 +1563,7 @@ export async function runProviderDeployment({
   }
 }
 
-export function deploymentRequestFromArgs(argv, workspaceRoot = process.cwd()) {
+export function deploymentRequestFromArgs(argv, workspaceRoot = resolve(process.env.WF_WORK_PLACE ?? '.')) {
   const canonicalWorkspace = realpathSync(workspaceRoot);
   const inline = argv.indexOf('--request');
   if (inline === -1 || argv[inline + 1] === undefined) throw new Error('--request requires a JSON value');
@@ -1674,7 +1674,7 @@ function writeEphemeralFlyCredential(workspaceRoot, configuration = providerCred
   });
 }
 
-export function nativeContainerDeploymentRequestFromArgs(argv, workspaceRoot = process.cwd(), options = {}) {
+export function nativeContainerDeploymentRequestFromArgs(argv, workspaceRoot = resolve(process.env.WF_WORK_PLACE ?? '.'), options = {}) {
   const artifactFlag = argv.indexOf('--prepare-container-artifact');
   if (artifactFlag === -1) return null;
   const applicationFlag = argv.indexOf('--application');
@@ -1919,7 +1919,7 @@ export function configurationBuildingTheArtifactDockerfile(text, dockerfile) {
   return kept.join('\n');
 }
 
-export function selectContainerArtifactDockerfileFromArgs(argv, contained = process.cwd()) {
+export function selectContainerArtifactDockerfileFromArgs(argv, contained = resolve(process.env.WF_WORK_PLACE ?? '.')) {
   const flag = argv.indexOf('--select-container-artifact-dockerfile');
   if (flag === -1) return null;
   const named = argv[flag + 1];
@@ -1999,7 +1999,7 @@ export async function currentContainerBaseResult(application, options = {}) {
 
 if (process.argv[1] !== undefined && startedAsThisProgram()) {
   const argv = process.argv.slice(2);
-  const workspaceRoot = realpathSync(process.cwd());
+  const workspaceRoot = realpathSync(resolve(process.env.WF_WORK_PLACE ?? '.'));
   Promise.resolve()
     .then(async () => {
       if (argv[0] === '--invoke-hosted-product-operation') {

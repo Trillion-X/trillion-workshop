@@ -46,6 +46,7 @@ fn create_test_effect(
         material,
         proof: HashProof {
             canonical_hash: "test-proof-hash".to_string(),
+            rule_set_hash: None,
         },
     }
 }

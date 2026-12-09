@@ -40,7 +40,7 @@ import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { moduleAddress, screenModuleSpecifier } from './screen-module-address.mjs';
-import { SCREEN_TOOL_ROWS } from './screens.mjs';
+import { SCREEN_TOOL_ROWS } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { offeredRow } from './offered-rows';
 
 // This loader reads full descriptors through the existing screen-inputs projection. Every screen row is its own tool's
@@ -48,7 +48,7 @@ import { offeredRow } from './offered-rows';
 import { failedState } from './failure';
 import { goTo } from './open-screen';
 import type { ToolInputSchema } from './tool-inputs';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { codeFailedState, preserveScreenInputs, type ScreenProps, type Unmount } from './lazy-screen';
 import { loadCode } from '../../../../ui/show/load-later/load-code';

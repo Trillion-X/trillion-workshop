@@ -35,7 +35,7 @@ import { BoardOf } from './board-of';
 import { graphAsBoardSource } from '../graph-board-source.mjs';
 import { postJson, readJson } from './api';
 import { reasonOf, refusal } from './failure';
-import { AI_WORK, onStoreChange } from './store-changes';
+import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 import words from './job-run.json';
 import { titleOf } from '../work-title.mjs';
 import { activityAssociationLabel, activityEvidence, dispatchLabel } from './activity-trace-view.mjs';

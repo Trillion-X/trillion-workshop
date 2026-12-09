@@ -4,25 +4,28 @@ This is the Rust owner of signed event admission, canonical CBOR identities, Ed2
 
 The source comes from the exact Architect commit `f34437cda96f028e7ea1edee220f31e74b45a5d9`. `moved-from.json` records every original file identity and its destination. The outer `rust/Cargo.toml` is the original service's minimal Docker workspace manifest. The nested vendor workspace retains its own edition and dependency declarations. Authoring and deployment of this restored owner occur here; historical provenance files remain unchanged as evidence of the source that was moved.
 
-## Original Rust programs
+## Programs
 
-| Program | Responsibility |
-| --- | --- |
-| `check-license-online` | Loads the signed lifecycle bundle and observed fact set, admits signed events at `POST /signed-events`, and returns admitted effects at `GET /effects`. |
-| `admit-signed-event-effects` | Reads one event payload and the held signing-seed file, signs through the original core and submits to the authority. |
-| `publish_signed_event_effect_state` | Signs and verifies the lifecycle bundle and observed fact set, proves the lifecycle projection, and publishes through the original object-store owner. |
-| `merge_trial_rule_into_account_bundle` | Adds the existing trial rules to a supplied account bundle without discarding the account rules. |
-| `emit_issuer_v2_trial_bundle` | Emits the original trial bundle and reference fact set. |
-| `write-protected-runtime-local-device-identity` | Creates or reuses the original protected-runtime device identity. |
-| `write-protected-runtime-permission-files` | Verifies the original permission response and writes its local permission files. |
+`sh tools/signed-event-effects/do-work/build-native.sh` builds two programs into `built/native`, using the existing lockfiles and the invoking owner's compiler wrapper, admission and resource controls:
 
-Run `sh tools/signed-event-effects/do-work/build-native.sh` to build and collect these programs at `built/native`. It uses the existing Cargo lockfile and preserves the invoking owner's compiler wrapper, admission and resource controls. The original Dockerfile is retained at `rust/crates/check-license-online/Dockerfile`; its build context is `rust`. Its added `verification` stage runs the complete outer and nested Rust test workspaces in the Linux release profile. The existing runtime stage remains the production image. `checks/original-rust-linux.json` drives both stages through the existing native clean-checkout owner and Docker capability, without changing any host compiler controls.
+| Program | Built from | Responsibility |
+| --- | --- | --- |
+| `signed-event-effects` | `rust/vendor/signed-event-effects` (its own workspace: core, crypto, program) | One JSON request on stdin, one JSON answer on stdout. `bytes-to-sign` answers the canonical bytes of an event payload or a rule graph, so any signer (a vault, a hardware key) can sign them; `sign` signs with a seed from a named absolute file or one named environment field; `admit` and `verify` evaluate signed events (whoever signed them) against a rule graph, or against a signed rule graph and the owner public key that must have signed it. Errors are `{ok:false,error:{code,message}}` with a non-zero exit. It reads no clock, socket, store or account; the request is bounded at 1 MiB, the bound of the stdin program it replaces (`signed_commerce.rs:27`). |
+| `audit-retained-signed-events` | `rust/Cargo.toml`, package `check-license-online` | Read-only audit of a retained old-client log, kept while such a log exists. |
+
+`read-data/owner-actions-accepted.rules.json` and `read-data/payment-provider-events-accepted.rules.json` are example rule graphs for `admit` and `verify`: the effect rules of the merged `tools/run-a-signed-events-effects-once` (Dec 7 2026), with the same matches and the same flat material, proved effect for effect against its JS targets over 50 events (17 effects). Each file's `rules.authorities` is empty; a caller adds its own signers. Where effects are written and how a subject's effects are listed is the caller's storage, not this tool's. The test `test/signed-event-effects.test.mjs` runs both files through the built program.
+
+`do-work/signed-event-effects.mjs` spawns the program without a shell and carries one bounded JSON request. The seed source (file or environment field name) is fixed when it is bound; no request can name a program or a seed source.
+
+The other original programs (`check-license-online`, `admit-signed-event-effects`, `publish_signed_event_effect_state`, `merge_trial_rule_into_account_bundle`, `emit_issuer_v2_trial_bundle`, `write-protected-runtime-*`, `signed-commerce`, `merge_payment_policy_into_account_bundle`) are no longer built here. Their source stays in `rust/crates` until each part moves to its own owner (plan tasks T6, T19, T20); signed rule graphs replace the publisher's signed bundle.
+
+The original Dockerfile is retained at `rust/crates/check-license-online/Dockerfile`; its build context is `rust`. Its added `verification` stage runs the complete outer and nested Rust test workspaces in the Linux release profile. `checks/original-rust-linux.json` drives both stages through the existing native clean-checkout owner and Docker capability, without changing any host compiler controls.
 
 The source contains all twelve crates required by the service, the original unit/integration tests, the entitlement build contract, and the generated test assets those tests compare.
 
 ## Deployment and custody
 
-Use the existing `start-a-computer` computer-row owner. Its source is this repository at a full reviewed commit, its build is this folder's `build-native.sh`, its output is this folder's `built/native`, and its program is `check-license-online`. The owner stages source-built products, checks the running service and rolls back failures. No separate deployer or mutable program alias is introduced here.
+`build-native.sh` no longer builds the authority service `check-license-online`; a computer row that names it as its program must build it from `rust/Cargo.toml` itself. No separate deployer or mutable program alias is introduced here.
 
 The service's original required settings are `CHECK_LICENSE_ONLINE_PUBLISHER_KEY_HEX`, `CHECK_LICENSE_ONLINE_SIGNING_KEY_HEX`, `CHECK_LICENSE_ONLINE_OBJECT_STORE_METHOD` and `CHECK_LICENSE_ONLINE_OBJECT_STORE_SETTINGS_JSON`. The computer-row owner's existing encrypted systemd credential mechanism supplies held values. The event signer uses its original signing-seed file through the service's credential directory. Neither program accepts a newly invented trust root as a restoration shortcut.
 

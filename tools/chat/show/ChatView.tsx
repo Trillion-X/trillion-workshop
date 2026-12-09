@@ -155,9 +155,11 @@ import {
 import { findChatWorkflowActions } from '../read-data/read-chat-work-actions';
 import { readMessageAnnotationPalette } from '../read-data/read-message-annotation-palette';
 import {
+  contextGrantForAttachedFile,
   decodeAddressedContextGrantsFeed,
   type AddressedContextGrant,
 } from '../read-data/read-addressed-exchange';
+import type { ChatAttachments } from './ChatInput';
 import { ActionControl, AvatarGroup, Form, Input } from '../../ui';
 import { Badge, Card, Icon, Text, Container, Tooltip } from '../../ui';
 import { emitPlaceableSurfaceIntent, readPlaceableSurfaces, readPublishedRecords } from '../../ui/show/placeable-surface-intent';
@@ -1045,6 +1047,14 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
         : null,
     [selection],
   );
+  // Stored files dropped onto the composer (a Files row, an open file's tab) wait here, each once, until the next turn
+  // carries them to the AI as context grants (handleSend).
+  const [attachedFiles, setAttachedFiles] = useState<ChatAttachments['files']>([]);
+  const attachments = useMemo<ChatAttachments>(() => ({
+    files: attachedFiles,
+    attach: (file) => setAttachedFiles((current) => (current.some((one) => one.id === file.id) ? current : [...current, file])),
+    remove: (id) => setAttachedFiles((current) => current.filter((one) => one.id !== id)),
+  }), [attachedFiles]);
 
   const [activeSessionId, setTabSession] = useState<string | null>(null);
   const embeddedFocusConversation = focusConversationKey(surfaceInput);
@@ -2226,11 +2236,14 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
         : [chatConfig.participantRef].filter(Boolean);
     const participantRef = participantRefsForTurn[0] ?? '';
     const exchangeScopeRefForContext = existingLedgerConversationId ?? sessionMeta?.recordId ?? null;
-    const visibleContextGrants = contextGrants.filter((grant) => grantVisibleToTurn(
-      grant,
-      exchangeScopeRefForContext,
-      new Set(participantRefsForTurn),
-    ));
+    const visibleContextGrants = [
+      ...contextGrants.filter((grant) => grantVisibleToTurn(
+        grant,
+        exchangeScopeRefForContext,
+        new Set(participantRefsForTurn),
+      )),
+      ...attachedFiles.map(contextGrantForAttachedFile),
+    ];
     const sendWorkLoading = loadChatSendWork();
     sendWorkLoading.catch(() => {});
     const exchange = await materializeAddressedExchange({
@@ -2611,10 +2624,13 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
     };
     retrySendAttemptRef.current = sendAttempt;
     void sendAttempt();
+    // The attached files are in this turn's prompt (and its retry), so the composer lets them go.
+    setAttachedFiles([]);
     return true;
   }, [
     activePreset,
     activeSession,
+    attachedFiles,
     activeSessionProjectPath,
     availableParticipants,
     canonicalMessages,
@@ -3485,6 +3501,7 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
         activePreset={activePreset}
         onPresetDismiss={handlePresetDismiss}
         selectedContext={selectedContext}
+        attachments={attachments}
         prefillValue={composerPrefill}
         onPrefillConsumed={handleComposerPrefillConsumed}
       />
@@ -3541,6 +3558,7 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
         onPresetDismiss={handlePresetDismiss}
         onStop={isProcessing ? handleStop : undefined}
         selectedContext={selectedContext}
+        attachments={attachments}
         prefillValue={composerPrefill}
         onPrefillConsumed={handleComposerPrefillConsumed}
       />

@@ -13,7 +13,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
-import { videoAddress } from '../../compare-two-movements-side-by-side/show/video-address.ts';
+import { fileAddress } from '../../compare-two-movements-side-by-side/show/video-address.ts';
 import { Button } from '../../ui/show/button/Button.tsx';
 import { MediaFrame } from '../../ui/show/media-frame/MediaFrame.tsx';
 import { Text } from '../../ui/show/text/Text.tsx';
@@ -37,10 +37,10 @@ function Card({ clip, filesBase, playing, onPlay, playLabel }: { clip: Clip; fil
   return (
     <Text as="article" className="m-0 w-[min(86vw,640px)] shrink-0 snap-start" data-clip={clip.id}>
       {playing
-        ? <MediaFrame url={videoAddress(clip.video, filesBase)} mediaType="video/mp4" label={clip.title || playLabel} autoPlay playsInline />
+        ? <MediaFrame url={fileAddress(clip.video, filesBase)} mediaType="video/mp4" label={clip.title || playLabel} autoPlay playsInline />
         : (
           <Button variant="ghost" className="block h-auto w-full p-0" aria-label={label} data-clip-play={clip.id} onClick={onPlay ? () => onPlay(clip.id) : undefined}>
-            <MediaFrame url={videoAddress(clip.still, filesBase)} mediaType="image/jpeg" label={clip.title || playLabel} />
+            <MediaFrame url={fileAddress(clip.still, filesBase)} mediaType="image/jpeg" label={clip.title || playLabel} />
           </Button>
         )}
     </Text>

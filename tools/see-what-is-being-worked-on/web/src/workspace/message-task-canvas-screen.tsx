@@ -38,7 +38,7 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { postJson, readJson } from './api';
 import { NOT_BROKEN, NO_PURSUIT, doneOfAsked, messageTaskGraph, messageTasks, mergeMessagePage } from '../../../message-task-canvas.mjs';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreen, openScreenOn } from './open-screen';
 import { useMentionChips, useMentions } from './mentions';
 import { keepFiles, postToAllAis, readPastedLink, wordsWithLinks } from './send-message';

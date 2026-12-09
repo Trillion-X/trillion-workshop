@@ -16,11 +16,11 @@ import { openFile } from '../../../../../workspace-screens/web/src/workspace/ope
 import React from 'react';
 import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text, downloadBlob } from '../../../../../ui';
 import { LazyDropzone as Dropzone, LazyDropzoneEmptyState as DropzoneEmptyState } from '../../../../../ui/show/kibo/LazyDropzone';
-import handoff from '../../../../../workspace-screens/web/src/editor-handoff.json';
+import handoff from '../../../../../send-a-saved-edit-from-the-media-editor/src/editor-handoff.json';
 import { postJson, readFileBytes, readJson } from '../../../../../workspace-screens/web/src/workspace/api';
 import { uploadFiles } from '../../../../../workspace-screens/web/src/workspace/upload';
 import type { MediaEditPanelProps } from './panel-types';
-import { AI_WORK, onStoreChange } from '../../../../../workspace-screens/web/src/workspace/store-changes';
+import { AI_WORK, onStoreChange } from '../../../../../records-door/show/store-changes';
 
 import { errorWords } from '../../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 export type Choices = { editor: string; frameRate: number };

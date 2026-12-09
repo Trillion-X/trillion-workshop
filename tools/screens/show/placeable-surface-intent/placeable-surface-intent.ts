@@ -28,6 +28,13 @@
 import { readOpenPlacement, type OpenPlacement } from './placeable-surface-record';
 
 export const PLACEABLE_SURFACE_MIME = 'application/x-placeable-surface+json';
+/** Present on a drag whose surface carries a stored file (`file` on its payload). A browser shows a drag's types, never
+ *  its data, until the drop, so this is how a place that takes files (a message box) knows during the drag that it can
+ *  take this one, and the arrangement knows to leave the drop to it. */
+export const PLACEABLE_SURFACE_FILE_MIME = 'application/x-placeable-surface-file';
+/** The attribute on a place that takes the file a dragged surface carries: inside its bounds the drop is that place's,
+ *  and the screen arrangement does not open the surface as a tab there. */
+export const PLACEABLE_SURFACE_FILE_DROP_OWNER = 'data-accepts-placeable-surface-files';
 export const PLACEABLE_SURFACE_COMPLETED_EVENT = 'bitfield:placeable-surface-completed';
 const PENDING_PLACEABLE_SURFACE_INTENTS = Symbol.for('bitfield.placeable-surface.pending-intents');
 
@@ -64,6 +71,17 @@ export interface PlaceableSurfacePayload {
   readonly replacesInstance?: string;
   /** Where this one open places the screen when it names a layer (`open_placement`), in place of the screen's own. */
   readonly openPlacement?: OpenPlacement;
+  /** The stored file this surface shows, when it shows one: a place that takes files (a message box) attaches it
+   *  instead of opening the surface. */
+  readonly file?: PlaceableSurfaceFile;
+}
+
+/** A stored file a surface carries: `id` is its content identity (or its path), with the name and media type the
+ *  producer already knows. */
+export interface PlaceableSurfaceFile {
+  readonly id: string;
+  readonly name?: string;
+  readonly type?: string;
 }
 
 export interface PlaceableSurfaceRecordKind {
@@ -132,9 +150,19 @@ function readRecordKind(value: unknown): PlaceableSurfaceRecordKind | null {
   return detail ? { kind, detail } : { kind };
 }
 
+function readFile(value: unknown): PlaceableSurfaceFile | null {
+  if (!isRecord(value)) return null;
+  const id = readString(value.id);
+  if (!id) return null;
+  const name = readString(value.name);
+  const type = readString(value.type);
+  return { id, ...(name ? { name } : {}), ...(type ? { type } : {}) };
+}
+
 function readPayloadRecord(parsed: JsonRecord): PlaceableSurfacePayload {
   const surfaceInput = parsed.surfaceInput ?? parsed.surface_input;
   const material = parsed.material;
+  const file = readFile(parsed.file);
   return {
     version: typeof parsed.version === 'number' ? parsed.version : undefined,
     id: readString(parsed.id) ?? undefined,
@@ -150,6 +178,7 @@ function readPayloadRecord(parsed: JsonRecord): PlaceableSurfacePayload {
     ...(readRecordKind(parsed.recordKind ?? parsed.record_kind) ? { recordKind: readRecordKind(parsed.recordKind ?? parsed.record_kind)! } : {}),
     ...(readString(parsed.replacesInstance ?? parsed.replaces_instance) ? { replacesInstance: readString(parsed.replacesInstance ?? parsed.replaces_instance)! } : {}),
     ...(readOpenPlacement(parsed.openPlacement ?? parsed.open_placement) ? { openPlacement: readOpenPlacement(parsed.openPlacement ?? parsed.open_placement)! } : {}),
+    ...(file ? { file } : {}),
   };
 }
 
@@ -205,12 +234,33 @@ export function readPlaceableSurfacePayload(
   return raw ? readPlaceableSurfacePayloadFromUnknown(raw) : null;
 }
 
+/** True while the drag's surface carries a stored file (readable during the drag, before the drop). */
+export function hasPlaceableSurfaceFile(dataTransfer: DataTransfer): boolean {
+  return Array.from(dataTransfer.types).includes(PLACEABLE_SURFACE_FILE_MIME);
+}
+
+/** The stored file a dropped surface carries, or null when it carries none. */
+export function readPlaceableSurfaceFile(dataTransfer: DataTransfer): PlaceableSurfaceFile | null {
+  return hasPlaceableSurfaceFile(dataTransfer) ? readPlaceableSurfacePayload(dataTransfer)?.file ?? null : null;
+}
+
+/** True when the pointer is inside a place that takes the file this drag's surface carries (its drop is that place's). */
+export function isOverPlaceableSurfaceFileDropOwner(dataTransfer: DataTransfer, clientX: number, clientY: number): boolean {
+  if (!hasPlaceableSurfaceFile(dataTransfer)) return false;
+  return Array.from(document.querySelectorAll<HTMLElement>(`[${PLACEABLE_SURFACE_FILE_DROP_OWNER}]`)).some((owner) => {
+    const box = owner.getBoundingClientRect();
+    return box.width > 0 && box.height > 0
+      && clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+  });
+}
+
 export function setPlaceableSurfaceDragData(
   dataTransfer: DataTransfer,
   payload: PlaceableSurfacePayload,
   plainTextLabel: string,
 ): void {
   dataTransfer.setData(PLACEABLE_SURFACE_MIME, JSON.stringify(payload));
+  if (payload.file) dataTransfer.setData(PLACEABLE_SURFACE_FILE_MIME, payload.file.id);
   dataTransfer.setData('text/plain', plainTextLabel);
   dataTransfer.effectAllowed = 'copyMove';
 }

@@ -359,7 +359,7 @@ def materialize(request):
         # may still use files they created inside their own job workspace.
         if request.get("sources") is not None:
             try:
-                job_root = pathlib.Path.cwd().resolve()
+                job_root = pathlib.Path(os.environ.get("WF_WORK_PLACE") or ".").resolve()
                 candidate = pathlib.Path(file_path).resolve(strict=True)
                 candidate.relative_to(job_root)
             except (OSError, ValueError):

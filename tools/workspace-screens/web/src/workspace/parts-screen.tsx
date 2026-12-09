@@ -32,8 +32,8 @@ import {
 } from '../../../../build-a-screen-from-patches/read-data/screen-spec.mjs';
 import { declaredComponents } from './declared-parts';
 import { failedState } from './failure';
-import { loadScreenConditions } from './record-filter';
-import { onStoreChange } from './store-changes';
+import { loadScreenConditions } from '../../../../formula-engine/show/record-filter';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 import type { Unmount } from './lazy-screen';
 import failureWords from './failure-words.json' with { type: 'json' };
 

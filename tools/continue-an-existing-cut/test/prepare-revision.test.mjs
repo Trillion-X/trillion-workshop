@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { deriveRevision, planCompanions, prepareRevision, revisionCompanions } from '../do-work/prepare-revision.mjs';
+import { fileURLToPath } from 'node:url';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 function fixture(t) {
   const folder = mkdtempSync(join(tmpdir(), 'preserved-cut-revision-'));
@@ -34,7 +37,7 @@ function fixture(t) {
   const settings = { version: 1, source_job: 'source.json', revision_job: 'revision.json', name: 'corrected',
     sources: [{ key: 'comparison', from: plan.sources.comparison, to: '1f:' + 'c'.repeat(64) }],
     framing_scope: { from: null, to: 'recording', why: 'Accepted one framing per recording.' },
-    preserved_layout: ['work/the-plan/edit.json', 'work/the-plan/timeline.json', 'specs/the-plan.json'].map(name => ({ path: join(scratch, name), sha256: createHash('sha256').update(readFileSync(join(scratch, name))).digest('hex') })) };
+    preserved_layout: ['work/the-plan/edit.json', 'work/the-plan/timeline.json', 'specs/the-plan.json'].map(name => ({ path: join(scratch, name), identity: makeHashCodeHexFromBytes(readFileSync(join(scratch, name))) })) };
   const derived = deriveRevision(job, request, plan, settings);
   const settingsFile = join(scratch, 'owner/settings.json');
   const saveOwner = () => { save(join(scratch, 'owner/source.json'), job); save(join(scratch, 'owner/revision.json'), derived.job); save(settingsFile, settings); };
@@ -142,7 +145,7 @@ function oldPreparedFixture(t) {
   delete value.revision.companions;
   for (const key of ['originals_before', 'originals_after']) value[key].files = value[key].files.filter(pin => !pin.path.startsWith(f.companionFolder + '/'));
   writeFileSync(path, JSON.stringify(value));
-  f.settings.revision_lineage_sha256 = createHash('sha256').update(readFileSync(path)).digest('hex');
+  f.settings.revision_lineage_identity = makeHashCodeHexFromBytes(readFileSync(path));
   f.saveOwner();
   return { ...f, lineagePath: path, repair: () => revisionCompanions({ settingsFile: f.settingsFile, out: join(f.folder, 'repair-receipts'), repair: true }) };
 }
@@ -214,7 +217,7 @@ test('repair appends only the missing reviewed companions, preserving existing r
 test('repair refuses stale lineage, changed historical original bytes, and active revision claims', t => {
   const f = oldPreparedFixture(t), original = readFileSync(f.lineagePath);
   writeFileSync(f.lineagePath, Buffer.concat([original, Buffer.from('\n')]));
-  assert.throws(f.repair, /lineage raw SHA256/);
+  assert.throws(f.repair, /lineage Files identity/);
   writeFileSync(f.lineagePath, original);
   writeFileSync(join(f.scratch, 'voice/existing.wav'), 'changed voice bytes');
   assert.throws(f.repair, /historical original input changed/);
@@ -222,4 +225,321 @@ test('repair refuses stale lineage, changed historical original bytes, and activ
   writeFileSync(join(f.derived.root, '.continue-the-plan.lock.json'), '{"active":true}');
   assert.throws(f.repair, /active revision claim/);
   assert.equal(existsSync(join(f.derived.request.plans.folder, f.job.slug)), false);
+});
+
+test('pins are BLAKE3 Files identities; a layout pin committed before them as raw sha256 is still checked as written', t => {
+  const f = fixture(t);
+  const result = f.run();
+  for (const file of result.originals_before.files) assert.match(file.identity, /^1f:[a-f0-9]{64}$/);
+  assert.equal(result.originals_before.files.some(file => 'sha256' in file), false);
+  const g = fixture(t);
+  g.settings.preserved_layout = g.settings.preserved_layout.map(pin => ({ path: pin.path, sha256: createHash('sha256').update(readFileSync(pin.path)).digest('hex') }));
+  g.saveOwner();
+  writeFileSync(g.settings.preserved_layout[1].path, '["changed"]');
+  assert.throws(g.run, /Original layout changed/);
+  g.settings.preserved_layout[1] = { path: g.settings.preserved_layout[1].path, identity: makeHashCodeHexFromBytes(readFileSync(g.settings.preserved_layout[1].path)), sha256: 'a'.repeat(64) };
+  g.saveOwner();
+  assert.throws(g.run, /unique original layout file and its Files identity/);
+});
+
+// ---- A correction as edit operations on the saved edit ----
+const WORKSHOP = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
+function opsFolder(t) {
+  const at = mkdtempSync(join(tmpdir(), 'cut-edit-operations-'));
+  t.after(() => rmSync(at, { recursive: true, force: true }));
+  return at;
+}
+const media = (at, name, body) => { const path = join(at, name); writeFileSync(path, body); return { path, identity: makeHashCodeHexFromBytes(Buffer.from(body)) }; };
+const span = (id, source, frames, extra = {}) => ({ id, kind: 'clip', source, in: 0, out: frames / 30, frames, muted: true, ...extra });
+function savedEdit(at) {
+  return {
+    encode: { width: 1080, height: 1920, fps: '30/1', crf: 14 },
+    spine: { segments: [span('01', join(at, 'a.mp4'), 60), span('02', join(at, 'b.mp4'), 45, { reframe: { fill_mode: 'blur' } }),
+      span('03', join(at, 'c.mp4'), 90, { framing: { layout: 'crop-to-fill', source_crop_px: [590, 0, 608, 1080] } }), span('04', join(at, 'd.mp4'), 30)] },
+    audio_graph: { narration: [{ artifact: join(at, 'one.wav'), start: 0, name: 'Do you swing hard?', picture_over: [{ at: 0 }] }, { artifact: join(at, 'two.wav'), start: 3, name: 'Part 1.' }] },
+    video_overlays: [{ source_path: join(at, 'overlay.mov'), start: 0 }], master_loudnorm: -16,
+  };
+}
+const textOf = value => JSON.stringify(value);
+
+test('an operation list that changes only span 3 leaves every other span, narration row and field the same bytes', t => {
+  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
+  for (const [k, segment] of base.spine.segments.entries()) {
+    if (segment.id === '03') assert.deepEqual(written.spine.segments[k].framing.source_crop_px, [560, 0, 608, 1080]);
+    else assert.equal(textOf(written.spine.segments[k]), textOf(segment));
+  }
+  assert.equal(textOf(written.audio_graph), textOf(base.audio_graph));
+  for (const key of ['encode', 'video_overlays', 'master_loudnorm']) assert.equal(textOf(written[key]), textOf(base[key]));
+  assert.deepEqual(result.carried_over.spans.map(row => row.span), ['01', '02', '04']);
+  assert.deepEqual(result.carried_over.spans.map(row => row.identity), ['01', '02', '04'].map(id => identityOfEntry(base.spine.segments.find(s => s.id === id))));
+  assert.equal(result.edl.identity, identityOfFile(result.edl.file));
+  assert.equal(result.changes.length, 1);
+  assert.equal(result.changes[0].why, 'Keep the racket in frame.');
+  assert.equal(result.rendered, null);
+  assert.deepEqual(result.made, []);
+  assert.equal(result.approved, false);
+});
+
+test('each operation kind changes only its own span or row, recorded before and after', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const voice = media(at, 'new-hook.wav', 'new hook bytes'), clip = media(at, 'hard-swing.mp4', 'hard swing bytes'), other = media(at, 'other.mp4', 'other bytes');
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'replace-narration', row: 0, artifact: voice.path, artifact_identity: voice.identity, text: 'Do you swing super hard and not get a lot of power?', why: 'Exact hook words.' },
+    { op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 4 }, from: 0.5, to: 1.5, why: 'Show the hard, low-power swing above his.' },
+    { op: 'replace-source', span: '02', source: other.path, identity: other.identity, why: 'A continuous take.' },
+    { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'Fill the frame.' },
+  ]);
+  assert.equal(edl.audio_graph.narration[0].artifact_identity, voice.identity);
+  assert.equal(edl.audio_graph.narration[0].name, 'Do you swing super hard and not get a lot of power?');
+  assert.equal('picture_over' in edl.audio_graph.narration[0], false);
+  assert.equal(textOf(edl.audio_graph.narration[1]), textOf(base.audio_graph.narration[1]));
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01:before', '01:stacked', '01:after', '02', '03', '04']);
+  const [before, stacked, after] = edl.spine.segments;
+  assert.deepEqual([before.frames, stacked.frames, after.frames], [15, 30, 15]);
+  assert.deepEqual([stacked.kind, stacked.layout, stacked.muted], ['split', 'v', true]);
+  assert.equal(stacked.sources[0].identity, clip.identity);
+  assert.deepEqual([stacked.sources[0].in, stacked.sources[0].out], [4, 5]);
+  assert.deepEqual([stacked.sources[1].source, stacked.sources[1].in, stacked.sources[1].out], [base.spine.segments[0].source, 0.5, 1.5]);
+  assert.equal(edl.spine.segments[3].source_identity, other.identity);
+  assert.equal(textOf(edl.spine.segments[4]), textOf(base.spine.segments[2]));
+  assert.deepEqual(carried_over.spans.map(row => row.span), ['03']);
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [1]);
+  assert.deepEqual(changes.map(c => c.op), ['replace-narration', 'stack', 'replace-source', 'change-framing']);
+  const below = applyEditOperations(base, [{ op: 'stack', span: '04', position: 'below', clip: { source: clip.path, identity: clip.identity, in: 0 }, why: 'Whole span.' }]).edl;
+  assert.deepEqual(below.spine.segments.map(s => s.id), ['01', '02', '03', '04:stacked']);
+  assert.equal(below.spine.segments[3].sources[1].identity, clip.identity);
+  assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s);
+});
+
+test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
+  const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'x.mp4', 'x');
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'replace-source', span: '02', source: clip.path, identity: '1f:' + 'a'.repeat(64), why: 'w' }], /not the file its identity names/);
+  refuses([{ op: 'replace-source', span: '09', source: clip.path, identity: clip.identity, why: 'w' }], /does not have/);
+  refuses([{ op: 'change-framing', span: '02', crop: { w: 1 }, command: 'rm', why: 'w' }], /unsupported fields/);
+  refuses([{ op: 'change-framing', span: '02', crop: { w: 1 } }], /needs why/);
+  refuses([{ op: 'change-framing', span: '02', crop: { w: 1 }, why: 'a' }, { op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, why: 'b' }], /more than one operation/);
+  refuses([{ op: 're-render-everything', why: 'w' }], /must be one of/);
+  refuses([{ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 0 }, from: 1, to: 9, why: 'w' }], /range inside span/);
+  refuses([{ op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, in: 0, out: 3, why: 'w' }], /keeps its 45 frames/);
+  const baseFile = join(at, 'prior.json'), out = join(at, 'out'), ops = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(Buffer.from('older')) }, ops: [{ op: 'change-framing', span: '02', crop: { w: 1 }, why: 'w' }] }));
+  assert.throws(() => continueByOperations({ operationsFile: ops, out }), /prior edit changed/);
+  assert.equal(existsSync(join(out, 'edit.json')), false);
+});
+
+test('with render it renders through media-composition and names the rendered file by identity in made', { timeout: 180000 }, t => {
+  const at = opsFolder(t);
+  const make = (name, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, name)]); return { path: join(at, name), identity: identityOfFile(join(at, name)) }; };
+  const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=90x160:r=30:d=1`, '-pix_fmt', 'yuv420p']);
+  const [red, green, blue, top] = ['red', 'green', 'blue', 'white'].map(clip);
+  const voice = make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
+  const base = { encode: { width: 90, height: 160, fps: '30/1', crf: 30, preset: 'ultrafast' },
+    spine: { segments: [span('01', red.path, 30), span('02', green.path, 30), span('03', blue.path, 30)] },
+    audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] } };
+  const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render: { workshop: WORKSHOP },
+    base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
+    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity, in: 0 }, why: 'Stack a clip over span 3 only.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  assert.equal(result.status, 'rendered');
+  assert.equal(result.rendered.identity, identityOfFile(result.rendered.file));
+  assert.deepEqual(result.made, [{ file_identity: result.rendered.identity, kind: 'Video', piece: 'fixture-piece' }]);
+  assert.equal(result.rendered.measured.width, 90);
+  assert.ok(Math.abs(result.rendered.measured.duration_seconds - 3) < 0.1);
+  assert.deepEqual(result.carried_over.spans.map(row => row.span), ['01', '02']);
+});
+
+// ---- replace-overlay -------------------------------------------------------------------------------------------------
+const twoOverlays = at => {
+  const base = savedEdit(at);
+  base.video_overlays = [{ source_path: media(at, 'overlay.mov', 'old captions').path, start: 0 }, { source_path: media(at, 'badge.mov', 'badge').path, start: 2 }];
+  return base;
+};
+const captionLine = (extra = {}) => ({ id: 'cap', type: 'boxed_words', text: 'Do you swing hard', center_x: 540, times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2, ...extra });
+/** A Workshop whose overlay renderer writes one file and answers as the real one does. */
+function overlayWorkshop(at, body = 'new captions') {
+  const entry = join(at, 'workshop/tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py');
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(entry, `import json, os, sys\nreq = json.load(sys.stdin)\nos.makedirs(req["out"], exist_ok=True)\nopen(os.path.join(req["out"], "overlay.mov"), "w").write(${JSON.stringify(body)} + str(len(req["spec"]["events"])))\nprint(json.dumps({"result": {"id": req["spec"]["id"], "overlay": os.path.join(req["out"], "overlay.mov")}}))\n`);
+  return join(at, 'workshop');
+}
+function captionRequest(at, events = [captionLine()], spec = {}) {
+  const file = join(at, 'overlay-request.json');
+  writeFileSync(file, JSON.stringify({ assets: at, root: at, settings: {}, spec: { id: 'v25', duration_s: 7.5, events, ...spec } }, null, 2));
+  return { request: file, request_identity: makeHashCodeHexFromBytes(readFileSync(file)) };
+}
+
+test('replace-overlay with a file changes only the overlay it names; the other overlay, spans and narration stay the same bytes', t => {
+  const at = opsFolder(t), base = twoOverlays(at), fresh = media(at, 'fresh.mov', 'fresh captions');
+  const was = identityOfFile(base.video_overlays[0].source_path);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, was_identity: was, artifact: fresh.path, artifact_identity: fresh.identity, why: 'Captions say the corrected words.' }]);
+  assert.deepEqual(edl.video_overlays[0], { source_path: fresh.path, start: 0 });
+  assert.equal(textOf(edl.video_overlays[1]), textOf(base.video_overlays[1]));
+  assert.equal(textOf(edl.spine), textOf(base.spine));
+  assert.equal(textOf(edl.audio_graph), textOf(base.audio_graph));
+  assert.deepEqual(carried_over.overlays, [{ overlay: 1, identity: identityOfEntry(base.video_overlays[1]) }]);
+  assert.deepEqual(changes[0].overlay_identity, { before: was, after: fresh.identity });
+  assert.equal(changes[0].why, 'Captions say the corrected words.');
+  assert.equal(changes[0].before.source_path, base.video_overlays[0].source_path);
+});
+
+test('replace-overlay with captions draws them with the Workshop overlay renderer from a pinned request and records every identity', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
+  const baseFile = join(at, 'prior.json'), ops = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out });
+  const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
+  assert.equal(written.video_overlays[0].source_path, join(out, 'overlay-0/drawn/overlay.mov'));
+  assert.deepEqual(Object.keys(written.video_overlays[0]), ['source_path', 'start']);
+  assert.equal(textOf(written.video_overlays[1]), textOf(base.video_overlays[1]));
+  const change = result.changes[0];
+  assert.equal(change.overlay_identity.after, identityOfFile(written.video_overlays[0].source_path));
+  assert.equal(change.captions.request.identity, makeHashCodeHexFromBytes(readFileSync(join(at, 'overlay-request.json'))));
+  assert.equal(change.captions.renderer.identity, identityOfFile(join(workshop, 'tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py')));
+  assert.deepEqual(result.carried_over.overlays.map(row => row.overlay), [1]);
+  assert.equal(result.approved, false);
+});
+
+test('replace-overlay refuses captions off the canvas centre, words without times, a spec longer than the cut, and a changed request', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at);
+  const draw = (events, spec, request = captionRequest(at, events, spec)) => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...request }, why: 'w' }], { out: join(at, 'drawn') });
+  assert.throws(() => draw([captionLine({ center_x: 476 })]), /not the canvas centre 540/);
+  assert.throws(() => draw([captionLine({ center_x: undefined })]), /not the canvas centre 540/);
+  assert.throws(() => draw([captionLine({ times: [0.1, 0.4] })]), /time each of its words/);
+  assert.throws(() => draw([captionLine({ out: 9 })]), /ends after the cut/);
+  assert.throws(() => draw([captionLine()], { duration_s: 12 }), /the spec lasts 12 s, the cut 7.5 s/);
+  assert.throws(() => draw([{ id: 'p', type: 'pill', center_x: 476 }]), /no boxed_words caption/);
+  const request = captionRequest(at);
+  writeFileSync(join(at, 'overlay-request.json'), '{"changed": true}');
+  assert.throws(() => draw(null, null, request), /not the file its identity names/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }]), /needs an output folder/);
+  assert.equal(existsSync(join(at, 'drawn')), false);
+});
+
+test('replace-overlay refuses an unnamed or unknown overlay, a wrong current file, no change, both or neither source, and an overlay named twice', t => {
+  const at = opsFolder(t), base = twoOverlays(at), fresh = media(at, 'fresh.mov', 'fresh');
+  const refuses = (ops, pattern, edit = base) => assert.throws(() => applyEditOperations(edit, ops), pattern);
+  const swap = (extra = {}) => ({ op: 'replace-overlay', overlay: 0, artifact: fresh.path, artifact_identity: fresh.identity, why: 'w', ...extra });
+  refuses([swap({ overlay: 5 })], /past the last of 2 overlays/);
+  refuses([swap({ overlay: 'nope' })], /does not have/);
+  refuses([swap({ overlay: -1 })], /index or the id/);
+  refuses([swap({ was_identity: '1f:' + 'b'.repeat(64) })], /not the 1f:b+ the operation names/);
+  refuses([swap({ artifact: base.video_overlays[0].source_path, artifact_identity: identityOfFile(base.video_overlays[0].source_path) })], /changes nothing/);
+  refuses([swap({ artifact: undefined, artifact_identity: undefined })], /either artifact .* or captions/);
+  refuses([swap({ captions: {} })], /either artifact .* or captions/);
+  refuses([swap({ command: 'rm' })], /unsupported fields/);
+  refuses([swap(), swap({ start: 1 })], /overlay 0 is named by more than one operation/);
+  refuses([swap()], /has no video_overlays/, { ...base, video_overlays: undefined });
+});
+
+test('an overlay no operation names that changes anyway refuses, as does a changed count of overlays', () => {
+  const base = { spine: { segments: [] }, video_overlays: [{ source_path: '/a', start: 0 }, { source_path: '/b', start: 1 }] };
+  const moved = { ...base, video_overlays: [base.video_overlays[0], { source_path: '/b', start: 2 }] };
+  assert.throws(() => carriedOver(base, moved, new Set(), new Set(), new Set([0])), /overlay 1 changed though no operation names it/);
+  assert.throws(() => carriedOver(base, { ...base, video_overlays: [base.video_overlays[0]] }, new Set(), new Set(), new Set([0])), /different number of video overlays/);
+  assert.throws(() => carriedOver(base, moved, new Set(), new Set()), /overlay 1 changed/);
+});
+
+// ---- remove and add-overlay ------------------------------------------------------------------------------------------
+// The saved edit: 01 is 0-2 s, 02 is 2-3.5 s, 03 is 3.5-6.5 s, 04 is 6.5-7.5 s; narration row 0 starts at 0 s, row 1 at 3 s.
+
+test('remove takes a whole span out, removes the narration it names and starts later rows earlier', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'remove', span: '02', narration: [1], why: 'The rope part goes.' }]);
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01', '03', '04']);
+  assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s - 1.5);
+  assert.equal(edl.audio_graph.narration.length, 1);
+  assert.equal(textOf(edl.audio_graph.narration[0]), textOf(base.audio_graph.narration[0]));
+  assert.deepEqual(carried_over.spans.map(row => row.span), ['01', '03', '04']);
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+  assert.equal(changes[0].removed_seconds, 1.5);
+  assert.deepEqual(changes[0].target.narration_removed, [1]);
+});
+
+test('remove of a range splits the span, and a row after it keeps every byte but its earlier start', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'remove', span: '01', from: 0.5, to: 1.5, why: 'A dead second.' }]);
+  assert.deepEqual(edl.spine.segments.map(s => s.id), ['01:before', '01:after', '02', '03', '04']);
+  assert.deepEqual(edl.spine.segments.slice(0, 2).map(s => [s.frames, s.in, s.out]), [[15, 0, 0.5], [15, 1.5, 2]]);
+  assert.equal(edl.audio_graph.narration[1].start, 2);
+  assert.equal(textOf({ ...edl.audio_graph.narration[1], start: 3 }), textOf(base.audio_graph.narration[1]));
+  assert.deepEqual(carried_over.narration, [
+    { narration: 0, identity: identityOfEntry(base.audio_graph.narration[0]) },
+    { narration: 1, identity: identityOfEntry(base.audio_graph.narration[1]), start: { before: 3, after: 2 } }]);
+  assert.deepEqual(changes[0].shifted.map(row => [row.row, row.before.start, row.after.start]), [[1, 3, 2]]);
+});
+
+test('after a remove, replace-narration names a row by its new place and is recorded as the prior row', t => {
+  const at = opsFolder(t), base = savedEdit(at), voice = media(at, 'line.wav', 'line');
+  base.audio_graph.narration.push({ artifact: join(at, 'three.wav'), start: 7, name: 'Follow.' });
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'remove', span: '02', narration: [1], why: 'Cut.' },
+    { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'New close.', why: 'New words.' }]);
+  assert.equal(changes[1].target.narration, 2);
+  assert.equal(edl.audio_graph.narration[1].name, 'New close.');
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+});
+
+test('remove refuses a narration row starting in the cut that it does not name, a named row outside it, and a bad range', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'remove', span: '02', why: 'w' }], /narration row\(s\) 1 start; name them/);
+  refuses([{ op: 'remove', span: '03', narration: [0], why: 'w' }], /names row 0, which starts at 0 s, outside/);
+  refuses([{ op: 'remove', span: '03', narration: [7], why: 'w' }], /distinct indexes of existing narration rows/);
+  refuses([{ op: 'remove', span: '01', from: 1, to: 9, why: 'w' }], /range inside span/);
+  refuses([{ op: 'remove', span: '01', from: 1, to: 1, why: 'w' }], /range inside span/);
+  refuses([{ op: 'remove', span: '01', narration: [0], why: 'w' }, { op: 'remove', span: '01:before', why: 'w' }], /does not have/);
+  refuses([{ op: 'remove', span: '03', why: 'w' }, { op: 'change-framing', span: '03', crop: { w: 1 }, why: 'w' }], /does not have|more than one/);
+});
+
+test('a narration row that disappears or changes with no operation naming it still refuses', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const lost = { ...base, audio_graph: { narration: [base.audio_graph.narration[0]] } };
+  assert.throws(() => carriedOver(base, lost, new Set(), new Set()), /different number of rows/);
+  assert.throws(() => carriedOver(base, lost, new Set(), new Set(), new Set(), { origin: [0], shifted: new Set(), added: 0 }), /row 1 is gone though no operation removes it/);
+  const nudged = { ...base, audio_graph: { narration: [base.audio_graph.narration[0], { ...base.audio_graph.narration[1], name: 'other' }] } };
+  assert.throws(() => carriedOver(base, nudged, new Set(), new Set(), new Set(), { origin: [0, 1], shifted: new Set([1]), added: 0 }), /row 1 changed/);
+});
+
+test('add-overlay adds one overlay from its start, leaves every other overlay the same bytes, and draws captions for the part after it', t => {
+  const at = opsFolder(t), base = twoOverlays(at), badge = media(at, 'new-badge.mov', 'badge two'), workshop = overlayWorkshop(at);
+  const { edl, changes, carried_over } = applyEditOperations(base, [{ op: 'add-overlay', artifact: badge.path, artifact_identity: badge.identity, start: 3, why: 'A label on the comparison.' }]);
+  assert.deepEqual(edl.video_overlays[2], { source_path: badge.path, start: 3 });
+  assert.deepEqual(carried_over.overlays.map(row => row.overlay), [0, 1]);
+  assert.deepEqual(changes[0].overlay_identity, { before: null, after: badge.identity });
+  const drawn = applyEditOperations(base, [{ op: 'add-overlay', start: 5, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 2.5 }) }, why: 'Captions for the new close.' }], { out: join(at, 'drawn') });
+  assert.equal(drawn.edl.video_overlays[2].source_path, join(at, 'drawn/overlay-0/drawn/overlay.mov'));
+  assert.equal(drawn.changes[0].overlay_identity.after, identityOfFile(drawn.edl.video_overlays[2].source_path));
+  const refuses = (op, pattern) => assert.throws(() => applyEditOperations(base, [{ op: 'add-overlay', why: 'w', ...op }], { out: join(at, 'drawn2') }), pattern);
+  refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine({ out: 1 })], { duration_s: 2.5 }) } }, /spec lasts 2.5 s from 6 s/);
+  refuses({ start: 6, captions: { workshop, ...captionRequest(at, [captionLine()], { duration_s: 1 }) } }, /ends after the cut/);
+  refuses({ start: 9, artifact: badge.path, artifact_identity: badge.identity }, /at or after the end of the cut/);
+  refuses({ start: 1 }, /either artifact .* or captions/);
+  refuses({ artifact: badge.path, artifact_identity: badge.identity }, /start must be the cut second/);
+  assert.throws(() => carriedOver(base, edl, new Set(), new Set()), /different number of video overlays/);
+});
+
+test('remove-narration takes one row out and leaves the picture and every other row the same bytes', t => {
+  const at = opsFolder(t), base = savedEdit(at), voice = media(at, 'follow.wav', 'follow');
+  base.audio_graph.narration.push({ artifact: join(at, 'three.wav'), start: 7, name: 'Part two.' });
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'Follow for part 2.', start: 3, why: 'The follow line.' },
+    { op: 'remove-narration', row: 2, why: 'The old closer goes.' }]);
+  assert.equal(textOf(edl.spine), textOf(base.spine));
+  assert.deepEqual(edl.audio_graph.narration.map(row => row.name), ['Do you swing hard?', 'Follow for part 2.']);
+  assert.deepEqual(changes[1].target.narration_removed, [2]);
+  assert.equal(changes[1].before.name, 'Part two.');
+  assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 9, why: 'w' }]), /index of an existing narration row/);
+  assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 2, why: 'a' }, { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'x', why: 'b' }, { op: 'remove-narration', row: 1, why: 'c' }]), /narration row 1 is named by more than one operation/);
 });

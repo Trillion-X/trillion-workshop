@@ -5,7 +5,7 @@
 // hand-over link (?take_over=) asks the visitor to sign in first; once signed in it opens in the workspace with the
 // take-over offered there.
 import { htmlPage } from './html-page.mjs';
-import { signInAddress } from './workspace/addresses.mjs';
+import { signInAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const when = iso => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' }) : null);
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;

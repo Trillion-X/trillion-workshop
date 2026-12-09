@@ -27,8 +27,8 @@ import type { RuleGroup, RuleNode, RuleOperatorData } from '../../../../ui/show/
 import { narrowListsBy, postJson } from './api';
 import focusWords from './focus.json';
 import spaceKinds from './space-kinds.json';
-import { readEveryScreenAgain } from './store-changes';
-import { readSavedRecordFromOwner, updateSavedLabelValueDurably } from './records';
+import { readEveryScreenAgain } from '../../../../records-door/show/store-changes';
+import { readSavedRecordFromOwner, updateSavedLabelValueDurably } from '../../../../records-door/show/records';
 import { pursuitsFromNames } from './pursuit-list.mjs';
 
 type Scope = Record<string, string[]>;

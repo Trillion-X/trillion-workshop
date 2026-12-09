@@ -37,7 +37,7 @@ import { keepComposerSeed, seedRoute } from './send-to-seeds';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { reasonOf } from './failure';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
-import { inOneTab } from './tab-leader';
+import { inOneTab } from '../../../../records-door/show/tab-leader';
 
 /** The lock the tab that sends kept shares again holds while it does; other tabs skip that tick. */
 export const DRAIN_LOCK = 'trillion-share-outbox-drain';

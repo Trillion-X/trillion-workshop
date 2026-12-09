@@ -1,5 +1,6 @@
-"""scratch.Keeper: an intermediate starts keeping before the cut is done, finish keeps the deliverable and every video left,
-each file's start, end, bytes and MB/s are recorded, and a failed keep refuses the cut."""
+"""scratch.Keeper: finish keeps the cut (the deliverable) and records every other video the run left as made-from, never keeping it;
+each kept file's start, end, bytes and MB/s are recorded, the deliverable's row gets facts.made_from, an intermediate made from
+held recordings gets a `.made-from.json` record, and a failed keep refuses the cut."""
 import json, os, sys, tempfile, unittest
 from pathlib import Path
 
@@ -8,7 +9,8 @@ sys.path[:0] = [os.path.join(HERE, '..', 'do-work'), os.path.join(HERE, '..', 'r
 import scratch  # noqa: E402
 from fill import Refused  # noqa: E402
 
-KEEP = 'import json, sys\nif "bad" in sys.argv[1]: sys.exit(3)\nprint(json.dumps({"kept": True, "path": sys.argv[1], "role": sys.argv[2]}))\n'
+KEEP = ('import json, os, sys\nif "bad" in sys.argv[1]: sys.exit(3)\n'
+        'print(json.dumps({"kept": True, "path": sys.argv[1], "role": sys.argv[2], "facts": json.loads(os.environ.get("KEEP_FIRST_FACTS") or "null")}))\n')
 
 
 class Keeper(unittest.TestCase):
@@ -26,25 +28,37 @@ class Keeper(unittest.TestCase):
         p.write_bytes(b'x' * size)
         return p
 
-    def test_the_overlay_keeps_early_and_finish_keeps_the_rest(self):
+    RUN = {'run': 'r-7', 'recipe': 'workflow:make-one-piece-edit', 'step': 'edit'}
+    INPUT = '1f:' + 'a' * 64
+
+    def test_finish_keeps_only_the_cut_and_records_the_overlay_as_made_from(self):
         overlay, other, final = self.video('gfx/overlay.mov', 3000), self.video('piece.mp4', 1000), self.video('cut.mp4', 2000)
-        k = scratch.Keeper(self.req, 'slug')
-        k.start(overlay)
-        kept = k.finish(self.work, final)
-        self.assertEqual([Path(x['path']).name for x in kept], ['overlay.mov', 'piece.mp4', 'cut.mp4'])
-        self.assertEqual([x['role'] for x in kept], ['intermediate', 'intermediate', 'deliverable'])
-        files = {f['file']: f for f in k.files}
-        self.assertEqual(files['overlay.mov']['bytes'], 3000)
-        self.assertTrue(all(f['end_s'] >= f['start_s'] and f['exit'] == 0 for f in k.files))
+        k = scratch.Keeper({**self.req, 'made_by_run': self.RUN, 'owner': 'made_up'}, 'slug')
+        kept = k.finish(self.work, final, inputs=[self.INPUT, self.INPUT])
+        self.assertEqual([(Path(x['path']).name, x['role']) for x in kept], [('cut.mp4', 'deliverable')])
+        self.assertEqual([f['file'] for f in k.files], ['cut.mp4'], 'nothing else was sent to the keep')
+        made = json.loads(kept[0]['kept'])['facts']['made_from']
+        self.assertEqual(made['inputs'], [self.INPUT])
+        self.assertEqual(made['recipe'], 'workflow:make-one-piece-edit')
+        self.assertEqual({(x['file'], x['bytes']) for x in made['intermediates']}, {('gfx/overlay.mov', 3000), ('piece.mp4', 1000)})
+        record = json.loads(Path(f'{overlay}.made-from.json').read_text())
+        self.assertEqual((record['recipe'], record['inputs'], record['bytes']), ('workflow:make-one-piece-edit', [{'identity': self.INPUT, 'owner': 'made_up'}], 3000))
+        self.assertTrue(Path(f'{other}.made-from.json').exists())
+        self.assertFalse(Path(f'{final}.made-from.json').exists(), 'the cut is kept, not drained')
+
+    def test_with_no_recorded_input_the_intermediates_get_no_record_and_stay_originals(self):
+        overlay, final = self.video('gfx/overlay.mov', 30), self.video('cut.mp4', 20)
+        k = scratch.Keeper({**self.req, 'made_by_run': self.RUN}, 'slug')
+        k.finish(self.work, final, inputs=[])
+        self.assertFalse(Path(f'{overlay}.made-from.json').exists())
 
     def test_a_failed_keep_refuses_the_cut(self):
         k = scratch.Keeper(self.req, 'slug')
-        k.start(self.video('gfx/bad-overlay.mov', 10))
         with self.assertRaises(Refused):
-            k.finish(self.work, self.video('cut.mp4', 10))
+            k.finish(self.work, self.video('bad-cut.mp4', 10))
 
 
-    def test_with_many_argv_everything_left_is_kept_by_one_run_and_the_deliverable_carries_its_facts(self):
+    def test_with_many_argv_the_cut_is_kept_by_one_run_and_carries_its_facts_and_made_from(self):
         many = Path(self.tmp.name) / 'many.py'
         runs = Path(self.tmp.name) / 'runs.log'
         many.write_text('import json, sys\nopen(sys.argv[2], "a").write("run\\n")\n'
@@ -52,16 +66,15 @@ class Keeper(unittest.TestCase):
                         '    item = json.loads(line)\n'
                         '    print(json.dumps({"kept": "bad" not in item["path"], "path": item["path"], "role": item["role"], "facts": item.get("facts")}))\n')
         req = {'keep': {**self.req['keep'], 'many_argv': [sys.executable, '-I', str(many), {'fill': 'list'}, str(runs)]}}
-        overlay, other, final = self.video('gfx/overlay.mov', 3000), self.video('piece.mp4', 1000), self.video('cut.mp4', 2000)
+        self.video('gfx/overlay.mov', 3000), self.video('piece.mp4', 1000)
+        final = self.video('cut.mp4', 2000)
         k = scratch.Keeper(req, 'slug')
-        k.start(overlay)
         kept = k.finish(self.work, final, {'files_bytes': {'read': 7}})
-        self.assertEqual(runs.read_text(), 'run\n', 'one run for every file left')
-        self.assertEqual([(Path(x['path']).name, x['role']) for x in kept], [('overlay.mov', 'intermediate'), ('piece.mp4', 'intermediate'), ('cut.mp4', 'deliverable')])
-        answers = {Path(x['path']).name: json.loads(x['kept']) for x in kept[1:]}
-        self.assertEqual(answers['cut.mp4']['facts'], {'files_bytes': {'read': 7}})
-        self.assertIsNone(answers['piece.mp4']['facts'])
-        self.assertEqual({f['file']: f.get('together') for f in k.files}, {'overlay.mov': None, 'piece.mp4': 2, 'cut.mp4': 2})
+        self.assertEqual(runs.read_text(), 'run\n', 'one run for the cut')
+        self.assertEqual([(Path(x['path']).name, x['role']) for x in kept], [('cut.mp4', 'deliverable')])
+        facts = json.loads(kept[0]['kept'])['facts']
+        self.assertEqual(facts['files_bytes'], {'read': 7})
+        self.assertEqual([x['file'] for x in facts['made_from']['intermediates']], ['gfx/overlay.mov', 'piece.mp4'])
         bad = scratch.Keeper(req, 'slug')
         with self.assertRaises(Refused):
             bad.finish(self.work, self.video('bad-cut.mp4', 10))

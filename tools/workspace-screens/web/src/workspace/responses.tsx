@@ -18,7 +18,7 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { SelectionResponses, type SelectionTarget, type SelectionCommentPage } from '../../../../ui/show/responses/SelectionResponses';
 import { postJson, readJson } from './api';
 import { postToAllAis } from './send-message';
-import { AI_MESSAGES, onStoreChange } from './store-changes';
+import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import reactions from '../reactions.json';
 
 const SPACES = '/work/api/spaces';

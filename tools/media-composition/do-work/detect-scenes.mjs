@@ -7,7 +7,8 @@
  * render code (L069). The scene threshold (0..1, higher = fewer/harder cuts) is DATA.
  *
  * Usage: node detect-scenes.mjs <video-path> [threshold=0.3]
- * Output (stdout, JSON): { cuts: [<seconds>, ...], threshold, count }
+ * Output (stdout, JSON): { cuts: [<seconds>, ...], threshold, count, result: { cuts, threshold, count } }
+ * Keep the top-level fields for direct CLI callers; the registered tool requires result.
  */
 import { spawnSync } from 'node:child_process';
 
@@ -21,10 +22,16 @@ if (!videoPath) {
 // `select='gt(scene,thr)'` passes ONLY the frames where the scene-change score exceeds the threshold;
 // `metadata=print` emits a `pts_time:<seconds>` line for each (on stderr). Parse into cut timestamps.
 const res = spawnSync('ffmpeg', [
-  '-hide_banner', '-i', videoPath,
+  '-hide_banner', '-xerror', '-i', videoPath,
+  // Require real moving video (not audio-only media or attached cover art).
+  '-map', '0:V:0',
   '-filter:v', `select='gt(scene,${threshold})',metadata=print`,
   '-an', '-f', 'null', '-',
 ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+if (res.error || res.status !== 0) {
+  process.stderr.write(`[detect-scenes] ffmpeg failed: ${res.error?.message ?? `exit ${res.status}`}${res.stderr ? `\n${res.stderr.slice(-2000)}` : ''}\n`);
+  process.exit(1);
+}
 const out = `${res.stdout ?? ''}${res.stderr ?? ''}`;
 
 const cuts = [];
@@ -36,4 +43,5 @@ for (const m of out.matchAll(/pts_time:([0-9]+\.?[0-9]*)/g)) {
 // dedupe near-identical timestamps (within a frame)
 const deduped = cuts.filter((t, i) => i === 0 || Math.abs(t - cuts[i - 1]) > 0.04);
 
-process.stdout.write(`${JSON.stringify({ cuts: deduped, threshold, count: deduped.length })}\n`);
+const result = { cuts: deduped, threshold, count: deduped.length };
+process.stdout.write(`${JSON.stringify({ ...result, result })}\n`);

@@ -26,7 +26,7 @@ import { useShowChange } from '../../../../ui/show/show-rules/show-of';
 import operatorData from '../../../../formula-engine/rules/rule-operators.json';
 import data from '../../../../set-up-my-account/read-data/show-rules.json';
 import { changeShowRules, profilesNow, showRulesNow } from './show-rules-live';
-import { readInputValue } from './records';
+import { readInputValue } from '../../../../records-door/show/records';
 import { readJson } from './api';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

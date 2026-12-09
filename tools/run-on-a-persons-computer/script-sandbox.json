@@ -1,6 +1,7 @@
 {
-  "_what": "How a person's script runs (computer/script-sandbox.mjs). The script runs in a child process started through confined-run.mjs (tier `read-only`: a Seatbelt profile with no writes and no network) from the Node its caller names, pinned in the tool's program row (run-a-script.mjs); inside it `node --permission` runs with no allow flags, so Node refuses its files, child processes, workers, addons and wasi. Inside that child the script runs in a vm context whose global has no prototype and holds nothing but `pm` (built in the context from the capabilities the host hands it) and the `libraries` named here. `limits` bound it: `wall_ms` is the longest it may run (finite by default; a run still going is killed), `heap_mb` its memory. A capability is a host object with an allowlist; with none, the script has no files, no cookies and no packages. Every word is here.",
-  "limits": { "wall_ms": 30000, "heap_mb": 128, "result_chars": 200000 },
+  "_what": "How a person's script runs (computer/script-sandbox.mjs). The script runs in a child process inside an OS wall its caller's `start` provides: confined-run.mjs (tier `read-only`: a Seatbelt profile with no writes and no network) for a host that is not itself sandboxed, or the engine's containment of the run for tool:run-a-script (run-a-script.mjs starts the child from the run's own pinned Node, since macOS refuses a second Seatbelt profile inside a sandboxed process); inside it `node --permission` runs with no allow flags, so Node refuses its files, child processes, workers, addons and wasi. Inside that child the script runs in a vm context whose global has no prototype and holds nothing but `pm`, `input` and `call` (built in the context from the capabilities the host hands it) and the `libraries` named here. `limits` bound it: `wall_ms` is the longest it may run (finite by default; a run still going is killed), `heap_mb` its memory, `result_chars` the one size cap for what it answers, `max_calls` how many calls to tools it may make; `refused_tools` are tools a script may never call. Each refusal of these ends the run with an error that names the limit and its value. A capability is a host object with an allowlist; with none, the script has no files, no cookies and no packages. Every word is here.",
+  "limits": { "wall_ms": 30000, "heap_mb": 128, "result_chars": 200000, "max_calls": 100 },
+  "refused_tools": ["tool:run-a-script"],
   "capabilities": {
     "files": { "read_max_bytes": 1000000 },
     "cookies": { "domains": [] },
@@ -19,6 +20,8 @@
     "no_requests": "This script was not given a way to send requests.",
     "no_tools": "This script was not given a way to call tools.",
     "result_big": "The script's result is larger than {chars} characters.",
+    "too_many_calls": "The script made more than {max} calls to tools, which is the most one script may make.",
+    "self_call": "A script may not call {tool}: it is the tool that is running it.",
     "threw": "The script stopped with an error: {error}"
   }
 }

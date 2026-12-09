@@ -1,4 +1,17 @@
 {
+  "workspace_pages": {
+    "outputs": [
+      {
+        "file": "screen.mjs",
+        "source": "show/workspace-find.tsx",
+        "page": true
+      },
+      {
+        "file": "open-page.mjs",
+        "source": "show/open-page.ts"
+      }
+    ]
+  },
   "public": [
     "show/CommandPaletteGate.tsx",
     "show/CommandPalette.tsx",

@@ -61,6 +61,7 @@ export function checkedSnapshot(value) {
     if(!p||!Number.isSafeInteger(p.pid)||p.pid<=0||seen.has(p.pid)||
       !(p.name===null||typeof p.name==='string')||
       !(p.executable===null||typeof p.executable==='string')||
+      !(p.exec_name===undefined||p.exec_name===null||typeof p.exec_name==='string'&&p.exec_name.length>0)||
       typeof p.command_complete!=='boolean'||
       !(p.zombie===undefined||typeof p.zombie==='boolean')||
       !(p.exited===undefined||typeof p.exited==='boolean')||

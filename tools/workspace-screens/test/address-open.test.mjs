@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addressOpener } from '../web/src/workspace/address-open.mjs';
-import { screenAt } from '../web/src/workspace/addresses.mjs';
+import { screenAt } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 const home = { id: 'screen.home', route_paths: ['/'] };
 const grants = { id: 'screen.grants', route_paths: ['/grants'], surface_input: { screen: 'grants' } };

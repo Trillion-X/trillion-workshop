@@ -37,7 +37,7 @@ import { recordingSessionFromPlan } from '../../../../record-video/do-work/recor
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { openScreenOn } from './open-screen';
-import { writeInputValue } from './records';
+import { writeInputValue } from '../../../../records-door/show/records';
 import { recordFrom } from './recordings';
 import { mirroredView, scriptFor, scriptFromWords, takeScript, viewSegments } from './recording.mjs';
 import recordingSettings from './recording.json';
@@ -46,7 +46,7 @@ import { useWriteWithMyAI } from './write-with-my-ai';
 import { readStarterLayouts } from '../../../../arrange-screens-in-panes/read-data/starter-layouts.ts';
 import { previewStore } from './made-previews';
 import { openSharing } from './sharing-sheet';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import pageScreens from './record-page-screens.json';
 import type { Unmount } from './lazy-screen';
 

@@ -16,7 +16,7 @@
 //   Tokens live in chrome.storage.local, readable only by this extension. PKCE S256 is what the OAuth protocol
 //   requires of a public client, computed with the browser's own crypto.
 
-import { needsPlanTitle } from '../../workspace-screens/web/src/plan-needs.mjs';
+import { needsPlanTitle } from '../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { planCards } from '../../workspace-screens/web/src/plan-cards.mjs';
 import { cancelFileUpload, uploadFile } from './file-upload.mjs';
 import settings from '../settings.json' with { type: 'json' };

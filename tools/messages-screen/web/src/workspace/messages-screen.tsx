@@ -20,10 +20,10 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { canRetainAfterReadFailure, ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { CONVERSATIONS_ADDRESS, canonicalConversationId, cancelInConversation, forgetInConversation, openConversation, resendInConversation, sendInConversation, startChatRecords, windowAddressOf, type Line } from './chat-records';
-import { readRecordAt, showRecords, subscribeRecordLabel } from './records';
+import { readRecordAt, showRecords, subscribeRecordLabel } from '../../../../records-door/show/records';
 import { refusal } from './failure';
 import liveScopes from '../live-scopes.json';
-import { AI_MESSAGES, onStoreChange, watchWindow } from './store-changes';
+import { AI_MESSAGES, onStoreChange, watchWindow } from '../../../../records-door/show/store-changes';
 import { daysOf, timeOfText, type Turn } from './messages-turns';
 import words from './messages-words.json';
 

@@ -6,7 +6,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { goTo } from './open-screen';
-import { onStoreChange } from './store-changes';
+import { onStoreChange } from '../../../../records-door/show/store-changes';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Source = { id: string; role: string; venture_ref: string; offer_ref?: string; source_url: string; quote: string; observed_at: string };

@@ -18,7 +18,7 @@
 //      no copy of its rule or words. A failed run keeps the line it had, like a failed read.
 import controls from './calendar-controls.json' with { type: 'json' };
 import { readJson } from './api';
-import { readSavedLabels, readWorkspacePreference } from './records';
+import { readSavedLabels, readWorkspacePreference } from '../../../../records-door/show/records';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 
 const SETTINGS = 'calendar-settings';

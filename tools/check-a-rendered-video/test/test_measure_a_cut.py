@@ -171,6 +171,17 @@ class MeasureACut(unittest.TestCase):
         c = r['checks'][0]
         self.assertEqual((code, c['value'], c['passed'], c['detail']['script_from']), (0, 0, True, 'timeline'))
 
+    def test_a_timeline_given_as_an_object_is_read_from_its_segments(self):
+        # a continued cut hands {segments, audio_segments}; Dec 8 2026 its keys were read as segments and the run failed
+        check = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}]
+        code, listed = run(self.request(check, timeline=TIMELINE), self.folder / 'tl-list')
+        code2, whole = run(self.request(check, timeline={'segments': TIMELINE, 'audio_segments': [], 'length_s': 3.5}), self.folder / 'tl-object')
+        self.assertEqual((code, code2), (0, 0))
+        self.assertEqual(whole['checks'][0]['value'], listed['checks'][0]['value'])
+        self.assertEqual(whole['checks'][0]['detail']['script_from'], 'timeline')
+        code3, refused = run(self.request(check, timeline={'audio_segments': []}), self.folder / 'tl-bad')
+        self.assertNotEqual(code3, 0, 'an object with no segments list is refused, never measured on its keys')
+
     def test_loudness_within_a_target_and_tolerance(self):
         code, r = run(self.request([{'id': 'lufs', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 40]}]), self.folder / 'w3')
         self.assertEqual((code, r['checks'][0]['limit'], r['checks'][0]['passed']), (0, [-16, 40], True))
@@ -265,29 +276,53 @@ class MeasureACut(unittest.TestCase):
         problems = r['checks'][0]['detail']['problems']
         self.assertTrue(any('no sound' in x['problem'] and x['at'] == 1.5 for x in problems), problems)
 
-    def test_the_script_is_held_to_the_edits_own_words_found_in_the_sound_and_two_reads_agree(self):
-        edit_words = WORDS['words']
+    def test_the_script_is_held_to_the_words_heard_in_the_final_mix_whatever_words_the_edit_hands(self):
+        # Dec 9 2026: an edit's words built from its caption timings matched the script by construction; what was said is heard
         checks = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0, 'tics': ['okay?', 'right?']}]
-        saved, verdicts = WORDS['words'], []
+        saved = WORDS['words']
         try:
-            for k, timer_words in enumerate((saved, [dict(w, text='pulled') for w in saved])):  # a timer that hears other words
-                WORDS['words'] = timer_words
-                code, r = run(self.request(checks, cut_words=edit_words, timeline=None, script=['alpha bravo gonna charlie']), self.folder / f'w14-{k}')
-                verdicts.append({key: r['checks'][0][key] for key in ('value', 'passed', 'detail')})
+            WORDS['words'] = [dict(saved[0]), dict(saved[1], text='pulled,'), {'text': 'okay.', 'start': 0.9, 'end': 0.98}, *saved[2:]]
+            code, r = run(self.request(checks, cut_words=saved, timeline=None, script=['alpha bravo gonna charlie']), self.folder / 'w14')
         finally:
             WORDS['words'] = saved
-        self.assertEqual(verdicts[0], verdicts[1])
-        self.assertEqual((verdicts[0]['value'], verdicts[0]['detail']['words_from']), (0, 'the edit'))
-        # a script word the edit does not say, a word the edit says over silence, and a line-end tic it keeps: each counted, with times
-        said = [dict(edit_words[0]), dict(edit_words[1], text='bravo,'), {'text': 'okay.', 'start': 0.9, 'end': 0.98},
-                {'text': 'echo', 'start': 1.5, 'end': 1.8}, *edit_words[2:]]
-        code, r = run(self.request(checks, cut_words=said, timeline=None, script=['alpha bravo delta echo gonna charlie']), self.folder / 'w15')
-        d = r['checks'][0]['detail']
-        self.assertEqual(d['missing'], ['delta'])
-        self.assertEqual([x['word'] for x in d['unheard']], ['echo'])
-        self.assertEqual([x['tic'] for x in d['tics']], ['okay'])
-        self.assertEqual(r['checks'][0]['value'], 3)
-        self.assertEqual(d['said_not_in_script'], ['okay'], 'a word said beyond the script is listed, and fails only as a tic')
+        c = r['checks'][0]
+        self.assertEqual((code, c['value'], c['passed']), (0, 2, False), 'bravo heard as pulled, and an okay the script does not hold')
+        self.assertEqual((c['detail']['words_from'], c['detail']['missing'], c['detail']['extra']), ('heard in the cut', ['bravo'], ['pulled', 'okay']))
+        self.assertEqual(c['detail']['tics'], [{'tic': 'okay', 'start': 0.9, 'end': 0.98}])
+        self.assertIn('word_timer', r, 'the final mix was heard')
+        code, r = run(self.request(checks, cut_words=saved, timeline=None, script=['alpha bravo gonna charlie']), self.folder / 'w15')
+        self.assertEqual((r['checks'][0]['value'], r['checks'][0]['passed'], r['checks'][0]['detail']['tics']), (0, True, []))
+
+    def test_the_overlay_renderers_request_is_read_for_the_spec_it_drew(self):
+        request = {'settings': {'recipe': {}}, 'spec': {'id': 'cut', 'duration_s': 3.5, **SPEC}, 'assets': '/a', 'out': '/o'}
+        path = self.folder / 'overlay-request.json'
+        path.write_text(json.dumps(request))
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+                  {'id': 'zone', 'measure': 'inside_zone', 'zone': {'row': 'zone.safe.rect_px'}, 'boxes': BOXES, 'at_most': 0}]
+        for given in (request, str(path), dict(request, spec=str(self.folder / 'inner-spec.json'))):
+            (self.folder / 'inner-spec.json').write_text(json.dumps(request['spec']))
+            with self.subTest(given=str(given)[:40]):
+                code, r = run(self.request(checks, spec=given), self.folder / 'w16')
+                got = {c['id']: c for c in r['checks']}
+                self.assertEqual((got['read']['value'], got['read']['detail']['overlays']), (2.85, 1))
+                self.assertEqual((got['captions']['value'], got['captions']['detail']['groups']), (0, 2))
+                self.assertEqual(got['zone']['value'], 1)
+
+    def test_a_spec_or_words_in_a_shape_it_does_not_read_are_refused_by_name_and_only_their_checks_are_not_run(self):
+        # Dec 9 2026, cut 1f:a4f6a8bc: a spec read as "nothing of this kind in the cut" and words read as none failed nothing honestly
+        checks = [{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+                  {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+                  {'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3},
+                  {'id': 'peak', 'measure': 'true_peak_db', 'at_most': -1}]
+        word_keyed = [{'word': w['text'], 'start': w['start'], 'end': w['end']} for w in WORDS['words']]
+        code, r = run(self.request(checks, spec={'settings': {}, 'events_list': []}, cut_words=word_keyed), self.folder / 'w17')
+        got = {c['id']: c for c in r['checks']}
+        self.assertEqual((code, sorted(r['not_run']), r['passed']), (0, ['breath', 'captions', 'read'], False))
+        self.assertIn("overlay spec {events", got['read']['not_run'])
+        self.assertIn('cut_words are the edit\'s words [{text, start, end}]', got['breath']['not_run'])
+        self.assertIn('"word": "alpha"', got['breath']['not_run'])
+        self.assertIsInstance(got['peak']['value'], float)
 
     def test_word_timed_text_is_a_caption_whatever_its_mark(self):
         marked_read = {'events': [SPEC['events'][0], dict(SPEC['events'][1], follows_speech=False)]}

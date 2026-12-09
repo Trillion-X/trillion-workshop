@@ -126,7 +126,7 @@ pub fn issuer_v2_trial_rule_graph(operator_public_key_hex: &str) -> RuleGraph {
                 attributes: BTreeMap::new(),
             }],
             predicates: vec![],
-            effects: vec![EffectTemplate {
+            effects: vec![EffectTemplate { material_merge: Vec::new(),
                 effect_id: vec![
                     ValueSource::Literal {
                         value: json!("runtime-permission"),

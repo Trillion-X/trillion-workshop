@@ -23,7 +23,7 @@ const drive = input => makeScreenTools({ places: placesAway }).drive(input);
 test('every row runs the workflows runner on one of these functions, which takes only the input, and mounts no records door', () => {
   assert.equal(rows.length, 5);
   for (const row of rows) {
-    const { argv, files } = row.payload.invoke;
+    const { run: argv, files } = row.payload.invoke;
     assert.deepEqual(argv.slice(0, 3), ['node', '/opt/workflows/do-work/run-a-function.mjs', '/opt/drive-the-screen/read-data/drive-the-screen.mjs']);
     assert.equal(typeof exports[argv[3]], 'function', `${argv[3]} is exported`);
     assert.equal(exports[argv[3]].length, 1, `${argv[3]} takes the input and no context`);

@@ -87,7 +87,7 @@ test('a release whose source passes the site\'s rules applies: the first remote 
   const { calls, run } = recordingRun();
   const { ask, asked } = askOf();
   await assert.rejects(applyAComputerRow(request(releaseOf({ repository: ADDRESS, commit: sourceOf(CLEAN_PAGE, CLEAN_WORDS) })), { run, ask, here }), error => error === reached);
-  assert.equal(calls.length, 1);
+  assert.ok(calls.length >= 1, 'a remote step was asked: the reads of the computer go out together, so more than one may be asked before the first answers');
   assert.deepEqual(asked.map(one => one.database), [STORE, STORE, RULES]);
 });
 

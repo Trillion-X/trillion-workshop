@@ -11,7 +11,7 @@
 //   2. The saved background names only the file's content identity; bytes are read back through the signed-in session.
 //   3. Every identity here is the page's BLAKE3 content hash (makeHashCodeHexFromBytes).
 
-import { makeHashCodeHexFromBytes } from './records';
+import { makeHashCodeHexFromBytes } from '../../../../records-door/show/records';
 
 const FOLDER = '/Backgrounds';
 const FILE = 'file:';

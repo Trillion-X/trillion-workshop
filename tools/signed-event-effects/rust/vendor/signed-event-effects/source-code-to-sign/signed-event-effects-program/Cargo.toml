@@ -1,0 +1,21 @@
+[package]
+name = "signed-event-effects-program"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "One JSON request on stdin, one JSON answer on stdout: bytes to sign, sign, admit, verify"
+
+[[bin]]
+name = "signed-event-effects"
+path = "src/main.rs"
+
+[dependencies]
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+signed-event-effects.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+bitfield-crypto.workspace = true

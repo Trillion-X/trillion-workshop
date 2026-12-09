@@ -95,7 +95,7 @@ function runOne(harness, job, serverConfig) {
   // not passed in the server config, because the account supplies them.
   const allowed = [...harness.servers.map(name => `${harness.allowed_tool_prefix}${name}`), ...(harness.account_tool_prefixes || [])].join(',');
   const argv = buildArgv(harness, {prompt, server_config: JSON.stringify(serverConfig), allowed_tools: allowed});
-  const cwd = harness.working_directory === 'home' ? os.homedir() : process.cwd();
+  const cwd = harness.working_directory === 'home' ? os.homedir() : path.resolve(process.env.WF_WORK_PLACE ?? '.');
   const started = Date.now();
   return new Promise(resolve => {
     const child = spawn(harness.command, argv, {cwd, stdio: ['ignore', 'pipe', 'pipe']});

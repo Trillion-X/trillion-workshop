@@ -57,7 +57,7 @@ import { installTitleTooltips } from '../../../../ui/show/tooltip/title-tooltips
 import { notificationCenter } from '../../../../ui/show/coss/notifications';
 import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { Button, Container, NamedIcon, Text } from '../../../../ui';
-import { screenOfAddress } from './addresses.mjs';
+import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import type { ScreenRow } from './offered-screens';
 import { screenMountFor } from './open-screen';
 import type { Unmount } from './lazy-screen';
@@ -72,7 +72,7 @@ import { answerHost, hostChannel, tellHost } from './host-channel';
 import { deviceIdOf, keepNotices } from './alone-notices.mjs';
 import { receiveDeviceNotices } from './menu-device-notices.mjs';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
-import { setLiveChangesOffered } from './store-changes';
+import { setLiveChangesOffered } from '../../../../records-door/show/store-changes';
 import './alone-page.css';
 
 type Asked = { id: string; input?: Record<string, unknown> };

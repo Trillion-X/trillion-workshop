@@ -75,6 +75,27 @@
                     "type": "string"
                   }
                 },
+                "leading": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "why",
+                      "words"
+                    ],
+                    "properties": {
+                      "why": {
+                        "type": "string"
+                      },
+                      "words": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
                 "repositories": {
                   "type": "array",
                   "items": {

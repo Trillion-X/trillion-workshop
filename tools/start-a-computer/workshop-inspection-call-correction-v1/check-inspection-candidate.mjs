@@ -21,7 +21,7 @@ export function interpreterIdentity() {
 }
 
 function checkoutProof(commit) {
-  const checkout = realFolder(process.cwd());
+  const checkout = realFolder(resolve(process.env.WF_WORK_PLACE ?? '.'));
   if (!SHA.test(commit ?? '') || gitRead(checkout, ['rev-parse', 'HEAD']) !== commit
       || realpathSync(join(checkout, 'tools/start-a-computer', PACKAGE)) !== HERE) {
     throw refuse('The tests-only driver is not running from the exact committed checker checkout.');

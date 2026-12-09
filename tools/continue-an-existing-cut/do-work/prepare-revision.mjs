@@ -1,17 +1,28 @@
 // Prepare a reviewed correction beside the original cut, without rewriting the original inputs or layout.
-// Both jobs and the narrowly allowed changes are owner-committed data; this helper runs no child program.
+// Both jobs and the narrowly allowed changes are owner-committed data; a plan revision runs no child program.
+// A correction can instead be a list of edit operations on the cut's saved edit (the EDL the compositor rendered):
+// applyEditOperations changes only the spans, narration rows and overlays the operations name, measures that every other one is
+// the same bytes, and runs only the media-composition renderer, and only when the operations ask for the render.
+// Every file it pins or records is named by its Files identity (1f: and the BLAKE3 of its bytes, the declared identity
+// owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
+import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
 const NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const refuse = message => { throw new Refused(message); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+const legacySha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+/** A pin names its bytes by `identity` (1f:<BLAKE3>), or, committed before BLAKE3 pins, by raw `sha256`; exactly one. */
+const pinShaped = pin => (pin.identity !== undefined) !== (pin.sha256 !== undefined)
+  && (pin.identity === undefined || IDENTITY.test(pin.identity)) && (pin.sha256 === undefined || HASH.test(pin.sha256));
+const pinHolds = (pin, bytes) => pin.identity !== undefined ? pin.identity === makeHashCodeHexFromBytes(bytes) : pin.sha256 === legacySha256(bytes);
 const clone = value => JSON.parse(JSON.stringify(value));
 const same = (a, b) => jsonDigest(a) === jsonDigest(b);
 const fields = (value, allowed, label) => {
@@ -30,7 +41,7 @@ function evidence(path) {
   const info = lstatSync(path);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 64 * 1024 * 1024) refuse(`A preserved input must be a regular file no larger than 64 MiB: ${path}`);
   const bytes = readFileSync(path);
-  return { path, bytes: bytes.length, sha256: sha256(bytes) };
+  return { path, bytes: bytes.length, identity: makeHashCodeHexFromBytes(bytes) };
 }
 
 function protectedInputs(ready, required, companions = { files: [] }) {
@@ -62,14 +73,14 @@ function protectedInputs(ready, required, companions = { files: [] }) {
   if (required.length !== layout.filter(existsSync).length) refuse('Every existing edit, timeline and specification must have an exact raw hash pin.');
   const pins = new Map();
   for (const pin of required) {
-    fields(pin, ['path', 'sha256'], 'preserved_layout entry');
-    if (!layout.includes(pin.path) || !HASH.test(pin.sha256 ?? '') || pins.has(pin.path)) refuse('A preserved layout pin must name one unique original layout file and its raw SHA256.');
-    pins.set(pin.path, pin.sha256);
+    fields(pin, ['path', 'identity', 'sha256'], 'preserved_layout entry');
+    if (!layout.includes(pin.path) || !pinShaped(pin) || pins.has(pin.path)) refuse('A preserved layout pin must name one unique original layout file and its Files identity.');
+    pins.set(pin.path, pin);
   }
   if (layout.filter(existsSync).some(path => !pins.has(path))) refuse('Every existing edit, timeline and specification must have its own raw hash pin.');
   const files = [...paths].sort().map(evidence);
   if (files.reduce((sum, file) => sum + file.bytes, 0) > 1024 * 1024 * 1024) refuse('Preserved inputs exceed the one GiB evidence bound.');
-  for (const file of files) if (pins.has(file.path) && pins.get(file.path) !== file.sha256) refuse(`Original layout changed: ${file.path}`);
+  for (const file of files) if (pins.has(file.path) && !pinHolds(pins.get(file.path), readFileSync(file.path))) refuse(`Original layout changed: ${file.path}`);
   return { files, listings };
 }
 
@@ -89,7 +100,7 @@ export function planCompanions(ready) {
       if (info.isDirectory()) walk(path);
       else {
         const file = evidence(path);
-        files.push({ path: companionName(relative(folder, path)), bytes: file.bytes, sha256: file.sha256 });
+        files.push({ path: companionName(relative(folder, path)), bytes: file.bytes, identity: file.identity });
         if (files.length > 2048 || files.reduce((sum, row) => sum + row.bytes, 0) > 1024 * 1024 * 1024) refuse('The plan companion bundle exceeds its file or byte bound.');
       }
     }
@@ -117,11 +128,14 @@ function pinnedCompanions(ready, settings) {
   const bundle = planCompanions(ready), pins = settings.plan_companions ?? [];
   if (!Array.isArray(pins)) refuse('plan_companions must list the observed raw file pins.');
   for (const pin of pins) {
-    fields(pin, ['path', 'bytes', 'sha256'], 'plan_companions entry');
+    fields(pin, ['path', 'bytes', 'identity', 'sha256'], 'plan_companions entry');
     companionName(pin.path);
-    if (!Number.isSafeInteger(pin.bytes) || pin.bytes < 0 || !HASH.test(pin.sha256 ?? '')) refuse('Every plan companion needs its byte count and raw SHA256.');
+    if (!Number.isSafeInteger(pin.bytes) || pin.bytes < 0 || !pinShaped(pin)) refuse('Every plan companion needs its byte count and Files identity.');
   }
-  if (!same([...pins].sort((a, b) => a.path.localeCompare(b.path)), bundle.files)) refuse('The complete plan companion bundle must match its reviewed raw hash pins. Inspect it before preparation or repair.');
+  const sorted = [...pins].sort((a, b) => a.path.localeCompare(b.path));
+  if (sorted.length !== bundle.files.length || sorted.some((pin, k) => pin.path !== bundle.files[k].path || pin.bytes !== bundle.files[k].bytes
+    || !(pin.identity !== undefined ? pin.identity === bundle.files[k].identity : pinHolds(pin, readFileSync(join(bundle.folder, pin.path))))))
+    refuse('The complete plan companion bundle must match its reviewed raw hash pins. Inspect it before preparation or repair.');
   if (ready.request.value.grades) {
     const grades = JSON.parse(readFileSync(join(bundle.folder, ready.request.value.grades.file ?? 'grades.json'), 'utf8'));
     for (const changed of settings.sources) if (Object.keys(grades.spans).some(span => span.replace(/_[+-]?\d+\.\d+_[+-]?\d+\.\d+$/, '') === changed.key)) refuse(`A replaced recording has graded companion audio; its dependencies need separate review: ${changed.key}.`);
@@ -135,19 +149,19 @@ function copyCompanions(bundle, destination) {
   mkdirSync(destination);
   for (const pin of bundle.files) {
     const path = join(bundle.folder, pin.path), bytes = readFileSync(path);
-    if (bytes.length !== pin.bytes || sha256(bytes) !== pin.sha256) refuse('An original companion changed before copying.');
+    if (bytes.length !== pin.bytes || makeHashCodeHexFromBytes(bytes) !== pin.identity) refuse('An original companion changed before copying.');
     const target = join(destination, pin.path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, bytes, { flag: 'wx' });
     const copied = evidence(target);
-    if (copied.bytes !== pin.bytes || copied.sha256 !== pin.sha256) refuse('A copied plan companion does not match its original bytes.');
+    if (copied.bytes !== pin.bytes || copied.identity !== pin.identity) refuse('A copied plan companion does not match its original bytes.');
   }
   return { folder: destination, files: bundle.files };
 }
 
 /** Derive only the declared source identities, recording scope, and isolated output paths. */
 export function deriveRevision(sourceJob, request, plan, settings) {
-  fields(settings, ['version', 'source_job', 'revision_job', 'name', 'sources', 'framing_scope', 'preserved_layout', 'plan_companions', 'revision_lineage_sha256'], 'revision settings');
+  fields(settings, ['version', 'source_job', 'revision_job', 'name', 'sources', 'framing_scope', 'preserved_layout', 'plan_companions', 'revision_lineage_identity', 'revision_lineage_sha256'], 'revision settings');
   if (settings.version !== 1 || !NAME.test(settings.name ?? '')) refuse('A revision needs version 1 and a simple, unique name.');
   if (sourceJob.storyboard || sourceJob.quality) refuse('The source job must not carry old storyboard or quality recovery settings into a new revision.');
   const root = join(request.scratch, 'revisions', settings.name);
@@ -245,7 +259,8 @@ export function revisionCompanions({ settingsFile, out, repair = false }) {
   let copied = null, revisionBefore = null, revisionAfter = null;
   if (repair) {
     const revised = prepare(target.value);
-    if (!lineagePin || !HASH.test(settings.revision_lineage_sha256 ?? '') || lineagePin.sha256 !== settings.revision_lineage_sha256) refuse('Repair needs the existing revision lineage raw SHA256.');
+    const lineageNamed = { identity: settings.revision_lineage_identity, sha256: settings.revision_lineage_sha256 };
+    if (!lineagePin || !pinShaped(lineageNamed) || !pinHolds(lineageNamed, readFileSync(lineagePath))) refuse('Repair needs the existing revision lineage Files identity.');
     if (realpathSync(next.root) !== join(realpathSync(ready.request.value.scratch), 'revisions', settings.name)) refuse('The existing revision leaves the original run scratch.');
     if (existsSync(revised.final) || existsSync(revised.lock)) refuse('A final or active revision claim prevents companion repair.');
     const lineage = JSON.parse(readFileSync(lineagePath, 'utf8'));
@@ -280,12 +295,498 @@ export function revisionCompanions({ settingsFile, out, repair = false }) {
   return { ...result, report };
 }
 
+// ---- A correction as edit operations on the cut's saved edit ---------------------------------------------------------
+// The operations are DATA: each names the one span (spine segment id) or narration row it changes and says why. Every
+// operation is validated before anything is written, and kept in the receipt with its span before and after. Adding a
+// kind of change is one entry in EDIT_OPERATIONS.
+const SPAN_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/;
+const PIECE = /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/;
+const MAX_OPERATIONS = 64;
+const finite = value => typeof value === 'number' && Number.isFinite(value);
+/** The identity of one edit entry as the new edit file writes it (its JSON text, key order kept). */
+export const identityOfEntry = value => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));
+
+/** A file's Files identity, read in 8 MiB pieces so a whole cut is never held in memory. */
+export function identityOfFile(path) {
+  const info = lstatSync(path);
+  if (!info.isFile() || info.isSymbolicLink()) refuse(`${path} is not a plain file.`);
+  const hasher = makeHashCodeHasher(), chunk = Buffer.alloc(8 * 1024 * 1024), fd = openSync(path, 'r');
+  try {
+    for (let read; (read = readSync(fd, chunk, 0, chunk.length, null)) > 0;) hasher.update(chunk.subarray(0, read));
+  } finally { closeSync(fd); }
+  return hasher.identity();
+}
+const absoluteFile = (path, label) => {
+  if (typeof path !== 'string' || !isAbsolute(path) || /[\0\r\n]/.test(path) || path.split('/').includes('..')) refuse(`${label} must be an absolute path without parent traversal.`);
+  return path;
+};
+/** A media file an operation brings in must be the exact bytes its identity names. */
+function pinnedMedia(path, identity, label) {
+  absoluteFile(path, label);
+  if (!IDENTITY.test(identity ?? '')) refuse(`${label} needs its Files identity (1f:<64 hex>).`);
+  if (!existsSync(path)) refuse(`${label} does not exist: ${path}`);
+  const seen = identityOfFile(path);
+  if (seen !== identity) refuse(`${label} is not the file its identity names: ${path} is ${seen}, not ${identity}.`);
+  return { path, identity };
+}
+/** A file the operation reads must be the exact bytes its identity names. */
+const pinnedFile = pinnedMedia;
+function framesPerSecond(edl) {
+  const value = edl.encode?.fps;
+  if (finite(value) && value > 0) return value;
+  const match = typeof value === 'string' && /^(\d+)\/(\d+)$/.exec(value);
+  return match && Number(match[2]) > 0 ? Number(match[1]) / Number(match[2]) : null;
+}
+function spanAt(segments, id, index) {
+  if (typeof id !== 'string' || !SPAN_ID.test(id)) refuse(`ops[${index}].span must name a span id.`);
+  const found = segments.flatMap((segment, k) => segment.id === id ? [k] : []);
+  if (found.length !== 1) refuse(found.length ? `span ${id} is not unique in this edit.` : `ops[${index}] names span ${id}, which this edit does not have.`);
+  return found[0];
+}
+function seconds(op, keys, index) {
+  for (const key of keys) if (op[key] !== undefined && !(finite(op[key]) && op[key] >= 0)) refuse(`ops[${index}].${key} must be seconds, zero or more.`);
+}
+
+/** The overlay a name points at: its index in video_overlays, or its id when the entries carry one. */
+function overlayAt(rows, name, index) {
+  if (Number.isSafeInteger(name) && name >= 0) {
+    if (name >= rows.length) refuse(`ops[${index}].overlay ${name} is past the last of ${rows.length} overlays.`);
+    return name;
+  }
+  if (typeof name !== 'string' || !name) refuse(`ops[${index}].overlay must be the index or the id of an overlay.`);
+  const found = rows.flatMap((row, k) => row?.id === name ? [k] : []);
+  if (found.length !== 1) refuse(found.length ? `overlay ${name} is not unique in this edit.` : `ops[${index}] names overlay ${name}, which this edit does not have.`);
+  return found[0];
+}
+
+/**
+ * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
+ * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds none. Before
+ * drawing, every boxed_words caption must be centred on the canvas, say as many words as it times, and end inside the cut.
+ */
+/** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
+function lengthOfSpan(segment, rate) {
+  if (Number.isInteger(segment.frames) && rate) return segment.frames / rate;
+  if (finite(segment.duration)) return segment.duration;
+  if (finite(segment.out)) return segment.out - (finite(segment.in) ? segment.in : 0);
+  return null;
+}
+
+function drawCaptions(edl, captions, index, context, part = null) {
+  const label = `ops[${index}].captions`;
+  fields(captions, ['workshop', 'request', 'request_identity'], label);
+  if (!context?.out) refuse(`${label} needs an output folder to draw into.`);
+  const request = pinnedFile(captions.request, captions.request_identity, `${label}.request`);
+  const asked = JSON.parse(readFileSync(request.path, 'utf8'));
+  if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
+  const width = edl.encode?.width, length = timelineOfEdit(edl).length_s, rate = framesPerSecond(edl) ?? 30;
+  if (!finite(width) || width <= 0) refuse(`${label}: the edit has no encode.width to measure the centring against.`);
+  const lines = asked.spec.events.filter(event => event?.type === 'boxed_words');
+  if (!lines.length) refuse(`${label}.request.spec has no boxed_words caption.`);
+  for (const line of lines) {
+    const words = typeof line.text === 'string' ? line.text.trim().split(/\s+/).length : -1;
+    if (line.center_x !== width / 2) refuse(`${label}: caption ${line.id ?? '?'} is centred at ${line.center_x}, not the canvas centre ${width / 2}.`);
+    if (!Array.isArray(line.times) || !Array.isArray(line.ends) || line.times.length !== words || line.ends.length !== words) refuse(`${label}: caption ${line.id ?? '?'} must time each of its words (times and ends).`);
+    // A partial overlay (add-overlay) plays from part.start, so its captions end inside what is left of the cut after it.
+    const room = length - (part?.start ?? 0);
+    if (!finite(line.out) || line.out > room + 1 / rate) refuse(`${label}: caption ${line.id ?? '?'} ends after the cut (${length} s).`);
+  }
+  if (part) {
+    if (finite(asked.spec.duration_s) && asked.spec.duration_s + part.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${part.start} s, past the cut's ${length} s.`);
+  } else if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
+  const renderer = join(absoluteFile(captions.workshop, `${label}.workshop`), 'tools', 'render-a-motion-graphics-overlay', 'do-work', 'render_a_motion_graphics_overlay.py');
+  if (!existsSync(renderer)) refuse(`${label}: the Workshop named has no overlay renderer: ${renderer}`);
+  const folder = join(context.out, `overlay-${index}`);
+  mkdirSync(folder, { recursive: true });
+  const sent = { ...asked, out: join(folder, 'drawn') };
+  writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
+  const ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  writeFileSync(join(folder, 'overlay-stdout.txt'), ran.stdout ?? '');
+  writeFileSync(join(folder, 'overlay-stderr.txt'), ran.stderr ?? '');
+  let answer = null;
+  try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
+  if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
+  const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
+}
+
+const EDIT_OPERATIONS = {
+  /** Replace a narration row's audio and the words it says. */
+  'replace-narration': {
+    fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out'],
+    apply(edl, op, index, context) {
+      const rows = edl.audio_graph?.narration;
+      if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
+      if (typeof op.text !== 'string' || !op.text.trim()) refuse(`ops[${index}].text must be the words the new audio says.`);
+      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      seconds(op, ['start', 'in', 'out'], index);
+      if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
+      const before = rows[op.row], after = clone(before);
+      Object.assign(after, { artifact: media.path, artifact_identity: media.identity, name: op.text });
+      // The pictures-under and trims of the old audio described the old words; they go with it unless given again.
+      for (const key of ['picture_over', 'in', 'out']) delete after[key];
+      for (const key of ['start', 'in', 'out']) if (op[key] !== undefined) after[key] = op[key];
+      rows[op.row] = after;
+      // The target is the row's index in the prior edit, so a row an earlier remove moved up is still named as itself.
+      return { target: { narration: context?.origin ? context.origin[op.row] : op.row }, before, after };
+    },
+  },
+  /** Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split. */
+  stack: {
+    fields: ['op', 'why', 'span', 'position', 'clip', 'own', 'from', 'to', 'weights'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
+      if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can have a clip stacked on it (${op.span} is ${span.kind}).`);
+      if (!['above', 'below'].includes(op.position)) refuse(`ops[${index}].position must be above or below.`);
+      const cell = ['crop', 'flip', 'fit', 'grade', 'label'];
+      fields(op.clip, ['source', 'identity', 'in', 'out', ...cell], `ops[${index}].clip`);
+      if (op.own !== undefined) fields(op.own, cell, `ops[${index}].own`);
+      const media = pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
+      const length = counted ? counted / rate : finite(span.out) ? span.out - spanIn : null;
+      if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
+      const from = op.from ?? 0, to = op.to ?? length;
+      if (!finite(from) || !finite(to) || from < 0 || to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
+      if (!finite(op.clip.in) || op.clip.in < 0) refuse(`ops[${index}].clip.in must be the source second the stacked clip starts at.`);
+      if (op.weights !== undefined && !(Array.isArray(op.weights) && op.weights.length === 2 && op.weights.every(w => finite(w) && w > 0))) refuse(`ops[${index}].weights must be two positive numbers.`);
+      // A span that counts frames is cut on frames, so the cut keeps its length to the frame.
+      const frameOf = s => counted ? Math.round(s * rate) : null;
+      const timeOf = (f, s) => counted ? f / rate : s;
+      const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
+      if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
+      if (finite(op.clip.out) && Math.abs(op.clip.out - op.clip.in - duration) > (rate ? 1 / rate : 1e-3)) refuse(`ops[${index}].clip plays ${op.clip.out - op.clip.in} s but the stacked range is ${duration} s.`);
+      const own = { source: span.source, in: spanIn + a, out: spanIn + b, ...(op.own ?? {}) };
+      const inserted = { source: media.path, identity: media.identity, in: op.clip.in, out: op.clip.in + duration };
+      for (const key of cell) if (op.clip[key] !== undefined) inserted[key] = op.clip[key];
+      const split = { id: `${span.id}:stacked`, kind: 'split', layout: 'v', duration, sources: op.position === 'above' ? [inserted, own] : [own, inserted], stacked_on: span.id };
+      if (span.muted === true) split.muted = true;
+      if (op.weights) split.weights = op.weights;
+      if (counted) split.frames = toF - fromF;
+      const part = (suffix, f0, f1, s0, s1) => {
+        const piece = clone(span);
+        Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
+        if (counted) piece.frames = f1 - f0;
+        return piece;
+      };
+      const replaced = [];
+      if (a > 1e-9) replaced.push(part('before', 0, fromF, 0, from));
+      replaced.push(split);
+      if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
+      segments.splice(at, 1, ...replaced);
+      return { target: { span: span.id }, before: span, after: replaced };
+    },
+  },
+  /** Show a different recording in a span: its source file and, when given, its in and out. */
+  'replace-source': {
+    fields: ['op', 'why', 'span', 'source', 'identity', 'in', 'out'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at];
+      if (typeof before.source !== 'string') refuse(`ops[${index}]: span ${op.span} has no source to replace.`);
+      const media = pinnedMedia(op.source, op.identity, `ops[${index}].source`);
+      seconds(op, ['in', 'out'], index);
+      const after = clone(before);
+      Object.assign(after, { source: media.path, source_identity: media.identity });
+      for (const key of ['in', 'out']) if (op[key] !== undefined) after[key] = op[key];
+      if (finite(after.in) && finite(after.out) && after.out <= after.in) refuse(`ops[${index}].out must come after in.`);
+      const rate = framesPerSecond(edl);
+      if (Number.isInteger(before.frames) && rate && finite(after.in) && finite(after.out) && Math.round((after.out - after.in) * rate) !== before.frames)
+        refuse(`ops[${index}]: span ${op.span} keeps its ${before.frames} frames; the new in and out play ${Math.round((after.out - after.in) * rate)}.`);
+      segments[at] = after;
+      return { target: { span: before.id }, before, after };
+    },
+  },
+  /** Change how a span is framed: its framing record and, when given, the compositor's reframe and crop for it. */
+  'change-framing': {
+    fields: ['op', 'why', 'span', 'framing', 'reframe', 'crop'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at], after = clone(before);
+      for (const key of ['framing', 'reframe', 'crop']) {
+        if (op[key] === undefined) continue;
+        if (op[key] !== null && !object(op[key])) refuse(`ops[${index}].${key} must be an object, or null to remove it.`);
+        if (op[key] === null) delete after[key]; else after[key] = op[key];
+      }
+      if (JSON.stringify(after) === JSON.stringify(before)) refuse(`ops[${index}] changes nothing in span ${op.span}.`);
+      segments[at] = after;
+      return { target: { span: before.id }, before, after };
+    },
+  },
+  /** Replace one overlay entry's file: a given file by its identity, or a caption overlay drawn again by the installed overlay renderer. */
+  /**
+   * Remove a span, or a range inside it, from the cut. Narration rows that start in the removed time go with it when the op
+   * names them (narration: their indexes as the edit stands at this op); a row starting there that the op does not name is
+   * refused. Every row that starts after the removed time starts that much earlier (reported as shifted). Overlays are not
+   * moved: a caption overlay that spans the cut is replaced (replace-overlay) or covered for the changed parts (add-overlay).
+   */
+  remove: {
+    fields: ['op', 'why', 'span', 'from', 'to', 'narration'],
+    apply(edl, op, index, context) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
+      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
+      const length = lengthOfSpan(span, rate);
+      if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, duration, or in and out).`);
+      seconds(op, ['from', 'to'], index);
+      const from = op.from ?? 0, to = op.to ?? length;
+      if (to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
+      const frameOf = s => counted ? Math.round(s * rate) : null;
+      const timeOf = (f, s) => counted ? f / rate : s;
+      const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), removed = b - a;
+      if (!(removed > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
+      const spanStart = segments.slice(0, at).filter(segment => segment.hidden !== true).reduce((sum, segment) => sum + lengthOfSpan(segment, rate), 0);
+      const cutFrom = spanStart + a, cutTo = spanStart + b, eps = rate ? 0.5 / rate : 1e-6;
+      const rows = edl.audio_graph?.narration ?? [];
+      const named = op.narration ?? [];
+      if (!Array.isArray(named) || new Set(named).size !== named.length || named.some(k => !Number.isSafeInteger(k) || k < 0 || k >= rows.length))
+        refuse(`ops[${index}].narration must list distinct indexes of existing narration rows.`);
+      const startOf = row => finite(row.start) ? row.start : 0;
+      const inside = row => startOf(row) >= cutFrom - eps && startOf(row) < cutTo - eps;
+      for (const k of named) if (!inside(rows[k])) refuse(`ops[${index}].narration names row ${k}, which starts at ${startOf(rows[k])} s, outside the removed ${cutFrom}-${cutTo} s.`);
+      const stray = rows.flatMap((row, k) => inside(row) && !named.includes(k) ? [k] : []);
+      if (stray.length) refuse(`ops[${index}] removes ${cutFrom}-${cutTo} s, where narration row(s) ${stray.join(', ')} start; name them in narration to remove them with it.`);
+      const shifted = [], kept = [];
+      rows.forEach((row, k) => {
+        if (named.includes(k)) return;
+        if (startOf(row) >= cutTo - eps) {
+          const after = clone(row);
+          after.start = Math.round((startOf(row) - removed) * 1e6) / 1e6;
+          shifted.push({ row: context.origin[k], before: row, after });
+          kept.push(after);
+        } else kept.push(row);
+      });
+      const removedRows = named.map(k => ({ row: context.origin[k], before: rows[k] }));
+      if (edl.audio_graph?.narration) edl.audio_graph.narration = kept;
+      context.origin.splice(0, context.origin.length, ...context.origin.filter((_, k) => !named.includes(k)));
+      const part = (suffix, f0, f1, s0, s1) => {
+        const piece = clone(span);
+        Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
+        if (counted) piece.frames = f1 - f0;
+        else if (finite(span.duration)) piece.duration = timeOf(f1, s1) - timeOf(f0, s0);
+        return piece;
+      };
+      const replaced = [];
+      if (a > 1e-9) replaced.push(part('before', 0, fromF, 0, from));
+      if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
+      segments.splice(at, 1, ...replaced);
+      return { target: { span: span.id, narration_removed: removedRows.map(r => r.row), narration_shifted: shifted.map(r => r.row) },
+        before: span, after: replaced, removed_seconds: Math.round(removed * 1e6) / 1e6, removed_narration: removedRows, shifted };
+    },
+  },
+  /** Take one narration row out of the cut (its index as the edit stands at this op); the picture and every other row stay. */
+  'remove-narration': {
+    fields: ['op', 'why', 'row'],
+    apply(edl, op, index, context) {
+      const rows = edl.audio_graph?.narration;
+      if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
+      const before = rows[op.row], prior = context.origin[op.row];
+      rows.splice(op.row, 1);
+      context.origin.splice(op.row, 1);
+      return { target: { narration_removed: [prior] }, before, after: null };
+    },
+  },
+  /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
+  'add-overlay': {
+    fields: ['op', 'why', 'artifact', 'artifact_identity', 'start', 'captions'],
+    apply(edl, op, index, context) {
+      if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
+      if (!finite(op.start) || op.start < 0) refuse(`ops[${index}].start must be the cut second the overlay starts at.`);
+      const length = timelineOfEdit(edl).length_s;
+      if (finite(length) && op.start >= length) refuse(`ops[${index}].start ${op.start} s is at or after the end of the cut (${length} s).`);
+      let source = null, drawn = null;
+      if (op.captions !== undefined) {
+        if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
+        drawn = drawCaptions(edl, op.captions, index, context, { start: op.start });
+        source = drawn.overlay;
+      } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      if (!Array.isArray(edl.video_overlays)) edl.video_overlays = [];
+      const after = { source_path: source.path, start: op.start };
+      edl.video_overlays.push(after);
+      return { target: { overlay: edl.video_overlays.length - 1, added: true }, before: null, after, overlay_identity: { before: null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
+    },
+  },
+  'replace-overlay': {
+    fields: ['op', 'why', 'overlay', 'was_identity', 'artifact', 'artifact_identity', 'start', 'captions'],
+    apply(edl, op, index, context) {
+      const rows = edl.video_overlays;
+      if (!Array.isArray(rows)) refuse(`ops[${index}]: this edit has no video_overlays.`);
+      const at = overlayAt(rows, op.overlay, index), before = rows[at];
+      if (op.was_identity !== undefined) {
+        if (!IDENTITY.test(op.was_identity)) refuse(`ops[${index}].was_identity must be a Files identity.`);
+        const seen = existsSync(before.source_path ?? '') ? identityOfFile(before.source_path) : null;
+        if (seen !== op.was_identity) refuse(`ops[${index}]: overlay ${op.overlay} is ${seen ?? 'a missing file'}, not the ${op.was_identity} the operation names.`);
+      }
+      if ((op.captions === undefined) === (op.artifact === undefined)) refuse(`ops[${index}] gives either artifact (with artifact_identity) or captions, one of them.`);
+      seconds(op, ['start'], index);
+      let source = null, drawn = null;
+      if (op.captions !== undefined) {
+        if (op.artifact_identity !== undefined) refuse(`ops[${index}].artifact_identity goes with artifact, not captions.`);
+        drawn = drawCaptions(edl, op.captions, index, context);
+        source = drawn.overlay;
+      } else source = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      const after = clone(before);
+      after.source_path = source.path;
+      if (op.start !== undefined) after.start = op.start;
+      if (same(after, before)) refuse(`ops[${index}] changes nothing in overlay ${op.overlay}.`);
+      rows[at] = after;
+      return { target: { overlay: at }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
+    },
+  },
+};
+export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
+
+/** Apply operations to a copy of the edit. Pure: returns the new edit, each change, and what was carried over unchanged. */
+export function applyEditOperations(base, ops, context = {}) {
+  if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
+  if (!Array.isArray(ops) || !ops.length || ops.length > MAX_OPERATIONS) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations.`);
+  const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set();
+  // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
+  const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
+  let added = 0;
+  const ctx = { ...context, origin };
+  ops.forEach((op, index) => {
+    if (!object(op) || !EDIT_OPERATIONS[op.op]) refuse(`ops[${index}].op must be one of ${EDIT_OPERATION_KINDS.join(', ')}.`);
+    fields(op, EDIT_OPERATIONS[op.op].fields, `ops[${index}]`);
+    if (typeof op.why !== 'string' || !op.why.trim()) refuse(`ops[${index}] needs why: the correction it carries, in words.`);
+    const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
+    const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
+      : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay'] : [rows, change.target.narration, 'narration row'];
+    if (key !== undefined) {
+      if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
+      seen.add(key);
+    }
+    for (const row of change.target.narration_removed ?? []) {
+      if (rows.has(row)) refuse(`narration row ${row} is named by more than one operation; give one operation each.`);
+      rows.add(row);
+    }
+    for (const row of change.target.narration_shifted ?? []) shifted.add(row);
+    if (change.target.added) added += 1;
+    changes.push({ index, op: op.op, why: op.why, ...change });
+  });
+  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added }) };
+}
+
+/** Measure that every span, narration row and other field no operation names is the same bytes, and the spans keep their order. */
+export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved = {}) {
+  const now = new Map(edl.spine.segments.map(segment => [segment.id, segment]));
+  const kept = base.spine.segments.filter(segment => !spans.has(segment.id)).map(segment => {
+    const identity = identityOfEntry(segment);
+    if (!now.has(segment.id) || identityOfEntry(now.get(segment.id)) !== identity) refuse(`span ${segment.id} changed though no operation names it.`);
+    return { span: segment.id, identity };
+  });
+  const order = edl.spine.segments.map(segment => segment.id).filter(id => kept.some(row => row.span === id));
+  if (order.join('\n') !== kept.map(row => row.span).join('\n')) refuse('The spans no operation names are no longer in their order.');
+  const before = base.audio_graph?.narration ?? [], after = edl.audio_graph?.narration ?? [];
+  // origin maps each row now in the edit to its index in the prior edit; without a remove it is the identity.
+  const origin = moved.origin ?? before.map((_, k) => k), shifted = moved.shifted ?? new Set();
+  if (origin.length !== after.length) refuse('The narration has a different number of rows than the operations account for.');
+  const removedHere = before.flatMap((_, k) => origin.includes(k) ? [] : [k]);
+  for (const k of removedHere) if (!rows.has(k)) refuse(`narration row ${k} is gone though no operation removes it.`);
+  const narration = before.flatMap((row, index) => {
+    if (rows.has(index)) return [];
+    const identity = identityOfEntry(row), now = after[origin.indexOf(index)];
+    // A row a remove moved earlier differs only in its start.
+    const compared = shifted.has(index) && now ? { ...now, start: row.start } : now;
+    if (identityOfEntry(compared) !== identity) refuse(`narration row ${index} changed though no operation names it.`);
+    return [{ narration: index, identity, ...(shifted.has(index) ? { start: { before: row.start, after: now.start } } : {}) }];
+  });
+  const equal = (a, b) => identityOfEntry(a ?? null) === identityOfEntry(b ?? null);
+  const overlaysBefore = base.video_overlays ?? [], overlaysAfter = edl.video_overlays ?? [];
+  if (overlaysBefore.length + (moved.added ?? 0) !== overlaysAfter.length) refuse('The edit has a different number of video overlays.');
+  const kept_overlays = overlaysBefore.flatMap((row, index) => {
+    if (overlays.has(index)) return [];
+    const identity = identityOfEntry(row);
+    if (identityOfEntry(overlaysAfter[index]) !== identity) refuse(`overlay ${index} changed though no operation names it.`);
+    return [{ overlay: index, identity }];
+  });
+  for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!['spine', 'audio_graph', 'video_overlays'].includes(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);
+  for (const key of new Set([...Object.keys(base.spine), ...Object.keys(edl.spine)])) if (key !== 'segments' && !equal(base.spine[key], edl.spine[key])) refuse(`spine.${key} changed though no operation names it.`);
+  for (const key of new Set([...Object.keys(base.audio_graph ?? {}), ...Object.keys(edl.audio_graph ?? {})])) if (key !== 'narration' && !equal(base.audio_graph?.[key], edl.audio_graph?.[key])) refuse(`audio_graph.${key} changed though no operation names it.`);
+  return { spans: kept, narration, overlays: kept_overlays, fields: Object.keys(base).filter(key => !['spine', 'audio_graph', 'video_overlays'].includes(key)) };
+}
+
+/** The cut's picture spans and narration placements in cut seconds, read from the edit: the timeline the edit step hands in. */
+export function timelineOfEdit(edl) {
+  const rate = framesPerSecond(edl);
+  let at = 0;
+  const segments = edl.spine.segments.filter(segment => segment.hidden !== true).map(segment => {
+    const dur = Number.isInteger(segment.frames) && rate ? segment.frames / rate
+      : finite(segment.duration) ? segment.duration : finite(segment.out) ? segment.out - (finite(segment.in) ? segment.in : 0) : null;
+    if (!(dur > 0)) refuse(`span ${segment.id} has no length to place on the timeline.`);
+    const row = { start: Math.round(at * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, span: segment.id, kind: segment.kind };
+    at += dur;
+    return row;
+  });
+  const audio_segments = (edl.audio_graph?.narration ?? []).flatMap((row, index) => {
+    const dur = finite(row.out) ? row.out - (finite(row.in) ? row.in : 0) : null;
+    return dur > 0 ? [{ start: finite(row.start) ? row.start : 0, dur: Math.round(dur * 1000) / 1000, narration: index, text: row.name ?? null }] : [];
+  });
+  return { segments, audio_segments, length_s: Math.round(at * 1000) / 1000 };
+}
+
+/**
+ * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
+ * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
+ * render?: {workshop}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new edit.
+ */
+export function continueByOperations({ operationsFile, out }) {
+  absoluteFile(operationsFile, 'the operations file');
+  absoluteFile(out, 'the output folder');
+  const receiptPath = join(out, 'operations-applied.json');
+  if (existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
+  const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
+  fields(operations, ['version', 'piece', 'kind', 'base', 'ops', 'render'], 'operations');
+  if (operations.version !== 1) refuse('operations.version must be 1.');
+  if (typeof operations.piece !== 'string' || !PIECE.test(operations.piece)) refuse('operations.piece must be the stable id of the piece across its versions.');
+  if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
+  let renderer = null;
+  if (operations.render !== undefined) {
+    fields(operations.render, ['workshop'], 'operations.render');
+    renderer = join(absoluteFile(operations.render.workshop, 'operations.render.workshop'), 'tools', 'media-composition', 'do-work', 'render-an-edit.mjs');
+    if (!existsSync(renderer)) refuse(`The Workshop named to render has no media-composition renderer: ${renderer}`);
+  }
+  fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
+  absoluteFile(operations.base.edl, 'operations.base.edl');
+  if (!IDENTITY.test(operations.base.edl_identity ?? '')) refuse('operations.base.edl_identity must be the Files identity of the prior edit file.');
+  if (operations.base.cut_identity !== undefined && !IDENTITY.test(operations.base.cut_identity)) refuse('operations.base.cut_identity must be a Files identity.');
+  const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
+  if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
+  const { edl, changes, carried_over } = applyEditOperations(JSON.parse(baseBytes.toString('utf8')), operations.ops, { out });
+  mkdirSync(out, { recursive: true });
+  const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
+  writeFileSync(edlPath, edlBytes, { flag: 'wx' });
+  const timeline = timelineOfEdit(edl);
+  writeFileSync(join(out, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`, { flag: 'wx' });
+  let rendered = null, made = [];
+  if (renderer) {
+    const output = join(out, 'cut.mp4'), work = join(out, 'render-work');
+    mkdirSync(work);
+    const ran = spawnSync(process.execPath, [renderer, '--edl', JSON.stringify(edl), '--output', output, '--workdir', work], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    writeFileSync(join(out, 'render-stdout.txt'), ran.stdout ?? '');
+    writeFileSync(join(out, 'render-stderr.txt'), ran.stderr ?? '');
+    if (ran.status !== 0 || !existsSync(output)) refuse(`The render failed (exit ${ran.status}); its words are in ${join(out, 'render-stderr.txt')}.`);
+    const identity = identityOfFile(output);
+    rendered = { file: output, identity, measured: JSON.parse((ran.stdout ?? '').trim().split('\n').pop()).result, renderer: { file: renderer, identity: identityOfFile(renderer) } };
+    made = [{ file_identity: identity, kind: operations.kind, piece: operations.piece }];
+  }
+  const helper = fileURLToPath(import.meta.url);
+  const receipt = {
+    protocol: 'cut-edit-operations/1', status: rendered ? 'rendered' : 'edit_written', ok: true, applied_at: new Date().toISOString(), applied_by: process.env.WF_ACTOR ?? null,
+    piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
+    base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
+    edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, rendered, made, approved: false,
+  };
+  writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
+  return { ...receipt, receipt: receiptPath };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
-    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions]');
+    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations]');
     const options = { settingsFile: resolve(args[1]), out: resolve(args[3]) };
-    const result = args.length === 4 || args[5] === 'prepare' ? prepareRevision(options) : revisionCompanions({ ...options, repair: args[5] === 'repair-companions' });
+    const result = args[5] === 'apply-operations' ? continueByOperations({ operationsFile: options.settingsFile, out: options.out })
+      : args.length === 4 || args[5] === 'prepare' ? prepareRevision(options) : revisionCompanions({ ...options, repair: args[5] === 'repair-companions' });
     console.log(JSON.stringify({ result }));
   } catch (error) { console.log(JSON.stringify({ error: error.message })); process.exitCode = 1; }
 }
