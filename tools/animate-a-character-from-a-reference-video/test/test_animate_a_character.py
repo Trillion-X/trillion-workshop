@@ -189,3 +189,12 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(out.read_bytes(), b"existing derivative")
             self.assertEqual(source.read_bytes(), b"source video fixture")
             self.assertFalse((root / "work").exists())
+
+    def test_encode_never_overwrites_an_output_that_appears_during_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(a.subprocess, "run") as command:
+                a.encode(root, "24/1", root / "result.mp4")
+                argv = command.call_args.args[0]
+                self.assertIn("-n", argv)
+                self.assertNotIn("-y", argv)
