@@ -5,7 +5,15 @@
     "show/placeable-surface-intent/",
     "show/visual-layer-intent/",
     "web/src/workspace/guide-screen.ts",
-    "web/src/workspace/guide-screens.tsx"
+    "web/src/workspace/guide-screens.tsx",
+    "web/src/workspace/addressed-presentation.mjs",
+    "web/src/workspace/addressed-renderer.mjs",
+    "web/src/workspace/declared-request.ts",
+    "web/src/workspace/offered-rows.ts",
+    "web/src/workspace/parts-screen.tsx",
+    "web/src/workspace/resource-presentation-host.mjs",
+    "web/src/workspace/resource-target.ts",
+    "web/src/workspace/screen-module-address.mjs"
   ],
   "workspace_pages": {
     "outputs": [

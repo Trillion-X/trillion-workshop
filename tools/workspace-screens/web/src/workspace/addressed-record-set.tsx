@@ -1,8 +1,8 @@
 // The existing licensed RecordSet renderer follows an installed resource binding.
 // This is a consumer of its owner, not a shadow record store or a new list UI.
 import * as React from 'react';
-import { createAddressedPresentationClient } from './addressed-presentation.mjs';
-import { nativeResourcePresentationHost, resourcePresentationHost, onResourceAction } from './resource-presentation-host.mjs';
+import { createAddressedPresentationClient } from '../../../../screens/web/src/workspace/addressed-presentation.mjs';
+import { nativeResourcePresentationHost, resourcePresentationHost, onResourceAction } from '../../../../screens/web/src/workspace/resource-presentation-host.mjs';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { RecordSet, type RecordSetAnswer, type RecordSetKept } from '../../../../ui/show/record-views/record-set';
 import { ScreenState } from '../../../../ui/show/screen-state';

@@ -68,3 +68,15 @@ A browser entry exports `mount(element, { answer, action })`. The host supplies
 the initial answer and the function that handles requests from this screen.
 Keep those requests in the host-provided function so the same entry works
 in both a Mac window and a standalone web app.
+
+## Drawing a screen from what it declares, moved from the retired workspace app (dec8-d7, Dec 9 2026)
+
+Files under `web/src/workspace/`, public in `part.json` where other tools import them. The tool screen that uses them (`/use/<tool>`) is the page's `tool-screen` entry.
+
+| File | Purpose |
+|------|---------|
+| `screen-module-address.mjs` | The two names a screen module (a tool's own screen code, `scripts/screen-modules.mjs`) is reached by: `screenModuleSpecifier({ package, entry })`, what the page's import map names a module built with the page (`@trillion-screen/<tool folder>/<file>`), and `moduleAddress(bundle, file)`, where a kept bundle's file is served (`/workshop/modules/<bundle>/<file>`). `tool-screen.tsx` opens a screen row of the page's own that is a module by the first name with no Workshop read, so it opens on every plan and in every space. |
+| `parts-screen.tsx` | `mountPartsScreen(element, { call, requests })`: a screen made of shared parts (src/screen-spec.mjs), drawn whole from a saved tool (`show`) or line by line while an AI writes it (`push`, `end`; the chat view hands it make_screen's growing arguments). Each element subscribes to its own entry and its part's declared props (`declared-parts.ts`, tools/ui/declared-props.json); an element no line changed is not drawn again; a part that is unknown, fails its props, holds itself or throws shows the fallback in its own place. Presses run `setState` or a declared request through `call`, and reads fill state from declared GET requests (again after each press and store change). `test/parts-screen-browser.test.mjs`, `test/make-screen-view-browser.test.mjs`. |
+| `declared-parts.ts` | `declaredComponents`: the component of each row of tools/ui/declared-props.json, by its name (both ways checked by `test/screen-spec.test.mjs`), so a page drawing parts screens carries only those parts. |
+| `declared-request.ts` | `declaredCall(requests, surfaceInput, name, input)`: one request a saved screen declares (module or parts), checked and built by the shared request owner (module-surface-requests.mjs) and sent as a typed resource operation or to its fixed workspace route through `api.ts`; only reads retry. |
+| `offered-rows.ts` | The screen rows tools offer in their part.json, as the page was given them at its entry (a page served from files reads them when built: the build's `offered-screen-rows` `rows`); `tool-screen.tsx` opens such a row from here, since an offered screen is not one of the account's catalogue tools. A page given none finds none. |

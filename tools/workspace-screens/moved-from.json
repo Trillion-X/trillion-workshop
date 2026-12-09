@@ -1317,7 +1317,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/addressed-presentation.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/addressed-presentation.mjs",
+      "to": "tools/screens/web/src/workspace/addressed-presentation.mjs",
       "source_identity": "1f:e3e20e197c1e6f7f758316896f2708eb69d37090b0a5311b2ca0e5f434f31a96",
       "identity": "1f:e3e20e197c1e6f7f758316896f2708eb69d37090b0a5311b2ca0e5f434f31a96",
       "found_by": "byte copy"
@@ -1335,7 +1335,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/addressed-renderer.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/addressed-renderer.mjs",
+      "to": "tools/screens/web/src/workspace/addressed-renderer.mjs",
       "source_identity": "1f:a8fb09cb3e0d1ab2b455a15b0135948ea46d02cc37db9637b817b02c9db8340c",
       "identity": "1f:a8fb09cb3e0d1ab2b455a15b0135948ea46d02cc37db9637b817b02c9db8340c",
       "found_by": "byte copy"
@@ -1563,7 +1563,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/declared-parts.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/declared-parts.ts",
+      "to": "tools/screens/web/src/workspace/declared-parts.ts",
       "source_identity": "1f:be604eed41ddc1863e1a10762ed31b3fb774461add9c264d252e5d0d36016cd0",
       "identity": "1f:be604eed41ddc1863e1a10762ed31b3fb774461add9c264d252e5d0d36016cd0",
       "found_by": "byte copy"
@@ -1572,7 +1572,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/declared-request.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/declared-request.ts",
+      "to": "tools/screens/web/src/workspace/declared-request.ts",
       "source_identity": "1f:89830f0f03040e052e6621bc98bb0439f55d6f48a33d778e57cd35e9f5416708",
       "identity": "1f:89830f0f03040e052e6621bc98bb0439f55d6f48a33d778e57cd35e9f5416708",
       "found_by": "byte copy"
@@ -2508,7 +2508,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/parts-screen.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/parts-screen.tsx",
+      "to": "tools/screens/web/src/workspace/parts-screen.tsx",
       "source_identity": "1f:2a72bd48943860b45838a2e9ee49e3d36c9968ffd582a3180fc7808abe7e4a54",
       "identity": "1f:2a72bd48943860b45838a2e9ee49e3d36c9968ffd582a3180fc7808abe7e4a54",
       "found_by": "byte copy"
@@ -2877,7 +2877,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/resource-presentation-host.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/resource-presentation-host.mjs",
+      "to": "tools/screens/web/src/workspace/resource-presentation-host.mjs",
       "source_identity": "1f:81d004853d3f4092799e4467fdb6acea081a51e18c6e7a431c05edde7dec15b1",
       "identity": "1f:81d004853d3f4092799e4467fdb6acea081a51e18c6e7a431c05edde7dec15b1",
       "found_by": "byte copy"
@@ -2886,7 +2886,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/resource-target.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/resource-target.ts",
+      "to": "tools/screens/web/src/workspace/resource-target.ts",
       "source_identity": "1f:99ed90520e57baa276dee0bd2b1d41052d415220ec43c544eb73251b5fd9fd1e",
       "identity": "1f:99ed90520e57baa276dee0bd2b1d41052d415220ec43c544eb73251b5fd9fd1e",
       "found_by": "byte copy"
@@ -2976,7 +2976,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/screen-module-address.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/screen-module-address.mjs",
+      "to": "tools/screens/web/src/workspace/screen-module-address.mjs",
       "source_identity": "1f:354cdd7507a3d169463915d9abcbad17fe9d581a509f8b32feb60c6db2d8aa0c",
       "identity": "1f:354cdd7507a3d169463915d9abcbad17fe9d581a509f8b32feb60c6db2d8aa0c",
       "found_by": "byte copy"

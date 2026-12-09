@@ -1,0 +1,51 @@
+{
+  "id": "move:workspace-screens-screen-host-parts-to-screens",
+  "about": "The parts of the tool screen that draw a screen from what it declares (parts-screen.tsx and declared-parts.ts, declared requests and runs, resource presentation and its addressed renderer, resource targets, module addresses and the offered rows) move from the retired workspace app to tool:screens, the screen foundation, each named public where others import it; the tool screen itself follows (dec8-d7, Dec 9 2026).",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/screen-module-address.mjs",
+      "to": "tools/screens/web/src/workspace/screen-module-address.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/addressed-presentation.mjs",
+      "to": "tools/screens/web/src/workspace/addressed-presentation.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/addressed-renderer.mjs",
+      "to": "tools/screens/web/src/workspace/addressed-renderer.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/declared-parts.ts",
+      "to": "tools/screens/web/src/workspace/declared-parts.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/resource-presentation-host.mjs",
+      "to": "tools/screens/web/src/workspace/resource-presentation-host.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/declared-request.ts",
+      "to": "tools/screens/web/src/workspace/declared-request.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/parts-screen.tsx",
+      "to": "tools/screens/web/src/workspace/parts-screen.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/offered-rows.ts",
+      "to": "tools/screens/web/src/workspace/offered-rows.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/resource-target.ts",
+      "to": "tools/screens/web/src/workspace/resource-target.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/declared-run.mjs",
+      "to": "tools/screens/web/src/workspace/declared-run.mjs"
+    },
+    {
+      "from": "tools/workspace-screens/test/declared-run.test.mjs",
+      "to": "tools/screens/test/declared-run.test.mjs"
+    }
+  ],
+  "replaces": []
+}

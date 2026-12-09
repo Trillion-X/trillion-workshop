@@ -15,7 +15,7 @@ import { applyGroupMutationTarget, loadGroupGraphTarget } from '../../../../orga
 import { answerTarget } from '../../../../records-door/show/records';
 import { keepBackgroundPicture, readBackgroundPicture } from './backgrounds';
 import { answerListTargets } from './list-targets';
-import { runAddressedResourceAction } from './resource-target';
+import { runAddressedResourceAction } from '../../../../screens/web/src/workspace/resource-target';
 // The arrangement's compiled bytes, served under their content name (scripts/build-workspace.mjs).
 import arrangementBytesAddress from 'screen-arrangement-bytes';
 

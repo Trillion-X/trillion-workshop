@@ -67,8 +67,8 @@ import { focusedSurfaceHost } from '../../../../ui/show/focused-surface-host/foc
 import { mountWorkspace, newWorkspaceRoot, openScreens, type Workspace } from './mount-workspace';
 import surfaces from './surfaces.json';
 import { answerTargets } from './targets';
-import { installResourcePresentationHost, requestResourcePresentationHost } from './resource-presentation-host.mjs';
-import type { PartsScreenHandle } from './parts-screen';
+import { installResourcePresentationHost, requestResourcePresentationHost } from '../../../../screens/web/src/workspace/resource-presentation-host.mjs';
+import type { PartsScreenHandle } from '../../../../screens/web/src/workspace/parts-screen';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Words = typeof settings.words & { origin: string };
@@ -117,7 +117,7 @@ let wholeCatalogStarted = false;
 // its lines), so a view that shows an existing screen never carries it.
 let streamed: PartsScreenHandle | null = null;
 let streamedRequests: Record<string, unknown> = {};
-let partsCode: Promise<[typeof import('./parts-screen'), typeof import('./declared-request')]> | null = null;
+let partsCode: Promise<[typeof import('../../../../screens/web/src/workspace/parts-screen'), typeof import('../../../../screens/web/src/workspace/declared-request')]> | null = null;
 let waitingLines: { text: string; finished: boolean } | null = null;
 
 function clear() {
@@ -143,7 +143,7 @@ showState({ status: 'loading', label: words.opening, layout: 'rows' });
 const app = connectToAiApp(window, {
   appName: 'trillion-screen', content: frame, displayModes: ['inline', 'fullscreen'],
   onToolInput: (args, { partial }) => {
-    partsCode ??= Promise.all([import('./parts-screen'), import('./declared-request')]);
+    partsCode ??= Promise.all([import('../../../../screens/web/src/workspace/parts-screen'), import('../../../../screens/web/src/workspace/declared-request')]);
     if (typeof args.parts === 'string') drawParts(args.parts, !partial, args.requests);
   },
   onToolResult: ({ meta, structuredContent, isError }) => {

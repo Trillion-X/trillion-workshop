@@ -45,7 +45,7 @@ import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/r
 import { liftOpeningCover } from '../../../../ui/show/thread-cover/thread-cover.mjs';
 // The screens every tool offers, read when the page was built (scripts/build-workspace.mjs).
 import screensToolsOffer, { rows as rowsToolsOffer } from 'offered-screen-rows';
-import { setOfferedRows } from './offered-rows';
+import { setOfferedRows } from '../../../../screens/web/src/workspace/offered-rows';
 
 type Listed = { tools: { id: string; label?: string; job?: string; screen?: Record<string, unknown> }[]; next?: string | null };
 const listPath = (after: string | null) => `/work/api/door/tools:list?input=${encodeURIComponent(JSON.stringify(after ? { after } : {}))}`;

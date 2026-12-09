@@ -206,7 +206,7 @@
     "tools/workspace-screens/web/src/workspace/menu-rows.tsx /work/api/workshop/for-thing",
     "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts /work/api/spaces/",
     "tools/workspace-screens/web/src/workspace/record-configurations.ts /work/api/configurations",
-    "tools/workspace-screens/web/src/workspace/resource-presentation-host.mjs /work/api/resources/invoke",
+    "tools/screens/web/src/workspace/resource-presentation-host.mjs /work/api/resources/invoke",
     "tools/workspace-screens/web/src/workspace/send-actions-tree.ts /work/api/share-destinations",
     "tools/workspace-screens/web/src/workspace/send-choices.ts /work/api/pursuits",
     "tools/workspace-screens/web/src/workspace/send-choices.ts /work/api/share-destinations",
