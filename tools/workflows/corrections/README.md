@@ -108,3 +108,9 @@ with Ming and no reference only when a Voices row names the engine; a request na
 refuses a delivery style (measured Dec 9 2026 with `sayHere`). The step DATA `stock_voice` therefore holds that row (`voice_row`,
 engine `ming3-tts-tiny`) and the step hands the tool `voices`, `voice` and `delivery` from it; said that way the line came out as the
 5.84 s clip of the trial and the tool's answer held `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`.
+`explainer-personalised-ming-stock-voice-from-its-own-reference.json` (the same two steps): `voice_design` alone is a new speaker for
+each line (likeness between six lines 0.28 to 0.71, mean 0.49, whatever the seed). The step now makes the stock voice's reference once
+per video (`voice_design` says `stock_voice.reference_text` with the style and seed) and says every line with Ming's clone task from
+that Ming-made sound: likeness 0.80 to 0.89 on the six lines, 0.917 through `sayHere` with a Voices row holding the reference, its
+answer holding `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`. The same style, seed and words make byte-identical sound (two
+runs, one PCM hash), so the reference is the same in every video. No real person's voice is used.
