@@ -3,12 +3,12 @@ import { startAlone } from '/pages/tool:workspace-screens/built/menu-bar.mjs';
 import { mount as mountHomeCard } from '/pages/tool:keep-goals-and-focus/built/home-card.mjs';
 import { mount as mountGreeting } from '/pages/tool:keep-goals-and-focus/built/menu-greeting.mjs';
 import { mountNotificationPanel } from '/pages/tool:ui/built/notification-panel.mjs';
-import { mountScreensTogether } from '/pages/tool:workspace-screens/built/screens-together.mjs';
-import { installScreenRunner, mountScreen } from '../web/src/workspace/screen-runner';
+import { mountScreensTogether } from '/pages/tool:screens/built/screens-together.mjs';
+import { installScreenRunner, mountScreen } from '../../screens/web/src/workspace/screen-runner';
 import { setPageDoor } from '../../send-requests-to-an-engine/show/workspace/api';
-import { standForHost } from '../web/src/workspace/host-channel';
+import { standForHost } from '../../screens/web/src/workspace/host-channel';
 import { readLocalScreenAnswer } from '../../ui/show/local-screen-answers/local-screen-answers';
-import screens from '../web/src/workspace/native-screen-program.json';
+import screens from '../../screens/web/src/workspace/native-screen-program.json';
 
 standForHost();
 const routes = ['/menu-bar', '/notifications', '/always-recording', '/tray'];

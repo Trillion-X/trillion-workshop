@@ -23,7 +23,7 @@ import { EmailSettingsPage } from './mail-settings';
 import { KeymapSettings } from './keymap-settings';
 import { dayOf, postsOf } from './settings-posts.mjs';
 import { mountGuideScreen } from '../../../../workspace-screens/web/src/workspace/guide-screens';
-import { hostChannel, tellHost } from './host-channel';
+import { hostChannel, tellHost } from '../../../../screens/web/src/workspace/host-channel';
 import { PanelShortcut } from './panel-shortcut';
 import { PanelSettings } from './panel-settings';
 import { PanelSetup } from './panel-setup';

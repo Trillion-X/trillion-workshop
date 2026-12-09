@@ -1,4 +1,7 @@
 {
+  "public": [
+    "src/workspace/screen-own-arrangement.json"
+  ],
   "imported_by": [
     "Trillion-X/trillion"
   ]

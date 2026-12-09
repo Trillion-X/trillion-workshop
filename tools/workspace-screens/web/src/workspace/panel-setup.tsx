@@ -16,7 +16,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import * as React from 'react';
 import { Button, Card, Container, Text } from '../../../../ui';
-import settings from '../alone-page.json';
+import settings from '../../../../screens/web/src/workspace/alone-page.json';
 import { askPermissions, askPlacement, changePlacement, openPermissionGuide, permissionsState, placementState } from './panel-setup.mjs';
 
 export const PANEL_PLACEMENT_EVENT = 'trillion-panel-placement';

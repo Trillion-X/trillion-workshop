@@ -14,7 +14,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import * as React from 'react';
 import { Card, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Text } from '../../../../ui';
-import settings from '../alone-page.json';
+import settings from '../../../../screens/web/src/workspace/alone-page.json';
 import { askShortcut, pickShortcut, shortcutState } from './panel-shortcut.mjs';
 
 type State = NonNullable<ReturnType<typeof shortcutState>>;

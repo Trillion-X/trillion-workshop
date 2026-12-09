@@ -66,7 +66,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/alone-page.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/alone-page.json",
+      "to": "tools/screens/web/src/workspace/alone-page.json",
       "source_identity": "1f:0c0511e792972ee501545700620aed40dbe06e8e791b74737d84369139057b5d",
       "identity": "1f:0c0511e792972ee501545700620aed40dbe06e8e791b74737d84369139057b5d",
       "found_by": "byte copy"
@@ -1938,7 +1938,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/host-channel.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/host-channel.ts",
+      "to": "tools/screens/web/src/workspace/host-channel.ts",
       "source_identity": "1f:c32dbb38bd1e25f0b4a05d958ed23500c012993efbcd3b5c3a5fb3fb605f149d",
       "identity": "1f:c32dbb38bd1e25f0b4a05d958ed23500c012993efbcd3b5c3a5fb3fb605f149d",
       "found_by": "byte copy"
@@ -2298,7 +2298,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/native-screen-program.json",
       "commit": "d00c4e41a8544f298b32fc8ee5ba3c17f0552f68",
-      "to": "tools/workspace-screens/web/src/workspace/native-screen-program.json",
+      "to": "tools/screens/web/src/workspace/native-screen-program.json",
       "source_identity": "1f:07cb03e5672c4b1d9ff2070c642fa92cfd36f981c93b94f082607287db6328b4",
       "identity": "1f:07cb03e5672c4b1d9ff2070c642fa92cfd36f981c93b94f082607287db6328b4",
       "found_by": "byte copy"
@@ -2382,7 +2382,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/offered-screens.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/offered-screens.ts",
+      "to": "tools/screens/web/src/workspace/offered-screens.ts",
       "source_identity": "1f:2391b930b858e09da20e176bd2221768a1dc92ed0381ea46849b6d5d9faf9715",
       "identity": "1f:2391b930b858e09da20e176bd2221768a1dc92ed0381ea46849b6d5d9faf9715",
       "found_by": "byte copy"
@@ -2391,7 +2391,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/one-row-per-id.mjs",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/one-row-per-id.mjs",
+      "to": "tools/screens/web/src/workspace/one-row-per-id.mjs",
       "source_identity": "1f:4c8293fbf2f1be8d2bb416c5eb9c6a8763c55c034353be118894046d36b7b6bc",
       "identity": "1f:4c8293fbf2f1be8d2bb416c5eb9c6a8763c55c034353be118894046d36b7b6bc",
       "found_by": "byte copy"
@@ -2994,7 +2994,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/screen-own-arrangement.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/screen-own-arrangement.json",
+      "to": "tools/make-screen-layouts-and-controls/src/workspace/screen-own-arrangement.json",
       "source_identity": "1f:8d8e167be4c9e33d9413f60e684d564d307b0ceb606f899f070a2aa506c9cefb",
       "identity": "1f:8d8e167be4c9e33d9413f60e684d564d307b0ceb606f899f070a2aa506c9cefb",
       "found_by": "byte copy"
@@ -3003,7 +3003,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/screen-own-arrangement.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/screen-own-arrangement.ts",
+      "to": "tools/screens/web/src/workspace/screen-own-arrangement.ts",
       "source_identity": "1f:bcd0621a12d5fd397e2d18022e31b909d705ca525a2033c93ce5be3769542e8a",
       "identity": "1f:bcd0621a12d5fd397e2d18022e31b909d705ca525a2033c93ce5be3769542e8a",
       "found_by": "byte copy"
@@ -3012,7 +3012,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/screen-runner.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/screen-runner.ts",
+      "to": "tools/screens/web/src/workspace/screen-runner.ts",
       "source_identity": "1f:ef290058cd61c2111bbeff0e177e8654b65e6b2a12807b8a4cd1ecd80fa772cf",
       "identity": "1f:ef290058cd61c2111bbeff0e177e8654b65e6b2a12807b8a4cd1ecd80fa772cf",
       "found_by": "byte copy"

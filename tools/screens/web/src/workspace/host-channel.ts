@@ -4,7 +4,7 @@
 // the Mac app's menu bar panel (macos/App/MenuBarPanel.swift invariant 3). Read here only, by the page shown alone
 // (alone-page.tsx) and by the settings page that draws the host's own controls (settings-pages.tsx). A page with no such
 // channel tells nobody.
-import settings from '../alone-page.json';
+import settings from './alone-page.json';
 
 type Handlers = Record<string, { postMessage(message: object): void } | undefined>;
 

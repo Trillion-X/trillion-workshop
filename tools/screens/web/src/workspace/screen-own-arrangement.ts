@@ -30,7 +30,7 @@ import { ENGINE_OPERATION_TARGET, ENGINE_WRITE_BATCH_OPERATION_LABEL, readRecord
 import { providePageRows, announcePageRows, type Thing } from '../../../../organize-the-sidebar/show/workspace/menu-rows';
 import { offeredScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
-import data from './screen-own-arrangement.json';
+import data from '../../../../make-screen-layouts-and-controls/src/workspace/screen-own-arrangement.json';
 import surfaces from '../../../../organize-the-sidebar/show/workspace/surfaces.json';
 
 const keptAt = (screen: string) => `${data.kept_prefix}${screen}`;

@@ -15,18 +15,33 @@
     "web/src/workspace/tool-screen.tsx",
     "web/src/workspace/tool-screen-requests.mjs",
     "web/src/workspace/addressed-record-set.tsx",
-    "web/src/workspace/automation-preview-source.tsx"
+    "web/src/workspace/automation-preview-source.tsx",
+    "web/src/workspace/screen-runner.ts",
+    "web/src/workspace/host-channel.ts",
+    "web/src/workspace/offered-screens.ts",
+    "web/src/workspace/one-row-per-id.mjs",
+    "web/src/workspace/screen-own-arrangement.ts",
+    "web/src/workspace/native-screen-program.json",
+    "web/src/workspace/alone-page.json"
   ],
   "workspace_pages": {
     "outputs": [
       {
         "file": "a2ui.mjs",
         "source": "show/a2ui.ts"
+      },
+      {
+        "file": "screens-together.mjs",
+        "source": "web/src/workspace/screen-own-arrangement.ts"
       }
     ],
     "page_compiler": {
       "file": "do-work/build-owned-page.mjs"
-    }
+    },
+    "page_once": [
+      "web/src/workspace/screen-runner.ts",
+      "web/src/workspace/host-channel.ts"
+    ]
   },
   "offers": [
     {

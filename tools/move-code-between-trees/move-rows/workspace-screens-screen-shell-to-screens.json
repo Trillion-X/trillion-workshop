@@ -1,0 +1,15 @@
+{
+  "id": "move:workspace-screens-screen-shell-to-screens",
+  "about": "The parts that run screens on a page leave the retired workspace app for tool:screens, whose job is showing screens (dec8-d5, Dec 9 2026): the screen runner and the host channel (each linked once per page, page_once), the offered screens with one-row-per-id, a screen's own arrangement (built as screens-together.mjs), the native screen program and the alone page's words. screen-own-arrangement.json folds onto the byte-identical copy tool:make-screen-layouts-and-controls already holds. The menu bar and the signed-in workspace import them public from tool:screens; the menu bar then moves there whole (dec8-d7).",
+  "moves": [
+    { "from": "tools/workspace-screens/web/src/workspace/screen-runner.ts", "to": "tools/screens/web/src/workspace/screen-runner.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/host-channel.ts", "to": "tools/screens/web/src/workspace/host-channel.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/offered-screens.ts", "to": "tools/screens/web/src/workspace/offered-screens.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/one-row-per-id.mjs", "to": "tools/screens/web/src/workspace/one-row-per-id.mjs" },
+    { "from": "tools/workspace-screens/web/src/workspace/screen-own-arrangement.ts", "to": "tools/screens/web/src/workspace/screen-own-arrangement.ts" },
+    { "from": "tools/workspace-screens/web/src/workspace/screen-own-arrangement.json", "to": "tools/make-screen-layouts-and-controls/src/workspace/screen-own-arrangement.json" },
+    { "from": "tools/workspace-screens/web/src/workspace/native-screen-program.json", "to": "tools/screens/web/src/workspace/native-screen-program.json" },
+    { "from": "tools/workspace-screens/web/src/alone-page.json", "to": "tools/screens/web/src/workspace/alone-page.json" }
+  ],
+  "replaces": ["tools/make-screen-layouts-and-controls/src/workspace/screen-own-arrangement.json"]
+}

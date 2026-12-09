@@ -47,7 +47,7 @@ import { lockArrangement, type LockedScreen } from '../../../../screen-arrangeme
 import { addressOpensOneOfSurfaces, placeOfAddress, watchWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { HOLD_API, primeHold, readCurrentPersonalHold, useHold, type HoldView } from './hold-ways-out';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import type { ScreenRow } from './offered-screens';
+import type { ScreenRow } from '../../../../screens/web/src/workspace/offered-screens';
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import { setupScreenComplete } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
