@@ -25,7 +25,7 @@ import { PlanNeeded } from '../../../../send-requests-to-an-engine/show/workspac
 import { planState, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // Settings a rule or workflow stands behind show its hover card and open it in the Automations editor.
-import '../../../../screens/web/src/workspace/automation-preview-source';
+import './automation-preview-source';
 
 /** What an action answers when it changed only what this screen shows: draw again without reading. */
 export const LOCAL = 'local' as const;
