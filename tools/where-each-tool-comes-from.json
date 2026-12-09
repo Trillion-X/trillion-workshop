@@ -6,7 +6,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project",
-        "commit": "94ed991f151745e5deb9f9a1309632cec84235d2"
+        "commit": "8d9045e1ff6355c71ab538e12f59759163208358"
       },
       "synced": true,
       "projection": {
@@ -16,11 +16,12 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project"
       },
-      "copied_at_commit": "94ed991f151745e5deb9f9a1309632cec84235d2",
-      "copied_at_files_blake3": "fe394c31bed4164bb0f42c9b78d8144e46676e2a2461abb20e07126096177487",
+      "copied_at_commit": "8d9045e1ff6355c71ab538e12f59759163208358",
+      "copied_at_files_blake3": "722097567363464694943abdd58fa267e1558cb084ad85af275ee7cf5c059399",
       "files": {
-        "README.md": "7801c7c09de7b93053bc2e49214c557eff0808a715ed84b0c7bd1e314485bbe7",
+        "README.md": "d84a5c7577ecf10b07a58ea7ed157424bfbb1250dae56511f0f796e5ce5bf566",
         "do-work/add.ts": "d6c82b8481d7325b6433435bcf1cf5b04407ce5cb5f989464e39dd3f2d692ea1",
+        "do-work/adopt.ts": "e33fa886845e2cc65d185c673f843d3a3022eb2e5f93cb89cf3124653a061fb7",
         "kits/add-a-tool-to-a-project.json": "961adef3d4fd995a384daf20d212e6fe7241fdab573ce5e1466486b7aaa5cf20",
         "moved-from.json": "74f5eb65a5ad16a968f9bf14e812fb82bce987c3a82bd8bcdcba84bf3f1de427",
         "read-data/card.ts": "6fb18b26e6a74a6c86b510b06ebf32d8e71891d9e49a2f97f79bc6f0205740c8",
@@ -38,6 +39,7 @@
         "read-data/resolve-hook.mjs": "7308f97666119db43c99bd2ce18a4fe027e346d09cfc9a6f66f360e9dbf440b0",
         "test/add-again.test.ts": "1d7ce7f71c93e9f3ccee8ed0ed8b70337b2f8da198c23051cafc86d5f36002fb",
         "test/add.test.ts": "10a4d85579e4b47f366615a62e35b29e7f95d7066c90aee7fe5522f921523877",
+        "test/adopt.test.ts": "87a069f52d64e2c15642cd22213c32ade4beff3397c4279575fe72f0176c6ae6",
         "test/closure.test.ts": "b2028856d20b38a9c0273913418c97a164df191a7c7ad23630c1d3964ae7f0b3",
         "test/compatible-dependencies.test.ts": "03b8ee1327b6d08dbee2e550d0592e05d636b5a723acbf267ee83bb977e64b15",
         "test/copied-source-imports.test.ts": "ac5703942ff9f271ecda07218f3d6045f1b45dc36aa02d42f731b1d1ffc1dc99",
