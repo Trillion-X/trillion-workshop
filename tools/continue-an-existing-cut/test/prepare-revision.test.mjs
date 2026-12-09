@@ -426,16 +426,27 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   assert.equal(existsSync(join(out, 'edit.json')), false);
 });
 
-/** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. */
-function renderFixture(t, { size = [90, 160], render, name = 'out' }) {
+/** The person's render-check limits as far as a render reads them: the seen minimums and how a slowed stretch is told. */
+function seenLimits(at) {
+  const file = join(at, 'limits.json');
+  writeFileSync(file, JSON.stringify({ seen: { shot: 0.5, insert: 1, freeze: 1, slow: 1, graphic: 1, text: 1.5 }, dwell: { slow_below: 0.95, tolerance_s: 0.15 } }));
+  return file;
+}
+
+/** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. A render is
+ * measured against seenLimits unless it names its own limits; image_overlays are laid on the prior edit. */
+function renderFixture(t, { size = [90, 160], render, name = 'out', image_overlays }) {
   const at = opsFolder(t);
+  render = render && { limits: seenLimits(at), ...render };
   const make = (file, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, file)]); return { path: join(at, file), identity: identityOfFile(join(at, file)) }; };
   const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=${size[0]}x${size[1]}:r=30:d=1`, '-pix_fmt', 'yuv420p']);
   const [red, green, blue, top] = ['red', 'green', 'blue', 'white'].map(clip);
   const voice = make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
   const base = { encode: { width: size[0], height: size[1], fps: '30/1', crf: 30, preset: 'ultrafast' },
     spine: { segments: [span('01', red.path, 30), span('02', green.path, 30), span('03', blue.path, 30)] },
-    audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] } };
+    audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] },
+    ...(image_overlays ? { image_overlays: image_overlays.map(o => ({ ...o, image_path: make(o.image_path.split('/').pop(), ['-f', 'lavfi', '-i', 'color=c=red:s=16x16', '-frames:v', '1']).path })),
+      safe_zone: { x0: 0, x1: size[0], y0: 0, y1: size[1], frame: { width: size[0], height: size[1] }, rows: ['test-fixture-whole-frame'] } } : {}) };
   const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
   writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
@@ -443,6 +454,22 @@ function renderFixture(t, { size = [90, 160], render, name = 'out' }) {
     ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] }));
   return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name), ...contacts(top.path, 0.5, 0.5) }) };
 }
+
+test('an edit that shows a picture too briefly to see is refused before anything renders, and a render names the limits it met', { timeout: 180000 }, t => {
+  // Dec 9 2026: v26 laid two arrows over its slowed contact for 0.4 s; seeing a graphic needs the limits' seen.graphic (1 s)
+  const arrow = { image_path: '/marks/arrow-red-up.png', x: 10, y: 10, start: 1.0666667, end: 1.4666667 };
+  assert.throws(() => renderFixture(t, { render: { workshop: WORKSHOP }, image_overlays: [arrow], name: 'brief' }),
+    /too briefly to see: graphic arrow-red-up\.png laid over the cut for 0\.40 s at 1\.07 s \(a graphic needs 1 s\)/);
+  const { at, result } = renderFixture(t, { render: { workshop: WORKSHOP }, image_overlays: [{ ...arrow, end: 2.3 }] });
+  assert.equal(result.status, 'preview_rendered');
+  assert.equal(result.render_limits.identity, identityOfFile(join(at, 'limits.json')));
+  assert.deepEqual(result.shown.map(x => [x.kind, x.id, x.short]), [['graphic', 'arrow-red-up.png', false]]);
+  assert.equal(existsSync(join(at, 'brief', 'preview.mp4')), false);
+});
+
+test('a render that names no limits is refused: what it shows would never be measured', t => {
+  assert.throws(() => renderFixture(t, { render: { workshop: WORKSHOP, limits: undefined } }), /operations\.render\.limits/);
+});
 
 test('render with final: true renders the cut at the edit\'s own size and names it by identity in made', { timeout: 180000 }, t => {
   const { result } = renderFixture(t, { render: { workshop: WORKSHOP, final: true } });
