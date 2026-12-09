@@ -35,8 +35,12 @@ test('a cut and a reel are rendered by the Workshop tool media-composition, whic
   for (const script of ['render-an-edit.mjs', 'match-shots.mjs']) assert.ok(existsSync(join(folder, '..', 'media-composition', 'do-work', script)), script);
 });
 
-test('the cutter keeps its promises on made-up recordings', { skip, timeout: 900000 }, () => {
-  const run = python(join(here, 'run_tests.py'));
+// spawnSync holds the event loop until its child ends, so the test's own timeout can never fire while the suite runs
+// (Dec 9 2026: a run went past 38 minutes with the 900 s limit set). The child gets the same limit and is killed at it.
+const RUN_LIMIT_MS = 900000;
+test('the cutter keeps its promises on made-up recordings', { skip, timeout: RUN_LIMIT_MS }, () => {
+  const run = spawnSync('python3', [join(here, 'run_tests.py')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: RUN_LIMIT_MS, killSignal: 'SIGKILL' });
+  assert.equal(run.error?.code, undefined, `run_tests.py did not finish within ${RUN_LIMIT_MS / 1000} s: ${run.stderr.slice(-3000)}`);
   const summary = JSON.parse(run.stdout.trim().split('\n').pop());
   assert.equal(summary.ok, true, JSON.stringify(summary.failures, null, 1) + run.stderr.slice(-3000));
   assert.ok(summary.ran >= 28, `${summary.ran} tests ran`);
