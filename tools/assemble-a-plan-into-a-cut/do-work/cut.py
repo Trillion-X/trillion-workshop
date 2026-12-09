@@ -66,6 +66,10 @@ DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
 sys.path.insert(0, str(HERE.parents[1] / 'audio-transcription' / 'do-work'))
 import wordtime  # noqa: E402
 import room_and_quiet  # noqa: E402  (what counts as quiet: the measure step's breath check calls the same functions)
+# a cut in the wrong place has one measure, check-a-rendered-video's cut-placement: the cutter runs it on every cut it makes
+sys.path.insert(0, str(HERE.parents[1] / 'check-a-rendered-video' / 'do-work'))
+from rendercheck.checks import cut_placement  # noqa: E402
+from rendercheck.ctx import Context as RenderedCut  # noqa: E402
 
 
 def rules_of(req, frame=None):
@@ -808,9 +812,25 @@ def held(p, i, clip, src, t, n, spans):
 
 
 def flashed(x):
-    """{"flash": true} when the plan entry x (a segment, or an over span of one) marks its picture as a deliberate flash, else {}:
-    the edit clip carries the mark, so the render check (check-a-rendered-video cut-placement) reads the same word from the edit"""
-    return {'flash': True} if x.get('flash') is True else {}
+    """the marks the plan entry x (a segment, or an over span of one) gives its edit clip: {"flash": true} when its picture is a
+    deliberate flash, and "shows_between": "<what>" when the join into it is meant to show something between two moments. The edit
+    clip carries them, so the render check (check-a-rendered-video cut-placement) reads the same words from the edit"""
+    between = x.get('shows_between')
+    return {**({'flash': True} if x.get('flash') is True else {}),
+            **({'shows_between': between} if isinstance(between, str) and between.strip() else {})}
+
+
+def refuse_a_cut_mid_movement(p, cut, rules):
+    """refuse the made cut when the render check's cut-placement finds a cut in the wrong place in it: a movement cut part-way or two
+    movements spliced into one across a cut (a correction, Dec 9 2026: "they did two different swings merged together"), and every
+    other case it measures, by rules.seen and rules.cut_placement (the edit beside the cut is found by its edit_globs). Shorten the
+    line so the cut lands after the movement ends, or continue from the frame it stopped; never pad the footage. A join meant to show
+    something between says so in the plan ("shows_between"). Returns every finding, for the result."""
+    found = cut_placement.run(RenderedCut(str(cut), {}, {'seen': rules['seen'], 'cut_placement': rules['cut_placement']}))
+    wrong = [x.message for x in found if x.status == 'FAIL']
+    if wrong:
+        raise Refused(f'{p.slug}: a cut in the wrong place in {cut}:\n' + '\n'.join(wrong))
+    return [x.__dict__ for x in found]
 
 
 def refuse_misplaced_cuts(p, clips, rules):
@@ -1309,6 +1329,8 @@ def build(req, plan_file, make=True):
     result['wholeness'] = whole
     if not whole['whole']:
         raise Refused(f'{p.slug}: {unfinished} is not a whole cut of {t_start:.3f} s: {whole["why"]}; not moved to {final}')
+    result['cut_placement'] = refuse_a_cut_mid_movement(p, unfinished, rules)
+    took('cut_placement')
     values = {'cut': str(unfinished), 'spec': spec['file'], 'overlay': str(overlay), 'timeline': str(od / outs['timeline']),
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
               'cut_timeline': str(work / 'timeline.json'), 'stage': stage}

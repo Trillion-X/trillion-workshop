@@ -140,7 +140,9 @@ def by_edit(clips, seen, fps, path):
                 out.append(Finding(NAME, 'FAIL', f'edit clip {x["id"]} is an insert of another shot for {b - a} frames ({x["secs"]:.3f} s, frames {a}-{b - 1}) '
                                    f'between {before["id"]} and {after["id"]} of one recording, under seen.insert {seen["insert"]} s',
                                    x['start'], x['start'] + x['secs'], {**where, 'case': 'insert too short to read'}))
-        if k and clips[k - 1]['recording'] == x['recording'] and None not in (clips[k - 1]['from'], x['from']):
+        # a replay is moving picture shown twice: a held still shows one frame, so the span it holds a frame of is no replay of it
+        if (k and clips[k - 1]['recording'] == x['recording'] and clips[k - 1]['moves'] and x['moves']
+                and None not in (clips[k - 1]['from'], x['from'])):
             p = clips[k - 1]
             shown = (p['from'], p['from'] + p['secs'])
             if x['from'] < shown[1] - 0.5 / fps and x['from'] + x['secs'] > shown[0] + 0.5 / fps and abs(x['from'] - shown[1]) > 0.5 / fps:
