@@ -2970,7 +2970,7 @@
     },
     {
       "kind": "grade-rule",
-      "meaning": "The owner's grade_rule row named by `rule` finds nothing wrong with the rows this step kept: the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs, its named-rules entry) reads the rule's row from `rules_in` (the database the workflow row was read from when not given), runs the rule's own reading in `database` (or the database at `database_at`) and judges only the rows whose `scope_column` holds one of the values at `scope`. A kept value no row holds is a finding, a rule the judge cannot decide is refused, and a judge that does not answer refuses the step; it never passes by judging nothing. Dec 9 2026: the spoken-output check was words in a step's checks that nothing ran (T12).",
+      "meaning": "The owner's grade_rule row named by `rule` finds nothing wrong with the rows this step kept: the Workshop's rule judge (tools/page-critic/do-work/judge-database-rules.mjs, its named-rules entry) reads the rule's row from `rules_in` (when not given: the database the workflow row was read from, `kept_in.database`, else the run's `store`, the held connection a start fills from the account's store row), runs the rule's own reading in `database` (or the database at `database_at`) and judges only the rows whose `scope_column` holds one of the values at `scope`. A kept value no row holds is a finding, a rule the judge cannot decide is refused, and a judge that does not answer refuses the step; it never passes by judging nothing. Dec 9 2026: the spoken-output check was words in a step's checks that nothing ran (T12).",
       "fields": [
         {
           "field": "rule",
@@ -2995,7 +2995,7 @@
           "field": "rules_in",
           "shape": "key",
           "required": false,
-          "refusal": "must name the database that keeps the grade_rule row."
+          "refusal": "must name the database that keeps the grade_rule row; leave it out to read the run's own (kept_in.database, else store), so a shared recipe names no database."
         },
         {
           "field": "scope",
@@ -3046,9 +3046,33 @@
               "else": {
                 "$kind": "binding",
                 "select": {
-                  "from": "input",
-                  "path": "kept_in.database"
-                }
+                  "from": "literal",
+                  "value": 0
+                },
+                "resolve_nested_bindings": true,
+                "transform": [
+                  {
+                    "op": "op:core.coalesce",
+                    "args": {
+                      "values": [
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "kept_in.database"
+                          }
+                        },
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "input",
+                            "path": "store"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             },
             "subjects": [

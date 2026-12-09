@@ -40,7 +40,8 @@ test('the judge is a program step between the checked step and its checks, its i
   assert.match(ran.config.input.argv[1], /\$WF_WORKSHOP_PLACE\/tools\/page-critic\/do-work\/judge-database-rules\.mjs/);
   const { stdin } = ran.config.input;
   assert.deepEqual(stdin.rules, ['grade_rule:one-voice-model-is-ming-tiny-with-sound-tags']);
-  assert.deepEqual(stdin.rules_in, { $kind: 'binding', select: { from: 'input', path: 'kept_in.database' } });
+  // A shared recipe names no database: the rules are read where the run's workflow row was kept, else through its store.
+  assert.deepEqual(stdin.rules_in.transform[0].args.values.map(value => value.select), [{ from: 'input', path: 'kept_in.database' }, { from: 'input', path: 'store' }]);
   assert.deepEqual(stdin.subjects[0].only.values, { $kind: 'binding', values: ['steps', 'keep', 'kept', '*', 'file'], take: 'all' });
   assert.equal(stdin.subjects[0].only.column, 'file');
   assert.deepEqual(judged.edges.filter(edge => edge.from === 'keep' || edge.from === 'keep#run-0').map(edge => [edge.from, edge.to, edge.kind]),
