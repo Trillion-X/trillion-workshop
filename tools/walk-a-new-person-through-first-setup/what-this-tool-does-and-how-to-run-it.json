@@ -630,6 +630,10 @@
       "restart": {
        "type": "boolean",
        "description": "true starts a setup the person paused"
+      },
+      "setup_recipe": {
+       "type": "string",
+       "description": "The id of the workflow recipe whose default_for names setup, read from the person's own workflow rows"
       }
      }
     },

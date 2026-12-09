@@ -520,6 +520,7 @@
               "type": "string",
               "description": "The time to decide at (ISO); now when left out"
             },
+            "setup_recipe": { "type": "string", "description": "The id of the workflow recipe whose default_for names setup, read from the person's own workflow rows" },
             "setup_run": {
               "type": "object",
               "required": ["status"],
