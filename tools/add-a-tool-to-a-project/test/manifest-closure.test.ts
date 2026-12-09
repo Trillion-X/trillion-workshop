@@ -83,3 +83,37 @@ test('a copied workspace preserves inherited dependencies and glob membership th
   assert.equal(member.version,'0.1.0');
   assert.equal(member.edition,'2021');
 });
+
+test('a manifest follows the pinned source project record to the exact nested copy, not its containing directory', async () => {
+  const root = Object.fromEntries(Object.entries(standInTool('root')).map(([path, body]) => [path.replace('tools/root/', 'parts/root/'), body]));
+  const {repo,commit} = makeRepo({
+    ...root,
+    'where-each-tool-comes-from.json': JSON.stringify({tools:{
+      root:{at:'parts/root'}, helper:{at:'parts/vendor/helper'}
+    }}),
+    'parts/root/Cargo.toml': crate('outer-tool','[dependencies]\nhelper={path="../vendor/helper"}'),
+    'parts/root/src/lib.rs':'pub fn value()->u32 { helper::value() }\n',
+    'parts/vendor/helper/Cargo.toml':crate('helper'),
+    'parts/vendor/helper/src/lib.rs':'pub fn value()->u32 { 42 }\n',
+    'parts/vendor/unrelated/secret-placeholder.txt':'not part of the recorded dependency',
+  });
+  const project = emptyProject();
+  const input = {project,tool:'root',from:{repo,path:'parts/root',commit},prepare:false};
+  const result = await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.deepEqual(result.added.map(x=>x.tool).sort(),['helper','root']);
+  assert.equal(existsSync(join(project,'vendor')),false);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const before=readFileSync(recordFile,'utf8');
+  const record=JSON.parse(before);
+  assert.equal(record.tools.helper.source.path,'parts/vendor/helper');
+  assert.equal(record.tools.helper.copied_at_commit,commit);
+  assert.deepEqual(record.tools.root.needs_tools,['helper']);
+  assert.match(readFileSync(join(project,'root','Cargo.toml'),'utf8'),/path="\.\.\/helper"/);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['helper','outer-tool']);
+  const again=await add(input);
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+  assert.equal(readFileSync(recordFile,'utf8'),before);
+});
