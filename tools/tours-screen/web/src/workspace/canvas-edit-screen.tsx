@@ -49,7 +49,7 @@ import { useBitfieldData } from '../../../../records-door/show/records';
 import { screens } from './screen-mounts';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { queueJobProps } from './queue-job';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { withChanges } from '../../../../decide-when-things-show/web/src/workspace/show-rules.mjs';
 import data from './canvas-edit.json';
 import showRules from '../../../../set-up-my-account/read-data/show-rules.json';

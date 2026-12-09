@@ -23,7 +23,7 @@
 //      reported the work; what it says back is told, and where it says to go opens. Open is the whole row's press.
 import { ensureNotificationHost, notify } from '../../../../ui/show/coss/notifications';
 import { formatBytes, type NotificationProgress } from '../../../../ui/show/notifications/notification-center';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';

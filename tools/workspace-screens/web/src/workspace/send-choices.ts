@@ -22,7 +22,7 @@
 
 import React from 'react';
 import type { ComposerDraft, ComposerPicker } from '../../../../ui/show/composer';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 // The device outbox is fetched when a box is drawn or something is sent, so the page's first load does not carry it.
 export const deviceOutbox = () => import('./share-outbox').then(module => module.shareOutbox);
 /** How many shares this device is keeping to send again (0 until the outbox has loaded). */

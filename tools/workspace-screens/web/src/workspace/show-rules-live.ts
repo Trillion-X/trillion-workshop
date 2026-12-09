@@ -34,7 +34,7 @@ import { decideEvery } from '../../../../decide-when-things-show/web/src/workspa
 import { selfStartingToursMayShow } from '../../../../tours-screen/web/src/workspace/first-use-tour.mjs';
 import { readInputValue, subscribeRecordChanges, updateInputValueDurably } from '../../../../records-door/show/records';
 import { loadRowFilterNow } from '../../../../formula-engine/show/record-filter';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { answerShowWith, announceShowChange, onShowSpaceMembershipChange, verifiedShowSpaceIds, type ShowAnswer, type ShowAnswerer, type ShowMenu, type ShowThing } from '../../../../ui/show/show-rules/show-of';
 

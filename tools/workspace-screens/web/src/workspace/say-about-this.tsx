@@ -32,8 +32,8 @@
 import React from 'react';
 import { Button, Container, NamedIcon, Text } from '../../../../ui';
 import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
-import { postJson, readItemJson, readJson } from './api';
-import { reasonOf } from './failure';
+import { postJson, readItemJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { JobRuns, type RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import { keepFiles, postToAllAis, wordsWithLinks } from './send-message';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';

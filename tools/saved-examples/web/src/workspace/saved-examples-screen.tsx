@@ -21,8 +21,8 @@ import { LinkPreview } from '../../../../ui/show/link-preview';
 import { RecordViews, type BulkAction, type FieldDescriptor, type RecordView } from '../../../../ui/show/record-views/record-views';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
-import { postJson, readJson } from '../../../../workspace-screens/web/src/workspace/api';
-import { refusal } from '../../../../workspace-screens/web/src/workspace/failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { linkInPaste, linkPreviewProps, readLink, type LinkCard } from '../../../../workspace-screens/web/src/workspace/read-link';
 

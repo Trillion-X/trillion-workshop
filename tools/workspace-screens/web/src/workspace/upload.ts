@@ -22,7 +22,7 @@
 //      send again, start again from the device copy, or stop and say why.
 
 import { loadChunking } from '../../../../live-namespace/do-work/content-chunks-browser.mjs';
-import { PlanNeeded, files, postJson, readJson } from './api';
+import { PlanNeeded, files, postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { putFile } from './files-door.mjs';
 import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { SendProblem, sendProblemKind, type GrowingClient } from '../../../../live-namespace/do-work/growing-file-problem';
@@ -33,7 +33,7 @@ import failureWords from '../../../../say-why-a-call-failed/show/workspace/failu
 // The chunker's compiled bytes, served under their content name (scripts/build-workspace.mjs).
 import chunkingBytesAddress from '../../../../browse-and-upload-my-files/built-stored-bytes/content-chunks/content_chunks_bg.wasm';
 
-import { partsProgress } from './upload-progress.mjs';
+import { partsProgress } from '../../../../browse-and-upload-my-files/web/src/workspace/upload-progress.mjs';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // The chunker, compiled once for this page and shared by every upload and every identity worked out here.
 let chunker: ReturnType<typeof loadChunking> | null = null;

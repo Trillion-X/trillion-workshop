@@ -20,7 +20,7 @@ import { QueueJobButton } from '../../../../ui/show/queue-job/QueueJobButton';
 import { JobRun } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { queueJobProps } from './queue-job';
-import { writeScriptJob } from './recording.mjs';
+import { writeScriptJob } from '../../../../record-voice-and-meetings/web/src/workspace/recording.mjs';
 
 type Script = Parameters<typeof writeScriptJob>[0];
 

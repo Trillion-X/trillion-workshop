@@ -26,7 +26,7 @@
 //   5. Only a file of this person's namespace has a card; any other preview is left as it is.
 
 import data from './file-card.json';
-import { readFileLookup, readListing, fileResults } from './api';
+import { readFileLookup, readListing, fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { offeredScreens, openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { carriedOf, doOffered, offeredFor, onOfferedRan, type Offered } from './menu-rows';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';

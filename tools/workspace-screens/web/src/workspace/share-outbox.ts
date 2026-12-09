@@ -32,10 +32,10 @@
 //      is kept, never shown or sent, until its account returns (KEPT_MOST_MS, like any share). With no account on the
 //      page a share is sent once and kept nowhere.
 
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { keepComposerSeed, seedRoute } from './send-to-seeds';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { reasonOf } from './failure';
+import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
 import { inOneTab } from '../../../../records-door/show/tab-leader';
 

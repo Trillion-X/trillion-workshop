@@ -33,7 +33,9 @@
     "web/src/workspace/documents-words.json",
     "web/src/workspace/file-input-bindings.mjs",
     "web/src/workspace/share-kept-files.mjs",
-    "web/src/workspace/upload-progress.json"
+    "web/src/workspace/upload-progress.json",
+    "web/src/workspace/shared-file-source.mjs",
+    "web/src/workspace/upload-progress.mjs"
   ],
   "offers": [
     {

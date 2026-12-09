@@ -10,7 +10,7 @@
 //   A HEIC/HEIF photo (an iPhone's format) is drawn by the browser when it can, else by the HEIF decoder served at
 //   /workspace/heif/, loaded only when such a photo's tile is first made; either way it is kept, so it is decoded once.
 import { PREVIEW_MAKERS, documentPageMaker, heifPictureMaker, type MadePreview } from '../../../../ui/show/media-preview';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import '../../../../show-any-file-as-itself/web/src/workspace/pdf-reader-served';
 import { previewStore } from './preview-store';

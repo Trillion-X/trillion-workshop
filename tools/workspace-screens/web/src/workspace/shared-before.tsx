@@ -27,7 +27,7 @@ import { ScreenState } from '../../../../ui/show/screen-state';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floating-panel';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import type { DeliverAnswer } from './share-outbox';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

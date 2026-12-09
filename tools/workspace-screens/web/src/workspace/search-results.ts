@@ -16,7 +16,7 @@ import { fileTab } from '../../../../organize-the-sidebar/show/workspace/open-sc
 import type { FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { files } from './api';
+import { files } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import searchWords from './search-words.json';
 import { filePicture } from './file-picture';
 

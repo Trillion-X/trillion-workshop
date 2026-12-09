@@ -12,7 +12,7 @@
 //   3. A page that says nothing about itself still gives a card: its address and site, never a guessed title.
 
 import type { LinkPreviewProps } from '../../../../ui/show/link-preview';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 /** What one public link says about itself (src/read-link.mjs readLinkCard). `unread` says why reading stopped or
  *  found no information; a bounded partial card can still contain useful facts. */

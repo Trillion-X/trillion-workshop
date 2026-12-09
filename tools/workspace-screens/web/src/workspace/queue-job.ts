@@ -16,7 +16,7 @@
 import type { QueueJobButtonProps, QueueJobPress } from '../../../../ui/show/queue-job/QueueJobButton';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recentSteps } from '../../../../ui/show/recent-steps';
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { followWork } from './person-notifications';
 import queued from '../../../../turn-a-button-press-like-ask-my-ai/src/queued-work.json';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';

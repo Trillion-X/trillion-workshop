@@ -55,7 +55,7 @@ import { readPastedLink } from './send-message';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';

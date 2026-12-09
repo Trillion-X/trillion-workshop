@@ -11,7 +11,7 @@
 //      place like one that succeeds.
 //   3. A class that yields waits only while a class it yields to has a request in flight, so it cannot starve once those end.
 //   4. A request that matches no class is in the default class.
-import rules from '../../../../send-requests-to-an-engine/show/workspace/request-classes.json' with { type: 'json' };
+import rules from './request-classes.json' with { type: 'json' };
 
 type Rule = { id: string; match: { methods?: string[]; path_prefixes?: string[] }; concurrency: number | null; yield_to: string[] };
 type Rules = { default: string; classes: Rule[] };

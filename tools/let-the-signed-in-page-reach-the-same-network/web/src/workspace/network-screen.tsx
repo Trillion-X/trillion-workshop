@@ -35,8 +35,8 @@ import { mountSharedContent } from '../../parts/ui/show/coss/shared-content';
 import { openWorkPanel } from '../../parts/screen-arrangement/show/mount-floating-panel';
 import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import networkRules from '../../../../introduce-two-people/src/network-settings.json';
-import { postJson, readJson } from './api';
-import { reasonOf, refusal } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 

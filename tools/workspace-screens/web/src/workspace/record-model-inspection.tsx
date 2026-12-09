@@ -11,8 +11,8 @@ import { SchemaValueView } from '../../../../ui/show/schema-value-view/SchemaVal
 import { LONG_TEXT_CHARS } from '../../../../ui/show/schema-value-view/value-shape';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { readJson } from './api';
-import { refusal } from './failure';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreenOn, useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { traceReferenceTarget } from '../../../../see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs';

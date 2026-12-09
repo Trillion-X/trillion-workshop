@@ -11,11 +11,11 @@
 //   3. Nothing is reported uploaded unless the uploader answered it stored (upload.ts invariant 4).
 
 import type { FileFieldEntry, FileFieldSource } from '../../../../ui/show/file-field';
-import { files, readJson, readListing } from './api';
+import { files, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { baseName } from './file-picture';
 import { uploadFiles } from './upload';
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
-import { filePages, sharedFileSource } from './shared-file-source.mjs';
+import { filePages, sharedFileSource } from '../../../../browse-and-upload-my-files/web/src/workspace/shared-file-source.mjs';
 
 type Listed = { name: string; identity: string | null; stored: boolean | null; media_type?: string | null; version?: { latest: boolean } };
 type Listing = { names: Listed[]; folders: string[]; next_after: string | null };

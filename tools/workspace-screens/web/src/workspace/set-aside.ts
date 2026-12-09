@@ -18,7 +18,7 @@
 import settings from '../namespace-set-aside.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import type { BulkAction } from '../../../../ui/show/record-views/record-views';
-import { files } from './api';
+import { files } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** One thing to take out of view: a file or folder by its path, or a recording by its identity (every name it has). */

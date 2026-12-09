@@ -23,7 +23,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
-import { PlanNeeded, postJson } from '#workspace/api.ts';
+import { PlanNeeded, postJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
 import { putRows, readListRecord } from '#workspace/list-records.ts';
 import { Button, Container, DisclosureSection, Dropdown, SpeedControl, Text, type SpeedScale } from '../../ui';
 import { errorWords } from '../../ui/show/safe-error-card/sanitize-error-text';

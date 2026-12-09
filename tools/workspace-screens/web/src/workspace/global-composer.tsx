@@ -36,12 +36,12 @@ import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { PlanNeeded } from './api';
-import { planNeededTitle, planState, reasonOf } from './failure';
+import { PlanNeeded } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { planNeededTitle, planState, reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import settings from './global-composer.json';
 
 const docked = settings.docked;
-import { registerVerb } from './keymap-runtime';
+import { registerVerb } from '../../../../settings/web/src/workspace/keymap-runtime';
 
 type HandedFile = { name: string; type: string; base64?: string; url?: string };
 type HandedIn = { text?: string; links?: string[]; files?: HandedFile[] };

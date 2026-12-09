@@ -47,8 +47,8 @@ import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-level
 import { baseName, bytesAddress, contentTypeOf, extensionOf, familyOf, previewFor, type FilePreviewRow } from './file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { readListing } from './api';
-import { refusal } from './failure';
+import { readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { uploadFiles } from './upload';
 import { shareAction } from './sharing-sheet';
 import { openFileLink } from './file-link';

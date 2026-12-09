@@ -25,8 +25,8 @@ import { mediaPreviewContent, madeMediaPreviewContent } from '../../parts/ui/sho
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../parts/ui/show/placeable-surface-intent/placeable-surface-intent';
 import { bytesAddress, contentTypeOf, familyOf, previewFor } from './file-picture';
 import { previewStore } from './made-previews';
-import { readJson } from './api';
-import { refusal } from './failure';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';

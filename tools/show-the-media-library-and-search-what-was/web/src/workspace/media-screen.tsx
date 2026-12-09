@@ -37,7 +37,7 @@ import noteList from '../../../../workspace-screens/web/src/workspace/note-list-
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../workspace-screens/web/src/workspace/file-picture';
-import { fileResults } from '../../../../workspace-screens/web/src/workspace/api';
+import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readMediaLibrary } from './media-library-read';
 import { searchPictures } from './media-search';
 import { pictureOf } from './media-pictures';
@@ -46,7 +46,7 @@ import { MediaPlayer } from './media-player';
 import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { releaseNode } from '../../../../ui/show/one-owner-per-node';
 import { DockedComposer } from '../../../../workspace-screens/web/src/workspace/global-composer';
-import { refusal } from '../../../../workspace-screens/web/src/workspace/failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import type { SearchAnswer } from '../../../../workspace-screens/web/src/workspace/search-results';
 import { setAsideActions } from '../../../../workspace-screens/web/src/workspace/set-aside';
 import { editedFact, factFields, findFactField, personFieldKinds } from '../../../../workspace-screens/web/src/workspace/file-facts.mjs';

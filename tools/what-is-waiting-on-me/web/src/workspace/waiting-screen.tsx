@@ -50,11 +50,11 @@ import { MarkdownWords } from '../../../../ui/show/markdown-block/MarkdownWords'
 import { ArtifactEvidence, type EvidenceReference } from '../../../../ui/show/artifact-evidence';
 import { safeLinkedIdentityUrl } from '../../../../ui/show/linked-identity/LinkedIdentity';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { finishHere, useHold, WaysOut } from './hold-ways-out';
 import { returnToLockedScreen } from '../../../../screen-arrangement/show/arrangement-lock';
 import { PlaceInPlace, ScreenInPlace } from './screen-in-place';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { clipOf, finishingOf, markDone, openCard, type Open } from './needs-you';
 import { clipRangeOf, detailParts, loadSupplementalPages, linkOf, queueOf, queueThing, stepValue, successorAfterRemoval, totalOf, unavailableBatchCount, wayOf, type NeedsAnswer, type NeedsCard, type NeedsSection } from './waiting-queue';

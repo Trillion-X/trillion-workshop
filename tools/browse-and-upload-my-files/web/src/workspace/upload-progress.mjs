@@ -14,7 +14,7 @@
 //   4. Waits grow by doubling from `base_ms`, plus jitter in [0, jitter_ms), and an upload makes at most `attempts` tries.
 //
 // Key concepts: `partsProgress(bytes, size)`, `finishingProgress(elapsed_ms)`, `retryAfter({ attempt, status, jitter })`.
-import rules from '../../../../browse-and-upload-my-files/web/src/workspace/upload-progress.json' with { type: 'json' };
+import rules from './upload-progress.json' with { type: 'json' };
 
 /** How far along (0 to `parts_share`) when `bytes` of `size` have been sent. */
 export function partsProgress(bytes, size, settings = rules) {

@@ -7,7 +7,7 @@ import { ExpandableTabs } from '../../../../ui/show/expandable-tabs/ExpandableTa
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { sharedRecordReferencePage } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-references.mjs';
 import { contentTypeOf, familyOf, previewFor } from './file-picture';
-import { readItemJson } from './api';
+import { readItemJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { MediaWithNotes } from './media-with-notes';

@@ -53,7 +53,7 @@ import { mountScreenState } from '../../../../ui/show/screen-state';
 import { watchIntent } from '../../../../ui/show/intent-prefetch';
 import { publishUnsavedWork } from './unsaved-work';
 import { publishQuitQuestion } from './quit-question';
-import { failedState } from './failure';
+import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { screens } from './screen-mounts';
 import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountWorkspace, newWorkspaceRoot, openScreens, openSurface } from './mount-workspace';
@@ -71,7 +71,7 @@ import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-
 import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecords } from '../../../../records-door/show/records';
 import { startupRecordsPath } from '../../../../records-door/show/startup-records.mjs';
 import { answerTargets } from './targets';
-import { PlanNeeded, readJson, warmReads } from './api';
+import { PlanNeeded, readJson, warmReads } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { WAIT_MOST_MS, feltFrom, panesShown, screenShown } from './felt-speed';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { coverLifting } from './opening-cover.mjs';
@@ -385,7 +385,7 @@ async function start() {
   void import('./command-palette').then(module => module.publishCommandPalette());
   // The one keymap (keymap.json): every chord the verbs above (and the Calendar's) answer, the person's own keys, and the
   // global keys the Mac app registers.
-  void import('./keymap-runtime').then(module => module.publishKeymap());
+  void import('../../../../settings/web/src/workspace/keymap-runtime').then(module => module.publishKeymap());
   // Answer any selected words where they are (responses.tsx): a comment or reaction kept with the thing's audience.
   void import('./responses').then(module => module.publishResponses());
   void import('./live-instructions').then(module => module.publishLiveInstructions());

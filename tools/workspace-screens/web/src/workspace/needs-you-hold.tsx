@@ -51,7 +51,7 @@ import type { ScreenRow } from './offered-screens';
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import { setupScreenComplete } from '../../../../hold-one-thing-until-done/read-data/required-cover.mjs';
-import { postNothingRead, readJson } from './api';
+import { postNothingRead, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreHeadChange } from '../../../../records-door/show/store-changes';
 import { coverOf as coverFrom, watchRequiredSetup } from './required-setup-reader.mjs';
 import { thisDeviceId } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';

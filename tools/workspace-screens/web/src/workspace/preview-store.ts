@@ -6,7 +6,7 @@
 //   the code that makes them (made-previews.ts, which a screen drawing previews imports), so a file card on the first
 //   screen reads a kept poster without the page loading the preview makers.
 import type { MadePreviewStore } from '../../../../ui/show/media-preview';
-import { fileResults } from './api';
+import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 type PendingPreviewRead = { resolve: (value: any) => void; reject: (reason: unknown) => void };
 
 // The result owner allows four open reads per caller. A gallery can ask for

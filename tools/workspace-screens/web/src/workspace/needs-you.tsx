@@ -35,7 +35,7 @@ import { AttentionStack, type AttentionGroup, type AttentionThing } from '../../
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { showOf, useShowChange } from '../../../../ui/show/show-rules/show-of';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 import { bytesAddress } from './file-picture';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
@@ -49,7 +49,7 @@ import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/re
 import { readTheseAgain } from '../../../../records-door/show/store-changes';
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import { ScreenState } from '../../../../ui/show/screen-state';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 
 export type { NeedsAnswer, NeedsCard, NeedsSection } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
 export type Open = (screen: string, title?: string, input?: Record<string, unknown>) => void;

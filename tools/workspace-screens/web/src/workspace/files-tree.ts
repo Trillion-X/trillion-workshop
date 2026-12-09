@@ -19,7 +19,7 @@ import { mountProjectTree, type ProjectTreeItem } from '../../../../ui/show/coss
 import { baseName, familyOf, previewFor } from './file-picture';
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { PlanNeeded, readListing } from './api';
+import { PlanNeeded, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type Listed = { name: string; identity: string | null; media_type?: string | null; version?: { latest: boolean } };
 type Listing = { names: Listed[]; folders: string[] };

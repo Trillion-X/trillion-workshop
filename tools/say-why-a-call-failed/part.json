@@ -7,6 +7,7 @@
     "failure-reason": "src/failure-reason.mjs"
   },
   "public": [
-    "show/workspace/failure-words.json"
+    "show/workspace/failure-words.json",
+    "show/workspace/failure.ts"
   ]
 }

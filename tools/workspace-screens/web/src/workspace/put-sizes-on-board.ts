@@ -15,7 +15,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import breakpoints from '../../../../ui/show/public-app-editor/breakpoints.json';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { uploadFiles } from './upload';
 

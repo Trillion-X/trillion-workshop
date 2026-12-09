@@ -17,7 +17,7 @@
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { readJson } from './api.ts';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api.ts';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 
 export const TOOL_RUN_PATH = '/work/api/door/tools:run';

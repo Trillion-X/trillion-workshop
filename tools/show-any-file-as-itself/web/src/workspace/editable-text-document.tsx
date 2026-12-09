@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Container, Text, Textarea } from '../../../../ui';
 import { DocumentEditor, documentFromMarkdown, documentToMarkdown, emptyDocument, mintBlockId, DEFAULT_EDITING_RULES, type DocumentValue } from '../../../../documents';
-import { files, readFileLookup } from './api';
+import { files, readFileLookup } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { saveTextVersion } from './upload';
 import { documentOperationsAddress, documentOperationsTransport } from './document-operations-transport';
 import { onStoreChange } from '../../../../records-door/show/store-changes';

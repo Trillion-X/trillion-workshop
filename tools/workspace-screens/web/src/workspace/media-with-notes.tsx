@@ -24,7 +24,7 @@ import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { Button, Container } from '../../../../ui';
 import { SayAboutThis, isRecording, usePlayClock, type NoteSpace } from './say-about-this';
-import { readItemJson, readJson, fileResultsPath } from './api';
+import { readItemJson, readJson, fileResultsPath } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { timedTextOf } from '../../../../media-playback/read-data/kept-timed-text';
 import type { TimedTextSegment } from '../../../../media-playback/show/MediaPlaybackSurface';

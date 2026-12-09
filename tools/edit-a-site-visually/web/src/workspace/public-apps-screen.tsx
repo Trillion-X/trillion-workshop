@@ -8,7 +8,7 @@ import { LoadingMark } from '../../../../ui/show/loading-mark/index.ts';
 import { ErrorBoundary } from '../../../../ui/show/error-boundary';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { planNeededTitle, refusal } from './failure';
+import { planNeededTitle, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { FolderPicker } from '../../../../ui/show/folder-picker/FolderPicker';
 import { VersionHistory } from '../../../../ui/show/version-history';
 import type { CanvasPeer, EditorReference, VisualHtmlEditorHandle } from '../../../../ui/show/public-app-editor/VisualHtmlEditor';
@@ -29,7 +29,7 @@ import { publicAppDefinitionFromImportedProject } from '../../../../assemble-and
 import { checkedPublicSiteUrl, streamPublicAppFolder, streamCopiedPublicSite, readPublicAppFolder } from '../../../../assemble-and-publish-an-app-project/src/public-app-import.mjs';
 import { clearCopiedSiteCheckpoint, localHints, resumeCopiedSite } from '../public-app-copy-continuation.mjs';
 import { runWorkshopTool } from './workshop-tool-api';
-import { PlanNeeded, readFileJson, readJson } from './api';
+import { PlanNeeded, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { registerLeaveCounter } from './leave-blockers';
 import { sendQueuedJob } from './queue-job';
 import { PublicAppSourcePanel } from './public-app-source-panel';

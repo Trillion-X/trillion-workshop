@@ -45,7 +45,8 @@
     "show/MeetingNotesSettings.tsx",
     "show/AiInstructionsSettings.tsx",
     "read-data/meeting-settings.json",
-    "read-data/meeting-settings.mjs"
+    "read-data/meeting-settings.mjs",
+    "web/src/workspace/recording.mjs"
   ],
   "offers": [
     {

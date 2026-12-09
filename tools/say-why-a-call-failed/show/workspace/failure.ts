@@ -18,16 +18,16 @@
 //      written for an AI, an id or a reference never reach the person. The Worker's own words go only to their AI.
 //   4. This file writes no markup: every state is drawn by the shared screen-state part.
 
-import comparison from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-comparison.json';
-import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
-import { mountScreenState, type AskYourAi, type EmptyScreenState, type FailedScreenState, type StateAction } from '../../../../ui/show/screen-state';
-import { NotForPersonError } from './api';
-import type { OpenableChoice } from '../../../../ui/show/choice-tiles/OpenChoice';
-import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { PlanNeeded, type UpgradeNeeded } from './api';
-import { sanitizeErrorText } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { askChoices, CHOSEN_AI } from '../../../../set-up-my-account/read-data/ask-your-ai.mjs';
-import words from '../../../../say-why-a-call-failed/show/workspace/failure-words.json';
+import comparison from '../../../compare-plans-side-by-side-and-tell-a-person/src/plan-comparison.json';
+import { needsPlanTitle } from '../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
+import { mountScreenState, type AskYourAi, type EmptyScreenState, type FailedScreenState, type StateAction } from '../../../ui/show/screen-state';
+import { NotForPersonError } from '../../../send-requests-to-an-engine/show/workspace/api';
+import type { OpenableChoice } from '../../../ui/show/choice-tiles/OpenChoice';
+import { PLACEABLE_SURFACE_MIME } from '../../../ui/show/placeable-surface-intent/placeable-surface-intent';
+import { PlanNeeded, type UpgradeNeeded } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { sanitizeErrorText } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
+import { askChoices, CHOSEN_AI } from '../../../set-up-my-account/read-data/ask-your-ai.mjs';
+import words from './failure-words.json';
 
 // The Plan screen (src/workspace/surfaces.json).
 const PLAN_SCREEN = 'trillion.plan';

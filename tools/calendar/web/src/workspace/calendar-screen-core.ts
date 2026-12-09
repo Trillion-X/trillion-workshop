@@ -11,7 +11,7 @@ import sourceData from '../../../../keep-my-calendar-in-my-accounts-own-records-
 import screenData from './shared-calendar.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { openAddress, openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { CalendarSelection } from './calendar-controls';
 

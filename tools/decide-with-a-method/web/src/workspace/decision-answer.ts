@@ -4,7 +4,7 @@
 //   A decision's summary row and the hover form that answers "How did it go?" from a list: the one form Decisions and
 //   Home both offer, kept apart from the Decisions screen so Home answers a decision without loading that screen.
 
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { notify } from '../../../../ui/show/coss/notifications';
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 

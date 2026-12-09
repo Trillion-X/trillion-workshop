@@ -16,7 +16,7 @@ import * as React from 'react';
 import { useWorkspacePreference, writeWorkspacePreference } from '#workspace-records';
 import { Button, ColorDot, Container, Input, Text } from '../../../../ui';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { COLOUR_NAMES, coloursOf, readColourNames, renameColour } from '../../../../calendar/web/src/workspace/colour-names.mjs';
 
 type Colour = { color: string; label: string };

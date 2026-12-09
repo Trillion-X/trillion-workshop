@@ -20,25 +20,25 @@
 //   before a change this page sent is never answered. A copy the page brings from the edge (`data-page-copy`, kept for
 //   this sign-in by src/first-answers-copy.mjs) is drawn the same way when this computer kept none.
 
-import { fileResultsOf, readFileJson as readFileJsonOf, readFileText as readFileTextOf, readWholeFile } from './files-door.mjs';
+import { fileResultsOf, readFileJson as readFileJsonOf, readFileText as readFileTextOf, readWholeFile } from '../../../workspace-screens/web/src/workspace/files-door.mjs';
 import { pageRequests } from './request-classes.ts';
-import pageAccountSettings from '../../../../refuse-a-change-made-from-an-open-page/src/page-account.json' with { type: 'json' };
-import {withNativeCollectionContinuation,nativeCollectionContinuation,nativeCollectionCoverage} from '../../../../send-requests-to-an-engine/show/native-collection-continuation.mjs';
-import {mergeNativeHomePages} from '../../../../send-requests-to-an-engine/show/native-own-home-projection.mjs';
-import { sayAskedAgain } from '../../../../ui/show/still-working/still-working.ts';
-import { retryQuietly } from '../../../../ui/show/request/quiet-retry.ts';
-import { signInAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { sanitizeErrorText, errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import filesOwner from '../../../../send-requests-to-an-engine/show/workspace/files-owner.json' with { type: 'json' };
-import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
-import firstAnswers from './first-answers.json' with { type: 'json' };
-import recordScope from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
-import { createKeptValues, forgetKeptValues } from '../../../../ui/show/request/kept-values.ts';
-import { touch, trimToBudget } from '../../../../send-requests-to-an-engine/show/workspace/memory-budget.ts';
-import { keptAccount } from '../../../../ui/show/page-storage/page-storage.ts';
-import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../../ui/show/request/kept-answers.ts';
-import readFingerprint from '../../../../send-requests-to-an-engine/show/read-fingerprint.json' with { type: 'json' };
-import { fingerprintOf } from '../../../../send-requests-to-an-engine/show/read-fingerprint.mjs';
+import pageAccountSettings from '../../../refuse-a-change-made-from-an-open-page/src/page-account.json' with { type: 'json' };
+import {withNativeCollectionContinuation,nativeCollectionContinuation,nativeCollectionCoverage} from '../native-collection-continuation.mjs';
+import {mergeNativeHomePages} from '../native-own-home-projection.mjs';
+import { sayAskedAgain } from '../../../ui/show/still-working/still-working.ts';
+import { retryQuietly } from '../../../ui/show/request/quiet-retry.ts';
+import { signInAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import { sanitizeErrorText, errorWords } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
+import filesOwner from './files-owner.json' with { type: 'json' };
+import failureWords from '../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
+import firstAnswers from '../../../workspace-screens/web/src/workspace/first-answers.json' with { type: 'json' };
+import recordScope from '../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
+import { createKeptValues, forgetKeptValues } from '../../../ui/show/request/kept-values.ts';
+import { touch, trimToBudget } from './memory-budget.ts';
+import { keptAccount } from '../../../ui/show/page-storage/page-storage.ts';
+import { keptAnswerReplaced, keptAnswerServed, keptAnswersWelcome } from '../../../ui/show/request/kept-answers.ts';
+import readFingerprint from '../read-fingerprint.json' with { type: 'json' };
+import { fingerprintOf } from '../read-fingerprint.mjs';
 
 /** What a plan refusal names: the feature row of src/plan-comparison.json the request is (`{ id, label }`), or null
  *  when the refusal is one no feature row names. */

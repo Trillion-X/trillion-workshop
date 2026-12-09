@@ -24,8 +24,8 @@
 //      the `meeting` result, so the one search finds the recording by the meeting's title and the people invited.
 
 import { answerTarget, readInputValue, readInputValueFromOwner, updateInputValueDurably } from '../../../../records-door/show/records';
-import { postJson, fileResults } from './api';
-import { keptNames, recordingJob, transcriptFileText, type scriptFor } from './recording.mjs';
+import { postJson, fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { keptNames, recordingJob, transcriptFileText, type scriptFor } from '../../../../record-voice-and-meetings/web/src/workspace/recording.mjs';
 import settings from '../../../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json';
 import { currentLiveRecording, subscribeToLiveRecording } from '../../../../record-video/show/live-recording';
 import { MEETING_RESULT_KIND, meetingResultOf, readMeetingCalendarContext, type MeetingCalendarContext } from '../../../../record-voice-and-meetings/do-work/meeting-join-recording.ts';

@@ -293,6 +293,7 @@
     "web/src/workspace/quiet-send-check.json",
     "web/src/shared-record-preview.mjs",
     "web/src/shared-record-references.mjs",
-    "web/src/workspace/quiet-notice.ts"
+    "web/src/workspace/quiet-notice.ts",
+    "web/src/workspace/shared-record-preview-reads.mjs"
   ]
 }

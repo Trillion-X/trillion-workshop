@@ -17,7 +17,7 @@
 //   6. The countdown is the Workshop tool's answer, read through the one tool road (workshop-tool-api.ts); this page keeps
 //      no copy of its rule or words. A failed run keeps the line it had, like a failed read.
 import controls from './calendar-controls.json' with { type: 'json' };
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readSavedLabels, readWorkspacePreference } from '../../../../records-door/show/records';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 

@@ -1,6 +1,6 @@
 // The shared list action interpreter calls the same installed resource operation
 // as an AI/native caller. Target DATA carries logical address, never infrastructure.
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { nativeResourcePresentationHost, resourcePresentationHost, resourceActionReturned } from './resource-presentation-host.mjs';
 import { resourceTaskOutcome } from '../../../../ui/show/isolated-module-surface/resource-task-outcome.mjs';
 

@@ -9,6 +9,13 @@
     "show/read-fingerprint.json",
     "show/workspace/memory-budget.ts",
     "show/workspace/request-classes.json",
-    "show/read-fingerprint.mjs"
-  ]
+    "show/read-fingerprint.mjs",
+    "show/workspace/request-classes.ts",
+    "show/workspace/api.ts"
+  ],
+  "workspace_pages": {
+    "page_once": [
+      "show/workspace/api.ts"
+    ]
+  }
 }

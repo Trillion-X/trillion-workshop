@@ -28,8 +28,8 @@ import { formatBytes } from '../../../../ui/show/notifications/notification-cent
 import type { ActionMenuItem } from '../../../../ui/show/action-menu';
 import { familyOf, previewFor } from './file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { readJson } from './api';
-import { refusal } from './failure';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { putBack } from './set-aside';

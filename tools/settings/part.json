@@ -4,7 +4,9 @@
     "read-data/settings.mjs",
     "web/src/workspace/keymap.json",
     "web/src/workspace/keymap.mjs",
-    "web/src/workspace/owner-places.json"
+    "web/src/workspace/owner-places.json",
+    "web/src/workspace/colour-names-page.tsx",
+    "web/src/workspace/keymap-runtime.ts"
   ],
   "offers": [
     {

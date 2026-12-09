@@ -50,7 +50,7 @@ import type { GuideAction, GuideDescription, GuideRow, GuideSection } from '../.
 import type { ThreadPost } from '../../../../ui/show/coss/thread';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { postJson, readAnswer, readJson } from './api';
+import { postJson, readAnswer, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { IsolatedModuleSurface } from '../../../../ui/show/isolated-module-surface/IsolatedModuleSurface';
 import { lessonPracticeLabel, moduleSurfaceRequest, moduleSurfaceRequestCanRetry, moduleSurfaceScopeKey, validateModuleSurfaceRequests } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { runAddressedResourceAction } from './resource-target';

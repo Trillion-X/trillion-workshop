@@ -1,7 +1,8 @@
 {
   "public": [
     "read-data/decision-outcome.mjs",
-    "read-data/decision-records.mjs"
+    "read-data/decision-records.mjs",
+    "web/src/workspace/decision-answer.ts"
   ],
   "exports": {
     "decision-progress.json": "read-data/decision-progress.json",

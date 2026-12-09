@@ -19,7 +19,7 @@ import React from 'react';
 import { Button, Container } from '../../../../../ui';
 import { Text } from '../../../../../ui/show/text';
 import { ScreenState } from '../../../../../ui/show/screen-state';
-import { failedState, reasonOf } from '../../../../../workspace-screens/web/src/workspace/failure';
+import { failedState, reasonOf } from '../../../../../say-why-a-call-failed/show/workspace/failure';
 import { TranscriptReaderSurface } from '../../../../../transcript-reader/show/TranscriptReaderSurface';
 import type { TranscriptSegment } from '../../../../../transcript-reader/read-data/read-transcript-records';
 import { transcribeFile, wordsOfRecording, type RecordingWords, type Transcript } from '../../../../../workspace-screens/web/src/workspace/media-transcribe';

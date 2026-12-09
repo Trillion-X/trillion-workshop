@@ -11,7 +11,7 @@
 //   1. A call the declarations do not allow is refused before anything is sent.
 //   2. Only reads are tried again by themselves (moduleSurfaceRequestCanRetry); a write is sent once.
 
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { moduleSurfaceRequest, moduleSurfaceRequestCanRetry } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { runAddressedResourceAction } from './resource-target';
 import { runWorkshopTool, newRunKey } from './workshop-tool-api';

@@ -1,6 +1,6 @@
 // Visible shared cards coalesce their saved-preview reads. One bounded batch runs at a time;
 // keys include the audience, and neither success nor refusal is kept across a later grant check.
-import { SHARED_PREVIEW_BATCH_SIZE } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/shared-record-preview.mjs';
+import { SHARED_PREVIEW_BATCH_SIZE } from '../shared-record-preview.mjs';
 
 export function sharedRecordPreviewReads(send) {
   const pending = new Map();

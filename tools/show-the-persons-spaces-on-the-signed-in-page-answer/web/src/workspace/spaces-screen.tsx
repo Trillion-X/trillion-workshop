@@ -97,10 +97,10 @@ import reactionChoices from '../../../../keep-and-wake-ai-sessions-on-this-compu
 import type { Reaction } from '../../../../ui/show/reactions/ReactionRow';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { focusOn } from './scope-focus';
-import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, readListing } from './api';
+import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { mountSpacesPlanGate } from './spaces-plan-gate';
-import { askFor, failedState, planState } from './failure';
+import { askFor, failedState, planState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { keepFiles, readPastedLink, wordsWithLinks } from './send-message';
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from './queue-job';

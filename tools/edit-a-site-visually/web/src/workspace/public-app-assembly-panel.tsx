@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Switch, Text, downloadTextFile } from '../../../../ui';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { checkedProjectForTarget, changeSourceTargets, removeCheckedSource } from './public-app-assembly-model.mjs';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 type Target = 'web' | 'ios' | 'macos';
