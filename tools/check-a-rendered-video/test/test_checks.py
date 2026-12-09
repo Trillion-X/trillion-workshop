@@ -294,6 +294,13 @@ class TextLint(Base):
 
     WORD = {'type': 'words_q', 'id': 'w', 'text': 'high protein', 'size': 90, 'pos': [210, 290], 'at': 0.0}
 
+    def test_graphics_with_no_overlay_found_are_not_measured_never_passed(self):
+        """Finding A (Dec 9 2026): text said 'no overlay, so rendered checks skipped' and passed while the spec laid graphics over the video."""
+        out = text.run(self.ctx([{**self.WORD, 'text': 'low calorie'}]))
+        self.assertEqual(verdict(out), 'WARN')
+        self.assertTrue(out[0].data.get('not_measured'))
+        self.assertIn('not measured', out[0].message)
+
     def test_finished_phrase_passes_and_trailing_comma_fails(self):
         self.assertEqual(verdict(text.lint_strings(self.ctx([{**self.WORD, 'text': 'low calorie'}]))), 'PASS')
         fs = text.lint_strings(self.ctx([{**self.WORD, 'text': 'short phrase,'}]))
@@ -896,13 +903,63 @@ class Cli(Base):
 
 
 class PinScope(Base):
-    def test_every_config_section_a_check_reads_is_covered_by_its_pin(self):
+    """Finding B (Dec 9 2026): a hand-kept pin list missed imports and helper reads; each check's pin is now derived from the code it runs."""
+
+    def scopes(self):
+        from rendercheck import pins
+        return {name: pins.scope(name) for name in pins.CHECK_MODULES}
+
+    def test_every_import_and_helper_read_the_reviewer_named_is_in_the_pin(self):
+        s = self.scopes()
+        tool = 'check-a-rendered-video/do-work/'
+        self.assertIn(tool + 'drawn_spec.py', s['dwell']['files'])      # dwell.py:8 follows_speech
+        for name in ('exits', 'cutout-bottom', 'face'):
+            self.assertIn(tool + 'rendercheck/checks/in_frame.py', s[name]['files'], name)      # _box, _runs
+        for name in ('sound-loops', 'sound-sync', 'type-sync'):
+            self.assertIn(tool + 'rendercheck/sfx.py', s[name]['files'], name)
+            self.assertIn(tool + 'drawn_spec.py', s[name]['files'], name)      # the effect stem names
+        for name in ('sound-harsh', 'sound-balance'):
+            self.assertIn('sound_mix', s[name]['sections'], name)      # delivered_effects.py reads it
+        self.assertIn(tool + 'rendercheck/vision_landmarks.py', s['held-face']['files'])      # run as a program, named by a string constant
+        for name, scope in s.items():
+            for f in ('ctx.py', 'media.py', 'jsonio.py', 'report.py'):
+                self.assertIn(tool + 'rendercheck/' + f, scope['files'], name)
+            for f in ('tool_python.py', 'wordtime.py'):      # ctx.py imports the hearing road's Python and runs its word timer
+                self.assertIn('audio-transcription/do-work/' + f, scope['files'], name)
+
+    def test_every_section_any_file_of_a_check_reads_is_in_its_pin(self):
+        import ast
         import re
         from rendercheck import pins
-        for name, (module, sections, *_) in pins.CHECK_SECTIONS.items():
-            src = pins._read(f'checks/{module}.py')
-            read = set(re.findall(r"cfg(?:\[|\.get\()['\"]([a-z_]+)['\"]", src)) & set(limits())
-            self.assertLessEqual(read, set(sections) | set(pins.SHARED_SECTIONS) | set(pins.OPTIONAL_SECTIONS.get(name, ())), f'{name} reads a config section its pin does not cover')
+        known = set(limits())
+        for name, scope in self.scopes().items():
+            for f in scope['files']:
+                src = pins._read(os.path.join(pins.TOOLS, f))
+                read = set(re.findall(r"\.cfg(?:\[|\.get\()['\"]([a-z_]+)['\"]", src)) & known
+                self.assertLessEqual(read, set(scope['sections']), f'{name}: {f} reads a section its pin does not cover')
+                ast.parse(src)
+
+    def test_a_change_to_any_imported_file_voids_exactly_the_checks_that_run_it(self):
+        from rendercheck import pins
+        scopes = self.scopes()
+        before = pins.check_pins(limits())
+        real = pins._read
+        for edited in ('check-a-rendered-video/do-work/drawn_spec.py', 'check-a-rendered-video/do-work/rendercheck/checks/in_frame.py',
+                       'check-a-rendered-video/do-work/rendercheck/sfx.py'):
+            pins._read = lambda path, e=edited: real(path) + ('# edit' if path.endswith(e) else '')
+            try:
+                after = pins.check_pins(limits())
+            finally:
+                pins._read = real
+            self.assertEqual({k for k in before if before[k] != after[k]}, {k for k, sc in scopes.items() if edited in sc['files']}, edited)
+
+    def test_reading_the_whole_limits_is_refused_so_no_section_hides_from_the_pin(self):
+        import ast
+        from rendercheck import pins
+        for src in ("c = ctx.cfg\nx = c['dwell']\n", "f(ctx.cfg)\n"):
+            with self.assertRaises(pins.UnpinnableRead):
+                set(pins._sections(os.path.join(pins.TOOLS, 'x.py'), ast.parse(src)))
+        self.assertEqual(set(pins._sections('x.py', ast.parse("a = ctx.cfg['dwell']['k']\nb = self.cfg.get('frame', {})\n"))), {'dwell', 'frame'})
 
     def test_an_optional_section_is_in_the_pin_but_not_required_to_run(self):
         from rendercheck import cli, pins
@@ -920,17 +977,17 @@ class PinScope(Base):
         cfg = limits()
         cfg['dwell']['min_hold_s'] = cfg['dwell']['min_hold_s'] + 0.1
         after = pins.check_pins(cfg)
-        reads_dwell = {k for k, (_, sections, *_) in pins.CHECK_SECTIONS.items() if 'dwell' in sections}      # dwell itself and the checks that read its sections
+        reads_dwell = {k for k in pins.CHECK_MODULES if 'dwell' in pins.scope(k)['sections']}      # dwell itself and the checks whose code reads its section
         self.assertEqual({k for k in before if before[k] != after[k]}, reads_dwell)
 
     def test_a_shared_section_change_voids_every_check_and_a_check_code_change_voids_only_that_check(self):
         from rendercheck import pins
         before = pins.check_pins(limits())
         cfg = limits()
-        cfg['frame']['width'] += 1
+        cfg['analysis']['width'] += 1      # read by ctx.py, which every check runs on
         self.assertEqual({k for k in before if before[k] == pins.check_pins(cfg)[k]}, set())
         real = pins._read
-        pins._read = lambda rel: real(rel) + ('# edit' if rel == 'checks/movement.py' else '')
+        pins._read = lambda path: real(path) + ('# edit' if path.endswith('rendercheck/checks/movement.py') else '')
         try:
             after = pins.check_pins(limits())
         finally:

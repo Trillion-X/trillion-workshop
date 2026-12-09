@@ -102,7 +102,7 @@ def run(ctx):
     Y0, Y1 = max(0, int((y0 - my) * h)), min(h, int(np.ceil((y1 + my) * h)))
     covered = (a[:, Y0:Y1, X0:X1] > c['alpha_threshold']).mean(axis=(1, 2))
     ofps = ctx.overlay_fps()
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     for i, frac in behind_him(ctx, a, ofps, (X0, Y0, X1, Y1), c).items():      # judged on the speaker's own pixels where something is declared to sit behind them
         covered[i] = frac
     covered = np.where(a_roll_hidden(ctx, a, ofps, c), 0.0, covered)

@@ -1,10 +1,11 @@
 """sound-sync: every sound effect lands on the frame of its event in the delivered video, within 1 frame. Measured on the video's own mixed audio, never on the stem (the stem is right by
 construction; a composite can still place the whole stem at video time 0, seconds early).
-  - whole stem: the phase-transform correlation (whitened, so the voice does not hide the effects) of the video's effect stem (the first file of sound_mix.stem_names beside the overlay) over the video's
-    audio; its peak must lie at the overlay start in the video (edit.overlay.at - edit.preview[0]) within max_offset_frames;
+  - whole stem: the phase-transform correlation (whitened, so the voice does not hide the effects) of the video's effect stem (sfx.track_path: the first of drawn_spec.DRAWN_EFFECTS beside the overlay) over the video's
+    audio; its peak must lie at the overlay start in the video (ctx.overlay_t0) within max_offset_frames;
   - each non-silent event: the same correlation of its own stem segment; it fails when the sound is clearly in the video (min_event_over_noise times the noise) but not
     at its expected time (overlay start + timeline t, within a frame: under max_missing_over_noise times the noise there).
-A stem with no energy, and an overlay drawn with no sound effects, is an empty set (the overlay's start is needed only when there is sound to place); a video whose correlation is too weak to read is not measured (WARN, never a pass)."""
+A stem with no energy, and an overlay drawn with no sound effects, is an empty set; sound effects in the timeline with no effect stem beside the overlay are not measured (a skip,
+never a pass), and so is a video whose correlation is too weak to read (WARN, never a pass)."""
 import numpy as np
 
 from .. import media, sfx
@@ -19,10 +20,12 @@ def needs(ctx):
         return EMPTY_SET
     if not ctx.overlay or not ctx.timeline:
         return 'no overlay.mov and timeline.json'
-    if not sfx.events(ctx) or sfx.samples(ctx) is None:
-        return EMPTY_SET      # an overlay drawn with no sound effects (spoken captions only): nothing to place, whether or not the edit says where the overlay starts
-    if ctx.overlay_t0 is None:
-        return 'the cut has sound effects but its spec does not say where its overlay starts (edit.overlay.at): the sync is not measured'
+    events = sfx.events(ctx)
+    if not events:
+        return EMPTY_SET      # an overlay drawn with no sound effects (spoken captions only): nothing to place
+    if sfx.samples(ctx) is None:
+        return (f'the timeline places {len(events)} sound effect(s) but no effect stem ({" or ".join(sfx.DRAWN_EFFECTS)}) is beside the overlay: '
+                'the sync is not measured')
     return None
 
 

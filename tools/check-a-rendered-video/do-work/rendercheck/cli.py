@@ -24,16 +24,13 @@ from .ctx import Context
 from .report import CHECK_ORDER, Finding, render, verdict
 
 
-MODULES = {name: entry[0] for name, entry in pins.CHECK_SECTIONS.items()}      # one owner: pins.py lists every check, its module and what it reads
-
-
 def _checks(selected):
-    return {name: importlib.import_module(f'rendercheck.checks.{MODULES[name]}') for name in CHECK_ORDER if name in selected}
+    return {name: importlib.import_module(f'rendercheck.checks.{pins.CHECK_MODULES[name]}') for name in CHECK_ORDER if name in selected}
 
 
 def _without_limits(name, cfg):
-    """The limit sections a check reads that the person's file does not hold, or []."""
-    return sorted(s for s in set(pins.SHARED_SECTIONS) | set(pins.CHECK_SECTIONS[name][1]) if s not in cfg)
+    """The limit sections a check's code reads (pins.required_sections) that the person's file does not hold, or []."""
+    return [s for s in pins.required_sections(name) if s not in cfg]
 
 
 def check_one(video, spec_path, args, cfg, selected, spec_required=False):
