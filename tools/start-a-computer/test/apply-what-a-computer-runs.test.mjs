@@ -1435,3 +1435,62 @@ test('a drop-in the row places with a unit file counts as declared; only a drop-
     ? 'nofile.conf\nstore-on-loopback.conf\nstray.conf\n' : base(target, command, input));
   assert.deepEqual(await runsDifferences(machine, withPlaced, run), [{ path: `${dir}/stray.conf`, reason: 'not in the computer row' }]);
 });
+
+// T26, Dec 9 2026: Elestio's engine build was pinned by direct pushes to the Dockerfile of a branch while the row held the same pins
+// in runs.engine_build and nothing built from them. The row now renders the build arguments.
+const engineBuild = {
+  directory: '/opt/app/trillion-engine', service: 'engine', container: 'trillion-engine-engine-1',
+  args: { ENGINE_COMMIT: 'engine_commit', WF_REVISION: 'wf_revision', WF_BLAKE3: 'wf_blake3' },
+  verify_in_container: [{ argv: ['sha256sum', '/usr/local/bin/wf'], output_starts_with: 'wf_sha256' }],
+  engine_commit: '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741', wf_revision: '61b120306a05ac4d0eeddb9b207673131241f991',
+  wf_blake3: 'd6bb72c3a2d37e08bf557f60918cf7acde1201493669ab23c888c3f38181f1b6', wf_sha256: '3c5bf54714cfe0bbd730ac9b9f309e7ad9a4ea5b48c4a5867b7afc686667fd43',
+};
+
+test('the row\'s engine_build renders the compose override that gives the image its build arguments, and a build with a check', () => {
+  const file = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.equal(file.path, '/opt/app/trillion-engine/docker-compose.override.yml');
+  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}args:\n {8}ENGINE_COMMIT: "1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741"\n {8}WF_REVISION: "61b12030/);
+  assert.equal(file.then.length, 1);
+  assert.match(file.then[0][2], /cd '\/opt\/app\/trillion-engine'\ndocker compose up -d --build\n\[ "\$\(docker exec 'trillion-engine-engine-1' 'sha256sum' '\/usr\/local\/bin\/wf' \| cut -d' ' -f1\)" = '3c5bf547/);
+  // Another pin gives another file: the row, not the Dockerfile, decides.
+  const other = renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, wf_revision: 'a'.repeat(40) } }).find(({ path }) => path.endsWith('.yml'));
+  assert.match(other.text, /WF_REVISION: "a{40}"/);
+});
+
+test('an engine_build that names no folder, an argument without its value or a value that is not plain is refused before the computer is touched', async () => {
+  for (const bad of [{ ...engineBuild, directory: 'opt/app' }, { ...engineBuild, directory: '/opt/../etc' }, { ...engineBuild, args: {} }, { ...engineBuild, wf_blake3: undefined },
+    { ...engineBuild, engine_commit: "x'; rm -rf /" }, { ...engineBuild, args: { 'bad name': 'engine_commit' } }, { ...engineBuild, verify_in_container: [{ argv: ['id'], output_starts_with: 'nothing' }] }]) {
+    assert.throws(() => renderWhatItRuns({ ...runs, engine_build: bad }), /engine_build/);
+  }
+});
+
+test('an apply writes the override once, builds and recreates the container, reads the check back, and a second apply does nothing', async () => {
+  const row = { ...runs, engine_build: engineBuild };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run, commands } = computer(live);
+  const first = await applyWhatItRuns(machine, row, run);
+  assert.ok(first.written.includes('/opt/app/trillion-engine/docker-compose.override.yml'));
+  const build = commands.findIndex(({ command }) => command.includes('docker compose up -d --build'));
+  const write = commands.findIndex(({ command }) => command.includes('docker-compose.override.yml') && command.includes('mv -f'));
+  assert.ok(write >= 0 && build > write, 'the override is written before the build');
+  const rendered = Object.fromEntries(renderWhatItRuns(row).map(({ path, text }) => [path, text]));
+  const again = computer(rendered);
+  assert.deepEqual(await applyWhatItRuns(machine, row, again.run), { written: [], restarted: [] });
+  assert.ok(!again.commands.some(({ command }) => command.includes('docker compose')), 'a computer that matches its row builds nothing');
+});
+
+test('a build whose container does not hold the row\'s value fails the apply, and the file it made is removed and the build run again without it', async () => {
+  const row = { ...runs, engine_build: engineBuild };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run: base, commands } = computer(live);
+  let builds = 0;
+  const run = async (target, command, input) => {
+    if (command.includes('docker compose up -d --build')) { builds += 1; if (builds === 1) throw Object.assign(new Error('On the machine, `sh` exited 1: container does not give the pin'), { code: 1 }); }
+    return base(target, command, input);
+  };
+  const failure = await applyWhatItRuns(machine, row, run).then(() => null, error => error);
+  assert.match(failure.message, /does not give the pin/);
+  assert.deepEqual(failure.rolled_back.removed, ['/opt/app/trillion-engine/docker-compose.override.yml']);
+  assert.equal(builds, 2, 'the removed file\'s build ran again');
+  assert.ok(commands.some(({ command }) => command.includes('rm -f')), 'the override was removed');
+});
