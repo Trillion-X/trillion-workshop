@@ -149,7 +149,7 @@
     "tools/workspace-screens/web/src/workspace/device-facts.ts /work/api/device-facts",
     "tools/workspace-screens/web/src/workspace/document-operations-transport.ts /work/api/records/document-operations",
     "tools/show-any-file-as-itself/web/src/workspace/file-picture.ts /work/api/namespace/bytes/",
-    "tools/browse-and-upload-my-files/web/src/workspace/files-door.mjs /work/api/files/read_file_results",
+    "tools/workspace-screens/web/src/workspace/files-door.mjs /work/api/files/read_file_results",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/decisions",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/records",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/screen-revision",

@@ -20,7 +20,7 @@
 //   before a change this page sent is never answered. A copy the page brings from the edge (`data-page-copy`, kept for
 //   this sign-in by src/first-answers-copy.mjs) is drawn the same way when this computer kept none.
 
-import { fileResultsOf, readFileJson as readFileJsonOf, readFileText as readFileTextOf, readWholeFile } from '../../../browse-and-upload-my-files/web/src/workspace/files-door.mjs';
+import { fileResultsOf, readFileJson as readFileJsonOf, readFileText as readFileTextOf, readWholeFile } from '../../../workspace-screens/web/src/workspace/files-door.mjs';
 import { pageRequests } from './request-classes.ts';
 import pageAccountSettings from '../../../refuse-a-change-made-from-an-open-page/src/page-account.json' with { type: 'json' };
 import {withNativeCollectionContinuation,nativeCollectionContinuation,nativeCollectionCoverage} from '../native-collection-continuation.mjs';
@@ -29,7 +29,7 @@ import { sayAskedAgain } from '../../../ui/show/still-working/still-working.ts';
 import { retryQuietly } from '../../../ui/show/request/quiet-retry.ts';
 import { signInAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sanitizeErrorText, errorWords } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import filesOwner from './files-owner.json' with { type: 'json' };
+import filesOwner from '../../../workspace-screens/web/src/workspace/files-owner.json' with { type: 'json' };
 import failureWords from '../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import firstAnswers from '../../../workspace-screens/web/src/workspace/first-answers.json' with { type: 'json' };
 import recordScope from '../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };

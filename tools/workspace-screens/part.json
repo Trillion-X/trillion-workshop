@@ -26,7 +26,7 @@
     ]
   },
   "roles": { "first-answers": "first-answers.json" },
-  "exports": { "first-answers.json": "web/src/workspace/first-answers.json" },
+  "exports": { "first-answers.json": "web/src/workspace/first-answers.json", "files-door.mjs": "web/src/workspace/files-door.mjs", "files-owner.json": "web/src/workspace/files-owner.json" },
   "imported_by": [
     "Trillion-X/trillion-apps"
   ],

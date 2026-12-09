@@ -3,7 +3,7 @@
 // Tested on putFile with a fake door.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PIECE_BYTES, putFile } from '../web/src/workspace/files-door.mjs';
+import { PIECE_BYTES, putFile } from '../../workspace-screens/web/src/workspace/files-door.mjs';
 
 const bytesSource = text => {
   const bytes = new TextEncoder().encode(text);
