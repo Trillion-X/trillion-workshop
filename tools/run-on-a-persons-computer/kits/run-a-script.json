@@ -15,7 +15,9 @@
     "1. Say to your AI what the script should do, and give it code: a function body that reads `input` and calls call(toolId, input) for each tool it needs, and returns the value to answer with. A script may call only the tools the row's invoke.records.runs names (tools:list {\"tool\":\"tool:run-a-script\"} shows them); any other is refused and reaches the script as an error it can catch.",
     "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:run-a-script and its input {code, input}.",
     "3. Read what comes back: the run's `result` is {\"result\": the script's returned value} when it ran, or {\"error\": what to change}.",
-    "4. The script runs inside the engine's containment of the run (no network, no writes), in a child process under node --permission (no files, no programs), and each call it makes is one nested run held to this run's own grant and deadline: it reaches nothing you could not reach by running those tools yourself."
+    "4. The script runs inside the engine's containment of the run (no network, no writes), in a child process under node --permission (no files, no programs), and each call it makes is one nested run held to this run's own grant and deadline: it reaches nothing you could not reach by running those tools yourself.",
+    "5. Limits come from script-sandbox.json and end the run with an error that names the limit: a result over 200,000 characters, more than 100 calls to tools, or a call to tool:run-a-script itself.",
+    "6. A retry of the same request, under the same request key, repeats every nested run's key (the engine makes each from the outer key, the tool and the call's place in the script), so it gets the kept answers and repeats no side effect. Every run has a request key, so this holds for each call."
   ],
   "worked_examples": [
     {

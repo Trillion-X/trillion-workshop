@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runAScript } from '../run-a-script.mjs';
+import { sandboxSettings } from '../script-sandbox.mjs';
 
 const TOOL = dirname(dirname(fileURLToPath(import.meta.url)));
 const WORKSHOP_TOOLS = dirname(TOOL);
@@ -120,6 +121,44 @@ test("the row's own command runs the kit's chain through the run's door on fd 3"
       { authorization: 'Bearer synthetic-run-capability', address: '@tools', method: 'tools:run', request_key: 'script-call-1', tool: 'tool:import-markdown-as-editable-document' },
       { authorization: 'Bearer synthetic-run-capability', address: '@tools', method: 'tools:run', request_key: 'script-call-2', tool: 'tool:work-out-measures' },
     ]);
+  } finally {
+    door.server.close();
+  }
+});
+
+const limits = sandboxSettings();
+
+test('a script that makes more calls than the cap is stopped at the cap, with the cap in its words', async () => {
+  const host = fakeHost();
+  const answer = await runAScript({ code: "for (let n = 0; n < 300; n++) await call('tool:work-out-measures', { facts: [], measure: { id: 'm', op: 'count', inputs: [{ match: {}, field: ['x'] }] } }); return 'done';" }, host);
+  assert.equal(host.seen.length, limits.limits.max_calls);
+  assert.equal(answer.error, `The script made more than ${limits.limits.max_calls} calls to tools, which is the most one script may make.`);
+});
+
+test('a script that calls tool:run-a-script is refused at once, and cannot catch the refusal and go on', async () => {
+  const host = fakeHost();
+  const answer = await runAScript({ code: "try { await call('tool:run-a-script', { code: 'return 1' }); } catch (error) { return 'caught'; }" }, host);
+  assert.deepEqual(host.seen, []);
+  assert.equal(answer.error, 'A script may not call tool:run-a-script: it is the tool that is running it.');
+});
+
+test('a result over the one result cap is refused, and one at the cap is answered', async () => {
+  const cap = limits.limits.result_chars;
+  assert.equal((await runAScript({ code: `return 'x'.repeat(${cap + 100});` }, fakeHost())).error, `The script's result is larger than ${cap} characters.`);
+  assert.equal((await runAScript({ code: `return 'x'.repeat(${cap - 2});` }, fakeHost())).result.length, cap - 2);
+});
+
+test('a retried script under the same outer request key repeats the same nested keys, which the engine makes from the outer key, the tool and this key', async () => {
+  const attempt = async () => { const host = fakeHost(); await runAScript(chain, host); return host.seen; };
+  const first = await attempt();
+  assert.deepEqual(await attempt(), first);
+  assert.deepEqual(first.map(call => call.key), ['script-call-1', 'script-call-2']);
+  const door = await startDoor();
+  try {
+    await runTheRow(chain, door);
+    await runTheRow(chain, door);
+    const keys = door.seen.map(call => call.request_key);
+    assert.deepEqual(keys.slice(0, 2), keys.slice(2));
   } finally {
     door.server.close();
   }

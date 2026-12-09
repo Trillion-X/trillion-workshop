@@ -40,6 +40,9 @@ function stripFileBodies(request, kinds) {
   return request;
 }
 
+/** A refusal of a limit: it ends the run with its own words, so a script cannot catch it and carry on past the limit. */
+const refusal = words => Object.assign(new Error(words), { limit: true });
+
 /** The host side of each capability, over the objects the caller handed in. Returns an async function(kind, args) → value. */
 export function makeHostCalls({ settings = sandboxSettings(), files = null, cookies = null, sendRequest = null, loadPackage = null, setCookie = null, callTool = null } = {}) {
   const caps = settings.capabilities;
@@ -51,6 +54,7 @@ export function makeHostCalls({ settings = sandboxSettings(), files = null, cook
     if (real !== root && !real.startsWith(root + sep)) throw new Error(fill(settings.words.outside, { path }));
     return real;
   };
+  let calls = 0;
   const allowedDomain = domain => caps.cookies.domains.some(allowed => hostWithin(domain, allowed));
   return async (kind, args) => {
     if (kind === 'files_read') {
@@ -72,6 +76,8 @@ export function makeHostCalls({ settings = sandboxSettings(), files = null, cook
     }
     if (kind === 'call_tool') {
       if (!callTool) throw new Error(settings.words.no_tools);
+      if (settings.refused_tools.includes(args.tool_id)) throw refusal(fill(settings.words.self_call, { tool: args.tool_id }));
+      if (++calls > settings.limits.max_calls) throw refusal(fill(settings.words.too_many_calls, { max: settings.limits.max_calls }));
       return callTool(args.tool_id, args.input);
     }
     throw new Error(fill(settings.words.threw, { error: kind }));
@@ -179,7 +185,10 @@ export async function runScript({ code, input = null, settings = sandboxSettings
     child.on('exit', () => finish({ error: fill(settings.words.threw, { error: 'the script ended without a result' }) }));
     const answer = async message => {
       let reply;
-      try { reply = { value: await host(message.request.kind, message.request.args) ?? null }; } catch (error) { reply = { error: String(error?.message ?? error) }; }
+      try { reply = { value: await host(message.request.kind, message.request.args) ?? null }; } catch (error) {
+        if (error?.limit) return finish({ error: error.message });
+        reply = { error: String(error?.message ?? error) };
+      }
       send({ type: 'answer', id: message.id, reply });
     };
     const handle = line => {

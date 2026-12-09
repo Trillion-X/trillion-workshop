@@ -11,12 +11,16 @@
 //   1. A script's call(toolId, input) is one nested tools:run through this run's own capability (`host.run`, the host actions
 //      the engine hands the run on fd 3). The engine starts only the tools the row's invoke.records.runs names, each held to
 //      this run's grant and deadline: a script reaches no tool, record or file the run itself could not, and holds no key.
-//   2. Each call's key is its place in the script (`script-call-<n>`), so a retry of this run under its own request key gets
-//      the kept answers of the same nested runs and starts none of them twice.
+//   2. Each call's key is its place in the script (`script-call-<n>`). The engine makes a nested run's own request key from
+//      the outer run's request key, the tool id and that key (trillion-rust tool-runs.json `runs`: `nested-` and a BLAKE3), so a
+//      retry of this run under its own request key repeats the same nested keys, gets the kept answers of the same nested runs
+//      and starts none of them twice. Every run has a request key, so there is no outer run without one.
 //   3. The child starts directly from the run's own Node (process.execPath) with an empty environment: the engine's containment
 //      is its OS wall, and macOS refuses a second Seatbelt profile inside a sandboxed process (sandbox_apply: Operation not
 //      permitted), so confined-run's tier cannot be put around it here.
-//   4. The answer is { result: the script's value } or { error } in words; a value over the sandbox's result_chars is refused there.
+//   4. The answer is { result: the script's value } or { error } in words. The sandbox's script-sandbox.json limits end a run
+//      that answers over result_chars, makes more than max_calls calls, or calls a refused_tools id (this tool's own), each
+//      with an error that names the limit and its value.
 //
 import { spawn } from 'node:child_process';
 import { makeHostCalls, runScript, sandboxSettings } from './script-sandbox.mjs';
