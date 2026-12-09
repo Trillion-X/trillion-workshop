@@ -112,6 +112,23 @@ export function movedLayouts(text, forward) {
   return `${JSON.stringify(found, null, indent)}${text.endsWith('\n') ? '\n' : ''}`;
 }
 
+/**
+ * The import names the page build answers for every tool's page file (the web shell's package.json `imports`), before the move
+ * and after it (the row's `names` point a name at a new place). { before(spec), after(spec) } give a tree path or null.
+ */
+function shellNames(tree, row) {
+  const shell = shellOf(tree);
+  const manifest = shell && `tools/${shell.owner}/${shell.folder}/package.json`;
+  if (!manifest || !tree.exists(manifest)) return { before: () => null, after: () => null };
+  let parsed = {};
+  try { parsed = JSON.parse(tree.read(manifest).toString('utf8')); } catch { parsed = {}; }
+  const folder = posix.dirname(manifest);
+  const placed = names => { const own = aliasesOf({ imports: names }); return spec => { const named = own(spec); return named ? posix.normalize(posix.join(folder, named)) : null; }; };
+  const kept = Object.fromEntries(Object.entries(parsed.imports ?? {}));
+  const moved = Object.fromEntries(Object.entries(row.names ?? {}).map(([name, target]) => [name, posix.relative(folder, target).replace(/^(?!\.)/, './')]));
+  return { before: placed(kept), after: placed({ ...kept, ...moved }) };
+}
+
 export function movedText({ tree, row, path, text, moves = movesOf(tree, row) }) {
   const { forward, back } = moves;
   const origin = back.get(path) ?? path;
@@ -126,10 +143,11 @@ export function movedText({ tree, row, path, text, moves = movesOf(tree, row) })
   const names = Object.fromEntries(Object.entries(row.names ?? {}).map(([name, target]) => [name, `./${target}`]));
   const namesBefore = governingNames(tree, origin, {});
   const namesAfter = governingNames(tree, path, names);
+  const shellPage = shellNames(tree, row);
   const changes = [];
   for (const request of requestsIn(text)) {
     const { specifier } = request;
-    const named = !isRelative(specifier) && namesBefore(specifier);
+    const named = !isRelative(specifier) && (namesBefore(specifier) || shellPage.before(specifier));
     let target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
     // A tool's page file may ask for a file its own folder does not hold: the page answers it with the web shell's file at the
     // same place (tools/<tool>/<shell folder>/src/<rest> -> the shell owner's <shell folder>/src/<rest>, the shell being the part.json that declares workspace_pages.shell). Only a request for a moved file is
@@ -144,8 +162,8 @@ export function movedText({ tree, row, path, text, moves = movesOf(tree, row) })
     const moved = forward.get(target) ?? target;
     if (!isRelative(specifier)) {
       // A name stays when it still reaches the same file from where the file is now.
-      const still = namesAfter(specifier);
-      if (still && resolveRequest('_', `./${still}`, after) === moved) continue;
+      const stillAt = [namesAfter(specifier), shellPage.after(specifier)].filter(Boolean);
+      if (stillAt.some(still => resolveRequest('_', `./${still}`, after) === moved)) continue;
     } else if (path === origin && moved === target) continue;
     const written = requestFor(path, moved, isRelative(specifier) ? specifier : `./${posix.basename(named)}`, target);
     if (written !== specifier) changes.push({ start: request.start, end: request.end, specifier: written });
@@ -159,7 +177,8 @@ export function planInsideOneTree({ tree, row }) {
   // Every new place is written; a file that stays is written when the move changes its bytes.
   const write = [...moves.back.keys()];
   const unread = [];
-  const paths = [...tree.files].filter(path => !moves.forward.has(path) && !moves.back.has(path) && (isCode(path) || TEXT.test(path))
+  // A move row names the places it moves from; it is the record of the move and is never rewritten by it.
+  const paths = [...tree.files].filter(path => !moves.forward.has(path) && !moves.back.has(path) && !/(?:^|\/)move-rows\//.test(path) && (isCode(path) || TEXT.test(path))
     && !/(?:^|\/)(?:node_modules|built|built-stored-bytes)\//.test(path));
   tree.readMany(paths);
   for (const path of paths) {

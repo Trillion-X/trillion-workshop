@@ -148,3 +148,24 @@ test('a tool page file that asks for a moved file its own folder lacks (the page
   assert.equal(movedText({ tree, row: over, path: 'tools/find/web/src/workspace/list-screen.tsx', text }),
     `import { records } from '${up('..', '..', '..', '..', 'screens', 'show', 'records')}';\nimport { local } from './local';\nexport const x = [records, local];\n`);
 });
+
+test('a name the page answers for every tool (the shell package.json) follows a moved file, a name the row re-points stays, and the move row is not rewritten', () => {
+  const folder = repository({
+    'package.json': JSON.stringify({ name: 'tree', type: 'module', imports: { '#tools/*': './tools/*' } }),
+    'tools/old-app/part.json': JSON.stringify({ workspace_pages: { shell: { folder: 'web' } } }),
+    'tools/old-app/web/package.json': JSON.stringify({ imports: { '#records': './src/workspace/records.ts', '#workspace/*': './src/workspace/*' } }),
+    'tools/old-app/web/src/workspace/records.ts': 'export const records = 1;\n',
+    'tools/old-app/web/src/workspace/filter.ts': 'export const filter = 1;\n',
+    'tools/find/show/screen.ts': "import { records } from '#records';\nimport { filter } from '#workspace/filter.ts';\nexport const x = [records, filter];\n",
+    'tools/old-app/move-rows/row.json': JSON.stringify({ moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }] }),
+  });
+  const row = {
+    moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }, { from: 'tools/old-app/web/src/workspace/filter.ts', to: 'tools/screens/show/filter.ts' }],
+    names: { '#records': 'tools/screens/show/records.ts' },
+  };
+  const tree = openTreeAt(folder, 'HEAD');
+  const text = tree.read('tools/find/show/screen.ts').toString('utf8');
+  assert.equal(movedText({ tree, row, path: 'tools/find/show/screen.ts', text }),
+    `import { records } from '#records';\nimport { filter } from '${up('..', '..', 'screens', 'show', 'filter.ts')}';\nexport const x = [records, filter];\n`);
+  assert.equal(planInsideOneTree({ tree, row }).write.includes('tools/old-app/move-rows/row.json'), false);
+});
