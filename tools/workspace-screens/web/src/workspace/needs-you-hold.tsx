@@ -44,9 +44,9 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { lockArrangement, type LockedScreen } from '../../../../screen-arrangement/show/arrangement-lock';
-import { addressOpensOneOfSurfaces, placeOfAddress, watchWorkspaceAddress } from './addresses.mjs';
+import { addressOpensOneOfSurfaces, placeOfAddress, watchWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { HOLD_API, primeHold, readCurrentPersonalHold, useHold, type HoldView } from './hold-ways-out';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import type { ScreenRow } from './offered-screens';
 import waitingOnYou from '../waiting-on-you.json';
 import setup from '../setup-steps.json';

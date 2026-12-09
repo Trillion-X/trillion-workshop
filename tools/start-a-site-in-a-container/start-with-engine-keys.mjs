@@ -32,7 +32,7 @@ import { spawn } from 'node:child_process';
 import { join, resolve, sep, extname } from 'node:path';
 import { statSync, createReadStream } from 'node:fs';
 
-const repository = process.env.SITE_FOLDER ?? process.cwd();
+const repository = process.env.SITE_FOLDER ?? resolve(process.env.WF_WORK_PLACE ?? '.');
 const keysFile = process.argv[2];
 if (!keysFile) { console.error('name the site\'s keys file, relative to the site folder: start-with-engine-keys.mjs <keys file>'); process.exit(1); }
 const { program, keys = {}, environment = {}, redirect_hosts: redirectHosts, routes = {}, files, program_paths: programPaths = [] } = JSON.parse(readFileSync(join(repository, keysFile), 'utf8'));

@@ -5,6 +5,13 @@ The person's `workflow_recipes` row is the source. Workshop's
 a Workshop installation does not replace it. These files retain reviewed data
 corrections and their guards, rather than another copy of a personal recipe.
 
+The gather step of `workflow:make-one-piece-checks` has two records, applied by
+`do-work/correct-checks-read-bindings.mjs --correction RECORD`:
+`checks-reuse-declared-files-read.json` (one declared Files allowance for probing,
+lip sync and measurement) and `checks-accept-per-correction-files-labels.json`
+(the label wf releases for each correction of a run is the run's own). Both are
+explained in `checks-read-bindings.md`.
+
 `keep-a-thing-skip-empty-send.json` moves the optional send decision before its
 native Python process. A missing, null, empty or literal `"null"` path follows
 the existing keep steps directly. A real path still reaches the original sender.

@@ -11,12 +11,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { leafBeforeAndAfter } from '../../../../organize-the-sidebar/read-data/leaf-before-and-after.mjs';
 import type { StateAction } from '../../../../ui/show/screen-state';
-import { screenOfAddress } from './addresses.mjs';
+import { screenOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { answerTarget, readInputValue, useBitfieldData } from './records';
 import type { Mount } from './lazy-screen';
 import { activeRecordsSource } from './records-source';
 import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from './sidebar-lists';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** One screen this person is offered, as its row reads (src/workspace/screens.mjs `surfaceOfScreenTool`). */
 export type OfferedScreen = {
@@ -144,6 +144,8 @@ export function fileTab({ id, name, type, at, transcriptFileId, recordingOwner }
   return {
     id: 'trillion.file',
     ...(name ? { title: name.slice(name.lastIndexOf('/') + 1) } : {}),
+    // The file itself, so a place that takes files (a message box) attaches it when the tab is dragged onto it.
+    file: { id, ...(name ? { name } : {}), ...(type ? { type } : {}) },
     surfaceInput: { id, ...(name ? { name } : {}), ...(type ? { type } : {}), ...(at && at > 0 ? { at } : {}), ...(transcriptFileId ? { transcriptFileId } : {}), ...(recordingOwner ? { recordingOwner } : {}) },
   };
 }

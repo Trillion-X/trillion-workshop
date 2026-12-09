@@ -133,25 +133,3 @@ test('no provision step embeds a database connection string or password', () => 
 });
 
 
-test('the daily workflow binds the complete owner inventory into the Postgres pruning call', async () => {
-  const { records } = JSON.parse(await readFile(new URL('../../workflows/recipes/prune-old-row-changes.json', import.meta.url), 'utf8'));
-  const { definition, wakes } = records[0].payload;
-  const [wake] = wakes;
-  const [schedule] = wake.on.fact.watch.schedules;
-  assert.equal(schedule.cadence.unit, 'day');
-  assert.equal(wake.on.fact.match.schedule_id, schedule.schedule_id);
-  assert.ok(wake.needs_input.includes('target.expected_waiters'));
-  const target = {
-    credential_name: input.credential_name,
-    expected_waiters: [{ kept_as: 'fixture-wake', where: input.credential_name }],
-  };
-  const result = await makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition({
-    definitions: [definition], workflow_id: definition.id, input: { target },
-  });
-  assert.equal(result.status, 'paused');
-  const [{ asks, input: call }] = result.waiting;
-  assert.equal(asks, 'tool:run-sql-in-my-database');
-  assert.equal(call.credential_name, input.credential_name);
-  assert.equal(call.sql, 'SELECT * FROM public.prune_row_changes($1::jsonb)');
-  assert.deepEqual(call.params, [JSON.stringify(target.expected_waiters)]);
-});

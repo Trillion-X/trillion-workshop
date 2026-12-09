@@ -24,9 +24,9 @@
 //
 import settings from './screen-view.json' with { type: 'json' };
 import { pathWithin } from '../../../http-client/do-work/same-origin.mjs';
-import workspaceScreens from './workspace/screens.mjs';
+import workspaceScreens from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import firstAnswers from './workspace/first-answers.json' with { type: 'json' };
-import { screenOfAddress } from './workspace/addresses.mjs';
+import { screenOfAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { aiAppViewDocument } from '../../../ui/show/ai-app-bridge/ai-app-view-document.mjs';
 import { VIEW_DATA, withSaid, withViewData } from './tool-reply.mjs';
 import { wornLook } from './page-look.mjs';

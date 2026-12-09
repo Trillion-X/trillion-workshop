@@ -15,7 +15,7 @@
 //      through 'tool-screen' (tool-screen.tsx, kind `module`).
 
 import { lazyScreen, type ScreenProps, type WarmMount } from './lazy-screen';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 
 // Each screen's code is its own file, fetched the first time the screen opens (lazy-screen.ts).
 export const screens: Record<string, WarmMount> = {

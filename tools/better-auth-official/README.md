@@ -98,9 +98,38 @@ team admits the people whose pass holds its id (the engine's share grant); it le
 when their last pass expires. That lag is the access token's life, `settings.mcp.access_token_seconds` (3600 today, the mcp plugin's `accessTokenExpiresIn`),
 and a session JWT's own end. test/teams.test.mjs proves the claim for a member, for a member taken out, for a person in no team and for the cap.
 
+`settings.teams.owners_claim` (`team_owners`; null: none) names a second claim: the user ids of the owners of the organizations the carried teams are in
+(members whose role holds `owner`), the people who shared with the team (teams-claim.mjs `teamOwnersOf`, read from the same rows when the pass is signed).
+A meeting point carries a member's calls to those people's computers as well as the member's own (the engine's
+src/native_entry/meeting.rs), and each of those computers admits the member only by a grant it keeps for one of the teams. test/teams.test.mjs
+proves it for a member (the owner is named, never the member), for a member taken out and for a person in no team.
+
 `settings.teams.everyone` (absent: none) names team ids every person this tool signs in carries, first and with no `teamMember` row, so a computer
 that grants such a team admits each person this sign-in vouches for (a school's own students, say), and what each may then do is the granted tools'
 own check; they count toward `most`. test/teams-everyone.test.mjs proves it for a person in no team, beside a team by row, and for the cap.
+
+Share requests (share-requests.mjs, while `settings.teams` and `settings.grants` are on; the page is /grants, `pages/sections/grants.html`).
+A member of a team asks the team's owner for one tool on one of the owner's computers (`POST /api/auth/share-request/ask` {teamId, tool,
+computer}); the owner sees it waiting at /grants (`GET /api/auth/share-request/list`) and presses Allow or Refuse (`POST
+/api/auth/share-request/decide` {id, decision}). Allow signs the owner's own session pass on the server (the jwt plugin's `getJwtToken`; `/token`
+stays off, so no pass reaches a browser) and keeps the grant at the named computer through the one MCP tool of the door at
+`settings.mcp.resource` (`sharing.keep`, label `team-<team>-<tool>`, people `[{principal: team-<team>, team, issuer: settings.issuer}]`,
+identity self); the request is marked allowed only when the computer kept it, else it stays waiting with the computer's words. Refuse keeps
+nothing. Only a member asks, only an owner of the team's organization decides, once. The requests are the plugin's own `shareRequest` rows,
+made by the migration every start runs. /grants is a `signed_in` route: a GET with no session is sent to `/sign-in?next=/grants`
+(server.mjs, pages.mjs `signInFirst`). test/share-requests.test.mjs proves asking, listing, Allow with the owner's pass and the keep's exact
+input at a stand-in door, Refuse, a door that refuses, and who may ask and decide.
+
+Invitations are the plugin's own. Only the person whose proven address an invitation names may see, accept or decline it
+(`requireEmailVerificationOnInvitation`); a sign-in by email code proves the address. `settings.teams.invitation_url` (null: none)
+names the screen where invitations are accepted; while it is set, the plugin's `sendInvitationEmail` sends each invitation through
+the sign-in's own email sender (`email-words.json` kind `invitation`), linking that screen with `?invitation=<id>`. A send the sender
+refused answers the inviter `EMAIL_NOT_SENT`, as the other mail paths do, and the invitation stays. The Teams screen
+(`tool:invite-people-to-a-team`, card in tools/invite-people-to-a-space-by-link-email-address) is `web/teams-guide.ts`, drawn by
+`web/account-screen-mount.tsx` when the card's input says `screen: "teams"`. The sign-in answers the same work at its own page `/teams`
+(pages/sections/teams.html, filled by pages/sign-in-client.mjs with the same planner and words), which is the address an invitation email
+links and the one a person reaches in a browser. test/team-invitations.test.mjs proves an owner making a
+team and inviting a test address, the email's link, the proven invitee joining and the team id in their next pass.
 
 ## Removing a user
 

@@ -23,7 +23,7 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { PersonTag } from '../../../../ui/show/person-tag/PersonTag';
 import { ProviderMark, providerIconRegistry } from '../../../../ui';
 import providerNames from './activity-providers.json';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { refusal } from './failure';
 import { openScreen, openScreenOn } from './open-screen';

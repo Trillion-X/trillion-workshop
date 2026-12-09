@@ -501,6 +501,51 @@
           "placement:small-container"
         ],
         "maker": "maker:workflows",
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "sources": [
+                {
+                  "id": "source:synthetic",
+                  "text": "Return the version.\nA story.",
+                  "identity": "1f:170da0e7ce0f7a882c86e0bb95f56541c49696ab2e082b7c6fc4af45d83b52ac"
+                }
+              ],
+              "pieces": [
+                {
+                  "id": "piece:one",
+                  "source_id": "source:synthetic",
+                  "source_identity": "1f:170da0e7ce0f7a882c86e0bb95f56541c49696ab2e082b7c6fc4af45d83b52ac",
+                  "text": "Return the version.",
+                  "identity": "1f:e576a9df6331956bc7e6f530783707c579e30c4d07de1d037c703459b3045d76",
+                  "location": "synthetic.txt:1"
+                }
+              ],
+              "steps": [
+                {
+                  "id": "step:one",
+                  "when": "A version is required.",
+                  "do": "Run node --version and submit stdout.",
+                  "submit": {
+                    "type": "object",
+                    "properties": { "stdout": { "type": "string" } },
+                    "required": ["stdout"]
+                  },
+                  "done_when": "stdout contains the version.",
+                  "good_answer": "Passes: stdout is v24.0.0. Fails: stdout is empty.",
+                  "if_missing": "If node is absent, submit its command-not-found error.",
+                  "why": "The executable readback identifies its current version.",
+                  "came_from": ["piece:one"],
+                  "source_versions": { "piece:one": "1f:e576a9df6331956bc7e6f530783707c579e30c4d07de1d037c703459b3045d76" },
+                  "part_of": ["branch:synthetic"],
+                  "position": 0
+                }
+              ]
+            }
+          }
+        ],
         "provenance": {
           "source": "Imports the public tools/check-against-a-persons-rules-and-verdicts/do-work/piece-sweep.mjs sweep through the shared workflow anatomy and content identity owners; source qualification is recorded in ports/source-coverage.json."
         }

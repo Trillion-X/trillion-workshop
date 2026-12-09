@@ -101,7 +101,7 @@ def execute(payload: dict, allow_writes: bool = False) -> dict:
     root = Path(argv[1])
     stdout = io.StringIO()
     stderr = io.StringIO()
-    old_cwd = Path.cwd()
+    old_cwd = Path(os.environ.get("WF_WORK_PLACE") or ".").resolve()
     try:
         os.chdir(root)
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):

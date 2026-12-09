@@ -8,8 +8,8 @@
 //
 //   node do-work/critique-a-page.mjs [--url <page>] [--pages-from <sitemap url> [--skip /prefix,/prefix]] --out <folder>
 //   [--fresh-within-days N | '{"/path": N}'] [--demo-url-pattern <regex>] [--rules <file>] [--browser chromium, or BROWSER_EXECUTABLE]
-//   prints one JSON line: { said, pages, findings_count, findings: [{ url, rule, width, says, text?, selector?, rect?, picture }],
-//   pictures: [{ url, width, picture, findings }] }
+//   prints one JSON line: { result: { said, pages, findings_count, findings: [{ url, rule, width, says, text?, selector?, rect?, picture }],
+//   pictures: [{ url, width, picture, findings }] } }
 //
 // Non-negotiable invariants
 //   1. What counts as broken, and every threshold and selector, is DATA (read-data/page-craft-rules.json); each
@@ -315,4 +315,4 @@ report.findings_count = report.findings.length;
 // One line a person reads first: how many findings on how many pages, the worst page named.
 const byPage = Object.entries(report.findings.reduce((counts, item) => ({ ...counts, [item.url]: (counts[item.url] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
 report.said = fill(report.findings_count ? craft.said_findings : craft.said_none, { findings: report.findings_count, pages: pages.length, worst: byPage[0]?.[0] ?? '' });
-process.stdout.write(`${JSON.stringify(report)}\n`);
+process.stdout.write(`${JSON.stringify({ result: report })}\n`);

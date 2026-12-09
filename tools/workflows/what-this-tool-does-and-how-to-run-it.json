@@ -1884,10 +1884,12 @@
         "input_schema": {"type":"object","required":["pages","engines"],"properties":{"pages":{"type":"array","minItems":1,"items":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"questions":{"type":"array","minItems":1,"items":{"type":"string"},"description":"Questions this exact page answers; otherwise shared questions must be supplied."},"canonical_url":{"type":"string","format":"uri","description":"Canonical address observed from the page; include only when checked."},"verified_redirects":{"type":"array","items":{"type":"string","format":"uri"},"description":"Redirect addresses actually observed while reaching this page."}}}},"questions":{"type":"array","minItems":1,"items":{"type":"string"},"description":"Shared questions planned for every page that does not provide its own questions."},"engines":{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string"},{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"address":{"type":"string","format":"uri"}}}]}},"observations":{"type":"array","items":{"type":"object","required":["page_url","question","engine","status"],"properties":{"page_url":{"type":"string","format":"uri"},"question":{"type":"string"},"engine":{"x-not-a-program-because": "The name of the search engine an observation came from; nothing runs it.", "type":"string"},"status":{"enum":["observed","unavailable","not-run"]},"observed_at":{"type":"string"},"locale":{"type":["string","null"]},"mode":{"type":["string","null"]},"source":{"type":["string","null"]},"answer":{"type":"string"},"citations":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}}}}}},
         "output_schema": {"type":"object","required":["planned","measured","cited","not_cited","unknown","citation_rate","cells"],"properties":{"planned":{"type":"object","required":["pages","questions","engines","cells"],"properties":{"pages":{"type":"integer"},"questions":{"type":"integer"},"engines":{"type":"integer"},"cells":{"type":"integer"}}},"measured":{"type":"integer"},"cited":{"type":"integer"},"not_cited":{"type":"integer"},"unknown":{"type":"integer"},"citation_rate":{"type":["number","null"]},"cells":{"type":"array","items":{"type":"object","required":["cell_id","page_url","question","engine","status","citation"],"properties":{"cell_id":{"type":"string"},"page_url":{"type":"string"},"question":{"type":"string"},"engine":{"type":"string"},"status":{"enum":["observed","unavailable","not-run"]},"citation":{"type":["boolean","null"]},"observed_at":{"type":"string"},"locale":{"type":["string","null"]},"mode":{"type":["string","null"]},"source":{"type":["string","null"]},"answer":{"type":"string"},"citations":{"type":"array","items":{"type":"string"}},"reason":{"type":["string","null"]}}}}}},
         "invoke": {"kind":"container","workdir":"/work","stdout":"json","run":["/usr/local/bin/node","/opt/workflows/do-work/measure-citation-coverage.mjs"],"stdin":{"fill":{"from":"input"}},"files":{"package_files":{"package":"workflows","paths":["do-work/measure-citation-coverage.mjs","read-data/citation-coverage.mjs"],"at":"/opt/workflows"}}},
+        "result_selector": "$",
         "needs":{"expected_seconds":5,"network_egress":false,"memory_mb":128},
         "licence_class":"licence:permissive",
         "placements":["placement:small-container"],
         "maker":"maker:workflows",
+        "verify":[{"kind":"sample-run","input":{"pages":[{"url":"https://example.com/a"}],"questions":["What is A?"],"engines":["engine-one"],"observations":[{"page_url":"https://example.com/a","question":"What is A?","engine":"engine-one","status":"observed","observed_at":"2026-10-31T18:00:00-06:00","answer":"A is useful.","citations":["https://example.com/a"]}]}}],
         "provenance":{"source":"tools/workflows/read-data/citation-coverage.mjs: complete planned matrix and exact checked page URL identities"}
       }
     },
@@ -2159,6 +2161,9 @@
           "source_tree": {
             "env": "WF_WORKSHOP_PLACE"
           },
+          "installed_store": {
+            "env": "WF_INSTALLED_ARTEFACTS"
+          },
           "programs": {
             "wf": {
               "fetch": {
@@ -2206,6 +2211,7 @@
             "runs": "party"
           }
         },
+        "result_selector": "$",
         "wakes": [
           {
             "id": "a-workflow-was-chosen",
@@ -2432,7 +2438,39 @@
           "placement:small-container"
         ],
         "maker": "maker:workflows",
-        "verify": [],
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "run": "sample-run",
+              "definition": {
+                "id": "workflow:sample",
+                "name": "Sample",
+                "kind": "workflow",
+                "is_active": true,
+                "version": 1,
+                "steps": [
+                  {
+                    "id": "say",
+                    "kind": "ask",
+                    "config": {
+                      "name": "ai",
+                      "do": "Say hello.",
+                      "submit": {
+                        "type": "object",
+                        "properties": { "words": { "type": "string" } },
+                        "required": ["words"]
+                      }
+                    }
+                  }
+                ],
+                "edges": []
+              }
+            },
+            "output_selector": "$.result.status",
+            "equals": "paused"
+          }
+        ],
         "provenance": {
           "source": "trillion-rust/tools/workflow-host (wf woken) over trillion-rust/tools/workflows/crates/workflow-component: workflow-core through workflow-engine, walked in one process"
         }
@@ -2726,7 +2764,6 @@
               "from": "input"
             }
           },
-          "result_selector": "$.result",
           "files": {
             "package_files": [
               {
@@ -2741,7 +2778,21 @@
               }
             ]
           }
-        }
+        },
+        "result_selector": "$",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "items": [
+                {
+                  "cite": "example-repo/tools/git-changes/show/mount-git-worktree.tsx:21@434ee11fd0",
+                  "quote": "mountReactSurface"
+                }
+              ]
+            }
+          }
+        ]
       }
     },
     {

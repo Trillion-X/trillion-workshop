@@ -1,14 +1,9 @@
+// The client health issue's work and its book. Since Nov 19 2026 (50f06a148c) the issue takes its record as input and answers
+// the write to keep, with no door object: that contract (reportClientHealthIssue, one task and one record kept once) is tested by
+// its owner, tools/keep-record-books-by-kind/test/client-health.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openRecordsDoor } from '../tools/records-door/read-data/records-door.mjs';
-import { startFakeDoor } from '../tools/records-door/test/fake-door.mjs';
-// The real produced-task owner (tools/plan-tasks-and-todo-lists task-moves.mjs prepareProducedTask) is a required host dependency, currently not published on Workshop main.
-// This synthetic binding lets these tests check the port's atomic door boundary without claiming host adoption.
-const prepareProducedTask = (input, now) => ({
-  id: `record:calendar-task:${input.key}`, type: 'calendar-task', expected: null,
-  value: { title: input.title, description: input.description, status: 'To do', assignees: [], sent_by: null, producer: input.source, sent_at: now.toISOString() },
-});
-import { clientHealthWork, clientHealthBookName, reportClientHealthIssue, makeClientHealthIssue } from '../tools/keep-record-books-by-kind/read-data/client-health.mjs';
+import { clientHealthWork, makeClientHealthIssue } from '../tools/keep-record-books-by-kind/read-data/client-health.mjs';
 
 // Deliberately synthetic row data. Production configuration is read from the operator's lists.
 const settings = {
@@ -20,7 +15,6 @@ const settings = {
 };
 const issue = { key: 'client_load|browser|/lists|request', kind: 'client_load',
   facts: { surface: 'app', path: '/lists', shell: 'browser', category: 'request' } };
-const rights = ['client-health', 'calendar-task'].map(kind => ({ kind, operations: ['records:read', 'records:write'] }));
 
 test('the original issue key and allowlists preserve stable, private work', () => {
   const first = clientHealthWork({ ...issue, count: 1 }, settings);
@@ -31,33 +25,7 @@ test('the original issue key and allowlists preserve stable, private work', () =
   assert.throws(() => clientHealthWork({ ...issue, kind: 'undeclared' }, settings), /Invalid client health issue/);
 });
 
-test('concurrent reports keep one produced task and one issue in an atomic door write', async () => {
-  const fake = await startFakeDoor({ rights });
-  try {
-    const door = openRecordsDoor({ descriptor: fake.descriptor });
-    const context = { door, settings, prepareProducedTask };
-    const reports = await Promise.all(Array.from({ length: 8 }, (_, count) => reportClientHealthIssue(
-      { ...context, requestKey: `independent-report-${count}` }, { ...issue, count })));
-    assert.equal(new Set(reports.map(result => result.handoff_id)).size, 1);
-    assert.equal(fake.kept.size, 2);
-    const work = clientHealthWork(issue, settings);
-    const kept = fake.kept.get(clientHealthBookName(work)).value;
-    assert.equal(kept.handoff_id, reports[0].handoff_id);
-    const job = fake.kept.get(kept.handoff_id).value;
-    assert.equal(job.title, work.said);
-    assert.equal(job.description, work.job);
-    assert.equal(job.sent_by, null);
-    assert.deepEqual(job.producer, { kind: 'client-health', ref: clientHealthBookName(work) });
-  } finally { await fake.close(); }
-});
-
-test('refused work does not mark an issue as handed; retry completes both records', async () => {
-  const fake = await startFakeDoor({ rights: rights.slice(0, 1) });
-  try {
-    const door = openRecordsDoor({ descriptor: fake.descriptor });
-    await assert.rejects(reportClientHealthIssue({ door, settings, prepareProducedTask }, issue), { code: 'current_workspace_rights_refused' });
-    assert.equal(fake.kept.size, 0);
-  } finally { await fake.close(); }
+test('a refused hand-off does not mark an issue as handed; a retry hands it once', async () => {
   const kept = new Map();
   let busy = true, hands = 0;
   const owner = makeClientHealthIssue({ settings, list: () => [...kept.values()], put: (key, value) => kept.set(key, value),

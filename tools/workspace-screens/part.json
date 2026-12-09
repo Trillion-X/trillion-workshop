@@ -1,12 +1,44 @@
 {
+  "workspace_pages": {
+    "shell": {
+      "folder": "web",
+      "parts_plugin": "scripts/parts-are-tools.mjs",
+      "parts_declaration": "scripts/parts-are-tools.json"
+    },
+    "outputs": [
+      {
+        "file": "menu-bar.mjs",
+        "source": "web/src/workspace/alone-page.tsx",
+        "page": true
+      },
+      {
+        "file": "menu-bar-boot.mjs",
+        "source": "show/menu-bar-boot.ts"
+      },
+      {
+        "file": "screens-together.mjs",
+        "source": "web/src/workspace/screen-own-arrangement.ts"
+      }
+    ],
+    "page_once": [
+      "web/src/workspace/records-source.ts",
+      "web/src/workspace/records.ts",
+      "web/src/workspace/api.ts",
+      "web/src/workspace/open-screen.ts",
+      "web/src/workspace/screen-runner.ts",
+      "web/src/workspace/host-channel.ts",
+      "web/src/workspace/store-changes.ts"
+    ],
+    "address_aliases": {
+      "#workspace-records": "web/src/workspace/records.ts"
+    }
+  },
   "roles": { "first-answers": "first-answers.json" },
   "exports": { "first-answers.json": "web/src/workspace/first-answers.json" },
   "imported_by": [
     "Trillion-X/trillion-apps"
   ],
-  "public": [
-    "web/src/"
-  ],
+  "public": [],
   "offers": [
     {
       "kind": "ai-tool-descriptor",
@@ -298,6 +330,7 @@
           "id": "trillion.get-started",
           "surface_id": "trillion.get-started",
           "control": "screens.get-started",
+          "keeps_last_good_answer": true,
           "kind": "placeable-surface",
           "sidebar_settings": {
             "remove_from_list": false,

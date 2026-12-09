@@ -31,7 +31,7 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { loadScreen, mountScreenState } from '../../../../ui/show/screen-state';
 import type { GuideRow, GuideSection } from '../../../../ui/show/coss/guide';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { recordFilter } from '../../../../workspace-screens/web/src/workspace/record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson, postJsonByKey } from '../../../../workspace-screens/web/src/workspace/api';
 import { askFor, refusal } from '../../../../workspace-screens/web/src/workspace/failure';
 import { goTo, openFile } from '../../../../workspace-screens/web/src/workspace/open-screen';

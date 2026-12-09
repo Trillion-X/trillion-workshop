@@ -70,6 +70,13 @@ test('a team member carries the team id in every pass and, taken out of the team
   const org = await ok(await call('/organization/create', { cookie: jane.cookie, body: { name: 'Janes people', slug: 'janes-people' } }));
   const team = await ok(await call('/organization/create-team', { cookie: jane.cookie, body: { name: 'Editors', organizationId: org.id } }));
   const invitation = await ok(await call('/organization/invite-member', { cookie: jane.cookie, body: { email: 'jeff@example.test', role: 'member', organizationId: org.id } }));
+  const unproven = await call('/organization/accept-invitation', { cookie: jeff.cookie, body: { invitationId: invitation.id } });
+  assert.equal(unproven.status, 403, 'an invitation is accepted only from a proven address (requireEmailVerificationOnInvitation)');
+  // Jeff proves his address (a sign-in by code would; team-invitations.test.mjs walks that), then accepts.
+  await pool.query('update "user" set "emailVerified" = true where id = $1', [jeff.user.id]);
+  // A new sign-in, so the session's cached user says the address is proven.
+  const again = await call('/sign-in/email', { body: { email: 'jeff@example.test', password: 'scratch-password-123' } });
+  jeff.cookie = again.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   await ok(await call('/organization/accept-invitation', { cookie: jeff.cookie, body: { invitationId: invitation.id } }));
   const jeffsAi = await aiOf(jeff);
   assert.deepEqual(claims(await accessTokenOf(jeff, jeffsAi))[CLAIM], [], 'in the organization but in no team yet');
@@ -83,6 +90,29 @@ test('a team member carries the team id in every pass and, taken out of the team
   await ok(await call('/organization/remove-team-member', { cookie: jane.cookie, body: { teamId: team.id, userId: jeff.user.id, organizationId: org.id } }));
   assert.deepEqual(claims(await accessTokenOf(jeff, jeffsAi))[CLAIM], []);
   assert.deepEqual(claims(await sessionJwt(jeff))[CLAIM], []);
+});
+
+test('a team member carries the owners of the teams they are in (the people who shared with them), and a person in no team carries none', async () => {
+  const OWNERS = settings.teams.owners_claim;
+  assert.equal(OWNERS, 'team_owners');
+  const ann = await signUp('ann@example.test');
+  const bob = await signUp('bob@example.test');
+  const org = await ok(await call('/organization/create', { cookie: ann.cookie, body: { name: 'Anns pursuit', slug: 'anns-pursuit' } }));
+  const team = await ok(await call('/organization/create-team', { cookie: ann.cookie, body: { name: 'Shared with', organizationId: org.id } }));
+  const invitation = await ok(await call('/organization/invite-member', { cookie: ann.cookie, body: { email: 'bob@example.test', role: 'member', organizationId: org.id } }));
+  await pool.query('update "user" set "emailVerified" = true where id = $1', [bob.user.id]);
+  const again = await call('/sign-in/email', { body: { email: 'bob@example.test', password: 'scratch-password-123' } });
+  bob.cookie = again.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  await ok(await call('/organization/accept-invitation', { cookie: bob.cookie, body: { invitationId: invitation.id } }));
+  const bobsAi = await aiOf(bob);
+  assert.deepEqual(claims(await accessTokenOf(bob, bobsAi))[OWNERS], [], 'in the organization but in no team: no owner is named');
+  await ok(await call('/organization/add-team-member', { cookie: ann.cookie, body: { teamId: team.id, userId: bob.user.id, organizationId: org.id } }));
+  const access = claims(await accessTokenOf(bob, bobsAi));
+  assert.deepEqual([access[CLAIM], access[OWNERS]], [[team.id], [ann.user.id]], 'the owner, never the member, is named');
+  assert.deepEqual(claims(await sessionJwt(bob))[OWNERS], [ann.user.id]);
+  assert.deepEqual(claims(await sessionJwt(alone))[OWNERS], []);
+  await ok(await call('/organization/remove-team-member', { cookie: ann.cookie, body: { teamId: team.id, userId: bob.user.id, organizationId: org.id } }));
+  assert.deepEqual(claims(await accessTokenOf(bob, bobsAi))[OWNERS], [], 'taken out of the team: no pass signed after names the owner');
 });
 
 test('the claim carries at most settings.teams.most ids, the newest', async () => {

@@ -27,7 +27,7 @@
  * Usage: node do-work/make-pictures-and-sounds.mjs --style <style id> [--out <folder>] [--work <folder>] [--relay <file>] [--settings <file>] < input.json
  *   input.json is the tool's input: { video?, at?, <text, number and list fields>..., count? } (the style's input_schema).
  *   --settings is a JSON object of the person's settings for this computer, laid over the maker's and the style's.
- * Output (stdout, last line, JSON): { style, makes, count, made: [{ name, media_type, bytes }], failed: [{ error }] }
+ * Output (stdout, last line, JSON): { result: { style, makes, count, made: [{ name, media_type, bytes }], failed: [{ error }] } }
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, realpathSync } from 'node:fs';
@@ -332,7 +332,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const result = await makeStyle({ rows, styleId, input, outDir, workDir: args.get('work') ?? 'making', personSettings, deps: { relayPath: args.get('relay') ?? null } });
     if (!result.made.length) throw new Error(result.failed[0]?.error ?? 'Nothing was made.');
     const style = rows.styles.get(styleId);
-    process.stdout.write(`${JSON.stringify({ style: styleId, makes: style.makes, count: result.made.length, made: result.made.map(item => ({ name: basename(item.file), media_type: item.media_type, bytes: item.bytes, ...(item.about ? { about: item.about } : {}) })), failed: result.failed })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { style: styleId, makes: style.makes, count: result.made.length, made: result.made.map(item => ({ name: basename(item.file), media_type: item.media_type, bytes: item.bytes, ...(item.about ? { about: item.about } : {}) })), failed: result.failed } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

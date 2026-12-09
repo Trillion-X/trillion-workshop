@@ -219,6 +219,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": true,
@@ -249,6 +250,17 @@
       "at_least": 0,
       "at_most": {
        "output_selector": "$.result.duration"
+      }
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "count": 3
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf \"{\\\"streams\\\":[{\\\"codec_type\\\":\\\"video\\\"},{\\\"codec_type\\\":\\\"audio\\\"}],\\\"format\\\":{\\\"duration\\\":\\\"3\\\"}}\\n\"",
+       "ffmpeg": "case \"$*\" in *f32le*) head -c 44100 /dev/zero; i=0; while [ $i -lt 2048 ]; do printf \"\\000\\000\\200\\077\"; i=$((i+1)); done; head -c 44100 /dev/zero;; *signalstats*) awk \"BEGIN{for(i=0;i<36;i++){v=(i==6)?40:1; printf \\\"frame:%d pts:%d pts_time:%.3f\\nlavfi.signalstats.YAVG=%.3f\\n\\\", i, i, i/12, v}}\";; esac"
       }
      }
     ]
@@ -424,6 +436,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": true,
@@ -442,6 +455,17 @@
       "kind": "output-number-within",
       "output_selector": "$.result.from",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "detector": "sound-and-motion"
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf \"{\\\"streams\\\":[{\\\"codec_type\\\":\\\"video\\\"},{\\\"codec_type\\\":\\\"audio\\\"}],\\\"format\\\":{\\\"duration\\\":\\\"3\\\"}}\\n\"",
+       "ffmpeg": "case \"$*\" in *f32le*) head -c 44100 /dev/zero; i=0; while [ $i -lt 2048 ]; do printf \"\\000\\000\\200\\077\"; i=$((i+1)); done; head -c 44100 /dev/zero;; *signalstats*) awk \"BEGIN{for(i=0;i<36;i++){v=(i==6)?40:1; printf \\\"frame:%d pts:%d pts_time:%.3f\\nlavfi.signalstats.YAVG=%.3f\\n\\\", i, i, i/12, v}}\";; esac"
+      }
      }
     ]
    }
@@ -619,6 +643,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -637,6 +662,15 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "printf \"frame pts_time:3\\nframe pts_time:5\\n\" >&2"
+      }
      }
     ]
    }
@@ -836,6 +870,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -854,6 +889,16 @@
       "kind": "output-number-within",
       "output_selector": "$.result.duration",
       "at_least": 0.01
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffprobe": "echo 7",
+       "ffmpeg": "printf \"[silencedetect @ 0x1] silence_start: 2\\n[silencedetect @ 0x1] silence_end: 4 | silence_duration: 2\\n\" >&2"
+      }
      }
     ]
    }
@@ -1019,6 +1064,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -1037,6 +1083,15 @@
       "kind": "output-number-within",
       "output_selector": "$.result.count",
       "at_least": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4"
+      },
+      "stand_in_programs": {
+       "ffmpeg": "i=0; while [ $i -lt 4 ]; do j=0; while [ $j -lt 220 ]; do printf \"\\377\\177\"; j=$((j+1)); done; head -c 21610 /dev/zero; i=$((i+1)); done"
+      }
      }
     ]
    }
@@ -1128,8 +1183,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1357,6 +1411,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -1390,6 +1445,22 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -1455,8 +1526,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -1668,6 +1738,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -1701,6 +1772,19 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "from": 2,
+       "to": 4,
+       "speed": 0.5
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -1934,8 +2018,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2146,6 +2229,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -2179,6 +2263,30 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "transcript": {
+        "words": [
+         { "text": "Fresh", "start": 4.2, "end": 4.6 },
+         { "text": "bread", "start": 4.6, "end": 5 },
+         { "text": "daily.", "start": 5, "end": 5.6 }
+        ]
+       },
+       "style": "white-words-light-up"
+      },
+      "stand_in_programs": {
+       "ffprobe": "printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":240},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n'",
+       "ffmpeg": "for last; do :; done; printf 'stand-in video' > \"$last\""
+      }
      }
     ]
    }
@@ -2433,8 +2541,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2559,7 +2666,13 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://registry.npmjs.org/@ffmpeg-installer/linux-x64/-/linux-x64-4.1.0.tgz",
+         "version": "4.1.0",
+         "archive": "tgz",
+         "blake3": "4a0fcc33b20b4e007dbf32d00e14432fddb438b04f9b32bd0e8537f325334f9d",
+         "bytes": 23070854,
+         "executable": "ffmpeg",
+         "checked_against": "https://registry.npmjs.org/@ffmpeg-installer/linux-x64/4.1.0"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2586,7 +2699,13 @@
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://registry.npmjs.org/ffprobe-static/-/ffprobe-static-3.1.0.tgz",
+         "version": "3.1.0",
+         "archive": "tgz",
+         "blake3": "25ce2804d5381cef0296bf5e80999c85fd403cac9b30db09ea5bab3c367da1eb",
+         "bytes": 121756431,
+         "executable": "bin/linux/x64/ffprobe",
+         "checked_against": "https://registry.npmjs.org/ffprobe-static/3.1.0"
         },
         "linux-aarch64": {
          "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
@@ -2670,6 +2789,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -2703,6 +2823,32 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "from": 3.5,
+       "to": 6,
+       "transcript": {
+        "words": [
+         { "text": "Fresh", "start": 4.2, "end": 4.6 },
+         { "text": "bread", "start": 4.6, "end": 5 },
+         { "text": "daily.", "start": 5, "end": 5.6 }
+        ]
+       },
+       "transcript_from": 0
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *clip.mp4*) length=2.5;; *) length=7;; esac; printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":240},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"%s\"}}\\n' \"$length\"",
+       "ffmpeg": "for last; do :; done; printf 'stand-in video' > \"$last\""
+      }
      }
     ]
    }
@@ -2768,8 +2914,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -2989,6 +3134,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -3017,6 +3163,20 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "videos": ["left.mp4", "right.mp4"],
+       "layout": "h",
+       "seconds": 4,
+       "width": 640,
+       "height": 180
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3099,8 +3259,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3290,6 +3449,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 300,
      "network_egress": true,
@@ -3318,6 +3478,30 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "files": [
+        {
+         "name": "source.mp4",
+         "identity": "source.mp4",
+         "bytes": 1000
+        }
+       ],
+       "edl": {
+        "spine": {
+         "segments": [
+          { "kind": "clip", "id": "a", "source": "source.mp4", "in": 0, "out": 2 },
+          { "kind": "clip", "id": "b", "source": "source.mp4", "in": 4, "out": 6.5, "speed": 2 }
+         ]
+        }
+       }
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3562,8 +3746,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3742,6 +3925,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": true,
@@ -3770,6 +3954,18 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "at": 3.5,
+       "width": 160
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -3818,8 +4014,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -3939,6 +4134,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 60,
      "network_egress": true,
@@ -3967,6 +4163,24 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "edl": {
+        "encode": { "width": 1920, "height": 1080, "fps": 30 },
+        "spine": {
+         "segments": [
+          { "kind": "clip", "id": "a", "source": "/Volumes/Footage/bakery-day.mp4", "in": 0, "out": 2 },
+          { "kind": "clip", "id": "b", "source": "/Volumes/Footage/bakery-day.mp4", "in": 4, "out": 6.5 }
+         ]
+        }
+       },
+       "title": "Bakery reel",
+       "source_metadata": {
+        "/Volumes/Footage/bakery-day.mp4": { "fps": 30, "duration": 12, "width": 1920, "height": 1080, "has_audio": true }
+       }
+      }
      }
     ]
    }
@@ -4508,8 +4722,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -4717,6 +4930,7 @@
       }
      }
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 120,
      "network_egress": false,
@@ -4732,6 +4946,11 @@
      "source": "media-composition/do-work/blur-faces-not-agreed.py"
     },
     "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), and a real picture of faces in the person's files with a clear picture of each agreed person: a stand-in program would not run the detector or recognizer the answer is about",
+      "proved_on": null
+     },
      {
       "kind": "output-number-within",
       "output_selector": "$.result.width",
@@ -4832,8 +5051,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5049,6 +5267,7 @@
       }
      }
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 600,
      "network_egress": false,
@@ -5064,6 +5283,11 @@
      "source": "media-composition/do-work/blur-faces-not-agreed.py"
     },
     "verify": [
+     {
+      "kind": "needs-a-machine",
+      "requires": "a computer with the face-model files (YuNet face_detection_yunet_2023mar.onnx and SFace face_recognition_sface_2021dec.onnx) laid in models/faces and the CAM++ voice model in models/campplus-voice, numpy, onnxruntime and Pillow in a Python 3 environment (the default test environment is not set up here), ffmpeg and ffprobe, and a real video in the person's files whose faces and voices the models can tell apart: a stand-in program would not run the detector or recognizer the answer is about",
+      "proved_on": null
+     },
      {
       "kind": "output-number-within",
       "output_selector": "$.result.frames",
@@ -5359,8 +5583,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5557,6 +5780,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -5590,6 +5814,27 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "sounds": [
+        {
+         "file": "music.wav",
+         "label": "Music",
+         "start": 0,
+         "volume": 0.3,
+         "fade_in": 1,
+         "fade_out": 1,
+         "duck": true
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -5710,8 +5955,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -5901,6 +6145,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -5934,6 +6179,29 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "pictures": [
+        {
+         "file": "logo.png",
+         "label": "Logo",
+         "start": 1,
+         "to": 4,
+         "x": 0.85,
+         "y": 0.12,
+         "size": 0.2,
+         "opacity": 0.9,
+         "fade_in": 0.3
+        }
+       ]
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -6381,8 +6649,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -6637,6 +6904,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -6758,6 +7026,20 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "looks": ["golden-hour", "film-grain"],
+       "brightness": 0.05,
+       "contrast": 1.1,
+       "warmth": 0.2
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }
@@ -6805,8 +7087,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -7009,6 +7290,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 240,
      "network_egress": true,
@@ -7042,6 +7324,18 @@
        "output_selector": "$.result.bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "video": "source.mp4",
+       "match_to": "reference.mp4",
+       "match_at": 8
+      },
+      "stand_in_programs": {
+       "ffprobe": "case \"$*\" in *csv=s=x:p=0*) echo 320x180;; *width,height*csv=p=0*) echo 320,180;; *csv=p=0*) echo 7;; *) printf '{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":180},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"7\"}}\\n';; esac",
+       "ffmpeg": "for last; do :; done; case \"$last\" in -) head -c 9216 /dev/zero;; *) printf 'stand-in video' > \"$last\";; esac"
+      }
      }
     ]
    }

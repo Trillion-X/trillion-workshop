@@ -17,8 +17,11 @@ export function namecheapWorld(records, { text = false, omitted = [] } = {}) {
   const state = { records, omitted, calls: [], saves: [], deletes: [] };
   const call = async run => {
     assert.equal(run.address, provider.base, 'the engine call names the provider address');
-    const name = run.tool.slice('mcp.namecheap.com/'.length), args = run.input;
-    assert.equal(run.tool, `mcp.namecheap.com/${name}`);
+    // The real server lists only its wrapper tools: a tool runs as { tool, arguments } sent to the wrapper its kind names.
+    const wrapper = run.tool.slice('mcp.namecheap.com/'.length);
+    assert.ok(['catalog_execute_read', 'catalog_execute_write', 'catalog_execute_sensitive_write'].includes(wrapper), `${wrapper} is not a tool the server lists`);
+    const name = run.input.tool, args = run.input.arguments;
+    assert.equal(wrapper, { domains_list: 'catalog_execute_read', dns_records_get: 'catalog_execute_read', dns_records_save: 'catalog_execute_write', dns_records_delete: 'catalog_execute_sensitive_write' }[name]);
     state.calls.push(name);
     let result;
     if (name === 'domains_list') result = { items: args.domain === zone ? [{ name: zone }] : [], total: args.domain === zone ? 1 : 0 };

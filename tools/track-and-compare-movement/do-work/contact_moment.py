@@ -52,7 +52,7 @@ def moments_between(clip_path, t0, t1, finder, *, sound=None, motion=True, count
     ran = subprocess.run(argv, capture_output=True, text=True, check=False)
     if ran.returncode != 0:
         raise RuntimeError((ran.stderr or "the finder failed").strip().splitlines()[-1])
-    return json.loads(ran.stdout.strip().splitlines()[-1])["moments"]
+    return json.loads(ran.stdout.strip().splitlines()[-1])["result"]["moments"]
 
 
 def motion_matters(moments, t0, t1, wrist_peak, tolerance_s):

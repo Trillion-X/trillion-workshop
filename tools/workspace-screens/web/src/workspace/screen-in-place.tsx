@@ -14,8 +14,8 @@
 
 import * as React from 'react';
 import { SourceBytesScreenMount } from '../../../../ui/show/source-bytes-screen-mount';
-import { placeOfAddress } from './addresses.mjs';
-import surfaces from './screens.mjs';
+import { placeOfAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 const entryLabel = (entry: string) => `package::${String(surfaces.address_label).split('::').at(-1)}::entry-bytes::${entry}`;
 

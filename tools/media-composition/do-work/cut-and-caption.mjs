@@ -21,7 +21,7 @@
  * `--transcript-from` is where in the video the transcript's zero is: 0 for a transcript of the whole video, the
  * cut's start for a transcript of the cut's own audio.
  * Without --from and --to the whole video is kept (captioning a finished clip).
- * Prints the measured render (render-an-edit.mjs) with the expected length and the caption count on its last line.
+ * Prints { result } on its last line: the measured render (render-an-edit.mjs) with the expected length, the rate and the caption count.
  */
 import { execFileSync } from 'node:child_process';
 import { captionLinesForCut, wordsOf } from '../read-data/caption-lines.ts';
@@ -106,7 +106,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
       mbps = rendered.bytes * 8 / rendered.duration_seconds / 1e6;
     }
     if (preview && mbps > PREVIEW_MAX_MBPS) throw new Error(`The preview is ${mbps.toFixed(2)} Mbps, over the ${PREVIEW_MAX_MBPS} Mbps a preview may be; it was not handed on.`);
-    process.stdout.write(`${JSON.stringify({ expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...rendered, mbps: Math.round(mbps * 100) / 100, preview, captions: lines.length })}\n`);
+    process.stdout.write(`${JSON.stringify({ result: { expected_duration_seconds: Math.round((to - from) * 1000) / 1000, ...rendered, mbps: Math.round(mbps * 100) / 100, preview, captions: lines.length } })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

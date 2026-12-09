@@ -60,8 +60,8 @@ test('a request with no clone model in the person\'s settings row is refused by 
     }
     assert.deepEqual(s.asked, []);
     const file = path.join(out, 'row.json');
-    writeFileSync(file, JSON.stringify({ clone_model: 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit' }));
-    assert.equal(cloneModelOf({ settings_file: file }), 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit');
+    writeFileSync(file, JSON.stringify({ clone_model: 'mlx-community/Ming-3.0-tts-tiny-bf16' }));
+    assert.equal(cloneModelOf({ settings_file: file }), 'mlx-community/Ming-3.0-tts-tiny-bf16');
     assert.equal(cloneModelOf({ settings: ROW }), 'mlx-community/chatterbox-turbo-8bit');
   } finally { rmSync(out, { recursive: true, force: true }); }
 });

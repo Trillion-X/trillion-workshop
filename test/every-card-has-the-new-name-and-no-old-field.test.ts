@@ -132,6 +132,12 @@ test('the rows a tool-row-source lists use the new fields, from a file that is n
       if (source.kind !== 'tool-row-source') continue;
       const list = isObject(source.list) && isObject(source.list.records) ? source.list.records : null;
       if (list === null) continue;
+      // A source that lists from each account's own kept rows (list.records.own_prefix) has no file here: the engine reads
+      // those rows per account from the person's own vault, as test-helpers/tool-rows.mjs rowsOf reads it.
+      if (list.own_prefix !== undefined) {
+        if (typeof list.own_prefix !== 'string' || !list.own_prefix || typeof list.kind !== 'string') problems.push(`${source.id} list.records has no text own_prefix and kind`);
+        continue;
+      }
       if (typeof list.package !== 'string' || typeof list.kind !== 'string') { problems.push(`${source.id} list.records has no text package and kind`); continue; }
       const named = list.file === undefined ? 'records.json' : list.file;
       if (typeof named !== 'string') { problems.push(`${source.id} list.records.file is not a text`); continue; }

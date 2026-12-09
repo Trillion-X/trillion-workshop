@@ -33,7 +33,7 @@ import { changedRecord, deviceOf, everyRule, quickRule, rulesInForce, showDecisi
 import { decideEvery } from './show-rules-map.mjs';
 import { selfStartingToursMayShow } from './first-use-tour.mjs';
 import { readInputValue, subscribeRecordChanges, updateInputValueDurably } from './records';
-import { loadRowFilterNow } from './record-filter';
+import { loadRowFilterNow } from '../../../../formula-engine/show/record-filter';
 import { readJson } from './api';
 import { onStoreChange } from './store-changes';
 import { answerShowWith, announceShowChange, onShowSpaceMembershipChange, verifiedShowSpaceIds, type ShowAnswer, type ShowAnswerer, type ShowMenu, type ShowThing } from '../../../../ui/show/show-rules/show-of';

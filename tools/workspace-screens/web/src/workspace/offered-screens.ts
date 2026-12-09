@@ -16,7 +16,7 @@
 //      screen reads start only once it is here (no screen ever paints without its look).
 
 import { startRecords } from './records';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { oneRowPerId } from './one-row-per-id.mjs';
 import { pursuitNavigationRows } from './pursuit-navigation-rows.mjs';
 import { conversationNavigationRows } from './conversation-navigation-rows.mjs';

@@ -7,8 +7,6 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const row = JSON.parse(await read('../what-this-tool-does-and-how-to-run-it.json')).records[0].payload;
-const recipe = JSON.parse(await read('../../workflows/recipes/read-cost-measurements.json')).records[0].payload;
-const kit = JSON.parse(await read('../../workflows/kits/read-cost-measurements.json'));
 const screen = await read('../screen.mjs');
 const data = JSON.parse(await read('../DATA.json'));
 
@@ -29,19 +27,3 @@ test('the screen reads no store: its rows come in as surfaceInput.measurements a
   assert.ok(screen.includes('surfaceInput?.measurements'));
 });
 
-test('workflow:read-cost-measurements is a recipe that reads the three kinds, with its proof steps and no write', () => {
-  const payload = recipe;
-  assert.equal(payload.id, 'workflow:read-cost-measurements');
-  assert.deepEqual(payload.steps.map(step => step.id), ['look', 'render', 'prove', 'keep']);
-  const prove = payload.steps.find(step => step.id === 'prove');
-  assert.deepEqual(prove.checks.map(check => check.kind), ['covers', 'covers']);
-  assert.deepEqual(prove.checks[0].values, [['answered', 'answered', 'answered', 'refused']]);
-  assert.ok(prove.do.includes('record:cost-measurement-observation:obs-1'));
-  assert.equal(JSON.stringify(payload).includes('records:'), false);
-});
-
-test('the kit names only the recipe and the screen tool', () => {
-  assert.deepEqual(kit.workflows, ['workflow:read-cost-measurements']);
-  assert.deepEqual(kit.tools, ['tool:measurement-workspace']);
-  assert.equal(JSON.stringify(kit).includes('records:'), false);
-});

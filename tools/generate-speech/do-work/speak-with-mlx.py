@@ -9,9 +9,12 @@
 #                                                             standard input ends: the model is loaded once for all of them
 #
 # A request is one of:
-#   { "say": { text, model, takes, speaker?, lang_code?, reference?, reference_text?, out, loudness } }
-#   (always at the voice's natural pace: the speed a person sets is applied by whoever plays the sound)
-#       -> { out, seconds, sample_rate, took_seconds, first_sound_seconds, peak }
+#   { "say": { text, model, takes, speaker?, lang_code?, reference?, reference_text?, out, loudness, most_chars?,
+#              sentences_per_call?, pause_seconds?, delivery_contract?, delivery? } }
+#   (always at the voice's natural pace: the speed a person sets is applied by whoever plays the sound). With the clone
+#   engine's `delivery_contract` (Ming Tiny) the text may hold its sound tags ([Laughter], [Sigh], ...) and `delivery`
+#   one control (ming_delivery); the text is said `sentences_per_call` sentences a call, joined by `pause_seconds`.
+#       -> { out, seconds, sample_rate, took_seconds, first_sound_seconds, peak, delivery? }
 #   { "reference": { recording, out, hear_model, window, fade_seconds } }
 #       -> { out, text, start, end, seconds }
 #
@@ -20,15 +23,16 @@
 #   2. A cloned voice is only ever made from a reference that ends where a sentence ends, with a pause after it, and
 #      whose words are exactly what is said in it (`reference` picks that window from any recording, heard with
 #      mlx-whisper's word timings). A reference cut mid-sentence makes the model say its last words again before the
-#      text ("Going ...", measured 2026-10-07 with Qwen3-TTS and F5-TTS alike), so no other kind is made here.
+#      text ("Going ...", measured 2026-10-07 with both clone models then tried), so no other kind is made here.
 #   3. The sound is brought to one loudness (`loudness.rms_dbfs`, never above `loudness.peak`): cloned voices come
 #      out about 9 dB quieter than neutral ones, and a peak above full scale would clip (crackle).
 #   4. It answers one request and ends: a Workshop run is contained in its own folder and ends with the run, so no
 #      server outlives it (the product repo kept one resident server per computer on a socket under the person's home).
 #      `lines` is the same within one run: it answers the requests of the run that started it and ends when that run
-#      closes its standard input. Measured 2026-12-02 00:40 CST on this Mac at load average 75-103 (Qwen3-TTS 1.7B bf16,
-#      GPU): loading the model took 13.8 s and each line 14.8-17.7 s, so a model loaded once a line spent about half its
-#      time loading; the 8-bit model said the same lines in 10.7-15.4 s.
+#      closes its standard input. Measured 2026-12-08 10:07 PM CST on this Mac at load average about 42 (Ming-3.0-TTS
+#      Tiny BF16, the one clone engine): the first line, with the model load, took 17.7 s and each later line 5.0-12.9 s,
+#      and a request run `once` spent 29.2 s before its first sound, so a model loaded once a line would spend most of its
+#      time loading.
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import json
@@ -42,11 +46,16 @@ import soundfile as sf
 MODELS = {}
 
 
-def model(name):
-    if name not in MODELS:
-        from mlx_audio.tts.utils import load_model
-        MODELS[name] = load_model(name)
-    return MODELS[name]
+def model(name, strict=False):
+    key = (name, strict)
+    if key not in MODELS:
+        if strict:
+            from mlx_audio.tts import load
+            MODELS[key] = load(name, strict=True)
+        else:
+            from mlx_audio.tts.utils import load_model
+            MODELS[key] = load_model(name)
+    return MODELS[key]
 
 
 def level(audio, loudness):
@@ -60,32 +69,126 @@ def level(audio, loudness):
     return (audio * gain).astype(np.float32)
 
 
-def chunks(text, most):
-    """The text in runs of whole sentences of at most `most` characters (a longer sentence is its own run); the whole text
-    when `most` is not given. A cloned voice said in one generate call can stop before the text ends: a 43-word line lost
-    its last sentence twice (Dec 2 2026)."""
+def chunks(text, most, per_call=None):
+    """The text in runs of whole sentences of at most `most` characters (a longer sentence is its own run) and, when `per_call`
+    is given, at most that many sentences; the whole text when `most` is not given. A cloned voice said in one generate call can
+    stop before the text ends: a 43-word line lost its last sentence twice (Dec 2 2026), and Ming Tiny ends every call at its
+    first sentence end (Dec 8 2026: two sentences of 145 characters in one call came out as the first sentence only)."""
     if not most:
         return [text]
-    runs = []
+    runs, counts = [], []
     for sentence in re.split(r'(?<=[.!?])\s+', text.strip()):
-        if runs and len(runs[-1]) + 1 + len(sentence) <= most:
+        if runs and len(runs[-1]) + 1 + len(sentence) <= most and (not per_call or counts[-1] < per_call):
             runs[-1] += ' ' + sentence
+            counts[-1] += 1
         elif sentence:
             runs.append(sentence)
+            counts.append(1)
     return runs or [text]
+
+
+def ming_delivery(request, contract):
+    """Translate a single delivery mode using the registered engine's contract, not a second voice profile."""
+    delivery = request.get('delivery') or {}
+    allowed = {'task', 'language', 'emotion', 'speed', 'pitch', 'volume', 'style', 'instruct', 'dialect', 'seed', 'use_reference'}
+    unknown = set(delivery) - allowed
+    if unknown:
+        raise ValueError('unsupported delivery fields: ' + ', '.join(sorted(unknown)))
+    language = delivery.get('language', request.get('lang_code', 'en'))
+    if language not in contract['languages']:
+        raise ValueError('unsupported language: ' + str(language))
+    tags = {tag[1:-1].casefold(): tag for tag in contract['tags']}
+    tags.update(contract['aliases'])
+    used = []
+    def correct(match):
+        key = match.group(1).strip().casefold()
+        if key not in tags:
+            raise ValueError('unknown vocal tag: ' + match.group(0))
+        used.append(tags[key])
+        return tags[key]
+    text = re.sub(r'\[([^\[\]]+)\]', correct, request['text'])
+    if '[' in re.sub(r'\[[^\[\]]+\]', '', text) or ']' in re.sub(r'\[[^\[\]]+\]', '', text):
+        raise ValueError('unmatched vocal tag bracket')
+    requested = []
+    if used:
+        requested.append('paralinguistic')
+    if any(k in delivery for k in ('speed', 'pitch', 'volume')):
+        requested.append('basic')
+    for field, task in [('emotion', 'emotion'), ('dialect', 'dialect'), ('style', 'voice_design'), ('instruct', 'freeform')]:
+        if field in delivery:
+            requested.append(task)
+    if len(requested) > 1:
+        raise ValueError('Ming Tiny accepts one delivery task at a time: ' + ', '.join(requested))
+    inferred = requested[0] if requested else ('clone' if language in ('en', 'zh') else 'multilingual')
+    task = delivery.get('task', inferred)
+    if task == 'seed':
+        task = 'clone'
+    if task != inferred:
+        raise ValueError('delivery task does not match its supplied controls: ' + str(task))
+    if task == 'paralinguistic' and language not in ('en', 'zh'):
+        raise ValueError('inline vocal tags require English or Chinese')
+    warnings = []
+    if any(len(re.findall(r'\[[^\[\]]+\]', sentence)) > 1 for sentence in re.split(r'(?<=[.!?。！？])\s*', text)):
+        warnings.append('Multiple vocal tags in one sentence can reduce speaker similarity.')
+    kwargs = {'task': task, 'max_tokens': contract['max_tokens']}
+    if 'seed' in delivery:
+        kwargs['seed'] = int(delivery['seed'])
+    ref = request.get('reference')
+    if task in ('clone', 'multilingual', 'paralinguistic'):
+        if not ref or not (request.get('reference_text') or '').strip():
+            raise ValueError('a voice reference and its exact transcript are required')
+        kwargs.update(ref_audio=ref, ref_text=request['reference_text'], lang_code=language)
+    elif task in ('basic', 'emotion', 'dialect'):
+        if not ref:
+            raise ValueError('a voice reference is required')
+        kwargs['ref_audio'] = ref
+        if task == 'basic':
+            for field in ('speed', 'pitch', 'volume'):
+                value = delivery.get(field, 'medium')
+                if value not in contract[field]:
+                    raise ValueError('unsupported ' + field + ': ' + str(value))
+                kwargs[field] = contract[field][value]
+        elif task == 'emotion':
+            value = delivery['emotion']
+            if value not in contract['emotions']:
+                raise ValueError('unsupported emotion: ' + str(value))
+            kwargs['emotion'] = contract['emotions'][value]
+        else:
+            value = delivery['dialect']
+            if value not in contract['dialects']:
+                raise ValueError('unsupported dialect: ' + str(value))
+            kwargs['dialect'] = value
+    elif task == 'voice_design':
+        kwargs['style'] = delivery['style']
+    elif task == 'freeform':
+        kwargs['instruct'] = delivery['instruct']
+        if ref and delivery.get('use_reference', True):
+            kwargs['ref_audio'] = ref
+    return text, kwargs, {'task': task, 'language': language, 'tags': used, 'warnings': warnings}
 
 
 def say(request):
     started = time.time()
-    tts = model(request['model'])
-    kwargs = {}
-    if request['takes'] == 'reference':
+    contract = request.get('delivery_contract')
+    delivery_info = None
+    if contract:
+        text, kwargs, delivery_info = ming_delivery(request, contract)
+        request = {**request, 'text': text}
+    else:
+        kwargs = {}
+    tts = model(request['model'], strict=bool(contract))
+    if contract:
+        if int(tts.sample_rate) != contract['sample_rate']:
+            raise ValueError('model sample rate differs from its registered contract')
+    elif request['takes'] == 'reference':
         kwargs.update(ref_audio=request['reference'], ref_text=request['reference_text'])
     else:
         kwargs.update(voice=request['speaker'], lang_code=request.get('lang_code', 'a'))
     first = None
     parts = []
-    pieces = chunks(request['text'], request.get('most_chars'))
+    pieces = chunks(request['text'], request.get('most_chars'), request.get('sentences_per_call'))
+    if contract and any(len(piece) > 2 * (request.get('most_chars') or 160) for piece in pieces):
+        raise ValueError('A long sentence exceeds the bounded speech chunk; divide it at a natural pause.')
     for at, piece in enumerate(pieces):
         if at:
             parts.append(np.zeros(int(float(request.get('pause_seconds') or 0) * tts.sample_rate), dtype=np.float32))
@@ -98,7 +201,7 @@ def say(request):
     audio = level(np.concatenate(parts), request['loudness'])
     rate = int(tts.sample_rate)
     sf.write(request['out'], audio, rate, subtype='PCM_16')
-    return {'out': request['out'], 'seconds': round(len(audio) / rate, 3), 'sample_rate': rate,
+    return {**({'delivery': delivery_info} if delivery_info else {}), 'out': request['out'], 'seconds': round(len(audio) / rate, 3), 'sample_rate': rate,
             'took_seconds': round(time.time() - started, 3), 'first_sound_seconds': round(first, 3),
             'peak': round(float(np.abs(audio).max()), 3)}
 

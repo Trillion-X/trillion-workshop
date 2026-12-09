@@ -188,6 +188,6 @@ test('an arbitrary command, native context, source revision or wrong row baselin
 
 test('canonical apply and hold bytes remain identical to their reviewed source objects', () => {
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'b3dd17d7953029e5ac7b3769424d5b253dfb9ab3');
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'a50cdbdd69f2109636ab3ca87bbd0122314dde3e');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

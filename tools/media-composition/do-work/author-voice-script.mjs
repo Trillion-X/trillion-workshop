@@ -49,7 +49,7 @@ export function translateSourceComposition(data) {
 }
 
 // The person's copy rules arrive from the caller; the words checked are the spoken narration only.
-export async function authorVoiceScript({ input, outdir, rules, showtime, cwd = process.cwd(), run = runHeavyProcess, findProgram = hearingHere }) {
+export async function authorVoiceScript({ input, outdir, rules, showtime, cwd = resolve(process.env.WF_WORK_PLACE ?? '.'), run = runHeavyProcess, findProgram = hearingHere }) {
   if (showtime !== undefined) throw new Error('An installed Showtime executable is not a source owner; use the adopted narration producer.');
   if (!input || !outdir) throw new Error('Usage: --input PATH --outdir PATH --rules FILE');
   if (!Array.isArray(rules) || !rules.length) throw new Error('No copy rules: pass the person\'s copy rules (--rules FILE). Nothing was synthesized.');

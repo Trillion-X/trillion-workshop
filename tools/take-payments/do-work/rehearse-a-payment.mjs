@@ -3,12 +3,15 @@
 // Drive one payment through its life in Stripe TEST MODE, one step per run, so a seller can watch what their own webhook
 // keeps at each step before a real buyer meets it. Every customer is made on a test clock, so a renewal is reached by moving
 // the clock instead of waiting, and removing the clock removes its customers and subscriptions with it. Steps:
-//   pay      a test customer on a new clock pays: once (a PaymentIntent) or on a repeat (a subscription), with Stripe's test
-//            card that pays, or, for a repeat, the one that is declined (its first invoice fails)
+//   pay      a test customer on a new clock pays: once (a PaymentIntent) or on a repeat (a subscription), with a card made from
+//            Stripe's test token that pays, or, for a repeat, the one that is declined (its first invoice fails); the card
+//            carries the customer's email as its billing email, so the charge and any refund of it name the buyer as a real
+//            card would
 //   advance  the clock moves on by whole days (a repeat renews, or fails, at Stripe as it would on that day)
 //   refund   a payment is refunded in full
 //   cancel   a subscription is ended now
 //   remove   the clock is deleted, and its customers and subscriptions with it
+//   archive  a product a repeat made is archived (active false), so the rehearsal leaves nothing offered behind
 // Test mode is checked by the caller before anything is built (take-payments.mjs, assertTestKey), so a live key never
 // reaches here. The metadata is the caller's own: it is put on the payment or the subscription as given, so the seller's own
 // webhook reads the object it would read from a real sale. No product, offer or person lives here.
@@ -16,8 +19,8 @@ import { call } from '../../shared-code/src/build-provider-request.mjs';
 
 const text = value => (typeof value === 'string' ? value.trim() : '');
 const DAY_SECONDS = 24 * 60 * 60;
-// Stripe's test payment methods (docs.stripe.com/testing): one that pays, and one that attaches but whose charges are declined.
-const CARDS = { pays: 'pm_card_visa', declines: 'pm_card_chargeCustomerFail' };
+// Stripe's test card tokens (docs.stripe.com/testing): one that pays, and one that attaches but whose charges are declined.
+const CARDS = { pays: 'tok_visa', declines: 'tok_chargeCustomerFail' };
 const INTERVALS = ['day', 'week', 'month', 'year'];
 
 function required(value, name) {
@@ -60,9 +63,11 @@ async function pay(input, send) {
   const clock = await call(send, 'operation:create-test-clock', { frozen_time: Math.floor(Date.now() / 1000), name: 'payment rehearsal' });
   const customer = await call(send, 'operation:create-customer', {
     test_clock: clock.id, description: 'payment rehearsal, test mode', ...(email ? { email } : {}),
-    payment_method: CARDS[card], invoice_settings: { default_payment_method: CARDS[card] },
   });
-  const paidWith = text(customer.invoice_settings?.default_payment_method);
+  const cardMade = await call(send, 'operation:create-payment-method', {
+    type: 'card', card: { token: CARDS[card] }, ...(email ? { billing_details: { email } } : {}),
+  });
+  const paidWith = (await call(send, 'operation:attach-payment-method', { customer: customer.id }, { ref: cardMade.id })).id;
   const made = { clock_id: clock.id, customer_id: customer.id };
   if (!interval) {
     const payment = await call(send, 'operation:create-payment-intent', {
@@ -74,13 +79,13 @@ async function pay(input, send) {
   const product = await call(send, 'operation:create-product', { name: productName });
   const price = await call(send, 'operation:create-price', { currency, unit_amount: input.amount_cents, product: product.id, recurring: { interval } });
   const subscription = await call(send, 'operation:create-subscription', {
-    customer: customer.id, items: [{ price: price.id }], metadata, payment_behavior: 'allow_incomplete',
+    customer: customer.id, items: [{ price: price.id }], default_payment_method: paidWith, metadata, payment_behavior: 'allow_incomplete',
   });
-  return { ...made, subscription_id: subscription.id, status: subscription.status };
+  return { ...made, product_id: product.id, price_id: price.id, subscription_id: subscription.id, status: subscription.status };
 }
 
 /**
- * @param {{ step: 'pay'|'advance'|'refund'|'cancel'|'remove', [key: string]: unknown }} input
+ * @param {{ step: 'pay'|'advance'|'refund'|'cancel'|'remove'|'archive', [key: string]: unknown }} input
  * @param {(request: object) => Promise<object>} send delivers one built request (made with a test key)
  * @param {{ waitMs?: number, wait?: (ms: number) => Promise<void> }} [clock] how long an advance waits for Stripe
  */
@@ -107,5 +112,9 @@ export async function rehearseAPayment(input, send, { waitMs = 60_000, wait = ms
     const removed = await call(send, 'operation:delete-test-clock', null, { ref: required(input.clock_id, 'clock_id') });
     return { clock_id: removed.id, deleted: removed.deleted === true };
   }
-  throw new Error('step must be one of pay, advance, refund, cancel, remove.');
+  if (step === 'archive') {
+    const product = await call(send, 'operation:update-product', { active: false }, { ref: required(input.product_id, 'product_id') });
+    return { product_id: product.id, active: product.active === true };
+  }
+  throw new Error('step must be one of pay, advance, refund, cancel, remove, archive.');
 }

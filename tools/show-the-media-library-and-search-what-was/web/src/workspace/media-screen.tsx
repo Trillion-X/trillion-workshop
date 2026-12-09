@@ -32,7 +32,7 @@ import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts'
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
-import { recordFilter } from '../../../../workspace-screens/web/src/workspace/record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import noteList from '../../../../workspace-screens/web/src/workspace/note-list-menu.json' with { type: 'json' };
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';

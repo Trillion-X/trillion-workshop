@@ -23,10 +23,10 @@ try {
     process.exit(2);
   }
   if (step === 'settle') {
-    process.stdout.write(`${JSON.stringify(settleReceipts({ folder: resolve(option('--destination') ?? process.cwd()), history: option('--history') ?? 'HEAD' }), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(settleReceipts({ folder: resolve(option('--destination') ?? process.env.WF_WORK_PLACE ?? '.'), history: option('--history') ?? 'HEAD' }), null, 2)}\n`);
     process.exit(0);
   }
-  const folder = resolve(option('--destination') ?? process.cwd());
+  const folder = resolve(option('--destination') ?? process.env.WF_WORK_PLACE ?? '.');
   // `--receipt PATH` (repeatable): judge only these receipts (paths from the checkout's root), the ones a landing wrote.
   const named = rest.flatMap((arg, at) => (arg === '--receipt' && rest[at + 1] ? [rest[at + 1]] : []));
   const whole = checkReceipts(named.length ? { folder, paths: named } : { folder });

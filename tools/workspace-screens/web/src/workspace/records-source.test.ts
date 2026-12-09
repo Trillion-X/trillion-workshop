@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { makeHashCodeHexFromBytes } from './content-identity.mjs';
+import { makeHashCodeHexFromBytes } from '../../../../content-identity/read-data/identity.mjs';
 import { memoryRecordsSource, remoteRecordsSource, seededRecordsSource, type RecordsReceipt } from './records-source.ts';
 
 const identityOf = (value: unknown) => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));

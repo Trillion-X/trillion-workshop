@@ -58,5 +58,5 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     else if (k === '--min-gap') opt.minGap = v;
     else if (k === '--window-frames') opt.windowFrames = v;
   }
-  process.stdout.write(JSON.stringify(detectBeats(file, opt)) + '\n');
+  process.stdout.write(JSON.stringify({ result: detectBeats(file, opt) }) + '\n');
 }

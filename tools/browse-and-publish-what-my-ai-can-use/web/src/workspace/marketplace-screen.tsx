@@ -35,7 +35,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { readJson } from './api';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { askFor, reasonOf, refusal } from './failure';
 
 type Fact = { label: string; value: string; icon?: string };

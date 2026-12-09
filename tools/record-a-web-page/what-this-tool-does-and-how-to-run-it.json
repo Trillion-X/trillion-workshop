@@ -375,8 +375,7 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result",
-      "files"
+      "result"
      ],
      "properties": {
       "result": {
@@ -586,6 +585,7 @@
       }
      ]
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 180,
      "network_egress": true,
@@ -614,6 +614,38 @@
        "output_selector": "$.result.video_bytes"
       },
       "tolerance": 0
+     },
+     {
+      "kind": "sample-run",
+      "input": {
+       "url": "data:text/html,<h1>Sample page</h1>",
+       "steps": [
+        {
+         "do": "wait",
+         "seconds": 0.5
+        }
+       ],
+       "width": 640,
+       "height": 360,
+       "output_width": 640,
+       "fps": 15,
+       "gif_width": 320,
+       "look": {
+        "accent": "#ff1d1d"
+       }
+      },
+      "browser_environment": true,
+      "replies": [
+       {
+        "request": {
+         "method": "GET",
+         "url": "http://clients2.google.com/time/1/current"
+        },
+        "status": 200,
+        "body": ")]}'\n{\"current_time_millis\":1762214400000,\"server_nonce\":0}"
+       }
+      ],
+      "shape_read_at": "2026-11-04"
      }
     ]
    }

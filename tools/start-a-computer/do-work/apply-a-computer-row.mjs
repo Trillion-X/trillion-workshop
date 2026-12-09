@@ -50,7 +50,8 @@ import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
-import { engineScopeForEdit, engineScopeSiteFile, readEngineScope, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
+import { createHash } from 'node:crypto';
+import { engineScopeForEdit, engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
@@ -368,6 +369,7 @@ async function applyHeld(request, { dryRun, plan, stagePrebuilt }, deps, hold) {
   const machine = deps.targets.machines?.[row.address];
   if (!machine) throw refused(`${row.name} is at ${row.address}, which the targets file names no ssh identity for.`);
   const workshopCheck = await checkWorkshopCommit(computer, request.workshop_commit, deps.isAncestor);
+  await checkPinsAreTheirRepositories(row, deps);
   if (dryRun) return { code: 0, summary: { dry_run: true, computer: row.name, workshop_check: workshopCheck, changes, ...(scope && { scope: scope.unit, renderer: request.workshop_commit }) } };
 
   if (!scope) row.runs.rendered_from_workshop = request.workshop_commit;
@@ -552,6 +554,42 @@ export async function checkWorkshopCommit(computer, commit, isAncestor) {
   if (after === null) throw refused(`${computer.name} was last applied from Workshop commit ${recorded}; ${commit} or ${recorded} is not in the Workshop repository here, even after a fetch, so whether ${commit} comes after it cannot be read. Nothing was written.`);
   throw refused(`${computer.name} was last applied from Workshop commit ${recorded}; ${commit} is not that commit or one after it, so applying it would render an older kit over the computer. Ask with ${recorded} or a later commit. Nothing was written.`);
 }
+
+/** Refuses, in words and before anything is written, a unit whose pinned `source.commit` is not in the repository its own `source` names, or
+ *  whose prebuilt program was not built from that commit. Every apply, dry run and plan of a row passes through here, so a row cannot
+ *  name one repository and pin another's commit (Dec 8 2026: the gateway row named trillion-rust while pinning a trillion-x commit, and
+ *  the next move would have built trillion-rust's main over the program that serves /mcp and the vault). `commitIsIn(repository, commit)`
+ *  answers true, false, or null when the repository cannot be read; `programBytes(blake3)` answers the stored program's bytes or null.
+ *  A program records the commit it was built from in its own bytes (the release commit built in), so a prebuilt whose bytes do not
+ *  hold the pin was built from another commit. */
+export async function checkPinsAreTheirRepositories(row, { commitIsIn, programBytes }) {
+  for (const unit of row.runs?.units ?? []) {
+    const source = unit.source;
+    if (!isObject(source) || !COMMIT.test(source.commit ?? '')) continue;
+    if (typeof source.repository === 'string') {
+      const found = await commitIsIn(source.repository, source.commit);
+      if (found === null) throw refused(`${unit.unit} pins commit ${source.commit}, and ${source.repository}, the repository its row names, could not be read to see whether the commit is in it. Nothing was written.`);
+      if (found === false) throw refused(`${unit.unit} pins commit ${source.commit}, which is not in ${source.repository}, the repository its row names. Its row names one repository and pins another's commit; correct the row's repository or its commit. Nothing was written.`);
+    }
+    if (isObject(source.prebuilt) && typeof source.prebuilt.blake3 === 'string') {
+      const bytes = await programBytes(source.prebuilt.blake3);
+      if (bytes && !bytes.includes(source.commit)) throw refused(`${unit.unit} pins commit ${source.commit}, but the program the row names by BLAKE3 ${source.prebuilt.blake3} was built from another commit: its bytes do not record ${source.commit}. Nothing was written.`);
+    }
+  }
+}
+
+/** Whether `commit` is in `repository`, read from a commits-only copy this computer keeps under `cache` (settings.json
+ *  `repository_cache`), refreshed once when the commit is not yet in it: true when a branch of the repository holds it, false when none
+ *  does, null when the repository cannot be fetched. */
+export const commitIsInRepository = cache => async (repository, commit) => {
+  const folder = join(cache, createHash('sha256').update(repository).digest('hex').slice(0, 24));
+  const git = args => run('git', ['-C', folder, ...args], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } });
+  const held = () => git(['for-each-ref', '--count=1', '--contains', commit, 'refs/remotes/origin']).then(({ stdout }) => stdout.trim() !== '', () => false);
+  if (!existsSync(folder)) { mkdirSync(folder, { recursive: true }); await git(['init', '--quiet', '--bare']); }
+  if (await held()) return true;
+  try { await git(['fetch', '--quiet', '--no-tags', '--filter=tree:0', repository, '+refs/heads/*:refs/remotes/origin/*']); } catch { return null; }
+  return held();
+};
 
 /** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when either is not there, even after
  *  one fetch of its default remote. */
@@ -798,6 +836,8 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
   },
   addressesOf: host => resolve4(host),
   isAncestor: isAncestorIn(workshop),
+  commitIsIn: commitIsInRepository(repositoryCache()),
+  programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
   sleep: ms => new Promise(done => setTimeout(done, ms)),
   now: () => Date.now(),
 });

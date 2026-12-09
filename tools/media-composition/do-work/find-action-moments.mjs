@@ -24,7 +24,7 @@
  * 4. Failures name what was wrong and exit non-zero.
  *
  * Usage: node find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S] [--sound ADDRESS] [--motion 0] [--duration S]
- * Output (stdout, JSON): { duration, from, to, moments: [{ time, strength, sound, motion }], best: { time } | null }
+ * Output (stdout, JSON, last line): { result: { duration, from, to, moments: [{ time, strength, sound, motion }], best: { time } | null } }
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { frameEnergyFlux } from './beat-onset-picker.mjs';
@@ -156,12 +156,12 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   try {
     if (!video) throw new Error('usage: find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S]');
     for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), rest[at + 1]);
-    process.stdout.write(`${JSON.stringify(findActionMoments(video, {
+    process.stdout.write(`${JSON.stringify({ result: findActionMoments(video, {
       from: Number(options.get('from') ?? 0), to: Number(options.get('to')), count: Number(options.get('count') ?? 5),
       minGap: Number(options.get('min-gap') ?? 1), sound: options.get('sound') ?? null,
       motion: Number(options.get('motion')) !== 0, duration: Number(options.get('duration')),
       input: options.has('input-options') ? JSON.parse(options.get('input-options')) : undefined,
-    }))}\n`);
+    }) })}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

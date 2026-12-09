@@ -29,7 +29,14 @@
 //   on every change, and when it is taller than its frame and the app can show it full screen, one press asks for that.
 // - A script that throws shows its words above the screen, with one press that asks for a new version, through the
 //   words' `fix_order` (else `order`), given the error and the code that threw.
-// - Nothing here branches on what an answer, a screen or an operation is.
+// - When the call carries no code and the words' `tool_screen` names the method that runs a tool, the page asks the door
+//   (the words' `list` request) whether the tool the call runs declares pages, while the call runs. If it does, it reads the
+//   words' `entry` file through the words' `page` request, checks the answer's size and BLAKE3 against the bytes it
+//   received, and shows those bytes as a screen by the words' maker (`made_by`, never one of `mine`, so it asks before
+//   it acts). `window.door.input` is the call's input; the answer is the call's result. A file whose bytes do not match, a
+//   tool with no pages and a lookup the door refuses show the result as the page always does, and a refusal is said.
+// - Nothing here branches on what an answer, a screen or an operation is, and no tool is named here: the method that runs a
+//   tool, where its id is in the call, and the door's requests that find and read its pages are all the owner's words.
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -40,7 +47,7 @@ export function runScreens(win, { connect, words = {} }) {
   const doc = win.document;
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
-  let shared = null;
+  let shared = null, looked = null, lookup = null;
   const css = Array.from(doc.head.querySelectorAll('style'), style => style.textContent).join('\n');
   const hearers = new Set();
   const app = connect({ onToolInput, onToolResult, content: host });
@@ -89,6 +96,7 @@ export function runScreens(win, { connect, words = {} }) {
     const run = (method, input) => send(method, input).catch(refused);
     return {
       get answer() { return answer; },
+      get input() { return call?.input ?? null; },
       onAnswer(hear) { hearers.add(hear); if (answer !== null) hear(answer); return () => hearers.delete(hear); },
       run,
       tell: text => Promise.resolve().then(() => app.sendMessage(String(text))).catch(refused),
@@ -111,7 +119,7 @@ export function runScreens(win, { connect, words = {} }) {
     return line;
   }
 
-  const screenInput = () => ({ html: code, whole: call?.whole === true });
+  const screenInput = () => ({ html: code, whole: call?.whole === true, input: call?.input ?? null });
 
   function updateShared(surfaceInput) {
     if (shared?.connected) shared.port.postMessage({ type: 'update', id: 'screen', surfaceInput });
@@ -233,7 +241,33 @@ export function runScreens(win, { connect, words = {} }) {
     // A call that carries the answer it shows (a show tool's `answer`) hands it over with its arguments.
     if (!partial && 'answer' in args) setAnswer(args.answer);
     if (typeof args.screen === 'string') show(args.screen, words.chat_maker ?? 'ai:chat');
-    else if (!partial) soon();
+    else if (!partial) { soon(); lookup = lookForScreenOfCalledTool() ?? lookup; }
+  }
+
+  // The screen the tool this call runs declares for itself, found through the door while the call runs. One lookup per
+  // distinct tool; null when the call runs no tool or this tool was already looked up.
+  function lookForScreenOfCalledTool() {
+    const rule = words.tool_screen;
+    const tool = rule && typeof call.screen !== 'string' && call.method === rule.method ? at(call, rule.tool_at) : null;
+    if (typeof tool !== 'string' || !tool || tool === looked) return null;
+    looked = tool;
+    return showScreenOf(rule, tool);
+  }
+
+  async function showScreenOf(rule, tool) {
+    try {
+      const listed = await send(rule.list.method, asked(rule.list, { tool }));
+      if (at(listed, rule.pages_at) == null) return;
+      const page = await send(rule.page.method, asked(rule.page, { tool, path: rule.entry }));
+      const bytes = Uint8Array.from(win.atob(page.base64), char => char.charCodeAt(0));
+      if (bytes.length !== page.total || bytesToHex(blake3(bytes)) !== page.blake3 || !String(page.content_type).startsWith('text/html')) {
+        say(words.page_unmatched ?? 'This tool\'s screen did not match what the door said it was, so it was not shown.');
+        return;
+      }
+      show(new TextDecoder().decode(bytes), rule.made_by ?? 'tool:page');
+    } catch (error) {
+      say(`${words.not_found ?? 'A kept screen could not be read:'} ${error?.message ?? error}`);
+    }
   }
 
   function setAnswer(next) {
@@ -246,6 +280,7 @@ export function runScreens(win, { connect, words = {} }) {
     // A call that carried its answer (a show tool's) keeps it: its result carries nothing back, and an app may still
     // make one of its words (ChatGPT hands {text} as the output of a result with no structured answer).
     if (!(call && 'answer' in call)) setAnswer(result.structuredContent);
+    await lookup;
     text = (result.content ?? []).filter(block => typeof block?.text === 'string').map(block => block.text).join('\n');
     if (code !== null && madeBy === (words.chat_maker ?? 'ai:chat') && !result.isError) keep(code);
     if (code === null && !tried) { tried = true; await tryInOrder(); }

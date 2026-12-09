@@ -12,7 +12,7 @@
 //      screen's own name. Once settled, an address that opens nothing stops at once.
 //   3. Requests open in the order the address names them, each one beside the ones before it.
 
-import { screensAtAddress } from './addresses.mjs';
+import { screensAtAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 export const OPEN_RETRY_MS = 250;
 export const OPEN_WAIT_MS = 120000;

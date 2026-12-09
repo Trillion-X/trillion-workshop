@@ -40,9 +40,9 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { buildEngineReadCurrentRequestFromLabels, decodeEngineReadCurrentReply, readInputValue, sendRequestToBitfieldTarget, subscribe } from './records';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreenOn } from './open-screen';
-import { replaceWorkspaceAddress } from './addresses.mjs';
+import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 
 type Tour = ReturnType<typeof listWalkthroughs>[number];
 type Row = { id: string; tour: Tour; title: string; detail: string; taken: string; category: string; steps: number; by: string };

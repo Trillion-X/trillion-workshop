@@ -62,10 +62,14 @@ class CloneSpeech(unittest.TestCase):
         return answered, seen, folder
 
     def test_a_line_with_no_graded_recording_is_cloned_from_its_words_by_either_kind_of_model(self):
-        # Qwen3-TTS kind: sample_rate, and the row asks for the reference's words
-        answered, seen, folder = self.run_lines('sample_rate', 24000, {'clone_generate': {'ref_text': '{reference_text}'}})
+        # Ming Tiny kind: sample_rate, and the row asks for the reference's words, the language and the token bound
+        ming = {'clone_model': 'mlx-community/Ming-3.0-tts-tiny-bf16',
+                'clone_generate': {'ref_text': '{reference_text}', 'lang_code': 'en', 'max_tokens': 500}}
+        answered, seen, folder = self.run_lines('sample_rate', 44100, ming)
         self.assertEqual(seen[0]['ref_text'], 'The words of the reference.')
         self.assertEqual(seen[0]['ref_audio'], 'ref.wav')
+        self.assertEqual((seen[0]['lang_code'], seen[0]['max_tokens']), ('en', 500))
+        self.assertEqual(answered['b2']['model'], 'mlx-community/Ming-3.0-tts-tiny-bf16')
         self.assertEqual(answered['b2']['speaker_similarity'], 0.8)
         self.assertTrue(os.path.isfile(answered['b2']['file']))
         self.assertTrue(os.path.isfile(os.path.join(folder, 'lines', 'lines.json')))
@@ -73,6 +77,17 @@ class CloneSpeech(unittest.TestCase):
         answered, seen, _ = self.run_lines('sr', 24000, {})
         self.assertEqual(sorted(seen[0]), ['ref_audio', 'text'])
         self.assertIn('file', answered['b2'])
+
+    def test_each_sentence_is_one_generate_call_joined_by_a_pause(self):
+        # Ming Tiny ends a call at its first sentence end, so two sentences are two calls and the sound holds both with a pause
+        seen = []
+        x, rate = clone_speech.synth(stand_in('sample_rate', 44100, seen), 'First one here.  Second one?  Third!', {'ref_audio': 'r.wav'}, 0)
+        self.assertEqual([s['text'] for s in seen], ['First one here.', 'Second one?', 'Third!'])
+        self.assertEqual(rate, 44100)
+        self.assertEqual(len(x), 3 * 44100 + 2 * int(clone_speech.PAUSE * 44100))
+        seen.clear()
+        clone_speech.synth(stand_in('sr', 24000, seen), 'No sentence end', {'ref_audio': 'r.wav'}, 1)
+        self.assertEqual([s['text'] for s in seen], ['No sentence end'])
 
     def test_a_clone_that_does_not_sound_like_the_reference_is_refused_by_name(self):
         saved = speaker_check.similarity

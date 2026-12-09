@@ -44,7 +44,7 @@ import { listRecords, readRecord } from './records-door';
 import { shapePost } from '../post-shape.mjs';
 import postSettings from '../social-posts.json';
 import { refusal } from './failure';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { queueJobProps, queuedJobLabel, sendQueuedJob } from './queue-job';
 import { ConnectNotice, NewPost, PostPlacesEditor, readPostPlaces, type PostFile, type PostPlaces } from './new-post';
 import { SayAboutThis, isRecording, usePlayClock } from './say-about-this';

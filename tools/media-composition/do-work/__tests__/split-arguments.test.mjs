@@ -59,5 +59,9 @@ test('a split with no timing of its own gives ffmpeg the same arguments as befor
   assert.equal(done.status, 0, done.stderr);
   const splits = readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('-filter_complex'))
     .map((line) => line.split(wd).join('WD').split(clips).join('CLIPS'));
-  assert.deepEqual(splits, BEFORE);
+  // Since Dec 8 2026 every split leaves in the clip segments' colour form: the stacked picture goes through the same
+  // colour step (SEGMENT_COLOUR) and is mapped from its own label. Nothing else in the arguments changed.
+  const colour = 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
+  const expected = BEFORE.map((line) => line.replace('[vout]', `[vout];[vout]${colour}[vcolour]`).replace('-map [vout]', '-map [vcolour]'));
+  assert.deepEqual(splits, expected);
 });

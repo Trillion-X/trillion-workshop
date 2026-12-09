@@ -3,7 +3,7 @@
 // Purpose
 //   Filling a saved snippet's blanks (tool:use-a-snippet). A snippet is an ordinary record of the person's own: a title,
 //   its words, when it was saved. Saving, finding and removing one are the store's job (workflow:keep-the-persons-snippets,
-//   tools/workflows/recipes), so this code only reads the record it is handed.
+//   the workflow_recipes rows), so this code only reads the record it is handed.
 //
 // Non-negotiable invariants
 //   1. The record type, the blank's pattern and the words shown are DATA (read-data/snippets.json).

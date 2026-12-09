@@ -1732,7 +1732,7 @@
         "id": "tool:read-a-camera-card-index",
         "label": "Read a camera card's index as recording sessions",
         "job": "Read a camera card's own index (its clip sidecars) on a connected drive, read only, and group the clips into recording sessions, one seed each",
-        "description": "Runs on the person's computer and reads only: nothing on the card is written, copied, moved or deleted. path is the card's mount, like /Volumes/1TB SSD. Returns volume (name, mount, identity), index_folder, since, session_gap_seconds, clips_in_range, clips_before_since, sidecars_unreadable, sidecars_without_media, and sessions: each {id, words \"pending\", came_from {source, volume, paths, at}, media {clips with start, end and seconds, session}, at}. A volume with no camera index returns no sessions.",
+        "description": "Runs on the person's computer and reads only: nothing on the card is written, copied, moved or deleted. path is the card's mount, like /Volumes/1TB SSD. Returns volume (name, mount, identity), index_folder, since, session_gap_seconds, clips_in_range, clips_before_since, clips (every clip in the index folder, whatever its date: name, path, bytes, recorded_at with where it came from, sidecar, and the facts the sidecar names in read-data/camera-card-index.json footage_facts), sidecars_unreadable, sidecars_without_media, and sessions: each {id, words \"pending\", came_from {source, volume, paths, at}, media {clips with start, end and seconds, session}, at}. A volume with no camera index returns no sessions.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -1765,6 +1765,9 @@
             },
             "clips_before_since": {
               "type": "integer"
+            },
+            "clips": {
+              "type": "array"
             },
             "sidecars_unreadable": {
               "type": "integer"

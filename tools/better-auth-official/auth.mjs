@@ -21,13 +21,14 @@ import { readSettings } from './settings.mjs';
 import rules from './pages/sign-in-rules.json' with { type: 'json' };
 import { holdLoopbackResources } from './loopback-resource.mjs';
 import { storeDriver } from './store.mjs';
-import { teamIdsOf, teamClaim } from './teams-claim.mjs';
+import { teamIdsOf, teamOwnersOf, teamClaim } from './teams-claim.mjs';
 import { callBeforeDelete } from './before-delete-url.mjs';
 import { afterSignUpHook } from './after-sign-up.ts';
 import { safeNext } from './pages/safe-next.mjs';
 import { CHECKOUT_API_PATH, sellPlugins, stripCheckoutVisitor } from './sell.mjs';
 import { mintScopedKeyByPass, revokeScopedKeyByPass } from './scoped-key.mjs';
 import { bearerOf, passCaller } from './pass-caller.mjs';
+import { shareRequests } from './share-requests.mjs';
 import { randomBytes } from 'node:crypto';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -44,13 +45,13 @@ const deliver = emailHook(settings.email, { minutes: String(settings.email_code.
 // message is on its way. A send that failed is remembered by its address for a moment, and the after hook below turns the answer
 // into an error the page shows ("The code could not be sent just now") on the paths that send mail.
 const failedTo = new Map();
-const mailPaths = new Set(['/email-otp/send-verification-otp', '/forget-password/email-otp', '/email-otp/request-password-reset', '/sign-in/magic-link', '/request-password-reset', '/send-verification-email', '/change-email']);
+const mailPaths = new Set(['/email-otp/send-verification-otp', '/forget-password/email-otp', '/email-otp/request-password-reset', '/sign-in/magic-link', '/request-password-reset', '/send-verification-email', '/change-email', '/organization/invite-member']);
 async function sendEmail(message) {
   try {
     const { id } = await deliver(message);
     console.log(`email ${message.kind} accepted by the sender as ${id}`);
   } catch (error) {
-    failedTo.set(message.to, Date.now());
+    failedTo.set(message.to.toLowerCase(), Date.now());
     console.error(`email ${message.kind} not sent: ${error.message}`);
     throw error;
   }
@@ -94,12 +95,19 @@ function limitCodeSends(ctx) {
   codeSends.set(key, recent);
   if (codeSends.size > 10000) for (const [held, times] of codeSends) if (!times.some(at => now - at < window)) codeSends.delete(held);
 }
+// The addresses a mail path sends to, as the request names them (a change of email sends to the current address, which the
+// request does not name: every address remembered).
+const mailedBy = ctx => (ctx.path === '/change-email' ? [...failedTo.keys()] : [ctx.body?.email, ctx.body?.newEmail].filter(Boolean).map(to => String(to).toLowerCase()));
+// Before a mail path runs, an earlier failed send to its addresses is forgotten, so the answer says only whether this request's
+// own message went (an account made a moment ago whose first email failed is then invited, and the invitation goes).
+function forgetEarlierFailures(ctx) {
+  if (mailPaths.has(ctx.path) && ctx.path !== '/change-email') for (const to of mailedBy(ctx)) failedTo.delete(to);
+}
 async function refuseWhenNotSent(ctx) {
   if (!mailPaths.has(ctx.path)) return;
   const now = Date.now();
   for (const [to, at] of failedTo) if (now - at > 10000) failedTo.delete(to);
-  // A change of email sends to the current address, which the request does not name.
-  const asked = ctx.path === '/change-email' ? [...failedTo.keys()] : [ctx.body?.email, ctx.body?.newEmail].filter(Boolean);
+  const asked = mailedBy(ctx);
   const failed = asked.filter(to => failedTo.delete(to));
   if (failed.length) throw new APIError('INTERNAL_SERVER_ERROR', { code: 'EMAIL_NOT_SENT', message: 'The email could not be sent' });
 }
@@ -315,12 +323,15 @@ const firstParty = () => ({
 // The ids of the teams a person belongs to (the organization plugin's teamMember rows), read when a pass is signed, so a pass says
 // who is in which team and no engine keeps a list of members. settings.teams names the claim and how many it carries.
 const teamIds = userId => teamIdsOf(settings.teams, async () => (await auth.$context).adapter, userId);
+// The owners of those teams' organizations (settings.teams.owners_claim), read from the same rows, so a meeting point carries a member's
+// calls to the computers of the people who shared with them.
+const teamOwners = ids => teamOwnersOf(async () => (await auth.$context).adapter, ids);
 
 // The jwt plugin's options: the session pass it signs, and what a pass is verified against when a route reads one (pass-caller.mjs).
 const jwtOptions = {
   disableSettingJwtHeader: settings.disabled_paths.includes('/token'),
   jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
-  jwt: { issuer: settings.issuer, audience: settings.audience, ...(settings.teams ? { definePayload: async ({ user }) => ({ ...user, ...(await teamClaim(settings.teams, teamIds, user.id)) }) } : {}) },
+  jwt: { issuer: settings.issuer, audience: settings.audience, ...(settings.teams ? { definePayload: async ({ user }) => ({ ...user, ...(await teamClaim(settings.teams, teamIds, user.id, teamOwners)) }) } : {}) },
 };
 
 export const auth = betterAuth({
@@ -363,6 +374,7 @@ export const auth = betterAuth({
     // is changed in place: a hook's returned context is merged over the request (defu), which never takes a key away.
     before: createAuthMiddleware(async ctx => {
       limitCodeSends(ctx);
+      forgetEarlierFailures(ctx);
       if (ctx.path === '/sign-in/email-otp') return clearWhatWasNotProven(ctx);
       if (ctx.path === '/oauth2/authorize') { await holdLoopbackResources(ctx.context.adapter, settings.mcp.loopback_resources, settings.mcp.resource_scopes, ctx.query?.resource); return shapeAuthorize(ctx); }
       if (ctx.path === '/oauth2/token') return holdLoopbackResources(ctx.context.adapter, settings.mcp.loopback_resources, settings.mcp.resource_scopes, ctx.body?.resource);
@@ -422,7 +434,7 @@ export const auth = betterAuth({
       // The person's email and whether it is verified (OIDC's `email`, `email_verified`), so a door can tell a proven inbox from a typed one, and the ids of their teams.
       customAccessTokenClaims: async ({ user }) => ({
         ...(user?.email ? { email: user.email, email_verified: user.emailVerified === true } : {}),
-        ...(settings.teams && user?.id ? await teamClaim(settings.teams, teamIds, user.id) : {}),
+        ...(settings.teams && user?.id ? await teamClaim(settings.teams, teamIds, user.id, teamOwners) : {}),
       }),
     }),
     cimd(cimdOptions(settings, fetchClientMetadataResource)),
@@ -433,11 +445,27 @@ export const auth = betterAuth({
     // Organizations and their teams (https://www.better-auth.com/docs/plugins/organization): a person makes an organization and its teams,
     // invites people to it and puts them in a team, and takes them out, with the plugin's own endpoints. Which teams a person is in goes
     // out in every pass (teamClaim), so a computer that granted a team admits its members and nobody keeps a member list.
-    ...(settings.teams ? [organization({ teams: { enabled: true } })] : []),
+    // Only the person whose address an invitation names, with that address proven, may see, accept or decline it; naming an
+    // address is not proof. While settings.teams.invitation_url names the screen where invitations are accepted, the plugin's
+    // sendInvitationEmail sends each one through the sign-in's own sender (kind `invitation`), linking that screen with the
+    // invitation's id; a send that fails says so to the inviter, and the invitation stays, its link copyable on that screen.
+    ...(settings.teams ? [organization({
+      teams: { enabled: true },
+      requireEmailVerificationOnInvitation: true,
+      ...(settings.teams.invitation_url ? {
+        sendInvitationEmail: async ({ id, email, inviter, organization: team }) => {
+          const url = new URL(settings.teams.invitation_url);
+          url.searchParams.set('invitation', id);
+          await sendEmail({ kind: 'invitation', to: email, url: url.href, inviter: inviter.user.name?.trim() || inviter.user.email, team: team.name });
+        },
+      } : {}),
+    })] : []),
     // After the provider: its limit column joins the provider's consent table, which must exist first.
     connected(),
     webLink(),
     ...(settings.api_key?.scoped_create?.by_pass ? [scopedKeysByPass(settings.api_key.scoped_create)] : []),
+    // Share requests a team member asks of the team's owner, and the owner's Allow or Refuse at /grants (share-requests.mjs), while teams and settings.grants are on.
+    ...(settings.teams && settings.grants ? [shareRequests(settings, jwtOptions)] : []),
     // A plan on the account, sold through Stripe, while settings.sell is on (sell.mjs).
     ...sellPlugins(settings.sell),
   ],

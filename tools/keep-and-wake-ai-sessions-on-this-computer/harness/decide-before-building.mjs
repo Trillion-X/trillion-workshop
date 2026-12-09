@@ -453,7 +453,7 @@ const insideGitRepository = path => {
 
 /** The lasting files this call would change, or null when it changes none. A patch names its own files. */
 export function lastingChange(event, rules = settings) {
-  const { tool_name: name, tool_input: input = {}, cwd = process.cwd() } = event;
+  const { tool_name: name, tool_input: input = {}, cwd = resolve(process.env.WF_WORK_PLACE ?? '.') } = event;
   if (rules.shell_tools.includes(name)) {
     const command = commandOf(input);
     // A row is a pattern, or { pattern, what } where `what` is the change reported in the refusal.

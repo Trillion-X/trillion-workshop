@@ -9,7 +9,7 @@ import { ScreenState } from '../../../../ui/show/screen-state';
 import { Container } from '../../../../ui/show/container';
 import { refusal } from './failure';
 import { focusPathFor } from './scope-focus';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 
 export type ResourcePresentationBinding = {

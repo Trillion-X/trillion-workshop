@@ -49,7 +49,7 @@ import { recordScope, sameRecordScope, type RecordScope } from './record-history
 import firstAnswers from './first-answers.json' with { type: 'json' };
 import storeChangeReads from './store-change-reads.json' with { type: 'json' };
 import { touches, writesOf } from '../record-depends.mjs';
-import { LIVE, LiveSocketClosed, applyWindowOps, bootAction, createCounters, createDirty, createEventRegistry, createFreshness, createRequests } from '../live-protocol.mjs';
+import { LIVE, LiveSocketClosed, applyWindowOps, bootAction, createCounters, createDirty, createEventRegistry, createFreshness, createRequests } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/live-protocol.mjs';
 
 /** What a screen's last read depended on (src/record-depends.mjs `depends`). */
 export type ReadDepends = { scope?: RecordScope; version: string | null; ids: string[]; rows: string[]; members: { prefix: string; fields: string[] | null }[] };

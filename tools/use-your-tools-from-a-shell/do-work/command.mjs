@@ -287,6 +287,14 @@ export const WAKE_COMMANDS = { 'list-the-tool-wakes': 'list', 'switch-on-a-tool-
 /** Every command word: the rows of command.json `commands`. */
 export const COMMAND_WORDS = new Set(settings.commands.rows.map(row => row.word));
 
+/** The refusal of a word that is no command: `Unknown command WORD.` and, when the word was a command that was renamed
+ *  (command.json `commands.refused_words`), the words to use instead and why it was renamed, so a program that still names the
+ *  old word (a carrier's kept announcement, a script) is told what to change and never left with a bare refusal. */
+const unknownCommand = word => {
+  const renamed = settings.commands.refused_words.find(row => row.name === word);
+  return new CommandError(`Unknown command ${word}. ${renamed ? `It was renamed: use ${renamed.use_instead.map(instead => `${cliName()} ${instead}`).join(' or ')}. ${renamed.why} ` : ''}Run ${cliName()} help.`, { status: 2 });
+};
+
 /** A record id, `<kind>:<name>` (ai:codex-on-mac, person:someone, a task's record id): refused whole when it is not one. */
 export function recordIdOf(value, name) {
   if (typeof value !== 'string' || !/^[^:\s]+:\S+$/.test(value)) throw new CommandError(`${name} is a record id, <kind>:<name>, for example ai:codex-on-mac or person:someone.`, { status: 2 });
@@ -448,7 +456,7 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
     }
     case 'take-back-a-task-you-gave': return move(command, rules.tasks.actions[command], { because: need(flags.reason, 'Say why: --reason "WHY".') });
     case 'delete-a-finished-task': return move(command, rules.tasks.actions[command], {});
-    default: throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
+    default: throw unknownCommand(command);
   }
 }
 
@@ -471,7 +479,7 @@ export function aiRecordOf(me, { account, held = null, now = new Date(), reposit
 /** Where this AI works, as its card says it: the repository's name and branch from git in the current folder, or {}
  *  outside a repository. Only names: the remote's last part (never its address, which may carry a sign-in) or the top
  *  folder's own name, each cut to place_chars printable characters. */
-export function placeOf({ cwd = process.cwd(), exec = run, rules = settings } = {}) {
+export function placeOf({ cwd = resolvePath(process.env.WF_WORK_PLACE ?? '.'), exec = run, rules = settings } = {}) {
   const git = args => exec('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000 });
   const clean = value => String(value ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, rules.agent_card.place_chars) || null;
   const top = git(['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD']);
@@ -2430,7 +2438,7 @@ export async function main(argv, seams = {}) {
   const asked = (flags.origin ?? env[settings.env.origin])?.replace(/\/$/, '') || null;
   // Help reads nothing of this computer, so it is answered before anything is asked of it.
   if (command === 'help' || flags.help) return fill(helpText(), settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
-  if (!COMMAND_WORDS.has(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
+  if (!COMMAND_WORDS.has(command)) throw unknownCommand(command);
   if (command === 'answer-engine-operations-one-per-line') return answerLines(seams);
   const store = seams.store ?? keyStore(), grants = seams.grants ?? grantStore();
   // What a command reads of this computer is asked at once, together and without blocking (`readAhead`): the computer's name, the

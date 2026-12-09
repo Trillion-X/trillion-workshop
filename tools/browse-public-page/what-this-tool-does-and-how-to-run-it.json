@@ -1129,6 +1129,7 @@
       ]
      }
     },
+    "result_selector": "$",
     "needs": {
      "expected_seconds": 2400,
      "network_egress": true,
@@ -1138,6 +1139,39 @@
      {
       "kind": "output-number-within",
       "output_selector": "$.result.pages.length",
+      "at_least": 1
+     },
+     {
+      "kind": "sample-run",
+      "browser_environment": true,
+      "input": { "url": "http://videos.example/" },
+      "replies": [
+       {
+        "request": { "method": "GET", "url": "http://videos.example/" },
+        "status": 200,
+        "headers": { "content-type": "text/html" },
+        "body": "<!doctype html><title>Videos</title><body><video src=\"/clip.mp4\"></video></body>"
+       },
+       {
+        "request": { "method": "GET", "url": "http://videos.example/clip.mp4" },
+        "status": 200,
+        "headers": { "content-type": "video/mp4" },
+        "body": ""
+       },
+       {
+        "request": { "method": "GET", "url": "http://clients2.google.com/time/1/current" },
+        "status": 200,
+        "body": ")]}'\n{\"current_time_millis\":1762214400000,\"server_nonce\":0}"
+       },
+       {
+        "request": { "method": "GET", "url": "http://videos.example/favicon.ico" },
+        "status": 404,
+        "headers": { "content-type": "text/plain" },
+        "body": "none"
+       }
+      ],
+      "shape_read_at": "2026-12-08",
+      "output_selector": "$.result.videos.length",
       "at_least": 1
      }
     ]

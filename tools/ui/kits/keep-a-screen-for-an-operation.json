@@ -1,0 +1,35 @@
+{
+  "drafted_from": "tool:keep-a-screen-for-an-operation's own row (its words, input schema and sample run) and what its test run answered here; read it before relying on it",
+  "start_here": "Say to your AI: \"Keep this screen for the next time this kind of operation is answered\", with {\"operation\":\"tools:run tool:example\",\"code\":\"<p>hello</p>\",\"made_by\":\"ai:chat\"}. It runs tool:keep-a-screen-for-an-operation and answers the screen's identity (the BLAKE3 of its code), its record id, who made it, when it was kept and whether this was the first time. The row it makes comes back under keep, for your AI to keep where you keep your records.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it takes its input and the kept-screen rows of yours it is given, and answers the row it makes for your AI to keep.",
+  "workflows": [],
+  "tools": [
+    "tool:keep-a-screen-for-an-operation"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Keep this screen for the next time this kind of operation is answered\", with the operation's words, the screen's code and who made it.",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:keep-a-screen-for-an-operation and its input (the worked example shows one).",
+    "3. Read what comes back: id is the BLAKE3 identity of the code, first_kept says whether this code was new for the operation, and keep is the one row to write.",
+    "4. It is given only the kept-screen rows of the person's, read by the AI from the person's own store; the row it makes comes back under keep, for the AI to keep there. Code over 49152 bytes is refused with words and nothing is kept."
+  ],
+  "worked_examples": [
+    {
+      "title": "Keep a screen for an operation on its own sample",
+      "ask": "Keep this screen for the next time this kind of operation is answered",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:keep-a-screen-for-an-operation",
+            "input": { "operation": "tools:list tool:example", "code": "<p>hello</p>", "made_by": "ai:chat" }
+          }
+        }
+      },
+      "given": "The input {\"operation\":\"tools:list tool:example\",\"code\":\"<p>hello</p>\",\"made_by\":\"ai:chat\"} and no kept screens.",
+      "hands_back": "It answered {\"id\":\"1f:<64 hex digits>\",\"record\":\"kept-screen:<64 hex digits>:1f:<64 hex digits>\",\"operation\":\"tools:list tool:example\",\"made_by\":\"ai:chat\",\"first_kept\":true} with kept_at and the one row under keep."
+    }
+  ]
+}

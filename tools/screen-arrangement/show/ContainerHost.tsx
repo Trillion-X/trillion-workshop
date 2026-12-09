@@ -57,13 +57,12 @@ import {
   tabWithCurrentSurfaceLabel,
 } from '../../arrange-screens-in-panes/show/placeable-surface-tab.ts'
 import { RegionDropRouter } from '../../ui/show/region-drop-intent';
-import { isOverSelectedRecordDropOwner } from '../../ui/show/selection';
 import { VisualLayerStack, createCapabilityMap, builtinVisualLayerCapabilities } from '../../ui/show/visual-layer-stack';
 import type { VisualLayerDescriptor } from '../../ui/show/visual-layer-stack';
 import { containerRegion, tabRegion, regionAddressKey } from '../read-data/region-address'
 import { nodeRefAttr } from './node-menu-controller'
 import { useVisualLayerSubjectResolver } from './visual-layer-runtime'
-import { buildRegionDropIntents, isArrangementEdgeDrop, isArrangementSurfaceDrag, isArrangementTabDrag, isExternalFileDrag, isOverExternalFileDropOwner } from './region-drop-intents'
+import { buildRegionDropIntents, isArrangementEdgeDrop, isArrangementSurfaceDrag, isArrangementTabDrag, isExternalFileDrag, isOverChildDropOwner, isOverExternalFileDropOwner } from './region-drop-intents'
 import { activeTabIdAfterPendingClose } from './optimistic-tab-close'
 import { OverlayWindowContext } from './OverlayArranger'
 import { dockTargetContainerId, removeOverlayWindow } from '../read-data/place-tab-in-overlay'
@@ -484,7 +483,7 @@ export default function ContainerHost({ containerId, placeableSurfaces, publishe
         layoutActions.focusContainer(containerId)
       }}
       onDragOverCapture={(event) => {
-        if (isOverSelectedRecordDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
+        if (isOverChildDropOwner(event.dataTransfer, event.clientX, event.clientY)) return
         const isSurface = isArrangementSurfaceDrag(event.dataTransfer)
         const isTab = isArrangementTabDrag(event.dataTransfer)
         const isFile = isExternalFileDrag(event.dataTransfer)
@@ -518,7 +517,7 @@ export default function ContainerHost({ containerId, placeableSurfaces, publishe
         region={containerRegion(containerId)}
         intents={dropIntents}
         suppressOverlay={(event) => isArrangementEdgeDrop(event.dataTransfer, event.target, event.clientX, event.clientY)
-          || isOverSelectedRecordDropOwner(event.dataTransfer, event.clientX, event.clientY)}
+          || isOverChildDropOwner(event.dataTransfer, event.clientX, event.clientY)}
       >
       {/* The tab bar docks on whichever edge its placement names; the body fills the rest. */}
       <div ref={tabBarBoxRef} className={cn('relative flex h-full w-full min-h-0 min-w-0', TAB_BAR_FLOW_CLASS[tabBarPlacement.position])}>

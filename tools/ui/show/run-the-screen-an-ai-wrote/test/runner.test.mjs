@@ -5,10 +5,12 @@ import { tempFolder } from '../../../../../test-helpers/temp-folder.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { launchChromium } from '../../../../../test-helpers/chromium.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -293,4 +295,94 @@ test('opened as a page, the answer in the address fragment is shown as text', as
     await tab.waitForTimeout(200);
     assert.match(await tab.textContent('#screen'), /soup/);
   } finally { await browser.close(); }
+});
+
+// A tool's own screen, found through the door's one tool. The words say the rest: the method that runs a tool, where its id
+// is in the call, the door's requests that list a tool's pages and read one, and the entry file.
+const toolWords = {
+  ...words,
+  tool_screen: {
+    method: 'tools:run', tool_at: '/input/tool', pages_at: '/pages', entry: 'index.html', made_by: 'tool:page',
+    list: { method: 'tools:list', input: { tool: '{tool}' } },
+    page: { method: 'tools:page', input: { tool: '{tool}', path: '{path}' } },
+  },
+};
+const toolScreen = '<h1 id="t">Invoices</h1><p id="who"></p><p id="sum"></p><script>document.getElementById("who").textContent = door.input.tool + ":" + door.input.input.month; door.onAnswer(a => { document.getElementById("sum").textContent = "total " + a.total; });</script>';
+const toolCall = tool => ({ method: 'tools:run', request_key: 'k', input: { tool, input: { month: 'nov' } } });
+const pageAnswer = (html, blake3Of = html) => ({
+  tool: 'stand-in', path: 'index.html', content_type: 'text/html; charset=utf-8', total: Buffer.byteLength(html),
+  blake3: bytesToHex(blake3(new TextEncoder().encode(blake3Of))), base64: Buffer.from(html).toString('base64'),
+});
+// The stand-in door: the tool ids are the test's own; the runner knows none of them.
+const toolDoor = served => params => {
+  const { method, input } = params.arguments;
+  if (method === 'tools:list') return { structuredContent: input.tool in served ? { id: input.tool, pages: { package: 'p', folder: 'show' } } : { id: input.tool }, content: [] };
+  if (method === 'tools:page') return { structuredContent: served[input.tool], content: [] };
+  return { structuredContent: {}, content: [] };
+};
+const result = { structuredContent: { total: 42 }, content: [{ type: 'text', text: 'ran fine' }] };
+
+test('a tool that declares a screen: its entry is read through the door, checked, and mounted with the call input and result', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, toolWords, toolDoor({ 'with-screen': pageAnswer(toolScreen) }));
+    await one.say('ui/notifications/tool-input', { arguments: toolCall('with-screen') });
+    await one.say('ui/notifications/tool-result', result);
+    const child = one.frame().frameLocator('#screen iframe').frameLocator('iframe#screen');
+    await child.getByText('Invoices', { exact: true }).waitFor();
+    await child.getByText('total 42', { exact: true }).waitFor();
+    assert.equal(await child.locator('#who').textContent(), 'with-screen:nov', 'the screen is given the call\'s input');
+    const asked = (await one.calls()).map(call => [call.arguments.method, call.arguments.input]);
+    assert.deepEqual(asked, [['tools:list', { tool: 'with-screen' }], ['tools:page', { tool: 'with-screen', path: 'index.html' }]]);
+    assert.ok(!(await one.frame().textContent('body')).includes('ran fine'), 'the result is drawn by the tool\'s screen, not as text');
+    assert.deepEqual(one.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a tool with no screen: the page asks once and draws the result as it always does', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, toolWords, toolDoor({}));
+    await one.say('ui/notifications/tool-input', { arguments: toolCall('plain-tool') });
+    await one.say('ui/notifications/tool-input', { arguments: toolCall('plain-tool') });
+    await one.say('ui/notifications/tool-result', result);
+    await one.tab.waitForTimeout(250);
+    assert.match(await one.frame().textContent('#screen'), /ran fine/);
+    assert.deepEqual((await one.calls()).map(call => call.arguments.method).filter(method => method !== 'tools:run'), ['tools:list'], 'one look for the tool, and no page read (the kept-screen lookup is the page\'s own fallback)');
+    assert.deepEqual(one.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a screen whose bytes do not match the door\'s BLAKE3 is refused and said, and the result is drawn as text', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, toolWords, toolDoor({ 'tampered': pageAnswer(toolScreen, '<h1>Other bytes</h1>') }));
+    await one.say('ui/notifications/tool-input', { arguments: toolCall('tampered') });
+    await one.say('ui/notifications/tool-result', result);
+    await one.tab.waitForTimeout(250);
+    const shown = await one.frame().textContent('body');
+    assert.match(shown, /did not match/);
+    assert.match(shown, /ran fine/);
+    assert.equal(await one.frame().locator('#screen iframe').count(), 0, 'nothing of the refused page was mounted');
+    assert.deepEqual(one.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a call that runs another method is not looked up, and the runner names no tool', async () => {
+  const browser = await launchChromium();
+  try {
+    const one = await app(browser, toolWords, toolDoor({ 'with-screen': pageAnswer(toolScreen) }));
+    await one.say('ui/notifications/tool-input', { arguments: { method: 'records:list', request_key: 'k', input: { tool: 'with-screen' } } });
+    await one.say('ui/notifications/tool-result', result);
+    await one.tab.waitForTimeout(150);
+    assert.deepEqual((await one.calls()).filter(call => call.arguments.method.startsWith('tools:l') || call.arguments.method === 'tools:page'), []);
+  } finally { await browser.close(); }
+  // Every tool folder of the Workshop is a tool id; none appears in the runner's source, and no tool-id form (`tool:x`) does.
+  const source = readFileSync(join(here, '..', 'runner.mjs'), 'utf8').replace(/^\s*\/\/.*$|[ \t]\/\/ .*$/gm, '');
+  const tools = join(here, '..', '..', '..', '..');
+  const ids = readdirSync(tools, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name.length > 4).map(entry => entry.name);
+  assert.ok(ids.length > 50, 'the Workshop\'s tool folders were read');
+  const named = ids.filter(id => new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(source));
+  assert.deepEqual(named, [], 'the runner names no tool folder');
+  assert.deepEqual(source.match(/\btool:[a-z][\w-]*/g)?.filter(word => word !== 'tool:page') ?? [], [], 'the runner names no tool id');
 });

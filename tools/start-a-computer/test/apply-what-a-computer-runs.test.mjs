@@ -307,6 +307,34 @@ test('a user the row says is absent is a difference while the computer has it, a
   assert.ok(commands.includes('sshd -t && systemctl reload ssh'));
 });
 
+// Dec 8 2026: a site's pages unit file was gone and systemd still listed it failed ("not-found") 13 days later.
+test('a failed unit the row says is absent is a difference while systemd remembers it, file or no file, and the apply makes systemd forget it', async () => {
+  const forgotten = '/etc/systemd/system/old-pages.service', clean = '/etc/systemd/system/never-failed.service', oneOff = '/run/systemd/transient/run-u7.service';
+  const gone = { health_listen: '127.0.0.1:7199', units: [], unmanaged: [], machine: { firewall_allow: null }, absent: [forgotten, clean, oneOff] };
+  const commands = [];
+  const failed = new Set(['old-pages.service', 'run-u7.service']);
+  const run = async (_machine, command) => {
+    commands.push(command);
+    const there = command.match(/^test -e '([^']+)' \|\| exit 3$/)?.[1];
+    if (there === forgotten || there === clean || (there === oneOff && !failed.has('run-u7.service'))) throw Object.assign(new Error('absent'), { code: 3 });
+    const asked = command.match(/^systemctl is-failed --quiet '([^']+)' \|\| exit 3$/)?.[1];
+    if (asked !== undefined && !failed.has(asked)) throw Object.assign(new Error('not failed'), { code: 3 });
+    const reset = command.match(/^systemctl reset-failed '([^']+)'$/)?.[1];
+    if (reset !== undefined) failed.delete(reset);
+    if (command.includes('curl')) return '200';
+    return '';
+  };
+  const found = await runsDifferences(machine, gone, run);
+  assert.deepEqual(found.map(item => item.path).filter(path => path.startsWith('/')), [oneOff, forgotten]);
+  assert.match(found.find(item => item.path === forgotten).reason, /systemd still lists it failed/);
+  const answer = await applyWhatItRuns(machine, gone, run);
+  assert.deepEqual(answer.removed, [oneOff, forgotten]);
+  assert.ok(commands.includes("systemctl reset-failed 'old-pages.service'") && commands.includes("systemctl reset-failed 'run-u7.service'"));
+  assert.ok(!commands.some(command => command.startsWith('systemctl disable --now') || command.startsWith('rm -rf')), 'a unit with no file is not disabled, nor a transient file removed by hand');
+  assert.ok(!commands.includes("systemctl reset-failed 'never-failed.service'"), 'a unit systemd never failed is left alone');
+  assert.deepEqual(await applyWhatItRuns(machine, gone, run), { written: [], restarted: [] }, 'once forgotten the row is what runs');
+});
+
 // A container a session left on a computer that serves (a paused build holding swap) is named absent in the row, and goes.
 test('a container the row says is absent is a difference while Docker holds it, and the apply removes it whatever its state', async () => {
   const gone = { health_listen: '127.0.0.1:7199', units: [], unmanaged: [], machine: { firewall_allow: null }, absent_containers: ['old-build', 'never-made'] };
@@ -817,7 +845,7 @@ test('a provider refusal after a slot switch keeps the row and pages aligned wit
           read: async () => ({ computer: structuredClone(row), siteSetting: null }),
           write: async (_, value) => { writes++; row = structuredClone(value); return { read_back_equal: true }; },
         },
-        isAncestor: async () => true, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: async () => ({ 'hetzner-api-token': 'fixture-only-dns-token' }),
         runFolder: () => root, archive: async (_, folder) => mkdirSync(folder), checkApplyProtocol: async () => {},
         startProbe: async () => ({ stop: async () => { stoppedProbes++; return { started: new Date(0).toISOString(), stopped: new Date(1).toISOString(), sent: 1, ok: 1, failed: 0, retried: 0, slow: 0 }; } }),
         now: () => 0, sleep: async () => {},
@@ -1187,7 +1215,7 @@ test('one pinned engine scope overlaps only its own slots and refuses unrelated 
             writes++; stored = structuredClone(row); return { read_back_equal: true };
           } },
         targets: { machines: { [machine.address]: { ssh: { known_hosts: '/fixture-hosts', identity_file: '/fixture-id' }, pages_folder: '/do-not-read-pages' } }, probe: { startup_deadline_ms: 3000, stop_after_ms: 200 } },
-        isAncestor: async () => true, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
+        isAncestor: async () => true, commitIsIn: async () => true, programBytes: async () => null, heldValues: () => assert.fail('no held values for an engine scope'), addressesOf: () => assert.fail('no DNS'),
         startProbe: async args => {
           assert.deepEqual(args.urls, ['https://page.example.test/.well-known/oauth-protected-resource']);
           assert.equal(args.expectedResource, 'https://page.example.test/mcp');

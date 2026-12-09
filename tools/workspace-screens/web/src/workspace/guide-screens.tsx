@@ -29,12 +29,12 @@ import { openSettingsPage } from './settings-page-request';
 import { confirmWithPasskey, makePasskey, passkeyStepEnded } from '../passkey-step.mjs';
 import passkeyAuthority from '../passkey-authority.json';
 import { guideReveals, mountGuide, type GuideAction, type GuideDescription, type GuideOptions, type GuideReveal } from '../../../../ui/show/coss/guide';
-import { recordFilter } from './record-filter';
+import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import {recordConfigurationSource} from './record-configurations';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import surfaces from './screens.mjs';
+import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { postJson, readJson } from './api';
 import { refusal } from './failure';
 import { AI_WORK, onStoreChange } from './store-changes';
@@ -48,7 +48,7 @@ import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/sho
 import { openAddress } from './open-screen';
 import { yourFiles } from './your-files';
 import { AddPages } from './add-pages';
-import { pushWorkspaceAddress } from './addresses.mjs';
+import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenInPlace } from './screen-in-place';
 import { guideRefresh } from './guide-refresh.mjs';
 import { heldGetStarted } from './get-started-hold.mjs';
@@ -97,20 +97,22 @@ export function mountGuideScreen(element: HTMLElement, props: { surfaceInput?: R
   host.className = 'trillion-guide';
   element.replaceChildren(host);
   // The screen's own name from its row, for what the loading rows and a failure say.
-  const label = (surfaces.surfaces as { label: string; surface_input?: { screen?: unknown } }[]).find(row => row.surface_input?.screen === name)?.label;
+  const own = (surfaces.surfaces as { label: string; keeps_last_good_answer?: boolean; surface_input?: { screen?: unknown } }[]).find(row => row.surface_input?.screen === name);
+  const label = own?.label;
   const refresh = guideRefresh(() => loaded.reload());
 
-  // Get started keeps its last good description: a failed read, or an answer that holds no real step yet, shows the
-  // description already on screen (src/workspace/get-started-hold.mjs). A failure with nothing kept still fails.
+  // A screen whose row says `keeps_last_good_answer` (Get started) keeps its last good description: a failed read, or an
+  // answer that holds no real step yet, shows the description already on screen (src/workspace/get-started-hold.mjs).
+  // A failure with nothing kept still fails.
   let kept: (GuideDescription & { refresh_at?: number }) | null = null;
-  const holdsLastGood = name === 'get-started';
+  const holdsLastGood = own?.keeps_last_good_answer === true;
   const readScreen = async (): Promise<GuideDescription & { refresh_at?: number }> => {
     const url = `/work/api/screens/${encodeURIComponent(name)}${query()}`;
     if (!holdsLastGood) return readJson<GuideDescription & { refresh_at?: number }>(url);
     let next: (GuideDescription & { refresh_at?: number }) | null;
     try { next = await readJson<GuideDescription & { refresh_at?: number }>(url); } catch (error) { if (kept) return kept; throw error; }
     const shown = heldGetStarted(kept, next);
-    if (!shown) throw new Error('get-started answered nothing');
+    if (!shown) throw new Error(`${name} answered nothing`);
     kept = shown;
     return shown;
   };

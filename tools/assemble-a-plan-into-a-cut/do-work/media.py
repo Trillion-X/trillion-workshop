@@ -210,7 +210,7 @@ def _composition(tool, args):
 def render(edl, out, workdir):
     """render one edit to out with media-composition's render-an-edit, its pieces made in workdir; the measured result"""
     Path(workdir).mkdir(parents=True, exist_ok=True)
-    return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])
+    return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])['result']
 
 
 def composition_code(tool):

@@ -22,17 +22,17 @@
 
 import { fileResultsOf, readFileJson as readFileJsonOf, readFileText as readFileTextOf, readWholeFile } from './files-door.mjs';
 import { pageRequests } from './request-classes.ts';
-import pageAccountSettings from '../page-account.json' with { type: 'json' };
+import pageAccountSettings from '../../../../refuse-a-change-made-from-an-open-page/src/page-account.json' with { type: 'json' };
 import {withNativeCollectionContinuation,nativeCollectionContinuation,nativeCollectionCoverage} from '../native-collection-continuation.mjs';
 import {mergeNativeHomePages} from '../native-own-home-projection.mjs';
 import { sayAskedAgain } from '../../../../ui/show/still-working/still-working.ts';
 import { retryQuietly } from '../../../../ui/show/request/quiet-retry.ts';
-import { signInAddress } from './addresses.mjs';
+import { signInAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { sanitizeErrorText, errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import filesOwner from './files-owner.json' with { type: 'json' };
 import failureWords from './failure-words.json' with { type: 'json' };
 import firstAnswers from './first-answers.json' with { type: 'json' };
-import recordScope from '../record-scope.json' with { type: 'json' };
+import recordScope from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/record-scope.json' with { type: 'json' };
 import { createKeptValues, forgetKeptValues } from '../../../../ui/show/request/kept-values.ts';
 import { touch, trimToBudget } from './memory-budget.ts';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage.ts';

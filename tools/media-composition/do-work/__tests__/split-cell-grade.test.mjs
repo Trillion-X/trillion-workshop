@@ -70,3 +70,27 @@ test('the render grades only the cell that names a grade', { skip: ffmpegReady }
   assert.ok(Math.abs(bottom - 0x60) <= 6, `the ungraded cell is the source (${bottom} vs ${0x60})`);
   assert.ok(top > bottom + 40, `the graded cell is brighter (${top} vs ${bottom})`);
 });
+
+test('a stacked split leaves in the clip segments\' colour form, whatever its cells are tagged, with every frame', { skip: ffmpegReady }, () => {
+  // Dec 8 2026: a split whose top cell was an iPhone HLG/bt2020 clip came out tagged bt2020nc, lost its last 10 frames
+  // where it was joined to bt709 clips, and the cut failed the bt709 format check.
+  const work = tempFolder(join(tmpdir(), 'split-colour-form-'));
+  const hlg = join(work, 'hlg.mp4');
+  const plain = join(work, 'plain.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x606060:s=320x320:r=30:d=1', '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', hlg]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x606060:s=320x320:r=30:d=1', '-pix_fmt', 'yuv420p', plain]);
+  const edl = { encode: { width: 360, height: 640, fps: 30 }, base: { kind: 'color', color: 'black' },
+    spine: { segments: [
+      { id: 'stacked', kind: 'split', layout: 'v', frames: 30, sources: [{ source: hlg, in: 0, out: 1 }, { source: plain, in: 0, out: 1 }] },
+      { id: 'after', kind: 'clip', source: plain, in: 0, out: 1, frames: 30 }] } };
+  const edlFile = join(work, 'edl.json');
+  const out = join(work, 'out.mp4');
+  writeFileSync(edlFile, JSON.stringify(edl));
+  const done = spawnSync('node', [SCRIPT, '--edl', edlFile, '--out', out], { encoding: 'utf8' });
+  assert.equal(done.status, 0, done.stderr);
+  const facts = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_entries',
+    'stream=color_space,color_transfer,color_primaries,nb_read_frames', '-of', 'json', out], { encoding: 'utf8' })).streams[0];
+  assert.deepEqual([facts.color_space, facts.color_transfer, facts.color_primaries], ['bt709', 'bt709', 'bt709']);
+  assert.equal(Number(facts.nb_read_frames), 60);
+});
