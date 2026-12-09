@@ -6,6 +6,7 @@ import select
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -158,12 +159,21 @@ class FilesStreams:
     def source(self, path):
         return self.base + self.clips[path] if path in self.clips else path
 
-    def status(self, identity=None):
-        try:
-            with urllib.request.urlopen(self.base + "status" + ("/" + identity if identity else ""), timeout=5) as reply:
-                return json.load(reply)
-        except (OSError, ValueError) as error:
-            raise StreamFailure("The local Files stream reader stopped") from error
+    def status(self, identity=None, busy_waits=10):
+        """The stream's status. A stream that answers busy (503: the caller book every stream shares was locked) is asked again,
+        once a second, up to busy_waits times; only a stream that does not answer at all has stopped. The reason is kept."""
+        for _ in range(busy_waits + 1):
+            try:
+                with urllib.request.urlopen(self.base + "status" + ("/" + identity if identity else ""), timeout=5) as reply:
+                    return json.load(reply)
+            except urllib.error.HTTPError as error:
+                if error.code != 503:
+                    raise StreamFailure(f"The local Files stream reader answered {error.code}") from error
+                busy = error
+                time.sleep(1)
+            except (OSError, ValueError) as error:
+                raise StreamFailure(f"The local Files stream reader stopped ({error})") from error
+        raise StreamFailure(f"The local Files stream reader stayed busy for {busy_waits} s ({busy.read()[:200]!r})") from busy
 
     def check(self, clip):
         """Fails when the recording had a read failure since the last check of it: one failed range fails the clip

@@ -1064,13 +1064,22 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     }
   }
 
-  const server = createServer(async (request, response) => {
+  // A request that throws is answered 503 with its reason, and the stream keeps serving. Dec 9 2026: the caller book (a SQLite file
+  // every stream on this computer shares) stayed locked past its busy wait while other streams wrote to it, `status` threw
+  // "database is locked" out of this handler, the rejection ended the whole stream, and four matched-movement runs failed
+  // with "the local Files stream reader stopped".
+  const server = createServer((request, response) => serve(request, response).catch(error => {
+    if (response.headersSent) response.destroy();
+    else response.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 'stream_busy', error: error.message }));
+  }));
+  const serve = async (request, response) => {
     const host = '127.0.0.1:' + server.address().port;
     if (request.url === route + 'status' && request.method === 'GET' &&
         request.headers.host === host && !request.headers.origin) {
       const used = [...records.values()].filter(record => record.total !== null || record.error);
       const holds = holding.size && read.holds ? await read.holds() : {};
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+      // the answer is made before its head is written, so a read of the caller book that fails is answered 503, not cut off
+      const body = JSON.stringify({
         recordings: used.length,
         failed: used.filter(record => record.error).length,
         source_bytes: used.reduce((total, record) => total + (record.total ?? 0), 0),
@@ -1084,7 +1093,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who), read_budget: callerReadBudget(proxiesAt, who) } : {}),
           ...(holding.has(who) ? { holding: true, held_bytes_by_identity: holds[streamId + ':' + who] ?? {} } : {}),
         }])),
-      }));
+      });
+      response.writeHead(200, { 'content-type': 'application/json' }).end(body);
       return;
     }
     if ((request.url ?? '').startsWith(route + 'release?') && request.headers.host === host && !request.headers.origin) {
@@ -1306,7 +1316,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (response.headersSent) response.destroy();
       else response.writeHead(502).end();
     }
-  });
+  };
   // A reader such as ffmpeg opens its inputs at the start and may read the second one many seconds later (a lay run reads a 222 MB video for 44 s before it reads its sound): node's 5 s idle limit closed that connection and the late read failed with an I/O error (space-and-editing T11, Dec 9 2026). This server is local and ends with its caller, so an idle connection may wait.
   server.keepAliveTimeout = 10 * 60 * 1000;
   server.headersTimeout = server.keepAliveTimeout + 1000;
