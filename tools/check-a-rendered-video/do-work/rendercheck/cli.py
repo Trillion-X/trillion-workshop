@@ -34,15 +34,15 @@ STAGES = ('preview', 'final')
 
 def at_stage(selected, cfg, stage):
     """The checks of `selected` that run at `stage`, and the ones left for the other stage. limits.stages names, per check (by its command-line
-    name), the one stage it runs at: 'preview' (the cut the person looks at, 540 rows at most: it does not depend on the picture's size or the
+    name, or by the id of a measure_a_cut check: the one map serves both), the one stage it runs at: 'preview' (the cut the person looks at, 540 rows at most: it does not depend on the picture's size or the
     delivery encode) or 'final' (the cut as delivered). A check it names no stage for runs at both. This is the one home of that split; no check
     reads it, so a check's pin does not move with it. With no stage asked, every check runs."""
     if stage is None:
         return selected, []
     stages = cfg.get('stages', {})
-    bad = {name: value for name, value in stages.items() if value not in STAGES or name not in CHECK_ORDER}
+    bad = {name: value for name, value in stages.items() if value not in STAGES}
     if bad:
-        raise ValueError(f"limits.stages must name a check of this tool and 'preview' or 'final': {bad}")
+        raise ValueError(f"limits.stages must give each check 'preview' or 'final': {bad}")
     later = sorted(name for name in selected if stages.get(name) not in (None, stage))
     return {name for name in selected if name not in later}, later
 

@@ -1021,11 +1021,11 @@ class AtStage(unittest.TestCase):
         self.assertEqual(cli.at_stage(selected, cfg, 'final'), ({'text-size', 'joins'}, ['caption-tail']))
         self.assertEqual(cli.at_stage(selected, cfg, None), (selected, []))
 
-    def test_a_stage_for_a_check_that_does_not_exist_or_a_stage_that_is_not_one_is_refused(self):
+    def test_a_stage_that_is_not_one_is_refused_and_a_name_for_the_measures_is_left_alone(self):
         from rendercheck import cli
-        for stages in ({'no-such-check': 'preview'}, {'joins': 'later'}):
-            with self.assertRaisesRegex(ValueError, 'limits.stages must name a check'):
-                cli.at_stage({'joins'}, {'stages': stages}, 'final')
+        with self.assertRaisesRegex(ValueError, "limits.stages must give each check 'preview' or 'final'"):
+            cli.at_stage({'joins'}, {'stages': {'joins': 'later'}}, 'final')
+        self.assertEqual(cli.at_stage({'joins'}, {'stages': {'loudness': 'preview'}}, 'final'), ({'joins'}, []))
 
     def test_the_stages_do_not_move_any_checks_pin(self):
         from rendercheck import pins
