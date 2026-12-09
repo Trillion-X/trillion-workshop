@@ -1,0 +1,22 @@
+{
+  "recipe": "workflow:render-saved-matched-pairs",
+  "source_key": "a_cut_never_joins_two_moments_step_description_render_saved_matched_pairs",
+  "why": "Brian, Dec 9 2026 ~2:27 PM CST: \"they did two different swings merged together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't\". The lead, Dec 9 2026 4:0x PM CST, asked for the generic question in the placing steps of the four program-only workflows. A program step has no input.do; its description lives in config.context.do.",
+  "steps": [
+    {
+      "step": "render",
+      "original_step_sha256": "3fcab0c1566dd00bd3929677e11011a7878aaaf3b1ae534ed8a762a953492a8e",
+      "corrected_step_sha256": "2d426abb2551e5eafddceaf279de6b16d31eded65709ee9f88157803e1412def",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "value_after": "Footage placed here follows standing_rule:a-cut-never-joins-two-moments-into-one-action: each shot shows one continuous action from one real moment. Where two different moments are joined so they read as one action, the plan names the reason to show something in between as `shows_between`; with no reason, the joined footage is removed and the words are tightened, never padded or stretched. cut-placement of tool:check-a-rendered-video fails a join that has none."
+        }
+      ]
+    }
+  ]
+}
