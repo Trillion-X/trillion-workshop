@@ -590,6 +590,21 @@ class Dwell(Base):
         self.assertEqual(verdict(fs), 'PASS')
         self.assertIn('n/a for reading time', fs[0].message)
 
+    def test_a_caption_that_follows_the_speech_owes_no_reading_time_but_a_card_beside_it_does(self):
+        # Dec 9 2026: a cut's spoken captions (and the maker's note on them) were read as a card of 35 to 54 words held too briefly
+        long_text = 'Do you swing super hard and not get a lot of power with every single forehand you hit today'
+        for caption in ({'type': 'boxed_words', 'id': 'c', 'at': 0.5, 'text': long_text, 'follows_speech': True, 'why': 'the maker note'},
+                        {'type': 'boxed_words', 'id': 'c', 'at': 0.5, 'text': long_text, 'times': [0.5, 0.7, 0.9]}):
+            with self.subTest(caption=sorted(caption)):
+                ctx = self.ctx(int(FPS * 1.5), 1)
+                ctx.spec['events'] = [caption]
+                fs = dwell.run(ctx)
+                self.assertEqual(verdict(fs), 'PASS')
+                self.assertIn('spoken captions', fs[0].message)
+        ctx = self.ctx(int(FPS * 1.5), 1)
+        ctx.spec['events'] = [dict(caption, follows_speech=False, times=None)]
+        self.assertEqual(verdict(dwell.run(ctx)), 'FAIL', 'the same words as a card are read, and owe their reading time')
+
     def test_unreadable_text_is_not_measured_not_passed(self):
         ctx = self.ctx(int(FPS * 1.5), 1)
         ctx.spec['events'] = [{'type': 'mystery', 'id': 'q', 'at': 0.5, 'size': 44}, {'type': 'words_q', 'id': 'far', 'at': 5.5, 'text': 'elsewhere'}]      # text exists, but none resolves to the graphic
