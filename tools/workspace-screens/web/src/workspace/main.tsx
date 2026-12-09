@@ -72,7 +72,7 @@ import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecor
 import { startupRecordsPath } from '../../../../records-door/show/startup-records.mjs';
 import { answerTargets } from './targets';
 import { PlanNeeded, readJson, warmReads } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { WAIT_MOST_MS, feltFrom, panesShown, screenShown } from './felt-speed';
+import { WAIT_MOST_MS, feltFrom, panesShown, screenShown } from '../../../../measurement-workspace/show/workspace/felt-speed';
 import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { coverLifting } from './opening-cover.mjs';
 import { showOf } from '../../../../ui/show/show-rules/show-of';

@@ -15,14 +15,14 @@
 //   3. Where a kind opens is the screens' own DATA (surfaces.json `opens_kinds`); a kind no screen opens draws still.
 
 import React from 'react';
-import type { MentionCandidate, MentionKind } from '../../../../ui/show/mention-field';
-import type { RecordChipSetting } from '../../../../ui/show/record-chip';
-import { thingAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
-import { mentionRowsReading, mentionsFrom } from '../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
-import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
+import type { MentionCandidate, MentionKind } from '../../../ui/show/mention-field';
+import type { RecordChipSetting } from '../../../ui/show/record-chip';
+import { thingAddress } from '../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
+import { readJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { readLocalScreenAnswer } from '../../../ui/show/local-screen-answers/local-screen-answers';
+import { mentionRowsReading, mentionsFrom } from '../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
+import { openAddress } from '../../../organize-the-sidebar/show/workspace/open-screen';
+import surfaces from '../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** A kind's look, and `hands_off`: in a space, a message mentioning one is handed to it as a job. */
 export type AppMentionKind = MentionKind & { hands_off?: boolean };
@@ -39,7 +39,7 @@ export const readLocalMentions = (query = '', kinds?: string[]): Promise<Mention
     if (pathname === '/search') {
       return readLocalScreenAnswer('find.files', { question: searchParams.get('q'), limit: Number(searchParams.get('limit')) });
     }
-    const { findOnDevice } = await import('../../../../device-copy/show/workspace/device-copy');
+    const { findOnDevice } = await import('../../../device-copy/show/workspace/device-copy');
     const answer = await findOnDevice(body);
     if (!answer) throw new Error('No copy of your records is open here.');
     return answer;
@@ -50,7 +50,7 @@ export const readLocalMentions = (query = '', kinds?: string[]): Promise<Mention
 // first (device-copy.ts findRecordsFirst). device-copy.ts is loaded once the page is idle (main.tsx), so the first
 // paint never carries it and offline it is already here.
 const recordsFirst = async (space: string | undefined, query: string): Promise<Mentions> =>
-  (await import('../../../../device-copy/show/workspace/device-copy')).recordMentionsFirst(space ?? '', query) as Promise<Mentions>;
+  (await import('../../../device-copy/show/workspace/device-copy')).recordMentionsFirst(space ?? '', query) as Promise<Mentions>;
 
 /** The Composer's mention props for a box written in `space` (none: the person's own things only). */
 export function useMentions(space?: string, localFiles = false) {

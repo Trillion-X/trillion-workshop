@@ -20,7 +20,7 @@ import { Checkbox } from '../../../../ui/show/coss/ui/checkbox';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { postJson, readJson, fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { copyNoteText, saveNotePdf } from './note-actions';
+import { copyNoteText, saveNotePdf } from '../../../../show-the-media-library-and-search-what-was/web/src/workspace/note-actions';
 import { groupBySpeaker, ratingOf, taskForItem, taskIdOf } from './note-review.mjs';
 import tasks from '../calendar-tasks.json' with { type: 'json' };
 import meetingReview from '../../../../show-the-workspace-screen-my-picture-name-and-account/src/workspace/meeting-review.json' with { type: 'json' };

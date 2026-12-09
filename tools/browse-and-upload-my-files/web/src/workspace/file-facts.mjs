@@ -12,7 +12,7 @@
 //      words drawn for it, so "longer than 30 seconds" and "captured in September" mean what they say.
 //   3. A person's edit becomes the stored value of that fact's kind (a number, a date, a list), or null to take it away.
 //   4. Pure: no page, no requests; the screens hand it their rows (each with `facts`).
-import settings from './file-facts.json' with { type: 'json' };
+import settings from '../../../../find-pictures-by-colour-and-likeness/src/workspace/file-facts.json' with { type: 'json' };
 
 export const FILE_FACTS = settings;
 

@@ -60,7 +60,7 @@ import type { ThreadAction, ThreadPost } from '../../../../ui/show/coss/thread';
 import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import type { Ref as Mention } from '../../../../ui/show/mention-field';
 import { RecordChipProvider, keptMentions } from '../../../../ui/show/record-chip';
-import { useMentionChips, useMentions } from './mentions';
+import { useMentionChips, useMentions } from '../../../../find-anything-from-one-box/show/workspace/mentions';
 import { CommandPalette, type CommandPaletteItem } from '../../../../ui/show/command-palette';
 import { CollectionHeader } from '../../../../ui/show/collection-header';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';

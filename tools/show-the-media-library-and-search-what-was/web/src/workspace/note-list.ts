@@ -12,7 +12,7 @@ import words from './note-list-menu.json';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { saveNotePdf } from '../../../../workspace-screens/web/src/workspace/note-actions';
+import { saveNotePdf } from './note-actions';
 
 /** Saves one recording's kept transcript as a PDF named after it. Says in words why it could not. */
 export async function downloadTranscriptPdf(identity: string, title: string): Promise<boolean> {

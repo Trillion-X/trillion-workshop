@@ -45,7 +45,7 @@ import { createRoot } from 'react-dom/client';
 import { DashboardCardView, DashboardHead, DashboardPiece, DashboardStats, type DashboardCard, type DashboardProps, type DashboardStat } from '../../../../ui/show/dashboard';
 import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import { InstantScreen } from './instant-screen';
-import { useMentions } from './mentions';
+import { useMentions } from '../../../../find-anything-from-one-box/show/workspace/mentions';
 import { useSnippets } from './snippets';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';

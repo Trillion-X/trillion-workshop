@@ -27,7 +27,7 @@ import { Composer, type ComposerDraft, type ComposerProps } from '../../../../ui
 import { ArrangedContents } from '../../../../screen-arrangement/show/ArrangedContents';
 import { listWalkthroughs, startListedWalkthrough, type WalkthroughListing } from '../../../../guided-overlay/show/walkthroughs';
 import { exampleAt, freshChange } from './ask-bar-change.mjs';
-import { useMentions } from './mentions';
+import { useMentions } from '../../../../find-anything-from-one-box/show/workspace/mentions';
 import { useSnippets } from './snippets';
 import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
 import { sendNoteAbout, momentWords, type PlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';

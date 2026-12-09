@@ -1495,22 +1495,22 @@
     {
       "from": "tools/find-anything-from-one-box/show/open-page.ts",
       "spec": "../../workspace-screens/web/src/workspace/mentions",
-      "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
+      "to": "tools/find-anything-from-one-box/show/workspace/mentions.ts"
     },
     {
       "from": "tools/find-anything-from-one-box/show/open-page.ts",
       "spec": "../../workspace-screens/web/src/workspace/search-words.json",
-      "to": "tools/workspace-screens/web/src/workspace/search-words.json"
+      "to": "tools/find-anything-from-one-box/show/workspace/search-words.json"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/felt-speed",
-      "to": "tools/workspace-screens/web/src/workspace/felt-speed.ts"
+      "to": "tools/measurement-workspace/show/workspace/felt-speed.ts"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/mentions",
-      "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
+      "to": "tools/find-anything-from-one-box/show/workspace/mentions.ts"
     },
     {
       "from": "tools/find-checkbox-tasks-and-nested-hashtags-written/src/note-text-index.mjs",
@@ -5400,7 +5400,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/layers-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/search-results",
-      "to": "tools/workspace-screens/web/src/workspace/search-results.ts"
+      "to": "tools/find-anything-from-one-box/show/workspace/search-results.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/make-panel.tsx",
@@ -5410,7 +5410,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/transcribe-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/media-transcribe",
-      "to": "tools/workspace-screens/web/src/workspace/media-transcribe.ts"
+      "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-transcribe.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/use-measured-lengths.ts",
@@ -5425,12 +5425,12 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/file-facts-store",
-      "to": "tools/workspace-screens/web/src/workspace/file-facts-store.ts"
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/file-facts-store.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/file-facts.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/file-facts.mjs"
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/file-facts.mjs"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5445,7 +5445,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/set-aside",
-      "to": "tools/workspace-screens/web/src/workspace/set-aside.ts"
+      "to": "tools/recently-deleted-and-storage/set-aside.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
@@ -5460,7 +5460,7 @@
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/note-actions",
-      "to": "tools/workspace-screens/web/src/workspace/note-actions.ts"
+      "to": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-actions.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/note-list.ts",
@@ -6358,12 +6358,12 @@
       "to": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/mentions.ts",
+      "from": "tools/find-anything-from-one-box/show/workspace/mentions.ts",
       "spec": "../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs",
       "to": "tools/send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/mentions.ts",
+      "from": "tools/find-anything-from-one-box/show/workspace/mentions.ts",
       "spec": "../../../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
     },
@@ -6604,11 +6604,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./instant-screen",
       "to": "tools/workspace-screens/web/src/workspace/instant-screen.tsx"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./mentions",
-      "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

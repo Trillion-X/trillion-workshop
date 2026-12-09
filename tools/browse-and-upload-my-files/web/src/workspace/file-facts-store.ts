@@ -12,7 +12,7 @@
 //      read (file-facts.json `read_mark`); what they give never replaces a fact a person or an AI already set.
 //   3. Reading the bytes asks only for the few ranges the facts sit in, a few files at a time.
 
-import { readContainerFacts } from '../container-facts.mjs';
+import { readContainerFacts } from './container-facts.mjs';
 import { FILE_FACTS, factsFromFile, personField } from './file-facts.mjs';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readWorkspacePreference, writeWorkspacePreference } from '#workspace-records';
