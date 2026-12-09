@@ -2,7 +2,7 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -164,4 +164,28 @@ test('run for a creation: a refused name exits 2 with the reason, a planned plai
   const other = run('git status');
   assert.equal(other.status, 0);
   assert.equal(other.stderr, '');
+});
+
+test('without a planned list only the name rules are judged', () => {
+  const root = devRoot();
+  assert.equal(judgeCreations({ command: `mkdir ${root}/video-editing-projects`, cwd: root, devRoot: root, rules: DEV_RULES }).valid, true);
+  assert.equal(judgeCreations({ command: `mkdir ${root}/video-worktrees`, cwd: root, devRoot: root, rules: DEV_RULES }).valid, false);
+});
+
+test('the Workshop guard for creations shares the commit guard rules and refuses a bad name with the dev folder read from the checkout', () => {
+  const guards = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'check-every-tool-call', 'read-data', 'guards.json'), 'utf8')).guards;
+  const rulesOf = (guard) => JSON.parse(guard.workshop_run[guard.workshop_run.indexOf('--rules-json') + 1]);
+  const commit = guards.find((guard) => guard.id === 'names-say-what-a-thing-is');
+  const creation = guards.find((guard) => guard.id === 'creation-names-say-what-a-thing-is');
+  const [commitRules, creationRules] = [rulesOf(commit), rulesOf(creation)];
+  for (const row of commitRules.words) assert.ok(creationRules.words.some((one) => JSON.stringify(one) === JSON.stringify(row)), row.why);
+  assert.deepEqual(creationRules.patterns, commitRules.patterns);
+  assert.deepEqual(creationRules.passes, commitRules.passes);
+  const root = devRoot();
+  const checkout = join(root, 'a-checkout');
+  mkdirSync(checkout);
+  const run = (command) => spawnSync(process.execPath, [SCRIPT, ...creation.workshop_run.slice(2).map((word) => word.replace('{tool_input.command}', command).replace('{repository}', checkout))], { encoding: 'utf8' });
+  assert.equal(run(`mkdir ${root}/video-worktrees`).status, 2);
+  assert.equal(run(`mkdir ${root}/video-editing-projects`).status, 0);
+  assert.equal(run('git status').status, 0);
 });
