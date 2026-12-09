@@ -92,3 +92,14 @@ the sound, beside `engine`. Records of the `changes` form (a record may name `in
   workflow:make-one-piece-film, which carries it too.
 All apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`. The check's decision is
 `tools/page-critic/do-work/judge-database-rules.mjs`: the rule's own SQL is run in the owner's database and `fails_when` decides.
+
+The learner explainer's voice (Dec 9 2026). `explainer-personalised-speaks-with-ming-stock-voice.json`
+(workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner, `speak` and `speak#again`): the steps named Kokoro-82M and
+Chatterbox, which `grade_rule:one-voice-model-is-ming-tiny-with-sound-tags` refuses. Both now say every line with Ming-3.0-TTS Tiny
+BF16 through `tool:say-with-a-voice-model`; the stock voice is Ming's `voice_design` mode with no reference, and its one style, one
+seed and the tempo that slows Ming to a learner's pace are DATA in the step input `stock_voice`, the same for every line. Measured on
+six 18 to 24 word lines: every line read back word for word, 137 to 171 words a minute after tempo 0.70 (Ming alone says about 230),
+-19.4 to -20.2 LUFS. Likeness between lines (wespeaker cosine, `grade-and-repair-speech-audio` `speaker_check.py`) is 0.28 to 0.71,
+mean 0.49: `voice_design` draws a new speaker from each line's words, whatever the seed (18 style and seed trials gave 0.44 to 0.61).
+The same six lines said by Ming's clone task from one Ming-made line as the reference came out at 0.80 to 0.89, so a voice kept as
+a reference made once by `voice_design` holds one speaker where the style alone does not.
