@@ -969,6 +969,20 @@
       "object_cutout"
     ]
   },
+  "serves_about": {
+    "model": "a-local-model",
+    "endpoint": "http://127.0.0.1:11434/api/generate",
+    "timeout_s": 60,
+    "attempts": 2,
+    "backoff_s": 1,
+    "keep_alive": "5m",
+    "slow_at_most": 0.55,
+    "cover_at_least": 0.8,
+    "instant_slack_s": 0.15,
+    "movement_frac": 0.25,
+    "motion_width": 96,
+    "prompt": "A part of a video is about: {about}\nOne edit operation on this part is {operation}.\nWhat the chosen techniques say they fit: {fits_when}\nAnswer with JSON only: {{\"scope\": \"whole_movement\", \"instant\" or \"none\", \"serves\": true or false, \"why\": \"...\", \"corrected_to\": \"...\"}}"
+  },
   "bridge": {
     "model": "a-local-model",
     "endpoint": "http://127.0.0.1:11434/api/generate",

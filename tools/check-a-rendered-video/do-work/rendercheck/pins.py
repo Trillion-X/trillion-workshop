@@ -40,6 +40,7 @@ CHECK_MODULES = {
     'backing': 'backing',
     'movement': 'movement',
     'comparison-sync': 'comparison_sync',
+    'serves-about': 'serves_about',
     'bridge': 'bridge',
     'variety': 'variety',
     'sound-harsh': 'sound_harsh',
