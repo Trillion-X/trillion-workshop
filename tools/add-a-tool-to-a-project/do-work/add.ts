@@ -73,7 +73,7 @@ import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-da
 import { BadCard, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RECORD_FILE, RecordChanged, importMapOf, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type ModuleRequests, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
-import { foldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
+import { foldersReached, localSourceFoldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
 import { isCode } from '../../move-code-between-trees/read-data/imports.mjs';
 import { gitEnv, runGit } from '../read-data/git-access.ts';
 
@@ -351,6 +351,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       const at = line ? line.at : posix.join(into || '.', wanted.folder);
       const here = join(project, at);
       let needs: string[] = [];
+      const localNeeds = new Map<string, string>();
       if (line && (sameFrom(line.from, wanted.from) || (wanted !== root && sameDirectSource(line.from, wanted.from)))) {
         // A sync stages missing dependencies in its private checkout before it merges the existing copy.
         // These dependencies keep their receipts and bytes. The requested import targets are checked below.
@@ -407,15 +408,54 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           if (error instanceof BadCard) { refused.push({ tool: wanted.folder, why: 'bad-card', said: error.message }); continue; }
           throw error;
         }
-        // Needs are what the copy's runtime files import: a test file is never a need.
-        const reachedFolders = foldersReached(fetched.files.filter(([path]) => !isTestFile(path)), wanted.path, fetched.imports);
+        // Source-local manifest edges are facts of this exact commit, not a second
+        // registry selection. Other tool imports retain their normal registry semantics.
+        const runtime = fetched.files.filter(([path]) => !isTestFile(path));
+        const reachedFolders = foldersReached(runtime, wanted.path, fetched.imports);
+        const localFolders = new Set(localSourceFoldersReached(runtime, wanted.path, fetched.imports));
         for (const folder of reachedFolders) sourceOf.set(needName(folder), folder);
-        const reached = toolsImported(registry, wanted, reachedFolders);
+        const reached = toolsImported(registry, wanted, reachedFolders.filter(folder => !localFolders.has(folder)));
         if ('why' in reached) { refused.push(reached); continue; }
-        needs = reached.needs;
+        let invalidLocal = false;
+        for (const folder of localFolders) {
+          // An existing exact registry alias is useful as a name, but a source-local
+          // reference still selects the source commit that contains the reference.
+          const exact = registry ? Object.entries(registry.tools).filter(([, pointer]) =>
+            pointer.repo === wanted.repo && pointer.path === folder && pointer.commit === wanted.commit) : [];
+          const natural = needName(folder);
+          const name = exact.some(([n]) => n === natural) ? natural : exact.length === 1 ? exact[0][0] : natural;
+          if (!TOOL_NAME.test(name) || (localNeeds.has(name) && localNeeds.get(name) !== folder) ||
+              (name === wanted.folder && wanted.path !== folder) ||
+              (reached.needs.includes(name) && registry && registry.tools[name]?.path !== folder)) {
+            refused.push({tool:wanted.folder,why:'name-clash',said:'The source dependency ' + folder + ' cannot be recorded unambiguously as ' + name + '.'});
+            invalidLocal = true; continue;
+          }
+          localNeeds.set(name, folder);
+        }
+        if (invalidLocal) continue;
+        needs = [...new Set([...reached.needs, ...localNeeds.keys()])].sort();
         members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
       }
       for (const need of needs) {
+        const recorded = 'repo' in wanted.from ? wanted.from.repo : recordedAddress(wanted.repo);
+        const lineFrom = record.tools[need]?.from;
+        const localPath = localNeeds.get(need) ??
+          (registry && lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom && lineFrom.repo === recorded
+            ? lineFrom.path : undefined);
+        if (localPath !== undefined) {
+          // Keep an explicit identical registry pointer when present; otherwise the
+          // requesting commit itself pins this local source dependency, even if the
+          // registry has no separately advertised tool for the dependency.
+          const pointer = registry?.tools[need];
+          if (pointer && pointer.repo === wanted.repo && pointer.path === localPath && pointer.commit === wanted.commit) {
+            queue.push(wantedFromRegistry(registry!, need, need)); continue;
+          }
+          const paths = lineFrom && typeof lineFrom === 'object' && 'repo' in lineFrom &&
+            lineFrom.repo === recorded && lineFrom.path === localPath ? lineFrom.paths : undefined;
+          queue.push({folder:need,from:{repo:recorded,path:localPath,commit:wanted.commit,...(paths ? {paths} : {})},
+            repo:wanted.repo,path:localPath,commit:wanted.commit,paths,files_blake3:null});
+          continue;
+        }
         if (registry) {
           if (!registry.tools[need]) { refused.push({ tool: need, why: 'not-in-registry', said: `${wanted.folder} needs ${need}, which ${registry.address} does not hold.` }); continue; }
           queue.push(wantedFromRegistry(registry, need, need));
