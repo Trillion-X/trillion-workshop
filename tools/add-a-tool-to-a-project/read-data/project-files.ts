@@ -86,9 +86,12 @@ function withinSource(source: string, target: string): string | null {
 
 function requestsOf(file: string, bytes: Buffer, source: string, imports: SourceImports = {}): { text: string; requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside' }> } | null {
   const manifest = isManifest(file);
-  if ((!manifest && (!isCode(file) || (!bytes.includes('./') && !Object.keys(imports).some(name => bytes.includes(name))))) || bytes.includes(0)) return null;
+  if (!manifest && (!isCode(file) || (!bytes.includes('./') && !Object.keys(imports).some(name => bytes.includes(name))))) return null;
   const text = bytes.toString('utf8');
-  if (!Buffer.from(text).equals(bytes)) return null;
+  if (bytes.includes(0) || !Buffer.from(text).equals(bytes)) {
+    if (manifest) throw new Error(source + '/' + file + ': manifest is not valid UTF-8 text');
+    return null;
+  }
   const sourceDir = posix.dirname(posix.join(source, file));
   const tools = posix.dirname(source);
   const top = tools === '.' ? '' : `${tools}/`;
@@ -149,6 +152,20 @@ export function foldersReached(files: Fetched['files'], source: string, imports:
   return [...reached].sort();
 }
 
+/** Local source edges from a manifest refer to the exact same pinned repository/commit,
+ *  not to a second independently chosen registry version. The existing graph consumes
+ *  them together with module imports; no additional caller dependency list is needed. */
+export function localSourceFoldersReached(files: Fetched['files'], source: string, imports: SourceImports = {}): string[] {
+  const reached = new Set<string>();
+  for (const [file, bytes] of files) {
+    if (!isManifest(file)) continue;
+    for (const one of crossRequests(file, bytes, source, imports)?.requests ?? []) {
+      if (one.request.how === 'manifest-path') reached.add(one.folder);
+    }
+  }
+  return [...reached].sort();
+}
+
 /** A request of another tool whose file that tool's copy does not hold: the file, the request, and the path it names. */
 export type MissingTarget = { file: string; request: string; target: string };
 
@@ -159,10 +176,15 @@ export type MissingTarget = { file: string; request: string; target: string };
 export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}): MissingTarget[] {
   const missing: MissingTarget[] = [];
   for (const [file, bytes] of files) {
-    for (const { request, path, folder, target } of crossRequests(file, bytes, source, imports)?.requests ?? []) {
+    const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
+    for (const { request, path, folder, target, kind } of requests) {
+      if (kind !== 'tool' && !(kind === 'own' && request.how === 'manifest-path')) continue;
       const inside = held(folder);
       if (inside === null) continue;
-      const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
+      const exists = (candidate: string) => {
+        const rel = withinSource(folder, candidate);
+        return rel !== null && inside.has(rel);
+      };
       const relative = relativeFrom(posix.dirname(posix.join(source, file)), target);
       const found = request.how === 'manifest-path' ? exists(posix.join(target, 'Cargo.toml')) : isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
         ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
