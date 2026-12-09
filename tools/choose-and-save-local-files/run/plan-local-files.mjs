@@ -5,8 +5,8 @@
 // workspace's sender stood in by requests-kept-here.mjs. Every request is kept, unsent, and answered as the Mac answers
 // it: for choose, with the picker's reply handed in; for save, as a Mac that wrote and read back the new file would,
 // so the save's own checks (a new name that never replaces a file, the bytes read back the same) run. Nothing on any
-// computer is opened, picked, written or read. The row lays do-work/ and read-data/ under run/, so their
-// #workspace-records import (run/package.json) resolves in the run.
+// computer is opened, picked, written or read. The row lays do-work/ and read-data/ beside run/, so their
+// #workspace-records import (package.json at the top of this folder) resolves in the run.
 //
 // Input, one of:
 //   { operation: "choose", picker_reply: { cancelled?, files: [{ path, name, byte_length, content_type, bytes_base64? }] },

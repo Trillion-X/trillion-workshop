@@ -41,7 +41,6 @@ import setupSettings from '../read-data/setup-steps.json' with { type: 'json' };
 import { devicesFor, installationObserver, systemOf } from '../../set-up-my-devices-and-cameras/src/devices.mjs';
 import capabilityPolicy from '../read-data/setup-policy.json' with { type: 'json' };
 import { makeSetupRuntime, makeSetupWorkflow } from './setup-runtime.mjs';
-import { defaultRecipeFor } from '../../workflows/read-data/public-recipes.mjs';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { seeWhatIsLeftToSetUp } from './see-what-is-left-to-set-up.mjs';
 
@@ -61,9 +60,10 @@ const ownSetting = (workspace, label) => (Object.hasOwn(workspace, label) ? work
 
 /** The setup runtime, read from the setup run the caller hands in (see the PURPOSE above), or what makes it unavailable.
  *  Nothing is written, and the old owner's receipt and session are not kept by a read. */
-async function setupRuntime(setupRun, now) {
+// The setup recipe is a row of the person's own workflow_recipes (fde083b0b, Dec 9 2026): the caller reads the id of the one
+// whose default_for names policy.workflow.default_for and hands it in as setup_recipe.
+async function setupRuntime(setupRun, now, recipe) {
   const policy = capabilityPolicy.workflow;
-  const recipe = defaultRecipeFor(policy.default_for);
   const workflow = async () => {
     if (!recipe) throw new Error('No setup workflow is published.');
     if (setupRun !== undefined && !(object(setupRun) && typeof setupRun.status === 'string' && (setupRun.answers === undefined || object(setupRun.answers)))) {
@@ -89,7 +89,7 @@ async function setupRuntime(setupRun, now) {
 }
 
 /** The request tool:see-what-is-left-to-set-up draws the screen from, gathered from tool:read-setup's input
- *  { origin, account_id, user_agent?, setup_facts?, setup_run?, stored?: { workspace }, now? }. */
+ *  { origin, account_id, user_agent?, setup_facts?, setup_run?, setup_recipe?, stored?: { workspace }, now? }. */
 export async function setupRequest(input = {}) {
   if (!object(input)) throw new Error('Send one JSON object: { origin, account_id, user_agent? }.');
   const accountId = text(input.account_id);
@@ -111,7 +111,7 @@ export async function setupRequest(input = {}) {
   const devices = signedIn ? devicesFor({ signedInAs: signedIn, system, observer: installationObserver(userAgent), distribution: null, now }) : undefined;
   const rules = ownSetting(workspace, showRules.record);
   const personalContext = ownSetting(workspace, setupSettings.policy.context_record);
-  const runtime = object(answer.facts) && Object.hasOwn(answer.facts, 'runtime') ? undefined : await setupRuntime(input.setup_run, now);
+  const runtime = object(answer.facts) && Object.hasOwn(answer.facts, 'runtime') ? undefined : await setupRuntime(input.setup_run, now, text(input.setup_recipe));
   return {
     account_id: accountId,
     facts: { ...(object(answer.facts) ? answer.facts : {}), ...(devices && !object(answer.facts?.devices) && !Array.isArray(answer.facts?.devices) ? { devices } : {}),

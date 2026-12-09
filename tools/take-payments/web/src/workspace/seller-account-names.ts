@@ -6,7 +6,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { postJson } from '#workspace/api.ts';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api.ts';
 import { SELLER_ACCOUNT, type ReadNames } from './seller-account';
 
 export const readHeldNames: ReadNames = () =>

@@ -54,3 +54,22 @@ the context, and the exact original and corrected step hashes. The SQL, bindings
 credential and edges stay the original's. The step's real SQL was run against the
 failing run's actual checks answer inside a transaction that rolled back; it
 produced the 16 verdict rows its required checks name.
+
+Three records of 2026-12-09 use the corrector's `changes` form: a record names one recipe and `steps`, each with its
+reviewed original and corrected hashes and its changes at named paths (a text found exactly once and replaced, or a
+value set or removed after its current value is compared). Applied by the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`:
+- `checks-name-the-owner-database-and-carry-checks-the-person-answers.json` (workflow:make-one-piece-checks: `checks`,
+  `checks#again`, `checks#verdicts`): the required checks are read, written and gated in one database, the piece's owner
+  (`input.database`, else the run's store; the piece gate in workflow-host reads with the same rule). The ask hands that
+  database as `piece_checks_database`; `checks#verdicts` writes there. The checklist gate is asked at delivery stage
+  review, since the person has not seen the cut yet; a check the gate lists in `waits_for_a_later_stage` (required only
+  at a later stage, such as that the person listened to the cut) goes into `carried` instead of failing the checks. The
+  render check is handed the overlay renderer request the measure read as the cut's spec.
+- `checks-fix-once-names-the-owner-database-and-carries-checks.json` (workflow:make-one-piece-checks-fix-once:
+  `checks#recheck`, `checks#reverdicts`): the same change in the fix loop.
+- `person-sees-asks-the-carried-checks.json` (workflow:make-one-piece-of-content-from-audience-to-publish:
+  `person-sees`): the carried checks are asked of the person beside the cut, recorded with the checklist gate's answer
+  command and gated at their stage before publish; they are never dropped.
+Why (Dec 9 2026): a short cut whose every measured check passed was refused at its checks by a list read from another
+database, a "nothing of this kind" check written as failed, and a check only the person can answer.

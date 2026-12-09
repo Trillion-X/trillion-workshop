@@ -200,6 +200,13 @@
     }
   ],
   "public": [
-    "show/workspace/lazy-screen.ts"
-  ]
+    "show/workspace/lazy-screen.ts",
+    "show/workspace/sidebar-lists.ts",
+    "show/workspace/open-screen.ts"
+  ],
+  "workspace_pages": {
+    "page_once": [
+      "show/workspace/open-screen.ts"
+    ]
+  }
 }

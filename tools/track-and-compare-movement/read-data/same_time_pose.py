@@ -80,7 +80,8 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
     Required frame indices identify moments at which all named joints must be
     visible, independently of the general joint coverage threshold.
     coverage_of: "all_frames" (default) counts a joint's compared frames against every frame; "source_seen_frames"
-    counts them against the frames where the source itself shows the joint, for an edit that cannot show what the
+    counts them against the frames where the source itself shows the joint, but requires at least two jointly
+    observed frames per joint (a single observation cannot establish movement). This is for an edit that cannot show what the
     source hides (Dec 8 2026: the re-encoded forehand source compared with itself failed "all_frames" on r_wrist,
     0.667, and r_elbow, 0.781, because the racket arm is hidden behind the body in a third of the frames).
     """
@@ -160,6 +161,8 @@ def compare_same_time_pose(source, derivative, source_id, derivative_id, *,
                                   "over_limit_frame_ranges": over_limit}
         if missing_required:
             report["reasons"].append(f"missing_required_joint_evidence:{name}")
+        if coverage_of == "source_seen_frames" and observed_frames < 2:
+            report["reasons"].append(f"insufficient_joint_observations:{name}")
         if observed < coverage or worst is None:
             report["reasons"].append(f"insufficient_joint_evidence:{name}")
         elif worst > limit:

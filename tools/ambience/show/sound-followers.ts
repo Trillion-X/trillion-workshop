@@ -16,7 +16,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { postJson } from '#workspace/api.ts';
+import { postJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
 import type { SoundTarget, TargetPaint } from '../../ui/show/sound-signal/sound-targets';
 import followers from '../read-data/sound-followers.json';
 

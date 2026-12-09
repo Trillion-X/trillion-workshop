@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { definitionsOf } from '../../workflows/read-data/workflow-rows.mjs';
+import { reachedDefinitions } from '../../workflows/read-data/workflow-rows.mjs';
 import { workflowEngine } from '../read-data/run-a-workflow.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';
 
-const definitions = definitionsOf('workflow:make-a-database-for-each-pursuit');
+// The row is the person's; where it cannot be read, each test is skipped with the reason (dec8-g10 lead's rule c).
+const { definitions, skip } = reachedDefinitions('workflow:make-a-database-for-each-pursuit');
 const recipe = definitions[0];
 const input = {
   store: 'made-up-account-home-connection',
@@ -24,7 +25,7 @@ const keepLogin = { name: input.credential_name, accepted: true, hosts: [input.h
 const run = (answers, given = input) => makeWorkflowDefinitionRunner(workflowEngine).runWorkflowDefinition(
   { definitions, workflow_id: recipe.id, input: given, answers });
 
-test('the pursuit login is kept on the named computers before an operator opens the database', async () => {
+test('the pursuit login is kept on the named computers before an operator opens the database', { skip }, async () => {
   const result = await run({});
   assert.equal(result.status, 'paused');
   const [asked] = result.waiting;
@@ -45,7 +46,7 @@ test('the pursuit login is kept on the named computers before an operator opens 
   assert.deepEqual(operator.input.recipe, { name: 'own-database', action: 'create' });
 });
 
-test('optional per-login limits are bound into the owner recipe only when given', async () => {
+test('optional per-login limits are bound into the owner recipe only when given', { skip }, async () => {
   const limits = { connection_limit: 20, statement_timeout_ms: 30000 };
   const [operator] = (await run({ 'keep-the-login': keepLogin }, { ...input, limits })).waiting;
   assert.deepEqual(operator.input.recipe.limits, limits);

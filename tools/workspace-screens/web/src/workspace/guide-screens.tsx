@@ -35,18 +35,18 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
-import { queuedJobDone, sendQueuedJob } from './queue-job';
+import { queuedJobDone, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';
 import {CurrentFeelSettings} from './feel-settings';
 import { emitWalkthroughEvent } from '../../../../guided-overlay/show/walkthroughs';
 import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/show/surface-placement';
-import { openAddress } from './open-screen';
-import { yourFiles } from './your-files';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { yourFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/your-files';
 import { AddPages } from './add-pages';
 import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenInPlace } from './screen-in-place';
@@ -54,7 +54,7 @@ import { guideRefresh } from './guide-refresh.mjs';
 import { heldGetStarted } from './get-started-hold.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 // The parts a screen's description may place in a section by name (`part`): each keeps its own state from the person's
 // records, so a re-read of the screen leaves it as it is.
 const LENT_PARTS = { 'screen-look': ChooseScreenLook, 'pane-sizes': PaneSizeSettings, feel: CurrentFeelSettings, 'add-pages': AddPages };

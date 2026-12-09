@@ -29,19 +29,19 @@ import { listWalkthroughs, startListedWalkthrough, type WalkthroughListing } fro
 import { exampleAt, freshChange } from './ask-bar-change.mjs';
 import { useMentions } from './mentions';
 import { useSnippets } from './snippets';
-import { readPastedLink } from './send-message';
-import { sendNoteAbout, momentWords, type PlayClock } from './say-about-this';
-import sayWords from './say-about-this.json';
+import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
+import { sendNoteAbout, momentWords, type PlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
+import sayWords from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { InstantScreen } from './instant-screen';
-import { openScreen } from './open-screen';
-import { PlanNeeded } from './api';
-import { planNeededTitle, planState, reasonOf } from './failure';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
+import { PlanNeeded } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { planNeededTitle, planState, reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import settings from './global-composer.json';
 
 const docked = settings.docked;
-import { registerVerb } from './keymap-runtime';
+import { registerVerb } from '../../../../settings/web/src/workspace/keymap-runtime';
 
 type HandedFile = { name: string; type: string; base64?: string; url?: string };
 type HandedIn = { text?: string; links?: string[]; files?: HandedFile[] };

@@ -70,3 +70,19 @@ class Placed(unittest.TestCase):
         edit = {'encode': {'fps': 30}, 'spine': {'segments': [{'id': '00', 'source': URL}, {'id': '01', 'source': URL, 'frames': 30}]}}
         g = G.geometry(edit, FRAME, probe=lambda s: {'width': 1920, 'height': 1080, 'mbps': 50.0})
         self.assertTrue(all('at' not in c for c in g['clips']), g['clips'])
+
+
+class OneCellSplit(unittest.TestCase):
+    def test_a_split_of_one_fitted_cell_is_a_row_with_its_inner_box_and_a_split_of_two_has_none(self):
+        portrait = {'width': 1080, 'height': 1920}
+        fit = {'fill': 'blur', 'cell': [1080, 1920], 'inner': {'x': 0, 'y': 960, 'w': 1080, 'h': 960}}
+        edit = {'encode': {'fps': '30/1'}, 'spine': {'segments': [
+            {'id': '02:before', 'source': URL, 'frames': 86},
+            {'id': '02:cut-away', 'kind': 'split', 'frames': 18, 'sources': [{'source': URL, 'in': 2.9, 'crop': {'x': 0, 'y': 960, 'w': 1080, 'h': 960}, 'fit': fit}]},
+            {'id': 'pair', 'kind': 'split', 'frames': 30, 'sources': [{'source': URL}, {'source': URL}]}]}}
+        g = G.geometry(edit, portrait, probe=lambda s: {'width': 1080, 'height': 1920, 'mbps': 4.4})
+        self.assertEqual([c['id'] for c in g['clips']], ['02:before', '02:cut-away'])
+        cell = g['clips'][1]
+        self.assertEqual((cell['at'], cell['secs'], cell['scale']), (2.8667, 0.6, 1.0))
+        self.assertEqual(cell['output'], {'x': 0.0, 'y': 960.0, 'w': 1080.0, 'h': 960.0})
+        self.assertEqual(cell['crop'], {'x': 0.0, 'y': 960.0, 'w': 1080.0, 'h': 960.0})

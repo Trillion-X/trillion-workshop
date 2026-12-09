@@ -29,7 +29,7 @@
 //   4. Every element is a shared part (record views, Container, Text, Badge, Button, the queue-job button, the shared
 //      loading, empty and failed states); this file writes no markup.
 
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import * as React from 'react';
 import { Badge, Button, Container, QueueJobButton, SchemaValueView, Text, Textarea, type BadgeProps } from '../../../../ui';
 import { RecordViews, type BulkAction, type FieldDescriptor } from '../../../../ui/show/record-views/record-views';
@@ -38,16 +38,16 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { FilePreview } from '../../../../ui/show/file-preview/FilePreview';
 import { MarkdownWords } from '../../../../ui/show/markdown-block/MarkdownWords';
-import { bytesAddress, contentTypeOf, filePicture } from './file-picture';
-import { postJson } from './api';
-import { listRecords, readRecord } from './records-door';
+import { bytesAddress, contentTypeOf, filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { listRecords, readRecord } from '../../../../records-door/show/workspace/records-door';
 import { shaped as shapePost } from '../../../read-data/post-shape.mjs';
 import postSettings from '../social-posts.json';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { queueJobProps, queuedJobLabel, sendQueuedJob } from './queue-job';
+import { queueJobProps, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { ConnectNotice, NewPost, PostPlacesEditor, readPostPlaces, type PostFile, type PostPlaces } from './new-post';
-import { SayAboutThis, isRecording, usePlayClock } from './say-about-this';
+import { SayAboutThis, isRecording, usePlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import looks from './post-looks.json';
 import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 

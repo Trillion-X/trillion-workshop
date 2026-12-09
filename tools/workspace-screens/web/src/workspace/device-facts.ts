@@ -16,7 +16,7 @@
 //   5. A failed report clears its sent marker, so a later invocation retries the current snapshot.
 //
 // AI DIRECTIVE: Do not combine the display label with the stable profile identity.
-import { deviceAccount, postJson } from './api';
+import { deviceAccount, postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type DeviceSnapshot = Record<string, string>;
 const profileKey = 'trillion.device-facts.profile-id';

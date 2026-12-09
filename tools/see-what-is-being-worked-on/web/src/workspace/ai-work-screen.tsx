@@ -32,10 +32,10 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import type { AppMarks } from '../../../../see-what-my-ais-did/web/src/workspace/activity-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { titleOf } from '../work-title.mjs';
-import { refusal } from './failure';
-import { openScreen, openScreenOn } from './open-screen';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
 
 type Job = {

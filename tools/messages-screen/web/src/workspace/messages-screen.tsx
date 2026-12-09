@@ -21,7 +21,7 @@ import { canRetainAfterReadFailure, ScreenState, useScreenLoad } from '../../../
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { CONVERSATIONS_ADDRESS, canonicalConversationId, cancelInConversation, forgetInConversation, openConversation, resendInConversation, sendInConversation, startChatRecords, windowAddressOf, type Line } from './chat-records';
 import { readRecordAt, showRecords, subscribeRecordLabel } from '../../../../records-door/show/records';
-import { refusal } from './failure';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import liveScopes from '../live-scopes.json';
 import { AI_MESSAGES, onStoreChange, watchWindow } from '../../../../records-door/show/store-changes';
 import { daysOf, timeOfText, type Turn } from './messages-turns';

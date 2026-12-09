@@ -1,0 +1,39 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-9",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 9 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/shared-record-preview.tsx",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/shared-record-preview.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/your-files.ts",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/your-files.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/needs-you.tsx",
+      "to": "tools/what-is-waiting-on-me/web/src/workspace/needs-you.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/send-message.ts",
+      "to": "tools/messages-screen/web/src/workspace/send-message.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/shared-before.tsx",
+      "to": "tools/choose-where-shares-from-the-phone-browser/web/src/workspace/shared-before.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/say-about-this.tsx",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/say-about-this.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/media-with-notes.tsx",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/media-with-notes.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/opened-shared-record.tsx",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/opened-shared-record.tsx"
+    }
+  ],
+  "replaces": []
+}

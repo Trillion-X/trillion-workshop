@@ -16,6 +16,8 @@ import json
 import os
 import sys
 
+from drawn_spec import NotASpec, drawn_spec      # beside this package in do-work: the one reader of a cut's overlay spec
+
 from . import config as config_mod
 from . import jsonio, pins
 from .ctx import Context
@@ -38,7 +40,11 @@ def check_one(video, spec_path, args, cfg, selected, spec_required=False):
     if spec_required and not (spec_path and os.path.exists(spec_path)):
         # a video whose spec is missing is reported, never crashed on and never passed
         return None, {}, {name: 'no spec, not measured' for name in _checks(selected)}
-    spec = jsonio.read(spec_path) if spec_path else {}
+    try:
+        # the overlay spec or the overlay renderer's request that drew it, read as measure_a_cut reads it (drawn_spec)
+        spec = drawn_spec(spec_path) if spec_path else {}
+    except NotASpec as exc:
+        return None, {}, {name: f'the spec is not read: {exc}' for name in _checks(selected)}
     ctx = Context(video, spec, cfg, overlay=args.overlay, timeline=args.timeline, words=args.words,
                   source_words=args.source_words, recipe=args.recipe, cache_dir=args.cache_dir)
     results, skipped = {}, {}

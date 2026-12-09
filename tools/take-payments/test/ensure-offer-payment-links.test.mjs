@@ -532,7 +532,6 @@ test('prices only: rewording an offer updates its existing product and preserves
   assert.deepEqual(state.calls.slice(from).filter(call => !call.startsWith('GET ')), [], 'matching words send no update on a repeat');
 });
 
-
 test('a price-specific or access-specific discount never becomes a broader reusable Stripe promotion code', async () => {
   const { state, send } = fakeStripe();
   const membership = { id: 'offer:member', label: 'Member', price_options: [

@@ -37,9 +37,9 @@ import workLooks from '../../screen-look/show/work-state-looks.json';
 import { branchOf, joinRecords, valueAt } from '../../see-what-is-being-worked-on/read-data/join-records.mjs';
 import settings from '../../see-what-is-being-worked-on/read-data/work-map-sources.json';
 import providerNames from '../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
-import { readJson } from '#workspace/api.ts';
-import { refusal } from '#workspace/failure.ts';
-import { openScreen, openScreenOn } from '#workspace/open-screen.ts';
+import { readJson } from '../../send-requests-to-an-engine/show/workspace/api.ts';
+import { refusal } from '../../say-why-a-call-failed/show/workspace/failure.ts';
+import { openScreen, openScreenOn } from '../../organize-the-sidebar/show/workspace/open-screen.ts';
 import { recordFilter } from '../../formula-engine/show/record-filter.ts';
 import { AI_WORK, onStoreChange } from '../../records-door/show/store-changes.ts';
 

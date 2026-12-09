@@ -49,14 +49,14 @@ import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { Composer, type ComposerDraft, type ComposerPicker, type ComposerProps } from '../../../../ui/show/composer';
 import { ActionMenu } from '../../../../ui/show/action-menu';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import type { Delivered as OutboxResult } from './share-outbox';
 import { routedWords } from './send-routed';
-import { reasonOf, refusal } from './failure';
-import { uploadFiles } from './upload';
+import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { actionPicker, deviceOutbox, pickersBehind, useDeadShares, useWaitingToSend, type Action, type Folder } from './send-choices';
 import { openSharing } from './sharing-sheet';
-import { openScreen } from './open-screen';
+import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { addDraggedRecordsToTray, screenRowOf, tray } from './tray';
 import settings from './tray.json';
 

@@ -1,0 +1,15 @@
+{
+  "id": "move:workspace-screens-files-door-and-files-owner-stay-put",
+  "about": "files-door.mjs and files-owner.json go back to the retired workspace app, where the lead decision keeps them (33-A C2, Dec 9 2026, dec8-d4): they are shared, and workspace-screens offers them through its own exports, as it offers first-answers.json, so the api.ts of send-requests-to-an-engine and the uploads of browse-and-upload-my-files reach a file its owner offers while its public list stays empty.",
+  "moves": [
+    {
+      "from": "tools/browse-and-upload-my-files/web/src/workspace/files-door.mjs",
+      "to": "tools/workspace-screens/web/src/workspace/files-door.mjs"
+    },
+    {
+      "from": "tools/send-requests-to-an-engine/show/workspace/files-owner.json",
+      "to": "tools/workspace-screens/web/src/workspace/files-owner.json"
+    }
+  ],
+  "replaces": []
+}

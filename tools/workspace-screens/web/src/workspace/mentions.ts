@@ -18,10 +18,10 @@ import React from 'react';
 import type { MentionCandidate, MentionKind } from '../../../../ui/show/mention-field';
 import type { RecordChipSetting } from '../../../../ui/show/record-chip';
 import { thingAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 import { mentionRowsReading, mentionsFrom } from '../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
-import { openAddress } from './open-screen';
+import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 
 /** A kind's look, and `hands_off`: in a space, a message mentioning one is handed to it as a job. */

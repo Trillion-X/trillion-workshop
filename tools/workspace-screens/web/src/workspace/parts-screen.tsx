@@ -31,7 +31,7 @@ import {
   screenSpecLimits, screenSpecWords, specStream,
 } from '../../../../build-a-screen-from-patches/read-data/screen-spec.mjs';
 import { declaredComponents } from './declared-parts';
-import { failedState } from './failure';
+import { failedState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { loadScreenConditions } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';

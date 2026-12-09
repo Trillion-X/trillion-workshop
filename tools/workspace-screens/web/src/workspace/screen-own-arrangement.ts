@@ -28,7 +28,7 @@
 import { mountNestedScreenArrangement as mountNested } from '../../../../screen-arrangement/show/mount-screen-arrangement';
 import { ENGINE_OPERATION_TARGET, ENGINE_WRITE_BATCH_OPERATION_LABEL, readRecordAt, sendRequestToBitfieldTarget, subscribeRecordChanges } from '../../../../records-door/show/records';
 import { providePageRows, announcePageRows, type Thing } from './menu-rows';
-import { offeredScreens } from './open-screen';
+import { offeredScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import data from './screen-own-arrangement.json';
 import surfaces from './surfaces.json';

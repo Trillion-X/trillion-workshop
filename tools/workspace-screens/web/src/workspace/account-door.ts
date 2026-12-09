@@ -14,7 +14,7 @@
 
 import door from './account-door.json' with { type: 'json' };
 import { pass, passRefused } from './account-pass';
-import type { PageAnswer } from './api';
+import type { PageAnswer } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 type Call = { method: string; request_key: string; input: unknown; pins?: string[] };
 

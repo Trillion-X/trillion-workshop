@@ -14,7 +14,7 @@
 
 import React from 'react';
 import type { ComposerSnippets } from '../../../../ui/show/composer';
-import { postJson } from './api';
+import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../../ui/show/local-screen-answers/local-screen-answers';
 import { notify } from '../../../../ui/show/coss/notifications';
 

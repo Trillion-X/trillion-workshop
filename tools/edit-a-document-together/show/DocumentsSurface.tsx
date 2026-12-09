@@ -120,6 +120,7 @@ import {
   type SceneNode,
   type ScenePatch,
   type Viewport,
+  placeableSurfaceMaterial,
 } from '../../documents/read-data/documents';
 import { AddressedSurfaceIntentReader, AddressedSurfaceIntentRecipient, placeableSurfaceCatalogForViewer, surfaceIntentMatchesCatalogPayload, ViewerAccessRefsContext, type SurfaceIntentReaderConfig } from '../../ui/show/placeable-surface-intent';
 import { resolveInDirection, resolveGoalColumn, candidatesInRect, marqueeRect, navDiagnostics, type Direction } from '../../documents/read-data/cursor-nav';

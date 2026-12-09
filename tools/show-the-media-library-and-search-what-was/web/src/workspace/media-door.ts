@@ -13,8 +13,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { runWorkshopTool } from '../../../../workspace-screens/web/src/workspace/workshop-tool-api';
-import { files, readJson } from '../../../../workspace-screens/web/src/workspace/api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
+import { files, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import owner from './media-library-owner.json' with { type: 'json' };
 

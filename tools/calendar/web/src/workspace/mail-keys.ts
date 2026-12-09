@@ -11,7 +11,7 @@
 //   3. Nothing here names a key; keymap.json does, and keymap-runtime.ts decides when a press may run.
 
 import * as React from 'react';
-import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap } from './keymap-runtime';
+import { KEYMAP, currentRows, onMac, registerVerb, subscribeKeymap } from '../../../../settings/web/src/workspace/keymap-runtime';
 import { parseChord, shownChord } from '../../../../settings/web/src/workspace/keymap.mjs';
 
 /** The verb every mail row of keymap.json names; the row's `with.command` says which mail verb to run. */

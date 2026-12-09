@@ -17,7 +17,7 @@ import widgets from '../../../../record-audio/read-data/recording-widgets.json';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text';
 import { readWorkspacePreference, subscribeRecordLabel, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
-import { openScreenOn } from './open-screen';
+import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 
 const KEY = widgets.pill.microphone_preference;
 const LABEL = `workspace-preference:${KEY}`;

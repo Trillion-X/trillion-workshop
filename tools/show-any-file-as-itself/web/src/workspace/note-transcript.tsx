@@ -27,7 +27,7 @@ import { linkTo } from '../../../../ui/show/clipboard/answer-copy.mjs';
 import { copyTextToClipboard } from '../../../../ui/show/clipboard/copy-text.ts';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { fileResults } from './api';
+import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { transcribeFile } from './media-transcribe';
 import { copyNoteText, saveNotePdf } from './note-actions';
 import type { PlayClock } from './say-about-this';

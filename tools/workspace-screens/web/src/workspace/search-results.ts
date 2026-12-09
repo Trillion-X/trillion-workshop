@@ -12,13 +12,13 @@
 //   3. A place still working (a picture model starting) is asked again a few times, then the answer stands as it is.
 //   4. Every control is a shared component: record views draw the list, MediaPreview the pictures.
 
-import { fileTab } from './open-screen';
+import { fileTab } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { FieldDescriptor } from '../../../../ui/show/record-views/record-views';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { files } from './api';
+import { files } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import searchWords from './search-words.json';
-import { filePicture } from './file-picture';
+import { filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 
 export type SearchPlace = { place: string; label: string; start?: number; said: string | null; score: number };
 export type SearchResult = {

@@ -16,8 +16,8 @@
 //      engine load (formula-engine-in-the-page.ts) is the only place that loads it.
 
 import { answerTarget } from '../../../../records-door/show/records';
-import { readJson } from './api';
-import { newRunKey, runWorkshopTool, type Ran } from './workshop-tool-api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { newRunKey, runWorkshopTool, type Ran } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { formulaEngine, loadFormulaEngine } from '../../../../formula-engine/show/formula-engine-in-the-page';
 
 type RunRequest = { operation?: string; input?: Record<string, unknown> };

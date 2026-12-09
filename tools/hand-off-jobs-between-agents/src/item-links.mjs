@@ -22,11 +22,13 @@
 //
 
 import settings from './item-links.json' with { type: 'json' };
-import screens from '../../shared-code/src/workspace/screens.mjs';
+import { offeredScreens } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 import { thingAddress } from './workspace/addresses.mjs';
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const filled = value => (typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && Number.isFinite(value));
+// Every screen a tool offers in its part.json (6de7d0b00b moved the screen rows there; screens.mjs holds none), read once.
+const screens = offeredScreens();
 const patterns = new Map(settings.things.filter(row => row.matches).map(row => [row, new RegExp(row.matches)]));
 
 /** The thing row an object names, or null. */

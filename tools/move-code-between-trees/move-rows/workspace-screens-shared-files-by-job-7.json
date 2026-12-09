@@ -1,0 +1,47 @@
+{
+  "id": "move:workspace-screens-shared-files-by-job-7",
+  "about": "Shared files of the retired workspace app move to the tool whose job each is, and files only one tool imports move into that tool (33-A C2, lead decision Dec 9 2026, dec8-d4), batch 7 of 9. A copy byte-identical to a file its owner already holds gives way to that file (replaces). Each owner names the moved files public in its part.json.",
+  "moves": [
+    {
+      "from": "tools/workspace-screens/web/src/workspace/person-notifications.ts",
+      "to": "tools/notifications/web/src/workspace/person-notifications.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/preview-store.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/preview-store.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/quiet-send-check.ts",
+      "to": "tools/show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/read-link.ts",
+      "to": "tools/browse-public-page/show/workspace/read-link.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/records-door.ts",
+      "to": "tools/records-door/show/workspace/records-door.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/show-rules-live.ts",
+      "to": "tools/decide-when-things-show/web/src/workspace/show-rules-live.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts",
+      "to": "tools/send-requests-to-an-engine/show/workspace/workshop-tool-api.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/keymap-settings.tsx",
+      "to": "tools/settings/web/src/workspace/keymap-settings.tsx"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/list-records.ts",
+      "to": "tools/records-door/show/workspace/list-records.ts"
+    },
+    {
+      "from": "tools/workspace-screens/web/src/workspace/made-previews.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/made-previews.ts"
+    }
+  ],
+  "replaces": []
+}

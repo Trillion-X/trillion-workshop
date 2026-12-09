@@ -3,14 +3,14 @@
 // Media edits open from the clip data already on the tab. The shared player
 // previews a selected stretch; the same ordered clip list is saved and rendered.
 
-import { openFile } from '../../../../workspace-screens/web/src/workspace/open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Button, Container, ExpandableTabs, Input, NamedIcon, SegmentedControl } from '../../../../ui';
 import { loadScreen } from '../../../../ui/show/screen-state';
-import { PlanNeeded, files, postJson, readFileJson, readJson } from '../../../../workspace-screens/web/src/workspace/api';
-import { planNeededTitle, refusal } from '../../../../workspace-screens/web/src/workspace/failure';
+import { PlanNeeded, files, postJson, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { planNeededTitle, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { HoverPreview } from '../../../../ui/show/hover-preview';
 import { MediaPreview } from '../../../../ui/show/media-preview';

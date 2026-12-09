@@ -133,8 +133,10 @@ test('the apps the account has come from the names its sign-ins were made under,
 // setup_run is the true "not started", never "the runtime source is unreadable"; a reader with no owner here answers
 // unavailable; nothing is read from or written to any store.
 const NO_FACTS = { facts: {}, shared_rules: null, context: null };
+// The setup recipe's id, as the caller read it from the person's workflow rows (made up here).
+const SETUP_RECIPE = 'workflow:sample-setup';
 const readWith = async setup_run => {
-  const request = await setupRequest(asked(NO_FACTS, setup_run ? { setup_run } : {}));
+  const request = await setupRequest(asked(NO_FACTS, { setup_recipe: SETUP_RECIPE, ...(setup_run ? { setup_run } : {}) }));
   return { request, workflow: request.facts.runtime.workflow, runtime: request.facts.runtime };
 };
 

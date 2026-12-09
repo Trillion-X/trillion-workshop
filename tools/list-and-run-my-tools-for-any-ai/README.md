@@ -6,7 +6,7 @@ The save, publish and unpublish tools have their rows in `what-this-tool-does-an
 
 ## Copy a privately saved tool into a project
 
-The account owner can run `do-work/export-saved-tool.mjs` with the database connection on descriptor 3 through the
+The account owner can run `do-work/export-saved-tool-from-database.mjs` with the database connection on descriptor 3 through the
 held-connection reader. The command uses the Postgres dependency from `tools/run-sql-in-my-database`. Give it a JSON
 object on stdin with `tool_id`, the full `fingerprint` from the save, and `tools_folder`, an existing folder of tools
 inside the destination project. The command writes the current card and verified archive files into a new folder named

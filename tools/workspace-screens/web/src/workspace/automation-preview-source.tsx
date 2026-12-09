@@ -18,7 +18,7 @@ import { setAutomationPreviewSource, type AutomationPreviewGraph, type BackingAu
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import type { BoardSource } from '../../../../organize-the-sidebar/do-work/board-source';
 import { BoardStill } from './board-of';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 /** Opens one automation (`automation:<id>` for a trigger or schedule, a workflow id or a run id) in its own tab. */
 export const openAutomation = (id: string, title: string) => window.dispatchEvent(new CustomEvent(PLACEABLE_SURFACE_MIME, { cancelable: true, detail: { id: 'trillion.workflow', title, surfaceInput: { id } } }));

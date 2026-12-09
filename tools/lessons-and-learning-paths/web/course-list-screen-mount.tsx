@@ -21,7 +21,7 @@
 
 import React from 'react';
 import { Badge, Card, Container, ErrorBoundary, FloatingMaterialFrame, OpenSurfaceAction, ScrollableSurface, Text, mountReactSurface } from '../../ui';
-import { listRecords, type StoredRecord } from '#workspace/records-door';
+import { listRecords, type StoredRecord } from '../../records-door/show/workspace/records-door';
 import { showTheCoursesALearnerIsOn } from '../read-data/courses-of-a-learner.mjs';
 import { LESSON_DONE_TYPE, finishedLessonsOf } from '../read-data/lesson-done.mjs';
 

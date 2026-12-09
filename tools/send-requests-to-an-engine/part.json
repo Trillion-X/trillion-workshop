@@ -3,10 +3,19 @@
     "bitfield-packages"
   ],
   "public": [
-    "show/workspace/files-owner.json",
     "show/native-collection-continuation.mjs",
     "show/native-own-home-projection.mjs",
     "show/read-fingerprint.json",
-    "show/workspace/memory-budget.ts"
-  ]
+    "show/workspace/memory-budget.ts",
+    "show/workspace/request-classes.json",
+    "show/read-fingerprint.mjs",
+    "show/workspace/request-classes.ts",
+    "show/workspace/api.ts",
+    "show/workspace/workshop-tool-api.ts"
+  ],
+  "workspace_pages": {
+    "page_once": [
+      "show/workspace/api.ts"
+    ]
+  }
 }

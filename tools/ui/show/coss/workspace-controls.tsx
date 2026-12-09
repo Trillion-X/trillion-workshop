@@ -1,6 +1,6 @@
 import {disposers,mountSharedContent} from './shared-content';
 import {releaseNode} from '../one-owner-per-node';
-import {claimFloatingSurface,releaseFloatingSurface,FloatingPanelFrame} from './floating-surface';
+import {claimFloatingSurface,releaseFloatingSurface,FloatingPanelFrame,type FloatingSurface} from './floating-surface';
 import {enhanceSelect,enhanceCheckbox} from './native-controls';
 export {enhanceSelect,enhanceCheckbox};
 export {claimFloatingSurface,releaseFloatingSurface,FloatingPanelFrame};

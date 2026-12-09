@@ -15,7 +15,7 @@ import settingsWords from '../../../read-data/meeting-settings.json';
 import { adhocEventInput } from '../../../read-data/meeting-settings.mjs';
 import type { RecordingSavedFact } from '../../../show/RecordAudioPanel';
 import { notify } from '../../../../ui/show/coss/notifications';
-import { postJson, readJson } from './api';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readWorkspacePreference } from '../../../../records-door/show/records';
 
 type Selection = { source_id?: string; connection_id?: string; calendar_id?: string };

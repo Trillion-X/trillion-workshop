@@ -28,10 +28,10 @@ import { Container, ExpandableTabs, Input, Select, SelectItem, SelectPopup, Sele
 import { ListingGrid, type Listing } from '../../../../ui/show/listing-card';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
-import { postJson, readJson } from './api';
-import { refusal } from './failure';
+import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openRecordWith } from './open-record-video';
-import { scriptFor } from './recording.mjs';
+import { scriptFor } from '../../../../record-voice-and-meetings/web/src/workspace/recording.mjs';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Format = { id: string; label: string; category?: string; category_icon?: string; icon?: string; logo?: string; description?: string; slots: { id: string; label: string; hint?: string }[]; input?: string; process?: string[]; output?: string; from: string };

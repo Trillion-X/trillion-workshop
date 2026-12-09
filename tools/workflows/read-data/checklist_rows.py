@@ -134,9 +134,10 @@ def checklist_problems(lib: Library, doc: dict) -> list[str]:
                     route_applies(c['routes'], set())
                 except Exception as exc:  # a route expression no reader can evaluate
                     problems.append(f'{where}: route "{c["routes"]}" cannot be read ({exc}).')
-            for stage in c.get('advisory_passes_at', []):
-                if stage not in stages_named:
-                    problems.append(f'{where}: advisory_passes_at names {stage}, which is not a delivery stage ({", ".join(sorted(stages_named))}).')
+            for field in ('advisory_passes_at', 'required_at'):
+                for stage in c.get(field, []):
+                    if stage not in stages_named:
+                        problems.append(f'{where}: {field} names {stage}, which is not a delivery stage ({", ".join(sorted(stages_named))}).')
     default = doc.get('default_delivery_stage')
     if stages_named and default not in stages_named:
         problems.append(f'default_delivery_stage {default} is not one of the delivery stages ({", ".join(sorted(stages_named))}).')

@@ -38,7 +38,7 @@ import {
   readSavedRecordFromOwner,
   updateWorkspacePreferenceDurably,
 } from '../../../../records-door/show/records';
-import { openFile } from './open-screen';
+import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { keepAdhocRecordingEvent } from './adhoc-recording-event';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordConfigurationSource } from './record-configurations';

@@ -32,7 +32,7 @@ import recordIndexes from '../record-indexes.json' with { type: 'json' };
 import recordModel from '../record-model.json' with { type: 'json' };
 import recordCopySettings from '../record-copies.json' with { type: 'json' };
 import { showOf, showReady, onShowChange } from '../../../../ui/show/show-rules/show-of';
-import { accountBucket, readJson } from './api';
+import { accountBucket, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
 import settings from './device-copy.json' with { type: 'json' };
 import { findArguments, foundRecords } from '../record-find.mjs';

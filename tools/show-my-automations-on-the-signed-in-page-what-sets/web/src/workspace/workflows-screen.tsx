@@ -50,10 +50,10 @@ import { Button, Container, DisclosureSection, Input, StatusDot, StructuredValue
 import { NameAndCreate } from '../../../../ui/show/name-and-create';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { readJson } from './api';
+import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { askFor, reasonOf, refusal } from './failure';
-import { goTo, openScreenOn } from './open-screen';
+import { askFor, reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
+import { goTo, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { openAutomation } from './automation-preview-source';
 import { BoardOf } from './board-of';
 import { whereWords } from './where-words.mjs';

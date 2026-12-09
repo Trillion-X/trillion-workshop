@@ -24,7 +24,7 @@ import operators from '../../../../formula-engine/rules/rule-operators.json';
 import { allOf, FOCUS_CHAIN_LABEL, withNodeRule, type NodeRules, type NodeRuleStore } from '../../../../ui/show/rule-filter/focus-chain';
 import type { RuleFacet, RuleFieldView } from '../../../../ui/show/rule-filter/RuleFilter';
 import type { RuleGroup, RuleNode, RuleOperatorData } from '../../../../ui/show/rule-filter/rule-tree';
-import { narrowListsBy, postJson } from './api';
+import { narrowListsBy, postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import focusWords from './focus.json';
 import spaceKinds from './space-kinds.json';
 import { readEveryScreenAgain } from '../../../../records-door/show/store-changes';

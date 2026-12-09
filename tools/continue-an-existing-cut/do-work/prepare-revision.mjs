@@ -477,6 +477,79 @@ const EDIT_OPERATIONS = {
       return { target: { span: span.id }, before: span, after: replaced };
     },
   },
+  /**
+   * Cut away for a range inside a span and come back, the cut keeping its length: the span becomes up to three spans
+   * (`<id>:before`, `<id>:cut-away`, `<id>:after`, cut on the span's own frames). The middle shows `clip` for exactly the
+   * range's frames: another file (source with its identity, and in), or, with no source, the span's own file on the span's
+   * own clock (in defaults to where the range starts in it) framed anew by the clip's crop, reframe, framing and grade.
+   * With `fit` (the compositor's fitted cell: {fill: 'blur', cell: [W, H], inner: {x, y, w, h}, sigma?, dim?}) the middle is
+   * a one-cell split that lays the cropped picture at `inner` over a blurred copy of itself, so a picture can stay exactly
+   * where it already sat on screen (one panel of a stacked comparison shown alone).
+   * Narration, overlays and every other span are untouched, so the words and their times stay where they were.
+   */
+  'cut-away': {
+    fields: ['op', 'why', 'span', 'from', 'to', 'clip'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
+      if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can cut away (${op.span} is ${span.kind}).`);
+      const look = ['crop', 'reframe', 'framing', 'grade', 'flip', 'fit'];
+      // How another file's recording was encoded (recording-colour facts), so its grade reads it as the cut's other spans of it are read.
+      const colour = ['transfer', 'gamut', 'matrix', 'range', 'bits'];
+      fields(op.clip, ['source', 'identity', 'in', ...look, ...colour], `ops[${index}].clip`);
+      for (const key of colour) if (op.clip[key] !== undefined && !(key === 'bits' ? Number.isInteger(op.clip[key]) : typeof op.clip[key] === 'string')) refuse(`ops[${index}].clip.${key} must be ${key === 'bits' ? 'a whole number' : 'a word'}.`);
+      for (const key of look) if (op.clip[key] !== undefined && !['grade', 'flip'].includes(key) && !object(op.clip[key])) refuse(`ops[${index}].clip.${key} must be an object.`);
+      if (op.clip.grade !== undefined && typeof op.clip.grade !== 'string') refuse(`ops[${index}].clip.grade must be a filter string.`);
+      if (op.clip.flip !== undefined && !['h', 'v', 'hv'].includes(op.clip.flip)) refuse(`ops[${index}].clip.flip must be h, v or hv.`);
+      if (op.clip.fit !== undefined && op.clip.reframe !== undefined) refuse(`ops[${index}].clip gives fit or reframe, not both: a fitted cell places its own picture.`);
+      const own = op.clip.source === undefined;
+      if (own && op.clip.identity !== undefined) refuse(`ops[${index}].clip.identity goes with clip.source.`);
+      if (own && !look.some(key => op.clip[key] !== undefined)) refuse(`ops[${index}].clip shows the span's own picture unchanged; give a source or a new crop, reframe, framing or grade.`);
+      const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
+      seconds(op, ['from', 'to'], index);
+      seconds(op.clip, ['in'], index);
+      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
+      const length = lengthOfSpan(span, rate);
+      if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
+      const from = op.from ?? 0, to = op.to ?? length;
+      if (to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
+      if (from <= 1e-9 && to >= length - 1e-9) refuse(`ops[${index}] cuts away for the whole of span ${op.span}; use replace-source or change-framing.`);
+      const frameOf = s => counted ? Math.round(s * rate) : null;
+      const timeOf = (f, s) => counted ? f / rate : s;
+      const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
+      if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
+      if (!own && !finite(op.clip.in)) refuse(`ops[${index}].clip.in must be the source second the cut-away starts at.`);
+      const start = finite(op.clip.in) ? op.clip.in : spanIn + a;
+      const source = own ? span.source : media.path;
+      let away;
+      if (op.clip.fit !== undefined) {
+        // A fitted cell: one source of a split, which the compositor draws full frame (its cell is the whole canvas).
+        const cell = { source, ...(media ? { identity: media.identity } : {}), in: start, out: start + duration };
+        for (const key of ['crop', 'flip', 'fit', 'grade']) if (op.clip[key] !== undefined) cell[key] = op.clip[key];
+        away = { id: `${span.id}:cut-away`, kind: 'split', layout: 'v', duration, sources: [cell], ...(span.muted === true ? { muted: true } : {}) };
+        if (op.clip.framing !== undefined) away.framing = op.clip.framing;
+      } else {
+        // The span's own file keeps the span's own fields (its look, bits, colour facts) under the new framing; another file starts bare.
+        away = own ? clone(span) : { kind: 'clip', ...(span.muted === true ? { muted: true } : {}) };
+        Object.assign(away, { id: `${span.id}:cut-away`, source, in: start, out: start + duration });
+        if (media) away.source_identity = media.identity;
+        for (const key of [...look, ...colour]) if (op.clip[key] !== undefined) away[key] = op.clip[key];
+      }
+      if (counted) away.frames = toF - fromF; else delete away.frames;
+      const part = (suffix, f0, f1, s0, s1) => {
+        const piece = clone(span);
+        Object.assign(piece, { id: `${span.id}:${suffix}`, in: spanIn + timeOf(f0, s0), out: spanIn + timeOf(f1, s1) });
+        if (counted) piece.frames = f1 - f0;
+        return piece;
+      };
+      const replaced = [];
+      if (a > 1e-9) replaced.push(part('before', 0, fromF, 0, from));
+      replaced.push(away);
+      if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
+      segments.splice(at, 1, ...replaced);
+      return { target: { span: span.id }, before: span, after: replaced };
+    },
+  },
   /** Show a different recording in a span: its source file and, when given, its in and out. */
   'replace-source': {
     fields: ['op', 'why', 'span', 'source', 'identity', 'in', 'out'],

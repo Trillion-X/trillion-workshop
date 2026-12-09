@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { ownerPlaceOf } from '../web/src/workspace/owner-place.ts';
+import { ownerPlaceOf } from '../../settings/web/src/workspace/owner-place.ts';
 import owner from '../../settings/web/src/workspace/owner-places.json' with { type: 'json' };
 
 const WORKSPACE = new URL('../web/src/workspace/', import.meta.url);

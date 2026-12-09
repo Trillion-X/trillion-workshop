@@ -24,7 +24,7 @@ import { answerTarget, readRecordAt, showRecords } from '../../../../records-doo
 import providerNames from '../../../../see-what-my-ais-did/web/src/workspace/activity-providers.json';
 import { contextOfRecordId, recordIdOf as conversationIdOf } from './conversation-navigation-rows.mjs';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import owner from './messages-owner.json';
 import words from './messages-words.json';
 import { timeOfText } from './messages-turns';

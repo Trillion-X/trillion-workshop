@@ -14,7 +14,8 @@ segment of the edit.json:
   effective_scale  scale x zoom: how many output pixels one source pixel is spread over (above 1 the picture is enlarged: soft)
   at, secs    where the clip sits on the spine, in seconds, from the frames of every spine segment before it (when every one gives frames)
 The geometry follows the renderer's own order (media-composition video-compose.mjs): crop, crop_rect, reframe (a colour or blur fill_mode
-contains; any other, or none, covers the frame at the given aspect), then the frame's scale; ken_burns zooms into the result.
+contains; any other, or none, covers the frame at the given aspect), then the frame's scale; ken_burns zooms into the result. A split of
+one source is drawn full frame: its row is that cell's under the split's id, and a cell's fit puts the picture in fit.inner.
 
 usage as a program: python3 -I clip_geometry.py EDIT.json [--rebase OLD_BASE NEW_BASE] > geometry.json
   reads the sources' pictures through the URLs (or paths) the edit names; --rebase swaps the address of a Files stream that has ended
@@ -61,8 +62,12 @@ def row(segment, facts, frame):
         rx, ry = min(1.0, max(0.0, float(r.get('x') or 0))), min(1.0, max(0.0, float(r.get('y') or 0)))
         x, y = x + cw * rx, y + ch * ry
         cw, ch = cw * min(1 - rx, float(r['w'])), ch * min(1 - ry, float(r['h']))
-    re = segment.get('reframe')
-    if re:
+    re, fit = segment.get('reframe'), segment.get('fit')
+    if isinstance(fit, dict) and isinstance(fit.get('inner'), dict):   # a fitted cell: the shown part scaled into its inner box, the rest its fill
+        i = fit['inner']
+        scale = max(float(i['w']) / cw, float(i['h']) / ch)
+        out = {k: float(i[k]) for k in 'xywh'}
+    elif re:
         aw, ah = float(re.get('aspect_w') or 9), float(re.get('aspect_h') or 16)
         fill = str(re.get('fill_mode') or '').strip()
         if fill in CONTAIN_NOT:       # cover: the largest window of the aspect inside the shown part, scaled to the frame
@@ -87,29 +92,39 @@ def row(segment, facts, frame):
 
 def geometry(edit, frame, probe=picture_facts, rebase=None):
     """{frame, clips: [row]} for an edit's spine segments, each distinct source probed once (at most 8 at a time)"""
-    segments = [s for s in edit['spine']['segments'] if s.get('source')]
+    # A split of one source is that source drawn full frame (a fitted cell when it has a fit): its row is the cell's, under the split's
+    # id, so a check knows its picture box (Dec 9 2026: a cut-away showing one panel of a comparison over a blur fill was measured
+    # with its fill, median L* 39.5 and chroma 3.9). A split of several cells fills the frame and has no row.
+    shown = [(s, s) if s.get('source') else (s, {**s['sources'][0], 'id': s.get('id')}) for s in edit['spine']['segments']
+             if s.get('source') or (s.get('kind') == 'split' and len(s.get('sources') or []) == 1 and isinstance(s['sources'][0], dict))]
     def address(s):
         return s['source'].replace(rebase[0], rebase[1], 1) if rebase else s['source']
-    sources = sorted({address(s) for s in segments})
+    sources = sorted({address(s) for _, s in shown})
     with ThreadPoolExecutor(max_workers=8) as pool:
         facts = dict(zip(sources, pool.map(probe, sources)))
-    # each clip's place on the spine (at, secs: seconds), from the frames the edit gives every spine segment in order, so a check
-    # reading the cut at a time knows which picture box it is looking at (Dec 3 2026: the piece measure read a dimmed blur fill
-    # as picture, median L* 29 against the picture's 57)
-    fps = fps_of(edit)
-    placed, at = {}, 0.0
-    for s in edit['spine']['segments']:
-        secs = float(s['frames']) / fps if fps and isinstance(s.get('frames'), (int, float)) else None
-        placed[id(s)] = (round(at, 4), round(secs, 4)) if secs is not None else (None, None)
-        at = at + secs if secs is not None else float('nan')
+    placed = {id(s): (at, secs) for s, at, secs in spine_places(edit)}
     rows = []
-    for s in segments:
+    for segment, s in shown:
         r = row(s, facts[address(s)], frame)
-        start, secs = placed[id(s)]
+        start, secs = placed[id(segment)]
         if start is not None and start == start:
             r['at'], r['secs'] = start, secs
         rows.append(r)
     return {'frame': {'width': frame['width'], 'height': frame['height']}, 'clips': rows}
+
+
+def spine_places(edit):
+    """[(segment, at, secs)] for every spine segment in order: its place on the spine in seconds, from the frames the edit gives every
+    segment before it, so a check reading the cut at a time knows which picture box it is looking at (Dec 3 2026: the piece measure
+    read a dimmed blur fill as picture, median L* 29 against the picture's 57); (None, None) from the first segment without frames on.
+    The one reading of a clip's place: the geometry writes it and the cut's measures read it for an edit whose geometry has none."""
+    fps = fps_of(edit)
+    out, at = [], 0.0
+    for s in edit['spine']['segments']:
+        secs = float(s['frames']) / fps if fps and isinstance(s.get('frames'), (int, float)) else None
+        out.append((s, round(at, 4), round(secs, 4)) if secs is not None and at == at else (s, None, None))
+        at = at + secs if secs is not None else float('nan')
+    return out
 
 
 def fps_of(edit):
