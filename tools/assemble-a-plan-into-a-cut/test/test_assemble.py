@@ -1042,6 +1042,36 @@ class World(unittest.TestCase):
         self.assertFalse((Path(req['folders']['work']) / 'chain-fixture' / 'stills').exists())
         self.assertEqual([c['reads'] for c in plan_checks.CHECKS], ['plan', 'plan'], 'every check says what it reads')
 
+    def test_3a_a_preview_build_is_checked_with_its_stage_keeps_nothing_and_the_final_is_the_plan_built_again(self):
+        """preview: true is what the person looks at (540 rows at most, at most 2 Mbps): checked with stage preview, never kept or moved.
+        The same plan built without it is the final: stage final, kept and moved once."""
+        row = {'id': 'stage-check', 'argv': [PY, '-c', 'import sys; print("stage=" + sys.argv[1])', {'fill': 'stage'}]}
+        req = self.fresh('preview', checks=[row])
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', {**req, 'preview': True}, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        shown = out['result']
+        self.assertEqual(shown['stage'], 'preview')
+        self.assertEqual([c['output_tail'] for c in shown['checks']], ['stage=preview'])
+        self.assertTrue(Path(shown['preview']).is_file())
+        self.assertTrue(shown['preview'].endswith('.preview.mp4'))
+        self.assertLessEqual(shown['preview_measured']['height'], 540)
+        self.assertLessEqual(shown['preview_measured']['mbps'], 2)
+        self.assertNotIn('cut', shown)
+        self.assertNotIn('kept', shown)
+        self.assertFalse((Path(req['folders']['seen']) / 'chain-fixture.mp4').exists())
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c['output_tail'] for c in out['result']['checks']], ['stage=final'])
+        self.assertTrue((Path(req['folders']['seen']) / 'chain-fixture.mp4').is_file())
+        self.assertIn('kept', out['result'])
+
+    def test_3b_preview_must_be_true_or_false(self):
+        req = self.fresh('preview-word')
+        code, out = run_tool('build', {**req, 'preview': 'yes'}, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('preview must be true or false', out['error'])
+
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
         req = self.fresh('gate', checks=failing)

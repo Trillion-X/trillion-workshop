@@ -5,17 +5,7 @@
       "parts_plugin": "scripts/parts-are-tools.mjs",
       "parts_declaration": "scripts/parts-are-tools.json"
     },
-    "outputs": [
-      {
-        "file": "menu-bar.mjs",
-        "source": "web/src/workspace/alone-page.tsx",
-        "page": true
-      },
-      {
-        "file": "menu-bar-boot.mjs",
-        "source": "show/menu-bar-boot.ts"
-      }
-    ]
+    "outputs": []
   },
   "roles": {
     "first-answers": "first-answers.json"

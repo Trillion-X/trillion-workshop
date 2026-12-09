@@ -207,10 +207,11 @@ def _composition(tool, args):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-def render(edl, out, workdir):
-    """render one edit to out with media-composition's render-an-edit, its pieces made in workdir; the measured result"""
+def render(edl, out, workdir, preview=False):
+    """render one edit to out with media-composition's render-an-edit, its pieces made in workdir; the measured result. preview: at
+    the budget of grade_rule:previews-are-played-not-exported (540 rows, at most 2 Mbps), the one numbers render-an-edit keeps"""
     Path(workdir).mkdir(parents=True, exist_ok=True)
-    return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])['result']
+    return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir), *(['--preview', 'true'] if preview else [])])['result']
 
 
 def composition_code(tool):

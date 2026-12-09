@@ -1362,7 +1362,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/alone-page.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/alone-page.tsx",
+      "to": "tools/screens/web/src/workspace/alone-page.tsx",
       "source_identity": "1f:4e8f878fe1c5dfed0d35c6be543a58f5b6af3a60d59bdfa292aedce3e34431f1",
       "identity": "1f:4e8f878fe1c5dfed0d35c6be543a58f5b6af3a60d59bdfa292aedce3e34431f1",
       "found_by": "byte copy"
