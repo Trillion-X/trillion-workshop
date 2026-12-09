@@ -126,13 +126,13 @@ test('type-only imports are not followed, because they are erased before the pro
 });
 
 // A tree of two tools committed into a throwaway repository: `user` reaches `shared` through a .ts program and a relative import.
-function fixtureFindings(sharedEntry) {
+function fixtureFindings(sharedEntry, viaTail = '') {
   const folder = tempFolder(join(tmpdir(), 'tool-row-imports-fixture-'));
   const write = (file, text) => { mkdirSync(dirname(join(folder, file)), { recursive: true }); writeFileSync(join(folder, file), text); };
   const row = { kind: 'ai-tool-descriptor', id: 'tool:user', status: 'live', invoke: { run: ['node', '/opt/user/do-work/run.mjs'], files: { package_files: [{ package: 'user', paths: ['do-work'], at: '/opt/user' }, sharedEntry] } } };
   write('tools/user/what-this-tool-does-and-how-to-run-it.json', JSON.stringify({ records: [{ payload: row }] }));
   write('tools/user/do-work/run.mjs', "import { go } from './via.ts';\ngo();\n");
-  write('tools/user/do-work/via.ts', "import type { T } from './types.ts';\nexport { go } from '../../shared/read-data/go.mjs';\n");
+  write('tools/user/do-work/via.ts', "import type { T } from './types.ts';\nexport { go } from '../../shared/read-data/go.mjs';\n" + viaTail);
   write('tools/shared/read-data/go.mjs', 'export const go = () => 1;\n');
   write('test-helpers/tool-row-imports.json', JSON.stringify({ provided_by_the_system: [] }));
   write('package-lock.json', JSON.stringify({ packages: {} }));
@@ -327,4 +327,11 @@ try { await aggregateRows({ find: async () => null }, 'list:none', {}); console.
 catch (error) { console.log(JSON.stringify({ code: error?.code ?? null, message: String(error?.message ?? error).slice(0, 200) })); }`;
   const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: root }).toString().trim().split('\n').at(-1));
   assert.notEqual(out.code, 'ERR_MODULE_NOT_FOUND', `the refusal path stopped on a module the layout lacks: ${out.message}`);
+});
+
+// A specifier that opens with a scheme and a colon names a module the engine provides to a run (as node: names Node's own); no npm package
+// name holds a colon, so an import of one, even a dynamic one, is not a package the row must lay.
+test('an import of a module named with a scheme and a colon is provided by the engine, not a package the row lays', () => {
+  const shared = { package: 'shared', paths: ['read-data'], at: '/opt/shared' };
+  assert.deepEqual(fixtureFindings(shared, "const { found } = process.env.X ? await import('engine:provided-module') : {};\n"), []);
 });

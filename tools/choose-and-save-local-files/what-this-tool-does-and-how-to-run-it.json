@@ -211,17 +211,12 @@
               {
                 "package": "choose-and-save-local-files",
                 "paths": [
-                  "run"
-                ],
-                "at": "/opt/choose-and-save-local-files"
-              },
-              {
-                "package": "choose-and-save-local-files",
-                "paths": [
+                  "run",
+                  "package.json",
                   "do-work",
                   "read-data"
                 ],
-                "at": "/opt/choose-and-save-local-files/run"
+                "at": "/opt/choose-and-save-local-files"
               },
               {
                 "package": "records-door",

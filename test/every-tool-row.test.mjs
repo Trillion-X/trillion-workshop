@@ -180,7 +180,7 @@ test('every import a row\'s run loads is packed by that row: its relative import
         if (!name.startsWith('.')) {
           // A run has only what its row packs: Node finds a bare import in a node_modules folder beside the importing file
           // or in a folder above it, as the file the import names (a subpath) or the package's package.json.
-          if (name.startsWith('node:') || builtinModules.includes(name)) continue;
+          if (/^[a-z][a-z0-9+.-]*:/.test(name) || builtinModules.includes(name)) continue;
           const owner = packageOf(name);
           const file = name === owner ? 'package.json' : moduleFile(owner, name.slice(owner.length + 1));
           const folders = posix.dirname(there).split('/').map((_, at, parts) => parts.slice(0, at + 1).join('/') || '/');

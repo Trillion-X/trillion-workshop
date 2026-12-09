@@ -13,7 +13,6 @@
    "payload": {
     "uses_tools": [
       "trillion-workshop/bug-reports",
-      "trillion-workshop/content-identity",
       "trillion-workshop/run-sql-in-my-database",
       "trillion-workshop/screen-arrangement",
       "trillion-workshop/ui"
@@ -154,9 +153,9 @@
        {
         "package": "run-sql-in-my-database",
         "paths": [
-         "do-work"
+         "do-work/through-the-run-proxy.mjs"
         ],
-        "at": "/opt/tell-the-makers-of-a-product/run-sql"
+        "at": "/opt/run-sql-in-my-database"
        },
        {
         "packages": [
