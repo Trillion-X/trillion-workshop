@@ -13,14 +13,14 @@ const editA = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' 
 const editB = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' }, spine: { segments: [{ id: 'one', kind: 'clip', source: 'a.mp4', in: 0, out: 1, frames: 30 }, { id: 'two', kind: 'clip', source: 'b.mp4', in: 0.5, out: 1.5, frames: 30 }] } });
 const hex = char => `1f:${char.repeat(64)}`;
 
-test('readHead finds the head of a ref, its saved edit and its parent\'s saved edit', () => {
+test('readHead finds the head of a ref, its saved edit and its parent\'s saved edit', async () => {
   const asked = [];
   const ask = (database, sql, params) => {
     asked.push({ database, sql, params });
     if (/ref_heads/.test(sql)) return [{ id: hex('b'), generation: '21', parents: [hex('a')], files: { [EDIT_PATH]: identityOf(editB), 'a.mp4': hex('1') } }];
     return [{ edit: identityOf(editA) }];
   };
-  const head = readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
+  const head = await readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
   assert.equal(head.head, hex('b'));
   assert.equal(head.generation, 21);
   assert.equal(head.parent, hex('a'));
@@ -29,14 +29,14 @@ test('readHead finds the head of a ref, its saved edit and its parent\'s saved e
   assert.deepEqual(asked[0].params, ['project_folder:forehands', 'main']);
 });
 
-test('readHead takes a version id as the version to compare, and refuses what it cannot read', () => {
+test('readHead takes a version id as the version to compare, and refuses what it cannot read', async () => {
   const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /from versions where id = \$1 and thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], files: { [EDIT_PATH]: identityOf(editA) } }] : []);
-  assert.equal(readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId).head, hex('c'));
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], files: {} }]), /no saved edit/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
-  assert.throws(() => readHead({ piece: 'p' }, () => []), /Name the database/);
+  assert.equal((await readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId)).head, hex('c'));
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], files: {} }]), /no saved edit/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
+  await assert.rejects(readHead({ piece: 'p' }, () => []), /Name the database/);
 });
 
 test('a piece has its own Files read label, and a label no lead released is refused by name', async () => {
