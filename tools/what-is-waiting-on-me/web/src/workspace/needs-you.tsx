@@ -40,18 +40,18 @@ import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engi
 import { bytesAddress } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordSource } from '../../../../records-door/show/workspace/record-source';
-import { yourFiles } from './your-files';
+import { yourFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/your-files';
 import { encodeRecord } from '../../../../ui/show/record-picker/record-value.ts';
 import { batchRows } from '../../../../hold-one-thing-until-done/read-data/needs-you-hold.mjs';
-import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
-import { announceWaitingItemsCompleted } from '../../../../what-is-waiting-on-me/web/src/workspace/linked-ask';
+import { batchCardOf, clipRangeOf, eligibleBatchCards, fieldsFor, filledWords, loadSupplementalPages, runsOf, startOf, unavailableBatchCount, wayOf, type FormField, type NeedsAnswer, type NeedsCard, type NeedsSection, type Run } from './waiting-queue';
+import { announceWaitingItemsCompleted } from './linked-ask';
 import { effectReads, type ResolvedEffect } from '../../../../ai-tool-catalog/read-data/declared-effects.ts';
 import { readTheseAgain } from '../../../../records-door/show/store-changes';
-import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
+import waitingOnYou from '../waiting-on-you.json';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 
-export type { NeedsAnswer, NeedsCard, NeedsSection } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
+export type { NeedsAnswer, NeedsCard, NeedsSection } from './waiting-queue';
 export type Open = (screen: string, title?: string, input?: Record<string, unknown>) => void;
 
 const said = waitingOnYou.presentation.words.needs_you;

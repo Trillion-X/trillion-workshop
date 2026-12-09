@@ -60,7 +60,7 @@ export function useDeadShares() {
   };
 }
 // What sends the files and words (the recorder, the uploader and its preview makers) is fetched when something is sent.
-const sending = () => import('./send-message');
+const sending = () => import('../../../../messages-screen/web/src/workspace/send-message');
 import type { RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
 import words from './send-choices.json';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';

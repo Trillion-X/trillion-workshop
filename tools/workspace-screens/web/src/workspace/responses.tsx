@@ -17,7 +17,7 @@
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { SelectionResponses, type SelectionTarget, type SelectionCommentPage } from '../../../../ui/show/responses/SelectionResponses';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { postToAllAis } from './send-message';
+import { postToAllAis } from '../../../../messages-screen/web/src/workspace/send-message';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import reactions from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 

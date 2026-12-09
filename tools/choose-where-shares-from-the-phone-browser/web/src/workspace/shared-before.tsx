@@ -20,7 +20,7 @@
 import * as React from 'react';
 import { Button, Card, Container, Dropdown, ImageBlock, NamedIcon, Text, Textarea } from '../../../../ui';
 import { LinkPreview } from '../../../../ui/show/link-preview';
-import looks from '../../../../choose-where-shares-from-the-phone-browser/web/src/workspace/shared-item-looks.json';
+import looks from './shared-item-looks.json';
 import { ChoiceList } from '../../../../ui/show/choice-list';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { ScreenState } from '../../../../ui/show/screen-state';

@@ -31,7 +31,7 @@ import { partManifestFeeds } from '#workspace/part-records.ts';
 import { showMissing } from '#workspace-records';
 import settings from './write-screen.json';
 import { writeScreenInput } from './write-screen-input.mjs';
-import { yourFiles, readNamespaceText } from '../../workspace-screens/web/src/workspace/your-files';
+import { yourFiles, readNamespaceText } from '../../browse-and-upload-my-files/web/src/workspace/your-files';
 import { uploadFiles } from '../../browse-and-upload-my-files/web/src/workspace/upload';
 // Ask AI hands what the person asks to their own AI and places its answer (#workspace/ask-my-ai.ts answers the
 // surface's `ask-my-ai:` dispatch).

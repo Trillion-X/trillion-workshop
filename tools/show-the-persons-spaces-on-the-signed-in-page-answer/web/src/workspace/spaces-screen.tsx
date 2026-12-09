@@ -101,7 +101,7 @@ import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, rea
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { mountSpacesPlanGate } from './spaces-plan-gate';
 import { askFor, failedState, planState } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import { keepFiles, readPastedLink, wordsWithLinks } from './send-message';
+import { keepFiles, readPastedLink, wordsWithLinks } from '../../../../messages-screen/web/src/workspace/send-message';
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { queuedJobDone, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { partPlacesOf, type CommunityView, type TurnedOn } from './community-places';

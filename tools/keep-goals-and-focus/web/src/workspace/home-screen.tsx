@@ -51,7 +51,7 @@ import { loadScreen } from '../../../../ui/show/screen-state';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
-import { readPastedLink } from './send-message';
+import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { notify } from '../../../../ui/show/coss/notifications';

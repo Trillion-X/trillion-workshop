@@ -6,7 +6,8 @@
     "read-data/work-rounds.mjs",
     "web/src/waiting-on-you.json",
     "web/src/workspace/linked-ask.ts",
-    "web/src/workspace/waiting-queue.ts"
+    "web/src/workspace/waiting-queue.ts",
+    "web/src/workspace/needs-you.tsx"
   ],
   "exports": {},
   "offers": [

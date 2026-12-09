@@ -158,7 +158,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).r
 
 // The message box arrives the first time it is drawn (tools/ui/show/composer/lazy-composer.ts); what sends its files and
 // reads its links is fetched the first time a menu opens it.
-const sending = () => import('./send-message');
+const sending = () => import('../../../../messages-screen/web/src/workspace/send-message');
 const readPastedLink = (url: string) => sending().then(module => module.readPastedLink(url));
 
 /** The message box inside the menu: what is written, said, filmed or attached goes to the person's AI with the thing. */

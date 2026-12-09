@@ -35,10 +35,10 @@ import { Composer, type ComposerDraft } from '../../../../ui/show/composer';
 import { postJson, readItemJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { JobRuns, type RunRef } from '../../../../hand-work-to-ais/web/src/workspace/job-run.tsx';
-import { keepFiles, postToAllAis, wordsWithLinks } from './send-message';
+import { keepFiles, postToAllAis, wordsWithLinks } from '../../../../messages-screen/web/src/workspace/send-message';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { momentInWords } from '../../../../ui/show/relative-time/relative-time';
-import words from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
+import words from './say-about-this.json';
 
 /** Whether a file of this type plays over time, so a note about it is kept at a moment. */
 export const isRecording = (contentType: string) => /^(audio|video)\//i.test(contentType);

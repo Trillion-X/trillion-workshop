@@ -47,7 +47,7 @@ import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failur
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { queueJobProps, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { ConnectNotice, NewPost, PostPlacesEditor, readPostPlaces, type PostFile, type PostPlaces } from './new-post';
-import { SayAboutThis, isRecording, usePlayClock } from './say-about-this';
+import { SayAboutThis, isRecording, usePlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import looks from './post-looks.json';
 import type { ScreenProps } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 

@@ -46,7 +46,7 @@ import {CurrentFeelSettings} from './feel-settings';
 import { emitWalkthroughEvent } from '../../../../guided-overlay/show/walkthroughs';
 import { surfaceInputWithoutPlacement } from '../../../../screen-arrangement/show/surface-placement';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { yourFiles } from './your-files';
+import { yourFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/your-files';
 import { AddPages } from './add-pages';
 import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { ScreenInPlace } from './screen-in-place';

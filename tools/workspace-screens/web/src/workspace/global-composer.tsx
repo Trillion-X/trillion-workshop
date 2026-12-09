@@ -29,8 +29,8 @@ import { listWalkthroughs, startListedWalkthrough, type WalkthroughListing } fro
 import { exampleAt, freshChange } from './ask-bar-change.mjs';
 import { useMentions } from './mentions';
 import { useSnippets } from './snippets';
-import { readPastedLink } from './send-message';
-import { sendNoteAbout, momentWords, type PlayClock } from './say-about-this';
+import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
+import { sendNoteAbout, momentWords, type PlayClock } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import sayWords from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this.json';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';

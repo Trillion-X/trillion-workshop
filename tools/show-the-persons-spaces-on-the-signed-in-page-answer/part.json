@@ -295,6 +295,9 @@
     "web/src/shared-record-references.mjs",
     "web/src/workspace/quiet-notice.ts",
     "web/src/workspace/shared-record-preview-reads.mjs",
-    "web/src/workspace/quiet-send-check.ts"
+    "web/src/workspace/quiet-send-check.ts",
+    "web/src/workspace/shared-record-preview.tsx",
+    "web/src/workspace/media-with-notes.tsx",
+    "web/src/workspace/opened-shared-record.tsx"
   ]
 }

@@ -21,8 +21,8 @@ import type { ComposerDraft } from '../../../../ui/show/composer';
 import { momentName } from '../../../../ui/show/moment-name/moment-name';
 import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { linkPreviewProps, readLink } from '../../../../browse-public-page/show/workspace/read-link';
-import settings from '../../../../messages-screen/web/src/workspace/message-files.json';
-import { seedRoute } from '../../../../messages-screen/web/src/workspace/send-to-seeds';
+import settings from './message-files.json';
+import { seedRoute } from './send-to-seeds';
 import { admitAttachments } from '../../../../admit-attachments-to-a-message/src/attachment-admission.mjs';
 
 /** What the person wrote, with each pasted link on its own line after it. */

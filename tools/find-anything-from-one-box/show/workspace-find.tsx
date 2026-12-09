@@ -50,7 +50,7 @@ import { mentionAddress } from '../../workspace-screens/web/src/workspace/mentio
 import { fileTab } from '../../organize-the-sidebar/show/workspace/open-screen';
 import type { SearchAnswer, SearchResult } from '../../workspace-screens/web/src/workspace/search-results';
 import { screenOfAddress } from '../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { sendToAllYourAis } from '../../workspace-screens/web/src/workspace/send-message';
+import { sendToAllYourAis } from '../../messages-screen/web/src/workspace/send-message';
 import surfaces from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import settings from './workspace/command-palette.json';
 import { feltFrom } from '../../workspace-screens/web/src/workspace/felt-speed';

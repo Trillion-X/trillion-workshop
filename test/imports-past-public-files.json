@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1326,
+  "total": 1319,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -1283,11 +1283,6 @@
       "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
     },
     {
-      "from": "tools/documents/show/write-screen.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/your-files",
-      "to": "tools/workspace-screens/web/src/workspace/your-files.ts"
-    },
-    {
       "from": "tools/draft-and-send-a-sales-contract-to-a-customer-from/read-data/contract-templates-listing.mjs",
       "spec": "../../build-and-send-a-sales-contract/read-data/list-contract-records.mjs",
       "to": "tools/build-and-send-a-sales-contract/read-data/list-contract-records.mjs"
@@ -1413,11 +1408,6 @@
       "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
     },
     {
-      "from": "tools/edit-a-document-together/show/write-screen.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/your-files",
-      "to": "tools/workspace-screens/web/src/workspace/your-files.ts"
-    },
-    {
       "from": "tools/edit-a-site-visually/web/src/workspace/public-apps-screen.tsx",
       "spec": "../../../../organize-the-sidebar/read-data/presence",
       "to": "tools/organize-the-sidebar/read-data/presence.ts"
@@ -1521,11 +1511,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/mentions",
       "to": "tools/workspace-screens/web/src/workspace/mentions.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/send-message",
-      "to": "tools/workspace-screens/web/src/workspace/send-message.ts"
     },
     {
       "from": "tools/find-checkbox-tasks-and-nested-hashtags-written/src/note-text-index.mjs",
@@ -3863,11 +3848,6 @@
       "to": "tools/record-voice-and-meetings/show/recording-lifecycle.ts"
     },
     {
-      "from": "tools/record-audio/show/record-in-the-browser.ts",
-      "spec": "../../ui/show/moment-name/moment-name",
-      "to": "tools/ui/show/moment-name/moment-name.ts"
-    },
-    {
       "from": "tools/record-audio/show/recording-notices.ts",
       "spec": "../../record-voice-and-meetings/show/live-recording-controls",
       "to": "tools/record-voice-and-meetings/show/live-recording-controls.ts"
@@ -3976,11 +3956,6 @@
       "from": "tools/record-voice-and-meetings/do-work/recorded-file-artifact.ts",
       "spec": "../../content-media-evidence/do-work/content-media-work-loop",
       "to": "tools/content-media-evidence/do-work/content-media-work-loop.ts"
-    },
-    {
-      "from": "tools/record-voice-and-meetings/show/record-in-the-browser.ts",
-      "spec": "../../ui/show/moment-name/moment-name",
-      "to": "tools/ui/show/moment-name/moment-name.ts"
     },
     {
       "from": "tools/record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx",
@@ -6413,16 +6388,6 @@
       "to": "tools/record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/say-about-this.tsx",
-      "spec": "../../../../hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "to": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx"
-    },
-    {
-      "from": "tools/workspace-screens/web/src/workspace/send-message.ts",
-      "spec": "../../../../ui/show/moment-name/moment-name",
-      "to": "tools/ui/show/moment-name/moment-name.ts"
-    },
-    {
       "from": "tools/workspace-screens/web/src/workspace/snippets.ts",
       "spec": "../../../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
@@ -6669,11 +6634,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./send-choices",
       "to": "tools/workspace-screens/web/src/workspace/send-choices.ts"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./send-message",
-      "to": "tools/workspace-screens/web/src/workspace/send-message.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",

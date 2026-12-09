@@ -4,7 +4,7 @@ import React from 'react';
 import { MediaPreview, type MediaPreviewProps } from '../../../../ui/show/media-preview';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { sharedRecordPreviewReads } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/shared-record-preview-reads.mjs';
+import { sharedRecordPreviewReads } from './shared-record-preview-reads.mjs';
 import { familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 
 type SavedSharedPreview = { file: { name: string | null; title?: string | null; media_type?: string | null }; poster?: string; peaks?: number[]; lines?: string };

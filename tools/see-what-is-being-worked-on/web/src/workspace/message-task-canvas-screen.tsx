@@ -41,7 +41,7 @@ import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failur
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { useMentionChips, useMentions } from './mentions';
-import { keepFiles, postToAllAis, readPastedLink, wordsWithLinks } from './send-message';
+import { keepFiles, postToAllAis, readPastedLink, wordsWithLinks } from '../../../../messages-screen/web/src/workspace/send-message';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 
 type Answer = { messages: { id: string; text: string; speaker: string; app: string; at: string }[]; arrivals: unknown[]; blocks?: unknown[]; activity: unknown[]; handoffs?: unknown[]; related?: unknown[]; next_before?: string | null };

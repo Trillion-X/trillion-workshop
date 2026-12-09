@@ -23,7 +23,7 @@ import { lazyPart } from '../../../../ui/show/load-later/later';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { Button, Container } from '../../../../ui';
-import { SayAboutThis, isRecording, usePlayClock, type NoteSpace } from './say-about-this';
+import { SayAboutThis, isRecording, usePlayClock, type NoteSpace } from '../../../../show-any-file-as-itself/web/src/workspace/say-about-this';
 import { readItemJson, readJson, fileResultsPath } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { timedTextOf } from '../../../../media-playback/read-data/kept-timed-text';
