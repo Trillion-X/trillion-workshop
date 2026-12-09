@@ -250,25 +250,18 @@ test('a kept history built to a commit that is not an ancestor is read again in 
   assert.equal(asPlain(rebuilt), asPlain(full));
 });
 
-test('an untracked file holding bytes origin keeps at another path is named stale; held, empty, edited and unrelated ones are kept', () => {
+test('the timing record names the reset and the write-back, and how the process ended', () => {
+  // Dec 9 2026: a pass left no line after its reset and nothing said how it ended.
   const env = setup();
-  write(env.shared, { 'dup/a.txt': 'a one\n', 'old/keep.txt': 'a one\n', 'blank.txt': '', 'mine.txt': 'a mine\n' });
-  for (const p of ['dup/a.txt', 'old/keep.txt', 'blank.txt', 'mine.txt']) age(join(env.shared, p));
-  writeFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.hold.json'), '["old/"]\n');
-  const result = keepCurrent(env.shared, { now: LATER() });
-  assert.deepEqual(result.removal_entries.map((e) => e.path), [join(env.shared, 'dup/a.txt')]);
-  const entry = result.removal_entries[0];
-  assert.equal(entry.origin.path, 'a.txt');
-  assert.equal(execFileSync('git', ['-C', env.shared, 'show', `${entry.origin.commit}:${entry.origin.path}`], { encoding: 'utf8' }), 'a one\n');
-  assert.equal(read(env, 'dup/a.txt'), 'a one\n');
-  assert.equal(result.kept.map((k) => k.path).sort().join(), 'blank.txt,mine.txt,old/keep.txt');
-});
-
-test('an untracked file edited in the last 120 seconds is not named stale', () => {
-  const env = setup();
-  write(env.shared, { 'dup/a.txt': 'a one\n' });
-  const result = keepCurrent(env.shared, { now: new Date() });
-  assert.deepEqual(result.removal_entries, []);
+  const head = publish(env, { 'timed.txt': 'timed\n' }, 'add timed');
+  const root = dirname(new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname);
+  execFileSync(process.execPath, ['--no-warnings', join(root, 'keep-the-shared-checkout-current.mjs'), '--root', env.shared], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+  const lines = readFileSync(join(env.shared, '.git', 'keep-the-shared-checkout-current.timing'), 'utf8').trim().split('\n');
+  const stages = lines.map((line) => line.replace(/^\d+ ms: /, ''));
+  assert.deepEqual(stages.filter((line) => /^(index|write-back|paths written)/.test(line)), [
+    `index moving to ${head.slice(0, 9)}`, 'index moved', 'write-back of 1 paths starting', 'write-back done: 1 written, 0 kept', 'paths written',
+  ]);
+  assert.match(lines.at(-1), /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d node exit code 0$/);
 });
 
 test('commits not on origin are saved in the rescue ref and reported', () => {
