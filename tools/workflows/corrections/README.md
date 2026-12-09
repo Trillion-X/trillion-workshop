@@ -244,4 +244,7 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
 - `keep-a-thing-records-a-keep-that-names-its-ref.json` (workflow:keep-a-thing, `keep`): a keep that names `facts.version_ref` takes
   the record route even when its thing has no history yet, so the first cut of a new piece starts its main (before, three keeps of
   a new piece wrote its row three times and no version). `test/keep-records-a-keep-that-names-its-ref.test.mjs`.
+- `a-correction-names-the-version-it-corrects.json` (workflow:make-a-correction-hold-everywhere, `say-each-rule`): each rule's
+  bad case answers `version`, the version id of the kept thing the person saw (null only when their case is not a kept thing), so a
+  correction names the version it corrects.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
