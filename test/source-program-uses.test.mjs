@@ -23,6 +23,7 @@ function fixture() {
     row('tool:user'), row('tool:explicit',{programs:{probe:pinned}}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
+    row('tool:relocated',{workdir:'/opt/parts/user',files:{package_files:[{package:'user',paths:['.'],at:'/opt/parts/user'}, {package:'helper',paths:['read-data'],at:'/opt/parts/helper'}]}}),
   ]});
   put('package.json',{name:'fixture-workshop'});
   put('tools/user/do-work/entry.mjs', "import 'fixture-workshop/tools/helper/read-data/own.mjs';\nimport { go } from '../../helper/read-data/helper.mjs';\nimport type { T } from './types.ts';\nif (flag) await import('./lazy.mjs');\nif (flag) await import('../../helper/read-data/helper.mjs');\ngo();\nif (flag) await import(new URL(chosenModule, import.meta.url).href);");
@@ -59,6 +60,9 @@ test('source references follow actual entry imports; unused neighbors and type-o
   assert.deepEqual(results.find(row=>row.id==='tool:explicit').programReferences.uses,['own-probe']);
   for (const id of ['tool:conditional','tool:variant'])
     assert.deepEqual(results.find(row=>row.id===id).programReferences.uses,[]);
-  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:user':['own-probe','probe']});
+  const relocated = results.find(row=>row.id==='tool:relocated');
+  assert.deepEqual(relocated.programReferences.uses,['own-probe','probe']);
+  assert.deepEqual(relocated.programReferences.refs,row.programReferences.refs);
+  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe']});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
