@@ -15,7 +15,11 @@
  *
  * Without --out the flat file is kept in the cache under the key of the joined recipe, so an edit whose joined recipe is unchanged writes nothing.
  *
- * Usage: node preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
+ * With --dry-run true (and --parent, the head) nothing is rendered or written: the answer is what keeping this edit as the next
+ * version would do (the operations, the time range of each, the fields that differ, and which segments would render again).
+ *
+ * Usage: node preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json] [--dry-run true]
+ * (--cache is optional with --dry-run: without it the head's segments are taken as already made)
  * Output (stdout, last line): {"result": {...}} or {"error": "what to change"}
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -24,7 +28,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { diffEdits, framesPerSecond, namedFileFingerprints, pathResolver, previewEdit, secondsOf, segmentKeys } from './recipe.mjs';
+import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
+import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys } from './recipe.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
 const SEGMENTS_AT_ONCE = 4;
@@ -109,6 +114,23 @@ async function soundOf(edit, edl, seconds, resolveFile, cache, root) {
   return { file, key, made: true };
 }
 
+/**
+ * The dry-run diff of an edit against the head it continues, read from files. A segment is "rendered again" when its key has
+ * no file in `cache` (the parent's segments count as made too); without a cache the parent's segments are taken as made.
+ */
+export function dryRunOfFiles({ editFile, parentFile, cache = null, root }) {
+  const child = JSON.parse(readFileSync(editFile, 'utf8'));
+  const parent = JSON.parse(readFileSync(parentFile, 'utf8'));
+  let cached = null;
+  if (cache) {
+    cached = new Set();
+    for (const [edit, file] of [[child, editFile], [parent, parentFile]]) {
+      for (const item of segmentKeys(previewEdit(edit, previewEncode), pathResolver(file, root))) if (existsSync(join(cache, cacheFileOf(item.key)))) cached.add(item.key);
+    }
+  }
+  return dryRunDiff(parent, child, pathResolver(editFile, root), previewEncode, cached);
+}
+
 export async function previewSegments({ editFile, cache, out, root, parentFile, versionOut }) {
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const resolveFile = pathResolver(editFile, root);
@@ -119,7 +141,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const started = Date.now();
   const keyed = segmentKeys(edl, resolveFile);
   const state = keyed.map(item => {
-    const file = join(cache, `${item.key.replace(':', '-')}.mp4`);
+    const file = join(cache, cacheFileOf(item.key));
     let ok = false;
     try { ok = existsSync(file) && probe(file) > 0; } catch { ok = false; }
     return { ...item, file, reused: ok };
@@ -187,9 +209,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['edit', 'cache']) if (!args.get(name)) refuse('usage: preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]');
+    const dryRun = args.get('dry-run') === 'true';
+    for (const name of dryRun ? ['edit'] : ['edit', 'cache']) if (!args.get(name)) refuse('usage: preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json] [--dry-run true]');
     const editFile = resolve(args.get('edit'));
-    const result = await previewSegments({
+    if (dryRun && !args.get('parent')) refuse('A dry run compares with the head the edit continues: add --parent HEAD_EDIT.json.');
+    const result = dryRun ? dryRunOfFiles({ editFile, parentFile: resolve(args.get('parent')), cache: args.get('cache') ? resolve(args.get('cache')) : null, root: resolve(args.get('root') ?? dirname(dirname(editFile))) }) : await previewSegments({
       editFile,
       cache: resolve(args.get('cache')),
       out: args.get('out') ? resolve(args.get('out')) : null,

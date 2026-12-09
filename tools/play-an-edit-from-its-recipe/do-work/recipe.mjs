@@ -14,6 +14,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
@@ -83,10 +84,17 @@ export function segmentKeys(edl, resolveFile) {
   }));
 }
 
-/** The operations that turn the parent edit into the child edit, per segment id and per layer. */
+/**
+ * The operations that turn the parent edit into the child edit, per segment id and per layer. A segment is moved only when
+ * its place among the segments both edits hold changed; one that only shifted because another segment was added or removed
+ * before it is not moved.
+ */
 export function diffEdits(parent, child, resolveFile) {
   const before = new Map(segmentKeys(parent, resolveFile).map(item => [item.id, item]));
   const after = segmentKeys(child, resolveFile);
+  const rankAmongKept = (items, other) => new Map(items.filter(item => other.has(item.id)).map((item, rank) => [item.id, rank]));
+  const rankBefore = rankAmongKept([...before.values()], new Set(after.map(item => item.id)));
+  const rankAfter = rankAmongKept(after, before);
   const operations = [];
   const kept = new Set();
   for (const item of after) {
@@ -95,7 +103,7 @@ export function diffEdits(parent, child, resolveFile) {
     else {
       kept.add(item.id);
       if (old.key !== item.key) operations.push({ op: 'change-segment', segment: item.id, from_key: old.key, to_key: item.key });
-      else if (old.index !== item.index) operations.push({ op: 'move-segment', segment: item.id, from: old.index, to: item.index });
+      else if (rankBefore.get(item.id) !== rankAfter.get(item.id)) operations.push({ op: 'move-segment', segment: item.id, from: old.index, to: item.index });
     }
   }
   for (const [id, old] of before) if (!kept.has(id)) operations.push({ op: 'remove-segment', segment: id, was_at: old.index });
@@ -111,6 +119,101 @@ function withFiles(layer, resolveFile) {
   return { layer, files: namedFiles(layer, resolveFile).map(fingerprint) };
 }
 
+/** The file name a rendered preview segment is kept under in the cache: the one place that names it. */
+export function cacheFileOf(key) {
+  return `${key.replace(':', '-')}.mp4`;
+}
+
+const isScalar = value => value === null || typeof value !== 'object';
+const sameJson = (a, b) => makeHashCodeHexFromJson(a ?? null) === makeHashCodeHexFromJson(b ?? null);
+
+/** Every difference between two values as dotted paths: scalars with both values, objects only named. At most `limit` paths. */
+function changedFields(from, to, path = '', found = [], limit = 12) {
+  if (found.length >= limit) return found;
+  if (isScalar(from) || isScalar(to) || Array.isArray(from) !== Array.isArray(to)) {
+    if (!sameJson(from, to)) found.push({ field: path, from: isScalar(from) ? from ?? null : 'object', to: isScalar(to) ? to ?? null : 'object' });
+    return found;
+  }
+  const names = Array.isArray(from) ? [...Array(Math.max(from.length, to.length)).keys()] : [...new Set([...Object.keys(from), ...Object.keys(to)])];
+  for (const name of names) changedFields(from[name], to[name], path ? `${path}.${name}` : String(name), found, limit);
+  return found;
+}
+
+/** The name an item of a layer goes by, so an edited item is found again: its id or the file it names, else its place. */
+function layerItemName(item, index) {
+  return item?.id ?? item?.image_path ?? item?.source_path ?? item?.artifact ?? `#${index}`;
+}
+
+/** Which items of a layer (a list, or an object of lists such as the audio graph) were added, removed or changed. */
+function layerItems(parentLayer, childLayer) {
+  const groups = layer => (Array.isArray(layer) ? { items: layer } : { ...(layer ?? {}) });
+  const before = groups(parentLayer);
+  const after = groups(childLayer);
+  const changes = [];
+  for (const group of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const old = before[group];
+    const now = after[group];
+    if (!Array.isArray(old) || !Array.isArray(now)) {
+      if (!sameJson(old, now)) changes.push({ item: group, change: 'changed' });
+      continue;
+    }
+    const was = new Map(old.map((item, index) => [layerItemName(item, index), item]));
+    const is = new Map(now.map((item, index) => [layerItemName(item, index), item]));
+    for (const [name, item] of is) {
+      if (!was.has(name)) changes.push({ item: `${group}:${name}`, change: 'added' });
+      else if (!sameJson(was.get(name), item)) changes.push({ item: `${group}:${name}`, change: 'changed', fields: changedFields(was.get(name), item) });
+    }
+    for (const name of was.keys()) if (!is.has(name)) changes.push({ item: `${group}:${name}`, change: 'removed' });
+  }
+  return changes;
+}
+
+const range = cut => ({ start: cut.start, end: cut.end });
+
+/**
+ * What keeping `child` as the next version of `parent` would do, before anything is kept or rendered: the operations
+ * (add, remove, move or change a segment, change a layer), each with the time range it covers on the timeline of the edit
+ * that holds it and, for a change, the fields that differ; and which preview segments would render again. `cached` is the
+ * set of segment keys already in the preview cache; left out, the parent's own keys are taken as cached (its preview was
+ * played). Pure: it renders nothing and writes nothing.
+ */
+export function dryRunDiff(parent, child, resolveFile, previewEncode, cached = null) {
+  const parentPreview = previewEdit(parent, previewEncode);
+  const childPreview = previewEdit(child, previewEncode);
+  const before = cutsOf(parent);
+  const after = cutsOf(child);
+  const parentCuts = new Map(before.cuts.map(cut => [cut.id, cut]));
+  const childCuts = new Map(after.cuts.map(cut => [cut.id, cut]));
+  const parentSegments = new Map((parent.spine?.segments ?? []).map(segment => [segment.id, segment]));
+  const childSegments = new Map((child.spine?.segments ?? []).map(segment => [segment.id, segment]));
+  const operations = diffEdits(parentPreview, childPreview, resolveFile).map(operation => {
+    const was = parentCuts.get(operation.segment);
+    const now = childCuts.get(operation.segment);
+    if (operation.op === 'add-segment') return { ...operation, in_child: range(now), sources: now.sources };
+    if (operation.op === 'remove-segment') return { ...operation, in_parent: range(was), sources: was.sources };
+    if (operation.op === 'move-segment') return { ...operation, in_parent: range(was), in_child: range(now) };
+    if (operation.op === 'change-segment') {
+      return { ...operation, in_parent: range(was), in_child: range(now), fields: changedFields(parentSegments.get(operation.segment), childSegments.get(operation.segment)) };
+    }
+    return { ...operation, items: layerItems(parent[operation.layer], child[operation.layer]) };
+  });
+  const keys = segmentKeys(childPreview, resolveFile);
+  const known = cached ?? new Set(segmentKeys(parentPreview, resolveFile).map(item => item.key));
+  const rerender = keys.filter(item => !known.has(item.key));
+  return {
+    protocol: 'edit-dry-run/1',
+    empty: operations.length === 0,
+    seconds: { parent: before.seconds, child: after.seconds },
+    segments: { parent: before.cuts.length, child: after.cuts.length },
+    operations,
+    preview: {
+      cache: cached ? 'read' : 'assumed to hold the parent edit',
+      rerender: rerender.map(item => ({ id: item.id, key: item.key, ...range(childCuts.get(item.id)) })),
+      reused: keys.length - rerender.length,
+    },
+  };
+}
+
 /** Every layer file the edit names for the player: still images and overlay layers. */
 export function mediaOf(edl, resolveFile) {
   const names = new Set();
@@ -122,19 +225,6 @@ export function mediaOf(edl, resolveFile) {
 /** The size and time of every file a value names, for a key that follows the files as well as the words. */
 export function namedFileFingerprints(value, resolveFile) {
   return namedFiles(value, resolveFile).map(fingerprint);
-}
-
-/** The seconds a segment is on screen. */
-export function secondsOf(segment, fps) {
-  if (Number.isFinite(segment.frames)) return segment.frames / fps;
-  return (segment.out - (segment.in ?? 0)) / (segment.speed > 0 ? segment.speed : 1);
-}
-
-/** The frame rate as a number from `30/1` or 30. */
-export function framesPerSecond(encode) {
-  const fps = encode?.fps ?? 30;
-  const fraction = String(fps).match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
-  return fraction ? Number(fraction[1]) / Number(fraction[2]) : Number(fps);
 }
 
 /**
