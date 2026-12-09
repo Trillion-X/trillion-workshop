@@ -24,6 +24,16 @@ class Chunks(unittest.TestCase):
         self.assertEqual(speak.chunks('One. Two.', None), ['One. Two.'])
         self.assertEqual(speak.chunks('A' * 200 + '. Short.', 160), ['A' * 200 + '.', 'Short.'])
 
+    def test_a_model_that_says_one_sentence_a_call_gets_one_sentence_a_run(self):
+        # Ming Tiny ends a call at its first sentence end (Dec 8 2026): the two sentences fit 160 characters but go one a call
+        line = ('Testing my Shure SM7B voice clone running locally at full precision on Apple Silicon. '
+                'The clarity and pacing should match my natural voice.')
+        self.assertEqual(len(speak.chunks(line, 160)), 1)
+        runs = speak.chunks(line, 160, 1)
+        self.assertEqual(runs, ['Testing my Shure SM7B voice clone running locally at full precision on Apple Silicon.',
+                                'The clarity and pacing should match my natural voice.'])
+        self.assertEqual(speak.chunks('One. Two. Three.', 160, 2), ['One. Two.', 'Three.'])
+
 
 if __name__ == '__main__':
     unittest.main()
