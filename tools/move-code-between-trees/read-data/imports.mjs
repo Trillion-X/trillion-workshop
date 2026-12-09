@@ -216,9 +216,8 @@ export function programRequestsIn(text) {
       prop.type === 'SpreadElement' || prop.computed ||
       ((prop.key?.name ?? prop.key?.value) === 'shell' && !(prop.value?.type === 'BooleanLiteral' && prop.value.value === false))));
     // For non-array option expressions the source cannot prove that a shell is not selected.
-    const ambiguousOptions = node.arguments.slice(1).some((arg, index) =>
-      !['ArrayExpression', 'ObjectExpression', 'FunctionExpression', 'ArrowFunctionExpression', 'NullLiteral'].includes(arg.type) &&
-      !(index === 0 && (api === 'execFile' || api === 'spawn') && arg.type === 'Identifier'));
+    const ambiguousOptions = node.arguments.slice(1).some(arg =>
+      !['ArrayExpression', 'ObjectExpression', 'FunctionExpression', 'ArrowFunctionExpression', 'NullLiteral'].includes(arg.type));
     const reason = shadowed.has(binding) ? 'shadowed-binding'
       : api === 'exec' || api === 'execSync' || shell || ambiguousOptions ? 'shell-or-options'
       : typeof name !== 'string' || !name ? 'computed-executable' : null;
