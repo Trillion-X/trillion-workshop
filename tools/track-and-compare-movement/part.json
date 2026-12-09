@@ -1,3 +1,5 @@
 {
-  "public": []
+  "public": [
+    "do-work/estimate_pose.py"
+  ]
 }
