@@ -248,3 +248,15 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   bad case answers `version`, the version id of the kept thing the person saw (null only when their case is not a kept thing), so a
   correction names the version it corrects.
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
+
+The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
+together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't").
+Five records `a-cut-never-joins-two-moments-*.json` add one sentence to the end of the `do` text of each step that places footage:
+`edit`, `edit#again`, `edit#continue` (workflow:make-one-piece-edit, which the audience-to-publish recipe carries as its own copy),
+`edit#fix` (workflow:make-one-piece-checks-fix-once and -next), `apply-it-in-the-editing-tool`
+(workflow:make-a-piece-with-a-known-edit-technique) and `lay-out-and-render`
+(workflow:make-a-private-edit-from-separate-picture-and-sound). The sentence is generic and names no client; a client's answer is its own
+standing_rule, read by the step. Each record applies once and a second apply changes nothing (checked with `correctedDefinition`).
+The four program-only progression workflows (make-a-progression-from-saved-matches, make-matched-movement-clips,
+render-saved-matched-pairs, search-for-a-longer-progression-on-this-computer) have no step text; they place footage through
+tool:assemble-a-plan-into-a-cut, which refuses the join.
