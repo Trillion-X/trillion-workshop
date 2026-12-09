@@ -312,10 +312,10 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
 }
 
 /**
- * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, lanes?,
+ * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder,
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, voice_model, produced_by, speed }] }.
  * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
- * `lanes` warm programs (settings.warm.lanes when not given) share the lines, each loading the model once; a line's sound
+ * One warm program says the lines in order, loading the model once (two programs would be two copies of an 18 GB model); a line's sound
  * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
  * whole call with its words (the caller keeps the lines and asks again).
  */
@@ -326,32 +326,27 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
   const outFolder = expand(input.out_folder);
   mkdirSync(outFolder, { recursive: true });
   const person = personFromRows({ voices: input?.voices, places: input?.places }, settings, { place: input?.place ?? null });
-  const lanes = Math.max(1, Math.min(lines.length, Number(input?.lanes ?? settings.warm.lanes) || 1));
   const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
   const models = input?.models ?? grants(input).map(grant => grant?.models);
-  const speakers = Array.from({ length: lanes }, () => warmSpeaker({ settings, python, models, spawnProgram }));
+  const speaker = warmSpeaker({ settings, python, models, spawnProgram });
   const said_ = new Array(lines.length);
-  let next = 0;
   try {
-    await Promise.all(speakers.map(async speaker => {
-      while (next < lines.length) {
-        const at = next++;
-        // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
-        // said line to what it asked for without a second lookup.
-        const { line, text, ...asked } = lines[at];
-        const out = path.join(outFolder, `${line}.wav`);
-        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
-        const hash = makeHashCodeHasher();
-        let bytes = 0;
-        for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
-        const file = hash.identity();
-        // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
-        // name carrying the first 8 hex of the identity so lines said the same day never clash.
-        const day = new Date().toLocaleDateString('en-CA');
-        said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
-          name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
-      }
-    }));
-  } finally { speakers.forEach(speaker => speaker.close()); }
+    for (const [at, request] of lines.entries()) {
+      // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
+      // said line to what it asked for without a second lookup.
+      const { line, text, ...asked } = request;
+      const out = path.join(outFolder, `${line}.wav`);
+      const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
+      const hash = makeHashCodeHasher();
+      let bytes = 0;
+      for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
+      const file = hash.identity();
+      // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
+      // name carrying the first 8 hex of the identity so lines said the same day never clash.
+      const day = new Date().toLocaleDateString('en-CA');
+      said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+        name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
+    }
+  } finally { speaker.close(); }
   return { said: said_ };
 }

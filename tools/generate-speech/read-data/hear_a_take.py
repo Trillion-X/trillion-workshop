@@ -8,7 +8,7 @@ Three hearings with the settings' model (whisper large-v3-turbo by default):
            the line's words
   context  only with --context: the last context_lead_s seconds of that file (the cut's sound just before the line), then the
            take: the line's words must be heard as one run in it
-Words are compared lower-case, without punctuation, with the settings' spoken_forms ("going to" = "gonna") read either way.
+Words are compared as they are said, written and heard alike (see `words`): accents folded ("Möbius" = "mobius"), an address said out ("x.com/a" = "x dot com slash a"), symbols and numbers said out ("5%" = "five percent"), lower-case, without punctuation, with the settings' spoken_forms ("going to" = "gonna") read either way.
 Prints one JSON object: {heard: {whole, head, context?}, matches: {whole, head, context?}, heard_as_written: bool}.
 Pure functions (words, is_start_of, holds_run, judge) carry the decisions; main() only reads sound and calls them."""
 import argparse
@@ -17,16 +17,57 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 SETTINGS = Path(__file__).resolve().parent / 'hear-takes.json'
 
 
+ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+        'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+SYMBOLS = {'&': ' and ', '%': ' percent ', '@': ' at ', '+': ' plus '}
+ADDRESS = re.compile(r'\b(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s,;]*)?', re.I)
+
+
+def cardinal(n):
+    """an integer in the words it is said with ("two thousand twenty six")"""
+    if n >= 10 ** 12:
+        return str(n)
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + (' ' + ONES[n % 10] if n % 10 else '')
+    if n < 1000:
+        return ONES[n // 100] + ' hundred' + (' ' + cardinal(n % 100) if n % 100 else '')
+    for size, name in ((10 ** 9, 'billion'), (10 ** 6, 'million'), (1000, 'thousand')):
+        if n >= size:
+            return cardinal(n // size) + ' ' + name + (' ' + cardinal(n % size) if n % size else '')
+
+
+def said_address(match):
+    """an address the way it is said: x.com/a-b is "x dot com slash a dash b" (the scheme and "www." are not said)"""
+    text = re.sub(r'^(?:https?://)?(?:www\.)?', '', match.group(0), flags=re.I)
+    return ' ' + text.replace('.', ' dot ').replace('/', ' slash ').replace('-', ' dash ') + ' '
+
+
 def words(text, spoken_forms=None):
-    t = ' ' + re.sub(r"[^a-z0-9' ]+", ' ', str(text).lower().replace('’', "'")) + ' '
+    """The words of a line as they are heard, the one way for what was written and what was heard: accents folded ("Möbius" is
+    "mobius"), an address said out ("x.com/a" is "x dot com slash a"), symbols and numbers said out ("5%" is "five percent",
+    "3.5" is "three point five"), then case and punctuation dropped and the settings' spoken_forms read either way."""
+    t = ''.join(c for c in unicodedata.normalize('NFKD', str(text)) if not unicodedata.combining(c)).replace('’', "'")
+    t = ADDRESS.sub(said_address, t)
+    t = re.sub(r'(?<=\d),(?=\d{3}\b)', '', t)
+    t = re.sub(r'(?<=\d)\.(?=\d)', ' point ', t)
+    for symbol, spoken in SYMBOLS.items():
+        t = t.replace(symbol, spoken)
+    t = re.sub(r'\d+', lambda m: ' ' + cardinal(int(m.group(0))) + ' ', t)
+    t = ' ' + re.sub(r"[^a-z0-9' ]+", ' ', t.lower()) + ' '
     for long, short in (spoken_forms or {}).items():
         t = t.replace(f' {long} ', f' {short} ')
     return t.split()
+
+
 
 
 def is_start_of(heard, want):

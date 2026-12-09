@@ -33,28 +33,57 @@
 #      Tiny BF16, the one clone engine): the first line, with the model load, took 17.7 s and each later line 5.0-12.9 s,
 #      and a request run `once` spent 29.2 s before its first sound, so a model loaded once a line would spend most of its
 #      time loading.
+#   5. One speech model is in memory on this computer at a time. Ming-3.0-TTS Tiny BF16 is 16.7 GB of weights on disk and 17.99
+#      GB active in memory once loaded (measured Dec 9 2026 11:30 AM CST, mlx 0.32.5, mlx-audio 0.6.5; the buffer cache adds
+#      2.4 GB after the first line and 3.1 GB after the fifth), so two processes were 36 GB and two ~18.4 GB
+#      processes at once. Before it loads a model a process takes the exclusive lock `~/.cache/speech-model.lock` (one file for
+#      every TMPDIR) and waits for it, so a second process starts loading only when the first has ended (the system lets go
+#      of the lock when its holder ends, however it ends). After every line the MLX buffer cache is cleared and limited to
+#      1 GiB, so what stays is the weights.
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
+import fcntl
 import json
+import os
 import re
 import sys
 import time
 
+import mlx.core as mx
 import numpy as np
 import soundfile as sf
 
 MODELS = {}
+HELD = []
+CACHE_LIMIT_BYTES = 1 << 30
+LOCK_FILE = os.path.join(os.path.expanduser('~'), '.cache', 'speech-model.lock')
+
+
+def hold_the_one_model_slot():
+    """Waits for, then keeps until this process ends, the exclusive lock that lets one process at a time load a speech model."""
+    if HELD:
+        return
+    os.makedirs(os.path.dirname(LOCK_FILE), exist_ok=True)
+    handle = open(LOCK_FILE, 'a')
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('waiting for the speech model another process holds', file=sys.stderr, flush=True)
+        fcntl.flock(handle, fcntl.LOCK_EX)
+    HELD.append(handle)
 
 
 def model(name, strict=False):
     key = (name, strict)
     if key not in MODELS:
+        hold_the_one_model_slot()
         if strict:
             from mlx_audio.tts import load
             MODELS[key] = load(name, strict=True)
         else:
             from mlx_audio.tts.utils import load_model
             MODELS[key] = load_model(name)
+        mx.set_cache_limit(CACHE_LIMIT_BYTES)
     return MODELS[key]
 
 
@@ -201,6 +230,7 @@ def say(request):
     audio = level(np.concatenate(parts), request['loudness'])
     rate = int(tts.sample_rate)
     sf.write(request['out'], audio, rate, subtype='PCM_16')
+    mx.clear_cache()
     return {**({'delivery': delivery_info} if delivery_info else {}), 'out': request['out'], 'seconds': round(len(audio) / rate, 3), 'sample_rate': rate,
             'took_seconds': round(time.time() - started, 3), 'first_sound_seconds': round(first, 3),
             'peak': round(float(np.abs(audio).max()), 3)}
