@@ -32,7 +32,7 @@ import { HoverFormBody, type HoverForm } from '../../../../ui/show/record-views/
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { parseRecord, recordText, type RecordFrom, type RecordNew } from '../../../../ui/show/record-picker';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { recordSource } from './record-source';
+import { recordSource } from '../../../../records-door/show/workspace/record-source';
 import type { Finish, NeedsCard, NeedsSection } from '../../../../what-is-waiting-on-me/web/src/workspace/waiting-queue';
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';

@@ -44,7 +44,7 @@ import { formatBytes } from '../../../../ui/show/notifications/notification-cent
 import { mediaPreviewContent, madeMediaPreviewContent, settledPreview, type MadePreview } from '../../../../ui/show/media-preview';
 import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
-import { baseName, bytesAddress, contentTypeOf, extensionOf, familyOf, previewFor, type FilePreviewRow } from './file-picture';
+import { baseName, bytesAddress, contentTypeOf, extensionOf, familyOf, previewFor, type FilePreviewRow } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
@@ -56,7 +56,7 @@ import { addSelectedToTrayAction } from './tray';
 import { setAsideActions } from './set-aside';
 import { askSearch, openResult, placeViews, searchFields, type SearchAnswer, type SearchResult } from './search-results';
 import { openScreen, fileTab as openingFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { queuedJobDone, queuedJobLabel, sendQueuedJob } from './queue-job';
+import { queuedJobDone, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import tidySettings from '../file-tidy.json';
 import words from './files-words.json';
 import ownerRoutes from './files-routes.json';

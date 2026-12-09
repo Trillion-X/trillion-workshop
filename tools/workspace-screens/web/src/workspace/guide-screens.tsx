@@ -38,7 +38,7 @@ import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
-import { queuedJobDone, sendQueuedJob } from './queue-job';
+import { queuedJobDone, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
 import { ChooseScreenLook } from '../../../../screen-look/show/ChooseScreenLook';
 import { PaneSizeSettings } from '../../../../screen-arrangement/show/PaneSizeSettings';

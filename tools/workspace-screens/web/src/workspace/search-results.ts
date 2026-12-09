@@ -18,7 +18,7 @@ import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { files } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import searchWords from './search-words.json';
-import { filePicture } from './file-picture';
+import { filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 
 export type SearchPlace = { place: string; label: string; start?: number; said: string | null; score: number };
 export type SearchResult = {

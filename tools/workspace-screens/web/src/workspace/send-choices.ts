@@ -24,7 +24,7 @@ import React from 'react';
 import type { ComposerDraft, ComposerPicker } from '../../../../ui/show/composer';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 // The device outbox is fetched when a box is drawn or something is sent, so the page's first load does not carry it.
-export const deviceOutbox = () => import('./share-outbox').then(module => module.shareOutbox);
+export const deviceOutbox = () => import('../../../../send-to-a-place/web/src/workspace/share-outbox').then(module => module.shareOutbox);
 /** How many shares this device is keeping to send again (0 until the outbox has loaded). */
 export function useWaitingToSend(): number {
   const [waiting, setWaiting] = React.useState(0);
@@ -42,7 +42,7 @@ export function useWaitingToSend(): number {
 }
 /** The shares this device let go (refused, stopped by a place, or too old), newest first, and what to do with each. */
 export function useDeadShares() {
-  const [letters, setLetters] = React.useState<import('./share-outbox').DeadLetter[]>([]);
+  const [letters, setLetters] = React.useState<import('../../../../send-to-a-place/web/src/workspace/share-outbox').DeadLetter[]>([]);
   React.useEffect(() => {
     let live = true;
     let stop = () => {};

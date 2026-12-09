@@ -19,10 +19,10 @@
 
 import type { ComposerDraft } from '../../../../ui/show/composer';
 import { momentName } from '../../../../ui/show/moment-name/moment-name';
-import { uploadFiles } from './upload';
+import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { linkPreviewProps, readLink } from '../../../../browse-public-page/show/workspace/read-link';
 import settings from '../../../../messages-screen/web/src/workspace/message-files.json';
-import { seedRoute } from './send-to-seeds';
+import { seedRoute } from '../../../../messages-screen/web/src/workspace/send-to-seeds';
 import { admitAttachments } from '../../../../admit-attachments-to-a-message/src/attachment-admission.mjs';
 
 /** What the person wrote, with each pasted link on its own line after it. */
@@ -66,7 +66,7 @@ export function postToAllAis<T>(body: Record<string, unknown>, draft?: object): 
 const SEND_ALL = seedRoute;
 
 async function deliverKept<T>(body: Record<string, unknown>): Promise<T> {
-  const { shareOutbox } = await import('./share-outbox');
+  const { shareOutbox } = await import('../../../../send-to-a-place/web/src/workspace/share-outbox');
   const result = await shareOutbox.deliver(body, SEND_ALL);
   if (result.state === 'sent') return result.answer as unknown as T;
   return { message: settings.kept, message_id: null, kept: true } as T;

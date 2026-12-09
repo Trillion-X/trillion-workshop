@@ -7,7 +7,7 @@ import { beforeEach, test } from 'node:test';
 import documents from './support/stub-documents.mjs';
 
 register('./support/stub-loader.mjs', import.meta.url);
-const { saveTextVersion } = await import('../../workspace-screens/web/src/workspace/upload.ts');
+const { saveTextVersion } = await import('../web/src/workspace/upload.ts');
 const stand = await import('./support/stub-modules.mjs');
 const { door } = stand;
 const name = '/notes/a.txt';

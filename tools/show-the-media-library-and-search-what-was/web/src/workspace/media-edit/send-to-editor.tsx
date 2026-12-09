@@ -18,7 +18,7 @@ import { Button, Container, Select, SelectItem, SelectPopup, SelectTrigger, Sele
 import { LazyDropzone as Dropzone, LazyDropzoneEmptyState as DropzoneEmptyState } from '../../../../../ui/show/kibo/LazyDropzone';
 import handoff from '../../../../../send-a-saved-edit-from-the-media-editor/src/editor-handoff.json';
 import { postJson, readFileBytes, readJson } from '../../../../../send-requests-to-an-engine/show/workspace/api';
-import { uploadFiles } from '../../../../../workspace-screens/web/src/workspace/upload';
+import { uploadFiles } from '../../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import type { MediaEditPanelProps } from './panel-types';
 import { AI_WORK, onStoreChange } from '../../../../../records-door/show/store-changes';
 

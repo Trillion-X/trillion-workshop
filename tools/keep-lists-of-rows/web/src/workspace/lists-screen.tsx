@@ -26,7 +26,7 @@ import React from 'react';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { chooseFileViewer } from '../../../../ui/show/file-preview/choose-file-viewer';
 import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
-import { bytesAddress, baseName, contentTypeOf, familyOf, previewFor } from './file-picture';
+import { bytesAddress, baseName, contentTypeOf, familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { mountRecordViews, type FieldDescriptor, type RecordChange, type RecordNesting } from '../../../../ui/show/record-views/record-views';
@@ -47,7 +47,7 @@ import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failur
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import type { RuleGroup } from '../../../../ui/show/rule-filter/rule-tree';
 import { goTo, openScreenOn, openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { recordSource } from './record-source';
+import { recordSource } from '../../../../records-door/show/workspace/record-source';
 import type { RecordFrom, RecordNew } from '../../../../ui/show/record-picker/record-value.ts';
 import { addSelectedToTrayAction } from './tray';
 import { onRecordsChange, onStoreChange, whileWriting, type ReadDepends } from '../../../../records-door/show/store-changes';

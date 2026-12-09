@@ -377,7 +377,7 @@ async function start() {
   // Whether this tab's build may keep working (client-version.ts) is not asked: /work/api/client-version has no owner in
   // the engine, which carries the page it serves, so a tab and its store move together.
   // Shares this device kept to send again (share-outbox.ts) are sent once idle; the outbox is not part of the first load.
-  idle(() => { void import('./share-outbox').then(module => module.keepSendingShares()); });
+  idle(() => { void import('../../../../send-to-a-place/web/src/workspace/share-outbox').then(module => module.keepSendingShares()); });
   // The message box's shortcut and the entry point the iPhone and Mac apps hand a share through
   // (window.trillionComposer.open) are published once the page has started; both open its screen in its layer.
   void import('./global-composer').then(module => module.publishMessageBox());

@@ -21,7 +21,7 @@ import { mountCardLayouts, type CardAction, type LayoutCard } from '../../../../
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { filePicture } from './file-picture';
+import { filePicture } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

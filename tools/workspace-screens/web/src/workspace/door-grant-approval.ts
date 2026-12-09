@@ -15,7 +15,7 @@
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 import kept from './account-records.json' with { type: 'json' };
 import approval from './door-grant-approval.json' with { type: 'json' };
-import { ownerPlaceOf, type Runner } from './owner-place.ts';
+import { ownerPlaceOf, type Runner } from '../../../../settings/web/src/workspace/owner-place.ts';
 import { approvalCheckOf, autoOf, KEPT_NOTICE_SQL, keptNoticeParams } from './door-grant.mjs';
 
 type Place = { credential_name: string; table: string; decision_table: string; approver: string };

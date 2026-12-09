@@ -1761,7 +1761,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/file-picture.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/file-picture.ts",
+      "to": "tools/show-any-file-as-itself/web/src/workspace/file-picture.ts",
       "source_identity": "1f:a23677090ce3e059d542ad2cbb31e66744fafd0cb8adcfcd4c51d5ca529ef0a2",
       "identity": "1f:a23677090ce3e059d542ad2cbb31e66744fafd0cb8adcfcd4c51d5ca529ef0a2",
       "found_by": "byte copy"
@@ -2652,7 +2652,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/queue-job.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/queue-job.ts",
+      "to": "tools/turn-a-button-press-like-ask-my-ai/show/workspace/queue-job.ts",
       "source_identity": "1f:b366720961ce049aebdac1708662d9b770e239123dc816719c9395ac1b4bc6d7",
       "identity": "1f:b366720961ce049aebdac1708662d9b770e239123dc816719c9395ac1b4bc6d7",
       "found_by": "byte copy"
@@ -2760,7 +2760,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/record-model-inspection.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/record-model-inspection.tsx",
+      "to": "tools/see-what-my-ais-did/web/src/workspace/record-model-inspection.tsx",
       "source_identity": "1f:605136da25bc3a8312f387ea94635211ec94a5891a3ade11520b5d2086d324a1",
       "identity": "1f:605136da25bc3a8312f387ea94635211ec94a5891a3ade11520b5d2086d324a1",
       "found_by": "byte copy"
@@ -2787,7 +2787,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/record-source.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/record-source.ts",
+      "to": "tools/records-door/show/workspace/record-source.ts",
       "source_identity": "1f:219ddc29f171bcdaac05a2c0b6911c6286082abff25b0d01c0c665b4112af3a8",
       "identity": "1f:219ddc29f171bcdaac05a2c0b6911c6286082abff25b0d01c0c665b4112af3a8",
       "found_by": "byte copy"
@@ -3183,7 +3183,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/share-outbox.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/share-outbox.ts",
+      "to": "tools/send-to-a-place/web/src/workspace/share-outbox.ts",
       "source_identity": "1f:2de08e31040bbd6d827c8afd4d253258673705bf18af6b681075ca2fcf9a5f94",
       "identity": "1f:2de08e31040bbd6d827c8afd4d253258673705bf18af6b681075ca2fcf9a5f94",
       "found_by": "byte copy"
@@ -3282,7 +3282,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/show-rules-settings.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/show-rules-settings.tsx",
+      "to": "tools/notifications/web/src/workspace/show-rules-settings.tsx",
       "source_identity": "1f:8b261430744ec6b848df811b5fb73fe51e79588a1c7ec261dfb4f68502a144e7",
       "identity": "1f:8b261430744ec6b848df811b5fb73fe51e79588a1c7ec261dfb4f68502a144e7",
       "found_by": "byte copy"
@@ -3552,7 +3552,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/upload.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/upload.ts",
+      "to": "tools/browse-and-upload-my-files/web/src/workspace/upload.ts",
       "source_identity": "1f:9e60d2e5d25a9b19ac38133307ac779a43fc5682e91519038bd057b848b4325b",
       "identity": "1f:9e60d2e5d25a9b19ac38133307ac779a43fc5682e91519038bd057b848b4325b",
       "found_by": "byte copy"
@@ -7569,7 +7569,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/write-with-my-ai.tsx",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/write-with-my-ai.tsx",
+      "to": "tools/record-video-with-teleprompter/web/src/workspace/write-with-my-ai.tsx",
       "source_identity": "1f:01f8596c23614f00d2cc8125b4db9de56905280cef6118df1c8defa0e696981f",
       "identity": "1f:01f8596c23614f00d2cc8125b4db9de56905280cef6118df1c8defa0e696981f",
       "found_by": "byte copy"

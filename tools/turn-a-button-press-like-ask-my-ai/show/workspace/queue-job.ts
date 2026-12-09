@@ -13,15 +13,15 @@
 //   4. Every press carries what the person did on the page just before it (tools/ui/show/recent-steps), read once at
 //      the press, so the AI sees the path that led to the request.
 
-import type { QueueJobButtonProps, QueueJobPress } from '../../../../ui/show/queue-job/QueueJobButton';
-import { notify } from '../../../../ui/show/coss/notifications';
-import { recentSteps } from '../../../../ui/show/recent-steps';
-import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { followWork } from '../../../../notifications/web/src/workspace/person-notifications';
-import queued from '../../../../turn-a-button-press-like-ask-my-ai/src/queued-work.json';
-import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
+import type { QueueJobButtonProps, QueueJobPress } from '../../../ui/show/queue-job/QueueJobButton';
+import { notify } from '../../../ui/show/coss/notifications';
+import { recentSteps } from '../../../ui/show/recent-steps';
+import { postJson } from '../../../send-requests-to-an-engine/show/workspace/api';
+import { followWork } from '../../../notifications/web/src/workspace/person-notifications';
+import queued from '../../src/queued-work.json';
+import ownerRoutes from './owner-routes.json';
 
-import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
+import { errorWords } from '../../../ui/show/safe-error-card/sanitize-error-text.ts';
 /** Sends one press to the person's store; resolves with its answer. */
 export function sendQueuedJob(press: QueueJobPress): Promise<{ asked_id: string; said: string }> {
   return postJson<{ asked_id: string; said: string }>('/work/api/queue', { ...press, steps: recentSteps() });

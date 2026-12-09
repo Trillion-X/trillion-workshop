@@ -71,7 +71,7 @@ import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-scree
 import { useWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import ownPart from '../../../part.json' with { type: 'json' };
 import features from './record-features.json' with { type: 'json' };
-import { keepText, removeNames, uploadFiles } from './upload';
+import { keepText, removeNames, uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import {
   calendarRecordingContext, cutFrom, editedName, editLength, follow, heardWords, insertInto, isWholeRecording, keptNames, meetingTurns, scriptFor,
   scriptWords, scriptSegments, START, teleprompterInView, teleprompterIsLive, timeNewWords, transcriptFileText,

@@ -59,7 +59,7 @@ import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/op
 import { clipOf, finishingOf, markDone, openCard, type Open } from './needs-you';
 import { clipRangeOf, detailParts, loadSupplementalPages, linkOf, queueOf, queueThing, stepValue, successorAfterRemoval, totalOf, unavailableBatchCount, wayOf, type NeedsAnswer, type NeedsCard, type NeedsSection } from './waiting-queue';
 import waitingOnYou from '../waiting-on-you.json';
-import { bytesAddress, contentTypeOf } from './file-picture';
+import { bytesAddress, contentTypeOf } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import checkWords from './live-check-words.json';
 
 const words = waitingOnYou.presentation.words;

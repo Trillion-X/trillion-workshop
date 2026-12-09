@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1332,
+  "total": 1326,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -1284,11 +1284,6 @@
     },
     {
       "from": "tools/documents/show/write-screen.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/upload",
-      "to": "tools/workspace-screens/web/src/workspace/upload.ts"
-    },
-    {
-      "from": "tools/documents/show/write-screen.tsx",
       "spec": "../../workspace-screens/web/src/workspace/your-files",
       "to": "tools/workspace-screens/web/src/workspace/your-files.ts"
     },
@@ -1416,11 +1411,6 @@
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
       "spec": "#workspace/part-records.ts",
       "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/write-screen.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/upload",
-      "to": "tools/workspace-screens/web/src/workspace/upload.ts"
     },
     {
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
@@ -3503,11 +3493,6 @@
       "to": "tools/workspace-screens/web/src/workspace/share-anything.ts"
     },
     {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace/upload.ts",
-      "to": "tools/workspace-screens/web/src/workspace/upload.ts"
-    },
-    {
       "from": "tools/organize-the-sidebar/show/CollectionManagerRow.tsx",
       "spec": "../../sidebar/show/CollectionManagerRow.tsx",
       "to": "tools/sidebar/show/CollectionManagerRow.tsx"
@@ -5453,16 +5438,6 @@
       "to": "tools/media-composition/do-work/make-pictures-and-sounds.json"
     },
     {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/make-panel.tsx",
-      "spec": "../../../../../workspace-screens/web/src/workspace/file-picture",
-      "to": "tools/workspace-screens/web/src/workspace/file-picture.ts"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
-      "spec": "../../../../../workspace-screens/web/src/workspace/upload",
-      "to": "tools/workspace-screens/web/src/workspace/upload.ts"
-    },
-    {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/transcribe-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/media-transcribe",
       "to": "tools/workspace-screens/web/src/workspace/media-transcribe.ts"
@@ -5486,11 +5461,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
       "spec": "../../../../workspace-screens/web/src/workspace/file-facts.mjs",
       "to": "tools/workspace-screens/web/src/workspace/file-facts.mjs"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/file-picture",
-      "to": "tools/workspace-screens/web/src/workspace/file-picture.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-screen.tsx",

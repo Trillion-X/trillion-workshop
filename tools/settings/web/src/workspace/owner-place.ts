@@ -11,7 +11,7 @@
 //   3. Only owner-places.json names the record's label; test/owner-place.test.ts keeps it that way.
 
 import { runWorkshopTool, type Ran } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
-import owner from '../../../../settings/web/src/workspace/owner-places.json' with { type: 'json' };
+import owner from './owner-places.json' with { type: 'json' };
 
 /** One tool run; the key is the run's own idempotency key (the same key again is the same run). */
 export type Runner = <T>(tool: string, input: Record<string, unknown>, requestKey?: string) => Promise<Ran<T>>;

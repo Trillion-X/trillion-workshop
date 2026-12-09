@@ -53,7 +53,7 @@ import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/
 import type { Delivered as OutboxResult } from './share-outbox';
 import { routedWords } from './send-routed';
 import { reasonOf, refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import { uploadFiles } from './upload';
+import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { actionPicker, deviceOutbox, pickersBehind, useDeadShares, useWaitingToSend, type Action, type Folder } from './send-choices';
 import { openSharing } from './sharing-sheet';
 import { openScreen } from '../../../../organize-the-sidebar/show/workspace/open-screen';

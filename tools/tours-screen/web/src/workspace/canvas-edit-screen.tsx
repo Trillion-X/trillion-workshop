@@ -48,7 +48,7 @@ import { NavItem, type NavItemData } from '../../../../sidebar/show/SidebarConte
 import { useBitfieldData } from '../../../../records-door/show/records';
 import { screens } from './screen-mounts';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
-import { queueJobProps } from './queue-job';
+import { queueJobProps } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { withChanges } from '../../../../decide-when-things-show/web/src/workspace/show-rules.mjs';
 import data from './canvas-edit.json';

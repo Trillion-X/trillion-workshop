@@ -33,7 +33,7 @@ import { readMeetingApplicationInputContext } from '../../../../record-audio/do-
 import { updateRecordingMeetingContextRows } from '../../../../record-audio/do-work/recording-meeting-context-update';
 // Static, never fetched at save time: a deploy during a recording replaces the content-named chunks, and a save that
 // had to fetch one then failed with "Failed to fetch dynamically imported module" and kept nothing.
-import { uploadFiles } from './upload';
+import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 
 type Script = ReturnType<typeof scriptFor>;
 type SourceReference = { kind: string; label: string; id: string; title: string };

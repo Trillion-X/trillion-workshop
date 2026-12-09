@@ -16,7 +16,7 @@
 
 import { mountIntoContentHost } from '../../../../sidebar/show/content-host';
 import { mountProjectTree, type ProjectTreeItem } from '../../../../ui/show/coss/project-tree';
-import { baseName, familyOf, previewFor } from './file-picture';
+import { baseName, familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
 import { PlanNeeded, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';

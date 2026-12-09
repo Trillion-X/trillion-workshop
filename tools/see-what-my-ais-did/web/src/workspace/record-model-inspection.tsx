@@ -15,9 +15,9 @@ import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { openScreenOn, useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { traceReferenceTarget } from '../../../../see-what-my-ais-did/web/src/workspace/activity-trace-view.mjs';
+import { traceReferenceTarget } from './activity-trace-view.mjs';
 import { modelRelations, modelLabels, modelAnchors, modelAnchorTarget, modelReferenceTarget, modelValueTree, modelValueFields,
-  modelValueCollections, modelValueSelection, modelScopedAnchors, modelPathLabel, modelValueIsCollection } from '../../../../see-what-my-ais-did/web/src/workspace/record-model-view.mjs';
+  modelValueCollections, modelValueSelection, modelScopedAnchors, modelPathLabel, modelValueIsCollection } from './record-model-view.mjs';
 
 export type ModelRead = {
   id: string; requested_id?: string; type?: string | null;

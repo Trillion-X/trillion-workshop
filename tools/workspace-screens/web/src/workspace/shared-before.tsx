@@ -28,7 +28,7 @@ import { mountSharedContent } from '../../../../ui/show/coss/shared-content';
 import { openWorkPanel } from '../../../../screen-arrangement/show/mount-floating-panel';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import type { DeliverAnswer } from './share-outbox';
+import type { DeliverAnswer } from '../../../../send-to-a-place/web/src/workspace/share-outbox';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 // One thing shared, as deliver_share took it: its kind and whatever fields that kind carries.

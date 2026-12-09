@@ -83,7 +83,7 @@ import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-level
 import ruleOperators from '../../../../formula-engine/rules/rule-operators.json';
 import type { RuleBuilderFact, RuleBuilderOption, RuleBuilderProblem, RuleBuilderRule, RuleBuilderWhoKind } from '../../../../ui/show/rule-builder';
 import { later, lazyPart } from '../../../../ui/show/load-later/later';
-import { contentTypeOf, familyOf, filePicture, previewFor } from './file-picture';
+import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import spaceKinds from './space-kinds.json';
 import spaceActions from './space-actions.json';
@@ -103,7 +103,7 @@ import { mountSpacesPlanGate } from './spaces-plan-gate';
 import { askFor, failedState, planState } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { keepFiles, readPastedLink, wordsWithLinks } from './send-message';
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
-import { queuedJobDone, queuedJobLabel, sendQueuedJob } from './queue-job';
+import { queuedJobDone, queuedJobLabel, sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { partPlacesOf, type CommunityView, type TurnedOn } from './community-places';
 import { rememberParts } from './pursuit-parts';
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';

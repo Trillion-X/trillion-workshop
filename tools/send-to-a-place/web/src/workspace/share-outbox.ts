@@ -33,7 +33,7 @@
 //      page a share is sent once and kept nowhere.
 
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { keepComposerSeed, seedRoute } from './send-to-seeds';
+import { keepComposerSeed, seedRoute } from '../../../../messages-screen/web/src/workspace/send-to-seeds';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';

@@ -148,7 +148,7 @@
     "tools/workspace-screens/web/src/workspace/device-copy.ts /work/api/records/find",
     "tools/workspace-screens/web/src/workspace/device-facts.ts /work/api/device-facts",
     "tools/workspace-screens/web/src/workspace/document-operations-transport.ts /work/api/records/document-operations",
-    "tools/workspace-screens/web/src/workspace/file-picture.ts /work/api/namespace/bytes/",
+    "tools/show-any-file-as-itself/web/src/workspace/file-picture.ts /work/api/namespace/bytes/",
     "tools/workspace-screens/web/src/workspace/files-door.mjs /work/api/files/read_file_results",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/decisions",
     "tools/workspace-screens/web/src/workspace/first-answers.json /work/api/records",
@@ -171,7 +171,7 @@
     "tools/workspace-screens/web/src/workspace/menu-rows.tsx /work/api/workshop/for-thing",
     "tools/notifications/web/src/workspace/person-notifications.ts /work/api/notifications",
     "tools/workspace-screens/web/src/workspace/put-sizes-on-board.ts /work/api/spaces/",
-    "tools/workspace-screens/web/src/workspace/queue-job.ts /work/api/queue",
+    "tools/turn-a-button-press-like-ask-my-ai/show/workspace/queue-job.ts /work/api/queue",
     "tools/browse-public-page/show/workspace/read-link.ts /work/api/read-link",
     "tools/workspace-screens/web/src/workspace/record-configurations.ts /work/api/configurations",
     "tools/records-door/show/workspace/records-door.ts /work/api/records",
@@ -186,7 +186,7 @@
     "tools/workspace-screens/web/src/workspace/send-choices.ts /work/api/pursuits",
     "tools/workspace-screens/web/src/workspace/send-choices.ts /work/api/share-destinations",
     "tools/browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs /work/api/spaces/",
-    "tools/workspace-screens/web/src/workspace/share-outbox.ts /work/api/share-destinations/deliver",
+    "tools/send-to-a-place/web/src/workspace/share-outbox.ts /work/api/share-destinations/deliver",
     "tools/browse-and-upload-my-files/web/src/workspace/shared-file-source.mjs /work/api/spaces/",
     "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx /work/api/share-destinations",
     "tools/workspace-screens/web/src/workspace/sharing-sheet.tsx /work/api/share-destinations/deliver",
@@ -203,7 +203,7 @@
     "tools/workspace-screens/web/src/workspace/tool-screen.tsx /work/api/namespace/leases",
     "tools/workspace-screens/web/src/workspace/tool-screen.tsx /work/api/spaces/",
     "tools/workspace-screens/web/src/workspace/tour-words.json /work/api/ai-connection",
-    "tools/workspace-screens/web/src/workspace/upload.ts /work/api/namespace/growing",
-    "tools/workspace-screens/web/src/workspace/upload.ts /work/api/namespace/growing/"
+    "tools/browse-and-upload-my-files/web/src/workspace/upload.ts /work/api/namespace/growing",
+    "tools/browse-and-upload-my-files/web/src/workspace/upload.ts /work/api/namespace/growing/"
   ]
 }

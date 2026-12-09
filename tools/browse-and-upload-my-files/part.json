@@ -35,7 +35,8 @@
     "web/src/workspace/share-kept-files.mjs",
     "web/src/workspace/upload-progress.json",
     "web/src/workspace/shared-file-source.mjs",
-    "web/src/workspace/upload-progress.mjs"
+    "web/src/workspace/upload-progress.mjs",
+    "web/src/workspace/upload.ts"
   ],
   "offers": [
     {

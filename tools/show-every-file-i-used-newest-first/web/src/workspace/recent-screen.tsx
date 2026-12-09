@@ -23,7 +23,7 @@ import { loadScreen } from '../../parts/ui/show/screen-state';
 import { relativeDay, relativeWhen } from '../../parts/ui/show/relative-time/relative-time';
 import { mediaPreviewContent, madeMediaPreviewContent } from '../../parts/ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../parts/ui/show/placeable-surface-intent/placeable-surface-intent';
-import { bytesAddress, contentTypeOf, familyOf, previewFor } from './file-picture';
+import { bytesAddress, contentTypeOf, familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

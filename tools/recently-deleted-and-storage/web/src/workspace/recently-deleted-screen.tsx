@@ -26,7 +26,7 @@ import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { formatBytes } from '../../../../ui/show/notifications/notification-center';
 import type { ActionMenuItem } from '../../../../ui/show/action-menu';
-import { familyOf, previewFor } from './file-picture';
+import { familyOf, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

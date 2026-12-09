@@ -28,7 +28,7 @@ import type { QueueJobPress } from '../../../../ui/show/queue-job/QueueJobButton
 import { answerTarget } from '../../../../records-door/show/records';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { AI_WORK, onStoreChange } from '../../../../records-door/show/store-changes';
-import { sendQueuedJob } from './queue-job';
+import { sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import words from './ask-my-ai.json';
 
 type Job = { state: string; result: unknown; summary: string | null; in_the_way: string | null };

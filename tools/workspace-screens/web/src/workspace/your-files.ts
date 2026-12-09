@@ -12,8 +12,8 @@
 
 import type { FileFieldEntry, FileFieldSource } from '../../../../ui/show/file-field';
 import { files, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { baseName } from './file-picture';
-import { uploadFiles } from './upload';
+import { baseName } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
+import { uploadFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/upload';
 import { shareKeptFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/share-kept-files.mjs';
 import { filePages, sharedFileSource } from '../../../../browse-and-upload-my-files/web/src/workspace/shared-file-source.mjs';
 

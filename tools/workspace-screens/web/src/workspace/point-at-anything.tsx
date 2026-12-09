@@ -31,7 +31,7 @@ import { propertiesToRead, tokensOnElement, variablesInClasses, type WornToken }
 import type { EditableScreenLookTheme, EditableScreenLookToken } from '../../../../screen-look/read-data/read-editable-screen-look-themes';
 import type { VisualSelectionRef } from '../../../../ui/show/public-app-editor/selection-ref';
 import { ElementResponses } from '../../../../ui/show/responses/ElementResponses';
-import { queueJobProps } from './queue-job';
+import { queueJobProps } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { targetOf } from './responses';
 import reactions from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 import words from './point-at-anything.json';

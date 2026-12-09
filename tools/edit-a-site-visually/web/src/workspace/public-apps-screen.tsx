@@ -31,7 +31,7 @@ import { clearCopiedSiteCheckpoint, localHints, resumeCopiedSite } from '../publ
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { PlanNeeded, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { registerLeaveCounter } from './leave-blockers';
-import { sendQueuedJob } from './queue-job';
+import { sendQueuedJob } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { PublicAppSourcePanel } from './public-app-source-panel';
 import { putSizesOnBoard, type BoardSpace } from './put-sizes-on-board';
 import { useOfferedScreens } from '../../../../organize-the-sidebar/show/workspace/open-screen';

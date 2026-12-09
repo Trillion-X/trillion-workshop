@@ -36,7 +36,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import noteList from '../../../../workspace-screens/web/src/workspace/note-list-menu.json' with { type: 'json' };
 import { downloadTranscriptPdf } from './note-list';
 import { recencyGroup, recencyValues } from './recency-group.mjs';
-import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../workspace-screens/web/src/workspace/file-picture';
+import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { fileResults } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readMediaLibrary } from './media-library-read';
 import { searchPictures } from './media-search';

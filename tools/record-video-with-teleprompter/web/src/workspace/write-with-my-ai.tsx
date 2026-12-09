@@ -19,7 +19,7 @@ import { Button, Container } from '../../../../ui';
 import { QueueJobButton } from '../../../../ui/show/queue-job/QueueJobButton';
 import { JobRun } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
-import { queueJobProps } from './queue-job';
+import { queueJobProps } from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/queue-job';
 import { writeScriptJob } from '../../../../record-voice-and-meetings/web/src/workspace/recording.mjs';
 
 type Script = Parameters<typeof writeScriptJob>[0];
