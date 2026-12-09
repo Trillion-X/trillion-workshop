@@ -154,7 +154,9 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
 
   const fps = framesPerSecond(edl.encode);
   const seconds = Math.round(segments.reduce((sum, segment) => sum + secondsOf(segment, fps), 0) * 1000) / 1000;
+  const segmentsDone = Date.now();
   const sound = await soundOf(edit, edl, seconds, resolveFile, cache, root);
+  const soundDone = Date.now();
   const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
   const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
   let flatReused = false;
@@ -201,6 +203,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-')).length,
     layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
     render_seconds: Math.round((Date.now() - started)) / 1000,
+    timing_ms: { keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
     version,
   };
 }

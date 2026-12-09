@@ -58,21 +58,19 @@ export async function readHead({ database, piece, ref = 'main' }, ask = askDatab
   if (!DATABASE.test(database ?? '')) throw new Error('Name the database that keeps the piece (--database), a held database name such as ethos_for_who_runs_it.');
   if (!PIECE.test(piece ?? '')) throw new Error('Name the piece (--piece PIECE_ID, the part after project_folder:).');
   const thing = `project_folder:${piece}`;
+  // One statement reads the version, its files and its parent's saved edit: every round trip to the database is paid once.
+  const columns = "v.id, v.generation, v.parents, v.content->'files' as files, p.content->'files'->>$3 as parent_edit";
   let rows;
   if (VERSION_ID.test(ref)) {
-    rows = await ask(database, 'select id, generation, parents, content->\'files\' as files from versions where id = $1 and thing = $2', [ref, thing]);
+    rows = await ask(database, `select ${columns} from versions v left join versions p on p.id = v.parents[1] where v.id = $1 and v.thing = $2`, [ref, thing, EDIT_PATH]);
   } else if (REF.test(ref)) {
-    rows = await ask(database, 'select v.id, v.generation, v.parents, v.content->\'files\' as files from versions v join ref_heads h on h.head = v.id and h.thing = v.thing where h.thing = $1 and h.ref = $2', [thing, ref]);
+    rows = await ask(database, `select ${columns} from ref_heads h join versions v on v.id = h.head and v.thing = h.thing left join versions p on p.id = v.parents[1] where h.thing = $1 and h.ref = $2`, [thing, ref, EDIT_PATH]);
   } else throw new Error(`${ref} is neither a ref name nor a version id (1f: and 64 hex digits).`);
   if (rows.length === 0) throw new Error(`${thing} has no version at ${ref}.`);
   const row = rows[0];
   const editIdentity = row.files?.[EDIT_PATH];
   if (!VERSION_ID.test(editIdentity ?? '')) throw new Error(`The version ${row.id} of ${thing} holds no saved edit at ${EDIT_PATH}.`);
   const parent = row.parents?.[0] ?? null;
-  let parentEditIdentity = null;
-  if (parent) {
-    const found = await ask(database, 'select content->\'files\'->>$2 as edit from versions where id = $1', [parent, EDIT_PATH]);
-    parentEditIdentity = VERSION_ID.test(found[0]?.edit ?? '') ? found[0].edit : null;
-  }
+  const parentEditIdentity = VERSION_ID.test(row.parent_edit ?? '') ? row.parent_edit : null;
   return { thing, ref, head: row.id, generation: Number(row.generation), parent, files: row.files, editIdentity, parentEditIdentity };
 }
