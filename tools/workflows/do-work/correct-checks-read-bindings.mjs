@@ -1,4 +1,5 @@
-/** Correct only the unexecuted checks gather program and its input bindings, one reviewed correction record at a time.
+/** Correct only one named step, one reviewed correction record at a time: the unexecuted checks gather program and its input
+ * bindings, or the input keys a tool step carries that its tool's input schema refuses, moved to its context (`input_keys_moved_to_context`).
  * A record in ../corrections names the exact step it was made against, its text replacements, the stdin values it
  * adds (if any) and the exact step it makes. The recipe's declared Files allowance, all edges, other steps,
  * permissions, approval rules and measurement limits remain the original owner's values.
@@ -24,14 +25,21 @@ export function sourceCompareParam(row) {
   return row.source_is_sql_null?null:JSON.stringify(row.source);
 }
 
-export function correctedDefinition(before,rule) {
-  const definition=structuredClone(before);
-  if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
-  const matches=definition.steps.filter(step=>step.id===rule.step);
-  if(matches.length!==1)throw new Error('gather_step_missing_or_duplicated');
-  const step=matches[0];
-  if(hash(step)===rule.corrected_step_sha256)return {changed:false,definition};
-  if(hash(step)!==rule.original_step_sha256)throw new Error('gather_step_changed');
+/** Move the input keys a tool's own input schema refuses (a step's description) to the step's context, where descriptions live.
+ * The step's tool, its other input and all edges stay the original's. */
+function moveInputKeysToContext(step,rule) {
+  const keys=rule.input_keys_moved_to_context;
+  if(step.kind!=='ask'||step.config.name!==rule.tool||!Array.isArray(keys)||!keys.length)throw new Error('tool_step_contract_changed');
+  const {input,context}=step.config;
+  if(!input||typeof input!=='object'||!context||typeof context!=='object'||keys.some(key=>!Object.hasOwn(input,key)||Object.hasOwn(context,key)))
+    throw new Error('tool_step_input_changed');
+  for(const key of keys) {
+    context[key]=input[key];
+    delete input[key];
+  }
+}
+
+function changeGather(step,rule) {
   if(step.kind!=='ask'||step.config.name!=='python3'||!same(step.config.files_read,rule.files_read))throw new Error('gather_contract_changed');
   const input=step.config.input;
   if(input.argv.length!==3||input.argv[0]!=='-I'||input.argv[1]!=='-c')throw new Error('gather_program_shape_changed');
@@ -48,7 +56,19 @@ export function correctedDefinition(before,rule) {
     if(values.length!==1||added.some(([key])=>values[0][key]!==undefined))throw new Error('gather_binding_changed');
     for(const [key,value] of added)values[0][key]=structuredClone(value);
   }
-  if(hash(step)!==rule.corrected_step_sha256)throw new Error('corrected_gather_differs');
+}
+
+export function correctedDefinition(before,rule) {
+  const definition=structuredClone(before);
+  if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
+  const matches=definition.steps.filter(step=>step.id===rule.step);
+  if(matches.length!==1)throw new Error('step_missing_or_duplicated');
+  const step=matches[0];
+  if(hash(step)===rule.corrected_step_sha256)return {changed:false,definition};
+  if(hash(step)!==rule.original_step_sha256)throw new Error('step_changed');
+  if(rule.input_keys_moved_to_context)moveInputKeysToContext(step,rule);
+  else changeGather(step,rule);
+  if(hash(step)!==rule.corrected_step_sha256)throw new Error('corrected_step_differs');
   return {changed:true,definition};
 }
 
