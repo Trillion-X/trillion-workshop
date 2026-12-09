@@ -168,7 +168,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     const served = isCaptionLayer ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
     if (served.made) captionProxiesMade += 1;
     if (/^https?:\/\//.test(served.path)) layerAddress.set(item.name, served.path);
-    else { const id = `m${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `/m/${id}`); }
+    else { const id = `${hexOf(head.head).slice(3, 11)}-${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `/m/${id}`); }
   }
   const plan = playPlan(edit, name => layerAddress.get(name) ?? null, operations);
   for (const segment of edit.spine?.segments ?? []) {
@@ -202,33 +202,51 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
 export async function startPlayer({ database, piece, ref = 'main', cache, port = 0 }, reads) {
   mkdirSync(cache, { recursive: true });
   const page = readFileSync(join(HERE, 'player.html'));
-  let state = await loadHead({ database, piece, ref, cache }, reads);
-  const watchers = new Set();
-  let working = null;
-  let again = null;
+  // One line for each ref the pages ask for: its state, the pages watching it, and the move being made (one at a time; a move
+  // asked for while one runs is made after it).
+  const lines = new Map();
+  const lineOf = name => {
+    if (!lines.has(name)) lines.set(name, { state: null, loading: null, watchers: new Set(), working: null, again: null });
+    return lines.get(name);
+  };
+  const refOf = url => url.searchParams.get('ref') || ref;
+  const landed = line => ({ ref: line.state.plan.ref, head: line.state.head, generation: line.state.plan.generation, parent: line.state.plan.parent, operations: line.state.plan.operations, prepared: line.state.plan.prepared, timing_ms: line.state.plan.timing_ms, at: new Date().toISOString() });
+  const tell = (line, event, data) => { for (const response of line.watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
 
-  const tell = (event, data) => { for (const response of watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
-  const landed = () => ({ head: state.head, generation: state.plan.generation, parent: state.plan.parent, operations: state.plan.operations, prepared: state.plan.prepared, timing_ms: state.plan.timing_ms, at: new Date().toISOString() });
+  /** The state of a ref, made the first time it is asked for. */
+  async function stateOf(name) {
+    const line = lineOf(name);
+    if (!line.state) {
+      line.loading ??= loadHead({ database, piece, ref: name, cache }, reads).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
+      await line.loading;
+    }
+    return line.state;
+  }
 
-  /** Move to the head the ref is at now (or the version named), once at a time; a move asked for while one runs is made after it. */
-  async function follow(version) {
-    if (working) { again = version ?? null; return working; }
-    working = (async () => {
+  /** Move a ref to the head it is at now (or the version named), once at a time. */
+  async function follow(name, version) {
+    const line = lineOf(name);
+    await stateOf(name);
+    if (line.working) { line.again = version ?? null; return line.working; }
+    line.working = (async () => {
       try {
-        const next = await loadHead({ database, piece, ref: version ?? ref, cache }, reads);
-        if (next.head === state.head) { next.stop(); return { moved: false, head: state.head }; }
-        const old = state;
-        state = next;
-        tell('head', landed());
+        const next = await loadHead({ database, piece, ref: version ?? name, cache }, reads);
+        if (next.head === line.state.head) { next.stop(); return { moved: false, ref: name, head: line.state.head }; }
+        const old = line.state;
+        line.state = next;
+        tell(line, 'head', landed(line));
         old.stop();
-        return { moved: true, head: state.head };
+        return { moved: true, ref: name, head: next.head };
       } finally {
-        working = null;
-        if (again !== null) { const queued = again; again = null; follow(queued).catch(() => {}); }
+        line.working = null;
+        if (line.again !== null) { const queued = line.again; line.again = null; follow(name, queued).catch(() => {}); }
       }
     })();
-    return working;
+    return line.working;
   }
+
+  const fileFor = id => { for (const line of lines.values()) if (line.state?.files.has(id)) return line.state.files.get(id); return null; };
+  const first = await stateOf(ref);
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
@@ -237,26 +255,29 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
       } else if (url.pathname === '/plan.json') {
+        const state = await stateOf(refOf(url));
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(JSON.stringify(state.plan));
       } else if (url.pathname === '/events') {
+        const line = lineOf(refOf(url));
+        await stateOf(refOf(url));
         response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-        response.write(`event: head\ndata: ${JSON.stringify(landed())}\n\n`);
-        watchers.add(response);
-        request.on('close', () => watchers.delete(response));
+        response.write(`event: head\ndata: ${JSON.stringify(landed(line))}\n\n`);
+        line.watchers.add(response);
+        request.on('close', () => line.watchers.delete(response));
       } else if (url.pathname === '/head' && request.method === 'POST') {
         if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) { response.writeHead(403); response.end(); return; }
         let body = '';
         for await (const chunk of request) body += chunk;
-        let asked = null;
-        try { asked = body ? JSON.parse(body).head ?? null : null; } catch { response.writeHead(400); response.end(JSON.stringify({ error: 'The body is JSON: {"head": "1f:..."} or nothing.' })); return; }
-        const done = await follow(asked);
+        let asked = {};
+        try { asked = body ? JSON.parse(body) : {}; } catch { response.writeHead(400); response.end(JSON.stringify({ error: 'The body is JSON: {"ref": "main", "head": "1f:..."} or nothing.' })); return; }
+        const done = await follow(asked.ref ?? refOf(url), asked.head ?? null);
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify(done));
       } else if (url.pathname === '/preview.mp4') {
-        sendFile(request, response, state.preview);
-      } else if (/^\/m\/m\d+$/.test(url.pathname) && state.files.has(url.pathname.slice(3))) {
-        sendFile(request, response, state.files.get(url.pathname.slice(3)));
+        sendFile(request, response, (await stateOf(refOf(url))).preview);
+      } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
+        sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {
         response.writeHead(404);
         response.end();
@@ -266,7 +287,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       response.end(JSON.stringify({ error: error.message }));
     }
   });
-  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state, follow })));
+  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

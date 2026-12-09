@@ -54,7 +54,11 @@
   const $ = id => document.getElementById(id);
   const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
   const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what'), notes = $('notes'), title = $('title');
-  let plan = await (await fetch('/plan.json')).json();
+  // A page watches one ref: main, or the one named by ?ref=.
+  const refName = new URLSearchParams(location.search).get('ref');
+  const query = refName ? `ref=${encodeURIComponent(refName)}` : '';
+  const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
+  let plan = await (await fetch(at('/plan.json'))).json();
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
   function fit() {
@@ -66,7 +70,7 @@
   addEventListener('resize', fit); fit();
 
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
-  const main = make('video', { id: 'main', src: `/preview.mp4?head=${encodeURIComponent(plan.head)}`, preload: 'auto', playsInline: true });
+  const main = make('video', { id: 'main', src: at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
   stage.append(main);
   let overlays = [];
   let images = [];
@@ -145,16 +149,16 @@
   // A new head arrives over server-sent events: the page swaps to it, keeps its play position and its play or pause, and
   // says what landed. Nothing here asks the server whether anything changed.
   let shown = plan.head;
-  const events = new EventSource('/events');
+  const events = new EventSource(at('/events'));
   events.addEventListener('head', async event => {
     const landed = JSON.parse(event.data);
     if (landed.head === shown) return;
     const position = main.currentTime;
     const playing = !main.paused;
-    plan = await (await fetch('/plan.json')).json();
+    plan = await (await fetch(at('/plan.json'))).json();
     shown = plan.head;
     total = main.duration;
-    main.src = `/preview.mp4?head=${encodeURIComponent(plan.head)}`;
+    main.src = at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`);
     await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
     total = main.duration;
     scrub.max = String(Math.round(total * 1000));
