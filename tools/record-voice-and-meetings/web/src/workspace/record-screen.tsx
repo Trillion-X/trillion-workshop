@@ -63,7 +63,7 @@ import { canCapture, captureSource, openSource, problemWords, startCapture, type
 import { keepOnDevice, reopenOnDevice, unfinishedRecordings, type DeviceRecording, type UnfinishedRecording } from '../../../do-work/recording-on-device';
 import { isFeedPiece } from '../../../../record-audio/do-work/always-recording';
 import { deviceAccount, PlanNeeded, postJson, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 import transcriptWords from '../../../read-data/transcript-words.json';
 import { planNeededTitle, refusal, reasonOf } from '../../../../say-why-a-call-failed/show/workspace/failure';

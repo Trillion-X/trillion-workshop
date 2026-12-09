@@ -25,7 +25,7 @@
 import React from 'react';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
 import { chooseFileViewer } from '../../../../ui/show/file-preview/choose-file-viewer';
-import { previewStore } from './made-previews';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import { bytesAddress, baseName, contentTypeOf, familyOf, previewFor } from './file-picture';
 import { openFile } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { ScreenState } from '../../../../ui/show/screen-state';

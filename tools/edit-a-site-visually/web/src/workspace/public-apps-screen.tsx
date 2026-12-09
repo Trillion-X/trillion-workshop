@@ -28,7 +28,7 @@ import { PublicAppAssemblyPanel } from './public-app-assembly-panel';
 import { publicAppDefinitionFromImportedProject } from '../../../../assemble-and-publish-an-app-project/src/app-project-publish.mjs';
 import { checkedPublicSiteUrl, streamPublicAppFolder, streamCopiedPublicSite, readPublicAppFolder } from '../../../../assemble-and-publish-an-app-project/src/public-app-import.mjs';
 import { clearCopiedSiteCheckpoint, localHints, resumeCopiedSite } from '../public-app-copy-continuation.mjs';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { PlanNeeded, readFileJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { registerLeaveCounter } from './leave-blockers';
 import { sendQueuedJob } from './queue-job';

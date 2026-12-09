@@ -24,7 +24,7 @@ import { relativeDay, relativeWhen } from '../../parts/ui/show/relative-time/rel
 import { mediaPreviewContent, madeMediaPreviewContent } from '../../parts/ui/show/media-preview';
 import { PLACEABLE_SURFACE_MIME, setPlaceableSurfaceDragData } from '../../parts/ui/show/placeable-surface-intent/placeable-surface-intent';
 import { bytesAddress, contentTypeOf, familyOf, previewFor } from './file-picture';
-import { previewStore } from './made-previews';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';

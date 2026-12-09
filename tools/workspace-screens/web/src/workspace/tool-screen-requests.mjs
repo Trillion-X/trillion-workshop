@@ -1,6 +1,6 @@
 // A tool opened in a pursuit uses that pursuit's grant owner. A personal tool's run is the one run owner's request
 // (workshop-tool-api.ts toolRunRequest), and its describe is the door's. An invalid pursuit never falls back to them.
-import { toolRunRequest } from './workshop-tool-api.ts';
+import { toolRunRequest } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 
 export function toolScreenRequest(toolId, surfaceInput, operation, body = {}) {
   if (typeof toolId !== 'string' || !toolId) throw new Error('Choose a tool to open.');

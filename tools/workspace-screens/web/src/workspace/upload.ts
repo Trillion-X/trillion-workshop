@@ -27,7 +27,7 @@ import { putFile } from './files-door.mjs';
 import { needsPlanTitle } from '../../../../compare-plans-side-by-side-and-tell-a-person/src/plan-needs.mjs';
 import { SendProblem, sendProblemKind, type GrowingClient } from '../../../../live-namespace/do-work/growing-file-problem';
 import { readOrMakePreview } from '../../../../ui/show/media-preview';
-import { previewStore } from './made-previews';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import documents from '../../../../browse-and-upload-my-files/web/src/workspace/documents-words.json';
 import failureWords from '../../../../say-why-a-call-failed/show/workspace/failure-words.json';
 // The chunker's compiled bytes, served under their content name (scripts/build-workspace.mjs).

@@ -50,7 +50,7 @@ import { useSnippets } from './snippets';
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { readPastedLink } from './send-message';
 import { useSendChoices } from './send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';

@@ -8,7 +8,7 @@
 
 import filePreviews from '../../../../recently-deleted-and-storage/workspace/file-previews.json';
 import { madeMediaPreviewContent, mediaPreviewContent } from '../../../../ui/show/media-preview';
-import { previewStore } from './made-previews';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 
 export type FilePreviewRow = { family?: string; renderer: string; moment_renderer?: string; made?: boolean; icon: string; type_label: string; tree_tone?: string };
 

@@ -22,7 +22,7 @@ import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-t
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from '../../../../records-door/show/records';
 import { mailAccountKey, providerOf, providerWords, readMailAccounts, runAsAccount, type MailAccount } from './mail-accounts';
 import { primaryMailAddress, signatureHtml, signatureText, type MailIdentity } from './mail-message';
-import type { Ran } from './workshop-tool-api';
+import type { Ran } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import settings from './mail-settings.json';
 
 const words = settings.words;

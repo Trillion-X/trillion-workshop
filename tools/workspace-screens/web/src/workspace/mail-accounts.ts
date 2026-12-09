@@ -13,7 +13,7 @@
 //   3. No provider is named here: the providers, their connection kinds, labels and web links are the provider rows.
 
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import providerFile from '../../../../read-and-write-mail/read-data/mail-providers.json' with { type: 'json' };
 
 export type MailProvider = (typeof providerFile)['providers'][number];

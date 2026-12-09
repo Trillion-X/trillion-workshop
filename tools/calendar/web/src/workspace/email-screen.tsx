@@ -13,7 +13,7 @@ import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-t
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { ScreenState, useScreenLoad } from '../../../../ui/show/screen-state';
-import type { Ran } from './workshop-tool-api';
+import type { Ran } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { forwardBody, mailAddress, mailParticipants, mailRecipients, mailThreadView, mailWebLink, replyAllRecipients, splitEmailAddresses, type MailMessage, type MailThreadView } from './mail-message';
 import { fill, MailActionBar, MailCardActions, type MailBarProps, type MailPanel, type MailPlan } from './mail-action-bar';
 import { useMailSignature } from './mail-settings';

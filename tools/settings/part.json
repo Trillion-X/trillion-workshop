@@ -6,7 +6,8 @@
     "web/src/workspace/keymap.mjs",
     "web/src/workspace/owner-places.json",
     "web/src/workspace/colour-names-page.tsx",
-    "web/src/workspace/keymap-runtime.ts"
+    "web/src/workspace/keymap-runtime.ts",
+    "web/src/workspace/keymap-settings.tsx"
   ],
   "offers": [
     {

@@ -21,10 +21,10 @@
 //      Linked rows' titles are read after a page is drawn, only for the rows it links to.
 
 import { listRecords, listRecordsFrom, readRecord as readOne, readRecordState, recordScope, writeRecords as write, type RecordScope, type RecordContext, type StoredRecord as Stored } from './records-door';
-import { dependsOf } from '../../../../records-door/show/record-depends.mjs';
-import type { ReadDepends } from '../../../../records-door/show/store-changes';
-import type { Rule, RuleNode } from '../../../../ui/show/rule-filter/rule-tree';
-import data from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';
+import { dependsOf } from '../record-depends.mjs';
+import type { ReadDepends } from '../store-changes';
+import type { Rule, RuleNode } from '../../../ui/show/rule-filter/rule-tree';
+import data from '../../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';
 
 export type Field = { id: string; label: string; kind: string; links_to?: string; choices?: string[] } & Record<string, unknown>;
 export type Kind = { id: string; label: string; icon?: string; kind: string; ruleKind: string; value: string; record_pick?: boolean; links?: boolean; document?: boolean; media?: boolean; carries?: { key: string } };

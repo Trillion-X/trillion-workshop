@@ -85,7 +85,7 @@ import failureWords from '../../../../say-why-a-call-failed/show/workspace/failu
 import takeMeThere from '../../../../tours-screen/web/src/take-me-there.json';
 import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx';
 import { keepMeetingRecordingTriggers } from './meeting-recording-runtime';
-import { keepShowRules, type AppliedShowRules } from './show-rules-live';
+import { keepShowRules, type AppliedShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { readOnlyPage } from '../../../../records-door/show/quiet-writes';
 import { emitWalkthroughEventWhenShown } from '../../../../guided-overlay/show/walkthrough-events';

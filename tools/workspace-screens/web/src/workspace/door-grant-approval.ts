@@ -12,7 +12,7 @@
 //   2. The statement is the engine's rule shape (approval.rs CHECK_SQL); this file adds no second rule.
 //   3. The approval tables are read only through the approvals place, never through the workspace's own records database.
 
-import { runWorkshopTool } from './workshop-tool-api.ts';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 import kept from './account-records.json' with { type: 'json' };
 import approval from './door-grant-approval.json' with { type: 'json' };
 import { ownerPlaceOf, type Runner } from './owner-place.ts';

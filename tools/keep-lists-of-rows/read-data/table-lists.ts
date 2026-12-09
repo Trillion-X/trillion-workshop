@@ -18,7 +18,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { postJson } from '../../send-requests-to-an-engine/show/workspace/api';
-import { runWorkshopTool } from '../../workspace-screens/web/src/workspace/workshop-tool-api';
+import { runWorkshopTool } from '../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import type { ReadDepends } from '../../records-door/show/store-changes';
 import type { RuleNode } from '../../ui/show/rule-filter/rule-tree';
 import lists from '../../keep-and-wake-ai-sessions-on-this-computer/src/lists.json';

@@ -42,7 +42,7 @@ import { notify } from '../../../../ui/show/coss/notifications';
 import { mountBreadcrumb } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 import { formatBytes } from '../../../../ui/show/notifications/notification-center';
 import { mediaPreviewContent, madeMediaPreviewContent, settledPreview, type MadePreview } from '../../../../ui/show/media-preview';
-import { previewStore } from './made-previews';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/made-previews';
 import timelineLevels from '../../../../ui/show/record-views/timeline-zoom-levels.json';
 import { baseName, bytesAddress, contentTypeOf, extensionOf, familyOf, previewFor, type FilePreviewRow } from './file-picture';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';

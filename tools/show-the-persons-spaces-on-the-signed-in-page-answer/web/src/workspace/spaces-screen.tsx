@@ -110,7 +110,7 @@ import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-t
 import { parseSpaceInviteEmails } from './space-create-recipients.mjs';
 import { offerWalkthroughDefinitions } from '../../../../guided-overlay/show/walkthrough-events';
 import { registerShowSpaceMembership } from '../../../../ui/show/show-rules/show-of';
-import { listRecords, type StoredRecord } from './records-door';
+import { listRecords, type StoredRecord } from '../../../../records-door/show/workspace/records-door';
 import homeRecords from './home-records.json';
 
 // The rules editor opens only on the rules tab, so it loads then.

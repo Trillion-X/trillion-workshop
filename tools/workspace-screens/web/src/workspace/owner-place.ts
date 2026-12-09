@@ -10,7 +10,7 @@
 //   2. A record that cannot be read throws; a record with no such role answers null. The caller decides (ask, refuse).
 //   3. Only owner-places.json names the record's label; test/owner-place.test.ts keeps it that way.
 
-import { runWorkshopTool, type Ran } from './workshop-tool-api.ts';
+import { runWorkshopTool, type Ran } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 import owner from '../../../../settings/web/src/workspace/owner-places.json' with { type: 'json' };
 
 /** One tool run; the key is the run's own idempotency key (the same key again is the same run). */

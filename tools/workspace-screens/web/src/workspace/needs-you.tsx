@@ -36,7 +36,7 @@ import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { showOf, useShowChange } from '../../../../ui/show/show-rules/show-of';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { newRunKey, runWorkshopTool } from './workshop-tool-api';
+import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { bytesAddress } from './file-picture';
 import { openAddress } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { recordSource } from './record-source';

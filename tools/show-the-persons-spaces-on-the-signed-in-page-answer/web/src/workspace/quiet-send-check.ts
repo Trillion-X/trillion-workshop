@@ -15,10 +15,10 @@
 //      working or quiet: no notice rather than a wrong one.
 //   3. A failed check never stops a message: it says nothing and the message goes.
 //   4. Every word is DATA (quiet-send-check.json); the modes are DATA (quiet-hours.json).
-import words from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-send-check.json' with { type: 'json' };
+import words from './quiet-send-check.json' with { type: 'json' };
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
-import { quietNotice, type QuietPerson, type Remembered } from '../../../../show-the-persons-spaces-on-the-signed-in-page-answer/web/src/workspace/quiet-notice';
+import { quietNotice, type QuietPerson, type Remembered } from './quiet-notice';
 
 /** Looks before a send. Resolves the notice to show (and remembers it as shown), or null when the message may go. */
 export async function quietHold(spaceId: string, mentions: readonly { kind: string; label: string }[], now: number = Date.now()): Promise<string | null> {

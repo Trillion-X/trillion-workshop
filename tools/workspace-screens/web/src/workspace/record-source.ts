@@ -14,7 +14,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import type { RecordFrom, RecordHit, RecordNew, RecordSource } from '../../../../ui/show/record-picker';
-import { ensureList, putRows, searchRows } from './list-records';
+import { ensureList, putRows, searchRows } from '../../../../records-door/show/workspace/list-records';
 
 const wordsOf = (id: string) => id.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase());
 

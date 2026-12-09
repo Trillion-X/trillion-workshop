@@ -7,7 +7,7 @@
 
 import focusWords from '../../../../workspace-screens/web/src/workspace/focus.json';
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { runWorkshopTool } from '../../../../workspace-screens/web/src/workspace/workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { pursuitsFromNames } from '../../../../workspace-screens/web/src/workspace/pursuit-list.mjs';
 
 const STATEMENT_MS = 5000;

@@ -55,7 +55,7 @@ import { retryQuietly } from '../../../../ui/show/request/quiet-retry';
 import { textAfter } from '../view-patch.mjs';
 import { sayAskedAgain } from '../../../../ui/show/still-working/still-working';
 import firstAnswers from './first-answers.json';
-import { keepShowRules, type AppliedShowRules } from './show-rules-live';
+import { keepShowRules, type AppliedShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import { offeredScreens, startScreenRecords, type ScreenRow } from './offered-screens';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS } from './screen-catalog.mjs';
 import { addressLabelForInput, readStartupRecords, showRecords } from '../../../../records-door/show/records';

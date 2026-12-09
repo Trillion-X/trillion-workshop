@@ -20,7 +20,7 @@
 import type { ComposerDraft } from '../../../../ui/show/composer';
 import { momentName } from '../../../../ui/show/moment-name/moment-name';
 import { uploadFiles } from './upload';
-import { linkPreviewProps, readLink } from './read-link';
+import { linkPreviewProps, readLink } from '../../../../browse-public-page/show/workspace/read-link';
 import settings from '../../../../messages-screen/web/src/workspace/message-files.json';
 import { seedRoute } from './send-to-seeds';
 import { admitAttachments } from '../../../../admit-attachments-to-a-message/src/attachment-admission.mjs';

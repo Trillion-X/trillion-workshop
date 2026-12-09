@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1351,
+  "total": 1332,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -553,19 +553,9 @@
       "to": "tools/ui/show/sparkline/Sparkline.tsx"
     },
     {
-      "from": "tools/ask-questions-sort-answers-follow-up/web/answers-over-time-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
       "from": "tools/ask-questions-sort-answers-follow-up/web/latest-standing-screen-mount.tsx",
       "spec": "../../ui/show/shadcn/skeleton",
       "to": "tools/ui/show/shadcn/skeleton.tsx"
-    },
-    {
-      "from": "tools/ask-questions-sort-answers-follow-up/web/latest-standing-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
     },
     {
       "from": "tools/assemble-and-publish-an-app-project/src/app-project-output-composition.mjs",
@@ -843,11 +833,6 @@
       "to": "tools/workspace-screens/web/src/workspace/pursuit-list.mjs"
     },
     {
-      "from": "tools/build-and-send-a-sales-contract/web/src/workspace/contract-builder-data.ts",
-      "spec": "../../../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
       "from": "tools/build-and-send-a-sales-contract/web/src/workspace/private-deal-page.tsx",
       "spec": "../../../../workspace-screens/web/src/page-look.mjs",
       "to": "tools/workspace-screens/web/src/page-look.mjs"
@@ -921,11 +906,6 @@
       "from": "tools/calendar/web/src/workspace/calendar-owners.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/account-pass",
       "to": "tools/workspace-screens/web/src/workspace/account-pass.ts"
-    },
-    {
-      "from": "tools/calendar/web/src/workspace/calendar-owners.ts",
-      "spec": "../../../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
     },
     {
       "from": "tools/calendar/web/src/workspace/mail-action-bar.tsx",
@@ -1181,11 +1161,6 @@
       "from": "tools/decide-when-things-show/do-work/show-rules.mjs",
       "spec": "../../set-up-my-account/read-data/show-rules.mjs",
       "to": "tools/set-up-my-account/read-data/show-rules.mjs"
-    },
-    {
-      "from": "tools/decide-when-things-show/do-work/show-rules.mjs",
-      "spec": "../../starting-set/read-data/shipped-default.mjs",
-      "to": "tools/starting-set/read-data/shipped-default.mjs"
     },
     {
       "from": "tools/decide-when-things-show/read-data/account-facts.mjs",
@@ -2078,11 +2053,6 @@
       "to": "tools/show-ideas-as-records/read-data/read-ideas.ts"
     },
     {
-      "from": "tools/keep-lists-of-rows/read-data/table-lists.ts",
-      "spec": "../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
       "from": "tools/keep-lists-of-rows/web/src/workspace/row-clipboard.ts",
       "spec": "../../../../documents/read-data/paste-sources",
       "to": "tools/documents/read-data/paste-sources.ts"
@@ -2923,16 +2893,6 @@
       "to": "tools/ui/show/inline-text-action/InlineTextAction.tsx"
     },
     {
-      "from": "tools/lessons-and-learning-paths/web/course-lesson-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
-      "from": "tools/lessons-and-learning-paths/web/course-list-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
       "from": "tools/lessons-and-learning-paths/web/learner-home-screen-mount.tsx",
       "spec": "../../ui/show/media-item",
       "to": "tools/ui/show/media-item/index.ts"
@@ -2941,11 +2901,6 @@
       "from": "tools/lessons-and-learning-paths/web/learner-home-screen-mount.tsx",
       "spec": "../../ui/show/shadcn/skeleton",
       "to": "tools/ui/show/shadcn/skeleton.tsx"
-    },
-    {
-      "from": "tools/lessons-and-learning-paths/web/learner-home-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
     },
     {
       "from": "tools/let-a-visitor-try-the-workspace-live/src/showcase-spare-facts.mjs",
@@ -3101,11 +3056,6 @@
       "from": "tools/make-screen-layouts-and-controls/src/layouts.mjs",
       "spec": "../../shared-code/src/workspace/screens.mjs",
       "to": "tools/shared-code/src/workspace/screens.mjs"
-    },
-    {
-      "from": "tools/make-things-feel-good/show/voices-panel.tsx",
-      "spec": "#workspace/list-records.ts",
-      "to": "tools/workspace-screens/web/src/workspace/list-records.ts"
     },
     {
       "from": "tools/match-picks/packages/match-picks/show/MatchPicksSurface.tsx",
@@ -4256,11 +4206,6 @@
       "from": "tools/saved-examples/do-work/answer-the-saved-examples-page.mjs",
       "spec": "../../read-a-public-web-link-whole-its-card/src/read-link.mjs",
       "to": "tools/read-a-public-web-link-whole-its-card/src/read-link.mjs"
-    },
-    {
-      "from": "tools/saved-examples/web/src/workspace/saved-examples-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/read-link",
-      "to": "tools/workspace-screens/web/src/workspace/read-link.ts"
     },
     {
       "from": "tools/say-for-each-step-of-a-plan-who-should-do/src/who-does-it.mjs",
@@ -5428,11 +5373,6 @@
       "to": "tools/ui/show/surface-output/index.ts"
     },
     {
-      "from": "tools/show-any-file-as-itself/web/row-media-screen-mount.tsx",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
       "from": "tools/show-each-setup-step-with-the-real-things-found/do-work/setup-capability-evidence.mjs",
       "spec": "../../see-what-my-ais-did/do-work/work-results.mjs",
       "to": "tools/see-what-my-ais-did/do-work/work-results.mjs"
@@ -5493,11 +5433,6 @@
       "to": "tools/show-live-words-while-recording/src/live-words.json"
     },
     {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-door.ts",
-      "spec": "../../../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/cut-list.ts",
       "spec": "../../../../../media-composition/read-data/range-complement.mjs",
       "to": "tools/media-composition/read-data/range-complement.mjs"
@@ -5521,11 +5456,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/make-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/file-picture",
       "to": "tools/workspace-screens/web/src/workspace/file-picture.ts"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/make-panel.tsx",
-      "spec": "../../../../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
@@ -5748,11 +5678,6 @@
       "to": "tools/composio-connection/read-data/composio-call.mjs"
     },
     {
-      "from": "tools/social-posts/web/src/workspace/pieces-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
       "from": "tools/space-list-read/src/space-list-read.mjs",
       "spec": "../../shared-code/src/failure.mjs",
       "to": "tools/shared-code/src/failure.mjs"
@@ -5968,24 +5893,9 @@
       "to": "tools/run-sql-in-my-database/do-work/serve-a-read.ts"
     },
     {
-      "from": "tools/take-payments/web/src/workspace/billing-targets.ts",
-      "spec": "#workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
       "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
       "spec": "../../../../funnels-and-offers/read-data/read-offers",
       "to": "tools/funnels-and-offers/read-data/read-offers.ts"
-    },
-    {
-      "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
-      "spec": "#workspace/records-door",
-      "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
-      "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
-      "spec": "#workspace/workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
     },
     {
       "from": "tools/take-payments/web/src/workspace/seller-account.ts",
@@ -6543,11 +6453,6 @@
       "to": "tools/ui/show/moment-name/moment-name.ts"
     },
     {
-      "from": "tools/workspace-screens/web/src/workspace/show-rules-live.ts",
-      "spec": "../../../../starting-set/read-data/shipped-default.mjs",
-      "to": "tools/starting-set/read-data/shipped-default.mjs"
-    },
-    {
       "from": "tools/workspace-screens/web/src/workspace/snippets.ts",
       "spec": "../../../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
@@ -6804,11 +6709,6 @@
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
       "spec": "./snippets",
       "to": "tools/workspace-screens/web/src/workspace/snippets.ts"
-    },
-    {
-      "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
-      "spec": "./workshop-tool-api",
-      "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
     }
   ]
 }

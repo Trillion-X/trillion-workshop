@@ -52,7 +52,7 @@ function posterFor(identity: string): Promise<string | null> {
     // The file owner returns a kept still or makes one on demand. A notice can
     // arrive before any screen has asked for its video's preview. The preview
     // makers load with the first notice that shows a file, not with the page.
-    pending = import('./made-previews').then(({ previewStore }) => previewStore.requestMissingPreviews?.([identity])
+    pending = import('../../../../show-any-file-as-itself/web/src/workspace/made-previews').then(({ previewStore }) => previewStore.requestMissingPreviews?.([identity])
       .then(results => results[identity]) ?? previewStore.read(identity))
       .then(made => typeof made?.poster === 'string' ? made.poster : null)
       .then(picture => { if (!picture) posters.delete(identity); return picture; })

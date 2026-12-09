@@ -14,7 +14,7 @@
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { moduleSurfaceRequest, moduleSurfaceRequestCanRetry } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
 import { runAddressedResourceAction } from './resource-target';
-import { runWorkshopTool, newRunKey } from './workshop-tool-api';
+import { runWorkshopTool, newRunKey } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { isRunRequest, runFor, runInputFor } from './declared-run.mjs';
 
 /** Sends the request `name` that `requests` declares, with `input`, for a screen opened on `surfaceInput`. A `run`

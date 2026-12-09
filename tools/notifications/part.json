@@ -1,5 +1,7 @@
 {
-  "public": [],
+  "public": [
+    "web/src/workspace/person-notifications.ts"
+  ],
   "offers": [
     {
       "kind": "ai-tool-descriptor",

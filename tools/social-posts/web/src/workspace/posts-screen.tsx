@@ -40,7 +40,7 @@ import { FilePreview } from '../../../../ui/show/file-preview/FilePreview';
 import { MarkdownWords } from '../../../../ui/show/markdown-block/MarkdownWords';
 import { bytesAddress, contentTypeOf, filePicture } from './file-picture';
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import { listRecords, readRecord } from './records-door';
+import { listRecords, readRecord } from '../../../../records-door/show/workspace/records-door';
 import { shaped as shapePost } from '../../../read-data/post-shape.mjs';
 import postSettings from '../social-posts.json';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

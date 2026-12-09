@@ -23,7 +23,7 @@ import { Text } from '../../../../../ui/show/text';
 import { ScreenState } from '../../../../../ui/show/screen-state';
 import { MediaPreview } from '../../../../../ui/show/media-preview';
 import makeRows from '../../../../../media-composition/do-work/make-pictures-and-sounds.json';
-import { runWorkshopTool } from '../../../../../workspace-screens/web/src/workspace/workshop-tool-api';
+import { runWorkshopTool } from '../../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { failedState } from '../../../../../say-why-a-call-failed/show/workspace/failure';
 import { baseName, bytesAddress } from '../../../../../workspace-screens/web/src/workspace/file-picture';
 import { definePanel, type MediaEditPanelProps } from './panel-types';

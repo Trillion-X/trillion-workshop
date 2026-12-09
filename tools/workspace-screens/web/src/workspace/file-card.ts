@@ -31,7 +31,7 @@ import { offeredScreens, openFile } from '../../../../organize-the-sidebar/show/
 import { carriedOf, doOffered, offeredFor, onOfferedRan, type Offered } from './menu-rows';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
 import { filterRowsByRules } from '../../../../formula-engine/show/record-filter';
-import { previewStore } from './preview-store';
+import { previewStore } from '../../../../show-any-file-as-itself/web/src/workspace/preview-store';
 import { showOf } from '../../../../ui/show/show-rules/show-of';
 import { provideFileCards, type FileCardAction, type FileCardSource, type FileCardSubject, type FileCardTurn, type FileCardView } from '../../../../ui/show/file-card';
 import type { FactField } from '../../../../ui/show/fact-chips/FactChips';

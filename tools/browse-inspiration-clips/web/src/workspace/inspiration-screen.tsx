@@ -26,7 +26,7 @@ import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/
 import { loadScreen } from '../../../../ui/show/screen-state';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { readWorkspacePreference, writeWorkspacePreference } from '../../../../records-door/show/records';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Card = { id: string; source: string; title?: string; detail?: string; summary?: string; file?: string; bytes?: string; media_type?: string; media_kind?: string; duration?: number; at?: number | string; picture?: string; opens: { screen?: string; input?: Record<string, unknown>; link?: string }; edit?: boolean };

@@ -12,7 +12,7 @@
 import { PREVIEW_MAKERS, documentPageMaker, heifPictureMaker, type MadePreview } from '../../../../ui/show/media-preview';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import ownerRoutes from '../../../../turn-a-button-press-like-ask-my-ai/show/workspace/owner-routes.json';
-import '../../../../show-any-file-as-itself/web/src/workspace/pdf-reader-served';
+import './pdf-reader-served';
 import { previewStore } from './preview-store';
 
 // Reading and keeping a preview is preview-store.ts; screens that make them import it from here as before.

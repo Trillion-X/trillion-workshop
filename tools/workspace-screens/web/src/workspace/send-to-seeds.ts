@@ -12,7 +12,7 @@
 //   2. The row id is composer:<client id>: a message sent again answers the row already held (its kept_at), never a second row.
 //   3. Words are DATA (send-to-seeds.json).
 
-import { runWorkshopTool } from './workshop-tool-api.ts';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api.ts';
 import seeds from '../../../../messages-screen/web/src/workspace/send-to-seeds.json' with { type: 'json' };
 import { ownerPlaceOf, type Runner } from './owner-place.ts';
 

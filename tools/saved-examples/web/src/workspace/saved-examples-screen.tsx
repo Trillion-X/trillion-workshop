@@ -24,7 +24,7 @@ import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { postJson, readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { linkInPaste, linkPreviewProps, readLink, type LinkCard } from '../../../../workspace-screens/web/src/workspace/read-link';
+import { linkInPaste, linkPreviewProps, readLink, type LinkCard } from '../../../../browse-public-page/show/workspace/read-link';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 type Example = {

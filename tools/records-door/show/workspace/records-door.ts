@@ -12,10 +12,10 @@
 //      goes on from; an erased record (value null) is never handed on.
 //   3. A page the door could not answer whole (a record larger than one answer) fails in words; it never draws a part.
 
-import { postJson, postNothingRead, readItemJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
+import { postJson, postNothingRead, readItemJson } from '../../../send-requests-to-an-engine/show/workspace/api';
 
-import { recordScope, sameRecordScope as sameScope, type RecordScope, type RecordContext } from '../../../../records-door/show/record-history';
-export { recordScope, type RecordScope, type RecordContext } from '../../../../records-door/show/record-history';
+import { recordScope, sameRecordScope as sameScope, type RecordScope, type RecordContext } from '../record-history';
+export { recordScope, type RecordScope, type RecordContext } from '../record-history';
 type Written = { changed: boolean; write_count: number };
 export type StoredRecord = { id: string; type?: string; value: Record<string, unknown> | null; expected?: null | { type: string; value?: unknown; identity?: string }; scope?: RecordScope; context?: RecordContext };
 type Page = { records?: StoredRecord[]; next?: string | null; scope?: RecordScope; context?: RecordContext };

@@ -37,7 +37,7 @@ import type { Finish, NeedsCard, NeedsSection } from '../../../../what-is-waitin
 import waitingOnYou from '../../../../what-is-waiting-on-me/web/src/waiting-on-you.json';
 import setup from '../setup-steps.json';
 import firstAnswers from './first-answers.json';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { readPersonalHold } from './initial-personal-hold.mjs';
 
 const said = waitingOnYou.presentation.words.hold;

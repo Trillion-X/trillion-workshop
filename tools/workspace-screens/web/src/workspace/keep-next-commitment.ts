@@ -19,7 +19,7 @@
 import controls from './calendar-controls.json' with { type: 'json' };
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { readSavedLabels, readWorkspacePreference } from '../../../../records-door/show/records';
-import { newRunKey, runWorkshopTool } from './workshop-tool-api';
+import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 
 const SETTINGS = 'calendar-settings';
 const COUNTDOWN_TOOL = 'tool:name-my-next-commitment';

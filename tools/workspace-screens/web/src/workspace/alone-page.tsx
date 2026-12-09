@@ -62,7 +62,7 @@ import type { ScreenRow } from './offered-screens';
 import { screenMountFor } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import type { Unmount } from '../../../../organize-the-sidebar/show/workspace/lazy-screen';
 import { keepNextCommitment, type CommitmentReach } from './keep-next-commitment';
-import { newRunKey, runWorkshopTool } from './workshop-tool-api';
+import { newRunKey, runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import settings from '../alone-page.json';
 import { PANEL_SHORTCUT_EVENT } from './panel-shortcut';
 import { PANEL_SETTINGS_EVENT } from './panel-settings';

@@ -24,11 +24,11 @@ import { keptAnswerOf, readJson, setPageDoor } from '../../../../send-requests-t
 import { answerAtTheDoor } from './account-door';
 import { answerHere } from './account-own-answers';
 import { notificationsAnswers } from './account-notifications';
-import { keepPersonNotifications } from './person-notifications';
+import { keepPersonNotifications } from '../../../../notifications/web/src/workspace/person-notifications';
 import { pass, takeCallback } from './account-pass';
 import { remoteRecordsSource, setWorkspaceRecordsSource } from '../../../../records-door/show/records-source';
 import { sqlRecordsTransport } from './sql-records';
-import { runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import kept from './account-records.json' with { type: 'json' };
 import { answerTargets } from './targets';
 import { installScreenRunner } from './screen-runner';
@@ -37,7 +37,7 @@ import { offeredScreens, startScreenRecords, type ScreenRow } from './offered-sc
 import { mountWorkspace, newWorkspaceRoot, openSurface } from './mount-workspace';
 import { openRouted, routedRequests } from './routed-open.mjs';
 import { readStartupRecords, showRecords } from '../../../../records-door/show/records';
-import { keepShowRules } from './show-rules-live';
+import { keepShowRules } from '../../../../decide-when-things-show/web/src/workspace/show-rules-live';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { catalogueRows } from './tool-catalogue-rows.mjs';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
