@@ -569,6 +569,97 @@ class Stream(unittest.TestCase):
                 pass
 
 
+class SpansReuseTheirKeptAnswers(unittest.TestCase):
+    """measure_spans keeps each span's answer under its recipe key and reuses it while the key is unchanged (Dec 9 2026: a
+    correction of run 1796769923 measured all 128.9 s of lip sync again although its captions were what changed)."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self.folder = tempfile.mkdtemp()
+        self.measured = []
+
+        def measure(request, **_):
+            self.measured.append(request['video']['start'])
+            return {'verdict': 'pass', 'offset_ms': 0, 'confidence': 6.0, 'reasons': []}
+        self.drawn = {}
+        patches = [mock.patch.object(L, 'measure', measure), mock.patch.object(L, 'device_for', lambda: 'cpu'),
+                   mock.patch.object(L, 'load_model', lambda device: None), mock.patch.object(L, 'detector', lambda: None),
+                   mock.patch.object(P, 'drawn_identity', lambda edit, start, end: [self.drawn.get(start, 'same')])]
+        for one in patches:
+            one.start()
+            self.addCleanup(one.stop)
+
+    def edit(self):
+        return {'audio_graph': {'narration': [
+            {'start': 0.0, 'in': 0.0, 'out': 3.0, 'artifact': 'a', 'converted_voice': True},
+            {'start': 5.0, 'in': 0.0, 'out': 3.0, 'artifact': 'b', 'converted_voice': True}]}}
+
+    def run_spans(self, edit, request=None):
+        request = request or {'rule': RULE, 'piece': {'file': '/x/piece.mp4'}, 'reuse': {'folder': self.folder}}
+        return P.measure_spans(request, P.measured_spans(edit), None, edit)
+
+    def test_a_second_measure_of_the_same_cut_measures_nothing(self):
+        first = self.run_spans(self.edit())
+        self.assertEqual((len(self.measured), first['reused']), (2, 0))
+        second = self.run_spans(self.edit())
+        self.assertEqual((len(self.measured), second['reused']), (2, 2))
+        self.assertEqual([s['verdict'] for s in second['spans']], ['pass', 'pass'])
+        self.assertTrue(all(s['reused_from'].startswith('1f:') for s in second['spans']))
+
+    def test_only_the_span_whose_drawn_captions_changed_is_measured_again(self):
+        self.run_spans(self.edit())
+        self.drawn[5.0] = 'a caption moved over the second span'
+        again = self.run_spans(self.edit())
+        self.assertEqual((self.measured, again['reused']), ([0.0, 5.0, 5.0], 1))
+
+    def test_a_change_to_the_sound_placements_measures_every_span_again(self):
+        self.run_spans(self.edit())
+        changed = self.edit()
+        changed['audio_graph']['narration'][0]['level'] = 0.8
+        again = self.run_spans(changed)
+        self.assertEqual((len(self.measured), again['reused']), (4, 0))
+
+    def test_a_failed_span_is_kept_as_failed(self):
+        self.run_spans(self.edit())
+        for name in os.listdir(self.folder):
+            path = os.path.join(self.folder, name)
+            with open(path) as f:
+                kept = __import__('json').load(f)
+            kept['answer']['verdict'], kept['failed'] = 'fail', True
+            with open(path, 'w') as f:
+                __import__('json').dump(kept, f)
+        again = self.run_spans(self.edit())
+        self.assertEqual((again['verdict'], again['failed']), ('fail', [0, 1]))
+
+    def test_no_folder_keeps_and_reuses_nothing(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('WF_WORK_PLACE', None)
+            request = {'rule': RULE, 'piece': {'file': '/x/piece.mp4'}}
+            self.run_spans(self.edit(), request)
+            again = self.run_spans(self.edit(), request)
+        self.assertEqual((len(self.measured), again['reused']), (4, 0))
+
+
+class DrawnPicturesAreTheWindowIdentity(unittest.TestCase):
+    def test_the_drawn_pictures_of_an_overlay_are_its_window_identity(self):
+        import shutil
+        import subprocess
+        import tempfile
+        if not shutil.which('ffmpeg'):
+            self.skipTest('ffmpeg is not on PATH')
+        folder = tempfile.mkdtemp()
+        overlay = os.path.join(folder, 'overlay.mov')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=2,format=rgba', '-f', 'lavfi', '-i',
+                        'color=c=blue:s=32x32:d=2,format=rgba', '-filter_complex', '[0][1]concat=n=2:v=1', '-c:v', 'png', overlay], check=True)
+        edit = {'video_overlays': [{'source_path': overlay, 'start': 0}]}
+        red, red_again, blue = P.drawn_identity(edit, 0.0, 1.0), P.drawn_identity(edit, 0.5, 1.5), P.drawn_identity(edit, 2.5, 3.5)
+        self.assertEqual(red, red_again)
+        self.assertNotEqual(red, blue)
+        self.assertIsNone(P.drawn_identity({'video_overlays': [{'source_path': os.path.join(folder, 'gone.mov')}]}, 0, 1))
+
+
 def subprocess_children():
     import subprocess
     out = subprocess.run(['pgrep', '-P', str(os.getpid())], capture_output=True, text=True).stdout.split()
