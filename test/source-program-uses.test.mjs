@@ -55,8 +55,10 @@ test('source references follow actual entry imports; unused neighbors and type-o
     {source:'tools/user/do-work/lazy.mjs',name:'lazy',deferred:'conditional-module'},
     {source:'tools/user/do-work/lazy-child.mjs',name:'lazy-child',deferred:'conditional-module'},
   ]);
-  for (const id of ['tool:explicit','tool:conditional','tool:variant'])
+  // An explicit pin overrides only its own name, not another independently reached source requirement.
+  assert.deepEqual(results.find(row=>row.id==='tool:explicit').programReferences.uses,['own-probe']);
+  for (const id of ['tool:conditional','tool:variant'])
     assert.deepEqual(results.find(row=>row.id===id).programReferences.uses,[]);
-  assert.deepEqual(programUsesByRow({repo}),{'tool:user':['own-probe','probe']});
+  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:user':['own-probe','probe']});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
