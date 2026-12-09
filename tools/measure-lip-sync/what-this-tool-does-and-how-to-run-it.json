@@ -75,7 +75,7 @@
         "id": "tool:measure-lip-sync-of-a-piece",
         "label": "Measure the lip sync of every converted-voice span of my rendered piece (runs on your Mac)",
         "job": "Before I publish a piece, check that every span where my voice was converted still fits my mouth",
-        "description": "Reads the cut's edit (assemble-a-plan-into-a-cut writes it) and takes every sound placement the cutter marked converted_voice: true as a span [start, start + out - in] on the rendered piece's timeline. A span under 2 s is widened evenly to 2 s inside the piece. Measures each span on the RENDERED piece (small, never the 4K recordings) with tool:measure-lip-sync and answers pass only when every span passes; a span that cannot be measured counts as failed. A piece with no converted span passes with converted_spans 0. Nothing is guessed from a file name. When a converted span's placement names its original sound (the cutter's `original`) and the rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with the original sound and the span is judged by the confidence it lost and the ms its offset moved; a span with no original is judged by the absolute floor.",
+        "description": "Reads the cut's edit (assemble-a-plan-into-a-cut writes it) and takes every sound placement the cutter marked converted_voice: true as a span [start, start + out - in] on the rendered piece's timeline. A span under 2 s is widened evenly to 2 s inside the piece. Measures each span on the RENDERED piece (small, never the 4K recordings) with tool:measure-lip-sync and answers pass only when every span passes; a span that cannot be measured counts as failed. A piece with no converted span passes with converted_spans 0. Nothing is guessed from a file name. When a converted span's placement names its original sound (the cutter's `original`) and the rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with the original sound and the span is judged by the confidence it lost and the ms its offset moved; a span with no original is judged by the absolute floor. A span is judged only where the picture's own recording holds at least min_speech_s of speech in its stretch, read from the recording's kept word times or, when none are handed in, heard from its sound: a voice laid over a picture where nobody speaks is not_applicable with the state voice-over, and a span whose speech can be neither read nor heard fails by name.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -100,12 +100,16 @@
             "stream": {
               "type": "object",
               "description": "{ base } of a running Files stream; or none, and the tool starts one with { read_cap_bytes?, caller? }."
+            },
+            "words": {
+              "type": "object",
+              "description": "Optional { folder } of the recordings' kept <clip>.words.json files ({ source: identity, words }). A recording with none here is heard over each stretch instead (audio-transcription wordtime.py through the Files stream)."
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "{ verdict: pass|fail, converted_spans, spans: [the answer of tool:measure-lip-sync plus start, end, measured, widened], failed: [span numbers] } or { error }."
+          "description": "{ verdict: pass|fail, converted_spans, spans: [the answer of tool:measure-lip-sync plus start, end, measured, widened, spoken_seconds, speech_from (kept word times | heard), state (voice-over | no one speaking | no talking face shown)], failed: [span numbers] } or { error }."
         },
         "invoke": {
           "kind": "on-your-computer",
