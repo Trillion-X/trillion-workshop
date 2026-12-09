@@ -144,6 +144,17 @@ test('an unsealed keeping is refused (exit 1, the engine named), leaving the ins
   assert.ok(existsSync(join(c.store, c.identityAt(c.commits[1]))));
 });
 
+test('a lock npm cannot install alone refuses the install by name and leaves no half-made folder', t => {
+  const c = computer(t);
+  const manifest = JSON.parse(readFileSync(join(c.repo, 'package.json'), 'utf8'));
+  writeFileSync(join(c.repo, 'package.json'), JSON.stringify({ ...manifest, dependencies: { ...manifest.dependencies, 'not-in-the-lock': '1.0.0' } }));
+  c.git('commit', '-q', '-am', 'out of step');
+  const broken = c.git('rev-parse', 'HEAD');
+  assert.throws(() => installTree({ repo: c.repo, commit: broken, store: c.store, modules: c.modules }), /npm ci failed for the lock in the top folder: npm error/);
+  assert.deepEqual(readdirSync(c.modules), [], 'the half-made module folder is taken down');
+  assert.deepEqual(readdirSync(c.store).filter(name => name !== 'records'), [], 'no tree is left');
+});
+
 test('the arguments for this way are three absolute folders and nothing of the other ways', () => {
   const c = ['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40)];
   assert.deepEqual(readArguments([...c, '--repo', '/r', '--store', '/s', '--modules', '/m']).store, '/s');
