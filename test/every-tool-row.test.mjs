@@ -134,11 +134,11 @@ function pinnedPackageFiles(spec, payload, placed) {
   const seen = new Set();
   const files = new Set();
   const offer = relative => {
-    if (files.has(relative)) assert.fail(`${payload.id}: pinned packages both hold ${relative}`);
-    files.add(relative);
     const matches = selected === null ? [] : selected.map((wanted, i) =>
       wanted === '.' || relative === wanted || relative.startsWith(wanted + '/') ? i : -1).filter(i => i >= 0);
     if (selected !== null && !matches.length) return;
+    if (files.has(relative)) assert.fail(`${payload.id}: pinned packages both hold ${relative}`);
+    files.add(relative);
     for (const i of matches) seen.add(i);
     const at = posix.join(spec.at, relative);
     assert.ok(!placed.has(at), `${payload.id}: pinned package would replace ${at}`);
@@ -324,7 +324,7 @@ test('every active capability has its actual owner and entry; reservations prove
     const [, folder, file] = entry.match(/^tools\/([^/]+)\/([^/]+)$/) ?? [];
     const [, libraryFolder] = entry.match(/^tools\/([^/]+)\//) ?? [];
     const named = existsSync(join(root, entry)) && (file === CARD || file === 'part.json' && !existsSync(join(root, 'tools', folder, CARD)) ||
-      Boolean(libraryFolder && existsSync(join(tools, libraryFolder, 'part.json')) && registeredLibraryEntry(libraryFolder, json(join(tools, libraryFolder, 'part.json')), [row], source => source === entry && lstatSync(join(root, source)).isFile() && realpathSync(join(root, source)) === join(realpathSync(root), source))));
+      Boolean(libraryFolder && existsSync(join(tools, libraryFolder, 'part.json')) && registeredLibraryEntry(libraryFolder, json(join(tools, libraryFolder, 'part.json')), capabilityRows, source => source === entry && lstatSync(join(root, source)).isFile() && realpathSync(join(root, source)) === join(realpathSync(root), source))));
     const covered = [owner].flat().some(glob => entry === glob || entry.startsWith(glob.replace(/\/$/, '') + '/'));
     return named && covered ? [] : [`${capability}: ${entry} is not an admitted entry in ${[owner].flat().join(', ')}`];
   });
