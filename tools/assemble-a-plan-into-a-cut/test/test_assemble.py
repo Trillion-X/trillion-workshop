@@ -147,13 +147,6 @@ class CommandChecks(unittest.TestCase):
     def check(self, payload, **settings):
         return cut.run_checks([self.row(payload, **settings)], {}, self.work)[0]
 
-    def test_a_check_row_runs_at_the_stage_it_names_and_a_row_naming_none_runs_at_both(self):
-        rows = [{'id': 'on-preview', 'stage': 'preview'}, {'id': 'on-final', 'stage': 'final'}, {'id': 'either'}]
-        self.assertEqual([r['id'] for r in cut.checks_at(rows, 'preview')], ['on-preview', 'either'])
-        self.assertEqual([r['id'] for r in cut.checks_at(rows, 'final')], ['on-final', 'either'])
-        with self.assertRaisesRegex(cut.Refused, 'check odd: stage must be one of preview, final'):
-            cut.checks_at([{'id': 'odd', 'stage': 'someday'}], 'preview')
-
     def test_process_zero_with_a_failed_semantic_result_cannot_pass(self):
         failed = self.check({'response': {'result': {'exit': 1}}})
         self.assertEqual((failed['process_exit'], failed['exit'], failed['passed'], failed['advisory']), (0, 1, False, False))
@@ -1045,19 +1038,17 @@ class World(unittest.TestCase):
         self.assertFalse((Path(req['folders']['work']) / 'chain-fixture' / 'stills').exists())
         self.assertEqual([c['reads'] for c in plan_checks.CHECKS], ['plan', 'plan'], 'every check says what it reads')
 
-    def test_3a_a_preview_build_runs_the_preview_checks_keeps_nothing_and_the_final_runs_the_final_ones(self):
-        """preview: true is what the person looks at (540 rows at most, at most 2 Mbps): checked at the preview stage, never kept or
-        moved. The same plan built without it is the final: the final-stage checks, kept and moved once."""
-        rows = [{'id': 'preview-check', 'stage': 'preview', 'argv': [PY, str(FIX / 'fake_checker.py'), '0', 'ok', {'fill': 'cut'}]},
-                {'id': 'final-check', 'stage': 'final', 'argv': [PY, str(FIX / 'fake_checker.py'), '0', 'ok', {'fill': 'cut'}]},
-                {'id': 'both-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '0', 'ok', {'fill': 'cut'}]}]
-        req = self.fresh('preview', checks=rows)
+    def test_3a_a_preview_build_is_checked_with_its_stage_keeps_nothing_and_the_final_is_the_plan_built_again(self):
+        """preview: true is what the person looks at (540 rows at most, at most 2 Mbps): checked with stage preview, never kept or moved.
+        The same plan built without it is the final: stage final, kept and moved once."""
+        row = {'id': 'stage-check', 'argv': [PY, '-c', 'import sys; print("stage=" + sys.argv[1])', {'fill': 'stage'}]}
+        req = self.fresh('preview', checks=[row])
         run_tool('voice-lines', req)
         code, out = run_tool('build', {**req, 'preview': True}, 'chain-fixture')
         self.assertEqual(code, 0, out)
         shown = out['result']
         self.assertEqual(shown['stage'], 'preview')
-        self.assertEqual(sorted(c['id'] for c in shown['checks']), ['both-check', 'preview-check'])
+        self.assertEqual([c['output_tail'] for c in shown['checks']], ['stage=preview'])
         self.assertTrue(Path(shown['preview']).is_file())
         self.assertTrue(shown['preview'].endswith('.preview.mp4'))
         self.assertLessEqual(shown['preview_measured']['height'], 540)
@@ -1067,7 +1058,7 @@ class World(unittest.TestCase):
         self.assertFalse((Path(req['folders']['seen']) / 'chain-fixture.mp4').exists())
         code, out = run_tool('build', req, 'chain-fixture')
         self.assertEqual(code, 0, out)
-        self.assertEqual(sorted(c['id'] for c in out['result']['checks']), ['both-check', 'final-check'])
+        self.assertEqual([c['output_tail'] for c in out['result']['checks']], ['stage=final'])
         self.assertTrue((Path(req['folders']['seen']) / 'chain-fixture.mp4').is_file())
         self.assertIn('kept', out['result'])
 

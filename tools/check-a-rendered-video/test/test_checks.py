@@ -1010,6 +1010,30 @@ class PlainVideo(Base):
         self.assertEqual(skipped, {})
 
 
+class AtStage(unittest.TestCase):
+    """limits.stages names, per check, the stage it runs at; one home, read by no check, so no check's pin moves with it."""
+
+    def test_each_stage_takes_its_checks_and_the_ones_naming_none(self):
+        from rendercheck import cli
+        cfg = {'stages': {'caption-tail': 'preview', 'text-size': 'final'}}
+        selected = {'caption-tail', 'text-size', 'joins'}
+        self.assertEqual(cli.at_stage(selected, cfg, 'preview'), ({'caption-tail', 'joins'}, ['text-size']))
+        self.assertEqual(cli.at_stage(selected, cfg, 'final'), ({'text-size', 'joins'}, ['caption-tail']))
+        self.assertEqual(cli.at_stage(selected, cfg, None), (selected, []))
+
+    def test_a_stage_for_a_check_that_does_not_exist_or_a_stage_that_is_not_one_is_refused(self):
+        from rendercheck import cli
+        for stages in ({'no-such-check': 'preview'}, {'joins': 'later'}):
+            with self.assertRaisesRegex(ValueError, 'limits.stages must name a check'):
+                cli.at_stage({'joins'}, {'stages': stages}, 'final')
+
+    def test_the_stages_do_not_move_any_checks_pin(self):
+        from rendercheck import pins
+        cfg = config.load(LIMITS)
+        before = pins.check_pins(cfg)
+        self.assertEqual(pins.check_pins({**cfg, 'stages': {name: 'final' for name in before}}), before)
+
+
 class SpellingFixes(Base):
     def test_a_misheard_name_is_corrected_with_its_punctuation_kept(self):
         write_video(self.path('p.mp4'), moving(6))

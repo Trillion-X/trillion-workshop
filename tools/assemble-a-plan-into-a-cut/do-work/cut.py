@@ -764,22 +764,8 @@ def check_exit(row, completed):
     return code, None
 
 
-CHECK_STAGES = ('preview', 'final')
-
-
-def checks_at(rows, stage):
-    """the rows that run at `stage` ('preview': the cut the person looks at, 540 rows at most; 'final': the cut as delivered). A row
-    names its stage in `stage`: 'preview' runs only on the preview (it does not depend on the picture's size or the delivery encode),
-    'final' only on the final (clip sharpness, file size and rate, encode settings, text size in pixels). A row naming none runs at
-    both, so no row is silently skipped; any other value is refused."""
-    for row in rows:
-        if row.get('stage') not in (None, *CHECK_STAGES):
-            raise Refused(f"check {row.get('id')}: stage must be one of {', '.join(CHECK_STAGES)}, not {row.get('stage')!r}")
-    return [row for row in rows if row.get('stage') in (None, stage)]
-
-
 def run_checks(rows, values, work):
-    """every check row given run on the made cut (all of them, so every report is complete): passed when its exit code is in
+    """every check row run on the made cut (all of them, so every report is complete; a row that checks by stage takes `stage` filled): passed when its exit code is in
     pass_exit_codes (default [0]) and no line of its output holds fail_line_contains; advisory when its exit code is in
     advisory_exit_codes"""
     out = []
@@ -1312,8 +1298,8 @@ def build(req, plan_file, make=True):
         raise Refused(f'{p.slug}: {unfinished} is not a whole cut of {t_start:.3f} s: {whole["why"]}; not moved to {final}')
     values = {'cut': str(unfinished), 'spec': spec['file'], 'overlay': str(overlay), 'timeline': str(od / outs['timeline']),
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
-              'cut_timeline': str(work / 'timeline.json')}
-    checks = run_checks(checks_at(req.get('checks', []), stage), values, work)
+              'cut_timeline': str(work / 'timeline.json'), 'stage': stage}
+    checks = run_checks(req.get('checks', []), values, work)
     took('checks')
     result['checks'] = checks
     failed = [c for c in checks if not c['passed']]
