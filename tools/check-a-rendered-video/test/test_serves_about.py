@@ -107,6 +107,36 @@ class ServesAbout(unittest.TestCase):
         ctx = Context(self.video, {}, config.load(LIMITS), cache_dir=self.dir)
         self.assertEqual(serves_about.needs(ctx), serves_about.EMPTY_SET)
 
+    def told(self, top, bottom, overlays=()):
+        """Two things shown at once: a split of the moving square over itself, rendered as a `top` colour stacked on a `bottom` colour."""
+        cut = os.path.join(self.dir, 'pair.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'color=c={top}:s=160x120:r=30:d=3', '-f', 'lavfi', '-i', f'color=c={bottom}:s=160x120:r=30:d=3',
+                        '-filter_complex', '[0][1]vstack', '-pix_fmt', 'yuv420p', cut], check=True)
+        split = {'id': 'pair', 'kind': 'split', 'layout': 'v', 'frames': 90, 'sources': [{'source': 'mover.mp4', 'in': 0, 'out': 3}, {'source': 'mover.mp4', 'in': 0, 'out': 3}]}
+        edit = {'encode': {'width': 160, 'height': 240, 'fps': '30/1'}, 'spine': {'segments': [split]}, 'image_overlays': list(overlays)}
+        with open(os.path.join(self.dir, 'edit.json'), 'w') as f:
+            json.dump(edit, f)
+        spec = {'clarity': [{'part': 'two at once', 'about': 'which of the two moves is right', 'segments': ['pair'], 'techniques': [{'id': 'marks'}]}]}
+        ctx = Context(cut, spec, config.load(LIMITS), cache_dir=self.dir)
+        with mock.patch.object(serves_about, 'ask', lambda *a: WHOLE):
+            return [f.status for f in self.of(serves_about.run(ctx), 'told-apart')]
+
+    def test_two_things_in_their_natural_colours_with_no_mark_are_not_told_apart(self):
+        self.assertEqual(self.told('0x3060c0', '0xc06030'), ['FAIL'])
+
+    def test_one_side_drained_to_gray_tells_them_apart(self):
+        self.assertEqual(self.told('gray', '0xc06030'), ['INFO'])
+
+    def test_a_different_mark_on_each_side_tells_them_apart(self):
+        marks = [{'image_path': 'marks/cross.png', 'x': 10, 'y': 10, 'width': 30, 'start': 0, 'end': 3},
+                 {'image_path': 'marks/check.png', 'x': 10, 'y': 130, 'width': 30, 'start': 0, 'end': 3}]
+        self.assertEqual(self.told('0x3060c0', '0xc06030', marks), ['INFO'])
+
+    def test_the_same_mark_on_both_sides_does_not_tell_them_apart(self):
+        marks = [{'image_path': 'marks/arrow.png', 'x': 10, 'y': 10, 'width': 30, 'start': 0, 'end': 3},
+                 {'image_path': 'marks/arrow.png', 'x': 10, 'y': 130, 'width': 30, 'start': 0, 'end': 3}]
+        self.assertEqual(self.told('0x3060c0', '0xc06030', marks), ['FAIL'])
+
     def test_ramp_pieces_follow_the_compositor(self):
         ps = serves_about.pieces([{'t': 0, 'speed': 1}, {'t': 1.0, 'speed': 0.5}, {'t': 1.2, 'speed': 0.63}], 2.0, 1.0)
         self.assertEqual([round(p[2], 2) for p in ps], [1.0, 0.5, 0.63])
