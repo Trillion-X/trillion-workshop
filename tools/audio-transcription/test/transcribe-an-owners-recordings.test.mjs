@@ -4,12 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+import { hearingWorkerRequests, compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
 
 // This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
 // no settings file (the engine road), unless a test names its own local_reader. HOME is never read for them.
@@ -336,5 +336,32 @@ test('unproven hearing neither replaces existing transcript rows nor records com
       assert.match(failures,/existing transcript left unchanged/);
       assert.throws(()=>readFileSync(join(state,'done.jsonl'),'utf8'),{code:'ENOENT'});
     } finally {rmSync(state,{recursive:true,force:true});}
+  }
+});
+
+const hearingFixture = script => spawn(process.execPath, ['-e', script], {stdio:['pipe','pipe','ignore']});
+const hearingFixtureQueue = `require('node:readline').createInterface({input:process.stdin}).on('line', l=>{const j=JSON.parse(l);`;
+test('a dead hearing worker rejects current and queued recordings instead of leaving them hanging', {timeout:3000}, async () => {
+  const child=hearingFixture('process.exit(7)'); const hear=hearingWorkerRequests(child);
+  const results=await Promise.allSettled([hear('a','a'),hear('b','b')]);
+  assert.ok(results.every(r=>r.status==='rejected'));
+});
+test('a per-recording model error does not poison the next queued recording', {timeout:3000}, async () => {
+  const child=hearingFixture(hearingFixtureQueue+`console.log(JSON.stringify(j.wav==='bad'?{out:j.out,error:'model error'}:{out:j.out,seconds:1}));});`);
+  try {
+    const hear=hearingWorkerRequests(child);
+    const results=await Promise.allSettled([hear('bad','a'),hear('good','b')]);
+    assert.equal(results[0].status,'rejected');
+    assert.deepEqual(results[1],{status:'fulfilled',value:{out:'b',seconds:1}});
+  } finally {child.stdin.end();}
+});
+test('malformed and foreign hearing output fail without accepting a different recording', {timeout:3000}, async () => {
+  for(const line of ['not json','{"out":"foreign"}']) {
+    const child=hearingFixture(hearingFixtureQueue+`console.log(${JSON.stringify(line)});});`);
+    try {
+      const hear=hearingWorkerRequests(child);
+      await assert.rejects(hear('a','a'),/Invalid|Unexpected/);
+      await assert.rejects(hear('b','b'),/Invalid|Unexpected/);
+    } finally {child.stdin.end();}
   }
 });

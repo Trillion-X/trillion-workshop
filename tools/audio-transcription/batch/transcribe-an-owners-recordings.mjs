@@ -114,6 +114,42 @@ export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, 
 // The tool's own Python environment, made from hearing/requirements.txt (never the system Python); `python` names another.
 export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
 
+// A worker exit or broken response must fail every waiting recording, not leave lanes waiting forever.
+export function hearingWorkerRequests(worker) {
+  let pending = null, stopped = null, chain = Promise.resolve();
+  const stop = error => {
+    if (stopped) return;
+    stopped = error;
+    const job = pending;
+    pending = null;
+    job?.reject(error);
+  };
+  worker.once('error', stop);
+  worker.once('close', (code, signal) => stop(new Error(`Hearing worker closed before a further result (code ${code}, signal ${signal}).`)));
+  worker.stdin.on('error', stop);
+  worker.stdout.on('error', stop);
+  createInterface({ input: worker.stdout }).on('error', stop).on('line', line => {
+    if (stopped) return;
+    let result;
+    try { result = JSON.parse(line); } catch { stop(new Error('Invalid hearing worker response.')); return; }
+    if (!pending || result?.out !== pending.out) { stop(new Error('Unexpected hearing worker result path.')); return; }
+    const job = pending;
+    pending = null;
+    if (result.error) job.reject(new Error(result.error));
+    else job.resolve(result);
+  });
+  return (wav, out) => {
+    const task = chain.then(() => new Promise((resolve, reject) => {
+      if (stopped) { reject(stopped); return; }
+      pending = { out, resolve, reject };
+      try { worker.stdin.write(JSON.stringify({ wav, out }) + '\n', error => { if (error) stop(error); }); }
+      catch (error) { stop(error); }
+    }));
+    chain = task.catch(() => {});
+    return task;
+  };
+}
+
 export async function transcribeRecordings(input, deps = {}) {
   refuseAProgramInTheInput(input);
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
@@ -198,11 +234,11 @@ export async function transcribeRecordings(input, deps = {}) {
   let worker;
   if (!hear) {
     worker = spawn(python, [`${HERE}hearing_queue.py`, model], { stdio: ['pipe', 'pipe', 'inherit'] });
-    const waiting = new Map();
-    createInterface({ input: worker.stdout }).on('line', line => { const r = JSON.parse(line); waiting.get(r.out)?.(r); waiting.delete(r.out); });
-    let chain = Promise.resolve();
-    hear = (wav, out) => (chain = chain.then(() => new Promise(resolve => { waiting.set(out, resolve); worker.stdin.write(JSON.stringify({ wav, out }) + '\n'); })))
-      .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
+    const requestHearing = hearingWorkerRequests(worker);
+    hear = async (wav, out) => {
+      const r = await requestHearing(wav, out);
+      return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds };
+    };
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
