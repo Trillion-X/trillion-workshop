@@ -108,7 +108,7 @@ function readSeen(stateFile) {
 
 // One hash of the working state without reading a file: git status (which paths differ) plus each such path's size and
 // modification time. A new edit, a new file, a deleted file or a changed index entry changes it.
-function workingFingerprint(root) {
+export function workingFingerprint(root) {
   const hash = createHash('sha256');
   const status = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
   hash.update(status);
@@ -320,7 +320,9 @@ function passWithoutLimit(root, { now = new Date(), beforeReset = () => {} } = {
   const stateFile = gitPath(STATE_FILE);
   if (remoteMain === localHead && Object.keys(readMarker(stateFile)).length === 0) {
     const seen = readSeen(stateFile);
-    if (seen !== null && seen.head === localHead && seen.working === workingFingerprint(root)) {
+    // A tracked path missing from disk is work for the pass whatever the last pass saw (Dec 9 2026: four stranded files stayed missing
+    // because the working state matched the one the last pass left, with those four in it, and every later pass returned `current`).
+    if (seen !== null && seen.head === localHead && seen.working === workingFingerprint(root) && git(root, ['ls-files', '--deleted', '-z']) === '') {
       return { ...result, outcome: 'current', head_before: localHead, head_after: localHead, origin: remoteMain, behind_before: 0, behind_after: 0 };
     }
   }
