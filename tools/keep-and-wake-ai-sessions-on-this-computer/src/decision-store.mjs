@@ -294,10 +294,25 @@ export function decisionStore(sql, { transaction, watch = null, written = null, 
   // keeps no logged calls beyond the records named `decision-call:<id>:`; a count of calls never made would read as lost ones.
   const heldRecord = (_type, key) => eeaf.read(key) ?? null;
   const loadedReaders = new WeakMap();
+  // A root that publishes record_keys names the physical key of each logical record it admitted; reads through it follow
+  // that root, so a legacy logical slot or an orphan write never replaces what the root selected. The Workshop's joinLaid
+  // answers { record, loaded } and reads no such map (decide-with-a-method read-data/decision-records.mjs), so the map is
+  // read here, from the root itself.
+  const rootReader = root => {
+    const keys = root?.record_keys && typeof root.record_keys === 'object' ? root.record_keys : {};
+    const physicalOf = key => (Object.hasOwn(keys, key) ? keys[key] : key);
+    const read = (type, key) => {
+      const physical = physicalOf(key);
+      return physical === null ? null : heldRecord(type, physical);
+    };
+    read.key = physicalOf;
+    return read;
+  };
   const laid = (id, value) => {
     const whole = unpackKept(wholeValue(id, value, heldRecord));
     if (!isLaid(whole)) return whole;
-    const { record, read } = joinLaid(id, whole, heldRecord, undefined, { method: true });
+    const { record } = joinLaid(id, whole, heldRecord, undefined, { method: true });
+    const read = rootReader(whole);
     record.answered_steps = itemsIn(read, id, 'answered_steps', whole.counts.answered_steps ?? 0);
     const indexed = Object.hasOwn(whole, 'record_keys') || whole.fields_in_parts?.includes('record_keys');
     record.call_count = indexed ? whole.call_count ?? 0 : eeaf.ids('decision-call', { prefix: `decision-call:${id}:` }).length;
@@ -311,7 +326,7 @@ export function decisionStore(sql, { transaction, watch = null, written = null, 
       if (bound) return laid(id, bound(id.startsWith(`${STEP}:`) ? STEP : CALL, id));
       const owner = partOwner(id);
       const root = owner && eeaf.read(owner);
-      const read = root && isLaid(root) ? joinLaid(owner, root, heldRecord, [], { method: false }).read : heldRecord;
+      const read = root && isLaid(root) ? rootReader(root) : heldRecord;
       return laid(id, read(id.startsWith(`${STEP}:`) ? STEP : CALL, id));
     } catch (error) { const plain = refused(error, id); if (named || plain === error) throw plain; return null; }
   };
