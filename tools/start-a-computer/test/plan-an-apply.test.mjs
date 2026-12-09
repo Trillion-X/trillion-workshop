@@ -66,9 +66,9 @@ test('a file that differs is planned as written and its unit as restarted, the o
 test('readsOnly sends the apply\'s reads and holds back every write, redirect, download and restart', async () => {
   const { run, sent } = computer({ '/etc/example': 'x\n' });
   const reads = readsOnly(run);
-  for (const command of ["if [ -f '/etc/example' ]; then cat '/etc/example'; else exit 3; fi", "test -x '/usr/bin/node'", "systemctl is-active --quiet 'example.service' || exit 3", "dpkg -s 'curl' >/dev/null 2>&1 || exit 3", "docker inspect --type container -f '{{.State.Status}}' 'old-build' >/dev/null 2>&1 || exit 3", "[ \"$(cat '/etc/cap.conf' 2>/dev/null)\" = 'x' ] || exit 3"]) await reads.run(null, command);
+  for (const command of ["if [ -f '/etc/example' ]; then cat '/etc/example'; else exit 3; fi", "test -x '/usr/bin/node'", "systemctl is-active --quiet 'example.service' || exit 3", "systemctl is-failed --quiet 'example.service' || exit 3", "dpkg -s 'curl' >/dev/null 2>&1 || exit 3", "docker inspect --type container -f '{{.State.Status}}' 'old-build' >/dev/null 2>&1 || exit 3", "[ \"$(cat '/etc/cap.conf' 2>/dev/null)\" = 'x' ] || exit 3"]) await reads.run(null, command);
   for (const command of ["cat > '/etc/example'", "test -d /x && rm -rf -- '/x'", "systemctl restart 'example.service'", "if [ -f '/a' ]; then curl -fsS https://example.test; fi", "cp -p '/a' '/b'", 'sh -s -- {}', "docker rm -f 'old-build'"]) assert.equal(await reads.run(null, command), '');
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 7);
   assert.equal(reads.notRun.length, 7);
 });
 
