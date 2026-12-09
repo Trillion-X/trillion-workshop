@@ -52,12 +52,16 @@ export function dnsClient(token, { fetchImpl = fetch, provider, call }) {
  * as the engine's tools:run of `<host>/<name>` at the provider's address (the engine signs in and refreshes the connection). The
  * tool's structured result is read, or its text parsed as JSON. A refusal names the tool, never the answer. */
 function engineClient({ provider, call }) {
-  const declared = new Set(Object.values(provider.requests).map(asked => asked.body_template?.name));
+  const declared = new Map(Object.values(provider.requests).map(asked => [asked.body_template?.name, asked.via]));
   const host = new URL(provider.base).host;
   return async function request(method, path, body) {
     if (method !== 'POST' || path !== '' || !declared.has(body?.name)) throw Error(`The ${provider.name} operation was refused.`);
+    // A server that runs its tools through wrapper tools (`via`: catalog_execute_read, found by its catalog_discover) is called
+    // at the wrapper with the tool's name and arguments; a server that lists its tools itself is called at the tool.
+    const via = declared.get(body.name);
+    const run = via ? { tool: `${host}/${via}`, input: { tool: body.name, arguments: body.arguments ?? {} } } : { tool: `${host}/${body.name}`, input: body.arguments ?? {} };
     let answer;
-    try { answer = await call({ address: provider.base, tool: `${host}/${body.name}`, input: body.arguments ?? {} }); } catch (error) { if (error?.from_a_step) throw error; throw Error(`${provider.name} did not answer ${body.name}.`); }
+    try { answer = await call({ address: provider.base, ...run }); } catch (error) { if (error?.from_a_step) throw error; throw Error(`${provider.name} did not answer ${body.name}.`); }
     const result = answer?.result;
     if (!result || result.isError) throw Error(`${provider.name} refused ${body.name}.`);
     if (result.structuredContent !== undefined) return result.structuredContent;
