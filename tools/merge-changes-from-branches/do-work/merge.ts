@@ -61,7 +61,7 @@ export type Answer = {
   thing?: string; ref?: string; sequence?: number; version?: string | null; parents?: string[];
   conflicts?: Conflict[]; conflict_ref?: string;
   refused?: { why: string; rule?: string; check?: string; failing?: Json[] };
-  stale?: { expected: number; found: number; found_head: string | null };
+  stale?: { expected: number; found: number; found_head: string | null; parent?: string | null };
   resolver?: string;
   wrote?: { versions: number; statements: number; rows: number };
   read_back?: { ref_head: string | null; things_head: string | null; landed: boolean };
@@ -503,6 +503,11 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
         why: 'The review note must name a video identity in the version’s files and the exact run and edit step.',
       } };
     }
+  }
+  // A writer that names the version it was made from (parent) is a fast-forward only: when the ref has moved on, nothing is
+  // written and the answer names the head it found (Dec 9 2026, T20-10: a version made from an older edit must not land on top).
+  if (ask.parent !== undefined && (ask.parent ?? null) !== state.head) {
+    return { status: 'stale', thing: ask.thing, ref, stale: { expected: state.sequence, found: state.sequence, found_head: state.head, parent: ask.parent }, wrote: { versions: 0, statements: 0, rows: 0 } };
   }
   const parents = state.head ? [state.head] : [];
   const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents, note: ask.note ?? {} };
