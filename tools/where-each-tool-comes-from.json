@@ -625,7 +625,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source",
-        "commit": "0bde0806875c9d907003d77cc46b56d942786e2b"
+        "commit": "8d9045e1ff6355c71ab538e12f59759163208358"
       },
       "synced": true,
       "projection": {
@@ -635,8 +635,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source"
       },
-      "copied_at_commit": "0bde0806875c9d907003d77cc46b56d942786e2b",
-      "copied_at_files_blake3": "817ddd5c2536965757894a3a23b9da5b99b1c36d18a02d17fedf24018bbdc08e",
+      "copied_at_commit": "8d9045e1ff6355c71ab538e12f59759163208358",
+      "copied_at_files_blake3": "113cadef86e5638f307d7c07e6f5a22e55819522b0b742ea1f2d63e8f7d4c9fa",
       "files": {
         "README.md": "21777897e49b3b7240813191bd84891678b64fc5d9719e4fd15f9582ae00c4a1",
         "do-work/follow.ts": "cd5099bceafc6c95b876dd4a0a41cbc5d58df15aa3eb63a48b58edad18ec1d93",
@@ -652,7 +652,7 @@
         "test/classify.test.ts": "2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07",
         "test/closure-and-local-edit.test.ts": "cf498ad81252cae003578e676ed6169e086fd1d69aa478b94407835714e048fd",
         "test/fixtures.ts": "d17794f7bb7978ae501c30649a1839aae70e4c99159fbfc42fb6e33e7c6e5bf0",
-        "test/follow.test.ts": "fbd13db2b08eed45e0feac8de2a2158479401f16955c7f5613e852d24bede27f",
+        "test/follow.test.ts": "7d7ee45c4399a38064586fee1e03ec6d4f22c52a42ba7f9f1cf7a51451722830",
         "test/git-access.test.ts": "dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
         "test/golden.test.ts": "861d549fa0abf431ae55334cab984a59c928895af2b6ca52bfc8ef3c44c0feb1",
         "test/left-out-tests.test.ts": "1c0378d5209cac10286e44de3e60ed3dba104ea53d7723332681565d161bb95b",
