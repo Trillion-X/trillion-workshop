@@ -128,6 +128,7 @@ test('an old voice row naming a retired engine is said with the clone engine, fr
   assert.equal(asked[0].say.reference_text, 'I said this.');
   assert.deepEqual(asked[0].say.delivery_contract, cloneEngine(settings).delivery_contract);
   assert.equal(made.engine, 'ming3-tts-tiny');
+  assert.equal(made.voice_model, 'mlx-community/Ming-3.0-tts-tiny-bf16', 'every made sound records the model that made it, the one the grade rule one-voice-model-is-ming-tiny-with-sound-tags reads');
   assert.equal(made.voice.id, 'own-old');
   // When the clone engine cannot say it, strict narration fails with why and no other clone model is ever asked.
   const tried = [];
@@ -163,6 +164,17 @@ test('when no voice can be made the answer is an error with every reason, so the
     /No voice could be made on this computer: neutral: mlx-community\/Kokoro-82M-bf16 cannot run here/);
   await assert.rejects(sayHere({ text: '  ', out: path.join(folder, 'none.wav') }, { settings, ask: modelFor() }), /Give the words to say\./);
   await assert.rejects(sayHere({ text: 'x'.repeat(settings.longest_text + 1), out: path.join(folder, 'none.wav') }, { settings, ask: modelFor() }), /split it/);
+});
+
+test('every sound records the voice model that made it: the engine\'s own model, a clone_model override as given, a shared voice\'s own model', async () => {
+  const ming = await sayHere({ text: 'Plain words.', out: path.join(folder, 'model-ming.wav') }, { settings, person: personWithOwn(), ask: modelFor() });
+  assert.equal(ming.voice_model, cloneEngine(settings).model);
+  const other = await sayHere({ text: 'Plain words.', clone_model: 'mlx-community/Some-Other-TTS', out: path.join(folder, 'model-other.wav') }, { settings, person: personWithOwn(), ask: modelFor() });
+  assert.equal(other.voice_model, 'mlx-community/Some-Other-TTS', 'a candidate model being compared is recorded as it was asked, never as the engine\'s own');
+  const stock = await sayHere({ text: 'Plain words.', out: path.join(folder, 'model-stock.wav') }, { settings, ask: modelFor() });
+  assert.equal(stock.voice_model, settings.engines.find(engine => engine.takes === 'speaker').model);
+  const said = await say({ text: 'Plain words.' }, {}, { settings, ask: modelFor(), outputFolder: path.join(folder, 'model-kept') });
+  assert.equal(said.voice_model, stock.voice_model, 'tool:say-with-a-voice-model answers the model beside the engine');
 });
 
 test('tool:say-with-a-voice-model hands exact bytes to the original-result-bound output owner and reads no store', async () => {

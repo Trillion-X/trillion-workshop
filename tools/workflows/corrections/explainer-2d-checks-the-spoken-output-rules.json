@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "recipe": "workflow:make-a-2d-explainer-video",
+  "why": "The speech this step makes or keeps is checked against the owner's spoken-output grade rules (grade_rule:one-voice-model-is-ming-tiny-with-sound-tags: every speech file is made by Ming-3.0-TTS Tiny BF16, so the voice_model its row records is mlx-community/Ming-3.0-tts-tiny-bf16), Dec 9 2026. The rule reads facts.voice_model of kept speech rows, which tool:say-with-a-voice-model now answers beside its engine; the step carries the same judge-database-rules check the film step carries for what it made or kept, so a take made with any other model refuses the step.",
+  "source_key": "explainer_2d_checks_the_spoken_output_rules",
+  "steps": [
+    {
+      "step": "voice",
+      "original_step_sha256": "81d342b29e2e1f99f126f7ff63c0fe2f7b61fc3cbda54ed2b002068c17ca2c39",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [],
+          "value_after": [
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks"
+          ],
+          "value_before": [],
+          "value_after": [
+            "The owner's active grade_rule rows for spoken output (a row whose reads.sql names a database, such as grade_rule:one-voice-model-is-ming-tiny-with-sound-tags, which reads the voice_model every kept speech take records), run through the Workshop's judge-database-rules over the owner's database, report no finding and no refused rule for the speech this step made or kept; a take that records any other voice model is a finding and refuses this step"
+          ]
+        }
+      ],
+      "corrected_step_sha256": "29c99b2ad34cbdbbee7566d8c5a030b03bb0a449018164398da3170829253b10"
+    }
+  ]
+}

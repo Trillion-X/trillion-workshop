@@ -73,3 +73,19 @@ value set or removed after its current value is compared). Applied by the same
   command and gated at their stage before publish; they are never dropped.
 Why (Dec 9 2026): a short cut whose every measured check passed was refused at its checks by a list read from another
 database, a "nothing of this kind" check written as failed, and a check only the person can answer.
+
+Spoken output and its one voice model (Dec 9 2026). `grade_rule:one-voice-model-is-ming-tiny-with-sound-tags` reads
+`facts.voice_model` of kept speech rows and refuses any model but `mlx-community/Ming-3.0-tts-tiny-bf16`.
+`tool:say-with-a-voice-model` (and `say-lines.mjs`, `say-lines-until-heard.mjs`) now answer `voice_model`, the model id that made
+the sound, beside `engine`. Records of the `changes` form (a record may name `inside`, a workflow the recipe carries in its
+`uses`, and a path may go through a list by position, such as `config.input.argv.2`):
+- `speech-says-record-their-model-and-check-it.json` (workflow:say-a-script-in-his-own-voice): the three `line-kept` steps of its
+  per-line workflow dropped the engine, voice, model and day the tool answered (the items reaching `keep-clips` held only file,
+  text, timing and read-back), so a kept clip's row had to be written by hand; they now hand on `engine`, `voice`, `voice_model`,
+  `produced_by` and `made_on`, the `join` of a line said in parts keeps `voice_model`, and `keep-clips` names the check.
+- `film-checks-the-spoken-output-rules.json` (workflow:make-one-piece-film, `film` and `film#again`): the check names the rules
+  whose `reads.sql` names a database, and the voice_line row is written with `facts.voice_model` as the said line carries it.
+- `explainer-2d-`, `explainer-stickman-`, `explainer-map-` and `explainer-personalised-checks-the-spoken-output-rules.json`: the
+  voice step of each explainer-video workflow (`speak` and `speak#again` in the personalised one) carries the same check.
+All apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`. The check's decision is
+`tools/page-critic/do-work/judge-database-rules.mjs`: the rule's own SQL is run in the owner's database and `fails_when` decides.

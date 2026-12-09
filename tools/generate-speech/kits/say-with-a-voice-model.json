@@ -209,7 +209,7 @@
         }
       },
       "given": "From tools/generate-speech/test/speak.test.mjs (the tool:say-with-a-voice-model test, with the speech model stood in by a stub that writes 2.5 seconds): a fresh account whose place car has speed 3 and whose voices list holds only the shared voice neutral.",
-      "hands_back": "{\"file\":\"1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"name\":\"/Voice/Said/2030-01-01 09-30-00 A calm neutral voice.wav\",\"seconds\":2.5,\"sample_rate\":24000,\"took_seconds\":0.4,\"voice\":{\"id\":\"neutral\",\"label\":\"A calm neutral voice\"},\"engine\":\"kokoro\",\"produced_by\":\"Kokoro 82M on this computer\",\"passed_over\":[],\"speed\":3,\"text\":\"Three stores said yes.\"} (the name carries the time of the run; a real run answers its own file identity and length). With place moon it answers the error \"There is no place moon. The places are ...\"."
+      "hands_back": "{\"file\":\"1f:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"name\":\"/Voice/Said/2030-01-01 09-30-00 A calm neutral voice.wav\",\"seconds\":2.5,\"sample_rate\":24000,\"took_seconds\":0.4,\"voice\":{\"id\":\"neutral\",\"label\":\"A calm neutral voice\"},\"engine\":\"kokoro\",\"voice_model\":\"mlx-community/Kokoro-82M-bf16\",\"produced_by\":\"Kokoro 82M on this computer\",\"passed_over\":[],\"speed\":3,\"text\":\"Three stores said yes.\"} (the name carries the time of the run; a real run answers its own file identity and length). With place moon it answers the error \"There is no place moon. The places are ...\"."
     }
   ],
   "pour": {
