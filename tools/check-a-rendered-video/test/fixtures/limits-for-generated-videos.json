@@ -420,6 +420,16 @@
     "lighter_min_diff": 10,
     "darker_min_diff": 60
   },
+  "comparison_sync": {
+    "max_frames": 1,
+    "python": "python3",
+    "checkpoint": "/models/pose.pt",
+    "shell": null,
+    "device": "cpu",
+    "height": 640,
+    "min_speed": 0.2,
+    "min_arc": 0.65
+  },
   "movement": {
     "pad_px": 12,
     "land_s": 0.5,
