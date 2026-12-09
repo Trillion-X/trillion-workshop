@@ -63,3 +63,23 @@ test('absolute and repository-escaping manifest paths are refused before destina
     assert.equal(existsSync(join(project,'root')),false);
   }
 });
+
+test('a copied workspace preserves inherited dependencies and glob membership through cross-root relocation', async () => {
+  const files = world();
+  files['tools/shared/Cargo.toml'] = '[workspace]\nresolver="2"\nmembers=["crates/*"]\n[workspace.package]\nversion="0.1.0"\nedition="2021"\n[workspace.dependencies]\nleaf={package="leaf-dep",path="../../crates/leaf"}\n';
+  files['tools/shared/crates/helper/Cargo.toml'] = '[package]\nname="shared-helper"\nversion.workspace=true\nedition.workspace=true\n[dependencies]\nleaf.workspace=true\n';
+  const {repo,commit}=makeRepo(files);
+  const project=emptyProject();
+  const result=await add({project,tool:'root',from:makeRegistry(repo,commit,['root']),prepare:false});
+  assert.deepEqual(result.refused,[]);
+  assert.deepEqual(result.added.map(x=>x.tool).sort(),['leaf','root','shared']);
+  const workspace=join(project,'shared','Cargo.toml');
+  assert.match(readFileSync(workspace,'utf8'),/path="\.\.\/leaf"/);
+  assert.match(readFileSync(workspace,'utf8'),/members=\["crates\/\*"\]/);
+  assert.match(readFileSync(join(project,'shared','crates','helper','Cargo.toml'),'utf8'),/leaf\.workspace=true/);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['leaf-dep','outer-tool','shared-helper']);
+  const member=metadata.packages.find(p=>p.name==='shared-helper');
+  assert.equal(member.version,'0.1.0');
+  assert.equal(member.edition,'2021');
+});
