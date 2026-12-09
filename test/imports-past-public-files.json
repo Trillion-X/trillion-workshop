@@ -825,12 +825,12 @@
     {
       "from": "tools/build-and-send-a-sales-contract/web/src/workspace/contract-builder-data.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/focus.json",
-      "to": "tools/workspace-screens/web/src/workspace/focus.json"
+      "to": "tools/keep-goals-and-focus/web/src/workspace/focus.json"
     },
     {
       "from": "tools/build-and-send-a-sales-contract/web/src/workspace/contract-builder-data.ts",
       "spec": "../../../../workspace-screens/web/src/workspace/pursuit-list.mjs",
-      "to": "tools/workspace-screens/web/src/workspace/pursuit-list.mjs"
+      "to": "tools/keep-goals-and-focus/web/src/workspace/pursuit-list.mjs"
     },
     {
       "from": "tools/build-and-send-a-sales-contract/web/src/workspace/private-deal-page.tsx",

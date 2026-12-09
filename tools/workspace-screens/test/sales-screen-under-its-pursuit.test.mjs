@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { offeredScreens } from '../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 import { pursuitNavigationRows } from '../web/src/workspace/pursuit-navigation-rows.mjs';
-import { pursuitsFromNames } from '../web/src/workspace/pursuit-list.mjs';
+import { pursuitsFromNames } from '../../keep-goals-and-focus/web/src/workspace/pursuit-list.mjs';
 import { partsOf } from '../web/src/workspace/pursuit-parts.ts';
 
 const built = offeredScreens().surfaces;

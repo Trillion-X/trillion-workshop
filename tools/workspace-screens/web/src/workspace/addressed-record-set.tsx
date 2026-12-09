@@ -8,7 +8,7 @@ import { RecordSet, type RecordSetAnswer, type RecordSetKept } from '../../../..
 import { ScreenState } from '../../../../ui/show/screen-state';
 import { Container } from '../../../../ui/show/container';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
-import { focusPathFor } from './scope-focus';
+import { focusPathFor } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 

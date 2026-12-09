@@ -85,7 +85,7 @@ import type { RuleBuilderFact, RuleBuilderOption, RuleBuilderProblem, RuleBuilde
 import { later, lazyPart } from '../../../../ui/show/load-later/later';
 import { contentTypeOf, familyOf, filePicture, previewFor } from '../../../../show-any-file-as-itself/web/src/workspace/file-picture';
 import { mediaPreviewContent } from '../../../../ui/show/media-preview';
-import spaceKinds from './space-kinds.json';
+import spaceKinds from '../../../../keep-goals-and-focus/web/src/workspace/space-kinds.json';
 import spaceActions from './space-actions.json';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { itemAddressOf, replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
@@ -96,7 +96,7 @@ import spaceSettings from '../space-settings.json';
 import reactionChoices from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/reactions.json';
 import type { Reaction } from '../../../../ui/show/reactions/ReactionRow';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
-import { focusOn } from './scope-focus';
+import { focusOn } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { PlanNeeded, postJson, postJsonByKey, putJson, readAnswer, readJson, readListing } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { sendQuietly } from '../../../../records-door/show/quiet-writes';
 import { mountSpacesPlanGate } from './spaces-plan-gate';

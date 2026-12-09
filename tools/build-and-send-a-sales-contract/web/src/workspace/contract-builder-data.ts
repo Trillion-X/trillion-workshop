@@ -5,10 +5,10 @@
 // its sender (email_sender). Every read is one tool:run-sql-in-my-database call through the door, with a statement
 // time limit. The builder keeps its draft in the screen; nothing here saves a contract.
 
-import focusWords from '../../../../workspace-screens/web/src/workspace/focus.json';
+import focusWords from '../../../../keep-goals-and-focus/web/src/workspace/focus.json';
 import { postJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
-import { pursuitsFromNames } from '../../../../workspace-screens/web/src/workspace/pursuit-list.mjs';
+import { pursuitsFromNames } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-list.mjs';
 
 const STATEMENT_MS = 5000;
 const SQL_TOOL = 'tool:run-sql-in-my-database';

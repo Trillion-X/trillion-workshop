@@ -11,7 +11,7 @@
 //   2. Only the pursuit the focus names shows parts; `partsOf` answers null for every other pursuit. The focus is passed
 //      in, so this module reads nothing and a test can drive it.
 
-import spaceKinds from './space-kinds.json' with { type: 'json' };
+import spaceKinds from '../../../../keep-goals-and-focus/web/src/workspace/space-kinds.json' with { type: 'json' };
 
 export type PursuitScreen = Record<string, unknown> & { id: string; in_pursuit?: unknown };
 

@@ -26,7 +26,7 @@
 import firstAnswers from './first-answers.json' with { type: 'json' };
 import settings from './screen-catalog.json' with { type: 'json' };
 import { oneRowPerId } from './one-row-per-id.mjs';
-import { pursuitsFromNames } from './pursuit-list.mjs';
+import { pursuitsFromNames } from '../../../../keep-goals-and-focus/web/src/workspace/pursuit-list.mjs';
 
 export const SCREEN_CATALOG_READS = Object.freeze({
   viewer: firstAnswers.paths.viewer,

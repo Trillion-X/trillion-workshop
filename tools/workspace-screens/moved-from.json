@@ -1824,7 +1824,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/focus.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/focus.json",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/focus.json",
       "source_identity": "1f:98fe0949f05d959e3e79c02f49c0f1dddcd390baaf340d373d3507e0e45dfa9b",
       "identity": "1f:98fe0949f05d959e3e79c02f49c0f1dddcd390baaf340d373d3507e0e45dfa9b",
       "found_by": "byte copy"
@@ -2931,7 +2931,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/scope-focus.ts",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/scope-focus.ts",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/scope-focus.ts",
       "source_identity": "1f:dc83e83a41789927e983b799865108b3d0b4f2d1a8deb3c7297704fa0f523b87",
       "identity": "1f:dc83e83a41789927e983b799865108b3d0b4f2d1a8deb3c7297704fa0f523b87",
       "found_by": "byte copy"
@@ -3363,7 +3363,7 @@
       "source": "Trillion-X/trillion-apps",
       "from": "web/src/workspace/space-kinds.json",
       "commit": "a89474c0211e2353c9ce96b8c21fc21ee9021f91",
-      "to": "tools/workspace-screens/web/src/workspace/space-kinds.json",
+      "to": "tools/keep-goals-and-focus/web/src/workspace/space-kinds.json",
       "source_identity": "1f:927018bbef9049983275195829246f47117afbbe9197bffb44b2284d5000c0e5",
       "identity": "1f:927018bbef9049983275195829246f47117afbbe9197bffb44b2284d5000c0e5",
       "found_by": "byte copy"

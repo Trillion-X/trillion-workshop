@@ -63,7 +63,7 @@ import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agent
 import { addressOpener } from './address-open.mjs';
 import { takeSpaceInviteAfterCheckout } from './pending-space-invite.mjs';
 import { offeredScreens, startScreenRecords, type ScreenRow as Row } from './offered-screens';
-import { onFocusChange } from './scope-focus';
+import { onFocusChange } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS, screenCatalogWords } from './screen-catalog.mjs';
 import { aloneRow, startAlone } from './alone-page';
 import { leaveHost, standForHost } from './host-channel';

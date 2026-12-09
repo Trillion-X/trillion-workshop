@@ -21,7 +21,7 @@ import { oneRowPerId } from './one-row-per-id.mjs';
 import { pursuitNavigationRows } from './pursuit-navigation-rows.mjs';
 import { conversationNavigationRows } from './conversation-navigation-rows.mjs';
 import { partsOf } from './pursuit-parts';
-import { focusNow } from './scope-focus';
+import { focusNow } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 
 export type ScreenRow = Record<string, unknown> & { id: string };
 

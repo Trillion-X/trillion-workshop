@@ -20,7 +20,7 @@
 
 import * as React from 'react';
 import { RecordSet, type RecordSetAnswer, type RecordSetKept } from '../../../../ui/show/record-views/record-set';
-import { focusPathFor } from './scope-focus';
+import { focusPathFor } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { BreadcrumbSteps } from '../../../../ui/show/breadcrumb/mount-breadcrumb';
 import { Container } from '../../../../ui/show/container';
 import { ScreenState, mountScreenState, useScreenLoad } from '../../../../ui/show/screen-state';

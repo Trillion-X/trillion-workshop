@@ -630,5 +630,11 @@
         }
       }
     }
+  ],
+  "public": [
+    "web/src/workspace/scope-focus.ts",
+    "web/src/workspace/focus.json",
+    "web/src/workspace/space-kinds.json",
+    "web/src/workspace/pursuit-list.mjs"
   ]
 }

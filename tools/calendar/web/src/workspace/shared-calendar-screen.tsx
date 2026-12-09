@@ -40,7 +40,7 @@ import { postJson, postJsonByKey, readJson } from '../../../../send-requests-to-
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';
 import { recordFilter } from '../../../../formula-engine/show/record-filter';
 import { onStoreChange } from '../../../../records-door/show/store-changes';
-import { focusChoices, focusNow, onFocusChange, type Dimension } from './scope-focus';
+import { focusChoices, focusNow, onFocusChange, type Dimension } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { openAddress, openScreen, openScreenOn } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { readSavedLabels, readWorkspacePreference, writeWorkspacePreference, writeConfirmedWorkspacePreference } from '../../../../records-door/show/records';
 import { runCalendarBatchRemoval } from './calendar-batch-actions.mjs';
