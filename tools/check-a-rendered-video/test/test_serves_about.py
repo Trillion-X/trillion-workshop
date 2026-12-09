@@ -137,6 +137,34 @@ class ServesAbout(unittest.TestCase):
                  {'image_path': 'marks/arrow.png', 'x': 10, 'y': 130, 'width': 30, 'start': 0, 'end': 3}]
         self.assertEqual(self.told('0x3060c0', '0xc06030', marks), ['FAIL'])
 
+    def told_by_span(self, top, bottom, marks=()):
+        """Two things shown at once in a video with no composition edit (an animated explainer): the part gives its span and cells."""
+        cut = os.path.join(self.dir, 'explainer.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'color=c={top}:s=160x120:r=30:d=3', '-f', 'lavfi', '-i', f'color=c={bottom}:s=160x120:r=30:d=3',
+                        '-filter_complex', '[0][1]vstack', '-pix_fmt', 'yuv420p', cut], check=True)
+        part = {'part': 'two at once', 'about': 'which of the two answers is right', 'span': [0.5, 2.5],
+                'cells': [{'x': 0, 'y': 0, 'w': 160, 'h': 120}, {'x': 0, 'y': 120, 'w': 160, 'h': 120}], 'marks': list(marks), 'techniques': [{'id': 'marks'}]}
+        ctx = Context(cut, {'clarity': [part]}, config.load(LIMITS), cache_dir=self.dir)
+        self.assertIsNone(serves_about.needs(ctx))
+        found = serves_about.run(ctx)
+        self.assertTrue([f for f in self.of(found, 'serves') if f.data.get('no_edit')])
+        return [f.status for f in self.of(found, 'told-apart')]
+
+    def test_a_part_placed_by_span_in_natural_colours_with_no_mark_is_not_told_apart(self):
+        self.assertEqual(self.told_by_span('0x3060c0', '0xc06030'), ['FAIL'])
+
+    def test_a_part_placed_by_span_with_one_side_gray_is_told_apart(self):
+        self.assertEqual(self.told_by_span('gray', '0xc06030'), ['INFO'])
+
+    def test_a_part_placed_by_span_with_its_renderers_marks_on_each_side_is_told_apart(self):
+        marks = [{'image_path': 'cross.png', 'x': 10, 'y': 10, 'width': 30, 'start': 0, 'end': 3},
+                 {'image_path': 'check.png', 'x': 10, 'y': 130, 'width': 30, 'start': 0, 'end': 3}]
+        self.assertEqual(self.told_by_span('0x3060c0', '0xc06030', marks), ['INFO'])
+
+    def test_a_part_placed_by_segments_still_needs_its_edit(self):
+        ctx = Context(self.video, {'clarity': [{'about': 'x', 'segments': ['move'], 'techniques': [{'id': 't'}]}]}, config.load(LIMITS), cache_dir=self.dir)
+        self.assertIn('no composition edit', serves_about.needs(ctx))
+
     def test_ramp_pieces_follow_the_compositor(self):
         ps = serves_about.pieces([{'t': 0, 'speed': 1}, {'t': 1.0, 'speed': 0.5}, {'t': 1.2, 'speed': 0.63}], 2.0, 1.0)
         self.assertEqual([round(p[2], 2) for p in ps], [1.0, 0.5, 0.63])
