@@ -33,7 +33,8 @@
         "tools/add-a-tool-to-a-project/test/runtime-closure.test.ts",
         "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
         "test/source-program-uses.test.mjs",
-        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts"
+        "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts",
+        "test/pinned-files.test.mjs"
       ],
       "seconds": 300
     },
