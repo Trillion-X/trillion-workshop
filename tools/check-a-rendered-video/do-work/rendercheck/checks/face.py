@@ -33,9 +33,10 @@ def detect(gray):
 
 
 def face_box(ctx):
-    """Median face box as fractions of the frame (x0, y0, x1, y1), the number of frames that found one, frames sampled."""
+    """Median face box as fractions of the frame (x0, y0, x1, y1), the number of frames that found one, frames sampled. Frames are sampled at the
+    video's own aspect within the detect_width x detect_height budget (media.detect_size)."""
     c = ctx.cfg['face']
-    w, h = c['detect_width'], c['detect_height']
+    w, h = media.detect_size(ctx.info, c['detect_width'], c['detect_height'])
     frames = media.frames(ctx.preview, w, h, 'gray', vf_pre=f'fps={c["sample_fps"]},')
     found = []
     for g in frames:
