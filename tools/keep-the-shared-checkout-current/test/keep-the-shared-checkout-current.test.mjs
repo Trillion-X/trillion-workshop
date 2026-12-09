@@ -155,6 +155,57 @@ test('HEAD moving during the pass stops it, and the rescue ref keeps the working
   assert.equal(git(env.shared, ['show', `${result.rescue_ref}:a.txt`]), 'a mine');
 });
 
+test('a fetch by another process during the pass does not carry HEAD past the commit the pass classified', () => {
+  // Dec 9 2026: a pass takes minutes, and other processes fetch while it reads files. `reset --mixed origin/main` took the name at
+  // reset time, so a path origin added in between was in the index and written by nobody.
+  const env = setup();
+  const first = publish(env, { 'first-new.txt': 'first\n' }, 'add first');
+  const second = [];
+  const result = keepCurrent(env.shared, {
+    now: LATER(),
+    beforeReset: () => {
+      second.push(publish(env, { 'second-new.txt': 'second\n' }, 'add second'));
+      git(env.shared, ['fetch', '-q', 'origin']);
+    },
+  });
+  assert.equal(result.outcome, 'ran');
+  assert.equal(result.origin, first);
+  assert.equal(git(env.shared, ['rev-parse', 'HEAD']), first);
+  assert.equal(read(env, 'first-new.txt'), 'first\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+  assert.equal(result.behind_after, 1);
+  keepCurrent(env.shared, { now: LATER() });
+  assert.equal(git(env.shared, ['rev-parse', 'HEAD']), second[0]);
+  assert.equal(read(env, 'second-new.txt'), 'second\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a new file on origin with a loose identical copy on disk is on disk and clean after the move', () => {
+  const env = setup();
+  publish(env, { 'tools/new/part.json': '{"loose":"copy"}\n' }, 'add new tool');
+  write(env.shared, { 'tools/new/part.json': '{"loose":"copy"}\n' });
+  age(join(env.shared, 'tools/new/part.json'));
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(result.outcome, 'ran');
+  assert.equal(read(env, 'tools/new/part.json'), '{"loose":"copy"}\n');
+  assert.deepEqual(result.removal_entries, []);
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
+test('a tracked path missing from disk, with the bytes HEAD and origin share, is written by the next pass', () => {
+  // The state a skewed move left: the index holds the path, nothing wrote it, and it read as "deleted here" for ever.
+  const env = setup();
+  publish(env, { 'tools/new/part.json': 'new\n' }, 'add new tool');
+  git(env.shared, ['fetch', '-q', 'origin']);
+  git(env.shared, ['reset', '-q', '--mixed', 'origin/main']);
+  assert.equal(existsSync(join(env.shared, 'tools/new/part.json')), false);
+  assert.equal(git(env.shared, ['status', '--porcelain']), 'D tools/new/part.json');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.deepEqual(result.updated, ['tools/new/part.json']);
+  assert.equal(read(env, 'tools/new/part.json'), 'new\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
 test('commits not on origin are saved in the rescue ref and reported', () => {
   const env = setup();
   write(env.shared, { 'local.txt': 'local\n' });

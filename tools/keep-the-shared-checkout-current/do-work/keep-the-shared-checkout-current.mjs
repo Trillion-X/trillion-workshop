@@ -262,8 +262,8 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const origin = git(root, ['rev-parse', 'origin/main']).trim();
   result.head_before = head;
   result.origin = origin;
-  result.behind_before = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
-  result.local_commits = git(root, ['rev-list', 'origin/main..HEAD']).split('\n').filter(Boolean);
+  result.behind_before = Number(git(root, ['rev-list', '--count', `HEAD..${origin}`]).trim());
+  result.local_commits = git(root, ['rev-list', `${origin}..HEAD`]).split('\n').filter(Boolean);
 
   // Step 1: the whole working state, as a local ref, only when it differs from the newest rescue ref. Working bytes win
   // over the real index. Rescue refs that hold nothing the others and origin lack are removed; the newest is always kept.
@@ -314,7 +314,10 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
     // Clean: the bytes are HEAD's, a skipped pass's, or an older version of this path that origin's history holds (a stale
     // copy left by a reset). Someone's edit is none of these.
     const known = work !== null && (versions.get(p)?.has(work) === true || work === headOid);
-    const clean = work === headOid || (work !== null && marker[p] === work) || (headOid !== null && known);
+    // A tracked path missing from disk whose bytes HEAD and origin share is a path nothing wrote (a move that left it behind),
+    // not an edit: the working tree is a mirror of origin's main, and the rescue ref of this pass saved the state with the file missing.
+    const unwritten = work === null && headOid !== null && headOid === originOid;
+    const clean = work === headOid || unwritten || (work !== null && marker[p] === work) || (headOid !== null && known);
     if (clean && recent) {
       plan.skip.push({ path: p, why: 'edited in the last 120 s; left for the next pass' });
       if (work !== null) plan.marker[p] = work;
@@ -331,21 +334,23 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   result.skipped.push(...plan.skip);
 
   lap('paths classified');
-  // Step 3: HEAD and the index move to origin/main; the working tree is not touched by this step.
+  // Step 3: HEAD and the index move to the commit step 2 classified against, never to the name origin/main: another process's
+  // fetch moves that name while this pass reads files (a pass takes minutes), and a path origin added in between would be in
+  // the index, written by nobody, and later read as "deleted here" (Dec 9 2026: 24 files, then more with every move).
   beforeReset();
   if (git(root, ['rev-parse', 'HEAD']).trim() !== head) return refuse('HEAD moved during the pass; nothing was reset, the next pass retries', 'stopped');
   // The git-level guard against destructive ref moves in a shared checkout (the control plane's git-ref-guard) lets this one move through
   // by the name it is given here.
-  git(root, ['reset', '-q', '--mixed', 'origin/main'], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
+  git(root, ['reset', '-q', '--mixed', origin], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
 
-  // Step 4: a clean path takes origin's bytes, if it still holds the bytes classified above.
+  // Step 4: a clean path takes the classified commit's bytes, if it still holds the bytes classified above.
   for (const u of plan.update) {
     const now2 = workingState(root, [u.path], new Date()).get(u.path).oid;
     if (now2 !== u.was) {
       result.kept.push({ path: u.path, why: 'changed while the pass was running' });
       continue;
     }
-    git(root, ['checkout', 'origin/main', '--', u.path]);
+    git(root, ['checkout', origin, '--', u.path]);
     result.updated.push(u.path);
   }
 
