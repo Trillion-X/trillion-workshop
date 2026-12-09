@@ -7,7 +7,7 @@ import { realpathSync } from 'node:fs';
 // index to origin/main, write the clean paths from origin, and move the clean paths origin deleted into the repository's git folder.
 // Nothing is deleted: a file that cannot be moved stays where it is and is reported.
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,8 @@ const PRUNE_EVERY_MS = 3_600_000;
 const PRUNE_BUDGET_MS = 20_000;
 const STATE_FILE = 'keep-the-shared-checkout-current.json';
 const INDEX_FILE = 'keep-the-shared-checkout-current.index';
-const TIMING_FILE = 'keep-the-shared-checkout-current.timing';
+const REMOVAL_FILE = 'keep-the-shared-checkout-current.removal.json';
+const TIMING_FILE ='keep-the-shared-checkout-current.timing';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
 const GIT_AUTHOR = { GIT_AUTHOR_NAME: 'keep-the-shared-checkout-current', GIT_AUTHOR_EMAIL: 'keep-current@localhost', GIT_COMMITTER_NAME: 'keep-the-shared-checkout-current', GIT_COMMITTER_EMAIL: 'keep-current@localhost' };
 
@@ -187,26 +188,36 @@ function pruneRescueRefs(root, origin, { budgetMs = Infinity } = {}) {
   }
 }
 
-// Every blob id each path had in origin/main's history (each commit that changed it, both sides), as path -> Set of blob
-// ids. One raw log of the whole history: it is fast, and it is read once for every candidate.
+// Every blob id each path had in origin/main's history (each commit that changed it, both sides), as path -> Map of blob
+// id -> a commit whose tree holds that blob at that path (the first one met, newest first). One raw log of the whole
+// history: it is fast, and it is read once for every candidate.
 function historyVersions(root, rev) {
   const versions = new Map();
-  for (const line of git(root, ['log', '--raw', '--no-abbrev', '--no-renames', '--format=', rev]).split('\n')) {
-    if (!line.startsWith(':')) continue;
+  let commit = null;
+  for (const line of git(root, ['log', '--raw', '--no-abbrev', '--no-renames', '--format=%H', rev]).split('\n')) {
+    if (!line.startsWith(':')) {
+      if (line) commit = line;
+      continue;
+    }
     const tab = line.indexOf('\t');
     const [, , oldOid, newOid] = line.slice(0, tab).split(' ');
     const p = line.slice(tab + 1);
-    if (!versions.has(p)) versions.set(p, new Set());
-    for (const oid of [oldOid, newOid]) if (!/^0+$/.test(oid)) versions.get(p).add(oid);
+    if (!versions.has(p)) versions.set(p, new Map());
+    const known = versions.get(p);
+    // The new side's blob is in this commit's tree; the old side's blob is in its parent's, which is not named here, so it is
+    // known only when a later (older) commit names it as a new blob.
+    if (!/^0+$/.test(newOid) && !known.get(newOid)) known.set(newOid, commit);
+    if (!/^0+$/.test(oldOid) && !known.has(oldOid)) known.set(oldOid, null);
   }
   return versions;
 }
 
-// A removal entry for one file (its absolute path): its size, and the sha256 of its whole bytes as the blob in origin's history holds them.
-// disk-guard reads the file back against this proof before it removes anything.
-function removalProof(root, path, oid) {
-  const data = execFileSync('git', ['-C', root, 'cat-file', 'blob', oid], { env: BASE_ENV, maxBuffer: 1 << 30 });
-  return { path, size: data.length, proof: { samples: [{ offset: 0, length: data.length, sha256: createHash('sha256').update(data).digest('hex') }] } };
+// A removal entry for one file, in the shape disk-guard's removal list takes: its absolute path, its size, and the
+// commit and path in this repository that hold its bytes. disk-guard reads that blob itself and compares it with the file
+// before it removes anything; a proof the lister computed would only show the file unchanged.
+function removalEntry(root, absolute, relative, oid, commit) {
+  const size = Number(git(root, ['cat-file', '-s', oid]).trim());
+  return { path: absolute, size, origin: { repo: root, commit, path: relative } };
 }
 
 // Adds every readable file to the private index. A file git cannot read (a permission the sandbox refuses) is left out
@@ -216,7 +227,10 @@ function addWorkingState(root, env, result) {
   // A file that disappears between git's listing and its read (a build folder being rewritten) stops `git add` with "unable to
   // stat"; that file no longer exists, so the add is run again and the next listing no longer names it.
   for (let attempt = 1; ; attempt += 1) {
-    const added = spawnSync('git', ['-C', root, 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
+    // diff.ignoreSubmodules=all: an untracked folder that holds a whole repository of its own (a lane's clone left in the
+    // checkout) is added as one entry, and by default git then runs `git status` inside it for every pass (702 s of a 719 s
+    // pass on Dec 9 2026, four nested Workshop clones); the repository's own state is not what this rescue saves.
+    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.'], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
     if (added.status === 0) return;
     const lines = (added.stderr ?? '').split('\n').filter(Boolean);
     const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');
@@ -360,8 +374,15 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       result.kept.push({ path: r.path, why: 'changed while the pass was running' });
       continue;
     }
-    result.removal_entries.push(removalProof(root, join(root, r.path), r.was));
+    const commit = versions.get(r.path)?.get(r.was);
+    if (!commit) {
+      result.kept.push({ path: r.path, why: 'no commit of origin holds these bytes at this path' });
+      continue;
+    }
+    result.removal_entries.push(removalEntry(root, join(root, r.path), r.path, r.was, commit));
   }
+  // disk-guard reads this file for every shared checkout and removes each entry after proving it against origin itself.
+  writeFileSync(gitPath(REMOVAL_FILE), `${JSON.stringify(result.removal_entries)}\n`);
 
   result.head_after = git(root, ['rev-parse', 'HEAD']).trim();
   lap('paths written');
