@@ -26,7 +26,7 @@ function parseSource(text) {
   }
 }
 
-export function requestsIn(text) {
+export function requestsIn(text, { runtimeOnly = false } = {}) {
   const ast = parseSource(text);
   const found = [];
   const literal = node => node?.type === 'StringLiteral' ? node.value
@@ -45,8 +45,15 @@ export function requestsIn(text) {
   while (pending.length) {
     const node = pending.pop();
     if (!node || typeof node !== 'object') continue;
-    if (node.type === 'ImportDeclaration') add(node, node.source, node.specifiers.length ? 'static' : 'effect');
-    else if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') add(node, node.source, 'static');
+    if (node.type === 'ImportDeclaration') {
+      const typeOnly = node.importKind === 'type' || (node.specifiers.length > 0 &&
+        node.specifiers.every(specifier => specifier.importKind === 'type'));
+      if (!runtimeOnly || !typeOnly) add(node, node.source, node.specifiers.length ? 'static' : 'effect');
+    } else if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') {
+      const typeOnly = node.exportKind === 'type' || (node.specifiers?.length > 0 &&
+        node.specifiers.every(specifier => specifier.exportKind === 'type'));
+      if (!runtimeOnly || !typeOnly) add(node, node.source, 'static');
+    }
     else if (node.type === 'ImportExpression') add(node, node.source, 'dynamic');
     else if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression')
       && node.callee?.type === 'Identifier' && node.callee.name === 'require' && node.arguments.length === 1) add(node, node.arguments[0], 'require');
@@ -54,7 +61,7 @@ export function requestsIn(text) {
     else if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression') && node.arguments.length === 1
       && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.name === 'resolve'
       && node.callee.object?.type === 'MetaProperty' && node.callee.object.meta?.name === 'import' && node.callee.object.property?.name === 'meta') add(node, node.arguments[0], 'resolve');
-    else if (node.type === 'TSImportType') add(node, node.argument, 'dynamic');
+    else if (!runtimeOnly && node.type === 'TSImportType') add(node, node.argument, 'dynamic');
     else if (node.type === 'NewExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'URL'
       && node.arguments.length === 2 && metaUrl(node.arguments[1]) && isRelative(literal(node.arguments[0]) ?? '')) add(node, node.arguments[0], 'url');
     for (const [key, value] of Object.entries(node)) {
