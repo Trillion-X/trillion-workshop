@@ -2161,6 +2161,9 @@
           "source_tree": {
             "env": "WF_WORKSHOP_PLACE"
           },
+          "installed_store": {
+            "env": "WF_INSTALLED_ARTEFACTS"
+          },
           "programs": {
             "wf": {
               "fetch": {
