@@ -21,18 +21,18 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { keepLocalFile } from '../../workflows/read-data/whole-file.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { readFile } from 'node:fs/promises';
+import { identityOfLocalFile } from './local-file-identity.mjs';
 
 const SETTINGS = JSON.parse(readFileSync(new URL('./keep-a-local-file.json', import.meta.url), 'utf8'));
 
 // Files' name boundary (live-namespace/src/account_files/write.rs validate_name) preserves spaces and Unicode and
-// bounds UTF-8 bytes, not JavaScript characters. This keeper also refuses empty and traversal path segments.
-const NAME_MOST_BYTES = 2048;
+// bounds UTF-8 bytes (keep-a-local-file.json `most_name_bytes`), not JavaScript characters. This keeper also refuses empty
+// and traversal path segments.
 const MEDIA = /^[a-z]+\/[a-z0-9.+-]+$/;
 
 function validName(name) {
   if (typeof name !== 'string' || !name.startsWith('/') || name.endsWith('/')
-      || Buffer.byteLength(name, 'utf8') > NAME_MOST_BYTES || /\p{Cc}/u.test(name)) return false;
+      || Buffer.byteLength(name, 'utf8') > SETTINGS.most_name_bytes || /\p{Cc}/u.test(name)) return false;
   return name.slice(1).split('/').every(part => part !== '' && part !== '.' && part !== '..');
 }
 
@@ -73,7 +73,7 @@ async function sameBytesHeld(context, name, path, size) {
   let found;
   try { found = await context.files('find_file', { name_or_identity: name }); } catch { return null; }
   if (found?.byte_length !== size || typeof found?.identity !== 'string') return null;
-  const identity = makeHashCodeHexFromBytes(await readFile(path));
+  const identity = await identityOfLocalFile(path);
   return identity === found.identity ? { state: 'finished', already_kept: true, identity, name, byte_length: size } : null;
 }
 

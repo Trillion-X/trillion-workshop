@@ -2,7 +2,8 @@
   "public": [
     "do-work/lan-peers.mjs",
     "do-work/folder-bindings.mjs",
-    "do-work/drive-sync-status.mjs",
-    "do-work/sync-files.json"
+    "do-work/say-where-file-sync-stands.mjs",
+    "do-work/sync-files.json",
+    "do-work/local-file-identity.mjs"
   ]
 }

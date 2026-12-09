@@ -338,6 +338,20 @@
                 "at": "/opt/content-identity"
               },
               {
+                "package": "keep-named-things-in-step-between-places",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/keep-named-things-in-step-between-places"
+              },
+              {
+                "package": "formula-engine",
+                "paths": [
+                  "built-stored-bytes/formula-engine"
+                ],
+                "at": "/opt/formula-engine"
+              },
+              {
                 "packages": ["node_modules/@noble/hashes"],
                 "paths": [
                   "LICENSE",
@@ -372,7 +386,7 @@
           "run": [
             "node",
             "/opt/workflows/do-work/run-a-function.mjs",
-            "/opt/sync-files-between-my-computers/do-work/drive-sync-status.mjs",
+            "/opt/sync-files-between-my-computers/do-work/say-where-file-sync-stands.mjs",
             "sayWhereFileSyncStands"
           ],
           "stdin": {

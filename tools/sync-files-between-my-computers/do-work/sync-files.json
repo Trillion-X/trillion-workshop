@@ -1,106 +1,214 @@
 {
-  "_what": "The DATA the three modules here read: `sync_status` (do-work/drive-sync-status.mjs), `peers` (do-work/lan-peers.mjs) and `folder_bindings` (do-work/folder-bindings.mjs), moved from old trillion computer/trillion-drive.json. The old Drive's own listen addresses are left out: whoever hosts these modules names where it listens.",
+  "_what": "The DATA the three modules here read: `sync_status` (do-work/say-where-file-sync-stands.mjs, read by tools/keep-named-things-in-step-between-places where-sync-stands.mjs), `peers` (do-work/lan-peers.mjs) and `folder_bindings` (do-work/folder-bindings.mjs), moved from old trillion computer/trillion-drive.json. The old Drive's own listen addresses are left out: whoever hosts these modules names where it listens.",
   "sync_status": {
-    "_what": "The drive's one sync status record (do-work/drive-sync-status.mjs). `states` is checked in order and the first row whose every `when` condition holds is the state; a condition is { fact, equals } or { fact, at_least } over the facts checked (the change feed was ever answered), reached (Trillion answered the last ask), moving (saves not yet in Trillion), conflicts and failed (saves kept aside). `said` is filled with {moving} {conflicts} {failed} {cause}. `causes` files a failed ask: the first row whose `statuses` holds the answer's status, whose `status_at_least` it reaches, or `without_status` when no answer came at all; otherwise `cause_otherwise`. `cause_words` names each cause for a person.",
-    "states": [
+    "_what": "The one sync status record (tools/keep-named-things-in-step-between-places/do-work/where-sync-stands.mjs). `states` are the formula engine's classify rules (tools/formula-engine classifyRecord) over `facts`: the first rule whose every clause holds is the state (`key`), and its `label` is the words, filled with {moving} {conflicts} {failed} {cause}; when none holds the state is `state_otherwise`. A clause is { fact, op, value? } with op present, absent, gte, lte or eq, over the facts checked (the change feed was ever answered), reached (Trillion answered the last ask), moving (saves not yet in Trillion), conflicts and failed (saves kept aside) and reached_at (for an age-seconds fact). `causes` files a failed ask the same way over `cause_facts` (answered: whether an answer came at all; status: its status); when none holds the cause is `cause_otherwise`. `cause_words` names each cause for a person. Moved from the earlier `when` rows ({fact, equals} became op eq, {fact, at_least} became op gte; a cause's `statuses` list became one rule per status, `status_at_least` op gte, `without_status` answered eq false) with the same states, causes, order and words; the last state, which had no condition, is `state_otherwise`.",
+    "facts": [
       {
-        "state": "starting",
-        "when": [
-          {
-            "fact": "checked",
-            "equals": false
-          }
+        "key": "checked",
+        "path": [
+          "checked"
         ],
-        "said": "Reading your files from Trillion for the first time."
+        "as": "value"
       },
       {
-        "state": "offline",
-        "when": [
+        "key": "reached",
+        "path": [
+          "reached"
+        ],
+        "as": "value"
+      },
+      {
+        "key": "moving",
+        "path": [
+          "moving"
+        ],
+        "as": "number"
+      },
+      {
+        "key": "conflicts",
+        "path": [
+          "conflicts"
+        ],
+        "as": "number"
+      },
+      {
+        "key": "failed",
+        "path": [
+          "failed"
+        ],
+        "as": "number"
+      }
+    ],
+    "states": [
+      {
+        "key": "starting",
+        "label": "Reading your files from Trillion for the first time.",
+        "requires": [
+          {
+            "fact": "checked",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      {
+        "key": "offline",
+        "label": "{cause} {moving} saves wait on this computer and go up when Trillion answers.",
+        "requires": [
           {
             "fact": "reached",
-            "equals": false
+            "op": "eq",
+            "value": false
           },
           {
             "fact": "moving",
-            "at_least": 1
+            "op": "gte",
+            "value": 1
           }
-        ],
-        "said": "{cause} {moving} saves wait on this computer and go up when Trillion answers."
+        ]
       },
       {
-        "state": "offline",
-        "when": [
+        "key": "offline",
+        "label": "{cause} Folders show what this computer kept.",
+        "requires": [
           {
             "fact": "reached",
-            "equals": false
+            "op": "eq",
+            "value": false
           }
-        ],
-        "said": "{cause} Folders show what this computer kept."
+        ]
       },
       {
-        "state": "conflict",
-        "when": [
+        "key": "conflict",
+        "label": "{conflicts} saves changed in Trillion first; your bytes were kept beside them.",
+        "requires": [
           {
             "fact": "conflicts",
-            "at_least": 1
+            "op": "gte",
+            "value": 1
           }
-        ],
-        "said": "{conflicts} saves changed in Trillion first; your bytes were kept beside them."
+        ]
       },
       {
-        "state": "error",
-        "when": [
+        "key": "error",
+        "label": "{failed} saves could not reach Trillion and are kept on this computer.",
+        "requires": [
           {
             "fact": "failed",
-            "at_least": 1
+            "op": "gte",
+            "value": 1
           }
-        ],
-        "said": "{failed} saves could not reach Trillion and are kept on this computer."
+        ]
       },
       {
-        "state": "syncing",
-        "when": [
+        "key": "syncing",
+        "label": "Sending {moving} saves to Trillion.",
+        "requires": [
           {
             "fact": "moving",
-            "at_least": 1
+            "op": "gte",
+            "value": 1
           }
+        ]
+      }
+    ],
+    "state_otherwise": {
+      "state": "synced",
+      "said": "Up to date with Trillion."
+    },
+    "cause_facts": [
+      {
+        "key": "answered",
+        "path": [
+          "answered"
         ],
-        "said": "Sending {moving} saves to Trillion."
+        "as": "value"
       },
       {
-        "state": "synced",
-        "when": [],
-        "said": "Up to date with Trillion."
+        "key": "status",
+        "path": [
+          "status"
+        ],
+        "as": "number"
       }
     ],
     "causes": [
       {
-        "cause": "no_network",
-        "without_status": true
-      },
-      {
-        "cause": "signed_out",
-        "statuses": [
-          401,
-          403
+        "key": "no_network",
+        "label": "no_network",
+        "requires": [
+          {
+            "fact": "answered",
+            "op": "eq",
+            "value": false
+          }
         ]
       },
       {
-        "cause": "storage_full",
-        "statuses": [
-          402,
-          507
+        "key": "signed_out",
+        "label": "signed_out",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "eq",
+            "value": 401
+          }
         ]
       },
       {
-        "cause": "busy",
-        "statuses": [
-          429
+        "key": "signed_out",
+        "label": "signed_out",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "eq",
+            "value": 403
+          }
         ]
       },
       {
-        "cause": "trillion_unavailable",
-        "status_at_least": 500
+        "key": "storage_full",
+        "label": "storage_full",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "eq",
+            "value": 402
+          }
+        ]
+      },
+      {
+        "key": "storage_full",
+        "label": "storage_full",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "eq",
+            "value": 507
+          }
+        ]
+      },
+      {
+        "key": "busy",
+        "label": "busy",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "eq",
+            "value": 429
+          }
+        ]
+      },
+      {
+        "key": "trillion_unavailable",
+        "label": "trillion_unavailable",
+        "requires": [
+          {
+            "fact": "status",
+            "op": "gte",
+            "value": 500
+          }
+        ]
       }
     ],
     "cause_otherwise": "refused",
@@ -120,6 +228,26 @@
     "window_seconds": 60,
     "bad_peer_seconds": 300,
     "timeout_ms": 20000,
+    "ask": {
+      "_what": "The route a peer asks another for a whole thing by identity: path, then the identity, then ?<length_param>=<length> (moved from lan-peers.mjs:92).",
+      "path": "/peer/file/",
+      "length_param": "length"
+    },
+    "words": {
+      "_what": "The words the signed asks and statements carry, moved from lan-peers.mjs:28 (headers), :31 (key_domain) and :57 (statement label and version). They are signature-bearing: changing one changes every code, so peers of different words do not hear each other.",
+      "key_domain": "trillion lan peer v1",
+      "headers": {
+        "id": "x-trillion-peer-id",
+        "time": "x-trillion-peer-time",
+        "code": "x-trillion-peer-mac"
+      },
+      "statement_label": "announce",
+      "statement_version": 1
+    },
+    "schemes": [
+      "http://",
+      "https://"
+    ],
     "announce": {
       "enabled": false,
       "port": 17500,
@@ -149,6 +277,11 @@
       "archive_dir": ".trillion/redirected",
       "link_root": "",
       "most_listed": 20
+    },
+    "most_reason_characters": 200,
+    "conflict": {
+      "status": 409,
+      "code_otherwise": "stale_version"
     }
   }
 }

@@ -22,7 +22,7 @@
  ],
  "targets": [
   {
-   "path": "tools/sync-files-between-my-computers/do-work/drive-sync-status.mjs",
+   "path": "tools/sync-files-between-my-computers/do-work/say-where-file-sync-stands.mjs",
    "baseline_commit_message": "sync-files-between-my-computers: lan-peers, drive-sync-status and folder-bindings from old trillion computer/, byte for byte"
   }
  ],
@@ -34,7 +34,8 @@
  ],
  "allowed_deltas": [
   "readDriveSync is left out: it read the deleted Drive at GET /?sync on its fixed loopback listen address",
-  "sayWhereFileSyncStands, the tool seam the row runs, and settingsOf, which reads sync-files.json beside the file"
+  "sayWhereFileSyncStands, the tool seam the row runs, and settingsOf, which reads sync-files.json beside the file",
+  "Dec 7 2026 (plan /2026-12-07/trillion-sync-blind-generic-parts-plan.md, thing:trillion_x_pursuits:plan:dab6faa5e03f888e4e07d3a02f2b7b0c): the file is renamed say-where-file-sync-stands.mjs (the tool's id; the old Drive is gone), and the record and its rule choice moved on to tools/keep-named-things-in-step-between-places/do-work/where-sync-stands.mjs (causeOf, whereSyncStands, formerly driveSyncStatus); the first-row matching (`const holds =`, causeOf's matchers) is the formula engine's classifyRecord, and sync-files.json sync_status is in its rule shape with the same states, causes, order and words. This file keeps the tool seam and settingsOf."
  ],
  "banned_substitutions": [
   "a second sync status record",
@@ -51,12 +52,13 @@
  "proof": {
   "minimum_meaningful_line_retention": 0.6,
   "required_mechanisms": [
-   "export function causeOf",
-   "export function driveSyncStatus",
-   "const holds ="
+   "export function sayWhereFileSyncStands",
+   "export const settingsOf",
+   "whereSyncStands({ rules: settingsOf().sync_status"
   ],
   "test_refs": [
-   "tools/sync-files-between-my-computers/test/drive-sync-status.test.mjs"
+   "tools/sync-files-between-my-computers/test/say-where-file-sync-stands.test.mjs",
+   "tools/keep-named-things-in-step-between-places/test/where-sync-stands.test.mjs"
   ]
  }
 }

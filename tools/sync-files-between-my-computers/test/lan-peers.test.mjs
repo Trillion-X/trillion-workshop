@@ -12,7 +12,7 @@ import path from 'node:path';
 import dgram, { createSocket } from 'node:dgram';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { createPeers } from '../do-work/lan-peers.mjs';
-import { settingsOf } from '../do-work/drive-sync-status.mjs';
+import { settingsOf } from '../do-work/say-where-file-sync-stands.mjs';
 
 const identityOf = bytes => makeHashCodeHexFromBytes(bytes);
 const text = value => Buffer.from(value);

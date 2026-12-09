@@ -35,7 +35,8 @@
  ],
  "allowed_deltas": [
   "the header names the tool folder and says where whoever keeps the files mounts it, instead of computer/trillion-drive.mjs",
-  "the DATA block is read from sync-files.json instead of trillion-drive.json"
+  "the DATA block is read from sync-files.json instead of trillion-drive.json",
+  "Dec 7 2026 (plan /2026-12-07/trillion-sync-blind-generic-parts-plan.md, thing:trillion_x_pursuits:plan:dab6faa5e03f888e4e07d3a02f2b7b0c): the request and announcement signing (peerKey, now sharedKey; verify; the announcement code), the peer table and the verified whole fetch moved on to tools/keep-named-things-in-step-between-places/do-work (signed-asks.mjs, reachable-sources.mjs, take-by-identity.mjs), with the header names, key domain, announcement label, URL schemes and the peer route moved from code into sync-files.json peers (same texts). lan-peers composes them and keeps the UDP announcements, the route and the file a fetch is written to."
  ],
  "banned_substitutions": [
   "a second peer table or signer",
@@ -52,15 +53,18 @@
  "proof": {
   "minimum_meaningful_line_retention": 0.6,
   "required_mechanisms": [
-   "export const peerKey",
    "export function createPeers",
-   "function verify",
+   "createSignedAsks(",
+   "createReachableSources(",
    "function heard",
    "function announce",
-   "async function fetchWhole"
+   "async function fetchWhole",
+   "takeByIdentity({"
   ],
   "test_refs": [
-   "tools/sync-files-between-my-computers/test/lan-peers.test.mjs"
+   "tools/sync-files-between-my-computers/test/lan-peers.test.mjs",
+   "tools/keep-named-things-in-step-between-places/test/take-by-identity.test.mjs",
+   "tools/keep-named-things-in-step-between-places/test/signed-asks-and-reachable-sources.test.mjs"
   ]
  }
 }
