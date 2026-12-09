@@ -85,7 +85,18 @@ function recordId(value, name, rules) {
   return value;
 }
 
-function taskId(value, rules) {
+function taskId(value, rules, store) {
+  // A native waiting-step id embeds the complete engine event identity, not a user-created task key.
+  // Keep the ordinary bound; accept the longer id only when the handed-in task's own envelope names it exactly.
+  const prefix = `record:${rules.task_kind}:step-`;
+  if (typeof value === 'string' && value.length > rules.limits.id_chars && value.startsWith(prefix)) {
+    words(value, 'id', rules.limits.workflow_step_id_chars);
+    const task = store.find(rules.task_kind, value);
+    const told = task?.told_as ?? task?.details?.told_as;
+    if (['workflow-step-answered', 'wf-step-answered'].includes(told?.source) &&
+        typeof told.event_id === 'string' && told.event_id === value.slice(prefix.length) &&
+        !/[\x00-\x1f\x7f]/.test(told.event_id)) return value;
+  }
   words(value, 'id', rules.limits.id_chars);
   return value;
 }
@@ -550,7 +561,7 @@ async function seeTasksRun({ input = {} } = {}, context) {
   const rules = RULED;
   const { store } = context;
   if (input.id !== undefined) {
-    const id = taskId(input.id, rules);
+    const id = taskId(input.id, rules, store);
     const task = await readTask(store, id, rules);
     if (!task) throw new Error(`No task ${id} is among the records handed in.`);
     return { tasks: [shown(id, task)], more: false };
@@ -596,7 +607,7 @@ async function takeATaskRun({ input = {}, task: run = {} } = {}, context) {
   const now = nowOf(context);
   const as = recordId(input.as, 'as', rules);
   if (input.id !== undefined) {
-    const id = taskId(input.id, rules);
+    const id = taskId(input.id, rules, store);
     const task = await readTask(store, id, rules);
     if (!task) throw new Error(`No task ${id} is among the records handed in.`);
     const answer = await moveRead(store, id, task, 'take', as, input, now, run, rules);
@@ -633,7 +644,7 @@ async function changeATaskRun({ input = {}, task: run = {} } = {}, context) {
   const { store } = context;
   const now = nowOf(context);
   const as = recordId(input.as, 'as', rules);
-  const id = taskId(input.id, rules);
+  const id = taskId(input.id, rules, store);
   if (typeof input.action !== 'string') throw new Error(`action must be one of ${rules.actions.join(', ')}.`);
   const task = await readTask(store, id, rules);
   if (!task) throw new Error(`No task ${id} is among the records handed in.`);
