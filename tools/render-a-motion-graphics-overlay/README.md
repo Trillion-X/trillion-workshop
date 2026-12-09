@@ -7,7 +7,7 @@ underlines, cut-out photos, footage insets, endcards, chips (`pill`), reel capti
 - `overlay.mov`: ProRes 4444 with alpha.
 - `sound.wav`: its sound stem, with the voice when the spec mixes one.
 - `sfx-only.wav`: the sounds without the voice.
-- `timeline.json`: every element, sound and placed box, with its time.
+- `timeline.json`: every element, sound and placed box, with its time (a box: `t0`, and `t1` when it leaves before the end).
 
 With `stills`, it writes single frames over the spec's still background instead.
 

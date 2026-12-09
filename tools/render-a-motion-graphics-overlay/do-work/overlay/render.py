@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from overlay import events, look, stage
-from overlay.build import Build
+from overlay.build import OPEN_END, Build
 from overlay.lock import render_lock, wait_while  # noqa: F401  (the entry takes the lock from here)
 
 
@@ -155,7 +155,10 @@ def render(spec, stills=None):
     json.dump({'id': spec['id'], 'duration_s': round(dur, 4), 'frames': b.n_frames, 'elements': b.log,
                'sounds': [{'kind': k, 't': round(t, 3)} for k, t in sorted(b.sounds, key=lambda x: x[1])],
                'sound_events': placed, 'stem_gain_db': snd['stem_gain_db'],
-               'boxes': [{'id': x[0], 't0': round(x[1], 3), 'box': [round(v, 1) for v in x[3:]]} for x in b.boxes]},
+               # each box with the seconds it is on screen: t0 to t1, t1 left out when it stays to the end (safe_box's open end); a checker
+               # reads which words are up when from here (check-a-rendered-video text), never guesses it from the next box of the same id
+               'boxes': [{'id': x[0], 't0': round(x[1], 3), **({'t1': round(x[2], 3)} if x[2] < OPEN_END else {}), 'box': [round(v, 1) for v in x[3:]]}
+                         for x in b.boxes]},
               open(timeline, 'w'), indent=1)
     answer['timeline'] = timeline
     return answer
