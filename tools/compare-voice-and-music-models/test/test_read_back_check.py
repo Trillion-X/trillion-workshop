@@ -106,6 +106,21 @@ class ReadBackRule(unittest.TestCase):
         code, out = run('it is here', heard('its here'))
         self.assertEqual(code, 1)
 
+    def test_money_is_read_back_whichever_way_it_is_written_or_said(self):
+        # Dec 9 2026: V2 line 3 reads "$N"; the take says "N dollars".
+        for said in ('Pay forty dollars today.', 'Pay 40 dollars today.', 'Pay $40 today.'):
+            code, out = run('Pay $40 today.', heard(said))
+            self.assertEqual((code, out['result']['missing']), (0, []), said)
+        code, _ = run('Pay $40 today.', heard('Pay fifty dollars today.'))
+        self.assertEqual(code, 1)
+
+    def test_a_homophone_in_the_table_is_the_same_word_and_a_near_word_is_not(self):
+        # Dec 9 2026: V2 line 29 reads "cue"; the transcriber wrote "queue".
+        code, _ = run('Wait for the cue.', heard('Wait for the queue.'))
+        self.assertEqual(code, 0)
+        code, out = run('Wait for the cue.', heard('Wait for the cute.'))
+        self.assertEqual((code, out['result']['missing']), (1, ['cue']))
+
 
 if __name__ == '__main__':
     unittest.main()

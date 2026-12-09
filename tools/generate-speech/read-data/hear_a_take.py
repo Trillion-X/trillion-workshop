@@ -28,6 +28,9 @@ ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 
 TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 SYMBOLS = {'&': ' and ', '%': ' percent ', '@': ' at ', '+': ' plus '}
 ADDRESS = re.compile(r'\b(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s,;]*)?', re.I)
+FORMS = json.loads((Path(__file__).resolve().parent / 'spoken-forms.json').read_text(encoding='utf8'))
+MONEY = re.compile('(' + '|'.join(re.escape(k) for k in FORMS['money']) + r')\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(' + '|'.join(FORMS['scales']) + r')\b)?', re.I)
+SAME_SOUND = {word: group[0] for group in FORMS['homophones'] for word in group}
 
 
 def cardinal(n):
@@ -45,6 +48,21 @@ def cardinal(n):
             return cardinal(n // size) + ' ' + name + (' ' + cardinal(n % size) if n % size else '')
 
 
+def said_money(match):
+    """an amount the way it is said, from spoken-forms.json: "$40" is "40 dollars", "$1" is "1 dollar", "$3.50" is
+    "3 dollars 50 cents", "$1.5 million" is "1.5 million dollars" """
+    names = FORMS['money'][match.group(1)]
+    amount = match.group(2).replace(',', '')
+    whole, _, cents = amount.partition('.')
+    scale = match.group(3)
+    if scale or len(cents) != 2:
+        return f" {amount}{' ' + scale.lower() if scale else ''} {names['one'] if amount == '1' else names['many']} "
+    said = f"{whole} {names['one'] if whole == '1' else names['many']}"
+    if int(cents):
+        said += f" {int(cents)} {names['cent_one'] if int(cents) == 1 else names['cent_many']}"
+    return f' {said} '
+
+
 def said_address(match):
     """an address the way it is said: x.com/a-b is "x dot com slash a dash b" (the scheme and "www." are not said)"""
     text = re.sub(r'^(?:https?://)?(?:www\.)?', '', match.group(0), flags=re.I)
@@ -54,10 +72,12 @@ def said_address(match):
 def words(text, spoken_forms=None):
     """The words of a line as they are heard, the one way for what was written and what was heard: accents folded ("Möbius" is
     "mobius"), an address said out ("x.com/a" is "x dot com slash a"), symbols and numbers said out ("5%" is "five percent",
-    "3.5" is "three point five"), then case and punctuation dropped and the settings' spoken_forms read either way."""
+    "3.5" is "three point five"), money said out ("$40" is "forty dollars"), then case and punctuation dropped, the settings'
+    spoken_forms read either way, and each word of a spoken-forms.json homophone group made the group's first word ("queue" is "cue")."""
     t = ''.join(c for c in unicodedata.normalize('NFKD', str(text)) if not unicodedata.combining(c)).replace('’', "'")
     t = ADDRESS.sub(said_address, t)
     t = re.sub(r'(?<=\d),(?=\d{3}\b)', '', t)
+    t = MONEY.sub(said_money, t)
     t = re.sub(r'(?<=\d)\.(?=\d)', ' point ', t)
     for symbol, spoken in SYMBOLS.items():
         t = t.replace(symbol, spoken)
@@ -65,7 +85,7 @@ def words(text, spoken_forms=None):
     t = ' ' + re.sub(r"[^a-z0-9' ]+", ' ', t.lower()) + ' '
     for long, short in (spoken_forms or {}).items():
         t = t.replace(f' {long} ', f' {short} ')
-    return t.split()
+    return [SAME_SOUND.get(w, w) for w in t.split()]
 
 
 
