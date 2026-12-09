@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { add } from '../do-work/add.ts';
+import { manifestRequestsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
+import { emptyProject, makeRepo, makeRegistry, standInTool } from './fixtures.ts';
+
+const crate=(name,body='')=>`[package]\nname="${name}"\nversion="0.1.0"\nedition="2021"\n${body}\n`;
+const world = () => ({
+  ...standInTool('root'),
+  'tools/root/Cargo.toml': crate('outer-tool', '[dependencies]\nhelper={package="shared-helper",path="../shared/crates/helper"}\n[package.metadata]\npath="../not-a-dependency"'),
+  'tools/root/src/lib.rs': 'pub fn value()->u32 { helper::value() }\n',
+  'tools/shared/Cargo.toml': '[workspace]\nresolver="2"\nmembers=["crates/helper"]\n',
+  'tools/shared/crates/helper/Cargo.toml':crate('shared-helper','[dependencies]\nleaf={package="leaf-dep",path="../../../../crates/leaf"}'),
+  'tools/shared/crates/helper/src/lib.rs':'pub fn value()->u32 { leaf::value() }\n',
+  'crates/leaf/Cargo.toml':crate('leaf-dep'),
+  'crates/leaf/src/lib.rs':'pub fn value()->u32 { 42 }\n',
+});
+test('the grammar adapter reads actual Cargo dependency fields and exact token spans', () => {
+  const text = '[dependencies]\na={path="../a",version="1"}\n[build-dependencies.b]\npath="../b"\n[target.\'cfg(unix)\'.dependencies]\nc.path="../c"\n[workspace.dependencies]\nd={path="../d"}\n[package.metadata]\npath="../not-a-dependency"\n# e={path="../comment"}';
+  const requests=manifestRequestsIn('Cargo.toml',text);
+  assert.deepEqual(requests.map(r=>r.specifier),['../a','../b','../c','../d']);
+  for(const r of requests) assert.equal(JSON.parse(text.slice(r.start,r.end)),r.specifier);
+});
+for (const registry of [false,true]) test(`pinned ${registry?'registry':'direct'} source copies the transitive Cargo path closure with no extra dependency pointers`, async () => {
+  const {repo,commit}=makeRepo(world());
+  const project=emptyProject();
+  const from=registry?makeRegistry(repo,commit,['root']):{repo,path:'tools/root',commit};
+  const input={project,tool:'root',from,prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.deepEqual(result.added.map(x=>x.tool).sort(),['leaf','root','shared']);
+  const file=join(project,'shared','crates','helper','Cargo.toml');
+  assert.match(readFileSync(file,'utf8'),/path="\.\.\/\.\.\/\.\.\/leaf"/);
+  const recordFile=join(project,'where-each-tool-comes-from.json');
+  const record=JSON.parse(readFileSync(recordFile,'utf8'));
+  assert.deepEqual(record.tools.root.needs_tools,['shared']);
+  assert.deepEqual(record.tools.shared.needs_tools,['leaf']);
+  assert.equal(record.tools.leaf.source.path,'crates/leaf');
+  assert.equal(record.tools.leaf.copied_at_commit,commit);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['leaf-dep','outer-tool','shared-helper']);
+  const again=await add(input);
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+  assert.deepEqual(again.already.sort(),['leaf','root','shared']);
+});
+test('a selected source cannot silently omit its own required local crate', async ()=>{
+  const files={...standInTool('root'),'tools/root/Cargo.toml':crate('outer-tool','[dependencies]\nhelper={path="local"}'),'tools/root/src/lib.rs':'pub fn value() {}','tools/root/local/Cargo.toml':crate('helper'),'tools/root/local/src/lib.rs':'pub fn value() {}'};
+  const {repo,commit}=makeRepo(files);
+  const project=emptyProject();
+  const result=await add({project,tool:'root',from:{repo,path:'tools/root',commit,paths:['Cargo.toml','src/lib.rs']},prepare:false});
+  assert.ok(result.refused.some(x=>x.why==='import-target-missing'));
+  assert.equal(existsSync(join(project,'root')),false);
+});
+test('absolute and repository-escaping manifest paths are refused before destination writes', async ()=>{
+  for(const path of ['/etc','../../../outside']) {
+    const {repo,commit}=makeRepo({...standInTool('root'),'tools/root/Cargo.toml':crate('outer-tool',`[dependencies]\nhelper={path="${path}"}`),'tools/root/src/lib.rs':'pub fn value() {}'});
+    const project=emptyProject();
+    await assert.rejects(add({project,tool:'root',from:{repo,path:'tools/root',commit},prepare:false}),/dependency path/);
+    assert.equal(existsSync(join(project,'root')),false);
+  }
+});
