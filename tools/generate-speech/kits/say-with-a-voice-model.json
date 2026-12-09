@@ -103,7 +103,7 @@
           "values": {
             "label": "Your own voice",
             "speed": 0.9,
-            "engine": "qwen3-tts",
+            "engine": "ming3-tts-tiny",
             "reference": "/Voice/own-example.wav",
             "reference_text": "Fresh bread at seven.",
             "made_from": "/Voice/Me talking.wav",

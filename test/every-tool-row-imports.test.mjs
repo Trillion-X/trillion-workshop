@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { dirname, join, posix, resolve } from 'node:path';
 import { packageFilesByRow, toolRowFindings } from '../test-helpers/tool-row-imports.mjs';
-import { PINNED_FILES } from '../test-helpers/pinned-files.mjs';
+import { MODULES, PINNED_FILES, npmPlace } from '../test-helpers/pinned-files.mjs';
 import { judgedTree, withEnv } from '../test-helpers/judged-tree.mjs';
+import { rows } from '../test-helpers/tool-rows.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 
@@ -50,17 +51,26 @@ test('every tool row packs every file its entry program reaches through a relati
   assert.deepEqual(gaps, [], `\n${gaps.join('\n')}\n\nThe engine lays these rows out without each file named. Regenerate package-files.json (node test-helpers/write-package-files.mjs, after committing the code change) so the walk lays it; a file it still cannot lay is one the tree does not hold or the row's program does not name.`);
 });
 
-test('every package a tool row\'s package_files names is one the Workshop\'s pinned files pin, and each is placed once under its lockfile folder', () => {
+// Every tool row of every row source (test-helpers/tool-rows.mjs: cards and the files a tool-row-source lists): what it pins
+// itself (invoke.packages) and what it lays (invoke.files.package_files).
+const toolRows = () => rows().map(({ payload }) => payload).filter(payload => payload?.kind === 'ai-tool-descriptor');
+
+// An npm package (a tgz pin) is laid where Node finds it (npmPlace); any other pin (a wheel, a program) is laid where its row says.
+const npmPin = (name, pin) => pin?.archive === 'tgz' || name.startsWith(MODULES);
+
+test('every package a tool row\'s package_files names is one the Workshop\'s pinned files or the row itself pin, and each is placed once under its lockfile folder', () => {
   const { env, ref } = judgedTree(repo);
   const byRow = withEnv(env, () => packageFilesByRow({ repo, ref }));
   const pinned = JSON.parse(readFileSync(join(repo, PINNED_FILES), 'utf8')).packages;
+  const ownPins = new Map(toolRows().map(row => [row.id, row.invoke?.packages ?? {}]));
   const unpinned = [];
   for (const [id, items] of Object.entries(byRow)) {
     const placed = new Set();
+    const pins = { ...pinned, ...ownPins.get(id) };
     for (const item of items.filter(item => item.packages)) {
       for (const name of item.packages) {
-        if (!pinned[name]) unpinned.push(`${id}: ${name}`);
-        if (name.startsWith('node_modules/') && item.at !== `/opt/${name}`) unpinned.push(`${id}: ${name} is placed at ${item.at}`);
+        if (!pins[name]) unpinned.push(`${id}: ${name}`);
+        if (npmPin(name, pins[name]) && item.at !== npmPlace(name)) unpinned.push(`${id}: ${name} is placed at ${item.at}`);
         if (placed.has(item.at + name)) unpinned.push(`${id}: ${name} is placed twice`);
         placed.add(item.at + name);
       }
@@ -190,22 +200,20 @@ test('every path a tool row lays is a file or folder of its package', () => {
 });
 
 // A row may pin a package itself (invoke.packages: name, version and fetched archive). The engine fetches it, but a bare import
-// finds it only where a package_files entry lays it, /opt/node_modules/<name>; a pinned package laid nowhere is a program that
-// starts and then fails "Cannot find package" the first time it imports it.
-test('every package a tool row pins in invoke.packages is laid at /opt/node_modules/<name>', () => {
+// finds it only where a package_files entry lays it, where Node looks (npmPlace: /opt/node_modules/<name>, or /opt/<key> for a
+// lockfile key); a pinned package laid nowhere is a program that starts and then fails "Cannot find package" the first time it
+// imports it. A pin that is not an npm package (a wheel) is laid where the row's entry says.
+test('every package a tool row pins in invoke.packages is laid, an npm package where Node finds it', () => {
   const unlaid = [];
-  for (const tool of readdirSync(join(repo, 'tools'), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
-    const file = join(repo, 'tools', tool.name, 'what-this-tool-does-and-how-to-run-it.json');
-    if (!existsSync(file)) continue;
-    for (const { payload } of JSON.parse(readFileSync(file, 'utf8')).records ?? []) {
-      const invoke = payload?.invoke ?? {};
-      const entries = [invoke.files?.package_files ?? []].flat();
-      for (const name of Object.keys(invoke.packages ?? {})) {
-        if (!entries.some(entry => (entry.packages ?? []).includes(name) && entry.at === `/opt/node_modules/${name}`)) unlaid.push(`${payload.id}: ${name}`);
-      }
+  for (const row of toolRows()) {
+    const invoke = row.invoke ?? {};
+    const entries = [invoke.files?.package_files ?? []].flat();
+    for (const [name, pin] of Object.entries(invoke.packages ?? {})) {
+      const laid = entries.filter(entry => (entry.packages ?? []).includes(name));
+      if (!laid.some(entry => !npmPin(name, pin) || entry.at === npmPlace(name))) unlaid.push(`${row.id}: ${name}`);
     }
   }
-  assert.deepEqual(unlaid, [], `\n${unlaid.join('\n')}\n\nAdd { packages: [name], at: /opt/node_modules/<name> } to the row's invoke.files.package_files.`);
+  assert.deepEqual(unlaid, [], `\n${unlaid.join('\n')}\n\nAdd { packages: [name], at } to the row's invoke.files.package_files, at where Node finds an npm package (/opt/node_modules/<name>).`);
 });
 
 test('a bare import of a package the row pins counts as declared only where the row lays it', () => {
@@ -300,17 +308,18 @@ function layOut(items, folder) {
   return folder;
 }
 
-// A lazy import from a file laid under the Workshop's own name resolves under that name too. tool:read-form-results reaches
-// query-and-change-list-rows/src/list-aggregates.mjs through `trillion-workshop/tools/...`; its aggregateRows loads
-// ./list-refusals.mjs only when called, and that reaches ../../shared-code and ../../keep-lists-of-rows from there. Before Nov 29
-// 2026 those were laid at /opt/<package> only, so the first refusal stopped with ERR_MODULE_NOT_FOUND instead of refusing.
-test('a row laid out by its generated items can call a lazily loaded refusal through a file reached by the Workshop\'s own name', () => {
+// A lazy import resolves from where its importer is laid. tool:read-form-results reaches
+// query-and-change-list-rows/src/list-aggregates.mjs by its relative path (since Dec 1 2026, 0ece28fff8 and fecc15976e, no file
+// reaches the Workshop by its package name); its aggregateRows loads ./list-refusals.mjs only when called, and that reaches
+// ../../shared-code and ../../keep-lists-of-rows from there. Before Nov 29 2026 a lazily reached file was not laid beside its
+// importer, so the first refusal stopped with ERR_MODULE_NOT_FOUND instead of refusing.
+test('a row laid out by its generated items can call a lazily loaded refusal from where the file is laid', () => {
   const { env, ref } = judgedTree(repo);
   const items = withEnv(env, () => packageFilesByRow({ repo, ref }))['tool:read-form-results'];
   assert.ok(items, 'tool:read-form-results has a layout');
-  const root = layOut(items, tempFolder(join(tmpdir(), 'tool-row-lazy-own-name-')));
-  const file = join(root, 'opt/node_modules/trillion-workshop/tools/query-and-change-list-rows/src/list-aggregates.mjs');
-  assert.ok(existsSync(file), 'list-aggregates.mjs is laid under the Workshop\'s own name');
+  const root = layOut(items, tempFolder(join(tmpdir(), 'tool-row-lazy-refusal-')));
+  const file = join(root, 'opt/query-and-change-list-rows/src/list-aggregates.mjs');
+  assert.ok(existsSync(file), 'list-aggregates.mjs is laid at /opt/query-and-change-list-rows');
   const probe = `const { aggregateRows } = await import(${JSON.stringify(pathToFileURL(file).href)});
 try { await aggregateRows({ find: async () => null }, 'list:none', {}); console.log(JSON.stringify({ answered: true })); }
 catch (error) { console.log(JSON.stringify({ code: error?.code ?? null, message: String(error?.message ?? error).slice(0, 200) })); }`;
