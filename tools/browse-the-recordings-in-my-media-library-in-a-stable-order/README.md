@@ -6,7 +6,7 @@ Cut suggestions for one recording, as values.
 (with word times) and the cut suggestions already kept for it come in; the answer is the suggestion's lines and proposals, and
 `keep`: the entries the caller keeps. A later ask with the same mode and words answers from the kept entry, marked cached.
 
-The store half is `workflow:keep-cut-suggestions-for-a-recording` (`tools/workflows/recipes/keep-cut-suggestions-for-a-recording.json`
+The store half is `workflow:keep-cut-suggestions-for-a-recording` (`workflow:keep-cut-suggestions-for-a-recording`
 and its kit). It reads the words and the kept entries from the person's own store, calls `suggestMediaCuts`, and keeps each new entry.
 
 ## Moved out (rule a-tool-is-only-what-the-store-cannot-do)

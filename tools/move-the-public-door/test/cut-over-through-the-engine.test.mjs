@@ -76,7 +76,7 @@ async function stepped(w, cutover, receipt) {
     const turn = await stepACutover({ action: 'step', cutover, hostname: host, address: ROW, dns: provider, receipt, transcript });
     assert.equal(turn.asked, transcript.length, 'each kept answer is used once, in order');
     if (turn.done) return { answer: turn.answer, transcript };
-    assert.ok(Object.values(provider.requests).some(asked => asked.body_template?.name === turn.next.name), `${turn.next.name} is a tool the description declares`);
+    assert.ok(Object.values(provider.requests).some(asked => asked.via === turn.next.name && asked.body_template?.name === turn.next.arguments.tool), `${turn.next.name} is the wrapper the description names for a tool it declares`);
     transcript.push({ request: turn.next, answer: await w.call({ address: provider.base, tool: `mcp.namecheap.com/${turn.next.name}`, input: turn.next.arguments }) });
   }
   throw new Error('the cut-over never finished');

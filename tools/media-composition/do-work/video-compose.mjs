@@ -2689,8 +2689,14 @@ const videoOverlays = (batch.kind === 'video' ? batch.items : [])
 if (videoOverlays.length > 0) {
   const vided = join(T, `vided-${batchIndex}.mp4`);
   // The overlay graph over `mixed`, every input read from `shift` seconds on (a chunk of the picture) and every gate moved by it.
-  const overlayGraph = (shift) => {
+  // `lead` (seconds, a slice only): each overlay is read that much earlier and its clock moved back by it, so the overlay filter
+  // already holds an overlay frame when the slice's first picture frame arrives, and every later frame pairs as in one pass
+  // (Dec 8 2026: an overlay read from the slice's own start began just after the picture's first frame, and the first frame of
+  // every slice after the first came out with no overlay: a caption blank for one frame at 24.27 s of a 1092-frame cut).
+  const overlayGraph = (shift, lead = 0) => {
   const seekArgs = shift > 0 ? ['-ss', String(round3(shift))] : [];
+  const overlaySeek = shift > 0 ? ['-ss', String(round3(Math.max(0, shift - lead)))] : [];
+  const leadBack = shift > 0 ? round3(shift) - round3(Math.max(0, shift - lead)) : 0;
   const inputs = [...seekArgs, '-i', mixed];
   const chains = [];
   let cur = '0:v';
@@ -2700,7 +2706,7 @@ if (videoOverlays.length > 0) {
     const timedSource = o.in !== undefined || o.out !== undefined;
     if (timedSource && (!Number.isFinite(o.in) || !Number.isFinite(o.out) || o.in < 0 || o.out <= o.in)) throw Error('A video overlay needs valid source in/out points.');
     const trimArgs = timedSource ? ['-ss', String(o.in), '-t', String(o.out - o.in)] : [];
-    inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', src);
+    inputs.push(...(timedSource ? trimArgs : overlaySeek), '-i', src);
     const srcIdx = inIdx++;
     // ALPHA SOURCE: three ways to make the overlay transparent, all producing the same rgba.
     //  1. a MATTE video (grayscale alpha from segmentation or any producer): alphamerge the matte
@@ -2713,7 +2719,7 @@ if (videoOverlays.length > 0) {
     // A `matte` producer key (e.g. 'person') generates the matte from the source at render time.
     if (!matteSrc && typeof o.matte === 'string' && o.matte.trim()) matteSrc = matteProduce(src, o.matte.trim());
     if (matteSrc) {
-      inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', matteSrc);
+      inputs.push(...(timedSource ? trimArgs : overlaySeek), '-i', matteSrc);
       const matteIdx = inIdx++;
       chains.push(`[${srcIdx}:v]format=rgba[bsrc${i}]`);
       chains.push(`[${matteIdx}:v]format=gray[bmat${i}]`);
@@ -2733,6 +2739,7 @@ if (videoOverlays.length > 0) {
     // scale / opacity / fades on the keyed (rgba) source
     const post = [];
     if (timedSource) post.push(`setpts=PTS-STARTPTS+${Number.isFinite(o.start) ? Math.max(0, o.start) : 0}/TB`);
+    else if (leadBack > 0) post.push(`setpts=PTS-${leadBack}/TB`);
     if (blendMode) post.push(`scale=${W}:${H}`);
     else if (Number.isFinite(o.width)) post.push(`scale=${Math.round(o.width)}:-1`);
     else if (Number.isFinite(o.scale) && o.scale > 0) post.push(`scale=iw*${o.scale}:-1`);
@@ -2773,7 +2780,8 @@ if (videoOverlays.length > 0) {
       const frames = Math.min(per, totalFrames - first);
       const part = join(T, `vided-${batchIndex}-part${k}.mp4`);
       parts[k] = part;
-      const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum);
+      // each overlay of a slice is read one frame early (see overlayGraph's lead), so the slice's first frame has its overlay
+      const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum, 1 / fpsNum);
       const argv = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...withReconnect([...ins, '-filter_complex', ch.join(';'), '-map', '[vov]',
         '-frames:v', String(frames), '-an', ...V, part])];
       const child = spawn('ffmpeg', argv, { stdio: ['ignore', 'ignore', 'pipe'] });
