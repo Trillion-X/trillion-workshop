@@ -268,6 +268,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // Hear each ref move as the owner's trigger records it (NOTIFY row_changes, payload the row's position), so an open page swaps
   // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
+  const ask = hearing.ask ?? askDatabase;
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   /** Every open line is read once: what moved while nothing was listening is found now. */
@@ -299,6 +300,13 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const state = await stateOf(refOf(url));
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(JSON.stringify(state.plan));
+      } else if (url.pathname === '/versions.json') {
+        // What a person can choose to play: every line (ref) of the piece and its saved versions, newest first.
+        const thing = `project_folder:${piece}`;
+        const refs = await ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [thing]);
+        const versions = await ask(database, "select id, generation, note->>'editorial_version' as label, made_by, made_at from versions where thing = $1 order by made_at desc limit 80", [thing]);
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        response.end(JSON.stringify({ refs, versions }));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));
