@@ -62,3 +62,9 @@ A share is one record at `sharing:<label>` in the sharer's own store: `{ reach: 
 ## Sharing grants moved from the engine (trillion-rust)
 
 `from-the-engine-repository/` holds the engine's sharing-grant code byte for byte, but for one made-up address in a test (`src/account_rights/share_grant.rs`, `share_grant/reach.rs`, `share_given.rs`, `share_given/tests.rs`, `share-grant.json`, `share-given.json`, 2,943 lines), removed from the engine on Nov 15 2026 because it is not one of the engine's five jobs. Receipt: `from-the-engine-repository/moved-from.json`. Not wired: this tool writes the `sharing:<label>` record the engine read.
+
+## How its tests run
+
+`package.json` names this tool's own test command, `npm test` here (the Workshop's `npm test` runs it in this folder,
+test-helpers/run-each-tools-tests.mjs). Its `.test.ts` files that import `vitest` run with vitest: its `vitest` field names them
+(test-helpers/vitest-config.mjs reads it), and `package-lock.json` pins vitest; its other tests run with `node --test`, as the script names them.
