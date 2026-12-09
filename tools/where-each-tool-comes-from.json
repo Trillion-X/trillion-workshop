@@ -182,6 +182,32 @@
       "needs_tools": [],
       "executable_files": []
     },
+    "build-a-linux-engine-archive": {
+      "at": "tools/build-a-linux-engine-archive",
+      "from": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/build-a-linux-engine-archive",
+        "commit": "bd783734f0eb0c69a29d0ba8d0d2948a1522fc1d"
+      },
+      "synced": true,
+      "copied_at_commit": "bd783734f0eb0c69a29d0ba8d0d2948a1522fc1d",
+      "copied_at_files_blake3": "5ec4724d74b75919f5e1d1790145af56f207dd2dcf9a4b96143f2679605ad0cf",
+      "closure_blake3": "364ac5be70b93c707b131d36f2ffa09049f214e8d6f958922a5eea55ff47aaf4",
+      "needs_tools": [],
+      "files": {
+        "README.md": "a235f54a5021fccf22b4d01a5445b12a760544e78669516e15430a8f52950b09",
+        "do-work/build-engine-archive.mjs": "75139bdfe0964f78c646329a9cccd1177f131c6f13aa3aaaf427c5928e879cdd",
+        "engine-archives.sql": "a8eb76f2b454d9c18c2815f9ceef1f9481672bcb0fa61cefa85ae985a5cfa3cc",
+        "kits/build-a-linux-engine-archive.json": "6adf8743e69cfb70f8a7e799e8b930feac1132abd93adfb4a2cd06ca7c680505",
+        "test/build-engine-archive.test.mjs": "9bd621ad875c6b31154eb5daf9e90ac6720b36b72680193fc23a29bb0f6bb177",
+        "what-this-tool-does-and-how-to-run-it.json": "432659350ea7b32c8c592133712343483ee801ea470c74470448937d8f15fb19"
+      },
+      "source": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/build-a-linux-engine-archive"
+      },
+      "executable_files": []
+    },
     "check-share-grant-approval": {
       "at": "tools/check-share-grant-approval",
       "from": {

@@ -1,0 +1,90 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:build-a-linux-engine-archive",
+        "label": "Build the linux engine archive of a main-line commit",
+        "job": "make the prebuilt linux x86_64 engine archive of one main commit of an engine repository on this Mac, refuse a program built from another commit, and read the stored archive back from its public address",
+        "description": "One tool, three steps chosen by `step`. plan: fetches origin/main in `repository`, names the commit (the head, or `commit`) and answers action build, skip (the commit is in `recorded` and `retry` is not true), refuse (not a commit, not on origin/main) or busy (another build holds the lock in `scratch`). build: exports the commit, builds the cargo package named by `package` and its program `binary` in a linux/amd64 container (rust:1.93-bookworm, caches in the `cache_folder` of your home folder), refuses a program whose bytes name another commit than the asked one, packs <target>.tar.xz in <scratch>/<commit>/ and answers its key (<key_prefix>/<commit>/<target>.tar.xz), bytes, the BLAKE3 of the archive and of the program inside. verify: reads `key` back from `store_address`: HEAD answers 200, and the archive and the program inside have the BLAKE3 the build answered. It does not upload and does not keep a row: the workflow puts the archive with tool:put-an-object-in-an-s3-store and keeps the engine_archives row. It runs as you (use-this-computer-as-you): it starts docker and git as you do, so it is handed no held key. Nothing it does deletes a file. A refusal is answered as refused with its words.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["step", "scratch"],
+          "properties": {
+            "step": { "enum": ["plan", "build", "verify"] },
+            "scratch": { "type": "string", "description": "An absolute folder for builds (one folder per commit and the lock)." },
+            "repository": { "type": "string", "description": "plan and build: the absolute path of a local clone of the engine repository whose origin is its shared remote." },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "plan: build this commit (it must be on origin/main) instead of the head. build and verify: the commit." },
+            "recorded": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }, "description": "plan: the commits that already have a row." },
+            "retry": { "type": "boolean", "description": "plan: build a commit that has a row again." },
+            "package": { "type": "string", "description": "build: the cargo package that holds the program." },
+            "binary": { "type": "string", "description": "build and verify: the program's name (cargo --bin, and the file packed in the archive)." },
+            "target": { "type": "string", "description": "build and verify: the archive's base name, also the folder inside it (the archive is <target>.tar.xz)." },
+            "cache_folder": { "type": "string", "description": "build: the cargo and target caches, a folder relative to your home folder." },
+            "key_prefix": { "type": "string", "description": "build: the first part of the object key, <key_prefix>/<commit>/<target>.tar.xz." },
+            "store_address": { "type": "string", "description": "verify: the public address of the store the archive was put in." },
+            "image": { "type": "string", "description": "build: the builder image (default rust:1.93-bookworm)." },
+            "key": { "type": "string", "description": "verify: the object key, <key_prefix>/<commit>/<target>.tar.xz." },
+            "archive_blake3": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "verify: the BLAKE3 the build answered for the archive." },
+            "binary_blake3": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "verify: the BLAKE3 the build answered for the program inside." }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "commit": { "type": "string" },
+            "head": { "type": "string" },
+            "action": { "enum": ["build", "skip", "refuse", "busy"] },
+            "reason": { "type": "string" },
+            "built_on": { "type": "string" },
+            "granted_folder": { "type": "string" },
+            "file": { "type": "string" },
+            "key": { "type": "string" },
+            "bytes": { "type": "integer" },
+            "archive_blake3": { "type": "string" },
+            "binary_blake3": { "type": "string" },
+            "build_seconds": { "type": "integer" },
+            "url": { "type": "string" },
+            "head_status": { "type": "integer" },
+            "embedded_commit": { "type": "string" },
+            "refused": { "type": "string" }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": ["use-this-computer-as-you"],
+          "max_run_ms": 3600000,
+          "workdir": "/opt/build-a-linux-engine-archive",
+          "may_reach": [
+            "github.com",
+            "auth.docker.io",
+            "registry-1.docker.io",
+            "production.cloudfront.docker.com",
+            "index.crates.io",
+            "static.crates.io",
+            "deb.debian.org",
+            "f005.backblazeb2.com"
+          ],
+          "stdout": "json",
+          "run": ["node", "/opt/build-a-linux-engine-archive/do-work/build-engine-archive.mjs"],
+          "stdin": { "fill": { "from": "input" } },
+          "files": {
+            "package_files": [
+              { "package": "build-a-linux-engine-archive", "paths": ["do-work"], "at": "/opt/build-a-linux-engine-archive" }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "needs": { "expected_seconds": 600, "network_egress": true },
+        "maker": "maker:build-a-linux-engine-archive",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "provenance": {
+          "source": "Dec 8 2026: the linux engine archives of acaf2d98 and 6c0bfe4 were made by hand (docker linux/amd64 build, tool:put-an-object-in-an-s3-store); this tool makes the same archive from a workflow row. Node's own child_process, the system git, docker, b3sum and tar; no package. Card shape of tool:check-a-commit-in-a-clean-checkout."
+        }
+      }
+    }
+  ]
+}

@@ -5901,6 +5901,15 @@
    "at": "/opt/render-a-motion-graphics-overlay/do-work/overlay/helpers"
   }
  ],
+ "tool:build-a-linux-engine-archive": [
+  {
+   "package": "build-a-linux-engine-archive",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/build-a-linux-engine-archive"
+  }
+ ],
  "tool:build-a-quoted-section-from-entries": [
   {
    "package": "document-sections",
