@@ -263,6 +263,20 @@ def draw_skeleton_mask(draw, pts, offset, scale, width):
             draw.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=255)
 
 
+def read_bound_pose(source, pose_file):
+    """Refuse stale or unrelated pose evidence before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "do-work"))
+    from estimate_pose import content_digest
+
+    track = json.loads(Path(pose_file).read_text(encoding="utf-8"))
+    video = track.get("video") if isinstance(track, dict) else None
+    if (not isinstance(video, dict) or track.get("schema") != "pose.keypoints.v1"
+            or video.get("content_digest") != content_digest(source)):
+        raise Refusal("pose track is not bound to the exact source video bytes; measure that video again")
+    return track
+
+
 def pick_track(track, track_id):
     persons = track.get("persons") or []
     if not persons:
@@ -365,6 +379,10 @@ def run(request):
     for key in ("source_video", "pose_track", "reference_image", "model_dir"):
         if not Path(request[key]).exists():
             raise Refusal(f"{key} not found: {request[key]}")
+    if out.exists() or out.is_symlink():
+        raise Refusal("output already exists; keep the original and derivatives and choose a new output path")
+    track = read_bound_pose(source, request["pose_track"])
+    person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
     frames = decode(source, work / "source-frames")
@@ -374,8 +392,6 @@ def run(request):
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
 
-    track = json.loads(Path(request["pose_track"]).read_text())
-    person = pick_track(track, request.get("track_id"))
     by_index = {f["i"]: f["kp"] for f in person["frames"]}
     min_conf = float(s.get("min_confidence", 0.3))
     boxes = [person_box(by_index[i], min_conf, s["box_margin"]) if i in by_index else None for i in range(n)]
