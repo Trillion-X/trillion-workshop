@@ -1,0 +1,2472 @@
+{
+  "recipe": "workflow:read-cost-measurements",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "dd9272ed32cb8e2553837f0c70099a3739fbd7a878a3bcbabe4cd9a523862af7",
+      "corrected_step_sha256": "39fdfb87ffb4aa4879600413445c3ba08fad2e78ad7675067eacc96ae2afe5d0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each read is answered or refused as the intent says",
+            "values": [
+              [
+                "answered",
+                "answered",
+                "answered",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each read is answered or refused as the intent says",
+            "values": [
+              "answered",
+              "answered",
+              "answered",
+              "refused"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "1"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the record ids, complete flag or refusal reason the intent says",
+            "values": [
+              [
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-observation:obs-1"
+                    },
+                    {
+                      "id": "record:cost-measurement-observation:obs-2"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-forecast:fc-1"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-billing:bill-1"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "reason": "kind is not one of observations, forecasts, billing"
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the record ids, complete flag or refusal reason the intent says",
+            "values": [
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-observation:obs-1"
+                  },
+                  {
+                    "id": "record:cost-measurement-observation:obs-2"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-forecast:fc-1"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-billing:bill-1"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "reason": "kind is not one of observations, forecasts, billing"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "4d12cdabd47366b6b92012e42ecf0b12db1e0a00bf299b0d8f990ae3e0043df0",
+      "corrected_step_sha256": "d92eda2b418d6ed999daed146000acb4cc9747367f59ff15d9cfc1855bbb1535",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "answered",
+                          "answered",
+                          "answered",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "outcomes"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "1"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-observation:obs-1"
+                              },
+                              {
+                                "id": "record:cost-measurement-observation:obs-2"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-forecast:fc-1"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-billing:bill-1"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "reason": "kind is not one of observations, forecasts, billing"
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-observation:obs-1"
+                        },
+                        {
+                          "id": "record:cost-measurement-observation:obs-2"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-forecast:fc-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-billing:bill-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "reason": "kind is not one of observations, forecasts, billing"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "90d4846ce3be1b5cfee9958dc8cde200f1afa98503743c3225c83426607af6bb",
+      "corrected_step_sha256": "58f3d3046ff172c287251c9688fc2119316d8e4c2c045e23ab6c139a46196428",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "answered",
+                  "answered",
+                  "answered",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "outcomes"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "outcomes"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "1",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-observation:obs-1"
+                      },
+                      {
+                        "id": "record:cost-measurement-observation:obs-2"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-forecast:fc-1"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-billing:bill-1"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "reason": "kind is not one of observations, forecasts, billing"
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-observation:obs-1"
+                        },
+                        {
+                          "id": "record:cost-measurement-observation:obs-2"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-forecast:fc-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-billing:bill-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "reason": "kind is not one of observations, forecasts, billing"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "61a3c24ee5ba91d0034dfef443b624097eb0b77432a00d365e2429453376c9d9",
+      "corrected_step_sha256": "1c359f345dec2921520ab59438c62a389713cbaedddcbd289654addfa43e8325",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each read is answered or refused as the intent says",
+            "values": [
+              [
+                "answered",
+                "answered",
+                "answered",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each read is answered or refused as the intent says",
+            "values": [
+              "answered",
+              "answered",
+              "answered",
+              "refused"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "1"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the record ids, complete flag or refusal reason the intent says",
+            "values": [
+              [
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-observation:obs-1"
+                    },
+                    {
+                      "id": "record:cost-measurement-observation:obs-2"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-forecast:fc-1"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "records": [
+                    {
+                      "id": "record:cost-measurement-billing:bill-1"
+                    }
+                  ],
+                  "complete": true
+                },
+                {
+                  "reason": "kind is not one of observations, forecasts, billing"
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each read gives the record ids, complete flag or refusal reason the intent says",
+            "values": [
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-observation:obs-1"
+                  },
+                  {
+                    "id": "record:cost-measurement-observation:obs-2"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-forecast:fc-1"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "records": [
+                  {
+                    "id": "record:cost-measurement-billing:bill-1"
+                  }
+                ],
+                "complete": true
+              },
+              {
+                "reason": "kind is not one of observations, forecasts, billing"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "1d3ca58ec27ec7c05d2960473f88a0d6694ee64bac298922d9590377c2004083",
+      "corrected_step_sha256": "b116b7638d45bd3d3a0b8406b7d0167ea2e1ebd48a675847201e0e5240a08385",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "answered",
+                          "answered",
+                          "answered",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "outcomes"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "1"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-observation:obs-1"
+                              },
+                              {
+                                "id": "record:cost-measurement-observation:obs-2"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-forecast:fc-1"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "records": [
+                              {
+                                "id": "record:cost-measurement-billing:bill-1"
+                              }
+                            ],
+                            "complete": true
+                          },
+                          {
+                            "reason": "kind is not one of observations, forecasts, billing"
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-observation:obs-1"
+                        },
+                        {
+                          "id": "record:cost-measurement-observation:obs-2"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-forecast:fc-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-billing:bill-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "reason": "kind is not one of observations, forecasts, billing"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "4b5d012d87b4a2e33782cf4da4717179bc29ac2733ae9e00183e04c451690bba",
+      "corrected_step_sha256": "a56d1b4113ecbdb8e12e694056ca7526e6f37e0c61c55db2ea6792aef925ad11",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "answered",
+                  "answered",
+                  "answered",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "outcomes"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "outcomes"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "1",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-observation:obs-1"
+                      },
+                      {
+                        "id": "record:cost-measurement-observation:obs-2"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-forecast:fc-1"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "records": [
+                      {
+                        "id": "record:cost-measurement-billing:bill-1"
+                      }
+                    ],
+                    "complete": true
+                  },
+                  {
+                    "reason": "kind is not one of observations, forecasts, billing"
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-observation:obs-1"
+                        },
+                        {
+                          "id": "record:cost-measurement-observation:obs-2"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-forecast:fc-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "records": [
+                        {
+                          "id": "record:cost-measurement-billing:bill-1"
+                        }
+                      ],
+                      "complete": true
+                    },
+                    {
+                      "reason": "kind is not one of observations, forecasts, billing"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

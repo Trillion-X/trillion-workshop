@@ -1,0 +1,3612 @@
+{
+  "recipe": "workflow:total-a-list-or-view",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "d3b9bde74ded0aba6a9acdf41de8be89d873a091c170edcfbc4614528563c8ca",
+      "corrected_step_sha256": "572cbe66dfd0eb37e8caa8ceb40c1c9307f430c2862010ae6685e2102fad4464",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each attempt is answered or refused as the intent says",
+            "values": [
+              [
+                "answered",
+                "answered",
+                "answered",
+                "answered",
+                "refused",
+                "refused",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each attempt is answered or refused as the intent says",
+            "values": [
+              "answered",
+              "answered",
+              "answered",
+              "answered",
+              "refused",
+              "refused",
+              "refused"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "1"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The store's own aggregate gives every expected total: the whole list, each group, the saved view and the single-field measures",
+            "values": [
+              [
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "count",
+                      "field": null,
+                      "value": 5
+                    },
+                    {
+                      "op": "sum",
+                      "field": "amount",
+                      "value": 60.5
+                    }
+                  ],
+                  "rows_counted": 5
+                },
+                {
+                  "groups": [
+                    {
+                      "key": "bread",
+                      "rows": 2,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ]
+                    },
+                    {
+                      "key": "cake",
+                      "rows": 2,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 42
+                        }
+                      ]
+                    },
+                    {
+                      "key": "tart",
+                      "rows": 1,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 1
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 8
+                        }
+                      ]
+                    }
+                  ],
+                  "complete": true,
+                  "rows_counted": 5
+                },
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "count",
+                      "field": null,
+                      "value": 2
+                    },
+                    {
+                      "op": "sum",
+                      "field": "amount",
+                      "value": 10.5
+                    }
+                  ],
+                  "rows_counted": 2
+                },
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "average",
+                      "field": "amount",
+                      "value": 12.1
+                    },
+                    {
+                      "op": "median",
+                      "field": "amount",
+                      "value": 8
+                    },
+                    {
+                      "op": "min",
+                      "field": "amount",
+                      "value": 4
+                    },
+                    {
+                      "op": "max",
+                      "field": "amount",
+                      "value": 30
+                    },
+                    {
+                      "op": "distinct",
+                      "field": "kind",
+                      "value": 3
+                    },
+                    {
+                      "op": "filled",
+                      "field": "item",
+                      "value": 5
+                    }
+                  ],
+                  "rows_counted": 5
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The store's own aggregate gives every expected total: the whole list, each group, the saved view and the single-field measures",
+            "values": [
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "count",
+                    "field": null,
+                    "value": 5
+                  },
+                  {
+                    "op": "sum",
+                    "field": "amount",
+                    "value": 60.5
+                  }
+                ],
+                "rows_counted": 5
+              },
+              {
+                "groups": [
+                  {
+                    "key": "bread",
+                    "rows": 2,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 10.5
+                      }
+                    ]
+                  },
+                  {
+                    "key": "cake",
+                    "rows": 2,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 42
+                      }
+                    ]
+                  },
+                  {
+                    "key": "tart",
+                    "rows": 1,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 1
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 8
+                      }
+                    ]
+                  }
+                ],
+                "complete": true,
+                "rows_counted": 5
+              },
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "count",
+                    "field": null,
+                    "value": 2
+                  },
+                  {
+                    "op": "sum",
+                    "field": "amount",
+                    "value": 10.5
+                  }
+                ],
+                "rows_counted": 2
+              },
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "average",
+                    "field": "amount",
+                    "value": 12.1
+                  },
+                  {
+                    "op": "median",
+                    "field": "amount",
+                    "value": 8
+                  },
+                  {
+                    "op": "min",
+                    "field": "amount",
+                    "value": 4
+                  },
+                  {
+                    "op": "max",
+                    "field": "amount",
+                    "value": 30
+                  },
+                  {
+                    "op": "distinct",
+                    "field": "kind",
+                    "value": 3
+                  },
+                  {
+                    "op": "filled",
+                    "field": "item",
+                    "value": 5
+                  }
+                ],
+                "rows_counted": 5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "5cc492c8fda7f917618309f095a9b436e76e90aa9f23289a5e4679e57df59c9d",
+      "corrected_step_sha256": "0442990ad451a942744b3c67f991cda4823016a5d2c7b2b1874f9ccb46e11064",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "answered",
+                          "answered",
+                          "answered",
+                          "answered",
+                          "refused",
+                          "refused",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "outcomes"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused",
+                    "refused",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "1"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "count",
+                                "field": null,
+                                "value": 5
+                              },
+                              {
+                                "op": "sum",
+                                "field": "amount",
+                                "value": 60.5
+                              }
+                            ],
+                            "rows_counted": 5
+                          },
+                          {
+                            "groups": [
+                              {
+                                "key": "bread",
+                                "rows": 2,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 2
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 10.5
+                                  }
+                                ]
+                              },
+                              {
+                                "key": "cake",
+                                "rows": 2,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 2
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 42
+                                  }
+                                ]
+                              },
+                              {
+                                "key": "tart",
+                                "rows": 1,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 1
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 8
+                                  }
+                                ]
+                              }
+                            ],
+                            "complete": true,
+                            "rows_counted": 5
+                          },
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "count",
+                                "field": null,
+                                "value": 2
+                              },
+                              {
+                                "op": "sum",
+                                "field": "amount",
+                                "value": 10.5
+                              }
+                            ],
+                            "rows_counted": 2
+                          },
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "average",
+                                "field": "amount",
+                                "value": 12.1
+                              },
+                              {
+                                "op": "median",
+                                "field": "amount",
+                                "value": 8
+                              },
+                              {
+                                "op": "min",
+                                "field": "amount",
+                                "value": 4
+                              },
+                              {
+                                "op": "max",
+                                "field": "amount",
+                                "value": 30
+                              },
+                              {
+                                "op": "distinct",
+                                "field": "kind",
+                                "value": 3
+                              },
+                              {
+                                "op": "filled",
+                                "field": "item",
+                                "value": 5
+                              }
+                            ],
+                            "rows_counted": 5
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 5
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 60.5
+                        }
+                      ],
+                      "rows_counted": 5
+                    },
+                    {
+                      "groups": [
+                        {
+                          "key": "bread",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 10.5
+                            }
+                          ]
+                        },
+                        {
+                          "key": "cake",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 42
+                            }
+                          ]
+                        },
+                        {
+                          "key": "tart",
+                          "rows": 1,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 1
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 8
+                            }
+                          ]
+                        }
+                      ],
+                      "complete": true,
+                      "rows_counted": 5
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ],
+                      "rows_counted": 2
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "average",
+                          "field": "amount",
+                          "value": 12.1
+                        },
+                        {
+                          "op": "median",
+                          "field": "amount",
+                          "value": 8
+                        },
+                        {
+                          "op": "min",
+                          "field": "amount",
+                          "value": 4
+                        },
+                        {
+                          "op": "max",
+                          "field": "amount",
+                          "value": 30
+                        },
+                        {
+                          "op": "distinct",
+                          "field": "kind",
+                          "value": 3
+                        },
+                        {
+                          "op": "filled",
+                          "field": "item",
+                          "value": 5
+                        }
+                      ],
+                      "rows_counted": 5
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "b5291948a3b08093b738ddcd6342a39d914ce3886ed94c22215afa93588c4bfd",
+      "corrected_step_sha256": "1da719436f226b59fc96b903d10fdd4b89be6d1da04d3f6acaa348d124a6002b",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "answered",
+                  "answered",
+                  "answered",
+                  "answered",
+                  "refused",
+                  "refused",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "outcomes"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused",
+                    "refused",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "outcomes"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "1",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 5
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 60.5
+                      }
+                    ],
+                    "rows_counted": 5
+                  },
+                  {
+                    "groups": [
+                      {
+                        "key": "bread",
+                        "rows": 2,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 2
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 10.5
+                          }
+                        ]
+                      },
+                      {
+                        "key": "cake",
+                        "rows": 2,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 2
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 42
+                          }
+                        ]
+                      },
+                      {
+                        "key": "tart",
+                        "rows": 1,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 1
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 8
+                          }
+                        ]
+                      }
+                    ],
+                    "complete": true,
+                    "rows_counted": 5
+                  },
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 10.5
+                      }
+                    ],
+                    "rows_counted": 2
+                  },
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "average",
+                        "field": "amount",
+                        "value": 12.1
+                      },
+                      {
+                        "op": "median",
+                        "field": "amount",
+                        "value": 8
+                      },
+                      {
+                        "op": "min",
+                        "field": "amount",
+                        "value": 4
+                      },
+                      {
+                        "op": "max",
+                        "field": "amount",
+                        "value": 30
+                      },
+                      {
+                        "op": "distinct",
+                        "field": "kind",
+                        "value": 3
+                      },
+                      {
+                        "op": "filled",
+                        "field": "item",
+                        "value": 5
+                      }
+                    ],
+                    "rows_counted": 5
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 5
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 60.5
+                        }
+                      ],
+                      "rows_counted": 5
+                    },
+                    {
+                      "groups": [
+                        {
+                          "key": "bread",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 10.5
+                            }
+                          ]
+                        },
+                        {
+                          "key": "cake",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 42
+                            }
+                          ]
+                        },
+                        {
+                          "key": "tart",
+                          "rows": 1,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 1
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 8
+                            }
+                          ]
+                        }
+                      ],
+                      "complete": true,
+                      "rows_counted": 5
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ],
+                      "rows_counted": 2
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "average",
+                          "field": "amount",
+                          "value": 12.1
+                        },
+                        {
+                          "op": "median",
+                          "field": "amount",
+                          "value": 8
+                        },
+                        {
+                          "op": "min",
+                          "field": "amount",
+                          "value": 4
+                        },
+                        {
+                          "op": "max",
+                          "field": "amount",
+                          "value": 30
+                        },
+                        {
+                          "op": "distinct",
+                          "field": "kind",
+                          "value": 3
+                        },
+                        {
+                          "op": "filled",
+                          "field": "item",
+                          "value": 5
+                        }
+                      ],
+                      "rows_counted": 5
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "f6834e25aaf23b076fe4b512f4dc71374988c87aed3a55b8aa8fffd6e0cabc0a",
+      "corrected_step_sha256": "51c621e024c0d344159f101de811887f0ffbedbf59fee66b61af8dc021b5d971",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each attempt is answered or refused as the intent says",
+            "values": [
+              [
+                "answered",
+                "answered",
+                "answered",
+                "answered",
+                "refused",
+                "refused",
+                "refused"
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "outcomes"
+            ],
+            "says": "Each attempt is answered or refused as the intent says",
+            "values": [
+              "answered",
+              "answered",
+              "answered",
+              "answered",
+              "refused",
+              "refused",
+              "refused"
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "1"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The store's own aggregate gives every expected total: the whole list, each group, the saved view and the single-field measures",
+            "values": [
+              [
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "count",
+                      "field": null,
+                      "value": 5
+                    },
+                    {
+                      "op": "sum",
+                      "field": "amount",
+                      "value": 60.5
+                    }
+                  ],
+                  "rows_counted": 5
+                },
+                {
+                  "groups": [
+                    {
+                      "key": "bread",
+                      "rows": 2,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ]
+                    },
+                    {
+                      "key": "cake",
+                      "rows": 2,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 42
+                        }
+                      ]
+                    },
+                    {
+                      "key": "tart",
+                      "rows": 1,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 1
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 8
+                        }
+                      ]
+                    }
+                  ],
+                  "complete": true,
+                  "rows_counted": 5
+                },
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "count",
+                      "field": null,
+                      "value": 2
+                    },
+                    {
+                      "op": "sum",
+                      "field": "amount",
+                      "value": 10.5
+                    }
+                  ],
+                  "rows_counted": 2
+                },
+                {
+                  "complete": true,
+                  "measures": [
+                    {
+                      "op": "average",
+                      "field": "amount",
+                      "value": 12.1
+                    },
+                    {
+                      "op": "median",
+                      "field": "amount",
+                      "value": 8
+                    },
+                    {
+                      "op": "min",
+                      "field": "amount",
+                      "value": 4
+                    },
+                    {
+                      "op": "max",
+                      "field": "amount",
+                      "value": 30
+                    },
+                    {
+                      "op": "distinct",
+                      "field": "kind",
+                      "value": 3
+                    },
+                    {
+                      "op": "filled",
+                      "field": "item",
+                      "value": 5
+                    }
+                  ],
+                  "rows_counted": 5
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "The store's own aggregate gives every expected total: the whole list, each group, the saved view and the single-field measures",
+            "values": [
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "count",
+                    "field": null,
+                    "value": 5
+                  },
+                  {
+                    "op": "sum",
+                    "field": "amount",
+                    "value": 60.5
+                  }
+                ],
+                "rows_counted": 5
+              },
+              {
+                "groups": [
+                  {
+                    "key": "bread",
+                    "rows": 2,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 10.5
+                      }
+                    ]
+                  },
+                  {
+                    "key": "cake",
+                    "rows": 2,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 42
+                      }
+                    ]
+                  },
+                  {
+                    "key": "tart",
+                    "rows": 1,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 1
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 8
+                      }
+                    ]
+                  }
+                ],
+                "complete": true,
+                "rows_counted": 5
+              },
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "count",
+                    "field": null,
+                    "value": 2
+                  },
+                  {
+                    "op": "sum",
+                    "field": "amount",
+                    "value": 10.5
+                  }
+                ],
+                "rows_counted": 2
+              },
+              {
+                "complete": true,
+                "measures": [
+                  {
+                    "op": "average",
+                    "field": "amount",
+                    "value": 12.1
+                  },
+                  {
+                    "op": "median",
+                    "field": "amount",
+                    "value": 8
+                  },
+                  {
+                    "op": "min",
+                    "field": "amount",
+                    "value": 4
+                  },
+                  {
+                    "op": "max",
+                    "field": "amount",
+                    "value": 30
+                  },
+                  {
+                    "op": "distinct",
+                    "field": "kind",
+                    "value": 3
+                  },
+                  {
+                    "op": "filled",
+                    "field": "item",
+                    "value": 5
+                  }
+                ],
+                "rows_counted": 5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "8cd4f14146890bd0245523c1e46165ac402fbecf028b6cdccba215aeb2d4d501",
+      "corrected_step_sha256": "8c1a49fe802487def26e4d447e85508e3b75b922a01275288ca5e8ee2916a2f7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          "answered",
+                          "answered",
+                          "answered",
+                          "answered",
+                          "refused",
+                          "refused",
+                          "refused"
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "outcomes"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused",
+                    "refused",
+                    "refused"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "1"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "count",
+                                "field": null,
+                                "value": 5
+                              },
+                              {
+                                "op": "sum",
+                                "field": "amount",
+                                "value": 60.5
+                              }
+                            ],
+                            "rows_counted": 5
+                          },
+                          {
+                            "groups": [
+                              {
+                                "key": "bread",
+                                "rows": 2,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 2
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 10.5
+                                  }
+                                ]
+                              },
+                              {
+                                "key": "cake",
+                                "rows": 2,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 2
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 42
+                                  }
+                                ]
+                              },
+                              {
+                                "key": "tart",
+                                "rows": 1,
+                                "measures": [
+                                  {
+                                    "op": "count",
+                                    "field": null,
+                                    "value": 1
+                                  },
+                                  {
+                                    "op": "sum",
+                                    "field": "amount",
+                                    "value": 8
+                                  }
+                                ]
+                              }
+                            ],
+                            "complete": true,
+                            "rows_counted": 5
+                          },
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "count",
+                                "field": null,
+                                "value": 2
+                              },
+                              {
+                                "op": "sum",
+                                "field": "amount",
+                                "value": 10.5
+                              }
+                            ],
+                            "rows_counted": 2
+                          },
+                          {
+                            "complete": true,
+                            "measures": [
+                              {
+                                "op": "average",
+                                "field": "amount",
+                                "value": 12.1
+                              },
+                              {
+                                "op": "median",
+                                "field": "amount",
+                                "value": 8
+                              },
+                              {
+                                "op": "min",
+                                "field": "amount",
+                                "value": 4
+                              },
+                              {
+                                "op": "max",
+                                "field": "amount",
+                                "value": 30
+                              },
+                              {
+                                "op": "distinct",
+                                "field": "kind",
+                                "value": 3
+                              },
+                              {
+                                "op": "filled",
+                                "field": "item",
+                                "value": 5
+                              }
+                            ],
+                            "rows_counted": 5
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 5
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 60.5
+                        }
+                      ],
+                      "rows_counted": 5
+                    },
+                    {
+                      "groups": [
+                        {
+                          "key": "bread",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 10.5
+                            }
+                          ]
+                        },
+                        {
+                          "key": "cake",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 42
+                            }
+                          ]
+                        },
+                        {
+                          "key": "tart",
+                          "rows": 1,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 1
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 8
+                            }
+                          ]
+                        }
+                      ],
+                      "complete": true,
+                      "rows_counted": 5
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ],
+                      "rows_counted": 2
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "average",
+                          "field": "amount",
+                          "value": 12.1
+                        },
+                        {
+                          "op": "median",
+                          "field": "amount",
+                          "value": 8
+                        },
+                        {
+                          "op": "min",
+                          "field": "amount",
+                          "value": 4
+                        },
+                        {
+                          "op": "max",
+                          "field": "amount",
+                          "value": 30
+                        },
+                        {
+                          "op": "distinct",
+                          "field": "kind",
+                          "value": 3
+                        },
+                        {
+                          "op": "filled",
+                          "field": "item",
+                          "value": 5
+                        }
+                      ],
+                      "rows_counted": 5
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "a216f804740352f059d8e37133b2939e75d082431be64c61dc58ba4351051519",
+      "corrected_step_sha256": "b5645491ceb2d8a13c4117df7bc9f6d6730700eb24c451d09739313145dae9b9",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  "answered",
+                  "answered",
+                  "answered",
+                  "answered",
+                  "refused",
+                  "refused",
+                  "refused"
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "outcomes"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "outcomes"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "refused",
+                    "refused",
+                    "refused"
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "outcomes"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "1",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 5
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 60.5
+                      }
+                    ],
+                    "rows_counted": 5
+                  },
+                  {
+                    "groups": [
+                      {
+                        "key": "bread",
+                        "rows": 2,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 2
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 10.5
+                          }
+                        ]
+                      },
+                      {
+                        "key": "cake",
+                        "rows": 2,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 2
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 42
+                          }
+                        ]
+                      },
+                      {
+                        "key": "tart",
+                        "rows": 1,
+                        "measures": [
+                          {
+                            "op": "count",
+                            "field": null,
+                            "value": 1
+                          },
+                          {
+                            "op": "sum",
+                            "field": "amount",
+                            "value": 8
+                          }
+                        ]
+                      }
+                    ],
+                    "complete": true,
+                    "rows_counted": 5
+                  },
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "count",
+                        "field": null,
+                        "value": 2
+                      },
+                      {
+                        "op": "sum",
+                        "field": "amount",
+                        "value": 10.5
+                      }
+                    ],
+                    "rows_counted": 2
+                  },
+                  {
+                    "complete": true,
+                    "measures": [
+                      {
+                        "op": "average",
+                        "field": "amount",
+                        "value": 12.1
+                      },
+                      {
+                        "op": "median",
+                        "field": "amount",
+                        "value": 8
+                      },
+                      {
+                        "op": "min",
+                        "field": "amount",
+                        "value": 4
+                      },
+                      {
+                        "op": "max",
+                        "field": "amount",
+                        "value": 30
+                      },
+                      {
+                        "op": "distinct",
+                        "field": "kind",
+                        "value": 3
+                      },
+                      {
+                        "op": "filled",
+                        "field": "item",
+                        "value": 5
+                      }
+                    ],
+                    "rows_counted": 5
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 5
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 60.5
+                        }
+                      ],
+                      "rows_counted": 5
+                    },
+                    {
+                      "groups": [
+                        {
+                          "key": "bread",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 10.5
+                            }
+                          ]
+                        },
+                        {
+                          "key": "cake",
+                          "rows": 2,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 2
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 42
+                            }
+                          ]
+                        },
+                        {
+                          "key": "tart",
+                          "rows": 1,
+                          "measures": [
+                            {
+                              "op": "count",
+                              "field": null,
+                              "value": 1
+                            },
+                            {
+                              "op": "sum",
+                              "field": "amount",
+                              "value": 8
+                            }
+                          ]
+                        }
+                      ],
+                      "complete": true,
+                      "rows_counted": 5
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "count",
+                          "field": null,
+                          "value": 2
+                        },
+                        {
+                          "op": "sum",
+                          "field": "amount",
+                          "value": 10.5
+                        }
+                      ],
+                      "rows_counted": 2
+                    },
+                    {
+                      "complete": true,
+                      "measures": [
+                        {
+                          "op": "average",
+                          "field": "amount",
+                          "value": 12.1
+                        },
+                        {
+                          "op": "median",
+                          "field": "amount",
+                          "value": 8
+                        },
+                        {
+                          "op": "min",
+                          "field": "amount",
+                          "value": 4
+                        },
+                        {
+                          "op": "max",
+                          "field": "amount",
+                          "value": 30
+                        },
+                        {
+                          "op": "distinct",
+                          "field": "kind",
+                          "value": 3
+                        },
+                        {
+                          "op": "filled",
+                          "field": "item",
+                          "value": 5
+                        }
+                      ],
+                      "rows_counted": 5
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

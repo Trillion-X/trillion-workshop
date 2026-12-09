@@ -264,3 +264,14 @@ standing_rule, read by the step. Each record applies once and a second apply cha
 The four program-only progression workflows (make-a-progression-from-saved-matches, make-matched-movement-clips,
 render-saved-matched-pairs, search-for-a-longer-progression-on-this-computer) have no step text; they place footage through
 tool:assemble-a-plan-into-a-cut, which refuses the join.
+
+Ordered outcomes are checked in order (Dec 9 2026). A `covers` check whose one listed value is the whole expected list (a prove step's
+`outcomes`, a find step's `answers`, a feed) never holds when the values at its path are a list of words: covers asks that each listed
+value appears among them, and no word is a list, so a step answered exactly as its intent says was refused (a calendar task workflow's
+prove step, outcomes kept, repeated, kept, kept, repeated, refused, ... matching the expected list item for item, refused twice). 58
+records named `<recipe>-checks-ordered-outcomes-with-equals-in-order.json` turn each such rule (136 in all) into the `equals-in-order`
+kind (recipe-check-kinds.json: the values at path are exactly the listed values, in order and number). Each record changes, for the
+rule at index i of step S and of its correction round S#again: the rule in `config.context.checks.i`, its `holds` binding in
+`S#checks` `config.value.held.i` and its `wrong` binding in `S#wrong` `config.value.problems.i.wrong`, both made by checkBindings; the
+bindings each row held were recomputed from the old rule and matched before any record was written. Proved on the engine: the
+calendar workflow's corrected prove checks pass the expected outcomes and refuse the same outcomes with two swapped.

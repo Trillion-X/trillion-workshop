@@ -1,0 +1,1536 @@
+{
+  "recipe": "workflow:send-my-batches-into-my-list",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "a8d50c545480790a00194bf77e932141aed2e5fa760b3354af6bcc966a1d6d8b",
+      "corrected_step_sha256": "f70f80602d3c829655c2c9b2ed67f0d4de5a4d272d3dddb279b9dd689de95008",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the procedure says: the first batch is kept whole; a re-run skips the batches already done and sends only the new one, halved because it is over the write limit; a second re-run sends nothing; a batch whose row holds another value is refused with nothing of it written, so the list holds no O-6.",
+            "values": [
+              [
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2
+                  }
+                },
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  }
+                },
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  }
+                },
+                {
+                  "state": "stopped_on_refusal",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  },
+                  "last_refusal": {
+                    "kept": 0,
+                    "sent": 2,
+                    "batch": "orders-002.json",
+                    "error": "row O-2 already holds another value"
+                  }
+                },
+                [
+                  "O-1",
+                  "O-2",
+                  "O-3",
+                  "O-4",
+                  "O-5"
+                ]
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the procedure says: the first batch is kept whole; a re-run skips the batches already done and sends only the new one, halved because it is over the write limit; a second re-run sends nothing; a batch whose row holds another value is refused with nothing of it written, so the list holds no O-6.",
+            "values": [
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2
+                }
+              },
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                }
+              },
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                }
+              },
+              {
+                "state": "stopped_on_refusal",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                },
+                "last_refusal": {
+                  "kept": 0,
+                  "sent": 2,
+                  "batch": "orders-002.json",
+                  "error": "row O-2 already holds another value"
+                }
+              },
+              [
+                "O-1",
+                "O-2",
+                "O-3",
+                "O-4",
+                "O-5"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "b44d10cc8440ef865eaeff4195ef0d6a2af9fb37374f90aab946b43bf6372a41",
+      "corrected_step_sha256": "78d8d46a863b57f7abc7d324c455f4300384f3672ed80a8bc3aa8196c9ee24bc",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2
+                            }
+                          },
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            }
+                          },
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            }
+                          },
+                          {
+                            "state": "stopped_on_refusal",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            },
+                            "last_refusal": {
+                              "kept": 0,
+                              "sent": 2,
+                              "batch": "orders-002.json",
+                              "error": "row O-2 already holds another value"
+                            }
+                          },
+                          [
+                            "O-1",
+                            "O-2",
+                            "O-3",
+                            "O-4",
+                            "O-5"
+                          ]
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "stopped_on_refusal",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      },
+                      "last_refusal": {
+                        "kept": 0,
+                        "sent": 2,
+                        "batch": "orders-002.json",
+                        "error": "row O-2 already holds another value"
+                      }
+                    },
+                    [
+                      "O-1",
+                      "O-2",
+                      "O-3",
+                      "O-4",
+                      "O-5"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "7c25ca2ecdaccb3fa92b0ee14775c96f4a95d37ed3a9fe513d1bb0ce7264233d",
+      "corrected_step_sha256": "c03c4b5dfe278f4f7e891993babeffb4df186e1f4bd4676ba7650b490fff0219",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2
+                    }
+                  },
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    }
+                  },
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    }
+                  },
+                  {
+                    "state": "stopped_on_refusal",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    },
+                    "last_refusal": {
+                      "kept": 0,
+                      "sent": 2,
+                      "batch": "orders-002.json",
+                      "error": "row O-2 already holds another value"
+                    }
+                  },
+                  [
+                    "O-1",
+                    "O-2",
+                    "O-3",
+                    "O-4",
+                    "O-5"
+                  ]
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "stopped_on_refusal",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      },
+                      "last_refusal": {
+                        "kept": 0,
+                        "sent": 2,
+                        "batch": "orders-002.json",
+                        "error": "row O-2 already holds another value"
+                      }
+                    },
+                    [
+                      "O-1",
+                      "O-2",
+                      "O-3",
+                      "O-4",
+                      "O-5"
+                    ]
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "ad4b014fea0ad17d18075d726aea17f8a14b9de851fdca5a7c73ca68a7b8866c",
+      "corrected_step_sha256": "a01a20cf8ca63a20bb446fc536712bae4dfed8871b873558dab508e6a19337bf",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the procedure says: the first batch is kept whole; a re-run skips the batches already done and sends only the new one, halved because it is over the write limit; a second re-run sends nothing; a batch whose row holds another value is refused with nothing of it written, so the list holds no O-6.",
+            "values": [
+              [
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2
+                  }
+                },
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  }
+                },
+                {
+                  "state": "all_batches_sent",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  }
+                },
+                {
+                  "state": "stopped_on_refusal",
+                  "batches_done": {
+                    "orders-000.json": 2,
+                    "orders-001.json": 3
+                  },
+                  "last_refusal": {
+                    "kept": 0,
+                    "sent": 2,
+                    "batch": "orders-002.json",
+                    "error": "row O-2 already holds another value"
+                  }
+                },
+                [
+                  "O-1",
+                  "O-2",
+                  "O-3",
+                  "O-4",
+                  "O-5"
+                ]
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt gives the answer the procedure says: the first batch is kept whole; a re-run skips the batches already done and sends only the new one, halved because it is over the write limit; a second re-run sends nothing; a batch whose row holds another value is refused with nothing of it written, so the list holds no O-6.",
+            "values": [
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2
+                }
+              },
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                }
+              },
+              {
+                "state": "all_batches_sent",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                }
+              },
+              {
+                "state": "stopped_on_refusal",
+                "batches_done": {
+                  "orders-000.json": 2,
+                  "orders-001.json": 3
+                },
+                "last_refusal": {
+                  "kept": 0,
+                  "sent": 2,
+                  "batch": "orders-002.json",
+                  "error": "row O-2 already holds another value"
+                }
+              },
+              [
+                "O-1",
+                "O-2",
+                "O-3",
+                "O-4",
+                "O-5"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "870ca8b993d5ee54247078cca84b010ad76816ece8991d05b130a069694d4e6a",
+      "corrected_step_sha256": "501079837a377df5a6131991d3dda762970b2ea4cb6497ce137982d87a5689ae",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2
+                            }
+                          },
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            }
+                          },
+                          {
+                            "state": "all_batches_sent",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            }
+                          },
+                          {
+                            "state": "stopped_on_refusal",
+                            "batches_done": {
+                              "orders-000.json": 2,
+                              "orders-001.json": 3
+                            },
+                            "last_refusal": {
+                              "kept": 0,
+                              "sent": 2,
+                              "batch": "orders-002.json",
+                              "error": "row O-2 already holds another value"
+                            }
+                          },
+                          [
+                            "O-1",
+                            "O-2",
+                            "O-3",
+                            "O-4",
+                            "O-5"
+                          ]
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "stopped_on_refusal",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      },
+                      "last_refusal": {
+                        "kept": 0,
+                        "sent": 2,
+                        "batch": "orders-002.json",
+                        "error": "row O-2 already holds another value"
+                      }
+                    },
+                    [
+                      "O-1",
+                      "O-2",
+                      "O-3",
+                      "O-4",
+                      "O-5"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "69afb81735d4162388452e39631b2d2a45eb52a8002edbcb84890e1dcbbeab60",
+      "corrected_step_sha256": "f63e9237faa9e5b9dae68f71f73940dc3cb738953b41a6184f26102b63bee1b1",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2
+                    }
+                  },
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    }
+                  },
+                  {
+                    "state": "all_batches_sent",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    }
+                  },
+                  {
+                    "state": "stopped_on_refusal",
+                    "batches_done": {
+                      "orders-000.json": 2,
+                      "orders-001.json": 3
+                    },
+                    "last_refusal": {
+                      "kept": 0,
+                      "sent": 2,
+                      "batch": "orders-002.json",
+                      "error": "row O-2 already holds another value"
+                    }
+                  },
+                  [
+                    "O-1",
+                    "O-2",
+                    "O-3",
+                    "O-4",
+                    "O-5"
+                  ]
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "all_batches_sent",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      }
+                    },
+                    {
+                      "state": "stopped_on_refusal",
+                      "batches_done": {
+                        "orders-000.json": 2,
+                        "orders-001.json": 3
+                      },
+                      "last_refusal": {
+                        "kept": 0,
+                        "sent": 2,
+                        "batch": "orders-002.json",
+                        "error": "row O-2 already holds another value"
+                      }
+                    },
+                    [
+                      "O-1",
+                      "O-2",
+                      "O-3",
+                      "O-4",
+                      "O-5"
+                    ]
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
