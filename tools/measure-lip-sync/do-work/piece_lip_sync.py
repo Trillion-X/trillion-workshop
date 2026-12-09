@@ -6,7 +6,9 @@ usage: python3 -I piece_lip_sync.py < request.json     (one JSON value on stdout
                                          carry `converted_voice: true` are the spans. Nothing is guessed from a file's name.
     "piece": { "file": "/path/piece.mp4" | "identity": "1f:..." },   the RENDERED piece (small), never the recordings it was cut from
     "rule":  { "max_offset_ms", "min_confidence", "min_face_fraction" },   read by the caller from the person's required-checks row
-    "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }               needed for an identity }
+    "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }               a running Files stream; without a base, one is started with
+                                                                       { caller, read_cap_bytes?, run? } whenever anything is read by
+                                                                       identity: the piece, an original sound, a recording heard }
 A span is [start, start + out - in] on the piece's timeline (its sound placement).
 When the placement names its `original` (the span's own unconverted sound: { file | identity, in }, converted_original.py in the cutter) and the
 rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with that sound, and the span is judged by what the
@@ -127,15 +129,19 @@ def run(request):
     if not spans:
         result['verdict'] = 'pass'
         return result
-    if request['piece'].get('identity') and not (request.get('stream') or {}).get('base'):
-        # no stream was handed in: start the Files stream here, with the caller's read budget (stream.read_cap_bytes), and say what it read.
-        # Unless given, the budget is 15 MB a span for the piece's pictures, 30 MB for each original sound read from a recording and 15 MB
-        # for each stretch of a recording heard for its speech (5 to 11 MB measured for 2 to 5 s of a 4K recording's sound, Dec 9 2026).
+    piece = [request['piece']['identity']] if request['piece'].get('identity') else []
+    wanted = [x['original']['identity'] for x in spans if (x.get('original') or {}).get('identity')] if relative(request) else []
+    heard = to_hear(spans, kept_words(request))
+    if (piece or wanted or heard) and not (request.get('stream') or {}).get('base'):
+        # something is read by its Files identity and no stream was handed in: start the Files stream here, with the caller's read budget
+        # (stream.read_cap_bytes), and say what it read. A piece handed as its local file (the gather's verified copy) is read from that file,
+        # and the stream still serves the recordings heard for their speech and the original sounds (Dec 9 2026: with the piece as a file no
+        # stream was started, so every span's recording could not be heard: "give stream.base"). Unless given, the budget is 15 MB a span
+        # for the piece's pictures when the piece is an identity, 30 MB for each original sound read from a recording and 15 MB for each
+        # stretch of a recording heard for its speech (5 to 11 MB measured for 2 to 5 s of a 4K recording's sound, Dec 9 2026).
         options = dict(request.get('stream') or {})
-        wanted = relative(request) and [x['original']['identity'] for x in spans if (x.get('original') or {}).get('identity')]
-        heard = to_hear(spans, kept_words(request))
-        options.setdefault('read_cap_bytes', 5_000_000 + 15_000_000 * len(spans) + 30_000_000 * len(wanted or []) + 15_000_000 * len(heard))
-        with L.files_stream([request['piece']['identity'], *(wanted or []), *heard], options) as stream:
+        options.setdefault('read_cap_bytes', 5_000_000 + 15_000_000 * len(spans) * len(piece) + 30_000_000 * len(wanted) + 15_000_000 * len(heard))
+        with L.files_stream(list(dict.fromkeys([*piece, *wanted, *heard])), options) as stream:
             result = measure_spans(request, spans, stream, edit)
             result['files'] = {'read_bytes': L.stream_total(stream), 'read_cap_bytes': options['read_cap_bytes']}
             return result
