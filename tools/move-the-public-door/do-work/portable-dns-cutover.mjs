@@ -48,6 +48,17 @@ export function dnsClient(token, { fetchImpl = fetch, provider, call }) {
   return providerClient(provider, token, { fetchImpl, timeoutMs: 30000 });
 }
 
+/** The engine tool id each request of a `transport: "engine"` description is sent to: the wrapper its `via` names, else the tool
+ * itself, under the server's host. */
+export const engineToolIdsOf = provider => [...new Set(Object.values(provider.requests).map(asked => `${new URL(provider.base).host}/${asked.via ?? asked.body_template?.name}`))];
+
+/** Whether every engine tool id of the description is one the server lists (`listed`: the `key` of each tool of the engine's
+ * tools:list answer for the server's address). Returns the ids the engine would answer tools_tool_unknown, said in plain words. */
+export function unresolvedEngineTools(provider, listed) {
+  const missing = engineToolIdsOf(provider).filter(id => !listed.includes(id));
+  return missing.length ? `${provider.name} sends to ${missing.join(', ')}, which the server at ${provider.base} does not list; it lists ${listed.join(', ')}.` : '';
+}
+
 /** An engine client for an MCP provider: `request(POST, '', { name, arguments })` names one tool the description declares, sent
  * as the engine's tools:run of `<host>/<name>` at the provider's address (the engine signs in and refreshes the connection). The
  * tool's structured result is read, or its text parsed as JSON. A refusal names the tool, never the answer. */
