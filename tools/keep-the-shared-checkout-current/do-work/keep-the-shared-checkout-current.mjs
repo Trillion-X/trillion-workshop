@@ -11,6 +11,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keepThePlace } from './keep-the-place-at-the-checkout.mjs';
 import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
 
 const RECENT_MS = 120_000;
@@ -369,12 +370,33 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   return result;
 }
 
+// The value after a flag on the command line, or null.
+const argument = (name) => {
+  const at = process.argv.indexOf(name);
+  return at === -1 ? null : process.argv[at + 1] ?? null;
+};
+
 if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
-  const rootIndex = process.argv.indexOf('--root');
-  const root = rootIndex === -1 ? null : process.argv[rootIndex + 1];
+  const root = argument('--root');
   try {
     if (!root) throw new Error('--root <checkout folder> is required');
-    process.stdout.write(`${JSON.stringify(keepCurrent(root))}\n`);
+    const result = keepCurrent(root);
+    // With --keep-place-command (the engine command) and --keep-place-entry (the file of the engine's kept entry for the
+    // label), a pass that left the checkout on origin/main keeps the engine's place when nothing unmerged is in it.
+    const command = argument('--keep-place-command');
+    if (command && (result.outcome === 'ran' || result.outcome === 'current')) {
+      try {
+        result.place = keepThePlace(root, {
+          command, entry: argument('--keep-place-entry'), label: argument('--keep-place-label') ?? undefined,
+          packages: argument('--keep-place-packages') ?? undefined, pin: argument('--keep-place-pin'), origin: result.origin,
+        });
+      } catch (error) {
+        // The pass itself is done and reported; a keeping that failed is its own answer, tried again by the next pass.
+        result.place = { outcome: 'error', why: error.message };
+      }
+    }
+    // The keeping's answer comes right after the outcome: a launcher that keeps only the first characters of the line still shows it.
+    process.stdout.write(`${JSON.stringify(result.place ? { outcome: result.outcome, place: result.place, ...result } : result)}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ outcome: 'error', why: error.message })}\n`);
     process.exitCode = 1;
