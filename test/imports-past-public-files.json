@@ -1,6 +1,6 @@
 {
   "_what": "Every import from one tool into a file of another tool that its part.json does not name public (test-helpers/imports-past-public-files.mjs). The test reads this list at the merge-base with origin/main, so it can only shrink; the outcome is none. A file another tool needs is named in its owner's part.json, or moves to the owner whose job it is.",
-  "total": 1580,
+  "total": 1420,
   "edges": [
     {
       "from": "tools/account-contact-points/packages/account-contact-points/do-work/import-contact-points-target.ts",
@@ -88,11 +88,6 @@
       "to": "tools/shared-code/packages/account-session/do-work/browser-session-access-key.ts"
     },
     {
-      "from": "tools/account-session/read-data/read-browser-session.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/activation-manager/packages/activation-manager/show/ActivationManager.tsx",
       "spec": "../../../../shared-code/packages/ui",
       "to": "tools/shared-code/packages/ui/index.ts"
@@ -106,31 +101,6 @@
       "from": "tools/address-installed-capabilities/src/addressed-capability-tools.mjs",
       "spec": "../../shared-code/src/failure.mjs",
       "to": "tools/shared-code/src/failure.mjs"
-    },
-    {
-      "from": "tools/addressed-marks/do-work/record-mark-operation.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/addressed-marks/do-work/record-mark-style.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/addressed-marks/do-work/record-mark-tool.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/addressed-marks/show/keep-marks.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/addressed-marks/show/use-mark-data.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/agents-hub/packages/agents-hub/show/AgentsHubSurface.tsx",
@@ -171,11 +141,6 @@
       "from": "tools/ai-memory/packages/ai-memory/show/mount-ai-memory-panel.tsx",
       "spec": "../../../../keep-lists-of-rows/packages/ai-memory/show/AiMemoryPanel",
       "to": "tools/keep-lists-of-rows/packages/ai-memory/show/AiMemoryPanel.tsx"
-    },
-    {
-      "from": "tools/ai-tool-catalog/do-work/request-tool-run.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/ambience/show/ambience-screen.tsx",
@@ -246,11 +211,6 @@
       "from": "tools/arrange-screens-in-panes/do-work/build-application-layout-state-contribution.ts",
       "spec": "../../screen-arrangement/read-data/application-layout-state-contribution",
       "to": "tools/screen-arrangement/read-data/application-layout-state-contribution.ts"
-    },
-    {
-      "from": "tools/arrange-screens-in-panes/do-work/save-layout-state.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/arrange-screens-in-panes/read-data/placement-choices.ts",
@@ -1023,104 +983,9 @@
       "to": "tools/organize-the-sidebar/show/use-surface-presence.ts"
     },
     {
-      "from": "tools/chat/do-work/ask-file-classification-for-chat.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/cancel-in-flight-capability.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/create-idea-from-chat.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/discover-capabilities.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/dispatch-addressed-message.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/execute-chat-work-requests.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/read-chat-conversation-page.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/read-chat-transcript-page.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/record-capability-observation.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/refresh-chat-history.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/refresh-chat-model-inventory.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/submit-chat-turn-via-producer.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/submit-connect-action.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/submit-message-egress-from-chat.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/do-work/submit-message-intent-from-chat.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/read-data/read-chat-producer-status.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/read-data/read-private-conversations.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/chat/show/ChatInlinePlaceableSurface.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/chat/show/ChatView.tsx",
       "spec": "../../messages-screen/read-data/stream-parse-spec",
       "to": "tools/messages-screen/read-data/stream-parse-spec.ts"
-    },
-    {
-      "from": "tools/chat/show/ChatView.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/check-against-a-persons-rules-and-verdicts/do-work/spoken-origins.mjs",
@@ -1171,11 +1036,6 @@
       "from": "tools/choose-and-publish-screen-looks/src/looks.mjs",
       "spec": "../../shared-code/src/failure.mjs",
       "to": "tools/shared-code/src/failure.mjs"
-    },
-    {
-      "from": "tools/choose-and-save-local-files/read-data/invoke-local-files-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/choose-where-shares-from-the-phone-browser/read-data/share-destinations.mjs",
@@ -1283,11 +1143,6 @@
       "to": "tools/find-and-keep-my-connections/src/connection-records.mjs"
     },
     {
-      "from": "tools/content-media-evidence/do-work/content-media-work-loop.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/content-production/packages/content-production/show/mount-content-deliverables.tsx",
       "spec": "../../../../shape-a-thought-into-my-content-formats/packages/content-production/show/ContentDeliverablesPanel",
       "to": "tools/shape-a-thought-into-my-content-formats/packages/content-production/show/ContentDeliverablesPanel.tsx"
@@ -1313,11 +1168,6 @@
       "to": "tools/shape-a-thought-into-my-content-formats/packages/content-production/show/ContentWorkspaceShell.tsx"
     },
     {
-      "from": "tools/conversations/do-work/addressed-exchange-owner-actions.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/conversations/packages/outside-conversations/show/TalkToPeopleAndCompaniesPanel.tsx",
       "spec": "../../../../outside-conversations/do-work/request-outside-conversation-transition",
       "to": "tools/outside-conversations/do-work/request-outside-conversation-transition.ts"
@@ -1331,11 +1181,6 @@
       "from": "tools/conversations/packages/outside-conversations/show/TalkToPeopleAndCompaniesPanel.tsx",
       "spec": "../../../../ui/show/one-step-at-a-time-surface",
       "to": "tools/ui/show/one-step-at-a-time-surface/index.ts"
-    },
-    {
-      "from": "tools/conversations/read-data/use-conversation-projections.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/copy-rows-between-databases/do-work/copy-rows.mjs",
@@ -1468,11 +1313,6 @@
       "to": "tools/edit-a-document-together/do-work/projection-runners-pack.ts"
     },
     {
-      "from": "tools/documents/do-work/materialize-authored-composition-intent.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/documents/do-work/page-operation-writes.mjs",
       "spec": "#workspace/document-operation-sync.mjs",
       "to": "tools/workspace-screens/web/src/workspace/document-operation-sync.mjs"
@@ -1481,11 +1321,6 @@
       "from": "tools/documents/do-work/publish-authored-thing.ts",
       "spec": "../../edit-a-document-together/do-work/write-composition-documents",
       "to": "tools/edit-a-document-together/do-work/write-composition-documents.ts"
-    },
-    {
-      "from": "tools/documents/do-work/publish-authored-thing.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/documents/read-data/document-value.ts",
@@ -1514,11 +1349,6 @@
     },
     {
       "from": "tools/documents/show/write-screen.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/documents/show/write-screen.tsx",
       "spec": "../../workspace-screens/web/src/workspace/upload",
       "to": "tools/workspace-screens/web/src/workspace/upload.ts"
     },
@@ -1533,31 +1363,6 @@
       "to": "tools/build-and-send-a-sales-contract/read-data/list-contract-records.mjs"
     },
     {
-      "from": "tools/draw-lists-on-a-canvas/do-work/record-mark-operation.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/draw-lists-on-a-canvas/do-work/record-mark-style.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/draw-lists-on-a-canvas/do-work/record-mark-tool.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/draw-lists-on-a-canvas/show/keep-marks.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/draw-lists-on-a-canvas/show/use-mark-data.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/draw-the-apps-icon-in-every-size-from/scripts/make-opening-cover.mjs",
       "spec": "../../organize-my-files/parts/ui/show/thread-cover/thread-cover.json",
       "to": "tools/organize-my-files/parts/ui/show/thread-cover/thread-cover.json"
@@ -1566,21 +1371,6 @@
       "from": "tools/draw-the-apps-icon-in-every-size-from/scripts/make-opening-cover.mjs",
       "spec": "../../organize-my-files/parts/ui/show/thread-cover/thread-cover.mjs",
       "to": "tools/organize-my-files/parts/ui/show/thread-cover/thread-cover.mjs"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/apply-scene-patch.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/composer-config.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/materialize-selection-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/edit-a-document-together/do-work/page-operation-writes.mjs",
@@ -1593,34 +1383,9 @@
       "to": "tools/documents/do-work/publish-authored-thing.ts"
     },
     {
-      "from": "tools/edit-a-document-together/do-work/read-scene-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/run-action-affordance.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/send-composition-transaction.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/serialize-scene-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/edit-a-document-together/do-work/serialize-selection-context.ts",
       "spec": "../../documents/do-work/project-scene-to-file-request",
       "to": "tools/documents/do-work/project-scene-to-file-request.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/do-work/write-composition-documents.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/edit-a-document-together/packages/documents/do-work/projection-runners-pack.ts",
@@ -1673,16 +1438,6 @@
       "to": "tools/documents/read-data/authored-thing-refs.ts"
     },
     {
-      "from": "tools/edit-a-document-together/show/AuthoredNoteEntry.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/DocumentRevisionHistory.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/edit-a-document-together/show/DocumentsSurface.tsx",
       "spec": "../../documents/do-work/build-resize-transaction",
       "to": "tools/documents/do-work/build-resize-transaction.ts"
@@ -1713,39 +1468,9 @@
       "to": "tools/organize-the-sidebar/show/use-surface-presence.ts"
     },
     {
-      "from": "tools/edit-a-document-together/show/DocumentsSurface.tsx",
-      "spec": "#workspace/quiet-writes.ts",
-      "to": "tools/records-door/show/quiet-writes.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/DocumentsSurface.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/mount-composition-scene.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/edit-a-document-together/show/mount-documents.tsx",
       "spec": "#workspace/document-operations-transport.ts",
       "to": "tools/workspace-screens/web/src/workspace/document-operations-transport.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/mount-documents.tsx",
-      "spec": "#workspace/quiet-writes.ts",
-      "to": "tools/records-door/show/quiet-writes.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/mount-documents.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/mount-documents.tsx",
-      "spec": "#workspace/store-changes.ts",
-      "to": "tools/records-door/show/store-changes.ts"
     },
     {
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
@@ -1756,11 +1481,6 @@
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
       "spec": "#workspace/part-records.ts",
       "to": "tools/workspace-screens/web/src/workspace/part-records.ts"
-    },
-    {
-      "from": "tools/edit-a-document-together/show/write-screen.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/edit-a-document-together/show/write-screen.tsx",
@@ -1848,16 +1568,6 @@
       "to": "tools/show-one-shelf-of-everything-a-person-or-their-ai-can/from-an-older-version/records/shared-dataset-records.json"
     },
     {
-      "from": "tools/find-anything-from-one-box/do-work/ask-palette-bulk-action-descriptors.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/do-work/palette-request.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/find-anything-from-one-box/show/open-page.ts",
       "spec": "../../ui/show/local-screen-answers/local-screen-answers",
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
@@ -1911,11 +1621,6 @@
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
       "spec": "../../workspace-screens/web/src/workspace/open-screen",
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
-      "spec": "../../workspace-screens/web/src/workspace/records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/find-anything-from-one-box/show/workspace-find.tsx",
@@ -2038,11 +1743,6 @@
       "to": "tools/shared-code/src/own-ais.mjs"
     },
     {
-      "from": "tools/guided-overlay/do-work/walkthrough-progress.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/guided-overlay/show/step-card.ts",
       "spec": "../../tours-screen/show/changed-tour",
       "to": "tools/tours-screen/show/changed-tour.ts"
@@ -2081,11 +1781,6 @@
       "from": "tools/guided-overlay/show/WalkthroughHost.tsx",
       "spec": "../../tours-screen/show/WalkthroughSurface",
       "to": "tools/tours-screen/show/WalkthroughSurface.tsx"
-    },
-    {
-      "from": "tools/guided-overlay/show/WalkthroughHost.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/hand-off-jobs-between-agents/src/item-links.mjs",
@@ -2358,21 +2053,6 @@
       "to": "tools/shared-code/src/saved-links.json"
     },
     {
-      "from": "tools/keep-lists-of-rows/do-work/cell-source-mutation.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/keep-lists-of-rows/do-work/record-writes.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/keep-lists-of-rows/do-work/visual-database-actions.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/keep-lists-of-rows/lists.mjs",
       "spec": "../keep-and-wake-ai-sessions-on-this-computer/src/entity-mentions.mjs",
       "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/entity-mentions.mjs"
@@ -2481,11 +2161,6 @@
       "from": "tools/keep-lists-of-rows/read-data/table-lists.ts",
       "spec": "../../workspace-screens/web/src/workspace/workshop-tool-api",
       "to": "tools/workspace-screens/web/src/workspace/workshop-tool-api.ts"
-    },
-    {
-      "from": "tools/keep-lists-of-rows/show/use-addressed-cell-expression-owner.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/keep-lists-of-rows/web/src/workspace/row-clipboard.ts",
@@ -3453,11 +3128,6 @@
       "to": "tools/records-door/read-data/raw-pieces.mjs"
     },
     {
-      "from": "tools/local-files/read-data/invoke-local-files-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/make-a-cover-picture-for-each-saved-video-catching/src/video-preview-catch-up.mjs",
       "spec": "../../keep-and-wake-ai-sessions-on-this-computer/src/scheduler.mjs",
       "to": "tools/keep-and-wake-ai-sessions-on-this-computer/src/scheduler.mjs"
@@ -3768,11 +3438,6 @@
       "to": "tools/show-any-file-as-itself/show/class-names.ts"
     },
     {
-      "from": "tools/messages-screen/do-work/addressed-exchange-owner-actions.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/messages-screen/packages/chat/do-work/apply-chat-tool-edit.ts",
       "spec": "../../../../chat/things-to-store-and-run.json",
       "to": "tools/chat/things-to-store-and-run.json"
@@ -3801,11 +3466,6 @@
       "from": "tools/messages-screen/packages/chat/do-work/take-one-part-of-an-answer.ts",
       "spec": "../../../../model-response/read-data/an-answer-arriving-in-documents",
       "to": "tools/model-response/read-data/an-answer-arriving-in-documents.ts"
-    },
-    {
-      "from": "tools/messages-screen/read-data/use-conversation-projections.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/messages-screen/web/src/workspace/messages-screen.tsx",
@@ -3958,44 +3618,9 @@
       "to": "tools/make-a-video-playable-at-ingest/src/ingest-normalization.json"
     },
     {
-      "from": "tools/organize-the-sidebar/do-work/attribute-bundle-palette.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/edit-surface-collections.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/group-membership-actions.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/materialize-selection-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/organize-the-sidebar/do-work/request-board-output.ts",
       "spec": "../../workspace-screens/web/src/workspace/process-result",
       "to": "tools/workspace-screens/web/src/workspace/process-result.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/request-board-output.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/submit-producer-request.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/do-work/text-style-palette.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/organize-the-sidebar/packages/vision-board/show/mount-vision-board.tsx",
@@ -4008,24 +3633,9 @@
       "to": "tools/sidebar/show/CollectionSections.ts"
     },
     {
-      "from": "tools/organize-the-sidebar/read-data/delivery-placement.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/organize-the-sidebar/read-data/group-eeaf.ts",
       "spec": "../../make-screen-layouts-and-controls/parts/ui/show/group/group-graph.ts",
       "to": "tools/make-screen-layouts-and-controls/parts/ui/show/group/group-graph.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/read-data/read-group-board.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/read-data/read-producer-status.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -4036,11 +3646,6 @@
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/ask-my-ai.ts",
       "to": "tools/workspace-screens/web/src/workspace/ask-my-ai.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace/live-room.ts",
-      "to": "tools/records-door/show/live-room.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -4059,18 +3664,8 @@
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
       "spec": "#workspace/share-anything.ts",
       "to": "tools/workspace-screens/web/src/workspace/share-anything.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/board-screen.tsx",
-      "spec": "#workspace/store-changes.ts",
-      "to": "tools/records-door/show/store-changes.ts"
     },
     {
       "from": "tools/organize-the-sidebar/show/board-screen.tsx",
@@ -4086,36 +3681,6 @@
       "from": "tools/organize-the-sidebar/show/crop-rect.ts",
       "spec": "../../ui/show/canvas-node/resize-geometry.ts",
       "to": "tools/ui/show/canvas-node/resize-geometry.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/GroupBoardPanel.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/item-renderers.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/mount-knowledge-graph.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/write-appearance-preset-live.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/write-board-catalog-live.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/organize-the-sidebar/show/write-focus-view-live.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/outside-conversations/show/TalkToPeopleAndCompaniesPanel.tsx",
@@ -4246,11 +3811,6 @@
       "from": "tools/price-and-sell-by-contract/src/usage-meters.mjs",
       "spec": "../../shared-code/src/usage-meters.json",
       "to": "tools/shared-code/src/usage-meters.json"
-    },
-    {
-      "from": "tools/process-session/show/use-process-session-live-output.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/prove-an-app-on-a-paid-proof-account/scripts/isolated-proof-computer.mjs",
@@ -4528,19 +4088,9 @@
       "to": "tools/keep-and-wake-ai-sessions-on-this-computer/parts/record-log/do-work/record-log-store.mjs"
     },
     {
-      "from": "tools/record-my-screen/do-work/screen-recording-requests.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/record-my-screen/show/mount-screen-recording.tsx",
       "spec": "../../screen-recording/show/ScreenRecordingPanel",
       "to": "tools/screen-recording/show/ScreenRecordingPanel.tsx"
-    },
-    {
-      "from": "tools/record-video-with-teleprompter/do-work/record-video-requests.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/record-video-with-teleprompter/do-work/recorded-file-artifact.ts",
@@ -4608,21 +4158,6 @@
       "to": "tools/record-video-with-teleprompter/show/setup-observer.ts"
     },
     {
-      "from": "tools/record-video/show/RecordVideoPanel.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/record-voice-and-meetings/do-work/content-media-work-loop.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/record-voice-and-meetings/do-work/record-audio-requests.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/record-voice-and-meetings/do-work/recorded-file-artifact.ts",
       "spec": "../../content-media-evidence/do-work/content-media-work-loop",
       "to": "tools/content-media-evidence/do-work/content-media-work-loop.ts"
@@ -4631,11 +4166,6 @@
       "from": "tools/record-voice-and-meetings/show/record-in-the-browser.ts",
       "spec": "../../ui/show/moment-name/moment-name",
       "to": "tools/ui/show/moment-name/moment-name.ts"
-    },
-    {
-      "from": "tools/record-voice-and-meetings/show/RecordAudioPanel.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/record-voice-and-meetings/web/src/workspace/record-audio-screen.tsx",
@@ -4888,74 +4418,19 @@
       "to": "tools/workspace-screens/web/src/failure.mjs"
     },
     {
-      "from": "tools/screen-arrangement/do-work/ask-discovered-addresses.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/do-work/ask-screen-arrangement.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/do-work/migrate-layout-presets-to-groups.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/do-work/read-canonical-artifact-object-url.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/do-work/save-arrangement-as-group.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/do-work/switch-saved-layout.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/read-data/read-published-records.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-arrangement/show/ContainerHost.tsx",
       "spec": "../../arrange-screens-in-panes/show/ComponentMaterialSurface",
       "to": "tools/arrange-screens-in-panes/show/ComponentMaterialSurface.tsx"
     },
     {
-      "from": "tools/screen-arrangement/show/EmbeddedScreenArrangement.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-arrangement/show/EmptyContainer.tsx",
       "spec": "../../arrange-screens-in-panes/show/ComponentMaterialSurface",
       "to": "tools/arrange-screens-in-panes/show/ComponentMaterialSurface.tsx"
     },
     {
-      "from": "tools/screen-arrangement/show/EmptyContainer.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/LayoutEngine.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-arrangement/show/LayoutPicker.tsx",
       "spec": "../../organize-the-sidebar/read-data/kept-library.ts",
       "to": "tools/organize-the-sidebar/read-data/kept-library.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/LayoutPicker.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/screen-arrangement/show/mount-screen-arrangement.tsx",
@@ -4973,59 +4448,14 @@
       "to": "tools/ui/show/shown-tab/shown-tab.ts"
     },
     {
-      "from": "tools/screen-arrangement/show/mount-screen-arrangement.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-arrangement/show/mount-worker-console.tsx",
       "spec": "../../arrange-screens-in-panes/read-data/worker-console-arrangement",
       "to": "tools/arrange-screens-in-panes/read-data/worker-console-arrangement.ts"
     },
     {
-      "from": "tools/screen-arrangement/show/open-asked-layout.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/publish-shown-arrangement.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-arrangement/show/screen-arrangement-context.tsx",
       "spec": "../../arrange-screens-in-panes/read-data/saved-tabs-account.mjs",
       "to": "tools/arrange-screens-in-panes/read-data/saved-tabs-account.mjs"
-    },
-    {
-      "from": "tools/screen-arrangement/show/screen-arrangement-context.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/use-layout-choices.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/use-pane-sizes.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-arrangement/show/WorkspaceShell.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/do-work/choose-current-screen-look.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/do-work/device-screen-look.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/screen-look/do-work/read-native-look.mjs",
@@ -5043,29 +4473,9 @@
       "to": "tools/workspace-screens/web/src/workspace/looks.json"
     },
     {
-      "from": "tools/screen-look/do-work/screen-look-records.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/do-work/update-editable-screen-look-theme.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-look/show/ChooseScreenLook.tsx",
       "spec": "../../ui/show/segmented-control",
       "to": "tools/ui/show/segmented-control/index.ts"
-    },
-    {
-      "from": "tools/screen-look/show/look-over-time-screen.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/show/ScreenLookSurface.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/screen-look/show/ScreenLookSwitch.tsx",
@@ -5078,44 +4488,14 @@
       "to": "tools/ui/show/local-screen-answers/local-screen-answers.ts"
     },
     {
-      "from": "tools/screen-look/show/start-owned-screen-look.ts",
-      "spec": "../../workspace-screens/web/src/workspace/records-source",
-      "to": "tools/records-door/show/records-source.ts"
-    },
-    {
-      "from": "tools/screen-look/show/start-owned-screen-look.ts",
-      "spec": "../../workspace-screens/web/src/workspace/records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-look/show/use-look-rule.ts",
       "spec": "#workspace/record-filter.ts",
       "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
-      "from": "tools/screen-look/show/use-look-rule.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/show/use-screen-look-choices.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/screen-look/show/use-screen-looks.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/screen-recording/do-work/recorded-file-artifact.ts",
       "spec": "../../content-media-evidence/do-work/content-media-work-loop",
       "to": "tools/content-media-evidence/do-work/content-media-work-loop.ts"
-    },
-    {
-      "from": "tools/screen-recording/show/ScreenRecordingPanel.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/screens/show/placeable-surface-host/PlaceableSurfaceHost.tsx",
@@ -5151,31 +4531,6 @@
       "from": "tools/see-customers-and-their-journeys/read-data/interactions.mjs",
       "spec": "../../gate-telemetry-by-privacy/read-data/telemetry-gate.mjs",
       "to": "tools/gate-telemetry-by-privacy/read-data/telemetry-gate.mjs"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/do-work/delete-workflow-canvas-definition.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/do-work/list-workflow-canvas-runs.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/do-work/run-workflow-canvas-definition.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/do-work/save-workflow-canvas-actions.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/do-work/save-workflow-canvas-layout.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/see-what-is-being-worked-on/message-task-canvas.mjs",
@@ -5248,16 +4603,6 @@
       "to": "tools/formula-engine/show/record-filter.ts"
     },
     {
-      "from": "tools/see-what-is-being-worked-on/show/work-map-screen.tsx",
-      "spec": "#workspace/store-changes.ts",
-      "to": "tools/records-door/show/store-changes.ts"
-    },
-    {
-      "from": "tools/see-what-is-being-worked-on/show/WorkflowCanvas.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/see-what-is-being-worked-on/task-page/do-work/serve-task-pages.mjs",
       "spec": "../../../run-sql-in-my-database/do-work/through-the-run-proxy.mjs",
       "to": "tools/run-sql-in-my-database/do-work/through-the-run-proxy.mjs"
@@ -5306,11 +4651,6 @@
       "from": "tools/see-what-my-business-took-in-this-month/do-work/business-screen.mjs",
       "spec": "../../money-reads/src/money-reads.json",
       "to": "tools/money-reads/src/money-reads.json"
-    },
-    {
-      "from": "tools/selected-agent/do-work/set-selected-agent.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/selected-agent/packages/selected-agent/show/AgentSelectionSurface.tsx",
@@ -6268,11 +5608,6 @@
       "to": "tools/ui/show/surface-output/index.ts"
     },
     {
-      "from": "tools/show-any-file-as-itself/show/GuardedArtifactFileContent.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/show-any-file-as-itself/web/row-media-screen-mount.tsx",
       "spec": "#workspace/open-screen",
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
@@ -6373,11 +5708,6 @@
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
     },
     {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit-screen.tsx",
-      "spec": "../../../../workspace-screens/web/src/workspace/records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/captions-panel.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/api",
       "to": "tools/workspace-screens/web/src/workspace/api.ts"
@@ -6441,11 +5771,6 @@
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
       "spec": "../../../../../workspace-screens/web/src/workspace/open-screen",
       "to": "tools/workspace-screens/web/src/workspace/open-screen.ts"
-    },
-    {
-      "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
-      "spec": "../../../../../workspace-screens/web/src/workspace/store-changes",
-      "to": "tools/records-door/show/store-changes.ts"
     },
     {
       "from": "tools/show-the-media-library-and-search-what-was/web/src/workspace/media-edit/send-to-editor.tsx",
@@ -6608,29 +5933,9 @@
       "to": "tools/use-your-tools-from-a-shell/do-work/command.mjs"
     },
     {
-      "from": "tools/sidebar/do-work/ask-discovered-addresses.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/sidebar/do-work/collection-view-preference.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/sidebar/do-work/edit-surface-collections.ts",
       "spec": "../../organize-the-sidebar/do-work/edit-surface-collections.ts",
       "to": "tools/organize-the-sidebar/do-work/edit-surface-collections.ts"
-    },
-    {
-      "from": "tools/sidebar/do-work/instance-placement.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/sidebar/do-work/update-sidebar-placement.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/sidebar/read-data/activation-routing.ts",
@@ -6648,24 +5953,9 @@
       "to": "tools/organize-the-sidebar/read-data/caller-collection-sections.ts"
     },
     {
-      "from": "tools/sidebar/show/AppSidebar.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/sidebar/show/ListShowsWhen.tsx",
-      "spec": "#workspace-list-rules",
-      "to": "tools/keep-lists-of-rows/show/workspace/list-rules.ts"
-    },
-    {
       "from": "tools/sidebar/show/mount-sidebar.tsx",
       "spec": "../../ui/show/shown-tab/shown-tab",
       "to": "tools/ui/show/shown-tab/shown-tab.ts"
-    },
-    {
-      "from": "tools/sidebar/show/ShowRepliesSidebarCanUse.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/sidebar/show/SidebarContent.tsx",
@@ -6676,21 +5966,6 @@
       "from": "tools/sidebar/show/SidebarContent.tsx",
       "spec": "../../organize-the-sidebar/read-data/selection-visibility",
       "to": "tools/organize-the-sidebar/read-data/selection-visibility.ts"
-    },
-    {
-      "from": "tools/sidebar/show/use-surface-collections.ts",
-      "spec": "#workspace-list-rules",
-      "to": "tools/keep-lists-of-rows/show/workspace/list-rules.ts"
-    },
-    {
-      "from": "tools/sidebar/show/use-surface-collections.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/sidebar/show/useSidebarPlacement.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/sign-in-with-a-passkey/passkey.mjs",
@@ -6958,11 +6233,6 @@
       "to": "tools/ui/packages/ui/show/format-money.ts"
     },
     {
-      "from": "tools/take-payments/packages/checkout/show/CheckoutFlow.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/take-payments/process/stripe-capability-worker.mjs",
       "spec": "../../shared-code/src/provider-request-mapper.mjs",
       "to": "tools/shared-code/src/provider-request-mapper.mjs"
@@ -7006,11 +6276,6 @@
       "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
       "spec": "#workspace/records-door",
       "to": "tools/workspace-screens/web/src/workspace/records-door.ts"
-    },
-    {
-      "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/take-payments/web/src/workspace/checkout-targets.ts",
@@ -7063,24 +6328,9 @@
       "to": "tools/shared-code/src/network-identity.json"
     },
     {
-      "from": "tools/tours-screen/do-work/dispatch-step-perform.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/tours-screen/do-work/tours.mjs",
       "spec": "../../set-up-my-account/read-data/show-rules.mjs",
       "to": "tools/set-up-my-account/read-data/show-rules.mjs"
-    },
-    {
-      "from": "tools/tours-screen/do-work/walkthrough-progress.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/tours-screen/show/default-content-renderers.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/tours-screen/web/src/workspace/tours-screen.ts",
@@ -7343,29 +6593,9 @@
       "to": "tools/models-on-this-computer/read-data/models-on-this-computer.mjs"
     },
     {
-      "from": "tools/ui/show/action-affordance/local-actor-admission.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/ui/show/action-affordance/materialize-browser-artifact.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/ui/show/action-affordance/write-affordance-live.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/ui/show/frames-canvas/FramesCanvas.tsx",
       "spec": "../../../organize-the-sidebar/show/camera-frame.ts",
       "to": "tools/organize-the-sidebar/show/camera-frame.ts"
-    },
-    {
-      "from": "tools/ui/show/media-bytes/read-guarded-artifact-blob.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/ui/show/notifications/NotificationParts.tsx",
@@ -7376,11 +6606,6 @@
       "from": "tools/ui/show/placeable-surface-host/PlaceableSurfaceHost.tsx",
       "spec": "../../../screens/show/placeable-surface-host/PlaceableSurfaceHost",
       "to": "tools/screens/show/placeable-surface-host/PlaceableSurfaceHost.tsx"
-    },
-    {
-      "from": "tools/ui/show/placeable-surface-intent/addressed-surface-intent-reader.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/ui/show/placeable-surface-intent/placeable-surface-entry.ts",
@@ -7403,29 +6628,9 @@
       "to": "tools/screens/show/placeable-surface-intent/placeable-surface-subject.ts"
     },
     {
-      "from": "tools/ui/show/placeable-surface-intent/surface-completion-target.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/ui/show/placeable-surface-intent/viewer-access-refs.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
       "from": "tools/ui/show/pricing/ContactCard.tsx",
       "spec": "../../../ask-questions-sort-answers-follow-up/show/FormSteps.tsx",
       "to": "tools/ask-questions-sort-answers-follow-up/show/FormSteps.tsx"
-    },
-    {
-      "from": "tools/ui/show/record-views/record-set.tsx",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
-    },
-    {
-      "from": "tools/ui/show/sound-signal/own-sound-looks.ts",
-      "spec": "#workspace-records",
-      "to": "tools/records-door/show/records.ts"
     },
     {
       "from": "tools/ui/show/visual-layer-intent/index.ts",
@@ -7521,11 +6726,6 @@
       "from": "tools/work-map/show/work-map-screen.tsx",
       "spec": "#workspace/record-filter.ts",
       "to": "tools/formula-engine/show/record-filter.ts"
-    },
-    {
-      "from": "tools/work-map/show/work-map-screen.tsx",
-      "spec": "#workspace/store-changes.ts",
-      "to": "tools/records-door/show/store-changes.ts"
     },
     {
       "from": "tools/work-out-from-bank-rows-and-receipt/src/money-out.mjs",
@@ -7921,16 +7121,6 @@
       "to": "tools/workspace-screens/web/src/workspace/failure.ts"
     },
     {
-      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
-      "spec": "./quiet-writes",
-      "to": "tools/records-door/show/quiet-writes.ts"
-    },
-    {
-      "from": "tools/compare-each-device-copy-with-the-store-and-settle-conflicts/web/src/workspace/catch-up.tsx",
-      "spec": "./store-changes",
-      "to": "tools/records-door/show/store-changes.ts"
-    },
-    {
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "../graph-board-source.mjs",
       "to": "tools/workspace-screens/web/src/graph-board-source.mjs"
@@ -7964,11 +7154,6 @@
       "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
       "spec": "./job-run.json",
       "to": "tools/workspace-screens/web/src/workspace/job-run.json"
-    },
-    {
-      "from": "tools/hand-work-to-ais/web/src/workspace/job-run.tsx",
-      "spec": "./store-changes",
-      "to": "tools/records-door/show/store-changes.ts"
     },
     {
       "from": "tools/keep-goals-and-focus/web/src/workspace/home-screen.tsx",
