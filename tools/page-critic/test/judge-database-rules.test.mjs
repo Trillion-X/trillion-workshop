@@ -126,4 +126,14 @@ test('an only with no values, a missing rule row, a rule this judge cannot decid
   assert.equal(broken.held, false);
   assert.deepEqual(broken.problems, ['grade_rule:voice (broken) refused: connection refused']);
   await assert.rejects(judgeNamedRules({ rules: [], rules_in: 'rules-db', subjects: [], readRows: readNamed }), /rules is required/);
+  await assert.rejects(judgeNamedRules({ rules: ['grade_rule:voice'], rules_in: { credential_name: '' }, subjects: [], readRows: readNamed }), /rules_in is required/);
+});
+
+test('the rules may be read through a held connection, as a run\'s store names it', async () => {
+  const asked = [];
+  const report = await judgeNamedRules({ rules: ['grade_rule:voice'], rules_in: { credential_name: 'rules-db-connection' },
+    subjects: [{ kind: 'database', name: 'speech-db', only: { column: 'file', values: ['1f:aa'] } }],
+    readRows: async (database, sql, params) => { asked.push(database); return readNamed(sql.includes("kind = 'grade_rule'") ? 'rules-db' : database, sql, params); } });
+  assert.equal(report.held, true);
+  assert.deepEqual(asked, [{ credential_name: 'rules-db-connection' }, 'speech-db']);
 });
