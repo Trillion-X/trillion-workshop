@@ -133,3 +133,18 @@ test('a list of laid-out files (package-files.json, a card) lays a moved file ou
   const folder = JSON.stringify({ 'tool:d': [{ package: 'old-app', paths: ['web/src'], at: '/opt/old-app' }] }, null, 1);
   assert.throws(() => movedLayouts(folder, new Map([['tools/old-app/web/src/words.json', 'tools/screens/show/words.json']])), { code: 'folder_laid_out' });
 });
+
+test('a tool page file that asks for a moved file its own folder lacks (the page answers with the shell\'s) asks for the real place', () => {
+  const folder = repository({
+    ...files,
+    'tools/old-app/part.json': JSON.stringify({ workspace_pages: { shell: { folder: 'web' } } }),
+    'tools/old-app/web/src/workspace/records.ts': 'export const records = 1;\n',
+    'tools/find/web/src/workspace/list-screen.tsx': "import { records } from './records';\nimport { local } from './local';\nexport const x = [records, local];\n",
+    'tools/find/web/src/workspace/local.ts': 'export const local = 1;\n',
+  });
+  const over = { moves: [{ from: 'tools/old-app/web/src/workspace/records.ts', to: 'tools/screens/show/records.ts' }] };
+  const tree = openTreeAt(folder, 'HEAD');
+  const text = tree.read('tools/find/web/src/workspace/list-screen.tsx').toString('utf8');
+  assert.equal(movedText({ tree, row: over, path: 'tools/find/web/src/workspace/list-screen.tsx', text }),
+    `import { records } from '${up('..', '..', '..', '..', 'screens', 'show', 'records')}';\nimport { local } from './local';\nexport const x = [records, local];\n`);
+});

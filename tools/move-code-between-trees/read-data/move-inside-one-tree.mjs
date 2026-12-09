@@ -17,6 +17,23 @@ import { MoveRefusal } from './code-tree.mjs';
 
 const TEXT = /\.(?:json|md|txt|ya?ml|html|css)$/;
 
+const shells = new WeakMap();
+/** The web shell the page builds against, as { owner, folder } read from the part.json that declares it (workspace_pages.shell). */
+function shellOf(tree) {
+  if (!shells.has(tree)) {
+    let found = null;
+    for (const path of tree.files) {
+      if (!/^tools\/[^/]+\/part\.json$/.test(path)) continue;
+      try {
+        const folder = JSON.parse(tree.read(path).toString('utf8'))?.workspace_pages?.shell?.folder;
+        if (typeof folder === 'string') found = { owner: path.split('/')[1], folder };
+      } catch { /* a part.json that is not JSON declares nothing */ }
+    }
+    shells.set(tree, found);
+  }
+  return shells.get(tree);
+}
+
 /** The row's moves as maps both ways, refused when a move is not a plain file-to-file move inside the tree. */
 export function movesOf(tree, row) {
   if (!Array.isArray(row?.moves) || !row.moves.length) throw new MoveRefusal('moves_missing', 'Give moves: [{ from, to }], one per file.');
@@ -113,7 +130,16 @@ export function movedText({ tree, row, path, text, moves = movesOf(tree, row) })
   for (const request of requestsIn(text)) {
     const { specifier } = request;
     const named = !isRelative(specifier) && namesBefore(specifier);
-    const target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
+    let target = isRelative(specifier) ? resolveRequest(origin, specifier, before) : named ? resolveRequest('_', `./${named}`, before) : null;
+    // A tool's page file may ask for a file its own folder does not hold: the page answers it with the web shell's file at the
+    // same place (tools/<tool>/<shell folder>/src/<rest> -> the shell owner's <shell folder>/src/<rest>, the shell being the part.json that declares workspace_pages.shell). Only a request for a moved file is
+    // changed, and it is written as the real path from where the file is.
+    const shell = !target && isRelative(specifier) ? shellOf(tree) : null;
+    const sibling = shell && origin.match(new RegExp(`^tools/(?!${shell.owner}/)[^/]+/${shell.folder}/src/`));
+    if (sibling) {
+      const asked = resolveRequest(origin.replace(sibling[0], `tools/${shell.owner}/${shell.folder}/src/`), specifier, before);
+      if (asked && forward.has(asked)) target = asked;
+    }
     if (!target) continue;
     const moved = forward.get(target) ?? target;
     if (!isRelative(specifier)) {
