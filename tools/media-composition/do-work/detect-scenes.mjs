@@ -22,7 +22,9 @@ if (!videoPath) {
 // `select='gt(scene,thr)'` passes ONLY the frames where the scene-change score exceeds the threshold;
 // `metadata=print` emits a `pts_time:<seconds>` line for each (on stderr). Parse into cut timestamps.
 const res = spawnSync('ffmpeg', [
-  '-hide_banner', '-i', videoPath,
+  '-hide_banner', '-xerror', '-i', videoPath,
+  // Require real moving video (not audio-only media or attached cover art).
+  '-map', '0:V:0',
   '-filter:v', `select='gt(scene,${threshold})',metadata=print`,
   '-an', '-f', 'null', '-',
 ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
