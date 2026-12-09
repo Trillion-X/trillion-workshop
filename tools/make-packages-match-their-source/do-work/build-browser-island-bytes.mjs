@@ -48,7 +48,7 @@ export async function buildBrowserIslandBytes({ packageRoot, sourceFile, outputF
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const request = JSON.parse(await readFile(process.env.BITFIELD_PACKAGE_BUILD_REQUEST, 'utf8'));
   await buildBrowserIslandBytes({
-    packageRoot: process.cwd(),
+    packageRoot: resolve(process.env.WF_WORK_PLACE ?? '.'),
     sourceFile: request.source_file,
     outputFile: process.env.BITFIELD_PACKAGE_BUILD_OUTPUT,
     receiptFile: process.env.BITFIELD_PACKAGE_BUILD_RECEIPT ?? null,

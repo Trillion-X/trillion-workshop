@@ -145,7 +145,7 @@ export async function act(page, action, context) {
     }
     return { box: point.box };
   }
-  const files = (action.files ?? []).map(file => (isAbsolute(file) ? file : resolve(fixturesFolder ?? process.cwd(), file)));
+  const files = (action.files ?? []).map(file => (isAbsolute(file) ? file : resolve(fixturesFolder ?? process.env.WF_WORK_PLACE ?? '.', file)));
   const missing = files.filter(file => !existsSync(file));
   if (!files.length || missing.length) return { problem: `Upload needs files that exist: ${missing.join(', ') || 'none named'}. Give do.files, relative to fixtures_folder or absolute.`, box: point.box };
   const element = await evaluate(page, controlAt, { index: match.control.index }, { byValue: false });

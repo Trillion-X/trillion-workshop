@@ -69,7 +69,7 @@ function readConfig(args) {
     values.set(key.slice(2), value);
   }
 
-  const packageSetRoot = path.resolve(values.get('package-set-root') ?? process.cwd());
+  const packageSetRoot = path.resolve(values.get('package-set-root') ?? process.env.WF_WORK_PLACE ?? '.');
   return {
     packageSetRoot,
     proofPath: path.resolve(packageSetRoot, values.get('proof') ?? 'what-packages-were-used-and-why/what-packages-were-used-and-why.json'),

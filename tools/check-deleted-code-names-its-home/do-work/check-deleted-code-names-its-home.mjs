@@ -224,7 +224,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
 } else if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
   const args = process.argv.slice(2);
   try {
-    const root = option(args, '--root') ?? process.cwd();
+    const root = option(args, '--root') ?? resolve(process.env.WF_WORK_PLACE ?? '.');
     const range = option(args, '--range');
     const command = option(args, '--for-command');
     const span = command !== undefined ? spanForCommand(root, command) : args.includes('--staged') ? { staged: true }
