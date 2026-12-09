@@ -103,3 +103,8 @@ six 18 to 24 word lines: every line read back word for word, 137 to 171 words a 
 mean 0.49: `voice_design` draws a new speaker from each line's words, whatever the seed (18 style and seed trials gave 0.44 to 0.61).
 The same six lines said by Ming's clone task from one Ming-made line as the reference came out at 0.80 to 0.89, so a voice kept as
 a reference made once by `voice_design` holds one speaker where the style alone does not.
+`explainer-personalised-ming-stock-voice-names-its-voice-row.json` (the same two steps): `tool:say-with-a-voice-model` says a line
+with Ming and no reference only when a Voices row names the engine; a request naming no voice falls to the neutral Kokoro voice, which
+refuses a delivery style (measured Dec 9 2026 with `sayHere`). The step DATA `stock_voice` therefore holds that row (`voice_row`,
+engine `ming3-tts-tiny`) and the step hands the tool `voices`, `voice` and `delivery` from it; said that way the line came out as the
+5.84 s clip of the trial and the tool's answer held `voice_model` `mlx-community/Ming-3.0-tts-tiny-bf16`.
