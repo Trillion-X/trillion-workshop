@@ -12,7 +12,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DRAWN_OVERLAY = 'overlay.mov'      # what the overlay renderer draws into its request's out folder (its card's output)
+# What the overlay renderer (tools/render-a-motion-graphics-overlay, overlay/render.py and its card's answer) draws into its request's out folder:
+# facts of the renderer, read here once for every checker, never a person's limit.
+DRAWN_OVERLAY = 'overlay.mov'
+DRAWN_TIMELINE = 'timeline.json'      # every element, box and placed sound, in seconds from the overlay's first frame
+DRAWN_EFFECTS = ('sfx-only.wav', 'sound.wav')      # the effect stem: the effects alone (drawn when the spec mixes a voice), else the whole stem, which is then the effects
 
 
 class NotASpec(ValueError):

@@ -36,7 +36,7 @@ def lint_strings(ctx):
     for ev, text in strings(ctx):
         flat = ' '.join(text.split())
         at = ctx.element_start(ev)
-        t = at + ctx.overlay_t0 if at is not None and ctx.overlay_t0 is not None else None
+        t = at + ctx.overlay_t0 if at is not None else None
         where = f'{ev["type"]} "{ev.get("id")}"'
         if flat and flat[-1] in c['bad_trailing_chars']:
             out.append(Finding(NAME, 'FAIL', f'{where}: "{flat}" ends with "{flat[-1]}" (a transcript fragment, not a finished phrase)', t))
@@ -155,7 +155,7 @@ def rendered_findings(ctx):
             cx, cy = cents[i]
             if text_like and cy >= zone_y:
                 hit_zone = True
-            inside = [b for b in boxes if b[1] * sx <= cx <= b[3] * sx and b[2] * sy <= cy <= b[4] * sy and _on_screen(b, t - (ctx.overlay_t0 or 0.0))]
+            inside = [b for b in boxes if b[1] * sx <= cx <= b[3] * sx and b[2] * sy <= cy <= b[4] * sy and _on_screen(b, t - ctx.overlay_t0)]
             # overlapping spec boxes (two stacked lines): the component belongs to the box whose centre is nearest
             owner = min(inside, key=lambda b: ((b[1] + b[3]) / 2 * sx - cx) ** 2 + ((b[2] + b[4]) / 2 * sy - cy) ** 2) if inside else None
             if owner is None or not text_like:
@@ -170,7 +170,7 @@ def rendered_findings(ctx):
             ev = owner[0]
             if ev.get(c['animated_keys'][0]) or ev.get(c['animated_keys'][1]):
                 start = ctx.element_start(ev)
-                if start is None or t - (ctx.overlay_t0 or 0.0) < start + ev.get('settle_s', c['default_settle_s']):  # start is overlay-relative, t is preview time
+                if start is None or t - ctx.overlay_t0 < start + ev.get('settle_s', c['default_settle_s']):  # start is overlay-relative, t is preview time
                     continue        # rolling or animated text is measured on settled frames only
             bg = float(_lum(pv[k][ys, xs][free]).mean())
             ratio = _ratio(lum, bg)
@@ -213,11 +213,13 @@ def _dedupe(findings):
 
 def run(ctx):
     out = lint_strings(ctx)
-    if ctx.overlay and ctx.overlay_t0 is not None:
-        out += rendered_findings(ctx)
+    if not ctx.overlay:      # the spec lays events over the video (needs), but the overlay they were drawn into is not found: its pixels are not measured, never passed
+        out.append(Finding(NAME, 'WARN', 'the spec lays graphics over the video but its overlay.mov is not found, so the contrast, outline and caption zone '
+                                         'of the rendered text are not measured', data={'not_measured': True}))
+        return sorted(out, key=lambda f: (f.t is None, f.t or 0))
+    out += rendered_findings(ctx)
     if not out:
-        n = len(strings(ctx))
-        st = ctx._cache.get('text_stats')
-        rendered = (f'; rendered frames: {st["measured"]} text-over-footage sample(s)' + (f', lowest contrast {st["lowest"]:.1f}:1' if st['lowest'] else '') + ', no outline, nothing in the caption zone') if st else '; no overlay, so rendered checks skipped'
-        return [Finding(NAME, 'INFO', f'{n} on-screen string(s) linted{rendered}')]
+        st = ctx._cache['text_stats']
+        return [Finding(NAME, 'INFO', f'{len(strings(ctx))} on-screen string(s) linted; rendered frames: {st["measured"]} text-over-footage sample(s)'
+                        + (f', lowest contrast {st["lowest"]:.1f}:1' if st['lowest'] else '') + ', no outline, nothing in the caption zone')]
     return sorted(out, key=lambda f: (f.t is None, f.t or 0))

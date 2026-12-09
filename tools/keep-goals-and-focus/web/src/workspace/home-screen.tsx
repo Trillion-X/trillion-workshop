@@ -52,7 +52,7 @@ import { relativeWhen } from '../../../../ui/show/relative-time/relative-time';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import { runWorkshopTool } from '../../../../send-requests-to-an-engine/show/workspace/workshop-tool-api';
 import { readPastedLink } from '../../../../messages-screen/web/src/workspace/send-message';
-import { useSendChoices } from './send-choices';
+import { useSendChoices } from '../../../../messages-screen/web/src/workspace/send-choices';
 import { JobRuns } from '../../../../hand-work-to-ais/web/src/workspace/job-runs-later';
 import { notify } from '../../../../ui/show/coss/notifications';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

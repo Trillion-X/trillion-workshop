@@ -14,15 +14,7 @@
       {
         "file": "menu-bar-boot.mjs",
         "source": "show/menu-bar-boot.ts"
-      },
-      {
-        "file": "screens-together.mjs",
-        "source": "web/src/workspace/screen-own-arrangement.ts"
       }
-    ],
-    "page_once": [
-      "web/src/workspace/screen-runner.ts",
-      "web/src/workspace/host-channel.ts"
     ]
   },
   "roles": {

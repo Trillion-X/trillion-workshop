@@ -2,14 +2,14 @@
 it, never one fixed-length clip laid under it.
 Reveal times: for each spec element that types on (a `cps` key), the overlay pixels inside the element's box are followed frame
 to frame; the change between frames is the characters appearing, so the n-th visible character is revealed when n / total of
-the typing's change has happened. Key onsets: rises in the loudness of the sound-effects stem (the stem named by type_sync.stem_name beside the
+the typing's change has happened. Key onsets: rises in the loudness of the sound-effects stem (sfx.track_path, the effect stem beside the
 overlay). FAIL when a run of `min_run_chars` or more revealed characters has no onset within `tolerance_s` of any of them, or
 when the sound is still running more than `max_overrun_s` after the last character."""
 import subprocess
 
 import numpy as np
 
-from .. import media
+from .. import media, sfx
 from ..report import Finding
 
 EMPTY_SET = 'no type-on element'      # a needs() reason that means the spec has no element of this kind: reported as a pass, not a skip
@@ -33,11 +33,6 @@ def undeclared_typing(ctx):
     la = c['look_alike']
     return [ev for ev in ctx.spec.get('events', [])
             if speed(ev, c) is None and (ev.get('type') in la['types'] or any(k in ev for k in la['keys']))]
-
-
-def stem_path(ctx):
-    import os
-    return os.path.join(os.path.dirname(ctx.overlay), ctx.cfg['type_sync']['stem_name']) if ctx.overlay else None
 
 
 def needs(ctx):
@@ -131,7 +126,7 @@ def line_reveal(ctx, box, text, cps, lead_s=0.0):
 def onsets(ctx, t_from, t_to):
     """Key onsets and the end of the sound that runs on after t_to, from the loudness of the effects stem."""
     c = ctx.cfg['type_sync']
-    a, sr = media.audio(stem_path(ctx))
+    a, sr = media.audio(sfx.track_path(ctx))
     hop = int(sr * c['hop_s'])
     env = np.sqrt((a[:len(a) // hop * hop].reshape(-1, hop) ** 2).mean(axis=1))
     t = np.arange(len(env)) * c['hop_s']
@@ -157,10 +152,9 @@ def onsets(ctx, t_from, t_to):
 
 def run(ctx):
     c = ctx.cfg['type_sync']
-    import os
-    if not os.path.isfile(stem_path(ctx)) and type_on_events(ctx):
-        return [Finding(NAME, 'WARN', f'no {c["stem_name"]} beside the overlay, so key sounds are not measured', data={'not_measured': True})]
-    t0 = ctx.overlay_t0 or 0.0
+    if sfx.track_path(ctx) is None and type_on_events(ctx):
+        return [Finding(NAME, 'WARN', f'no effect stem ({" or ".join(sfx.DRAWN_EFFECTS)}) beside the overlay, so key sounds are not measured', data={'not_measured': True})]
+    t0 = ctx.overlay_t0
     out = [Finding(NAME, 'WARN', f'{ev["type"]} "{ev.get("id")}" looks like typed text but has no {c["type_on_keys"][0]} (characters per second) in the spec, so its key sounds are not measured; '
                    f'declare {c["type_on_keys"][0]} on it', data={'not_measured': True}) for ev in undeclared_typing(ctx)]
     for ev in type_on_events(ctx):

@@ -31,7 +31,7 @@ import { keepSidebarRules } from './sidebar-rules-live';
 import { keepListRuleRows } from '../../../../keep-lists-of-rows/show/workspace/list-rules';
 import { APP_FOCUS_NODE, focusPathFor, loadScopeFocus, scopeFocus } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { setNodeRulePath, setNodeRuleStore } from '../../../../ui/show/rule-filter/focus-records';
-import { useWindowArrangement } from './screen-own-arrangement';
+import { useWindowArrangement } from '../../../../screens/web/src/workspace/screen-own-arrangement';
 import focusWords from '../../../../keep-goals-and-focus/web/src/workspace/focus.json';
 import starterLayouts from './starter-layouts.json';
 import surfaces from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';

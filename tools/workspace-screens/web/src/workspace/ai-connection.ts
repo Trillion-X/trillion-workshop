@@ -10,8 +10,8 @@
 //   2. No words here: what a step says is the tour's DATA; what every tour says, tour-words.json.
 
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
-import { checkedTourWordContent, tourFactBridge } from '../tour-word-content.mjs';
-import { presentationRows } from './presentation-rows.mjs';
+import { checkedTourWordContent, tourFactBridge } from '../../../../tours-screen/web/src/workspace/tour-word-content.mjs';
+import { presentationRows } from '../../../../feel/show/workspace/presentation-rows.mjs';
 import { readJson } from '../../../../send-requests-to-an-engine/show/workspace/api';
 
 const session = () => JSON.stringify(keptAccount());

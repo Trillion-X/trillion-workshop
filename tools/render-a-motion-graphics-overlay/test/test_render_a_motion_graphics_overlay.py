@@ -43,8 +43,9 @@ STRIP = {'type': 'strip', 'id': 'line', 'text': 'made-up words', 'font': 'typewr
 class ChipsAndBoxedWords(unittest.TestCase):
     """pill and boxed_words: a chip in its fill colour, and caption words in a box, said words in ink, words to come dimmer"""
 
-    def still(self, out, events, t):
-        code, answer, p = run(request(out, events, duration_s=2.0, stills=[t], spec_extra={'still_bg': 'none', 'still_format': 'png', 'subtitles': False}))
+    def still(self, out, events, t, look=None):
+        code, answer, p = run({**request(out, events, duration_s=2.0, stills=[t], spec_extra={'still_bg': 'none', 'still_format': 'png', 'subtitles': False}),
+                               **({'settings': {**LOOK, **look}} if look else {})})
         self.assertEqual(code, 0, p.stderr[-800:] + p.stdout[-400:])
         return np.asarray(Image.open(answer['result']['stills'][0]).convert('RGBA')).astype(int)
 
@@ -87,6 +88,24 @@ class ChipsAndBoxedWords(unittest.TestCase):
             gone = self.still(os.path.join(out, 'b'), [cap], 1.0)
         self.assertGreater(up[..., 3].max(), 0, 'up until 0.6 + 0.25')
         self.assertEqual(gone[..., 3].max(), 0, 'gone after its last word and hold, long before out')
+
+    def test_the_last_caption_stays_to_the_end_when_the_picture_runs_on_by_no_more_than_the_looks_caption_tail(self):
+        def cap(name, text, times, ends):
+            return {'type': 'boxed_words', 'id': name, 'text': text, 'times': times, 'ends': ends, 'out': 2.0, 'size': 22, 'fill': 'white',
+                    'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+                    'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        closing = cap('cap', 'one two.', [0.2, 0.4], [0.35, 0.6])
+        with tempfile.TemporaryDirectory() as out:
+            kept = self.still(os.path.join(out, 'a'), [closing], 1.9, {'caption_tail': {'hold_to_end_s': 2}})
+            ends = self.still(os.path.join(out, 'b'), [closing], 1.9, {'caption_tail': {'hold_to_end_s': 1}})
+            none = self.still(os.path.join(out, 'c'), [closing], 1.9)
+            first = {**cap('first', 'zero.', [0.1], [0.2]), 'bottom': 100}
+            two = self.still(os.path.join(out, 'd'), [first, {**closing, 'id': 'last'}], 1.9, {'caption_tail': {'hold_to_end_s': 2}})
+        self.assertGreater(kept[..., 3].max(), 0, 'the picture runs on 1.4 s after the last word, within 2 s: the caption is still up at 1.9 s')
+        self.assertEqual(ends[..., 3].max(), 0, 'it runs on 1.4 s, more than the 1 s given: the caption ended with its words')
+        self.assertEqual(none[..., 3].max(), 0, 'a look without caption_tail holds nothing to the end')
+        self.assertGreater(two[260:300, ..., 3].max(), 0, 'the last of two captions is the one held to the end')
+        self.assertEqual(two[60:100, ..., 3].max(), 0, 'a caption that is not the last of the cut ends where its words end')
 
     def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}

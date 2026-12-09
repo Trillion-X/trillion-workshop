@@ -40,7 +40,7 @@ import words from './lists-words.json';
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
 import { notify } from '../../../../ui/show/coss/notifications';
 import { readFileLookup } from '../../../../send-requests-to-an-engine/show/workspace/api';
-import {recordConfigurationSource} from './record-configurations';
+import {recordConfigurationSource} from '../../../show/workspace/record-configurations';
 import {makeConfigurationController} from '../../../read-data/configuration-controller.mjs';
 import type {SavedRecordView} from '../../../../ui/show/record-views/record-views';
 import { refusal } from '../../../../say-why-a-call-failed/show/workspace/failure';

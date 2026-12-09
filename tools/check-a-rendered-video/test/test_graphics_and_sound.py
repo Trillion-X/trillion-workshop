@@ -1,5 +1,6 @@
 """One failing and one passing synthetic case per check (sound-balance, sound-harsh, sound-loops, sound-sync, settle, internal-text, text-size, tempo, zoom,
 placement, info-added, motion-blur, math-shown, cue, filler-words, broll, camera). Run: python3 test/run_tests.py"""
+import argparse
 import json
 import os
 import subprocess
@@ -12,8 +13,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'do-work'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_checks import Base, FPS, add_audio, ctx_for, write_overlay, write_video  # noqa: E402
-from rendercheck.checks import broll, filler_words, camera, cue, math_shown, info_added, internal_text, motion_blur, placement, settle, sound_balance, sound_harsh, sound_loops, sound_sync, tempo, text_size, zoom  # noqa: E402
+from test_checks import Base, FPS, add_audio, ctx_for, limits, write_overlay, write_video  # noqa: E402
+from rendercheck.checks import broll, caption_tail, filler_words, camera, cue, math_shown, info_added, internal_text, motion_blur, placement, settle, sound_balance, sound_harsh, sound_loops, sound_sync, tempo, text_size, zoom  # noqa: E402
 from rendercheck.report import verdict  # noqa: E402
 
 SR = 22050
@@ -94,19 +95,19 @@ class DeliveredMix(Base):
         return ctx_for(self.tmp, self.path('mixed.mp4'), {'sound_base': 'plain.mp4', 'edit': {'overlay': {'at': 0}, 'preview': [0, seconds]}}, overlay=self.path('out/overlay.mov'))
 
     def test_the_effect_is_read_from_the_mix_and_a_misplaced_one_is_not_heard(self):
-        from rendercheck import sfx
+        from rendercheck import delivered_effects
         good = self.pair(mixed_at=1.0)
-        self.assertTrue(sfx.effects(good)[2].startswith('the delivered mix'))
+        self.assertTrue(delivered_effects.effects(good)[2].startswith('the delivered mix'))
         self.assertEqual(verdict(sound_balance.run(good)), 'PASS')
         bad = self.pair(mixed_at=3.5)
         self.assertEqual(verdict(sound_balance.run(bad)), 'FAIL')
 
     def test_without_a_sound_base_the_stem_is_read_and_says_so(self):
-        from rendercheck import sfx
+        from rendercheck import delivered_effects
         ctx = self.pair(mixed_at=1.0)
         os.remove(self.path('plain.mp4'))
         ctx._cache.clear()
-        self.assertIn('effect stem', sfx.effects(ctx)[2])
+        self.assertIn('effect stem', delivered_effects.effects(ctx)[2])
 
 
 class SoundHarsh(SoundBase):
@@ -167,20 +168,43 @@ class SoundSync(Base):
         self.assertEqual(verdict(early), 'FAIL')
         self.assertIn('early', early[0].message)
 
-    def test_an_overlay_drawn_with_no_sound_effects_is_an_empty_set_even_when_the_spec_gives_no_overlay_start(self):
-        ctx = self.option(3.0)
+    def test_an_overlay_drawn_with_no_sound_effects_is_an_empty_set(self):
+        self.option(3.0)
         with open(self.path('timeline.json'), 'w') as f:
             json.dump({'sounds': [], 'elements': [], 'boxes': []}, f)
         os.remove(self.path('sfx-only.wav'))
         bare = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'boxed_words', 'at': 0.0}]}, overlay=self.path('o.mov'))
-        self.assertIsNone(bare.overlay_t0)
         self.assertFalse(bare.plain)
         self.assertTrue(sound_sync.needs(bare).startswith(sound_sync.EMPTY_SET))
 
-    def test_sound_effects_with_no_overlay_start_in_the_spec_are_not_measured_and_an_unreadable_overlay_is_not_measured(self):
+    def test_sound_effects_with_no_effect_stem_are_not_measured_never_an_empty_set(self):
+        """Finding D (Dec 9 2026): sound effects in the timeline and no stem beside the overlay was called 'no added sound', a pass with nothing measured."""
         self.option(3.0)
-        nostart = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}]}, overlay=self.path('o.mov'))
-        self.assertIn('does not say where its overlay starts', sound_sync.needs(nostart))
+        os.remove(self.path('sfx-only.wav'))
+        ctx = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}], 'edit': {'overlay': {'at': 3.0}, 'preview': [0, 9.0]}}, overlay=self.path('o.mov'))
+        reason = sound_sync.needs(ctx)
+        self.assertIn('3 sound effect(s) but no effect stem', reason)
+        self.assertFalse(reason.startswith(sound_sync.EMPTY_SET))
+        from rendercheck import cli
+        _, results, skipped = cli.check_one(self.path('p.mp4'), None, argparse.Namespace(overlay=self.path('o.mov'), timeline=None, words=None, source_words=None, recipe=None, cache_dir=self.tmp), limits(), {'sound-sync'})
+        self.assertEqual(results, {})
+        self.assertIn('not measured', skipped['sound-sync'])
+
+    def test_a_spec_that_leaves_the_overlay_start_unsaid_is_measured_from_the_video_start(self):
+        """Finding A (Dec 9 2026): an unsaid edit.overlay.at is the start every cut maker lays the overlay at, the video's first frame (ctx.overlay_t0)."""
+        stem_at_start = self.option(0.0, overlay_at=0.0)
+        unsaid = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}]}, overlay=self.path('o.mov'))
+        self.assertEqual(unsaid.overlay_t0, 0.0)
+        self.assertIsNone(sound_sync.needs(unsaid))
+        self.assertEqual(verdict(sound_sync.run(unsaid)), verdict(sound_sync.run(stem_at_start)))
+        self.assertEqual(verdict(sound_sync.run(unsaid)), 'PASS')
+        late = self.option(1.0, overlay_at=0.0)
+        late_unsaid = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}]}, overlay=self.path('o.mov'))
+        self.assertEqual(verdict(sound_sync.run(late)), 'FAIL')
+        self.assertEqual(verdict(sound_sync.run(late_unsaid)), 'FAIL')
+
+    def test_an_unreadable_overlay_is_not_measured(self):
+        self.option(3.0)
         os.remove(self.path('timeline.json'))
         notimeline = ctx_for(self.tmp, self.path('p.mp4'), {'events': [{'type': 'pop', 'at': 0.0}], 'edit': {'overlay': {'at': 3.0}, 'preview': [0, 9.0]}}, overlay=self.path('o.mov'))
         self.assertEqual(sound_sync.needs(notimeline), 'no overlay.mov and timeline.json')
@@ -293,6 +317,54 @@ class Tempo(Base):
         self.assertEqual(runs[0], runs[2])
 
 
+class CaptionTail(Base):
+    SECONDS = 6.0
+
+    def ctx(self, goes_at, box_id='cap-1-2', events=None):
+        """A 6 s video whose last caption box (frame px [480, 360, 1440, 720], 40..120 x 30..60 in the 160x90 overlay) is on screen from 4 s to goes_at."""
+        n = int(FPS * self.SECONDS)
+        frames = []
+        for i in range(n):
+            fr = np.zeros((90, 160, 4), np.uint8)
+            if 4.0 <= i / FPS < goes_at:
+                fr[30:60, 40:120] = (255, 255, 255, 255)
+            frames.append(fr)
+        write_overlay(self.path('o.mov'), frames)
+        write_video(self.path('p.mp4'), [np.full((90, 160, 3), 40, np.uint8)] * n)
+        with open(self.path('timeline.json'), 'w') as f:
+            json.dump({'sounds': [], 'elements': [], 'boxes': [{'id': box_id, 't0': 4.0, 'box': [480, 360, 1440, 720]}]}, f)
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [4.0, 4.4], 'ends': [4.3, 4.8]}
+        spec = {'edit': {'overlay': {'at': 0}, 'preview': [0, self.SECONDS]}, 'events': events if events is not None else [cap]}
+        return ctx_for(self.tmp, self.path('p.mp4'), spec, overlay=self.path('o.mov'))
+
+    def test_a_last_caption_that_goes_away_a_moment_before_the_picture_ends_fails(self):
+        for goes_at in (5.0, 5.8):
+            found = caption_tail.run(self.ctx(goes_at))
+            self.assertEqual(verdict(found), 'FAIL', goes_at)
+            self.assertAlmostEqual(found[0].data['tail_s'], self.SECONDS - goes_at, delta=1 / FPS)
+
+    def test_a_last_caption_held_to_the_end_passes(self):
+        found = caption_tail.run(self.ctx(self.SECONDS))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertIn('holds to the end', found[0].message)
+
+    def test_a_picture_that_runs_on_longer_than_the_limit_lets_the_caption_end_with_its_words(self):
+        self.SECONDS = 7.5      # the caption goes at 4.8 s: 2.7 s of picture follow, more than the 2 s the limits give
+        found = caption_tail.run(self.ctx(4.8))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertIn('ends with its words', found[0].message)
+
+    def test_a_caption_whose_box_the_timeline_does_not_place_is_not_measured_never_passed(self):
+        found = caption_tail.run(self.ctx(5.8, box_id='other-0-1'))
+        self.assertEqual(verdict(found), 'WARN')
+        self.assertTrue(found[0].data['not_measured'])
+
+    def test_a_cut_with_no_caption_is_an_empty_set(self):
+        found = caption_tail.run(self.ctx(5.8, events=[]))
+        self.assertEqual(verdict(found), 'PASS')
+        self.assertTrue(found[0].data['empty_set'])
+
+
 class Zoom(Base):
     def ctx(self, scale):
         write_video(self.path('p.mp4'), [np.full((90, 160, 3), 40, np.uint8)] * FPS)
@@ -392,8 +464,20 @@ class MotionBlur(Base):
         return ctx_for(self.tmp, self.path('p.mp4'), {'edit': {'overlay': {'at': 0}, 'preview': [0, 4.0]}, 'events': []}, overlay=self.path('o.mov'))
 
     def test_a_hard_edged_fast_slide_fails_and_a_smeared_one_passes(self):
-        self.assertEqual(verdict(motion_blur.run(self.ctx(False))), 'WARN')      # a WARN while only one known-good control exists
+        self.assertEqual(verdict(motion_blur.run(self.ctx(False))), 'FAIL')
         self.assertEqual(verdict(motion_blur.run(self.ctx(True))), 'PASS')
+
+    def test_a_missing_blur_fails_only_where_the_limits_say_it_fails(self):
+        """Finding E (Dec 9 2026): a missing blur could only WARN, which a gate counts as a pass, so it never failed a checklist; the limits now say which."""
+        ctx = self.ctx(False)
+        ctx.cfg['motion_blur']['missing_blur_fails'] = False
+        self.assertEqual(verdict(motion_blur.run(ctx)), 'WARN')
+        del ctx.cfg['motion_blur']['missing_blur_fails']
+        with self.assertRaises(KeyError):      # nothing is shipped as a default: limits without it are a skip that names the key, never a guess
+            motion_blur.run(ctx)
+        ctx = self.ctx(False)
+        ctx.spec['stop_motion_moves'] = {'slide_in': 'paper cut-outs step frame by frame'}
+        self.assertEqual(verdict(motion_blur.run(ctx)), 'PASS')
 
 
 class MathShown(Base):

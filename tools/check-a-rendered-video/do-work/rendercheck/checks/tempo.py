@@ -24,7 +24,7 @@ def run(ctx):
     a = ctx.overlay_alpha().astype(np.float32)
     ofps = ctx.overlay_fps()
     scale = ctx.cfg['frame']['width'] / a.shape[2]
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     mass = a.sum(axis=(1, 2))
     ys, xs = np.mgrid[0:a.shape[1], 0:a.shape[2]]
     cx = smooth((a * xs).sum(axis=(1, 2)) / (mass + 1e-9) * scale, int(c['smooth_s'] * ofps))

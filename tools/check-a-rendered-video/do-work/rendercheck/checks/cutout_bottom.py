@@ -120,7 +120,7 @@ def run(ctx):
     small = small_frames(ctx.overlay, w, h, fps)
     strips = preview_strips(ctx.preview, fw, fh, c['strip_px'], fps)
     own = strip_frames(ctx.overlay, fw, fh, c['strip_px'], fps)
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     gaps = np.full(len(strips), -1)
     for k in range(min(len(small), len(own))):
         kp = int(round((t0 + k / fps) * fps))                       # the preview frame that plays at this overlay frame

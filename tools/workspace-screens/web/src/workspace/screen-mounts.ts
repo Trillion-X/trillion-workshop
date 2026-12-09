@@ -19,7 +19,7 @@ import { recordFilter } from '../../../../formula-engine/show/record-filter';
 
 // Each screen's code is its own file, fetched the first time the screen opens (lazy-screen.ts).
 export const screens: Record<string, WarmMount> = {
-  'screens-together': lazyScreen(() => import('./screen-own-arrangement'), module => module.mountScreensTogether),
+  'screens-together': lazyScreen(() => import('../../../../screens/web/src/workspace/screen-own-arrangement'), module => module.mountScreensTogether),
   guide: lazyScreen(() => import('./guide-screens'), module => module.mountGuideScreen),
   // Every tool that carries its own screen opens here (tool:screens, web/src/workspace/tool-screen.tsx); an app-entry screen mounts one of these.
   'tool-screen': lazyScreen(() => import('../../../../screens/web/src/workspace/tool-screen'), module => (element: HTMLElement, props: ScreenProps) => module.mountToolScreen(element, props, screens)),

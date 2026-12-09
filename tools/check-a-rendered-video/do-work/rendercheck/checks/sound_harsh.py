@@ -5,7 +5,7 @@ effect passes only when the spec declares the purpose in `harsh_sound_purpose: {
 A video with no added sound is an empty set."""
 import numpy as np
 
-from .. import sfx
+from .. import delivered_effects, sfx
 from ..report import Finding
 
 EMPTY_SET = 'no added sound'
@@ -43,9 +43,9 @@ def bright_click(seg, sr, c):
 
 def run(ctx):
     c = ctx.cfg['sound_harsh']
-    x, sr, source = sfx.effects(ctx)
+    x, sr, source = delivered_effects.effects(ctx)
     evs = sfx.events(ctx)
-    t0 = ctx.overlay_t0 or 0.0
+    t0 = ctx.overlay_t0
     purposes = ctx.spec.get(c['purpose_key']) or {}
     out, checked = [], 0
     for k, e in enumerate(evs):

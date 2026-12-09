@@ -32,7 +32,7 @@
 import { installTitleTooltips } from '../../../../ui/show/tooltip/title-tooltips';
 import { installCopyGuard } from '../../../../ui/show/clipboard/copy-guard';
 import { personalHoldApplies } from '../../../../set-up-my-account/read-data/personal-hold.mjs';
-import { installMenuRows } from './menu-rows';
+import { installMenuRows } from '../../../../organize-the-sidebar/show/workspace/menu-rows';
 import { registerSoundTargets } from '../../../../ui/show/sound-signal/sound-targets';
 import { markPageOpen, whenPageOpen } from '../../../../ui/show/page-backdrop';
 import { followLights } from '../../../../ambience/show/sound-followers';
@@ -57,16 +57,16 @@ import { failedState } from '../../../../say-why-a-call-failed/show/workspace/fa
 import { screens } from './screen-mounts';
 import { goTo } from '../../../../organize-the-sidebar/show/workspace/open-screen';
 import { mountWorkspace, newWorkspaceRoot, openScreens, openSurface } from './mount-workspace';
-import { installScreenRunner, mountScreen, type Around } from './screen-runner';
+import { installScreenRunner, mountScreen, type Around } from '../../../../screens/web/src/workspace/screen-runner';
 import surfaces, { screenOpenedEvent } from '../../../../keep-and-wake-ai-sessions-on-this-computer/src/workspace/screens.mjs';
 import { replaceWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
 import { addressOpener } from './address-open.mjs';
 import { takeSpaceInviteAfterCheckout } from './pending-space-invite.mjs';
-import { offeredScreens, startScreenRecords, type ScreenRow as Row } from './offered-screens';
+import { offeredScreens, startScreenRecords, type ScreenRow as Row } from '../../../../screens/web/src/workspace/offered-screens';
 import { onFocusChange } from '../../../../keep-goals-and-focus/web/src/workspace/scope-focus';
 import { createScreenCatalog, pursuitRowsOf, SCREEN_CATALOG_CONVERSATIONS_EVERY_MS, screenCatalogWords } from './screen-catalog.mjs';
 import { aloneRow, startAlone } from './alone-page';
-import { leaveHost, standForHost } from './host-channel';
+import { leaveHost, standForHost } from '../../../../screens/web/src/workspace/host-channel';
 import { AI_MESSAGES, onStoreChange } from '../../../../records-door/show/store-changes';
 import { addressLabelForInput, readStartupRecords, showRecords, takeStartupRecords } from '../../../../records-door/show/records';
 import { startupRecordsPath } from '../../../../records-door/show/startup-records.mjs';
@@ -77,7 +77,7 @@ import { onKeptAnswerReplaced, readWithKeptAnswers } from '../../../../ui/show/r
 import { coverLifting } from './opening-cover.mjs';
 import { showOf } from '../../../../ui/show/show-rules/show-of';
 import firstAnswers from './first-answers.json';
-import looks from './looks.json';
+import looks from '../../../../choose-and-publish-screen-looks/src/workspace/looks.json';
 import { applyChosenScreenLook } from '../../../../screen-look/show/apply-chosen-screen-look';
 import { readSignedOutScreenLook } from '../../../../screen-look/read-data/read-current-screen-look';
 import inputs from '../../../../choose-and-publish-screen-looks/src/workspace/inputs.json';
@@ -256,13 +256,13 @@ async function start() {
     .then(async ([host, definitions, connection]) => host.default({ el: tours, props: { definitions: forViewer(await definitions.default), presentationSource: connection.currentTourPresentation, subscribe: onStoreChange } }));
   // A small moment when something good happens (a tour finished, work done, a phrase typed): the moments are DATA in
   // records/delight-moments.json, played by tools/delight-moments, fetched once the page has started.
-  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('./presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
-    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
+  void Promise.all([import('../../../../delight-moments/show/mount-delight-moments'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight'))])
+    .then(([player, rows]) => { const moments = document.createElement('div'); root.append(moments); player.default({ el: moments, props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('delight')) } }); });
   // How each thing that happens feels on this device (touch, sound, motion): rows in records/feel-moments.json, played by
   // tools/feel through the device's own players (the iPhone and Mac apps play touch natively), quieted or changed by
   // the person's show rules (subject feel).
-  void Promise.all([import('../../../../feel/show/mount-feel'), import('./presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
-    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('./presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
+  void Promise.all([import('../../../../feel/show/mount-feel'), import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel'))])
+    .then(([feel, rows]) => { feel.default({ props: { rows: rows as never, subscribe:onStoreChange, source:()=>import('../../../../feel/show/workspace/presentation-rows.mjs').then(source=>source.presentationRows('feel')) } }); });
   // The same catalog owner serves the browser and the AI-app view. Available rows stay usable while later tool pages
   // and conversations arrive. Newer answers cancel older traversals, and a failed read keeps its rows with a retry.
   const catalog = createScreenCatalog({

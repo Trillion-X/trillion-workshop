@@ -25,7 +25,7 @@
  ],
  "preserve": [
   "check, batch, review-pack, variety, map-add and declare keep their arguments, report and last line",
-  "MODULES from pins.CHECK_SECTIONS stays the one list of checks"
+  "pins.CHECK_MODULES stays the one list of checks; the sections each check needs are the ones its code reads (pins.required_sections)"
  ],
  "allowed_deltas": [
   "pins: each check's pin against the person's reviewed pins (what the film's repin.py wrote into its config)",

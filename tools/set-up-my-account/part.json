@@ -2,7 +2,8 @@
   "public": [
     "read-data/setup-steps.mjs",
     "read-data/get-started-screen.mjs",
-    "do-work/see-what-is-left-to-set-up.mjs"
+    "do-work/see-what-is-left-to-set-up.mjs",
+    "show/workspace/get-started-hold.mjs"
   ],
   "exports": {
     "ask-your-ai": "read-data/ask-your-ai.mjs",
