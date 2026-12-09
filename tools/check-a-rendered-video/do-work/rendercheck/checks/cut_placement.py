@@ -5,8 +5,9 @@ each a FAIL unless the cut's edit marks the clip "flash": true:
   2. an insert too short to read: a picture of another shot between two stretches of one shot (A, B, A) on screen for less than
      seen.insert, in the edit (A's two clips share a recording) or by the pixels of any panel (the frames either side of the run match);
   3. a replay: a clip that shows again seconds of its recording the clip before it already showed;
-  4. a cut mid-movement: a cut from one stretch of a recording to another (not the frame after) while the outgoing picture moves faster
-     than it does through most of its clip, so a movement stops part-way and starts again.
+  4. a cut mid-movement: a cut into another moment (another recording, or its own at a second that is not the next frame) while the
+     outgoing picture still moves faster than its recording usually does in the cut, so a movement stops part-way, or two movements are
+     spliced into what reads as one; the incoming clip may name what such a join shows ("shows_between": "...").
 The minimums are the person's one table of how long a thing must be on screen to be seen (limits section `seen`: shot, insert); this
 check's own numbers are in its section `cut_placement`.
 
@@ -18,7 +19,8 @@ The pixels: the video is sampled at sample_long_px on its long side and cut into
 panel of a split layout). In each panel a frame is a cut when at least cut_share of its tiles (tile_px) change by tile_diff or more and
 its mean change is cut_ratio times the largest of the window_frames frames on each side (a pan or a swing changes every frame, a cut
 one). Overlay pixels (overlay.mov alpha) are left out. Movement at a cut is the mean change of the moving_tiles most changed tiles over
-the outgoing clip's last rest_frames frames, against that clip's own median: moving_ratio times it or more is mid-movement."""
+the outgoing clip's last rest_frames frames, against the median of every frame of its recording's clips in the cut: moving_ratio times it
+or more is mid-movement."""
 import glob
 import os
 
@@ -66,7 +68,7 @@ def edit_clips(edit, fps):
         start = framing.get('source_in', s.get('in', still.get('at')))
         out.append({'id': str(s.get('id')), 'start': at, 'secs': secs, 'flash': s.get('flash') is True,
                     'recording': framing.get('recording') or s.get('source'), 'from': start if isinstance(start, (int, float)) else None,
-                    'moves': not still})
+                    'moves': not still, 'between': s.get('shows_between') if isinstance(s.get('shows_between'), str) and s.get('shows_between').strip() else None})
         at += secs
     return out
 
@@ -148,25 +150,39 @@ def by_edit(clips, seen, fps, path):
 
 
 def mid_movement(clips, whole, c, fps, n):
-    """Case 4: each join between two clips of one recording that is not the next frame, where the outgoing picture is moving fast."""
+    """Case 4: each join into another moment (another recording, or its own recording at a second that is not the next frame) where the
+    outgoing picture is still moving: its last rest_frames frames move moving_ratio times the usual movement of its recording in this cut
+    (the median over every frame of that recording's clips) or more. A movement then runs on across the cut into a different moment: it
+    stops part-way, or two movements read as one. The incoming clip's edit entry may name what the join shows ("shows_between")."""
     out = []
     top = np.sort(np.nan_to_num(whole), axis=1)[:, -c['moving_tiles']:].mean(axis=1)
+    usual_of = {}
+    for x in clips:
+        if x['recording'] and x['moves']:
+            a, b = frames_of(x['start'], x['secs'], fps)
+            usual_of.setdefault(x['recording'], []).append(top[a:max(a, min(b, n) - 1)])
+    usual_of = {r: float(np.median(np.concatenate(v))) for r, v in usual_of.items() if sum(len(p) for p in v)}
     for p, x in zip(clips, clips[1:]):
-        if x['flash'] or p['recording'] != x['recording'] or not (p['moves'] and x['moves']) or None in (p['from'], x['from']):
+        if x['flash'] or x['between'] or not (p['recording'] and p['moves'] and x['moves']):
             continue
-        if abs(x['from'] - (p['from'] + p['secs'])) <= 1.5 / fps:
+        same = p['recording'] == x['recording']
+        if same and None not in (p['from'], x['from']) and abs(x['from'] - (p['from'] + p['secs'])) <= 1.5 / fps:
             continue      # the next frame of the recording: a match on action
+        if same and None in (p['from'], x['from']):
+            continue      # one recording with no recording seconds: whether the join is the next frame is unknown
         a, b = frames_of(p['start'], p['secs'], fps)
-        own = top[a:max(a, b - 1)]
-        if len(own) < 2 * c['rest_frames'] or b > n:
+        if b - a < 2 * c['rest_frames'] or b > n:
             continue
-        ending = float(own[-c['rest_frames']:].mean())
-        usual = float(np.median(own))
-        if ending >= c['moving_ratio'] * max(usual, c['still_floor']):
-            out.append(Finding(NAME, 'FAIL', f'the cut from {p["id"]} to {x["id"]} at {b / fps:.3f} s (frame {b}) jumps within one recording '
-                               f'({p["from"] + p["secs"]:.3f} s to {x["from"]:.3f} s) while the picture is moving {ending / max(usual, 1e-6):.1f} times '
-                               'as fast as through most of its clip: a movement cut part-way. Continue from the frame it stopped or cut after it ends',
-                               b / fps, b / fps, {'case': 'a cut mid-movement', 'clips': [p['id'], x['id']], 'frame': b,
+        ending = float(top[b - 1 - c['rest_frames']:b - 1].mean())
+        usual = max(usual_of.get(p['recording'], 0.0), c['still_floor'])
+        if ending >= c['moving_ratio'] * usual:
+            where = (f'jumps within one recording ({p["from"] + p["secs"]:.3f} s to {x["from"]:.3f} s)' if same
+                     else 'joins another recording')
+            out.append(Finding(NAME, 'FAIL', f'the cut from {p["id"]} to {x["id"]} at {b / fps:.3f} s (frame {b}) {where} while the picture is still '
+                               f'moving, {ending / usual:.1f} times its recording\'s usual movement: a movement cut part-way or spliced into another. '
+                               'Shorten the line so the cut lands after the movement ends, or continue from the frame it stopped; never pad the '
+                               'footage. A join meant to show something between names it in the edit ("shows_between")',
+                               b / fps, b / fps, {'case': 'a cut mid-movement', 'clips': [p['id'], x['id']], 'frame': b, 'same_recording': same,
                                                   'moving': round(ending, 2), 'usual': round(usual, 2), 'by': 'edit and pixels'}))
     return out
 

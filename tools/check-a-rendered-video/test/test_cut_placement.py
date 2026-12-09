@@ -147,6 +147,18 @@ class CutPlacement(unittest.TestCase):
         found, failed = self.run_on(moving_at_the_cut, [clip('a', 40, REC, 60.0), clip('b', 40, REC, 60.0 + 40 / FPS)])
         self.assertEqual(failed, [])
 
+    def test_a_movement_spliced_into_another_recording_fails_unless_the_join_names_what_it_shows(self):
+        # two swings of two takes joined while the first is still moving read as one swing (a correction, Dec 9 2026, about 2:27 PM CST:
+        # "they did two different swings merged together"); the second take then stands still
+        base, other = shot(8, 40), shot(8, 40, 40)
+        frames = with_mover(base, [10] * 32 + [10 + 7 * k for k in range(8)]) + with_mover(other, [60] * 40)
+        found, failed = self.run_on(frames, [clip('a', 40, 'take-one', 60.0), clip('b', 40, 'take-two', 3.0)])
+        self.assertEqual([(x.data['case'], x.data['clips'], x.data['same_recording']) for x in failed], [('a cut mid-movement', ['a', 'b'], False)])
+        self.assertIn('Shorten the line', failed[0].message)
+        named = {**clip('b', 40, 'take-two', 3.0), 'shows_between': 'the racket face turning, the point of the line'}
+        found, failed = self.run_on(frames, [clip('a', 40, 'take-one', 60.0), named])
+        self.assertEqual(failed, [])
+
     def test_the_edits_own_rate_counts_its_frames_whatever_rate_a_proxy_names(self):
         # a variable-rate preview of version 28 names 240/1 in its container; its edit is rendered at 30/1
         self.assertEqual(cut_placement.edit_rate({'encode': {'fps': '30/1'}}), 30.0)
