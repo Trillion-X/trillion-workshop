@@ -30,7 +30,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readLiveMatchScoreState } from '@/packages/live-match-score/read-data/read-live-match-score';
+import { readLiveMatchScoreState } from '../../../read-data/read-live-match-score';
 
 interface ManifestThing {
   type: string;
@@ -47,7 +47,7 @@ interface ManifestThing {
 }
 
 const manifest = JSON.parse(
-  readFileSync(join(__dirname, '..', 'things-to-store-and-run.json'), 'utf8'),
+  readFileSync(join(__dirname, '..', '..', '..', 'things-to-store-and-run.json'), 'utf8'),
 ) as { things: ManifestThing[] };
 
 const ownedFeedSink = manifest.things.find(
