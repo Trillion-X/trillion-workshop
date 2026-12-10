@@ -1226,11 +1226,6 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       const askedLength = named?.[2] ? Number(named[2]) - askedAt + 1 : Infinity;
       await sizeOf(record, askedAt, Math.max(1, Math.min(firstBytes, askedLength)), who);
       const range = requestedRange(request.headers.range, record.total);
-      // A reader that reconnects at the end of a file (ffmpeg -reconnect_at_eof, which video-compose.mjs gives every web input) asks for a range that starts exactly at its size. The answer 416 made ffmpeg fail a small sound with "Input/output error" (space-and-editing T11, Dec 9 2026). That range holds no byte: it is answered as an empty 200, which ends the read cleanly.
-      if (!range && named && askedAt === record.total) {
-        response.writeHead(200, { "content-length": "0" }).end();
-        return;
-      }
       if (!range) {
         response.writeHead(416, { 'content-range': 'bytes */' + record.total }).end();
         return;
