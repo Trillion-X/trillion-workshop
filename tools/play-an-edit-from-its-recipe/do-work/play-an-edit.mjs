@@ -22,8 +22,10 @@
  * 4. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
  *    POST /head is answered only to this computer.
  *
- * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]
- * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped.
+ * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--serve false]
+ * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
+ * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
+ * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
  */
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -233,6 +235,28 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   };
 }
 
+/**
+ * The preview of one version of the piece, made from the segment cache and not served: the file a check measures when the cut
+ * it is handed is a version {piece, ref, version} rather than an exported file (Brian, 9:32 PM CST Dec 9 2026: "like premiere
+ * pro, for every edit I ... am not seeing a million different exported shit"; a file is made only by Export). It is the same
+ * preview the page plays for that version, kept only in the cache under its recipe key, never handed in and never kept in
+ * Files, and made again from the recipe when the cache has let it go. `ref` is a version id (or a ref name, read at its head).
+ */
+export async function previewOfVersion({ database, piece, ref, cache }, reads) {
+  mkdirSync(cache, { recursive: true });
+  const state = await loadHead({ database, piece, ref, cache }, reads);
+  try {
+    touchPlayed(state.used);
+    const bytes = readFileSync(state.preview);
+    return {
+      preview: state.preview, identity: makeHashCodeHexFromBytes(bytes), bytes: bytes.length,
+      piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
+      seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,
+      timing_ms: state.plan.timing_ms,
+    };
+  } finally { state.stop(); }
+}
+
 export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
@@ -430,7 +454,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false]');
+    const serve = args.get('serve') ?? 'true';
+    if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
+    if (serve === 'false') {
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')) });
+      process.stdout.write(`${JSON.stringify({ result: made })}\n`);
+      process.exit(0);
+    }
     const budget = args.get('budget-mb');
     if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
     const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -41,6 +41,27 @@ test('readHead takes a version id as the version to compare, and refuses what it
   await assert.rejects(readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
   await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
   await assert.rejects(readHead({ piece: 'p' }, () => []), /Name the database/);
+});
+
+test('a version handed in as a cut has its preview made from the cache and answered by file and identity, with nothing served', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-version-'));
+  const stopped = [];
+  const asked = [];
+  const reads = {
+    readHead: ({ ref }) => { asked.push(ref); return { thing: 'project_folder:p', ref, head: hex('b'), generation: 2, parent: hex('a'), parentEditIdentity: identityOf(editA), files: {}, editIdentity: identityOf(editB) }; },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async () => ({ address: identity => identity, stop() { stopped.push(true); } }),
+    previewSegments: async () => { const file = join(cache, 'joined.mp4'); writeFileSync(file, 'the preview'); return { out: file, segments: 2, segments_reused: 1, rendered: [{ id: 'two' }], flat_reused: false, bytes: 11, mbps: 0.1, files_used: [file] }; },
+  };
+  const made = await previewOfVersion({ database: 'd', piece: 'p', ref: hex('b'), cache }, reads);
+  assert.deepEqual(asked, [hex('b')]);
+  assert.equal(made.version, hex('b'));
+  assert.equal(made.preview, join(cache, 'joined.mp4'));
+  assert.equal(made.identity, identityOf('the preview'));
+  assert.equal(made.bytes, 11);
+  assert.equal(made.piece, 'project_folder:p');
+  assert.deepEqual(made.prepared.rendered, ['two']);
+  assert.deepEqual(stopped, [true], 'the Files stream is stopped once the preview is made');
 });
 
 test('a piece has its own Files read label, and a label no lead released is refused by name', async () => {
