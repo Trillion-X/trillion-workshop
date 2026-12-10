@@ -57,3 +57,32 @@ test('loading a module does not run its unused functions, callbacks or instance 
     ['method','conditional-executable'],['static',null],['top',null],
   ]);
 });
+
+test('explicit CommonJS source yields precise executable references through immutable named bindings', () => {
+  const source = `const { spawn: run, execFileSync } = require('node:child_process');
+    const spawnSync = require('child_process').spawnSync;
+    run('ffmpeg', []);
+    execFileSync('ffprobe', [], { shell: false });
+    spawnSync('node', []);
+    require('node:child_process').execFileSync('python3', []);
+    function unused() { run('unused', []); }`;
+  assert.deepEqual(programRequestsIn(source, { commonJS: true }).map(({name,how,deferred})=>[name,how,deferred]), [
+    ['ffmpeg','spawn',null], ['ffprobe','execFileSync',null], ['node','spawnSync',null],
+    ['python3','execFileSync',null], ['unused','spawn','conditional-executable'],
+  ]);
+  assert.deepEqual(programRequestsIn(source), []);
+});
+test('CommonJS projection cannot infer a native program from a replaced require or an ambiguous binding', () => {
+  const opts = { commonJS: true };
+  for (const source of [
+    "const require = fake; const { spawn } = require('child_process'); spawn('not-real', []);",
+    "require = fake; require('child_process').spawn('not-real', []);",
+    "const { spawn = fake } = require('child_process'); spawn('not-real', []);",
+    "let spawn = require('child_process').spawn; spawn('not-real', []);",
+    "const spawn = require(chosen).spawn; spawn('not-real', []);",
+    "function run(require) { require('child_process').spawn('not-real', []); }",
+    "const { spawn } = require('child_process'); function local(spawn) { spawn('not-real', []); } spawn('ambiguous', []);",
+  ]) {
+    assert.equal(programRequestsIn(source, opts).some(r => r.name && !r.deferred), false, source);
+  }
+});
