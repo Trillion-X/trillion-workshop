@@ -326,3 +326,12 @@ test('a new head is refused, and the reason read back, when the files pages play
     assert.match((await refused.json()).error, /holds 0\.0 MB that open pages are playing, over its 0 MB budget, so a new head is refused/);
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('narration placements are made as stems only when none ducks and nothing but narration is in the graph', async () => {
+  const { independentPlacements } = await import('../do-work/preview-segments.mjs');
+  const row = { artifact: 'a.wav', start: 0 };
+  assert.equal(independentPlacements({ narration: [row, { ...row, start: 2 }] }), true);
+  assert.equal(independentPlacements({ narration: [row] }), false, 'one placement is one mix already');
+  assert.equal(independentPlacements({ narration: [row, { ...row, duck: true }] }), false, 'a ducked placement is keyed by the others');
+  assert.equal(independentPlacements({ narration: [row, row], music_bed: { artifact: 'm.wav' } }), false);
+});

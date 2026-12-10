@@ -362,3 +362,14 @@ mishearing by timing the words again. Why: Brian, 9:12 PM CST, the v30 forehand 
 passed a review that read the word timer's output ("how do we have a part of the system already that made this shit
 impossible"); grade_rule:final-words-match-the-outline-is-computed. Applied to trillion_x_pursuits_for_who_runs_it at 10:29 PM
 CST with read_back true.
+
+`edit-continue-cites-the-persons-words-for-each-part` (workflow:make-one-piece-edit `edit#continue`, Dec 9 2026): the
+operations file carries `said` {person, rows [{id, by, at, words, parts}]}, the person's own correction and review rows read
+from their store, and every op carries `cites` [{row, words}] quoting a row of `said` that records the op's part;
+`edits[].cites` names those rows. A builder's brief, a lead's message or a plan is never cited. tool:continue-an-existing-cut
+refuses an op that cites nothing, cites anyone but the person, quotes words its row does not hold, or whose cited rows do not
+record its part (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it). Why (Brian, 9:10 PM CST:
+"the structure that locks shit in, that locks it so that y'all don't go fucking something up that was fine"): v30 of the Ethos
+forehand short cut away from span 02, the approved Federer comparison, because a lead's brief listed "federer"; the op named
+span 02, so the unnamed-part lock let it through. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
