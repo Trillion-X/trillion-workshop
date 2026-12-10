@@ -559,7 +559,11 @@ function programReferencesOf(desc, covers) {
       // Follow that exact mapping; a bare external package is not a source-local file.
       const ownPrefix = selfName && `${selfName}/tools/`;
       const ownRelative = ownPrefix && specifier.startsWith(ownPrefix) ? specifier.slice(ownPrefix.length) : null;
+      // An absolute module import is also an exact installed source address.
+      // As for a relative import, only the existing declared mount can prove it;
+      // absolute paths outside that layout never become a program requirement.
       const target = isRelative(specifier) ? resolveRel(place, specifier)
+        : specifier.startsWith('/') ? path.posix.normalize(specifier)
         : ownRelative && relativeInside(ownRelative) ? `${OWN_ROOT()}/${ownRelative}` : null;
       if (!target) continue;
       for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
