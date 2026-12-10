@@ -126,6 +126,9 @@ export function credentialFrom(command) {
  *  (tools/use-your-tools-from-a-shell/do-work/command.mjs, "could not be reached"); a refusal the meeting point said ends 1.
  *  A config's `announce.unanswered_exit` overrides it. */
 const UNANSWERED_EXIT = 4;
+const RESTART_AFTER_UNANSWERED_SECONDS = 600;
+/** The exit status of a carrier that ended to be started again (sysexits EX_TEMPFAIL): a unit that restarts on failure runs it anew. */
+export const STARTED_AGAIN_EXIT = 75;
 
 /** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), `exit`,
  *  its exit status (null when it could not start), and `said`, the last 4096 bytes it wrote on its error stream (its own
@@ -169,7 +172,7 @@ export async function freshValues(announce, values, { fetchJson = jsonAt } = {})
 /** Keeps one computer carried: starts the way's client, and starts it again two seconds after it ends, until aborted. With no
  * `credential` (the config names no credential_command), the carrier's own key (keptKey) is the credential, and its public half
  * is the announced key unless the config gives one. */
-export async function serveCarrier(given, { credential, state, have = here(), spawnImpl = spawn, fetchBytes, fetchJson, run, wait = ms => new Promise(resolveWait => setTimeout(resolveWait, ms)), signal, report = () => {} }) {
+export async function serveCarrier(given, { credential, state, have = here(), spawnImpl = spawn, fetchBytes, fetchJson, run, wait = ms => new Promise(resolveWait => setTimeout(resolveWait, ms)), signal, report = () => {}, now = Date.now }) {
   const own = credential ? null : keptKey(given.way, { state, run });
   const config = own && given.values?.public_key === undefined ? { ...given, values: { ...given.values, public_key: own.public } } : given;
   const credentialOf = credential ?? (async () => credentialText(own.private));
@@ -180,6 +183,14 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
   // A try that failed (the meeting point refused the port, or the client ended before it was carried) moves to another salt,
   // so a port that collides with another person's is left for the next one the meeting point derives.
   let failed = 0;
+  // The first moment of the run of asks the meeting point has given no answer to since the carrier last held its port (or
+  // started). A carrier that joined another container's network is left with no network at all when that container restarts
+  // (Dec 9 2026, 5:32 PM CST: the engine was killed for memory and restarted, and the carrier beside it asked for 80 minutes,
+  // every ask unanswered, until someone restarted it). Asking again in the same process cannot reach the meeting point from
+  // there, but a process started again does, so after `restart_after_unanswered_seconds` (default 600) of silence the carrier
+  // ends and says so, and whatever keeps it running starts it in the network that exists now.
+  let silentSince = null;
+  const restartAfterMs = (config.restart_after_unanswered_seconds ?? RESTART_AFTER_UNANSWERED_SECONDS) * 1000;
   while (!signal?.aborted) {
     let values = valuesFor({ ...config, salt: failed ? `${config.salt ?? ''}${failed}` : config.salt });
     const announceArgv = async carried => {
@@ -200,9 +211,17 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
         // An announcing command that ended with its own refusal (a word it no longer answers, a key it lacks) reached no meeting
         // point, so it is said as itself with its words; only the command's status for no answer says the meeting point gave none.
         report({ way: way.id, ended: true, exit_code: unanswered ? null : exit, why: unanswered ? 'the meeting point did not answer the announcement' : 'the announcing command ended without an answer', held_ms: 0, said });
+        if (unanswered) {
+          silentSince ??= now();
+          if (now() - silentSince >= restartAfterMs) {
+            report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point has not answered for the whole wait; the carrier ends to start again', held_ms: 0, said: '' });
+            return { startedAgain: true };
+          }
+        } else silentSince = null;
         if (!signal?.aborted) await wait(2000);
         continue;
       }
+      silentSince = null;
       values = { ...values, ...Object.fromEntries(given) };
     }
     const secret = await credentialOf();
@@ -370,7 +389,8 @@ export async function runCLI(argv = process.argv.slice(2)) {
     const config = JSON.parse(readFileSync(rest[0], 'utf8'));
     const stop = new AbortController();
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stop.abort());
-    await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify({ at: localTime(), ...row })}\n`) });
+    const served = await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify({ at: localTime(), ...row })}\n`) });
+    if (served?.startedAgain) process.exitCode = STARTED_AGAIN_EXIT;
   } else if (command === 'install' && rest.length === 2) out(installCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
   else if (command === 'remove' && rest.length === 2) out(removeCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
   else if (command === 'render-meeting-point' && rest.length === 0) {

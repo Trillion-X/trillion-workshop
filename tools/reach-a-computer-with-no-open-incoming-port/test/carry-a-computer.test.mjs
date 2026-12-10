@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { WAYS, copyCarrier, ensureProgram, keptKey, localTime, makeKey, installCarrier, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
+import { STARTED_AGAIN_EXIT, WAYS, copyCarrier, ensureProgram, keptKey, localTime, makeKey, installCarrier, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
 
 const relayHost = { id: 'relay-example', hostname: 'relay.example.test', params: { control_port: 2333, ssh_port: 22, host_key: 'ssh-ed25519 AAAAEXAMPLE' } };
 const way = id => WAYS.find(row => row.id === id);
@@ -286,6 +286,37 @@ test('a renewal the meeting point gives no answer to keeps the link, and an unan
   assert.equal(ends.length, 1, 'only the refused renewal ends the client');
   assert.equal(killed, 1);
   assert.equal(asked.length, 7, 'the renewals after the unanswered ones were still asked');
+});
+
+test('a carrier the meeting point never answers ends to be started again, and one still inside its wait keeps asking', async t => {
+  // Dec 9 2026, 5:32 PM CST: the engine whose network the carrier had joined was killed for memory and restarted, the carrier was
+  // left in a network with no way out, and it asked, unanswered, for 80 minutes until it was restarted by hand.
+  const run = async (restartAfter, stopAfterAsks) => {
+    const state = folder(t);
+    const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+      ...(restartAfter && { restart_after_unanswered_seconds: restartAfter }),
+      announce: { argv: ['/bin/announce', '{"salt": "{salt}", "carried": {carried}}'], every_seconds: 1, gives: { remote_port: 'port', certificate: 'certificate' } } };
+    const controller = new AbortController();
+    const asked = [], rows = [];
+    const spawnImpl = exe => {
+      const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough(); child.kill = () => {};
+      asked.push(exe);
+      if (asked.length >= stopAfterAsks) controller.abort();
+      setTimeout(() => { child.stdout.end(''); child.emit('exit', 4); }, 1);
+      return child;
+    };
+    let clock = 0;
+    const served = await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, now: () => (clock += 100_000), signal: controller.signal, report: row => rows.push(row) });
+    return { served, asked, rows };
+  };
+  const silent = await run(600, 50);
+  assert.deepEqual(silent.served, { startedAgain: true });
+  assert.ok(silent.asked.length >= 3 && silent.asked.length < 10, `it asked ${silent.asked.length} times before it ended`);
+  assert.equal(silent.rows.filter(row => row.why === 'the meeting point has not answered for the whole wait; the carrier ends to start again').length, 1);
+  const waiting = await run(1_000_000, 6);
+  assert.equal(waiting.served, undefined);
+  assert.equal(waiting.asked.length, 6, 'a carrier inside its wait keeps asking');
+  assert.equal(STARTED_AGAIN_EXIT, 75);
 });
 
 test('an announcing command that ends with its own refusal is said with its words, never as a meeting point that gave no answer', async t => {
