@@ -155,7 +155,13 @@ const literalText = node => node?.type === 'StringLiteral' ? node.value
 
 // A literal name in an explicitly guarded branch is evidence, not an eager requirement.
 function conditionalEdge(node, key) {
-  return ((node.type === 'IfStatement' || node.type === 'ConditionalExpression') &&
+  // Loading a module evaluates its top-level statements, not the bodies or
+  // default parameters of every function it happens to define. Without proof
+  // of a call, keep these references deferred; an imported unused export must
+  // not grant a companion program. The mediated runtime owns actual calls.
+  return ((/Function|Method/.test(node.type)) && (key === 'body' || key === 'params')) ||
+    (['ClassProperty', 'ClassPrivateProperty', 'ClassAccessorProperty'].includes(node.type) && !node.static && key === 'value') ||
+    ((node.type === 'IfStatement' || node.type === 'ConditionalExpression') &&
       (key === 'consequent' || key === 'alternate')) ||
     (node.type === 'LogicalExpression' && key === 'right') ||
     (node.type === 'AssignmentExpression' && ['&&=', '||=', '??='].includes(node.operator) && key === 'right') ||
