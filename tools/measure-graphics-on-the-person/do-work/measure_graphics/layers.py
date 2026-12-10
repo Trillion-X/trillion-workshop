@@ -6,6 +6,9 @@ import json
 import subprocess
 
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 ALPHA_FORMAT_TOKENS = ('rgba', 'bgra', 'argb', 'abgr', 'yuva', 'gbrap', 'ya')
 MASK_THRESHOLD = 128
@@ -41,7 +44,7 @@ def read_masks(path, width, height):
         raise LayerError(f'{path} is {info["width"]}x{info["height"]}, the clean picture is {width}x{height}: refused, not scaled')
     alpha = has_alpha(info['pix_fmt'])
     channels, pix_fmt = (4, 'rgba') if alpha else (1, 'gray')
-    proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-f', 'rawvideo', '-pix_fmt', pix_fmt, '-'],
+    proc = subprocess.Popen([FFMPEG, '-v', 'error', '-i', path, '-f', 'rawvideo', '-pix_fmt', pix_fmt, '-'],
                             stdout=subprocess.PIPE)
     size = width * height * channels
     try:

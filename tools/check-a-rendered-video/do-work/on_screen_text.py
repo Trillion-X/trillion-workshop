@@ -25,6 +25,9 @@ value: how many problems; detail.problems lists each with its text, where it cam
 """
 import re
 import subprocess
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 def norm(word):
     return re.sub(r'[^0-9a-z]', '', str(word).lower())
@@ -50,7 +53,7 @@ def spec_items(events):
 
 def ocr_frame(url, t, min_conf):
     """[line text] tesseract reads in the cut's frame at t (its TSV words at confidence >= min_conf, joined by line)"""
-    pic = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(url), '-frames:v', '1', '-an', '-vf', 'format=gray',
+    pic = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(url), '-frames:v', '1', '-an', '-vf', 'format=gray',
                           '-f', 'image2pipe', '-c:v', 'png', '-'], capture_output=True)
     if pic.returncode or not pic.stdout:
         raise RuntimeError(f'no picture of the cut at {t:.3f} s: {pic.stderr.decode(errors="replace")[-200:]}')

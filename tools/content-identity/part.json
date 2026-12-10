@@ -1,8 +1,9 @@
 {
   "exports": {
+    "ffmpeg": "read-data/ffmpeg.mjs",
     "identity": "read-data/identity.mjs",
     "made-from": "read-data/made-from.mjs",
     "manifest": "read-data/manifest.mjs"
   },
-  "public": ["package.json", "read-data/identity.mjs", "read-data/made-from.mjs", "read-data/made_from.py", "read-data/manifest.mjs"]
+  "public": ["package.json", "read-data/ffmpeg.mjs", "read-data/identity.mjs", "read-data/made-from.mjs", "read-data/made_from.py", "read-data/manifest.mjs"]
 }

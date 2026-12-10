@@ -34,7 +34,8 @@ import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
 import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
-import { createStageHashSession, markStage, reusable, stageBinding, stageInputChunks } from './stage-reuse.mjs';
+import { createStageHashSession, reusable, stageBinding, stageInputChunks } from './stage-reuse.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { placementZone } from './safe-zone.mjs';
@@ -273,17 +274,16 @@ function ff(ffArgs0, stage) {
     }
   }
   // Invalidate the sidecar first, so a run that fails midway cannot leave a sidecar vouching for a clobbered output.
-  if (sidecarOk) markStage(out, null);
   const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
   try {
-    execFileSync('ffmpeg', fullArgs, { encoding: 'utf8' });
+    // the runner records what this stage was made from, with the binding taken here through the render's digest cache
+    execFileSync(FFMPEG, fullArgs, { encoding: 'utf8', env: { ...process.env, MADE_FROM_BINDING: JSON.stringify(binding) } });
   } catch (error) {
     throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${error.stderr?.toString().slice(-400) ?? error.message}`);
   } finally {
     stepTook(stage, startedMs);
   }
-  if (sidecarOk) markStage(out, binding);
   if (kept) toSegmentStore(out, fullArgs);
 }
 
@@ -299,9 +299,9 @@ function ffLater(ffArgs, stage) {
   if (heldRenders) heldRenders.push({ ffArgs, stage });
   else ff(ffArgs, stage);
 }
-function spawned(command, args, input = null, whole = false) {
+function spawned(command, args, input = null, whole = false, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'] });
+    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     let out = '';
     child.stderr.on('data', (d) => { said = whole ? said + d : (said + d).slice(-4000); });
@@ -335,13 +335,11 @@ async function ffAsync(ffArgs0, stage) {
       return;
     }
   }
-  if (sidecarOk) markStage(out, null);
   const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
-  const made = await spawned('ffmpeg', fullArgs);
+  const made = await spawned(FFMPEG, fullArgs, null, false, { MADE_FROM_BINDING: JSON.stringify(binding) });
   stepTook(stage, startedMs);
   if (made.code !== 0) throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${made.said.slice(-400)}`);
-  if (sidecarOk) markStage(out, binding);
   if (kept) toSegmentStore(out, fullArgs);
 }
 /** The held renders, SEGMENTS_AT_ONCE at a time; every one is run, then the first failure (in spine order) is thrown. */
@@ -586,7 +584,7 @@ async function measureStretchesAtOnce(nar, files) {
     while (next < jobs.length) {
       const [key, { what, file, from, seconds }] = jobs[next++];
       const startedMs = Date.now();
-      const heard = await spawned('ffmpeg', (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
+      const heard = await spawned(FFMPEG, (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
       stepTook(`measure ${what} at once`, startedMs);
       if (heard.code !== 0) continue; // left for the one-at-a-time road, which says why
       if (what === 'lufs') measures.set(key, readLoudnessSummary(heard.said).integrated_lufs);
@@ -2797,7 +2795,7 @@ if (videoOverlays.length > 0) {
       const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum, 1 / fpsNum);
       const argv = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...withReconnect([...ins, '-filter_complex', ch.join(';'), '-map', '[vov]',
         '-frames:v', String(frames), '-an', ...V, part])];
-      const child = spawn('ffmpeg', argv, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(FFMPEG, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       child.stderr.on('data', (d) => { err += d; });
       child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`[video.compose] ffmpeg failed at video overlays slice ${k}: ${err.slice(-400)}`))));
@@ -2935,7 +2933,7 @@ if (adjustmentLayers.length > 0) {
 // The integrated loudness (LUFS) and true peak (dBTP) of a file's sound as ebur128 measures them on the decoded, encoded audio.
 function loudnessOf(file) {
   const startedMs = Date.now();
-  const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const said = run.stderr ?? '';
   const summary = said.slice(said.lastIndexOf('Summary:'));
   const value = label => { const m = summary.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`)); return m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : NaN; };

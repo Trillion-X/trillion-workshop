@@ -52,6 +52,8 @@ import tempfile
 import sys
 import time
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 DEFAULTS = {
     "steps": 30,
@@ -338,7 +340,7 @@ def decode(video, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
         old.unlink()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
 
@@ -353,7 +355,7 @@ def encode(folder, rate, out, *, verify=None):
     fd, name = tempfile.mkstemp(prefix=".character-", suffix=".mp4", dir=out.parent)
     os.close(fd)
     try:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
         evidence = verify(Path(name)) if verify is not None else None
         try:

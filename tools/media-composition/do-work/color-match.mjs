@@ -16,6 +16,7 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
@@ -27,7 +28,7 @@ const clamp = (n, lo, hi, d = 0) => { const v = Number.isFinite(Number(n)) ? Num
  */
 export function channelStats(file, opts = {}) {
   const ss = clamp(opts.ss, 0, Infinity, 0);
-  const res = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(ss), '-i', file,
+  const res = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-ss', String(ss), '-i', file,
     '-frames:v', '1', '-vf', 'format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28, timeout:30000 });
   const buf = res.stdout ?? Buffer.alloc(0);
   if(res.error||res.status!==0||buf.length<3||buf.length%3!==0)throw new Error('Could not measure a video frame for color matching.');

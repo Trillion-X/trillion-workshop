@@ -31,6 +31,7 @@ import { promisify } from 'node:util';
 import { claimPreviewDrain, reserveCallerRead } from './caller-read-budget.mjs';
 import { settingsFile, vaultReader } from './vault-reader.mjs';
 import { proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 
@@ -77,7 +78,7 @@ export async function keepByTheSendRoad(path, folder, environment = process.env,
  * bytes read. `read` is a Files reader with `.call` (files-stream.mjs `directReader`); `keepFile(path, folder)` keeps a file.
  */
 export async function makeProxy({ identity, kind = proxies.kinds[0], read, folder = proxyFolder(), keepFile = keepByTheSendRoad,
-  ffmpeg = 'ffmpeg', ffprobe = 'ffprobe', max_read_bytes = Infinity, reserve_extra = () => false }) {
+  ffmpeg = FFMPEG, ffprobe = 'ffprobe', max_read_bytes = Infinity, reserve_extra = () => false }) {
   const resultKind = 'proxy-' + kind.name;
   const kept = valueOf(await read.call('read_file_results', { identity, kind: resultKind }).catch(() => null));
   // A copy made with the kind's settings now is kept; one made with others (proxies.json changed since) is made again.

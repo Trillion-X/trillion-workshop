@@ -11,6 +11,9 @@ import numpy as np
 
 from .. import media, sfx
 from ..report import Finding
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 EMPTY_SET = 'no type-on element'      # a needs() reason that means the spec has no element of this kind: reported as a pass, not a skip
 NAME = 'type-sync'
@@ -51,7 +54,7 @@ def element_box(ev, c):
 
 def box_frames(overlay, box):
     x, y, w, h = box
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'crop={w}:{h}:{x}:{y}', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'crop={w}:{h}:{x}:{y}', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 4).astype(np.int16)
 

@@ -10,6 +10,9 @@ import numpy as np
 
 from ..report import Finding
 from .in_frame import _runs
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 EMPTY_SET = 'no cut-out element'      # a needs() reason that means the spec has no element of this kind: reported as a pass, not a skip
 NAME = 'cutout-bottom'
@@ -44,7 +47,7 @@ def needs(ctx):
 
 def strip_frames(overlay, width, height, strip_px, fps):
     """The bottom strip_px rows of the overlay at full resolution, as rgba, fps frames a second."""
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'fps={fps},crop={width}:{strip_px}:0:{height - strip_px}',
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'fps={fps},crop={width}:{strip_px}:0:{height - strip_px}',
            '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, strip_px, width, 4)
@@ -52,7 +55,7 @@ def strip_frames(overlay, width, height, strip_px, fps):
 
 def preview_strips(preview, width, height, strip_px, fps):
     """The bottom strip_px rows of the rendered preview (what the viewer sees) at 1920x1080 scale, as rgb, fps frames a second."""
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', preview, '-vf', f'fps={fps},scale={width}:{height},crop={width}:{strip_px}:0:{height - strip_px}',
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', preview, '-vf', f'fps={fps},scale={width}:{height},crop={width}:{strip_px}:0:{height - strip_px}',
            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, strip_px, width, 3).astype(np.float32)
@@ -88,7 +91,7 @@ def band_gap(strip, x0, x1, c):
 
 
 def small_frames(overlay, w, h, fps):
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'fps={fps},scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']
+    cmd = [FFMPEG, '-nostdin', '-v', 'error', '-i', overlay, '-vf', f'fps={fps},scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 4)
 

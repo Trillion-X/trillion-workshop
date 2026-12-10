@@ -165,6 +165,8 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parents[1]
@@ -334,7 +336,7 @@ class Cut:
         and the word timer read this, so a cut read over the Files stream is read one time, not once per measure"""
         if self._sound is None:
             out = self.work / 'cut-sound.wav'
-            r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', self.url, '-vn', '-map', '0:a:0',
+            r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', self.url, '-vn', '-map', '0:a:0',
                                 '-c:a', 'pcm_f32le', str(out)], capture_output=True, text=True)
             if r.returncode or not out.is_file():
                 raise Refused(f'the cut\'s sound could not be read: {r.stderr.strip()[-300:]}')
@@ -384,7 +386,7 @@ class Cut:
     def ebur(self):
         """{lufs, true_peak_db, lra} of the whole programme (one ebur128 pass)"""
         if self._ebur is None:
-            err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af', 'ebur128=peak=true',
+            err = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af', 'ebur128=peak=true',
                                   '-f', 'null', '-'], capture_output=True, text=True).stderr
             summary = err[err.rfind('Summary:'):]
             num = lambda label: re.search(label + r':\s+(-?[\d.]+|-inf)', summary)  # noqa: E731
@@ -410,7 +412,7 @@ class Cut:
         return self._probe
 
     def silences(self, below_db, min_s):
-        err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af',
+        err = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af',
                               f'silencedetect=noise={below_db}dB:d={min_s}', '-f', 'null', '-'], capture_output=True, text=True).stderr
         runs, start = [], None
         for kind, value in re.findall(r'silence_(start|duration): (-?[\d.]+)', err):
@@ -438,7 +440,7 @@ class Cut:
         """[(time, dBFS)] of the cut's sound in 10 ms frames (ffmpeg astats RMS per frame, mono), read once"""
         if self._levels is None:
             n = max(1, round((self.probe()['audio_rate'] or 48000) * LEVEL_FRAME_S))
-            r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-i', self.sound(), '-af',
+            r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-loglevel', 'error', '-i', self.sound(), '-af',
                                 f'aformat=channel_layouts=mono,asetnsamples=n={n}:p=0,astats=metadata=1:reset=1,'
                                 'ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-', '-f', 'null', '-'],
                                capture_output=True, text=True)

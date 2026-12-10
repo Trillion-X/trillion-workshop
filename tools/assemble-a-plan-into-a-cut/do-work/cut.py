@@ -58,6 +58,8 @@ from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
 from timing import room
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
@@ -127,7 +129,7 @@ def take_by_sound(take, words, rules):
         return words
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / 'take.wav'
-        r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(take), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
+        r = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-i', str(take), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
                            capture_output=True, text=True)
         if r.returncode or not wav.is_file():
             raise Refused(f'the take {take} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
@@ -292,7 +294,7 @@ class Plan:
             audio = streams.exact_sound(str(source), a, b)
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / 'heard.wav'
-            r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
+            r = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
                                 '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
             if r.returncode or not wav.is_file():
                 raise Refused(f'{self.slug}: the sound of span {k} could not be read to set its word edges: {r.stderr.strip()[-300:]}')

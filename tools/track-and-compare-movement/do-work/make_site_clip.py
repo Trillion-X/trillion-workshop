@@ -28,6 +28,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import files_road  # noqa: E402
@@ -90,7 +92,7 @@ def make(clip, work, call, encode):
     elif files_road.blake3_identity(local) != source["identity"]:
         raise RuntimeError(f"{clip['piece']}: the bytes at {local} are not {source['identity']}")
     out = os.path.join(work, clip["piece"].split(":")[-1] + ".mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", local] + encode_args(clip.get("keep"), encode, bool(encode["sound"]) and has_sound(local))
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", local] + encode_args(clip.get("keep"), encode, bool(encode["sound"]) and has_sound(local))
                    + ["-movflags", "+faststart", out], check=True)
     size = os.path.getsize(out)
     if size > encode["max_bytes"]:
