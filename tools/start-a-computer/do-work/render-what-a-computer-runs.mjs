@@ -177,7 +177,7 @@ export function engineBuildFile(build) {
   const strip = `sed -E 's/^ARG (${names.join('|')})=.*$/ARG \\1/' Dockerfile > ${q(ROW_DOCKERFILE)}.new`;
   const declared = names.map(arg => `grep -qx ${q(`ARG ${arg}`)} ${q(ROW_DOCKERFILE)}.new || { echo ${q(`the Dockerfile declares no ARG ${arg}, which engine_build.args gives`)} >&2; exit 1; }`);
   const script = ['set -eu', `cd ${q(directory)}`, strip, ...declared, `mv -f ${q(ROW_DOCKERFILE)}.new ${q(ROW_DOCKERFILE)}`, 'docker compose up -d --build', ...checks].join('\n');
-  const overlay = serviceOverlay(services, service);
+  const overlay = serviceOverlay(services, service, 'engine_build.services');
   const named = [service, ...Object.keys(services).filter(name => name !== service)];
   const blocks = named.map(name => [`  ${name}:`, ...(name === service ? ['    build:', `      dockerfile: ${ROW_DOCKERFILE}`, '      args:', ...lines] : []), ...(overlay[name] ?? [])].join('\n'));
   const text = `# Written from this computer's row (runs.engine_build). It gives the build arguments of the ${service} image and the Dockerfile copy\n# that declares them with no default (${ROW_DOCKERFILE}, made from the checkout's Dockerfile when this file changes), so the row is\n# the only source of what is built and a branch push is not; and the row's own settings of each service it names (services).\nservices:\n${blocks.join('\n')}\n`;
@@ -188,19 +188,37 @@ const COMPOSE_KEY = /^[a-z][a-z0-9_]*$/;
 
 /** Each service's overlay lines: `set` keys as JSON values and `reset` keys as compose's `!reset`. The build service's own `build`
  * is the row's pins and is never set here. */
-function serviceOverlay(services, buildService) {
-  if (services === null || typeof services !== 'object' || Array.isArray(services)) throw new Error('engine_build.services maps a compose service name to { set, reset }');
+function serviceOverlay(services, buildService, field) {
+  if (services === null || typeof services !== 'object' || Array.isArray(services)) throw new Error(`${field} maps a compose service name to { set, reset }`);
   return Object.fromEntries(Object.entries(services).map(([name, { set = {}, reset = [], ...extra } = {}]) => {
-    if (!COMPOSE_NAME.test(name)) throw new Error(`engine_build.services names ${name}, which is not a compose service name`);
-    if (Object.keys(extra).length) throw new Error(`engine_build.services.${name} takes only set and reset, not ${Object.keys(extra).join(', ')}`);
-    if (set === null || typeof set !== 'object' || Array.isArray(set) || !Array.isArray(reset)) throw new Error(`engine_build.services.${name}: set maps compose keys to values and reset lists compose keys`);
+    if (!COMPOSE_NAME.test(name)) throw new Error(`${field} names ${name}, which is not a compose service name`);
+    if (Object.keys(extra).length) throw new Error(`${field}.${name} takes only set and reset, not ${Object.keys(extra).join(', ')}`);
+    if (set === null || typeof set !== 'object' || Array.isArray(set) || !Array.isArray(reset)) throw new Error(`${field}.${name}: set maps compose keys to values and reset lists compose keys`);
     const keys = [...Object.keys(set), ...reset];
     const bad = keys.find(key => typeof key !== 'string' || !COMPOSE_KEY.test(key));
-    if (bad !== undefined) throw new Error(`engine_build.services.${name} names ${bad}, which is not a compose key`);
-    if (new Set(keys).size !== keys.length) throw new Error(`engine_build.services.${name} both sets and resets one key`);
-    if (name === buildService && keys.includes('build')) throw new Error(`engine_build.services.${name} may not give build: the row's pins are its build`);
+    if (bad !== undefined) throw new Error(`${field}.${name} names ${bad}, which is not a compose key`);
+    if (new Set(keys).size !== keys.length) throw new Error(`${field}.${name} both sets and resets one key`);
+    if (name === buildService && keys.includes('build')) throw new Error(`${field}.${name} may not give build: the row's pins are its build`);
     return [name, [...Object.entries(set).map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`), ...reset.map(key => `    ${key}: !reset null`)]];
   }));
+}
+
+/** Any other compose project on a computer (`runs.compose_stacks`, a list of `{ directory, services }`): the same row-owned overlay
+ * `engine_build.services` lays, for a stack that has no build of its own to pin. Each stack's `docker-compose.override.yml` is written
+ * beside the checkout's compose file, which compose reads with it, and `docker compose up -d` recreates only the services whose
+ * settings changed (no build, so a running service whose settings did not change is not touched). A service's memory is bounded
+ * here as `mem_limit` and `memswap_limit` (Dec 9 2026, 5:32 PM CST: Elestio's 7.7 GB went out of memory and its site containers
+ * and nginx, with no limit, were among what held it). One folder is one stack: two entries for a folder, or one for the
+ * `engine_build` folder, are two writers of one file and are refused. */
+export function composeStackFile(stack) {
+  const { directory, services, ...extra } = stack ?? {};
+  if (Object.keys(extra).length) throw new Error(`compose_stacks takes only directory and services, not ${Object.keys(extra).join(', ')}`);
+  if (typeof directory !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(directory) || directory.split('/').includes('..')) throw new Error('compose_stacks.directory takes the absolute folder of the compose project');
+  if (services === null || typeof services !== 'object' || Array.isArray(services) || !Object.keys(services).length) throw new Error(`compose_stacks[${directory}].services maps each compose service name to { set, reset }`);
+  const overlay = serviceOverlay(services, undefined, `compose_stacks[${directory}].services`);
+  const blocks = Object.keys(services).map(name => [`  ${name}:`, ...overlay[name]].join('\n'));
+  const text = `# Written from this computer's row (runs.compose_stacks). The row's own settings of each compose service it names.\nservices:\n${blocks.join('\n')}\n`;
+  return { path: `${directory}/docker-compose.override.yml`, text, then: [['sh', '-c', ['set -eu', `cd ${q(directory)}`, 'docker compose up -d'].join('\n')]] };
 }
 
 /** Every file a computer's `runs` declares: { path, text, binary?, check?, then? }. A unit's drop-ins are the files it lists in
@@ -227,6 +245,7 @@ export function renderWhatItRuns(given) {
     files.push({ path: file.path, text: file.text });
   }
   if (runs.engine_build !== undefined) files.push(engineBuildFile(runs.engine_build));
+  for (const stack of runs.compose_stacks ?? []) files.push(composeStackFile(stack));
   for (const unit of runs.units ?? []) {
     const where = `unit ${unit.unit}`;
     if (unit.workshop_commit !== undefined && !/^[0-9a-f]{40}$/.test(unit.workshop_commit)) throw new Error(`${where} workshop_commit must be a full commit id`);

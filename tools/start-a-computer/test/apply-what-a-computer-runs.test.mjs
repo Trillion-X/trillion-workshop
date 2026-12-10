@@ -1490,6 +1490,47 @@ test('engine_build services that are not service names and compose keys, set and
   }
 });
 
+// Dec 9 2026 (dec8-e1c): Elestio's site containers and nginx had no memory limit. `runs.compose_stacks` lays the same row-owned
+// overlay as engine_build.services over any other compose project.
+const stacks = [
+  { directory: '/opt/app/a-site', services: { site: { set: { mem_limit: '768m', memswap_limit: '768m' } } } },
+  { directory: '/opt/elestio/nginx', services: { nginx: { set: { mem_limit: '256m', memswap_limit: '256m' } } } },
+];
+
+test('runs.compose_stacks writes each compose project\'s override with the row\'s own service settings and brings the project up', () => {
+  const files = renderWhatItRuns({ ...runs, compose_stacks: stacks }).filter(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.deepEqual(files.map(({ path }) => path), ['/opt/app/a-site/docker-compose.override.yml', '/opt/elestio/nginx/docker-compose.override.yml']);
+  assert.match(files[0].text, /^# Written from this computer's row \(runs\.compose_stacks\)[^\n]*\nservices:\n {2}site:\n {4}mem_limit: "768m"\n {4}memswap_limit: "768m"\n$/);
+  assert.deepEqual(files[1].then, [['sh', '-c', "set -eu\ncd '/opt/elestio/nginx'\ndocker compose up -d"]]);
+});
+
+test('compose_stacks with no folder, no services, a folder written twice or an engine_build folder, or a service that is not a service and compose keys, is refused', () => {
+  for (const [bad, message] of [
+    [[{ services: stacks[0].services }], /compose_stacks\.directory/],
+    [[{ directory: '/opt/app/../x', services: stacks[0].services }], /compose_stacks\.directory/],
+    [[{ directory: '/opt/app/a', services: {} }], /compose_stacks\[\/opt\/app\/a\]\.services/],
+    [[{ directory: '/opt/app/a', services: { 'bad name': {} } }], /compose_stacks\[\/opt\/app\/a\]\.services/],
+    [[{ directory: '/opt/app/a', services: { site: { set: { 'Bad-Key': 1 } } } }], /compose_stacks\[\/opt\/app\/a\]\.services\.site/],
+    [[{ directory: '/opt/app/a', services: { site: { set: { mem_limit: '1m' } } }, mem: 1 }], /compose_stacks takes only/],
+    [[stacks[0], { ...stacks[0], services: { site: { set: { mem_limit: '1g' } } } }], /two units render different text/],
+  ]) assert.throws(() => renderWhatItRuns({ ...runs, compose_stacks: bad }), message);
+  assert.throws(() => renderWhatItRuns({ ...runs, engine_build: engineBuild, compose_stacks: [{ directory: engineBuild.directory, services: stacks[0].services }] }), /two units render different text/);
+});
+
+test('an apply writes a compose stack\'s override before it brings the project up, builds nothing, and a second apply does nothing', async () => {
+  const row = { ...runs, compose_stacks: stacks };
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const { run, commands } = computer(live);
+  const first = await applyWhatItRuns(machine, row, run);
+  assert.deepEqual(first.written, ['/opt/app/a-site/docker-compose.override.yml', '/opt/elestio/nginx/docker-compose.override.yml']);
+  const write = commands.findIndex(({ command }) => command.includes('docker-compose.override.yml') && command.includes('mv -f'));
+  const up = commands.findIndex(({ command }) => command.includes('docker compose up -d'));
+  assert.ok(write >= 0 && up > write, 'the override is written before the project is brought up');
+  assert.ok(!commands.some(({ command }) => command.includes('--build')), 'a limit builds nothing');
+  const again = computer(Object.fromEntries(renderWhatItRuns(row).map(({ path, text }) => [path, text])));
+  assert.deepEqual(await applyWhatItRuns(machine, row, again.run), { written: [], restarted: [] });
+});
+
 test('an apply writes the override once, builds and recreates the container, reads the check back, and a second apply does nothing', async () => {
   const row = { ...runs, engine_build: engineBuild };
   const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
