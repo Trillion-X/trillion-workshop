@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
@@ -1129,20 +1129,37 @@ test('the v30 correction (operations 34) as it was written cites nothing and is 
   assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);
 });
 
-test('a version is accepted by its own saved edit: rendered once at its size, the four facts from its earlier versions and the preview height the player plays', { timeout: 240000 }, async t => {
-  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+/** A version of the fixture: its edit saved under its identity, every file it names (absolute here) held in the version's file map by an identity and served from where it is. */
+function versionReads(result, { held = true, asked = [] } = {}) {
   const bytes = readFileSync(result.edl.file);
-  const identity = makeHashCodeHexFromBytes(bytes);
   const version = `1f:${'a'.repeat(64)}`;
-  const asked = [];
-  const reads = {
-    readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: identity, readFiles: async () => ({}) }),
-    readSmall: async () => bytes,
-    startStream: async () => ({ address: name => name, stop() {} }),
-    ask: async (database, sql, params) => { asked.push({ sql, params }); return [{ count: 2, first: 1796870000.5 }]; },
+  const served = new Map();
+  return {
+    version,
+    reads: {
+      readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: makeHashCodeHexFromBytes(bytes), readFiles: async names => Object.fromEntries(names.filter(name => held && typeof name === 'string' && isAbsolute(name) && existsSync(name) && lstatSync(name).isFile()).map(name => { const identity = makeHashCodeHexFromBytes(Buffer.from(name)); served.set(identity, name); return [name, identity]; })) }),
+      readSmall: async () => bytes,
+      startStream: async () => ({ address: identity => served.get(identity), stop() {} }),
+      ask: async (database, sql, params) => { asked.push({ sql, params }); return [{ count: 2, first: 1796870000.5 }]; },
+    },
   };
+}
+
+test('a version is accepted by its own saved edit: rendered once at its size from an empty folder, the four facts from its earlier versions and the preview height the player plays', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const asked = [];
+  const { version, reads } = versionReads(result, { asked });
   const out = join(at, 'version-accepted');
-  const done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at), acceptedAtS: 1796871000 }, reads);
+  const empty = mkdtempSync(join(tmpdir(), 'render-from-nowhere-'));
+  const was = process.cwd();
+  process.chdir(empty);
+  let ticks = 0;
+  const clock = setInterval(() => { ticks += 1; }, 20);
+  let done;
+  try {
+    done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at), acceptedAtS: 1796871000 }, reads);
+  } finally { clearInterval(clock); process.chdir(was); }
+  assert.ok(ticks > 3, 'the event loop stayed free while the render ran, so a child that is read through it (the Files stream) is never starved: ' + ticks);
   assert.equal(done.protocol, 'cut-render-final/1');
   assert.deepEqual(done.version, { ref: 'main', id: version, generation: 7 });
   assert.equal(done.rendered.role, 'final');
@@ -1155,4 +1172,12 @@ test('a version is accepted by its own saved edit: rendered once at its size, th
   assert.equal(done.accept.largest_review_height, 320, 'a 180 by 320 edit is its own preview size');
   assert.deepEqual(asked[0].params, ['project_folder:fixture-piece', version]);
   await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /already holds a final render receipt/);
+});
+
+test('an edit that names a file by where it lives, not by an identity in its version, is refused with the field, and renders nothing', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const { reads } = versionReads(result, { held: false });
+  const out = join(at, 'refused-version');
+  await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /by where it lives, not by its Files identity.*spine\.segments\[\d+\]\.source: /);
+  assert.equal(existsSync(join(out, 'cut.mp4')), false);
 });
