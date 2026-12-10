@@ -89,3 +89,23 @@ test('the records that end the content workflow at the accepted version, mark a 
   assert.equal(results.recipe, 'workflow:record-a-published-piece-and-its-verdict');
   for (const rule of [content, edit, results]) assert.ok(rule.why.length > 80 && rule.source_key);
 });
+
+test('standalone acceptance branches the timeline kept by the edit step', () => {
+  const original = correction('edit-review-by-the-person-marks-the-version-accepted');
+  const step = original.steps.find(part => part.step === 'review#accept').added_step;
+  const edges = original.steps.find(part => part.edges_changed).edges_changed.map(change => change.after);
+  const definition = { steps: [step], edges };
+  const fix = correction('edit-accept-uses-the-kept-timeline');
+  const result = correctedDefinition(definition, fix);
+  const input = result.definition.steps[0].config.input;
+  assert.deepEqual(input.thing, {
+    $kind: 'binding', select: { from: 'steps', key: 'edit#keep', path: 'output.piece' },
+  });
+  assert.deepEqual(input.from, step.config.input.from);
+  assert.deepEqual(result.definition.edges, edges);
+  assert.equal(correctedDefinition(result.definition, fix).changed, false);
+
+  const changed = structuredClone(definition);
+  changed.steps[0].config.input.thing = 'project_folder:another-piece';
+  assert.throws(() => correctedDefinition(changed, fix), /step_changed/);
+});

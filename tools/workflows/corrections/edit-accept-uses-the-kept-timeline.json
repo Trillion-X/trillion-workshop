@@ -1,0 +1,59 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_accept_uses_the_kept_timeline",
+  "why": "The edit keeper resolves the timeline from the piece row and returns the timeline it actually checked. Piece identifiers and timeline identifiers are independent. Use that same kept timeline for the accepted version, including when a piece has a fully qualified identifier.",
+  "step": "review#accept",
+  "original_step_sha256": "2bd7024f4e71f40c5789522e91a29c9fca4ff8aef5ae2dfa7046a840b6ad67ce",
+  "corrected_step_sha256": "2d2583559f973ebb24d970b0fde8ceb5f9e36db32b0b59ac546ff049e7a2fac9",
+  "changes": [
+    {
+      "path": [
+        "config",
+        "input",
+        "thing"
+      ],
+      "value_before": {
+        "$kind": "binding",
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "op": "op:core.concat",
+            "args": {
+              "values": [
+                "project_folder:",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "piece_id"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "resolve_nested_bindings": true
+      },
+      "value_after": {
+        "$kind": "binding",
+        "select": {
+          "from": "steps",
+          "key": "edit#keep",
+          "path": "output.piece"
+        }
+      }
+    },
+    {
+      "path": [
+        "config",
+        "context",
+        "do"
+      ],
+      "text_before": "thing: project_folder:PIECE_ID",
+      "text_after": "thing: the exact timeline returned in edit#keep.output.piece"
+    }
+  ]
+}
