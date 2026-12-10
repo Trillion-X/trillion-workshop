@@ -101,7 +101,8 @@ export function layersToEdit({ sounds = [], pictures = [], loudness } = {}, { fr
     if (image_overlays.length) fields.image_overlays = [...(edl.image_overlays ?? []), ...image_overlays];
     if (video_overlays.length) fields.video_overlays = [...(edl.video_overlays ?? []), ...video_overlays];
   }
-  if (finite(loudness)) fields.master_loudnorm = loudness;
+  // Measured once, then one gain over the whole program (video-compose master_loudnorm_linear): the single-pass loudnorm left every lay preview 2.6 to 3.9 LU under its target, which the encoded-master check refused (space-and-editing T11, Dec 9 2026).
+  if (finite(loudness)) { fields.master_loudnorm = loudness; fields.master_loudnorm_linear = true; }
   return fields;
 }
 
