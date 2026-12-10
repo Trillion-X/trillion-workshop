@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "see-what-my-ais-did", "folder": "show"}},
   "records": [
     {
       "id": "package::see-what-my-ais-did::tool::keep-an-ai-activity-row",

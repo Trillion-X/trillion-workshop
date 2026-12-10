@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "measurement-workspace", "folder": "show"}},
   "kind": "package-set-records",
   "record_set": "measurement-workspace-tool-row",
   "what_this_is": "A private account screen over cost measurement Lists. The rows come in as its measurements input, read from the person's own store by workflow:read-cost-measurements; the screen reads no store itself and runs pricing through tool:manage-usage-pricing.",

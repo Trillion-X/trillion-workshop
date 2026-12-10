@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "pick-a-screen-as-you-type", "folder": "show"}},
   "records": [
     {
       "payload": {

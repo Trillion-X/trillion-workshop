@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "send-to-a-place", "folder": "show"}},
   "kind": "tool-rows",
   "record_set": "send-to-a-place-tool-rows",
   "what_this_is": "The Workshop rows for tools/send-to-a-place: send a note, or anything picked, to a web address as JSON, to a Notion database or to a Slack channel. Each is an http row the engine runs; the Notion and Slack rows use the person's own connection.",

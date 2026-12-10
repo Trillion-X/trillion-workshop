@@ -1955,7 +1955,7 @@
     {
       "capability": "ask a running app what it can do, find its records, read one record and run one declared action, over MCP or the command line, with a secret read from standard input",
       "owner": ["tools/send-requests-to-an-engine/"],
-      "entry": "tools/send-requests-to-an-engine/part.json",
+      "entry": "tools/send-requests-to-an-engine/what-this-tool-does-and-how-to-run-it.json",
       "evidence": "README.md:1 four tools (list_running_app_actions, find_running_app_records, call_running_app_action, read_running_app_record) as an MCP server and a command line; moved-from.json names the copy carried from bitfield-packages, whose source stays because the MCP server on this computer runs from it",
       "distinct_from": [
         {"job": "serve command-line MCP servers on the web and ask one once", "why": "that hosts any stdio MCP server; this is the one server that carries an AI session's request to a running app"},

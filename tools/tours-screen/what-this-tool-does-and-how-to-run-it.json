@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "tours-screen", "folder": "show"}},
   "kind": "tool-rows",
   "record_set": "tours-screen-tool-rows",
   "what_this_is": "The Workshop rows for tools/tours-screen: the workspace tours, the tours waiting to start by themselves as the person's show rules leave them, and dismissing waiting tours, over the person's own tour and progress records.",

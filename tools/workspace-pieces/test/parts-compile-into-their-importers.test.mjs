@@ -37,14 +37,32 @@ test('a link answered { compile } is compiled into the page; any other object is
   await assert.rejects(page(() => undefined), /needs a shared page address to leave/);
 });
 
-test('the Workshop page build makes no part a page owner and every owner a tool with a card', { timeout: 600_000 }, async () => {
+/**
+ * Whether `owner`'s card declares the files the page build lays in its show folder, as the engine reads it before it serves
+ * /pages/tool:<owner>/<path> (trillion-x tools/screens/crates/declared): `invoke.pages` {package: owner, folder: 'show'} at
+ * the card's top level (a library) or on the owner's own row `tool:<owner>`. Dec 9 2026: 19 owners the menu bar and guide
+ * pages link declared none, so every link to them answered 404 and both pages drew nothing.
+ */
+async function servesItsPages(owner) {
+  const text = await readFile(join(workshop, 'tools', owner, TOOL_CARD), 'utf8').catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (text === undefined) return false;
+  const card = JSON.parse(text);
+  const own = (card.records ?? []).filter(row => row?.payload?.id === `tool:${owner}`).map(row => row.payload.invoke?.pages);
+  return [card.invoke?.pages, ...own].some(pages => pages?.package === owner && pages?.folder === 'show');
+}
+
+test('the Workshop page build makes no part a page owner and every owner a tool whose card declares its pages', { timeout: 600_000 }, async () => {
   const part = join(workshop, 'tools/choose-and-publish-screen-looks');
   assert.ok(existsSync(join(part, 'part.json')) && !existsSync(join(part, TOOL_CARD)), 'choose-and-publish-screen-looks is a part');
   const stage = await mkdtemp(join(tmpdir(), 'workshop-owned-pages-test-'));
   const { owners } = await buildOwnedWorkspacePages(workshop, stage);
   assert.ok(!owners.includes('choose-and-publish-screen-looks'), `a part became a page owner: ${owners.join(', ')}`);
   assert.ok(owners.includes('keep-goals-and-focus') && owners.includes('screen-look'), `owners: ${owners.join(', ')}`);
-  for (const owner of owners) assert.ok(existsSync(join(workshop, 'tools', owner, TOOL_CARD)), `${owner} has no tool card`);
+  const undeclared = [];
+  for (const owner of owners) if (!await servesItsPages(owner)) undeclared.push(owner);
+  assert.deepEqual(undeclared, [], `these owners have no card, or a card that declares no invoke.pages {package: <owner>, folder: "show"}, so the engine answers 404 for their built files`);
   // The part's looks reach Screen Look's start module compiled in, from the part's own file.
   const looks = JSON.parse(await readFile(join(part, 'src/workspace/looks.json'), 'utf8'));
   const start = await readFile(join(stage, 'screen-look/show/start-owned-screen-look.mjs'), 'utf8');

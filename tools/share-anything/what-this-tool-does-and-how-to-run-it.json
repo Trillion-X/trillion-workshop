@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "share-anything", "folder": "show"}},
   "records": [
     {
       "payload": {
