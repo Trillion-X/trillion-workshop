@@ -322,3 +322,13 @@ second apply.
 tool:hear-a-recording keeps the transcript in Files and answers only its count unless keep_transcript is false, so the
 cut-and-caption and suggest-cuts steps, which read output.segments as the timed words, received 446 (a number): a 28 s preview
 had 0 captions and suggest-cuts answered NO_TRANSCRIPT. The step now asks for the words themselves. Applies once.
+
+`tell-and-bring-back-settles-a-task-someone-took` (workflow:tell-and-bring-back-a-computer-that-stops-running-its-work; t18-14,
+Dec 9 2026): the settled step updated a bring-back task only while its status was To do or Waiting, so a task an AI had taken
+(In progress) stayed open after its finding closed, and `recovered` runs once per finding, so nothing tried again. The status
+list now includes In progress. Applies once; the one who applies it keeps a copy of the original row first.
+
+`tell-and-bring-back-settles-from-its-findings-state` (same workflow, applied after the record above; t18-14, Dec 9 2026): the
+settled step still ran only for a finding that recovered in that same run, so a task skipped once was never looked at again. It
+now settles every open task of this workflow whose finding (`details.finding`) is Done, in whichever run sees it, so the outcome
+follows the state and not a one-time event. `recovered` still records each outage and the running-again notice once.
