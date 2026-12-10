@@ -8,8 +8,10 @@
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
           "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
         ],

@@ -13,7 +13,6 @@
    ],
    "payload": {
     "uses_tools": [
-      "trillion-workshop/browse-and-upload-my-files",
       "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
       "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
@@ -317,7 +316,6 @@
   {
    "payload": {
     "uses_tools": [
-      "trillion-workshop/browse-and-upload-my-files",
       "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
       "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
@@ -499,7 +497,6 @@
   {
    "payload": {
     "uses_tools": [
-      "trillion-workshop/browse-and-upload-my-files",
       "trillion-workshop/hand-off-jobs-between-agents",
       "trillion-workshop/headless-browser",
       "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",

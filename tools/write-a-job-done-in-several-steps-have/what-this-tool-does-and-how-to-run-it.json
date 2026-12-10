@@ -25,10 +25,10 @@
           "trillion-workshop/run-work-later-or-on-a-repeat",
           "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/shared-code",
+          "trillion-workshop/tweak-live-controls",
           "trillion-workshop/ui",
           "trillion-workshop/workflow-interruptions",
-          "trillion-workshop/workflows",
-          "trillion-workshop/workspace-screens"
+          "trillion-workshop/workflows"
         ],
         "kind": "ai-tool-descriptor",
         "status": "active",

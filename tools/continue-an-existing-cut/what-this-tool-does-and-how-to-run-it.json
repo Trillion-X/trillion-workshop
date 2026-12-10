@@ -15,8 +15,11 @@
           "trillion-workshop/assemble-a-plan-into-a-cut",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
           "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
           "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/track-and-compare-movement"
         ],
         "kind": "ai-tool-descriptor",
@@ -106,8 +109,11 @@
           "trillion-workshop/assemble-a-plan-into-a-cut",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
           "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
           "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/track-and-compare-movement"
         ],
         "kind": "ai-tool-descriptor",
@@ -183,8 +189,11 @@
           "trillion-workshop/assemble-a-plan-into-a-cut",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
           "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
           "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/track-and-compare-movement"
         ],
         "kind": "ai-tool-descriptor",
@@ -262,8 +271,11 @@
           "trillion-workshop/assemble-a-plan-into-a-cut",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
+          "trillion-workshop/live-namespace",
           "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
           "trillion-workshop/media-composition",
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/track-and-compare-movement"
         ],
         "kind": "ai-tool-descriptor",
@@ -328,10 +340,15 @@
       ],
       "payload": {
         "uses_tools": [
+          "trillion-workshop/assemble-a-plan-into-a-cut",
           "trillion-workshop/content-identity",
+          "trillion-workshop/formula-engine",
           "trillion-workshop/live-namespace",
+          "trillion-workshop/make-a-contact-sheet-of-pictures-or-video-frames",
           "trillion-workshop/media-composition",
-          "trillion-workshop/assemble-a-plan-into-a-cut"
+          "trillion-workshop/play-an-edit-from-its-recipe",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/track-and-compare-movement"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:merge-edits-by-replaying-their-plans",
