@@ -20,7 +20,7 @@
 //      Without it the engine keeps a new value going nowhere and a replaced one keeps the hosts it had (src/secrets.rs SECRETS_PUT).
 //
 import { randomUUID } from 'node:crypto';
-import { credentialFor, doorFor, speakAsInstalledSite, engineClient, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
+import { credentialFor, doorOfThisCommand, speakAsInstalledSite, engineClient, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
 
 const say = (message, status) => new CommandError(message, { status });
 
@@ -72,7 +72,7 @@ async function main(argv, { stdin = process.stdin, print = line => process.stdou
   const issuerStatus = removing && argv[2] === '--issuer-status' ? argv[3] : undefined;
   speakAsInstalledSite();
   const credential = await credentialFor();
-  const client = engineClient({ door: doorFor({ credential }), credential });
+  const client = engineClient({ door: doorOfThisCommand({ credential }), credential });
   if (removing) return print(JSON.stringify(await removeSecret({ name, issuerStatus, client })));
   const hosts = argv[1] === '--hosts' ? hostsOf(argv[2]) : undefined;
   const value = valueOf(await readStdin(stdin));
