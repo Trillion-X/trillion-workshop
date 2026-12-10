@@ -1370,6 +1370,12 @@ export function renderFinalOfRevision({ receiptFile, out }) {
  * refused with the field it is in.
  */
 export function refuseFilesNamedByLocation(edit, resolveFile, heldNames) {
+  const bare = filesNamedByLocation(edit, resolveFile, heldNames);
+  if (bare.length) refuse(`The version names ${bare.length} file${bare.length === 1 ? '' : 's'} by where it lives, not by its Files identity in the version's file map, so it would not render the same elsewhere: ${[...new Set(bare)].slice(0, 8).join('; ')}. Keep each file in Files and name it by identity in the edit's version.`);
+}
+
+/** Each file the edit names by where it lives, as "field: name"; [] when every file is named by what the version's file map holds. */
+export function filesNamedByLocation(edit, resolveFile, heldNames) {
   const bare = [];
   const walk = (value, field) => {
     if (typeof value === 'string') {
@@ -1378,7 +1384,7 @@ export function refuseFilesNamedByLocation(edit, resolveFile, heldNames) {
     else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) walk(inner, field ? `${field}.${key}` : key);
   };
   walk(edit, '');
-  if (bare.length) refuse(`The version names ${bare.length} file${bare.length === 1 ? '' : 's'} by where it lives, not by its Files identity in the version's file map, so it would not render the same elsewhere: ${[...new Set(bare)].slice(0, 8).join('; ')}. Keep each file in Files and name it by identity in the edit's version.`);
+  return [...new Set(bare)];
 }
 
 /** The names an edit holds replaced by where each is read: a stream address for a recording Files holds, a path for a saved table. */
@@ -1403,7 +1409,7 @@ function withAddresses(value, resolveFile) {
  * as renderFinalOfRevision writes it, with `version` naming the version rendered and `facts`, what keep-a-thing writes on the render
  * thing in the run that keeps the bytes) for the step that keeps it.
  */
-export async function renderFinalOfVersion({ database, piece, ref, cache, out, limits, acceptedAtS = null }, reads) {
+export async function renderFinalOfVersion({ database, piece, ref, cache, out, limits, acceptedAtS = null, renderedAtS = null }, reads) {
   absoluteFile(out, 'the output folder');
   absoluteFile(limits, 'the render limits file');
   absoluteFile(cache, 'the cache folder');
@@ -1427,10 +1433,14 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
     const counted = pieceThings.filter(facts => facts.version_head !== versionHead);
     const counts = counted.map(facts => Number(facts.full_render_count)).filter(Number.isFinite);
     const firsts = counted.map(facts => Number(facts.first_full_render_at_s)).filter(Number.isFinite);
-    const thisRenderAtS = secondsNow();
-    if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= thisRenderAtS)) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
+    // An adopted render was made earlier: renderedAtS (seconds, from the receipt that made it) is when, else now.
+    const thisRenderAtS = adopted && Number.isFinite(renderedAtS) && renderedAtS > 0 && renderedAtS <= secondsNow() ? renderedAtS : secondsNow();
+    if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= secondsNow())) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
     const resolveFile = pathResolver(opened.editFile, opened.root, opened.remote);
-    refuseFilesNamedByLocation(opened.edit, resolveFile, new Set(Object.keys(opened.head.files ?? {})));
+    // An adopted render already exists, so what the edit names by location cannot stop it; it is reported so the version can be fixed.
+    const heldNames = new Set(Object.keys(opened.head.files ?? {}));
+    if (!adopted) refuseFilesNamedByLocation(opened.edit, resolveFile, heldNames);
+    const byLocation = adopted ? filesNamedByLocation(opened.edit, resolveFile, heldNames) : [];
     const editIdentity = opened.head.editIdentity;
     let render;
     if (adopted) {
@@ -1453,6 +1463,7 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
       version: { ref, id: opened.head.head, generation: opened.head.generation },
       edl: { identity: editIdentity },
       rendered: render,
+      names_by_location: byLocation,
       accept,
       // What keep-a-thing writes on the render thing in the same run that keeps the bytes: the four accept facts and the version.
       facts: { ...accept, version_head: versionHead, file_identity: render.identity, role: 'final' },
