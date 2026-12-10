@@ -533,7 +533,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
-      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports);
+      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports, new Set(member.fetched!.source_paths ?? Object.keys(member.fetched!.digests)));
       if (missing.length) {
         refused.push({ tool: member.folder, why: 'import-target-missing', missing_files: missing.map(one => one.target),
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
