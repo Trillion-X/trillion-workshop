@@ -428,4 +428,3 @@ name a removed step is refused (`edge_names_a_removed_step`), so the same record
   `on_result` edge from review that holds only when a passing review carries said.
 - `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
   reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
-
