@@ -184,11 +184,26 @@ export type MissingTarget = { file: string; request: string; target: string };
  *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
  *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
  *  (that is a missing tool, not a missing file). */
-export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}): MissingTarget[] {
+export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>): MissingTarget[] {
   const missing: MissingTarget[] = [];
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
     for (const { request, path, folder, target, kind } of requests) {
+      // A selected pointer may omit a file that its own static module import
+      // resolves to in the pinned source. Use tree names, not extra source bytes;
+      // generated outputs absent from the source tree are not guessed here.
+      if (kind === 'own' && sourcePaths && ['static', 'effect'].includes(request.how)) {
+        const from = posix.join(source, file);
+        const original = resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+          const rel = withinSource(source, candidate);
+          return rel !== null && sourcePaths.has(rel);
+        });
+        const selected = held(folder);
+        if (original !== null && selected !== null && !selected.has(withinSource(source, original)!)) {
+          missing.push({ file, request: request.specifier, target: original });
+        }
+        continue;
+      }
       if (kind !== 'tool' && !(kind === 'own' && request.how === 'manifest-path')) continue;
       const inside = held(folder);
       if (inside === null) continue;
