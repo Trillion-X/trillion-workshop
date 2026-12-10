@@ -1059,6 +1059,50 @@ test('an operation that cites nothing is refused, as are a row not handed in, a 
   assert.equal(existsSync(out), false);
 });
 
+// ---- Every word the person said stays unless the person names it (Brian, Dec 9 2026: "why did you remove the so") ----
+// Known bad: v31 removed the So Brian says before "then", on a reviewer's finding. Here narration row 1 plays a recording's seconds
+// 10 to 14 at cut second 3; its saved words put "so" at 11.0-11.3 s of the recording (cut 4.0-4.3 s).
+const REC = '1f:' + '7'.repeat(64);
+function spoken(at, ops, rows = [], { words = [['drags', 10.2, 10.6], ['so', 11, 11.3], ['then', 12, 12.3]] } = {}) {
+  const base = savedEdit(at);
+  base.audio_graph.narration[1] = { artifact: join(at, 'c2979.wav'), start: 3, in: 0, out: 4, name: 'drags so then', recording: { identity: REC, in: 10 } };
+  const folder = join(at, 'words');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'C2979.words.json'), JSON.stringify({ source: REC, words: words.map(([text, start, end]) => ({ text, start, end })) }));
+  const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  const asks = { id: 'seed:test:close-the-gap', by: 'Jibran', words: 'close the gap after so, keep it moving', parts: ['narration 1'] };
+  writeFileSync(file, JSON.stringify({ version: 1, piece: 'p', kind: 'Video', base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, words_folder: folder,
+    said: { person: 'Jibran', rows: [asks, ...rows] }, ops: ops.map(op => ({ ...op, cites: op.cites ?? [{ row: asks.id, words: 'close the gap' }] })) }));
+  return file;
+}
+
+test('an operation that removes a word the person said is refused unless their own words name it; closing silence passes', t => {
+  const at = opsFolder(t), out = join(at, 'out');
+  const removesSo = { op: 'remove-narration-range', row: 1, from: 3.95, to: 4.35, why: 'A reviewer found the So unneeded.' };
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [removesSo]), out }),
+    /removes words the person said that their own words do not name: "so" at 11 s of 1f:7{64} \(narration row 1\).*"word so at 11 s of 1f:7{64}"/);
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [removesSo]), out, dryRun: true }), /removes words the person said/);
+  assert.equal(existsSync(out), false);
+  const silence = continueByOperations({ operationsFile: spoken(at, [{ op: 'remove-narration-range', row: 1, from: 4.4, to: 4.9, why: 'The pause after so he asked to close.' }]), out });
+  assert.deepEqual(silence.speech_removed, []);
+  const named = { id: 'seed:test:cut-the-so', by: 'Jibran', words: 'cut the so before then', parts: ['narration 1', `word so at 11 s of ${REC}`] };
+  const cut = continueByOperations({ operationsFile: spoken(at, [{ ...removesSo, cites: [{ row: named.id, words: 'cut the so' }] }], [named]), out: join(at, 'named') });
+  assert.deepEqual(cut.speech_removed, [{ word: 'so', at: 11, recording: REC, row: 1 }]);
+  const byLead = { id: 'message:team-lead:review', by: 'team-lead', words: 'cut the so', parts: ['narration 1', `word so at 11 s of ${REC}`] };
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [{ ...removesSo, cites: [{ row: byLead.id, words: 'cut the so' }] }], [byLead]), out: join(at, 'lead') }), /not of Jibran/);
+});
+
+test('a revision of an edit that plays a recording names the folder of its saved words, and a recording with no words file is refused', t => {
+  const at = opsFolder(t), file = spoken(at, [{ op: 'remove-narration-range', row: 1, from: 4.4, to: 4.9, why: 'w' }]);
+  const asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, words_folder: undefined }));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /operations.words_folder must be the absolute folder/);
+  rmSync(join(at, 'words', 'C2979.words.json'));
+  writeFileSync(file, JSON.stringify(asked));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /holds no <clip>.words.json naming it/);
+});
+
 // The real v30 correction (operations 34 on v25's edit), written before operations cited the person's words.
 const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
 test('the v30 correction (operations 34) as it was written cites nothing and is refused; its splice removals citing Brian\'s words dry-run', { skip: !existsSync(V34) }, t => {
@@ -1070,7 +1114,12 @@ test('the v30 correction (operations 34) as it was written cites nothing and is 
   const others = { id: 'seed:test:v30-voice-breath-and-captions', by: 'Jibran', words: 'the opening lines in Ming, no hh breath sounds, captions follow the cut',
     parts: [0, 1, 4, 5, 6, 8, 9, 10, 11, 12, 13].map(row => `narration ${row}`).concat('overlay 0') };
   const ops = written.ops.map(op => ({ ...op, cites: op.op === 'remove' ? [SPLICE_CITE] : [{ row: others.id, words: 'no hh breath sounds' }] }));
-  writeFileSync(file, JSON.stringify({ ...written, said: { person: 'Jibran', rows: [SPLICE, others] }, ops }));
+  // C2979's saved words are not in this scratch; a words file with none says only that the recording is named, so this dry run
+  // measures the cite lock and the segment diff, not the words
+  const folder = join(at, 'words');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'C2979.words.json'), JSON.stringify({ source: '1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2', words: [] }));
+  writeFileSync(file, JSON.stringify({ ...written, words_folder: folder, said: { person: 'Jibran', rows: [SPLICE, others] }, ops }));
   const answer = continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out, dryRun: true });
   assert.equal(existsSync(out), false);
   assert.equal(answer.changes.length, 15);

@@ -36,7 +36,7 @@
           "properties": {
             "job": {
               "type": "string",
-              "description": "The immutable owner job JSON file; see README for its pins and original run identity. For apply-operations it is an operations file on the cut's saved edit: {version: 1, piece, kind, base: {edl, edl_identity: 1f:<BLAKE3>, cut_identity?}, said: {person, rows: [{id, by, words, parts}]}, ops: [... each with cites: [{row, words}]], render?: {workshop, final?: boolean}}. An operation whose cited rows are not the person's own words, or do not record the part it changes, is refused. For render-final it is the operations-applied.json of the accepted previewed revision."
+              "description": "The immutable owner job JSON file; see README for its pins and original run identity. For apply-operations it is an operations file on the cut's saved edit: {version: 1, piece, kind, base: {edl, edl_identity: 1f:<BLAKE3>, cut_identity?}, said: {person, rows: [{id, by, words, parts}]}, ops: [... each with cites: [{row, words}]], render?: {workshop, final?: boolean}}. An operation whose cited rows are not the person's own words, or do not record the part it changes, is refused. A batch that removes a word the person said (a recording's saved words in words_folder that a narration row stopped playing) is refused unless a cited row of theirs names the word in its parts. For render-final it is the operations-applied.json of the accepted previewed revision."
             },
             "phase": {
               "type": "string",
@@ -66,7 +66,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "result {phase,status,ok,run,slug,request,plan,supporting_json,runtime,final,existing,report,process?,answer?,error?}. A refused or failed phase exits nonzero. Input validation failures print error and exit nonzero before any operation. Existing final metadata is evidence to review, never a claim that the workflow is finished. apply-operations returns cut-edit-operations/1 {status: edit_written|rendered, piece, kind, operations, base, edl {file, identity}, timeline, changes, asked [{index, part, rows}], carried_over {spans, narration, fields}, rendered {file, identity, measured, renderer}|null, made, approved:false, receipt}."
+          "description": "result {phase,status,ok,run,slug,request,plan,supporting_json,runtime,final,existing,report,process?,answer?,error?}. A refused or failed phase exits nonzero. Input validation failures print error and exit nonzero before any operation. Existing final metadata is evidence to review, never a claim that the workflow is finished. apply-operations returns cut-edit-operations/1 {status: edit_written|rendered, piece, kind, operations, base, edl {file, identity}, timeline, changes, asked [{index, part, rows}], speech_removed [{word, at, recording, row}], carried_over {spans, narration, fields}, rendered {file, identity, measured, renderer}|null, made, approved:false, receipt}."
         },
         "invoke": {
           "kind": "on-your-computer",

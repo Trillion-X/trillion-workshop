@@ -380,3 +380,11 @@ record its part (grade_rule:an-approved-part-changes-only-when-the-persons-words
 forehand short cut away from span 02, the approved Federer comparison, because a lead's brief listed "federer"; the op named
 span 02, so the unnamed-part lock let it through. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`edit-keeps-every-word-the-person-said` (workflow:make-one-piece-edit `edit#continue` and `review`, Dec 9 2026): edit#continue
+hands in `words_folder` and keeps every word or sound the person said unless their own cited words name it; review writes a miss
+about the person's own speech, or about a part they did not ask to change, as a question for them, never as something to change.
+tool:continue-an-existing-cut refuses a batch that stops playing a word the person said that no cited row of theirs names
+(grade_rule:speech-the-person-said-stays-unless-they-name-it). Why (Brian: "why did you remove the so,... ITS A HUMAN FUCKING
+THIGN"): v31 of the Ethos forehand short removed the So before "then" on a reviewer's finding. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
