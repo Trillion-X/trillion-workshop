@@ -433,6 +433,54 @@ test('set-edit-field sets, changes or removes one top-level field and leaves eve
   refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'a' }, { op: 'set-edit-field', field: 'safe_zone', value: { ...zone, y1: 1400 }, why: 'b' }], /more than one operation/);
 });
 
+test('add-placement lays music or an effect as a placement of its own with its role; replace-narration can name a role; every other row stays', t => {
+  const at = opsFolder(t), base = savedEdit(at), bed = media(at, 'bed.wav', 'music'), hit = media(at, 'hit.wav', 'whoosh'), take = media(at, 'take.wav', 'voice');
+  const { edl, changes, carried_over } = applyEditOperations(base, [
+    { op: 'add-placement', role: 'music', artifact: bed.path, artifact_identity: bed.identity, start: 0, in: 2, out: 30, volume: 0.2, why: 'A bed under the whole cut.' },
+    { op: 'add-placement', role: 'effect', artifact: hit.path, artifact_identity: hit.identity, start: 4.5, why: 'The whoosh on the cut.' },
+    { op: 'replace-narration', row: 1, role: 'voice', artifact: take.path, artifact_identity: take.identity, text: 'Part 1.', why: 'His take, named as voice.' },
+  ]);
+  const rows = edl.audio_graph.narration;
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows[2], { artifact: bed.path, artifact_identity: bed.identity, role: 'music', start: 0, in: 2, out: 30, volume: 0.2 });
+  assert.deepEqual(rows[3], { artifact: hit.path, artifact_identity: hit.identity, role: 'effect', start: 4.5 });
+  assert.equal(rows[1].role, 'voice');
+  assert.deepEqual(rows[0], base.audio_graph.narration[0]);
+  assert.deepEqual(changes.map(c => c.op), ['add-placement', 'add-placement', 'replace-narration']);
+  assert.deepEqual(carried_over.narration.map(r => r.narration), [0]);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'add-placement', artifact: bed.path, artifact_identity: bed.identity, start: 0, why: 'w' }], /role must be one word/);
+  refuses([{ op: 'add-placement', role: 'Music Bed', artifact: bed.path, artifact_identity: bed.identity, start: 0, why: 'w' }], /role must be one word/);
+  refuses([{ op: 'add-placement', role: 'music', artifact: bed.path, artifact_identity: bed.identity, why: 'w' }], /start must be the cut second/);
+  refuses([{ op: 'add-placement', role: 'music', artifact: bed.path, artifact_identity: '1f:' + 'a'.repeat(64), start: 0, why: 'w' }], /not the file its identity names/);
+  refuses([{ op: 'add-placement', role: 'music', artifact: bed.path, artifact_identity: bed.identity, start: 0, volume: -1, why: 'w' }], /volume/);
+});
+
+test('remove-narration-range takes a breath out of the middle of a row as two rows of the same file, or trims a row at either end', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  base.audio_graph.narration[1] = { ...base.audio_graph.narration[1], start: 3, in: 0.5, out: 6.5 };
+  const split = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 5, to: 5.4, why: 'The breath between so and then.' }]);
+  const rows = split.edl.audio_graph.narration;
+  assert.equal(rows.length, 3);
+  assert.deepEqual([rows[1].start, rows[1].in, rows[1].out], [3, 0.5, 2.5]);
+  assert.deepEqual([rows[2].start, rows[2].in, rows[2].out], [5.4, 2.9, 6.5]);
+  assert.equal(rows[2].name, 'Part 1.');
+  assert.deepEqual(rows[0], base.audio_graph.narration[0]);
+  const head = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 3, to: 3.3, why: 'A sound before the first word.' }]).edl.audio_graph.narration[1];
+  assert.deepEqual([head.start, head.in, head.out], [3.3, 0.8, 6.5]);
+  const tail = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 8.7, to: 9, why: 'A breath after the last word.' }]).edl.audio_graph.narration;
+  assert.equal(tail.length, 2);
+  assert.ok(Math.abs(tail[1].out - 6.2) < 1e-9);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'remove-narration-range', row: 1, from: 2, to: 4, why: 'w' }], /a range inside/);
+  refuses([{ op: 'remove-narration-range', row: 1, from: 3, to: 9, why: 'w' }], /remove it with remove-narration/);
+  refuses([{ op: 'remove-narration-range', row: 0, from: 0.1, to: 0.2, why: 'w' }], /names no out/);
+  // a second breath in the same words is taken from the row that now plays them (the split's second row)
+  const twice = applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 4, to: 4.2, why: 'a' }, { op: 'remove-narration-range', row: 2, from: 6, to: 6.2, why: 'b' }]).edl.audio_graph.narration;
+  assert.deepEqual(twice.slice(1).map(r => [r.start, r.in, r.out]), [[3, 0.5, 1.5], [4.2, 1.7, 3.5], [6.2, 3.7, 6.5]]);
+  refuses([{ op: 'remove-narration-range', row: 1, from: 4, to: 4.2, why: 'a' }, { op: 'remove-narration-range', row: 1, from: 6, to: 6.2, why: 'b' }], /a range inside the 3-4 s/);
+});
+
 test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
   const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'x.mp4', 'x');
   const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);

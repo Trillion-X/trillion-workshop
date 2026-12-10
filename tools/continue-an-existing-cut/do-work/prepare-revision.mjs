@@ -440,19 +440,27 @@ function measureContact({ video, from, to, crop, pose }, label) {
 // The edit's fields that change only through their own operations: the picture (spine), the sound (audio_graph) and the overlays.
 const FIELDS_OF_THEIR_OWN_OPERATIONS = ['spine', 'audio_graph', 'video_overlays'];
 
+// What a sound placement is for (voice, music, effect, room, or any later word): DATA the editor and the exports group by, never
+// a list held here. A word in lower case, words joined by -.
+function placementRole(role, index) {
+  if (typeof role !== 'string' || !/^[a-z]+(-[a-z]+)*$/.test(role)) refuse(`ops[${index}].role must be one word for what the sound is (voice, music, effect, room ...), lower case.`);
+  return role;
+}
+
 const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
-    fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out'],
+    fields: ['op', 'why', 'row', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'role'],
     apply(edl, op, index, context) {
       const rows = edl.audio_graph?.narration;
       if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
       if (typeof op.text !== 'string' || !op.text.trim()) refuse(`ops[${index}].text must be the words the new audio says.`);
+      if (op.role !== undefined) placementRole(op.role, index);
       const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
       seconds(op, ['start', 'in', 'out'], index);
       if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
       const before = rows[op.row], after = clone(before);
-      Object.assign(after, { artifact: media.path, artifact_identity: media.identity, name: op.text });
+      Object.assign(after, { artifact: media.path, artifact_identity: media.identity, name: op.text, ...(op.role !== undefined ? { role: op.role } : {}) });
       // The pictures-under and trims of the old audio described the old words; they go with it unless given again.
       for (const key of ['picture_over', 'in', 'out']) delete after[key];
       for (const key of ['start', 'in', 'out']) if (op[key] !== undefined) after[key] = op[key];
@@ -705,6 +713,57 @@ const EDIT_OPERATIONS = {
       rows.splice(op.row, 1);
       context.origin.splice(op.row, 1);
       return { target: { narration_removed: [prior] }, before, after: null };
+    },
+  },
+  /**
+   * Lay one more sound placement over the cut: a file by its identity, what it is for (role: voice, music, effect, room ...),
+   * where it starts in the cut, and the part of the file it plays (in, out). Music and sound effects are placements of their own,
+   * never mixed into another placement or file. Every row already there stays the same bytes.
+   */
+  'add-placement': {
+    fields: ['op', 'why', 'role', 'artifact', 'artifact_identity', 'text', 'start', 'in', 'out', 'volume'],
+    apply(edl, op, index, context) {
+      const role = placementRole(op.role, index);
+      const media = pinnedMedia(op.artifact, op.artifact_identity, `ops[${index}].artifact`);
+      seconds(op, ['start', 'in', 'out'], index);
+      if (!finite(op.start)) refuse(`ops[${index}].start must be the cut second the placement starts at.`);
+      if (finite(op.in) && finite(op.out) && op.out <= op.in) refuse(`ops[${index}].out must come after in.`);
+      if (op.text !== undefined && (typeof op.text !== 'string' || !op.text.trim())) refuse(`ops[${index}].text must be the words the placement says, when it says any.`);
+      if (op.volume !== undefined && !(finite(op.volume) && op.volume >= 0)) refuse(`ops[${index}].volume must be a number of 0 or more.`);
+      if (!edl.audio_graph) edl.audio_graph = {};
+      if (!Array.isArray(edl.audio_graph.narration)) edl.audio_graph.narration = [];
+      const after = { artifact: media.path, artifact_identity: media.identity, role, start: op.start };
+      for (const key of ['in', 'out', 'volume']) if (op[key] !== undefined) after[key] = op[key];
+      if (op.text !== undefined) after.name = op.text;
+      edl.audio_graph.narration.push(after);
+      context.origin.push(null);
+      return { target: { narration_added: edl.audio_graph.narration.length - 1 }, before: null, after };
+    },
+  },
+  /**
+   * Take a range of cut seconds (from, to) out of one narration row, inside the time it plays: a range at its start or end trims
+   * it, a range inside it splits it into two rows of the same file, the second starting at `to` where the file had reached it.
+   * A breath or a sound between two words goes this way; the picture and every other row stay.
+   */
+  'remove-narration-range': {
+    fields: ['op', 'why', 'row', 'from', 'to'],
+    apply(edl, op, index, context) {
+      const rows = edl.audio_graph?.narration;
+      if (!Array.isArray(rows) || !Number.isSafeInteger(op.row) || op.row < 0 || op.row >= rows.length) refuse(`ops[${index}].row must be the index of an existing narration row.`);
+      seconds(op, ['from', 'to'], index);
+      const before = rows[op.row], start = finite(before.start) ? before.start : 0, inAt = finite(before.in) ? before.in : 0;
+      if (!finite(before.out)) refuse(`ops[${index}]: narration row ${op.row} names no out, so the time it plays is not known; give it one with replace-narration first.`);
+      const end = start + before.out - inAt;
+      if (!finite(op.from) || !finite(op.to) || op.from < start - 1e-9 || op.to > end + 1e-9 || op.to <= op.from) refuse(`ops[${index}] from/to must be a range inside the ${start}-${end} s narration row ${op.row} plays.`);
+      if (op.from <= start + 1e-9 && op.to >= end - 1e-9) refuse(`ops[${index}] covers all of narration row ${op.row}; remove it with remove-narration.`);
+      const head = clone(before), tail = clone(before);
+      const micro = s => Math.round(s * 1e6) / 1e6;
+      head.out = micro(inAt + (op.from - start));
+      Object.assign(tail, { start: op.to, in: micro(inAt + (op.to - start)) });
+      const kept = op.from <= start + 1e-9 ? [tail] : op.to >= end - 1e-9 ? [head] : [head, tail];
+      rows.splice(op.row, 1, ...kept);
+      if (kept.length === 2) context.origin.splice(op.row + 1, 0, null);
+      return { target: { narration: context.origin[op.row] }, before, after: kept };
     },
   },
   /** Add one overlay entry (a file by its identity, or captions drawn by the installed renderer) from start, over part of the cut. */
