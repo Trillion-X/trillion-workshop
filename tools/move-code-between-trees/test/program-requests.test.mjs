@@ -43,3 +43,17 @@ test('literal names in explicit branches remain provenance, not eager requiremen
     ['attempt',null],['fallback','conditional-executable'],['always',null],
   ]);
 });
+
+test('loading a module does not run its unused functions, callbacks or instance initializers', () => {
+  const source = `import { spawnSync as run } from 'node:child_process';
+    export function unused() { run('unused', []); }
+    export function defaults(x = run('default', [])) {}
+    const callback = () => run('callback', []);
+    class Worker { value = run('instance', []); method() { run('method', []); } static value = run('static', []); }
+    run('top', []);`;
+  assert.deepEqual(observed(source).map(({name,deferred})=>[name,deferred]),[
+    ['unused','conditional-executable'],['default','conditional-executable'],
+    ['callback','conditional-executable'],['instance','conditional-executable'],
+    ['method','conditional-executable'],['static',null],['top',null],
+  ]);
+});
