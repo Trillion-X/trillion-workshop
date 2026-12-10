@@ -14,6 +14,7 @@ import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { QUIET_BACKGROUND, roleOf } from '../../media-composition/do-work/edit-layers.mjs';
 import { dryRunDiff, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const HASH = /^[a-f0-9]{64}$/;
@@ -1042,23 +1043,30 @@ function refuseBriefShowing({ edlPath, workshop, limits }) {
 }
 
 /**
- * Lay the edit's room again, after its operations, by the cutter's one room rule (assemble-a-plan-into-a-cut room_fill.py relay, the
- * one owner): across all the edit's room rows (an ffmpeg aloop of a short room sample, a row marked role "room", or a row laid from a
- * recording's room, ambient_from) no recorded second of room plays twice and none plays past the cut's end. `wordsFolder` (a folder of
- * <clip>.words.json, as the cutter's clips.words_folder) gives each recording's saved words, so its room is judged against them. A row that loops, or plays room an earlier
- * row already plays, is laid again from the room the cut has not played; a row past the end is cut to it or dropped; the edit is
- * refused, naming the shortfall, when the room left cannot fill a row. Why (Dec 9 2026): a 0.31 s sample looped for 11.87 s read as
- * 'hh hh hh hh'; then three relaid rows each drew on the same ranked stretches, so the same room order repeated at 0.00, 23.79 and
- * 28.93 s, and ran to 36.3 s of a 33.5 s cut. Each changed row is replaced in place by the rows that lay it; files named relative to
- * the edit are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when nothing changed).
+ * Lay the edit's quiet background between lines again where this edit's operations changed it, by the cutter's one rule
+ * (assemble-a-plan-into-a-cut room_fill.py relay, the one owner). Its rows are those whose role reads as
+ * quiet-background-between-lines (media-composition sound-roles.json: role room is its older name, and a row laid from a recording's
+ * background with no role, ambient_from, is it) and any ffmpeg aloop of a short sample. A row the operations left as the prior edit
+ * (`base`) had it keeps its bytes exactly, whatever it plays: what the person approved is never laid again by a change elsewhere (Dec
+ * 9 2026, a revision of three named things). A row the operations moved or changed, or that the cut now ends before where the prior
+ * cut did not, is laid so no recorded second plays twice and none plays past the cut's end: from what the cut does not already
+ * play, judged against each recording's saved words (`wordsFolder`, a folder of <clip>.words.json as the cutter's
+ * clips.words_folder); a row past the end is cut to it or dropped; the edit is refused, naming the shortfall, when what is left
+ * cannot fill a row. Why (Dec 9 2026): three relaid rows each drew on the same ranked stretches, so the same background repeated at
+ * 0.00, 23.79 and 28.93 s and ran to 36.3 s of a 33.5 s cut. Each changed row is replaced in place by the rows that lay it; files
+ * named relative to the edit are read from this process's folder, as the renderer reads them. Returns what was laid again.
  */
-export function relayRoom(edl, { wordsFolder } = {}) {
+export function relayQuietBackground(edl, { base, wordsFolder } = {}) {
   const rows = edl.audio_graph?.narration ?? [];
-  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.role === 'room' || row.ambient_from)) return [];
+  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || roleOf(row) === QUIET_BACKGROUND)) return [];
+  const before = new Set((base?.audio_graph?.narration ?? []).map(row => identityOfEntry(row)));
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
-  const asked = { rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
+  const asked = {
+    rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}),
+    ...(base ? { untouched: rows.flatMap((row, k) => before.has(identityOfEntry(row)) ? [k] : []), base_length_s: timelineOfEdit(base).length_s } : {}),
+  };
   const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
+  if (ran.status !== 0) refuse(`The quiet background between lines could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
   edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
   return answer.relaid.map(item => ({ ...item, before: rows[item.row] }));
@@ -1069,7 +1077,7 @@ export function relayRoom(edl, { wordsFolder } = {}) {
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
  * render?: {workshop, limits, final?}, words_folder?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
  * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first;
- * words_folder is the folder of <clip>.words.json the edit's room is judged against (relayRoom).
+ * words_folder is the folder of <clip>.words.json the edit's quiet background between lines is judged against (relayQuietBackground).
  *
  * The batch is atomic: every operation is applied to a copy in memory first, and a refusal by any of them leaves nothing in `out`
  * (a caption an earlier operation drew goes with it). With `dryRun` nothing is written at all and the answer is what the batch
@@ -1084,7 +1092,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
   fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'ops', 'render', 'words_folder'], 'operations');
   if (operations.version !== 1) refuse('operations.version must be 1.');
-  if (operations.words_folder !== undefined && !lstatSync(absoluteFile(operations.words_folder, 'operations.words_folder (the folder of <clip>.words.json its room is judged against)'), { throwIfNoEntry: false })?.isDirectory()) {
+  if (operations.words_folder !== undefined && !lstatSync(absoluteFile(operations.words_folder, 'operations.words_folder (the folder of <clip>.words.json its quiet background between lines is judged against)'), { throwIfNoEntry: false })?.isDirectory()) {
     refuse(`operations.words_folder ${operations.words_folder} is not a folder.`);
   }
   if (typeof operations.piece !== 'string' || !PIECE.test(operations.piece)) refuse('operations.piece must be the stable id of the piece across its versions.');
@@ -1106,12 +1114,13 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
-  let applied, room_relaid, asked;
+  let applied, quiet_background_relaid, asked;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
-    // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
-    room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
+    // after the operations, the quiet background the operations changed is laid so none repeats or runs past the end; rows they left
+    // keep their bytes (quiet_background_relaid names each row laid again, as the operations left it)
+    quiet_background_relaid = relayQuietBackground(applied.edl, { base: baseEdl, wordsFolder: operations.words_folder });
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
@@ -1121,12 +1130,12 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     return {
       protocol: 'cut-edit-operations-dry-run/1', status: 'dry_run', ok: true, written: false, piece: operations.piece, kind: operations.kind,
       base: { edl: operations.base.edl, identity: baseIdentity },
-      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, room_relaid: room_relaid.map(item => item.row),
+      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, quiet_background_relaid: quiet_background_relaid.map(item => item.row),
       carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
       diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
     };
   }
-  if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no room row in the prior edit to lay again, this revision would change nothing.`);
+  if (!changes.length && !quiet_background_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and nothing of the quiet background between lines to lay again, this revision would change nothing.`);
   mkdirSync(out, { recursive: true });
   const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
@@ -1144,7 +1153,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, carried_over, quiet_background_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
     render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });

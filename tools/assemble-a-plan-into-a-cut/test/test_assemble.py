@@ -836,7 +836,7 @@ class World(unittest.TestCase):
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 0, out)
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
-        self.assertFalse([x for x in sounds if x.get('name', '').startswith('room under voiced line')], 'no bed shorter than the line, so none')
+        self.assertFalse([x for x in sounds if x.get('name', '').startswith('quiet background under voiced line')], 'no bed shorter than the line, so none')
         self.assertFalse([x for x in sounds if 'aloop' in (x.get('audio_filters') or '')], 'nothing in the mix is looped')
         req = self.fresh('room-bed-off')
         req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': None}}

@@ -24,7 +24,7 @@
  *      order and in the reverse order, and two different edits are a conflict naming the first place they differ.
  *   2. A conflict is answered, never resolved: {conflict: reason}. A refusal of continue-an-existing-cut is a conflict in its own
  *      words.
- *   3. The edit answered is the forward order's, laid by applyEditOperations and relayRoom (the one owner of each
+ *   3. The edit answered is the forward order's, laid by applyEditOperations and relayQuietBackground (the one owner of each
  *      operation and of room), kept in Files, and answered by its identity: {value: "1f:..."}.
  *
  * Standard input: the derive call {kind, path, together, content}. path is the edit's place, `<field>["<file name>"]`.
@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { applyEditOperations, identityOfFile, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { applyEditOperations, identityOfFile, refuseWhatThePersonDidNotAsk, relayQuietBackground, timelineOfEdit } from './prepare-revision.mjs';
 
 const EPS = 1e-6;
 const byBytes = (a, b) => (Buffer.compare(Buffer.from(a), Buffer.from(b)));
@@ -115,14 +115,14 @@ function firstDifference(a, b, path = '') {
   return path || '(the whole edit)';
 }
 
-/** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom), judged against the
- * saved words in `wordsFolder`. */
+/** Apply the plans' operations in the given order to the base, into `out`; then lay again the quiet background between lines the
+ * operations changed (relayQuietBackground; rows they left keep their bytes), judged against the saved words in `wordsFolder`. */
 function applyInOrder(base, plans, out, wordsFolder) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
   const { edl, changes } = applyEditOperations(base, ops, { out });
-  const room_relaid = relayRoom(edl, { wordsFolder });
-  return { edl, changes, room_relaid };
+  const quiet_background_relaid = relayQuietBackground(edl, { base, wordsFolder });
+  return { edl, changes, quiet_background_relaid };
 }
 
 /** The replay (invariants 1 to 3) of plans [{ref, ops}] onto the base edit: {edl, changes} or {conflict}. */
@@ -141,7 +141,7 @@ export function replayPlans({ base, plans, out, wordsFolder }) {
   const [a, b] = [comparable(forward.edl, join(out, 'forward')), comparable(reverse.edl, join(out, 'reverse'))];
   const differs = firstDifference(a, b);
   if (differs) return { conflict: `The plans give a different edit in reverse order, first at ${differs}, so their order would decide the result.` };
-  return { edl: forward.edl, changes: forward.changes, room_relaid: forward.room_relaid, refs: ordered.map(plan => plan.ref) };
+  return { edl: forward.edl, changes: forward.changes, quiet_background_relaid: forward.quiet_background_relaid, refs: ordered.map(plan => plan.ref) };
 }
 
 /** `<field>["<file name>"]` -> [field, file name]. */
@@ -186,7 +186,7 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
   writeFileSync(join(out, 'replay.json'), `${JSON.stringify({
     protocol: 'replayed-plans/1', base: baseIdentity, plans: plans.map(({ ref, identity }) => ({ ref, identity })), order: replayed.refs,
     reverse_order_same: true, edl: { file: join(out, 'edit.json'), identity: makeHashCodeHexFromBytes(bytes) }, changes: replayed.changes,
-    room_relaid: replayed.room_relaid,
+    quiet_background_relaid: replayed.quiet_background_relaid,
   }, null, 2)}\n`, { flag: 'wx' });
   return { value: await keepBytes(new Uint8Array(bytes)) };
 }

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, relayQuietBackground, renderFinalOfRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -298,69 +298,72 @@ test('an operation list that changes only span 3 leaves every other span, narrat
   assert.equal(result.approved, false);
 });
 
-test('a carried room row an older cutter looped is laid again from room as long as its span, never looped (Dec 9 2026)', t => {
-  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
-  // a recording with 1 s of tone, 6 s of steady room, 1 s of tone: the prior edit looped 0.31 s of its room for 2.07 s and for 11.87 s
+test('the quiet background between lines an edit carries is laid from distinct recorded seconds, never looped, never past the end (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  // a recording with 1 s of tone, 6 s of steady background, 1 s of tone: the edit looped 0.31 s of it for 2.07 s and for 11.87 s
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=6:a=0.0005:s=7',
-    '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-filter_complex', '[0:a]volume=0.3[a];[2:a]volume=0.3[c];[a][1:a][c]concat=n=3:v=0:a=1', join(at, 'room.wav')]);
-  const looped = (start, seconds) => ({ artifact: join(at, 'room.wav'), start, in: 1.2, out: 1.51, name: `room bridge at ${start} s`, level: { lufs: -16, gain_db: [-12, 14], like: { in: 0, out: 8 } },
+    '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-filter_complex', '[0:a]volume=0.3[a];[2:a]volume=0.3[c];[a][1:a][c]concat=n=3:v=0:a=1', join(at, 'background.wav')]);
+  const looped = (start, seconds) => ({ artifact: join(at, 'background.wav'), start, in: 1.2, out: 1.51, name: `background at ${start} s`, level: { lufs: -16, gain_db: [-12, 14], like: { in: 0, out: 8 } },
     audio_filters: `aloop=loop=-1:size=14880,atrim=0:${seconds},asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=${Math.round((seconds - 0.04) * 1e4) / 1e4}:d=0.04:curve=qsin` });
   // the cut is 7.5 s: the second looped row (11.87 s from 5.5 s) runs past its end, and a third starts after it
   base.audio_graph.narration.push(looped(2, 2.0742), looped(5.5, 11.8733), looped(9, 1));
+  const relaid = relayQuietBackground(base);
+  const written = base.audio_graph.narration;
+  assert.equal(written.filter(row => /aloop/.test(row.audio_filters ?? '')).length, 0, 'nothing loops');
+  assert.equal(written.length, 4, 'each span inside the cut is laid from one stretch; the row past the end is dropped');
+  const [first, second] = written.slice(2);
+  for (const laid of [first, second]) {
+    assert.ok(laid.in >= 1 && laid.out <= 7 + 1e-6, 'inside the background, never in the tone');
+    assert.equal(laid.role, 'quiet-background-between-lines');
+  }
+  assert.ok(Math.abs(first.out - first.in - 2.0742) < 0.002, 'as long as its span');
+  assert.ok(Math.abs(second.start + second.out - second.in - 7.5) < 0.002, 'the row past the end is laid only to the cut end');
+  assert.ok(first.out <= second.in + 1e-6 || second.out <= first.in + 1e-6, 'no recorded second is played twice');
+  assert.deepEqual(relaid.map(({ row, pieces, why }) => ({ row, pieces, why })),
+    [{ row: 2, pieces: 1, why: 'loops a sample' }, { row: 3, pieces: 1, why: 'loops a sample' }, { row: 4, pieces: 0, why: 'starts at or past the cut end' }]);
+});
+
+test('an edit that changes one thing leaves every quiet background row it did not touch the same bytes, and is not refused (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
+  // approved background rows: two play the same recorded seconds and one loops; none is touched by the framing change
+  const row = (start, extra = {}) => ({ artifact: join(at, 'gone.wav'), start, in: 1.2, out: 1.8, name: `background at ${start} s`, role: 'room',
+    audio_filters: 'afade=t=in:d=0.06:curve=qsin,afade=t=out:st=0.54:d=0.06:curve=qsin', ambient_from: { identity: '1f:rec', in: 1.2, out: 1.8 }, ...extra });
+  base.audio_graph.narration.push(row(1), row(4), row(5, { audio_filters: 'aloop=loop=-1:size=14880,atrim=0:1,asetpts=PTS-STARTPTS' }));
   writeFileSync(baseFile, JSON.stringify(base, null, 2));
   writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
     ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] })));
   const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
   const written = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration;
-  assert.equal(written.filter(row => /aloop/.test(row.audio_filters ?? '')).length, 0, 'nothing in the revision loops');
-  assert.equal(textOf(written.slice(0, 2)), textOf(base.audio_graph.narration.slice(0, 2)), 'rows that never looped are the same bytes');
-  assert.equal(written.length, 4, 'each span inside the cut is laid from one stretch of room; the row past the end is dropped');
-  const [first, second] = written.slice(2);
-  for (const laid of [first, second]) {
-    assert.ok(laid.in >= 1 && laid.out <= 7 + 1e-6, 'inside the room, never in the tone');
-    assert.deepEqual(laid.level, base.audio_graph.narration[2].level);
-  }
-  assert.ok(Math.abs(first.out - first.in - 2.0742) < 0.002, 'as long as its span');
-  assert.equal(first.start, 2);
-  assert.ok(Math.abs(second.start + second.out - second.in - 7.5) < 0.002, 'the row past the end is laid only to the cut end');
-  assert.ok(first.out <= second.in + 1e-6 || second.out <= first.in + 1e-6, 'no second of room is played twice');
-  assert.deepEqual(result.room_relaid.map(({ row, pieces, why }) => ({ row, pieces, why })),
-    [{ row: 2, pieces: 1, why: 'loops a sample' }, { row: 3, pieces: 1, why: 'loops a sample' }, { row: 4, pieces: 0, why: 'starts at or past the cut end' }]);
-  assert.equal(textOf(result.room_relaid[1].before), textOf(base.audio_graph.narration[3]));
-  assert.deepEqual(result.timeline.audio_segments.map(row => row.dur), [2.074, 2], 'the timeline reads the laid room as its real length');
+  assert.equal(textOf(written), textOf(base.audio_graph.narration), 'every row the change did not touch is the same bytes (no file of them is even read)');
+  assert.deepEqual(result.quiet_background_relaid, []);
 });
 
-test('a carried room row the room left cannot fill is refused naming the shortfall, never looped or left silent (Dec 9 2026)', t => {
-  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=0.6:a=0.0005:s=7', join(at, 'room.wav')]);
-  base.audio_graph.narration.push({ artifact: join(at, 'room.wav'), start: 0, in: 0.1, out: 0.41, name: 'room bridge at 0 s',
+test('quiet background between lines the recording cannot fill is refused naming the shortfall, never looped or left silent (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=0.6:a=0.0005:s=7', join(at, 'background.wav')]);
+  base.audio_graph.narration.push({ artifact: join(at, 'background.wav'), start: 0, in: 0.1, out: 0.41, name: 'background at 0 s',
     audio_filters: 'aloop=loop=-1:size=14880,atrim=0:5,asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=4.96:d=0.04:curve=qsin' });
-  writeFileSync(baseFile, JSON.stringify(base, null, 2));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) }, ops: [] }));
-  assert.throws(() => continueByOperations({ operationsFile: ops, out: join(at, 'out') }), /room bridge at 0 s' at 0\.0 s needs 5\.0 s of room/);
-  assert.equal(existsSync(join(at, 'out')), false, 'a refused revision writes nothing');
+  assert.throws(() => relayQuietBackground(base), /the quiet background between lines 'background at 0 s' at 0\.0 s needs 5\.0 s of its recording's quiet background/);
 });
 
-test('a carried room row is judged against the saved words of its recording named by operations.words_folder (Dec 9 2026)', t => {
+test('quiet background between lines is judged against the saved words of its recording, named by operations.words_folder (Dec 9 2026)', t => {
   const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json'), words = join(at, 'words');
-  // 6 s: room, a loud stretch the words file says is speech (1.0-4.0), room: only 1 s and 2 s of room, around the words
+  // 6 s: background, a loud stretch the words file says is speech (1.0-4.0), background: only 1 s and 2 s of it, around the words
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=1:a=0.0005:s=7', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=3:sample_rate=48000',
     '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=2:a=0.0005:s=8', '-filter_complex', '[1:a]volume=0.3[s];[0:a][s][2:a]concat=n=3:v=0:a=1', join(at, 'rec.wav')]);
   mkdirSync(words);
   writeFileSync(join(words, 'C1.words.json'), JSON.stringify({ source: '1f:rec', words: [{ text: 'said', start: 1.0, end: 4.0 }] }));
-  base.audio_graph.narration.push({ artifact: join(at, 'rec.wav'), start: 1, in: 0.2, out: 0.5, name: 'room bridge at 1 s', role: 'room',
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) }, ops: [], words_folder: join(at, 'rec.wav') }));
+  assert.throws(() => continueByOperations({ operationsFile: ops, out: join(at, 'not-a-folder') }), /words_folder .* is not a folder/);
+  base.audio_graph.narration.push({ artifact: join(at, 'rec.wav'), start: 1, in: 0.2, out: 0.5, name: 'background at 1 s', role: 'room',
     audio_filters: 'aloop=loop=-1:size=14400,atrim=0:1.5,asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=1.46:d=0.04:curve=qsin',
     ambient_from: { identity: '1f:rec', in: 0.2, out: 0.5 } });
-  writeFileSync(baseFile, JSON.stringify(base, null, 2));
-  const write = extra => writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) }, ops: [], ...extra }));
-  write({ words_folder: join(at, 'rec.wav') });
-  assert.throws(() => continueByOperations({ operationsFile: ops, out: join(at, 'not-a-folder') }), /words_folder .* is not a folder/);
-  write({ words_folder: words });
-  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
-  const laid = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration.slice(2);
+  relayQuietBackground(base, { wordsFolder: words });
+  const laid = base.audio_graph.narration.slice(2);
   assert.ok(laid.length >= 1);
   for (const row of laid) {
-    assert.equal(row.role, 'room');
+    assert.equal(row.role, 'quiet-background-between-lines', 'an old edit\'s role room is laid under its plain name');
     assert.ok(row.ambient_from.out <= 1.0 - 0.05 + 1e-6 || row.ambient_from.in >= 4.0 + 0.05 - 1e-6, `${row.ambient_from.in}-${row.ambient_from.out} is clear of the saved words`);
   }
 });

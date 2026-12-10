@@ -92,7 +92,7 @@ class Placements(unittest.TestCase):
     def test_a_level_like_its_span_and_a_file_per_piece(self):
         rows = room_fill.placements(lambda a, b: f'served {a}-{b}', [(0.0, 1.0, 2.0, -60.0)], 3.0, 0.04, 0.06, 'room under voiced line 1',
                                     curve='tri', level={'lufs': -16, 'like': {'in': 0, 'out': 4}})
-        self.assertEqual(rows, [{'artifact': 'served 1.0-2.0', 'start': 3.0, 'in': 1.0, 'out': 2.0, 'name': 'room under voiced line 1', 'role': 'room',
+        self.assertEqual(rows, [{'artifact': 'served 1.0-2.0', 'start': 3.0, 'in': 1.0, 'out': 2.0, 'name': 'room under voiced line 1', 'role': 'quiet-background-between-lines',
                                  'level': {'lufs': -16, 'like': {'in': 0, 'out': 4}},
                                  'audio_filters': 'afade=t=in:d=0.04:curve=tri,afade=t=out:st=0.94:d=0.06:curve=tri'}])
 
@@ -139,7 +139,8 @@ class Relay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ffmpeg('-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=0.6:a=0.0005:s=7', str(Path(tmp) / 'short.wav'))
             out = self.relay([self.looped_row('short.wav', 11.8733, (0.1, 0.41))], tmp, refused=True)
-            self.assertIn('needs 11.873 s of room', out['error'])
+            self.assertIn("the quiet background between lines 'room bridge at 18.818 s, from C2979' at 16.5183 s needs 11.873 s", out['error'])
+            self.assertNotRegex(out['error'].replace("'room bridge at 18.818 s, from C2979'", ''), r'\broom\b', 'the refusal says what the sound is')
             self.assertIn('short.wav', out['error'], 'names the file whose room is short')
 
     def test_relay_needs_the_cuts_length(self):
@@ -263,7 +264,7 @@ class RelayCut(unittest.TestCase):
         # rows 3-5 and 6-8 play stretches 0-2 again and are laid again; row 9 plays stretch 3 first and keeps it; row 10 (stretch 4)
         # keeps its room, cut to the end
         self.assertEqual([(item['row'], item['why']) for item in relaid],
-                         [(k, 'plays room the cut already plays') for k in range(3, 9)] + [(10, 'runs past the cut end')])
+                         [(k, 'plays background the cut already plays') for k in range(3, 9)] + [(10, 'runs past the cut end')])
         self.assertEqual(laid[-2:], [rows[9], room_fill.clipped(rows[10], 0.49, RULES['audio']['edge_fade_s']['tail'])])
         self.assertAlmostEqual(max(r['start'] + r['out'] - r['in'] for r in laid), 33.5, places=3, msg='the last piece ends at the cut end')
         last = max(laid, key=lambda r: r['start'])
@@ -288,7 +289,7 @@ class RelayCut(unittest.TestCase):
         rows = [self.looped(0.0, 1.2, (1.1, 1.3)), self.looped(5.0, 1.2, (3.1, 3.3)), self.looped(9.0, 0.5, (1.1, 1.3))]
         with self.assertRaises(room_fill.Short) as refused:
             self.laid(rows, 33.5, two, 5.0)
-        self.assertIn("room bridge at 9.0 s' at 9.0 s needs 0.5 s of room", str(refused.exception))
+        self.assertIn("room bridge at 9.0 s' at 9.0 s needs 0.5 s of its recording's quiet background", str(refused.exception))
         self.assertIn('rec.wav 0.0 s', str(refused.exception), 'what the room left holds')
 
     def test_a_row_wholly_past_the_end_is_dropped_and_one_across_it_is_cut_to_it(self):
@@ -300,6 +301,23 @@ class RelayCut(unittest.TestCase):
         self.assertEqual(laid[0]['audio_filters'], 'volume=2.0dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.64:d=0.06:curve=qsin')
         self.assertEqual([(item['row'], item['why']) for item in relaid],
                          [(0, 'runs past the cut end'), (1, 'starts at or past the cut end'), (2, 'starts at or past the cut end')])
+
+    def test_untouched_rows_keep_their_bytes_and_hold_what_they_play_unless_the_cut_now_ends_before_them(self):
+        a = V30_STRETCHES[0][0]
+        approved = self.plain(0.0, a, a + 1.0, 'approved, untouched')
+        again = self.plain(5.0, a, a + 1.0, 'approved, untouched, plays the same seconds')
+        moved = self.plain(10.0, a, a + 1.0, 'moved by an operation')
+        orphaned = self.plain(31.0, V30_STRETCHES[5][0], V30_STRETCHES[5][0] + 1.0, 'untouched, but the cut now ends before it')
+        with patch.object(room_fill, '_levels', lambda path: room_levels(V30_STRETCHES, 19.2)):
+            replaced, relaid = room_fill.relay_cut([approved, again, moved, orphaned], '.', RULES, 31.5, None, {0, 1, 3}, 33.5)
+        self.assertEqual(replaced[:2], [None, None], 'untouched rows keep their bytes, even one that plays the same seconds')
+        self.assertTrue(replaced[2] and all(r['ambient_from']['in'] >= a + 1.0 - 1e-6 or r['ambient_from']['out'] <= a + 1e-6 for r in replaced[2]),
+                        'the moved row is laid from seconds the untouched rows do not play')
+        self.assertEqual([(item['row'], item['why']) for item in relaid],
+                         [(2, 'plays background the cut already plays'), (3, 'runs past the cut end')])
+        with patch.object(room_fill, '_levels', lambda path: room_levels(V30_STRETCHES, 19.2)):
+            kept, none = room_fill.relay_cut([orphaned], '.', RULES, 31.5, None, {0}, 31.5)
+        self.assertEqual((kept, none), ([None], []), 'a row past the end that was past it before too is left as approved')
 
     def test_a_row_marked_role_room_with_no_recording_is_room_too(self):
         row = {'artifact': 'rec.wav', 'start': 32.8, 'in': 0.5, 'out': 1.7, 'name': 'room under voiced line 2', 'role': 'room',
@@ -355,7 +373,7 @@ class CarriedRoom(unittest.TestCase):
             self.assertFalse(a[0] == b[0] and a[2] > b[1] + 1e-6, f'room {a[1]}-{a[2]} and {b[1]}-{b[2]} of {a[0][:12]} are both played')
         for r in rows:
             self.assertLessEqual(r['start'] + r['out'] - r['in'], cut['length_s'] + 1e-6, f'{r["name"]} runs past the cut end')
-        laid = [r for r in rows if r.get('role') == 'room']
+        laid = [r for r in rows if r.get('role') == room_fill.QUIET_BACKGROUND]
         clear = RULES['audio']['room_bed']['clear_s']
         for r in laid:
             said = self.words[r['ambient_from']['identity']]
@@ -365,12 +383,19 @@ class CarriedRoom(unittest.TestCase):
     def test_v30_fills_with_no_room_twice_nothing_past_its_end_and_no_word(self):
         cut, rows, relaid = self.relaid('v30', self.words)
         self.assert_room_once_inside_and_clear_of_words(cut, rows)
-        self.assertTrue(any(item['why'] == 'plays room the cut already plays' for item in relaid))
+        self.assertTrue(any(item['why'] == 'plays background the cut already plays' for item in relaid))
 
     def test_v31_whose_room_rows_carry_no_role_fills_too(self):
         cut, rows, _ = self.relaid('v31', self.words)
         self.assertFalse(any(r.get('role') for r in cut['rows']), 'the case: rows laid before the role mark')
         self.assert_room_once_inside_and_clear_of_words(cut, rows)
+
+    def test_v31_rows_no_operation_touched_keep_their_bytes(self):
+        # Brian approved v31 but for three named things: an edit of them must not lay its approved background again (Dec 9 2026)
+        cut = json.loads((CARRIED / 'v31-room-rows.json').read_text())
+        with patch.object(room_fill, '_levels', lambda path: self.levels[path]):
+            replaced, relaid = room_fill.relay_cut(cut['rows'], '.', RULES, cut['length_s'], self.words, set(range(len(cut['rows']))), cut['length_s'])
+        self.assertEqual((replaced, relaid), ([None] * len(cut['rows']), []))
 
     def test_without_the_saved_words_v30_is_refused_naming_the_shortfall(self):
         with self.assertRaises(room_fill.Short) as refused:

@@ -1,0 +1,11 @@
+{
+  "what_this_is": "What a sound placement of an edit is for (its role), by plain names a reader can point at. A placement's own role is read through older_names, so an old edit keeps its meaning; a placement with no role that has the field named in unnamed_when is read as that role. Every reader of a placement's role (the editor's layers, the cutter's quiet background, a carried edit's relay) reads this one file.",
+  "roles": {
+    "quiet-background-between-lines": {
+      "means": "the quiet background sound of a recording (the place it was made, with nobody speaking), laid under the gaps between spoken lines so the sound does not drop out",
+      "older_names": ["room"],
+      "unnamed_when": "ambient_from",
+      "why": "Brian, Dec 9 2026, about the old name: \"room sound, this is the most retarded thing I have ever heard ... go read the generic naming md file.\""
+    }
+  }
+}

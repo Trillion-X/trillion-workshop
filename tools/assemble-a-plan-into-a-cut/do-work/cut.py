@@ -1618,7 +1618,7 @@ def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed
         if not pieces:
             continue  # its pauses do not add up to the line: the line has no bed, never a looped one
         fades = au['edge_fade_s']
-        out += room_fill.placements(here['artifact'], pieces, start, fades['head'], fades['tail'], f'room under voiced line {i}, from {span_key(n)}',
+        out += room_fill.placements(here['artifact'], pieces, start, fades['head'], fades['tail'], f'quiet background under voiced line {i}, from {span_key(n)}',
                                     curve='tri', level={**level, 'like': {'in': here['in'], 'out': here['out']}})
     return out
 
@@ -1755,7 +1755,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             pieces = pool.fill(source, own_room(i), duration, spec['join_s'], offset)
             if pieces:
                 source, recording = spans[i], spans[i].get('recording')
-                room.extend(room_fill.placements(source['artifact'], pieces, a, head, tail, f'room bridge at {a:.3f} s, from {span_key(lay["segs"][i])}',
+                room.extend(room_fill.placements(source['artifact'], pieces, a, head, tail, f'quiet background between lines at {a:.3f} s, from {span_key(lay["segs"][i])}',
                                                  level={**source['level'], 'like': {'in': source['in'], 'out': source['out']}},
                                                  ambient=(recording['identity'], recording['in'] - source['in']) if recording else None))
                 return
@@ -1790,7 +1790,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         for _, start_in, end_in, _ in pieces:
             pool.take(donor['identity'], start_in, end_in)
         room.extend(room_fill.placements(lambda start_in, end_in: streams.exact_sound(donor['src'], start_in, end_in), pieces, a, head, tail,
-                                         f'room bridge at {a:.3f} s, from {clip}', target_db=target,
+                                         f'quiet background between lines at {a:.3f} s, from {clip}', target_db=target,
                                          gain_db=tuple(spans[order[0]]['level']['gain_db']), ambient=(donor['identity'], 0.0)))
 
     # a recorded span whose own room is quieter than the cut's gets a bed under it that brings it up by the difference, never more

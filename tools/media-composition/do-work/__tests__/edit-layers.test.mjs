@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layersOf } from '../edit-layers.mjs';
+import { layersOf, roleOf } from '../edit-layers.mjs';
 
 const edl = {
   encode: { width: 1080, height: 1920, fps: '30/1' },
@@ -19,6 +19,19 @@ test('every sound placement carries its role; an old music_bed is the placement 
   assert.equal(layers.music.role, 'music');
   assert.deepEqual(layers.narration.map(layer => [layer.index, layer.role]), [[0, 'voice'], [1, 'effect'], [2, 'unknown']]);
   assert.deepEqual(layers.unknown_role, [2]);
+});
+
+test('the quiet background between lines is read by its plain name, from an old edit that says room or a row laid from a recording with no role (Dec 9 2026)', () => {
+  const background = { ...edl, audio_graph: { narration: [
+    { artifact: '/rec.wav', role: 'quiet-background-between-lines', start: 0, in: 0, out: 1 },
+    { artifact: '/rec.wav', role: 'room', start: 1, in: 1, out: 2 },
+    { artifact: '/rec.wav', start: 2, in: 2, out: 3, ambient_from: { identity: '1f:rec', in: 2, out: 3 } },
+  ] } };
+  const layers = layersOf(background, { elapsed: 10 });
+  assert.deepEqual(layers.narration.map(layer => layer.role), ['quiet-background-between-lines', 'quiet-background-between-lines', 'quiet-background-between-lines']);
+  assert.deepEqual(layers.unknown_role, []);
+  assert.equal(roleOf({ role: 'effect' }), 'effect');
+  assert.equal(roleOf({}), null);
 });
 
 test('an edit whose placements all name their role lists none as unknown', () => {

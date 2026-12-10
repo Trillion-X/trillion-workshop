@@ -2,7 +2,7 @@
  * file: tools/media-composition/do-work/edit-layers.mjs
  *
  * PURPOSE: The one reading of an edit's layers beside its cuts: the music bed, each narration placement (voice lines, the
- * comparison's own sound, recorded speech, room bridges), the image overlays and the video overlays, each with its place on
+ * comparison's own sound, recorded speech, the quiet background between lines), the image overlays and the video overlays, each with its place on
  * the timeline and the part of its source it shows, in frames. The editor files of export-editor-timeline (xmeml and otio)
  * both read layers here, so a layer means one thing in every file an editor opens. Pure: it opens no file and writes nothing.
  *
@@ -15,6 +15,23 @@
  */
 import { framesPerSecond } from './edit-cuts.mjs';
 import { visualOverlayOrder } from './visual-overlay-order.mjs';
+import soundRoles from '../read-data/sound-roles.json' with { type: 'json' };
+
+/** The quiet background sound of a recording laid under the gaps between spoken lines (its older name: room). */
+export const QUIET_BACKGROUND = 'quiet-background-between-lines';
+if (!soundRoles.roles[QUIET_BACKGROUND]) throw new Error(`read-data/sound-roles.json has no role ${QUIET_BACKGROUND}.`);
+
+const ROLE_NOW = new Map(Object.entries(soundRoles.roles).flatMap(([name, role]) => [[name, name], ...(role.older_names ?? []).map(old => [old, name])]));
+
+/**
+ * What a sound placement is for, by its current plain name (read-data/sound-roles.json): its own role, an older name read as the
+ * current one; else the role its fields say it is (a row laid from a recording's background names ambient_from); else null.
+ */
+export function roleOf(item) {
+  if (typeof item?.role === 'string') return ROLE_NOW.get(item.role) ?? item.role;
+  const found = Object.entries(soundRoles.roles).find(([, role]) => role.unnamed_when && item?.[role.unnamed_when] != null);
+  return found ? found[0] : null;
+}
 
 /** A volume as a linear gain: the layer's own when it has one, else the fallback; never negative or not a number. */
 export function audioGain(value, fallback) {
@@ -26,7 +43,7 @@ export function audioGain(value, fallback) {
 /**
  * `{fps, total_frames, music, narration, visual, unplaced, unknown_role}` for an edit. `elapsed` is the timeline's length in seconds (the
  * cuts' sum), `sourceMetadata` is `{[absolute source]: {duration, ...}}` from a probe. Each layer is `{id, index, source, item,
- * start_frame, end_frame, in_frame, out_frame, ...}`: music and narration carry `gain` and `role` (what the sound is for: the music bed is `music`, a narration row its own `role`, else `unknown`, its index listed in `unknown_role`), an image carries `still: true`.
+ * start_frame, end_frame, in_frame, out_frame, ...}`: music and narration carry `gain` and `role` (what the sound is for: the music bed is `music`, a narration row its own `role` read through read-data/sound-roles.json (an older name reads as the current one, and a row laid from a recording's background with no role is `quiet-background-between-lines`), else `unknown`, its index listed in `unknown_role`), an image carries `still: true`.
  * `unplaced` lists `{kind, index, reason}` for a narration item with no file (`generated-audio`) and for a narration or video
  * layer whose length neither the edit nor a probe gives (`length-unknown`).
  */
@@ -62,7 +79,7 @@ export function layersOf(edl, { elapsed, sourceMetadata = {} } = {}) {
       const start = frame(startSeconds);
       const end = Math.min(totalFrames, frame(startSeconds + to - from));
       if (end <= start) throw new Error('Added audio is shorter than one exportable frame.');
-      narration.push({ id: `placement-${index + 1}`, index, role: item.role ?? 'unknown', source: item.artifact, item, start_frame: start, end_frame: end, in_frame: frame(from), out_frame: frame(from) + end - start, gain: audioGain(item.volume, 1) });
+      narration.push({ id: `placement-${index + 1}`, index, role: roleOf(item) ?? 'unknown', source: item.artifact, item, start_frame: start, end_frame: end, in_frame: frame(from), out_frame: frame(from) + end - start, gain: audioGain(item.volume, 1) });
     }
   }
 
