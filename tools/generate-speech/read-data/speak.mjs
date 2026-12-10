@@ -31,7 +31,7 @@
 //      tag ([Laughter]) or a request with delivery controls are said only by an engine with a delivery contract; any
 //      other engine passes the voice over with why, so a tag is never read out as words.
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeHashCodeHasher, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
@@ -143,13 +143,20 @@ export function speakerEnvironment(row, models) {
   return { ...(row.env ?? process.env), HF_HUB_CACHE: hubOf(models), HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' };
 }
 
+function speakerCommand(settings, python) {
+  const row = settings.programs[0];
+  if (!row) throw said(settings.words.no_program);
+  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0]))
+    .find(file => existsSync(file)) ?? row.check[0];
+  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
+  return { command: first === row.check[0] ? found : first, args, row };
+}
+
 /** The speech program's answer to one request: the program run once with the request on its standard input. */
 export function askSpeaker(request, { settings = speakSettings(), python = null, models = null } = {}) {
-  const row = settings.programs[0];
-  if (!row) return Promise.reject(said(settings.words.no_program));
-  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
-  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
-  const command = first === row.check[0] ? found : first;
+  let choice;
+  try { choice = speakerCommand(settings, python); } catch (error) { return Promise.reject(error); }
+  const { command, args, row } = choice;
   return new Promise((resolve, reject) => {
     const child = execFile(command, args, { env: speakerEnvironment(row, models), maxBuffer: 64 * 1024 * 1024, timeout: settings.most_seconds * 1000 }, (error, stdout, stderr) => {
       if (error?.code === 'ENOENT') return reject(said(settings.words.no_program));
@@ -281,11 +288,7 @@ export async function voices(input = {}, _context, { settings = speakSettings(),
  * program when the run is done (invariant 6: nothing outlives the run). Requests to one program are answered in order.
  */
 export function warmSpeaker({ settings = speakSettings(), python = null, models = null, spawnProgram = null } = {}) {
-  const row = settings.programs[0];
-  if (!row) throw said(settings.words.no_program);
-  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
-  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
-  const command = first === row.check[0] ? found : first;
+  const { command, args, row } = speakerCommand(settings, python);
   const child = (spawnProgram ?? spawn)(command, [...args.slice(0, -1), settings.warm.road], { env: speakerEnvironment(row, models), stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = [];
   let buffered = '';
@@ -347,6 +350,67 @@ function matchingKeptTake(candidate, { key, owner, model }) {
   const hash = makeHashCodeHasher();
   hash.update(candidate.audio);
   return hash.identity() === candidate.file;
+}
+
+async function identityOfFile(file) {
+  const hash = makeHashCodeHasher();
+  for await (const piece of createReadStream(file)) hash.update(piece);
+  return hash.identity();
+}
+
+async function identityOfCheckFile(file) {
+  // The hearing model can be more than a gigabyte. Use the local native
+  // BLAKE3 reader when it is installed, with the same identity on either path.
+  let hex;
+  try {
+    hex = execFileSync('b3sum', ['--no-names', '--', file], { encoding: 'utf8', timeout: 30_000 }).trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return identityOfFile(file);
+  }
+  const identity = `1f:${hex}`;
+  if (!isIdentity(identity)) throw new Error('The check file identity is invalid.');
+  return identity;
+}
+
+// Bind reuse to the installed speech programs and the exact local model revision.
+export async function takeScope(input, { settings = speakSettings(), checkFiles, pace }) {
+  const owner = input?.take_owner?.database;
+  if (!owner) return null;
+  const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
+  const { command, args, row } = speakerCommand(settings, python);
+  const models = input?.models ?? grants(input).map(grant => grant?.models);
+  const cache = process.env.HF_HUB_CACHE ?? process.env.HUGGINGFACE_HUB_CACHE
+    ?? path.join(process.env.HF_HOME ?? path.join(os.homedir(), '.cache', 'huggingface'), 'hub');
+  const heldModels = folders(models).length ? models : [cache];
+  const resolvedModels = {};
+  const modelKeys = {};
+  for (const name of new Set([input?.clone_model, ...settings.engines.map(engine => engine.model)].filter(Boolean))) {
+    const resolved = localModel(name, heldModels);
+    if (!resolved) continue;
+    const revision = path.basename(resolved);
+    if (!/^[a-f0-9]{40}$/.test(revision)) continue;
+    resolvedModels[name] = realpathSync(resolved);
+    modelKeys[name] = makeHashCodeHexFromJson({ name, revision });
+  }
+  if (!Object.keys(modelKeys).length) return null;
+  const metadata = execFileSync(command, ['-I', '-c',
+    'import importlib.metadata as m, json, sys; print(json.dumps([sys.version, *(m.version(p) for p in sys.argv[1:])]))',
+    'mlx', 'mlx-audio', 'numpy', 'soundfile',
+  ], { encoding: 'utf8', timeout: 10_000 });
+  const runtime = makeHashCodeHexFromJson({
+    producer: await identityOfFile(fileURLToPath(import.meta.url)),
+    programs: await Promise.all(args.slice(0, -1).map(identityOfFile)),
+    versions: JSON.parse(metadata),
+    environment: row.env ?? null,
+  });
+  const checks = makeHashCodeHexFromJson({
+    programs: await Promise.all(checkFiles.map(identityOfCheckFile)),
+    timing: settings.word_times,
+    timer: await identityOfFile(path.resolve(HERE, settings.word_times.timer)),
+    pace,
+  });
+  return { owner, models: modelKeys, resolvedModels, runtime, checks };
 }
 
 /**
@@ -422,9 +486,7 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
           if (keyScope) {
             const { say } = modelRequest;
             if (say.reference && !references.has(say.reference)) {
-              const hash = makeHashCodeHasher();
-              for await (const piece of createReadStream(say.reference)) hash.update(piece);
-              references.set(say.reference, hash.identity());
+              references.set(say.reference, await identityOfFile(say.reference));
             }
             takeKey = checkedTakeKey({
               say, reference: references.get(say.reference), model: keyScope.models?.[say.model],
@@ -441,7 +503,8 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
             }
           }
           speaker ??= warmSpeaker({ settings, python, models, spawnProgram });
-          return speaker.ask(modelRequest);
+          const snapshot = keyScope?.resolvedModels?.[modelRequest.say.model];
+          return speaker.ask(snapshot ? { say: { ...modelRequest.say, model: snapshot } } : modelRequest);
         };
         const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask, person, allowFallback: input?.allow_fallback === true });
         const hash = makeHashCodeHasher();
