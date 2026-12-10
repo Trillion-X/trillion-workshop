@@ -317,3 +317,8 @@ its identity and the role its answer gives (a new required `role` on each cut of
 `checks#failed` true, so the run goes back to `edit#fix` (handed what the judge found as `judged`) and then to `checks#recheck`,
 judged the same way; a judge that gives no report refuses the step (`checks#unjudged`). Applies once and changes nothing on a
 second apply.
+
+`hear-the-recording-answers-the-words` (workflow:make-short-videos-from-footage, hear-the-recording; t11, Dec 9 2026):
+tool:hear-a-recording keeps the transcript in Files and answers only its count unless keep_transcript is false, so the
+cut-and-caption and suggest-cuts steps, which read output.segments as the timed words, received 446 (a number): a 28 s preview
+had 0 captions and suggest-cuts answered NO_TRANSCRIPT. The step now asks for the words themselves. Applies once.
