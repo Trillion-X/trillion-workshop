@@ -518,12 +518,12 @@ function programReferencesOf(desc, covers) {
   // reached both ways keeps its static provenance, but a lazy-only subtree must not
   // promote its programs into eager pins. This also conservatively defers require calls.
   const pending = [installed], deferredModules = [], seen = new Set();
-  // The existing run-an-export entry command loads the module its owner-authored
+  // The existing run-an-export and run-a-function entry commands load the module their owner-authored
   // argv names, not a module selected by the caller's input. Follow that exact
   // admitted source address just as the runner does (pathToFileURL(file)).
   // This is proof of module evaluation only, not of every function body or
   // branch in the selected export. Those requests remain deferred.
-  if (entry.ws === 'tools/records-door/do-work/run-an-export.mjs'
+  if (['tools/records-door/do-work/run-an-export.mjs', 'tools/workflows/do-work/run-a-function.mjs'].includes(entry.ws)
       && typeof argv[first + 1] === 'string' && isCode(argv[first + 1])
       && typeof argv[first + 2] === 'string' && argv[first + 2].length > 0) {
     const target = path.posix.resolve(invoke.workdir ?? '/', argv[first + 1]);
