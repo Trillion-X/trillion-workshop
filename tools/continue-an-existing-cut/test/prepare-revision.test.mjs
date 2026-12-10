@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -1195,4 +1195,47 @@ test('an edit that names a file by where it lives, not by an identity in its ver
   const out = join(at, 'refused-version');
   await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /by where it lives, not by its Files identity.*spine\.segments\[\d+\]\.source: /);
   assert.equal(existsSync(join(out, 'cut.mp4')), false);
+});
+
+// ---- A part not asked to change is put back as its last approved version holds it (Dec 10 2026, 1:14 AM CST) ----
+// v32 of the Ethos forehand short (main 1f:081c1d64) dropped the room v30 (1f:991c90f6) laid after "drags" in spans 06 to 07b,
+// leaving 0.9 s of digital silence before "Follow"; nobody asked. The fixtures are the two versions' edits as Files keeps them.
+const RESTORE = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'restore');
+const V30 = { edl: join(RESTORE, 'v30-edit.json'), version: '1f:991c90f6443130c8342d4c839f9b74601cca6447fea2396f4858677a6e579fe5' };
+const fromV30 = () => ({ ...V30, edl_identity: identityOfFile(V30.edl) });
+
+test('restoring v30\'s room rows onto v32 needs no cite, lays them unchanged at the same place in their span, and refuses rows never heard', () => {
+  const v32 = JSON.parse(readFileSync(join(RESTORE, 'v32-edit.json'), 'utf8')), v30 = JSON.parse(readFileSync(V30.edl, 'utf8'));
+  const heard = [53, 54, 55, 56, 57, 58, 59, 60, 61, 62];
+  const ops = [{ op: 'restore', from: fromV30(), rows: heard, why: 'v32 dropped this room unasked; it keeps its last approved sound.' }];
+  const { edl, changes, carried_over } = applyEditOperations(v32, ops);
+  const laid = edl.audio_graph.narration.slice(v32.audio_graph.narration.length);
+  assert.equal(laid.length, heard.length);
+  for (const [k, row] of laid.entries()) {
+    const was = v30.audio_graph.narration[heard[k]];
+    assert.equal(JSON.stringify({ ...row, start: 0 }), JSON.stringify({ ...was, start: 0 }), 'the row is the approved row, only its start carried');
+  }
+  // row 53 started 5.065 s into span 06 in v30 (06 at 23.8667 s); 06 starts at 21.6333 s in v32, 2.2333 s earlier
+  assert.ok(Math.abs(laid[0].start - 26.6983) < 0.001, `row 53 lands at ${laid[0].start}`);
+  assert.deepEqual(changes[0].after.slice(0, 2).map(item => item.span), ['06', '07']);
+  assert.equal(carried_over.narration.length, v32.audio_graph.narration.length, 'every row v32 has is the same bytes');
+  assert.equal(JSON.stringify(edl.spine), JSON.stringify(v32.spine));
+  assert.deepEqual(refuseWhatThePersonDidNotAsk(undefined, ops, changes), [{ index: 0, part: 'narration new', rows: [], restores: { version: V30.version, edl_identity: fromV30().edl_identity } }]);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], rows: [53, 63] }]), /row 63 of 1f:991c90f6\S* starts at 33\.89\d* s, after that cut's 33\.5 s end, so it was never heard/);
+  assert.throws(() => applyEditOperations(edl, ops), /row 53 of \S+ is already in this edit/);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], from: { ...fromV30(), edl_identity: '1f:' + 'a'.repeat(64) } }]), /not the file its identity names/);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], rows: [8] }]), /starts in span 05:after, which this edit no longer has/);
+});
+
+test('restoring a span puts back the approved segment of the same length; a cited op beside it still needs the person\'s words', t => {
+  const at = opsFolder(t), approved = savedEdit(at), file = join(at, 'approved-edit.json');
+  writeFileSync(file, JSON.stringify(approved));
+  const from = { edl: file, edl_identity: identityOfFile(file), version: '1f:' + 'b'.repeat(64) };
+  const changed = applyEditOperations(approved, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [100, 0, 608, 1080] }, why: 'unasked' }]).edl;
+  const back = applyEditOperations(changed, [{ op: 'restore', from, span: '03', why: 'Span 03 keeps its last approved framing.' }]);
+  assert.equal(JSON.stringify(back.edl.spine.segments[2]), JSON.stringify(approved.spine.segments[2]));
+  assert.throws(() => applyEditOperations(approved, [{ op: 'restore', from, span: '03', why: 'w' }]), /already as/);
+  assert.throws(() => applyEditOperations(changed, [{ op: 'restore', from, why: 'w' }]), /either rows .* or span/);
+  const mixed = [{ op: 'restore', from, span: '03', why: 'back' }, { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'unasked too' }];
+  assert.throws(() => refuseWhatThePersonDidNotAsk(undefined, mixed, applyEditOperations(changed, mixed).changes), /operations.said must be/);
 });

@@ -853,6 +853,55 @@ const EDIT_OPERATIONS = {
       return { target: { field: op.field }, before, after: op.value };
     },
   },
+  /**
+   * Put a part back as an earlier approved version of the cut holds it: `from` pins that version's edit ({edl, edl_identity,
+   * version}); `rows` are narration row indices in it, laid again unchanged except their start, carried from the span each started in
+   * there to the same span here (a row whose span this edit no longer has, or that started after that cut's end and so was never
+   * heard, is refused); or `span` is a span id both edits hold with the same frames, laid again as that version holds it. A restore
+   * only undoes a change the person never asked for (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it:
+   * a part not asked to change keeps its last approved picture and sound), so it needs no cite of the person's words. Why (Dec 10
+   * 2026, 1:14 AM CST): v32 dropped the room over 26.08-27.12 s unasked, and the cite lock refused putting it back.
+   */
+  restore: {
+    fields: ['op', 'why', 'from', 'rows', 'span'],
+    apply(edl, op, index, context) {
+      fields(op.from, ['edl', 'edl_identity', 'version'], `ops[${index}].from`);
+      if (!IDENTITY.test(op.from.version ?? '')) refuse(`ops[${index}].from.version must be the id of the approved version the part is put back from.`);
+      const approved = pinnedMedia(op.from.edl, op.from.edl_identity, `ops[${index}].from.edl`);
+      const was = JSON.parse(readFileSync(approved.path, 'utf8'));
+      if ((op.rows === undefined) === (op.span === undefined)) refuse(`ops[${index}] restores either rows (narration rows of the approved edit) or span, one of them.`);
+      if (op.span !== undefined) {
+        const at = spanAt(edl.spine.segments, op.span, index), now = edl.spine.segments[at];
+        const then = (was.spine?.segments ?? []).filter(segment => segment.id === op.span);
+        if (then.length !== 1) refuse(`ops[${index}]: the approved edit ${op.from.version} has no single span ${op.span} to put back.`);
+        if (then[0].frames !== now.frames) refuse(`ops[${index}]: span ${op.span} is ${now.frames} frames here and ${then[0].frames} in ${op.from.version}; laying it back would move every later part.`);
+        if (same(then[0], now)) refuse(`ops[${index}]: span ${op.span} is already as ${op.from.version} holds it.`);
+        edl.spine.segments[at] = clone(then[0]);
+        return { target: { span: op.span }, before: now, after: then[0], restored_from: { version: op.from.version, edl_identity: approved.identity } };
+      }
+      const rows = was.audio_graph?.narration ?? [];
+      if (!Array.isArray(op.rows) || !op.rows.length || op.rows.some(row => !Number.isSafeInteger(row) || row < 0 || row >= rows.length) || new Set(op.rows).size !== op.rows.length) {
+        refuse(`ops[${index}].rows must list distinct narration rows of ${op.from.version} (0 to ${rows.length - 1}).`);
+      }
+      const thenLine = timelineOfEdit(was), nowLine = timelineOfEdit(edl);
+      if (!edl.audio_graph) edl.audio_graph = {};
+      if (!Array.isArray(edl.audio_graph.narration)) edl.audio_graph.narration = [];
+      const laid = op.rows.map(k => {
+        const row = rows[k], start = finite(row.start) ? row.start : 0;
+        if (start >= thenLine.length_s) refuse(`ops[${index}]: row ${k} of ${op.from.version} starts at ${start} s, after that cut's ${thenLine.length_s} s end, so it was never heard; there is nothing to put back.`);
+        const span = thenLine.segments.find(segment => start >= segment.start - 1e-9 && start < segment.start + segment.dur);
+        const here = nowLine.segments.find(segment => segment.span === span.span);
+        if (!here) refuse(`ops[${index}]: row ${k} of ${op.from.version} starts in span ${span.span}, which this edit no longer has, so where it belongs is not known.`);
+        const after = { ...clone(row), start: Math.round((here.start + start - span.start) * 1e6) / 1e6 };
+        if ((edl.audio_graph.narration).some(existing => same(existing, after))) refuse(`ops[${index}]: row ${k} of ${op.from.version} is already in this edit.`);
+        edl.audio_graph.narration.push(after);
+        context.origin.push(null);
+        return { row: k, span: span.span, start: { then: start, now: after.start } };
+      });
+      return { target: { narration_added: edl.audio_graph.narration.length - 1, added_rows: laid.length }, before: null, after: laid,
+        restored_from: { version: op.from.version, edl_identity: approved.identity } };
+    },
+  },
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
@@ -888,6 +937,10 @@ const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").repl
  */
 export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   if (!changes.length) return [];
+  // a batch of restores only cites no one, so it needs no said
+  if (changes.every(change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length)) {
+    return changes.map(change => ({ index: change.index, part: partOfChange(change), rows: [], restores: change.restored_from }));
+  }
   if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
     refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
   }
@@ -902,6 +955,8 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   return changes.map(change => {
     const { index } = change, op = ops[index], part = partOfChange(change);
     const label = `ops[${index}] (${op.op} on ${part})`;
+    // a restore lays a part back exactly as an approved version holds it: it undoes an unasked change, so no words need ask for it
+    if (op.op === 'restore' && !op.cites?.length) return { index, part, rows: [], restores: change.restored_from };
     if (!Array.isArray(op.cites) || !op.cites.length) refuse(`${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`);
     const asking = op.cites.map((cite, at) => {
       fields(cite, ['row', 'words'], `ops[${index}].cites[${at}]`);
