@@ -48,7 +48,15 @@ export function untimedFootageQuery(shape, look_at, settledKeys = []) {
   params.push(settledKeys);
   const settled = params.length;
   params.push(Number.isInteger(look_at) && look_at > 0 ? look_at : 100);
-  return { sql: `select t.identity, t.facts->>'file_name' as name from public.things t where t.kind = 'footage' and t.identity ~ '^1f:[0-9a-f]{64}$' and t.facts->>'file_name' ~* $1 and substr(t.identity, 4, 16) <> all($${settled}::text[]) and ${mine} not in (select ${column} from ${must(seg.table, 'segment.table')} where ${[`${column} is not null`, ...timed].join(' and ')}) order by t.identity limit $${params.length}`, params };
+  return { sql: `select t.identity, t.facts->>'file_name' as name from public.things t
+    where t.kind = 'footage' and t.identity ~ '^1f:[0-9a-f]{64}$' and t.facts->>'file_name' ~* $1
+    and not exists (
+      select 1 from public.things damaged where damaged.identity = t.identity
+      and coalesce(damaged.facts->'damaged', 'null'::jsonb) not in ('null', 'false', '0', '""')
+    )
+    and substr(t.identity, 4, 16) <> all($${settled}::text[])
+    and ${mine} not in (select ${column} from ${must(seg.table, 'segment.table')} where ${[`${column} is not null`, ...timed].join(' and ')})
+    order by t.identity limit $${params.length}`, params };
 }
 
 // The recordings this computer already settled, by their 16-hex state folder: heard (a done.jsonl, whatever it found: a

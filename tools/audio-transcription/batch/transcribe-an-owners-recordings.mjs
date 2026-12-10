@@ -236,6 +236,10 @@ export async function transcribeRecordings(input, deps = {}) {
   }
   const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  const settleWithoutSound = job => {
+    appendFileSync(doneFile, JSON.stringify({ ...job, outcome: 'no_sound_track', segments: 0, at: new Date().toISOString() }) + '\n');
+    counts.skipped += 1;
+  };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
   const keepFile = deps.keepFile ?? (async (path, job, ending) => {
@@ -287,7 +291,10 @@ export async function transcribeRecordings(input, deps = {}) {
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
       let keptSound = null;
       try {
-        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
+        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) {
+          settleWithoutSound(job);
+          continue;
+        }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
         // One lookup: the owner's kept sound of this recording, and whether the owner marked the recording damaged (facts.damaged
@@ -322,9 +329,10 @@ export async function transcribeRecordings(input, deps = {}) {
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
           catch (error) {
-            if (/no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
-              counts.skipped += 1; continue;
+            if (!spent.refusals.has(job.identity) && /no sound track/i.test(String(error.stderr ?? error.message))) {
+              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              settleWithoutSound(job);
+              continue;
             }
             throw error;
           }
