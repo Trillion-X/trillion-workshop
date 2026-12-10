@@ -42,6 +42,7 @@
 //      the point, which the deny list judges like any other target. `record_captures: true` keeps the BLAKE3 identity of a
 //      screen capture taken before and after the drive.
 //
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -806,7 +807,7 @@ export const driveTheScreen = input => toolsHere().drive(input);
 // the hard deny list judged on the resolved target. The words of each action are ./drive-the-screen.json `click_actions`.
 export function clickInput(settings, input) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) throw Object.assign(new Error(hostWords(settings).not_an_object), { status: 400, retry: false });
-  const { action, app, target, text, keys, expect, dry_run: dryRun, settings_folder: folder, computer: _grants, ...rest } = input;
+  const { action, app, target, text, keys, expect, dry_run: dryRun, settings_folder: folder, computer: _grants, url: _url, ...rest } = input;
   const extra = Object.keys(rest)[0];
   const row = settings.click_actions[action];
   if (!row) throw refuse(settings, 'unknown_action', { action }, 404);
@@ -817,12 +818,41 @@ export function clickInput(settings, input) {
     ...(row.input === 'keys' ? { keys } : {}), ...(expect !== undefined ? { expect } : {}), ...(dryRun !== undefined ? { dry_run: dryRun } : {}),
     record_captures: true, ...(folder !== undefined ? { settings_folder: folder } : {}) };
 }
-export const clickOnThisMacsScreen = async input => {
-  const settings = screenSettings();
+
+/** The web address an action is to open in the app, or undefined when none was given. Only an action whose row in `click_actions`
+ *  says `accepts_url` takes one, and only an http or https address with a host (never a file, a settings pane or another scheme). */
+export function clickUrl(settings, input) {
+  const { action, url } = input ?? {};
+  if (url === undefined) return undefined;
+  if (!settings.click_actions[action]?.accepts_url) throw refuse(settings, 'takes_not', { action, name: 'url' }, 400);
+  let parsed = null;
+  try { parsed = typeof url === 'string' ? new URL(url) : null; } catch { parsed = null; }
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) throw refuse(settings, 'bad_input', { name: 'url', type: 'an http or https address' }, 400);
+  return parsed.href;
+}
+
+/** Opens one web address in one app as the Mac's own `open -a` does: { ok } or { ok: false, error }. Never throws. */
+const openUrlInApp = (app, url) => new Promise(done => {
+  execFile('/usr/bin/open', ['-a', app, url], { timeout: 10_000 }, error => done(error ? { ok: false, error: error.message } : { ok: true }));
+});
+
+/** tool:click-on-this-macs-screen on `tools`. An `open` with a `url` opens that address in the app first (the person's own deny
+ *  and allow lists judge the action, the app and the address; a rehearsal opens nothing), then brings the app to the front with the
+ *  captures before and after, and says what it opened. Without a `url` it is the plain action. */
+export async function clickOn(tools, settings, input, { open = openUrlInApp, home = homedir() } = {}) {
   let asked;
-  try { asked = clickInput(settings, input); } catch (error) { return answerOfError(settings, error); }
-  return toolsHere().drive(asked);
-};
+  let url;
+  try { asked = clickInput(settings, input); url = clickUrl(settings, input); } catch (error) { return answerOfError(settings, error); }
+  if (url === undefined) return tools.drive(asked);
+  try { requireAllowed(decisionOf(settings), asked.settings_folder ?? home, { action: 'open', app: [asked.app], url }); } catch (error) { return answerOfError(settings, error); }
+  if (asked.dry_run !== true) {
+    const opened = await open(asked.app, url);
+    if (!opened.ok) return answerOfError(settings, refuse(settings, 'open_failed', { url, app: asked.app, error: opened.error }, 502));
+  }
+  const answer = await tools.drive(asked);
+  return { ...answer, opened: { url, in: asked.app, done: asked.dry_run !== true } };
+}
+export const clickOnThisMacsScreen = input => clickOn(toolsHere(), screenSettings(), input);
 
 // The person's own command line, on their Mac (HOME set to their settings folder):
 //   HOME=<folder> node tools/drive-the-screen/read-data/drive-the-screen.mjs grant --actions look,press --minutes 10 [--apps Safari]

@@ -24,7 +24,12 @@ const limit = process.argv.includes('--limit') ? Number(process.argv[process.arg
 /** The card's text with `computer` written where input_schema.properties opens, or null when no such place reads back right. */
 function insertInText(text, expected, computer) {
   const pretty = JSON.stringify(computer);
-  const opening = /"properties"\s*:\s*\{(\s*\})?/g;
+  // A card that already carries a one-line `computer` input (an earlier run of this program) has that line replaced.
+  for (const found of text.matchAll(/"computer": \{[^\n]*\}(,?)\n/g)) {
+    const candidate = `${text.slice(0, found.index)}"computer": ${pretty}${found[1]}\n${text.slice(found.index + found[0].length)}`;
+    try { if (isDeepStrictEqual(JSON.parse(candidate), expected)) return candidate; } catch { /* not this line */ }
+  }
+  const opening =/"properties"\s*:\s*\{(\s*\})?/g;
   for (const found of text.matchAll(opening)) {
     const lineStart = text.lastIndexOf('\n', found.index) + 1;
     const indent = /^\s*/.exec(text.slice(lineStart))[0];
