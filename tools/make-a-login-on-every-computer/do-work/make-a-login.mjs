@@ -18,11 +18,12 @@ import { realpathSync } from 'node:fs';
 //              the writer login the engine opens for a tool's use (<database>-writer-connection); a vault name that ends in -connection
 //   database   the database the login connects to and its grants apply in
 //   host       the address the connection string names and the vault may send the value to
-//   computer   this computer's short name, carried in the role name: <login>_<computer>
+//   computer   this computer's short name, carried in the role name <login>_<computer>; needed when make_role is true. With make_role
+//              false the role is the login itself: the step that makes the database makes that one owner login from the held value
 //   operator   this computer's operator login's held connection name (CREATEROLE), as the make step names it; needed when make_role is true
 //   grants     optional { recipe } to run after the role is made, as the database's owner (credential <database>-connection, held here)
 //   make_role  true (the default) makes the role with a-login and gives grants; false only puts and reads back, for a step that makes its
-//              own role (own-database creates the role and its database)
+//              own role (own-database creates the role and its database), so the role is <login> and no computer is named
 //
 // Key Concepts: the door client is use-your-tools-from-a-shell's engineClient; opWhole answers a tool run whole. A call with no route is
 // this computer's own door (a run's right is valid only on its own computer).
@@ -50,11 +51,11 @@ export function inputOf(given) {
   if (heldNameGiven !== undefined && (typeof heldNameGiven !== 'string' || !HELD_NAME.test(heldNameGiven))) throw say('held_name must be a vault name of lowercase letters, digits, underscores and hyphens that ends in -connection.', 2);
   if (typeof database !== 'string' || !NAME.test(database)) throw say('database must be a database name: letters, digits and underscores.', 2);
   if (typeof host !== 'string' || host === '') throw say('host must be the database address.', 2);
-  if (typeof computer !== 'string' || !SHORT.test(computer)) throw say('computer must be this computer\'s short name: lowercase letters, digits and hyphens.', 2);
   if (typeof makeRole !== 'boolean') throw say('make_role must be true or false.', 2);
+  if (makeRole && (typeof computer !== 'string' || !SHORT.test(computer))) throw say('computer must be this computer\'s short name: lowercase letters, digits and hyphens.', 2);
   if (makeRole && (typeof operator !== 'string' || operator === '')) throw say('operator must be this computer\'s operator login held connection name when make_role is true.', 2);
   if (grants !== undefined && (grants === null || typeof grants !== 'object' || typeof grants.recipe !== 'string' || grants.recipe === '')) throw say('grants must be { recipe } naming the grants recipe to run.', 2);
-  const role = `${login}_${computer.replaceAll('-', '_')}`;
+  const role = makeRole ? `${login}_${computer.replaceAll('-', '_')}` : login;
   if (!NAME.test(role)) throw say('the role name (login and computer) is too long or not a name.', 2);
   return { login, database, host, computer, operator, grants: grants ?? null, makeRole, role, heldName: heldNameGiven ?? `${login}-connection` };
 }
@@ -92,7 +93,7 @@ export async function makeLogin({ input, client, password = passwordOf() }) {
       if (answer?.accepted !== true) throw say(`This computer's vault did not accept ${heldName}; no role was made.`, 3);
       await readBack(client, heldName, 'no role was made');
     }
-    if (!makeRole) return { login, role, held_name: heldName, held_at: [computer], role_made: false, grants: null };
+    if (!makeRole) return { login, role, held_name: heldName, held_at: computer === undefined ? [] : [computer], role_made: false, grants: null };
     if (!existing) {
       const made = await runTool(client, 'tool:run-sql-in-my-database', { credential_name: operator, role_credential_name: heldName, recipe: { name: 'a-login', action: 'create' } });
       if (made?.exit_code !== 0) throw say(`The login was not made: ${made?.error ?? 'no answer'}.`, 3);
