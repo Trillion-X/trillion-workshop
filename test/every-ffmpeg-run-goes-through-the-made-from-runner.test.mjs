@@ -14,7 +14,8 @@ const ALLOWED = new Set(['tools/content-identity/read-data/ffmpeg.mjs', 'tools/a
 const Q = String.raw`(['"\x60])ffmpeg\1`;
 const CALLS = String.raw`(?:run|Popen|check_output|check_call|call|sh|_raw|spawn|spawnSync|execFile|execFileSync|execFileAsync|ran|runFile|spawned|exec|execa|start)`;
 // `ffmpeg` as the program of a command: the first item of an argument list, the first argument of a process call (by name
-// or by a build's path), or the default or fallback value of a program setting.
+// or by a build's path), the program after a command prefix ([...prefix, 'ffmpeg']), or the default or fallback value of a
+// program setting.
 export const DIRECT = [
   new RegExp(String.raw`(?<![\w\]\)])\[\s*` + Q + String.raw`\s*[,\]]`),
   new RegExp(String.raw`\b` + CALLS + String.raw`\(\s*` + Q.replace('\\1', '\\1') + String.raw`\s*[,)]`),
@@ -22,6 +23,7 @@ export const DIRECT = [
   new RegExp(String.raw`\?\?\s*` + Q),
   new RegExp(String.raw`:\s*` + Q + String.raw`\s*\)`),
   new RegExp(String.raw`\b` + CALLS + String.raw`\(\s*\[?\s*(['"\x60])[^'"\x60\s]*/bin/ffmpeg\1`),
+  new RegExp(String.raw`\[\s*\.\.\.[\w.]+\s*,\s*` + Q + String.raw`\s*\]`),
 ];
 
 export function directRuns(path, text) {
@@ -39,7 +41,7 @@ test('no Workshop file runs ffmpeg except through the made-from runner', () => {
 test('the check finds each way a file runs ffmpeg itself, and not a name that runs nothing', () => {
   const runs = ["subprocess.run(['ffmpeg', '-i', a, b])", 'spawn("ffmpeg", args)', "execFileSync('ffmpeg', args)", "cmd = ['ffmpeg']",
     "def f(ffmpeg='ffmpeg'):", "{ program = 'ffmpeg' } = {}", "input.ffmpeg ?? 'ffmpeg'",
-    "?? (existsSync(x) ? x : 'ffmpeg');", "run('/opt/homebrew/bin/ffmpeg', ['-i', f])"];
+    "?? (existsSync(x) ? x : 'ffmpeg');", "run('/opt/homebrew/bin/ffmpeg', ['-i', f])", "const [program, ...prefix] = [...command, 'ffmpeg'];"];
   const names = ['man.get("ffmpeg", {})', 'for n in ("ffmpeg", "ffprobe"):', "failure('ffmpeg', error)", 'env["ffmpeg"] = {}', 'spawn(FFMPEG, args)'];
   assert.deepEqual(runs.map(line => directRuns('x', line).length), runs.map(() => 1));
   assert.deepEqual(names.map(line => directRuns('x', line).length), names.map(() => 0));

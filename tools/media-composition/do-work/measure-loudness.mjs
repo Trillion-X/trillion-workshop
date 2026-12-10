@@ -51,10 +51,15 @@ export function readLoudnessSummary(text) {
   };
 }
 
+// The ffmpeg runner exits 127 when ffmpeg itself could not be started, and says why (spawn ffmpeg ENOENT) on its last line.
+const NOT_STARTED = 127;
+const lastLine = text => String(text || '').trim().split('\n').pop();
+
 /** Measure a file's loudness (or one stretch of it, see loudnessArgs), blocking. Returns the `readLoudnessSummary` shape. */
 export function measureLoudness(file, stretch = {}) {
   const r = spawnSync(FFMPEG, loudnessArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 26 });
   if (r.error) throw new Error(`ffmpeg could not measure loudness: ${r.error.message}`, { cause: r.error });
+  if (r.status === NOT_STARTED) throw new Error(`ffmpeg could not measure loudness: ${lastLine(r.stderr)}`);
   if (r.status !== 0) throw new Error(`ffmpeg ${r.signal ? `was stopped by ${r.signal}` : `exited ${r.status}`} measuring loudness; check that the input has decodable audio`);
   return readLoudnessSummary(`${r.stdout || ''}${r.stderr || ''}`);
 }
@@ -94,7 +99,7 @@ export function measureFloor(file, stretch = {}) {
  */
 export function measureLoudnessAsync(file, { command = [], signal } = {}) {
   return new Promise((resolve, reject) => {
-    const [program, ...prefix] = [...command, 'ffmpeg'];
+    const [program, ...prefix] = [...command, FFMPEG];
     const child = spawn(program, [...prefix, ...loudnessArgs(file)], { stdio: ['ignore', 'ignore', 'pipe'], signal });
     let tail = '';
     child.stderr.setEncoding('utf8');
@@ -102,6 +107,7 @@ export function measureLoudnessAsync(file, { command = [], signal } = {}) {
     child.stderr.on('data', (chunk) => { tail = (tail + chunk).slice(-65536); });
     child.once('error', reject);
     child.once('close', (code, stoppedBy) => {
+      if (code === NOT_STARTED) return reject(new Error(`ffmpeg could not measure loudness: ${lastLine(tail)}`));
       if (code !== 0) return reject(new Error(`ffmpeg ${stoppedBy ? `was stopped by ${stoppedBy}` : `exited ${code}`} measuring loudness; check that the input has decodable audio`));
       try { resolve(readLoudnessSummary(tail)); } catch (error) { reject(error); }
     });
