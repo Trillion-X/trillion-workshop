@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1233 tools in 425 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1234 tools in 426 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -384,6 +384,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `share-links` | `tool:read-link-page` |
 | `show-any-file-as-itself` | `tool:choose-how-each-file-is-shown` |
 | `show-my-automations-on-the-signed-in-page-what-sets` | `tool:list-my-automations` |
+| `show-my-screens-from-a-catalogue-of-reads-and-layouts` | `tool:describe-a-screen-from-its-reads` |
 | `show-published-clips` | `tool:read-a-strip-of-published-clips`, `tool:read-the-clips-published-to-a-site` |
 | `show-the-media-library-and-search-what-was` | `tool:answer-the-media-page` |
 | `show-the-signed-in-persons-message-inbox-and-tell` | `tool:answer-the-message-page-routes` |
