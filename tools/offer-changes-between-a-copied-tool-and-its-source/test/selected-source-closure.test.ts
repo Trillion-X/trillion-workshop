@@ -55,3 +55,37 @@ for (const selected of [true, false]) {
     assert.equal(readFileSync(record,'utf8'),before);
   });
 }
+
+test('sync checks an already held selected dependency against its exact copied source tree', async () => {
+  const {repo, commit} = makeRepo({
+    ...standInTool('root'), ...standInTool('helper'),
+    'tools/helper/do-work/answer.js': 'export const answer = 42;\n',
+    'tools/helper/do-work/answer.ts': 'export const answer = 7;\n',
+  });
+  const project = emptyProject();
+  const helper = await add({project, tool:'helper', from:{repo,path:'tools/helper',commit,
+    paths:['what-this-tool-does-and-how-to-run-it.json','do-work/x.mjs','do-work/answer.ts']},prepare:false});
+  assert.deepEqual(helper.refused, []);
+  const root = await add({project, tool:'root', from:{repo,path:'tools/root',commit},prepare:false});
+  assert.deepEqual(root.refused, []);
+  git(project, 'branch', '-M', 'main');
+  const base = commitAll(project);
+  const record = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(record, 'utf8');
+  writeFileSync(join(repo,'tools/root/do-work/x.mjs'), "import { answer } from '../../helper/do-work/answer.js';\nexport { answer };\n");
+  const next = commitAll(repo);
+  const io: Io = {
+    remoteHead: () => next,
+    fetchCommit: (dir, address, at, index) => new FetchedCommit(dir, address, at, index, [repo]),
+    readRegistry: async () => { throw new Error('direct source must not read a registry'); },
+  };
+  const input = {state:scratch('held-selected-sync'), repo:project, branch:'main', only:['root']};
+  const result = await plan(input, io);
+  assert.equal(result.tools.root.state, 'refused');
+  assert.equal(result.tools.root.why, 'import-target-missing');
+  assert.match(result.tools.root.said ?? '', /answer\.js/);
+  await apply({...input, plan:result}, io);
+  assert.equal(git(project,'for-each-ref','refs/heads/sync'), '');
+  assert.equal(git(project, 'rev-parse', 'HEAD'),base);
+  assert.equal(readFileSync(record,'utf8'),before);
+});
