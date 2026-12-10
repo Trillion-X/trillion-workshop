@@ -120,6 +120,7 @@ type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: str
   files_blake3: Hex64 | null; paths?: string[] };
 type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'>; source: { repo: string; path: string }; commit: string; files_blake3: Hex64; needs: string[];
   source_files_blake3?: Hex64;
+  selectedSource?: { repo: string; path: string; commit: string };
   fetched: Fetched | null; prepare: string[] | null };
 
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -332,11 +333,12 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     const commits = new Map<string, FetchedCommit>();
     // The source folder (`tools/<name>`, or `tools/<file>` of a loose file) each need was read from.
     const sourceOf = new Map<string, string>();
-    const fetchFolder = (wanted: Wanted): Fetched => {
-      const key = `${wanted.repo}\n${wanted.commit}`;
-      if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, wanted.repo, wanted.commit, commits.size, clones));
-      return commits.get(key)!.folder(wanted.path, wanted.paths);
+    const commitOf = (repo: string, commit: string): FetchedCommit => {
+      const key = `${repo}\n${commit}`;
+      if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, repo, commit, commits.size, clones));
+      return commits.get(key)!;
     };
+    const fetchFolder = (wanted: Wanted): Fetched => commitOf(wanted.repo, wanted.commit).folder(wanted.path, wanted.paths);
     const queue: Wanted[] = [root];
     while (queue.length) {
       const wanted = queue.shift()!;
@@ -378,7 +380,9 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         if (same && clean) {
           already.push(wanted.folder);
           members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: line.copied_at_commit!, files_blake3: line.copied_at_files_blake3!,
-            needs: line.needs_tools ?? [], fetched: null, prepare: null });
+            needs: line.needs_tools ?? [], fetched: null, prepare: null,
+            ...(wanted.paths || (typeof line.from === 'object' && 'repo' in line.from && line.from.paths)
+              ? { selectedSource: { repo: wanted.repo, path: wanted.path, commit: line.copied_at_commit! } } : {}) });
           needs = line.needs_tools ?? [];
         } else if (!clean) {
           let fetched: Fetched;
@@ -530,8 +534,9 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       member.fetched = { ...member.fetched!, files, digests, files_blake3: member.files_blake3 };
     }
     testsLeftOut.sort((a, b) => a.tool.localeCompare(b.tool) || a.file.localeCompare(b.file));
-    // Reuse the exact tree names already fetched for this closure, scoped by
-    // repository and folder. No new fetch or dependency declaration is needed.
+    // Reuse exact source tree names already fetched for this closure. A held selected copy
+    // also needs its original tree names when a new importer reaches it; read only tree
+    // metadata from its existing pinned source, never reacquire its file contents.
     const sourceTrees = new Map<string, ReadonlySet<string>>();
     for (const member of fresh) {
       const key = `${member.source.repo}\n${member.source.path}`;
@@ -539,6 +544,22 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       holds.set(key, new Set(fetched.files.map(([file]) => file)));
       if (fetched.source_paths) sourceTrees.set(key, new Set(fetched.source_paths));
     }
+    // Do not fetch anything on a no-op repeat (returned above). A selected dependency
+    // already held by the project still needs the same original-target validation
+    // when new source is being placed. Borrow the existing commit objects where possible.
+    for (const member of members.values()) {
+      if (!member.selectedSource) continue;
+      const key = `${member.source.repo}\n${member.source.path}`;
+      if (sourceTrees.has(key)) continue;
+      const pin = member.selectedSource;
+      try {
+        if (!COMMIT.test(pin.commit)) throw new NotAtCommit('The held selected copy has no exact source commit.');
+        sourceTrees.set(key, new Set(commitOf(pin.repo, pin.commit).sourcePaths(pin.path)));
+      } catch (error) {
+        refused.push(fetchRefusal(member.folder, error));
+      }
+    }
+    if (refused.length) return refusedOnly(refused, already);
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
