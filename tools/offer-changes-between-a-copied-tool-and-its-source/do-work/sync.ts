@@ -412,7 +412,12 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     // imports another tool never makes that tool a need of the line, so a root tool's test (content-identity's, which
     // compares with workflows) does not pull a whole tree of tools into every copy that needs the root.
     const needs = line.projection ? [] : projectCopy({ ...fetched, files: fetched.files.filter(([path]) => !isTestFile(path)) }, own, copies).reached;
-    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null, fetched.imports);
+    // Validate the incoming own-file selection, not the previous recorded copy. A sync may
+    // add or remove local modules; the original pinned tree determines which target the import names.
+    const incomingPaths = new Set(fetched.files.map(([file]) => file));
+    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path,
+      folder => folder === upstream.path ? incomingPaths : holds.get(folder) ?? null, fetched.imports,
+      new Set(fetched.source_paths ?? Object.keys(fetched.digests)));
     if (missing.length) {
       computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));
       continue;
