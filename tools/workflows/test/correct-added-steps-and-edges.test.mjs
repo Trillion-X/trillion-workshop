@@ -30,6 +30,28 @@ test('a step of that id that is not the reviewed one, an edge in another state, 
   assert.throws(() => correctedDefinition(definition(), { steps: [{ edges_changed: [] }] }), /edges_changed_required/);
 });
 
+const gone = () => ({ id: 'publish', kind: 'ask', config: { name: 'anyone' } });
+const ending = () => ({ steps: [{ id: 'made', kind: 'ask' }, { id: 'review', kind: 'ask' }, gone()],
+  edges: [{ ...into }, { from: 'review', kind: 'always', to: 'publish' }] });
+const removal = () => ({ steps: [
+  { edges_changed: [{ before: { from: 'review', kind: 'always', to: 'publish' } }] },
+  { step: 'publish', removed_step: true, original_step_sha256: hash(gone()) }] });
+
+test('a reviewed step is removed with its edges once; a second apply changes nothing', () => {
+  const answer = correctedDefinition(ending(), removal());
+  assert.equal(answer.changed, true);
+  assert.deepEqual(answer.definition, { steps: [{ id: 'made', kind: 'ask' }, { id: 'review', kind: 'ask' }], edges: [{ ...into }] });
+  assert.equal(correctedDefinition(answer.definition, removal()).changed, false, 'a corrected recipe is left alone');
+});
+
+test('a removed step that is not the reviewed one, or whose edges stay, is refused', () => {
+  const other = ending(); other.steps[2].config.name = 'someone';
+  assert.throws(() => correctedDefinition(other, removal()), /step_changed/);
+  const kept = { steps: [removal().steps[1]] };
+  assert.throws(() => correctedDefinition(ending(), kept), /edge_names_a_removed_step/);
+  assert.throws(() => correctedDefinition(ending(), { steps: [{ step: 'publish', removed_step: true }] }), /removed_step_differs/);
+});
+
 test('the landed records that add the keep after each handed-in cut and the no-kept-cut refusal carry both hashes', () => {
   for (const name of ['edit-keeps-the-cut-it-hands-in', 'checks-refuse-a-cut-no-one-kept', 'fix-once-keeps-the-cut-it-hands-in']) {
     const rule = correction(name);
@@ -42,4 +64,28 @@ test('the landed records that add the keep after each handed-in cut and the no-k
       else assert.match(part.original_step_sha256, /^[0-9a-f]{64}$/);
     }
   }
+});
+
+test('the records that end the content workflow at the accepted version, mark a person-accepted edit and read a routed post carry their hashes', () => {
+  const content = correction('content-ends-at-the-accepted-version');
+  assert.equal(content.recipe, 'workflow:make-one-piece-of-content-from-audience-to-publish');
+  const removed = content.steps.filter(part => part.removed_step).map(part => part.step);
+  assert.deepEqual(removed.filter(id => !/^(publish|learn)(#|$)/.test(id)), [], 'only the publish and learn groups leave the row');
+  assert.ok(removed.includes('publish') && removed.includes('learn') && removed.includes('learn#lessons'));
+  const accept = content.steps.find(part => part.step === 'accept');
+  assert.equal(hash(accept.added_step), accept.corrected_step_sha256);
+  assert.equal(accept.added_step.config.name, 'tool:merge-changes-from-branches');
+  assert.equal(accept.added_step.config.input.op, 'branch');
+  const moves = content.steps.find(part => part.edges_changed).edges_changed;
+  assert.ok(moves.some(change => change.before?.to === 'publish' && change.after?.to === 'accept'));
+  assert.ok(moves.some(change => !change.before && change.after?.from === 'accept' && change.after?.to === 'time-target'));
+  for (const part of content.steps.filter(part => part.removed_step)) assert.match(part.original_step_sha256, /^[0-9a-f]{64}$/);
+  const edit = correction('edit-review-by-the-person-marks-the-version-accepted');
+  assert.equal(edit.recipe, 'workflow:make-one-piece-edit');
+  const mark = edit.steps.find(part => part.added_step);
+  assert.equal(hash(mark.added_step), mark.corrected_step_sha256);
+  assert.equal(edit.steps.find(part => part.edges_changed).edges_changed[0].after.kind, 'on_result');
+  const results = correction('results-read-the-post-from-a-routed-row-change');
+  assert.equal(results.recipe, 'workflow:record-a-published-piece-and-its-verdict');
+  for (const rule of [content, edit, results]) assert.ok(rule.why.length > 80 && rule.source_key);
 });
