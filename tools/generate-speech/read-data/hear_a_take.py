@@ -19,6 +19,8 @@ import sys
 import tempfile
 import unicodedata
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SETTINGS = Path(__file__).resolve().parent / 'hear-takes.json'
 
@@ -122,13 +124,13 @@ def main(argv=None):
     hear = lambda f: mlx_whisper.transcribe(str(f), path_or_hf_repo=s['model'])['text'].strip()
     with tempfile.TemporaryDirectory(dir=Path(a.take).resolve().parent) as tmp:
         head_f = Path(tmp) / 'head.wav'
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-t', str(s['head_s']), '-i', a.take, str(head_f)], check=True)
+        subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-t', str(s['head_s']), '-i', a.take, str(head_f)], check=True)
         heard = {'whole': hear(a.take), 'head': hear(head_f)}
         if a.context:
             lead, ctx = Path(tmp) / 'lead.wav', Path(tmp) / 'ctx.wav'
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-sseof', f"-{s['context_lead_s']}", '-i', a.context, '-vn',
+            subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-sseof', f"-{s['context_lead_s']}", '-i', a.context, '-vn',
                             '-ac', '1', '-ar', '24000', str(lead)], check=True)
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(lead), '-i', a.take, '-filter_complex',
+            subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', str(lead), '-i', a.take, '-filter_complex',
                             '[0:a]aresample=24000,aformat=channel_layouts=mono[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];'
                             '[a][b]concat=n=2:v=0:a=1', str(ctx)], check=True)
             heard['context'] = hear(ctx)

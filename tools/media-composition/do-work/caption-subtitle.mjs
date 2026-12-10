@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { captionAss, resolveCaptionStyle } from '../read-data/caption-styles.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const EDGES = ['top', 'bottom'];
 
@@ -37,7 +38,7 @@ export function drawnRows(ass, { width, height, fontsdir }, folder) {
   let top = Infinity;
   let bottom = -1;
   for (const [colour, level] of [['black', 0], ['white', 255]]) {
-    const drawn = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=c=${colour}:s=${width}x${height}:d=1`,
+    const drawn = spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', `color=c=${colour}:s=${width}x${height}:d=1`,
       '-vf', `ass=${file}${fontsdir ? `:fontsdir=${fontsdir}` : ''}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
     { maxBuffer: width * height * 2 });
     if (drawn.status !== 0 || drawn.stdout.length !== width * height)

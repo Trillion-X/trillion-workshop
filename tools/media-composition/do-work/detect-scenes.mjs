@@ -11,6 +11,7 @@
  * Keep the top-level fields for direct CLI callers; the registered tool requires result.
  */
 import { spawnSync } from 'node:child_process';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const videoPath = process.argv[2];
 const threshold = Number.isFinite(Number(process.argv[3])) ? Number(process.argv[3]) : 0.3;
@@ -21,7 +22,7 @@ if (!videoPath) {
 
 // `select='gt(scene,thr)'` passes ONLY the frames where the scene-change score exceeds the threshold;
 // `metadata=print` emits a `pts_time:<seconds>` line for each (on stderr). Parse into cut timestamps.
-const res = spawnSync('ffmpeg', [
+const res = spawnSync(FFMPEG, [
   '-hide_banner', '-xerror', '-i', videoPath,
   // Require real moving video (not audio-only media or attached cover art).
   '-map', '0:V:0',

@@ -32,6 +32,8 @@ import time
 import urllib.request
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mfcc import mfcc  # noqa: E402
@@ -83,7 +85,7 @@ def _ffmpeg_in(source, start, length):
 def read_sound(source, start, length):
     """16 kHz mono 16-bit samples of `length` seconds from `start` (zeros before the start of the sound)."""
     lead = max(0.0, -start)
-    command = ['ffmpeg', '-v', 'error', *_ffmpeg_in(source, start, length - lead), '-vn', '-ac', '1', '-ar', str(RATE),
+    command = [FFMPEG, '-v', 'error', *_ffmpeg_in(source, start, length - lead), '-vn', '-ac', '1', '-ar', str(RATE),
                '-f', 's16le', '-']
     out = subprocess.run(command, capture_output=True)
     if out.returncode:
@@ -109,7 +111,7 @@ def read_frames(source, start, length, widest=1920):
     width, height = probe_size(source)
     if width > widest:
         height, width = int(round(height * widest / width / 2)) * 2, widest
-    command = ['ffmpeg', '-v', 'error', *_ffmpeg_in(source, start, length), '-an', '-vf', 'fps=%d,scale=%d:%d' % (FPS, width, height),
+    command = [FFMPEG, '-v', 'error', *_ffmpeg_in(source, start, length), '-an', '-vf', 'fps=%d,scale=%d:%d' % (FPS, width, height),
                '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-']
     process = subprocess.Popen(command, stdout=subprocess.PIPE)
     size = width * height * 3

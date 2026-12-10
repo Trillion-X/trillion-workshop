@@ -68,6 +68,7 @@ import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { pathToFileURL } from 'node:url';
 import { selectedFrames } from './selected-frames.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const M = [[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]];
 const WHITE = M.map(row => row[0] + row[1] + row[2]);
@@ -475,7 +476,7 @@ function rawFrameAt(segment, t, size) {
   const source = segment.source;
   const vf = rawFrameFilters(segment, size).join(',');
   return new Promise((resolve, reject) => {
-    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
+    execFile(FFMPEG, ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
         if (error) return reject(new Error(`A picture could not be read at ${t.toFixed(3)} s of ${source}: ${String(stderr || error.message).slice(-300)}`));
         try { resolve(rawPicture(stdout)); } catch (reason) { reject(reason); }
@@ -566,7 +567,7 @@ function throughChainAll(raws, chain) {
     for (let y = 0; y < raw.height; y += 1) raw.bytes.copy(input, k * one + y * W * 6, y * raw.width * 6, (y + 1) * raw.width * 6);
   });
   return new Promise((resolve, reject) => {
-    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${W}x${H}`, '-i', '-',
+    const child = execFile(FFMPEG, ['-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${W}x${H}`, '-i', '-',
       '-vf', [...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'], { maxBuffer: Math.max(1 << 28, W * H * 3 * raws.length * 2), encoding: 'buffer' }, (error, stdout, stderr) => {
       if (error) return reject(new Error(`Pictures could not be graded through ${chain.join(',')}: ${String(stderr || error.message).slice(-300)}`));
       const out = W * H * 3;
@@ -869,7 +870,7 @@ function fitted(segment, size) {
 function frameAt(source, t, chain) {
   const vf = [...chain, 'scale=320:-2', 'format=rgb24'].join(',');
   return new Promise((resolve, reject) => {
-    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
+    execFile(FFMPEG, ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
         if (error) return reject(new Error(`A picture could not be measured at ${t.toFixed(3)} s of ${source}: ${String(stderr || error.message).slice(-300)}`));
         resolve({ bytes: stdout, width: 320, height: stdout.length / (320 * 3) });
@@ -897,7 +898,7 @@ export async function headsAt(source, t, chain, reader, folder, name, rawChain =
   // wide, too small for the reader, which finds it at 26 px in the recording itself (Dec 2 2026)
   const big = "scale='if(lt(iw,1920),iw*2,iw)':-2";
   const ff = (args, what, input = null) => new Promise((resolve, reject) => {
-    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26, encoding: 'buffer' },
+    const child = execFile(FFMPEG, ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26, encoding: 'buffer' },
       (error, stdout) => (error ? reject(new Error(`${what}: ${error.message.slice(-300)}`)) : resolve(stdout)));
     if (input) { child.stdin.on('error', () => {}); child.stdin.end(input); }
   });
@@ -935,7 +936,7 @@ function headPixels({ box: [x0, y0, x1, y1], png, raw = null, width, height }, c
   // raw: the picture's 16-bit pixels held in memory (a gathered read), else its PNG file
   const input = raw ? ['-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${raw.width}x${raw.height}`, '-i', '-'] : ['-i', png];
   return new Promise((resolve, reject) => {
-    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', ...input, '-vf', [crop, ...chain, `format=${pixels}`].join(','), '-f', 'rawvideo', '-'],
+    const child = execFile(FFMPEG, ['-nostdin', '-v', 'error', ...input, '-vf', [crop, ...chain, `format=${pixels}`].join(','), '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 26, encoding: 'buffer' }, (error, stdout, stderr) => (error
         ? reject(new Error(`A head could not be read from ${png ?? 'a held picture'}: ${String(stderr || error.message).slice(-300)}`))
         : resolve({ bytes: stdout, width: w, height: h })));

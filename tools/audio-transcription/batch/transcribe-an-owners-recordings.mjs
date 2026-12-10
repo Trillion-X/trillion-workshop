@@ -40,6 +40,7 @@ import { askThroughTheEngine, contentKindOf, contentKindStatement } from './cont
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -262,7 +263,7 @@ export async function transcribeRecordings(input, deps = {}) {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   let keeping = Promise.resolve();
-  const compact = deps.compact ?? (async (wav, out, rate) => { await run('ffmpeg', compactArgs(wav, out, rate)); return statSync(out).size; });
+  const compact = deps.compact ?? (async (wav, out, rate) => { await run(FFMPEG, compactArgs(wav, out, rate)); return statSync(out).size; });
   const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
     const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
     const flac = `${wav}.flac`;

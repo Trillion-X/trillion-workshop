@@ -10,6 +10,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 /**
  * The ffmpeg arguments that measure one file's loudness (ebur128 with true peak, no output file). `from` and `seconds`
@@ -52,7 +53,7 @@ export function readLoudnessSummary(text) {
 
 /** Measure a file's loudness (or one stretch of it, see loudnessArgs), blocking. Returns the `readLoudnessSummary` shape. */
 export function measureLoudness(file, stretch = {}) {
-  const r = spawnSync('ffmpeg', loudnessArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const r = spawnSync(FFMPEG, loudnessArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 26 });
   if (r.error) throw new Error(`ffmpeg could not measure loudness: ${r.error.message}`, { cause: r.error });
   if (r.status !== 0) throw new Error(`ffmpeg ${r.signal ? `was stopped by ${r.signal}` : `exited ${r.status}`} measuring loudness; check that the input has decodable audio`);
   return readLoudnessSummary(`${r.stdout || ''}${r.stderr || ''}`);
@@ -81,7 +82,7 @@ export const floorArgs = (file, { from, seconds, channels } = {}) => [
 
 /** Measure the noise floor (dBFS) of a file or one stretch of it (see floorOfLevels), blocking; null when it has no sound. */
 export function measureFloor(file, stretch = {}) {
-  const r = spawnSync('ffmpeg', floorArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync(FFMPEG, floorArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 28 });
   const levels = [...`${r.stdout || ''}`.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?[0-9.]+|-inf)/g)].map(m => (m[1] === '-inf' ? -Infinity : Number(m[1])));
   return floorOfLevels(levels);
 }

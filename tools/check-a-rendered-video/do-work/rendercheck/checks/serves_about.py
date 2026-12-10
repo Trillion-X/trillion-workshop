@@ -49,6 +49,9 @@ import numpy as np
 
 from ..report import Finding
 from .comparison_sync import clip_geometry, comparisons, edit_path
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 NAME = 'serves-about'
 EMPTY_SET = 'no clarity part with segments in the spec'
@@ -148,7 +151,7 @@ def motion(path, start, end, crop, width, frac):
     w = int(width)
     h = int(round(ch * w / cw / 2)) * 2
     vf = (f'crop={crop["w"]}:{crop["h"]}:{crop["x"]}:{crop["y"]},' if crop else '') + f'scale={w}:{h},format=gray'
-    ran = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{start:.4f}', '-to', f'{end:.4f}', '-i', path, '-vf', vf, '-f', 'rawvideo', '-'],
+    ran = subprocess.run([FFMPEG, '-v', 'error', '-ss', f'{start:.4f}', '-to', f'{end:.4f}', '-i', path, '-vf', vf, '-f', 'rawvideo', '-'],
                          capture_output=True, check=False)
     if ran.returncode != 0:
         raise ValueError(f'ffmpeg could not read {path} {start:.2f}-{end:.2f} s')
@@ -260,7 +263,7 @@ def judge(op, movement, answer, cover, slack):
 def saturation(video, start, secs, rect, scale, sample_fps):
     """Mean colour saturation ((max - min) / max of each pixel's R, G, B, 0 for gray) of one rectangle of the rendered video over a span."""
     x, y, w, h = (int(round(v * scale)) for v in (rect['x'], rect['y'], rect['w'], rect['h']))
-    ran = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{start:.3f}', '-t', f'{secs:.3f}', '-i', video, '-vf',
+    ran = subprocess.run([FFMPEG, '-v', 'error', '-ss', f'{start:.3f}', '-t', f'{secs:.3f}', '-i', video, '-vf',
                           f'fps={sample_fps},crop={w}:{h}:{x}:{y},scale=64:-2,format=rgb24', '-f', 'rawvideo', '-'], capture_output=True, check=False)
     if ran.returncode != 0 or not ran.stdout:
         raise ValueError(f'ffmpeg could not read the cell: {ran.stderr.decode(errors="replace")[-200:]}')

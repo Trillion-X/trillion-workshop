@@ -26,6 +26,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from speech_reading import add_reader_options, reader_of, use_hearing_python, words  # noqa: E402
@@ -42,7 +44,7 @@ def heard_share(text, heard):
 
 def loudness_and_silences(cut, silence_db, silence_s):
     """(integrated LUFS, [seconds of each silence longer than silence_s under silence_db])"""
-    err = subprocess.run(['ffmpeg', '-nostdin', '-i', str(cut), '-af', f'ebur128=peak=true,silencedetect=n={silence_db}dB:d={silence_s}',
+    err = subprocess.run([FFMPEG, '-nostdin', '-i', str(cut), '-af', f'ebur128=peak=true,silencedetect=n={silence_db}dB:d={silence_s}',
                           '-f', 'null', '-'], capture_output=True, text=True).stderr
     found = re.findall(r'I:\s+(-?[\d.]+) LUFS', err)
     if not found:
@@ -100,7 +102,7 @@ def main(argv=None):
                 continue
             read = read or reader_of(a)
             wav = Path(tmp) / f'{i}.wav'
-            subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', f"{s['start']:.3f}", '-t', f"{s['dur']:.3f}", '-i', str(a.cut),
+            subprocess.run([FFMPEG, '-nostdin', '-y', '-loglevel', 'error', '-ss', f"{s['start']:.3f}", '-t', f"{s['dur']:.3f}", '-i', str(a.cut),
                             '-vn', '-ac', '1', '-ar', '16000', str(wav)], check=True)
             heard = read(wav)
             share, miss, (lead, trail) = heard_share(s['text'], heard)
@@ -115,11 +117,11 @@ def main(argv=None):
     shots = []
     for n, i in frame_picks(segs, [p for p in a.frames.split(',') if p]):
         out = work / f'frame{n}.jpg'
-        subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', f"{segs[i]['start'] + segs[i]['dur'] * 0.5:.2f}", '-i', str(a.cut),
+        subprocess.run([FFMPEG, '-nostdin', '-y', '-loglevel', 'error', '-ss', f"{segs[i]['start'] + segs[i]['dur'] * 0.5:.2f}", '-i', str(a.cut),
                         '-frames:v', '1', '-vf', f'scale={a.frame_width}:-2', str(out)], check=True)
         shots.append(out)
     if len(shots) > 1:
-        subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', *sum([['-i', str(p)] for p in shots], []),
+        subprocess.run([FFMPEG, '-nostdin', '-y', '-loglevel', 'error', *sum([['-i', str(p)] for p in shots], []),
                         '-filter_complex', f'{"".join(f"[{k}]" for k in range(len(shots)))}hstack=inputs={len(shots)}', str(work / 'frames.jpg')], check=True)
     report = Path(a.report) if a.report else work / 'verify.json'
     listened_by = write_report(report, {'cut': str(a.cut), 'lufs': lufs, 'silences': silences, 'segments': rows})

@@ -16,6 +16,9 @@ stroke still pads against its real neighbours); without it every stroke is made.
 Prints one line per kept file and a last {"result": ...}.
 """
 import argparse, json, os, subprocess, sys, time
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import files_road  # noqa: E402
@@ -99,7 +102,7 @@ def main():
             wait_for_load(spec["load_max"])
             graph = [f"[0:v]split={len(todo)}" + "".join(f"[s{i}]" for i in range(len(todo)))]
             graph += [f"[s{i}]{vf}[o{i}]" for i, (_, vf, _) in enumerate(todo)]
-            cmd = ["ffmpeg", "-v", "error", "-y", "-ss", str(c - before), "-t", str(before + after), "-i", source,
+            cmd = [FFMPEG, "-v", "error", "-y", "-ss", str(c - before), "-t", str(before + after), "-i", source,
                    "-filter_complex", ";".join(graph)]
             for i, (name, _, extra) in enumerate(todo):
                 cmd += ["-map", f"[o{i}]", "-an", "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
@@ -107,7 +110,7 @@ def main():
             subprocess.run(cmd, check=True)
         still = f"{sid}_contact.jpg"
         if not s["files"].get(still, {}).get("identity"):
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(c), "-i", source, "-frames:v", "1", "-vf",
+            subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", str(c), "-i", source, "-frames:v", "1", "-vf",
                             crop(box, video, 1920, 1080, spec["frame_of_body"]), "-q:v", "2", os.path.join(a.work, still)],
                            check=True)
             todo = todo + [(still, None, None)]

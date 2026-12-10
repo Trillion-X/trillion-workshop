@@ -30,6 +30,7 @@ import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { cacheFileOf, diffEdits, dryRunDiff, namedFileFingerprints, pathResolver, previewEdit, segmentKeys, withStreamAddresses } from './recipe.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const COMPOSE = join(dirname(fileURLToPath(import.meta.url)), '../../media-composition/do-work/video-compose.mjs');
 const SEGMENTS_AT_ONCE = 4;
@@ -82,7 +83,7 @@ export function renderSpine(edl, segments, file, root, resolveFile) {
       if (code !== 0) return fail(new Error(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
       // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
       // that surplus into every later segment's time. The narration is laid on after the join.
-      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
+      execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
       rmSync(`${file}.part.mp4`, { force: true });
       for (const sidecar of ['made-from.json', 'result.json']) rmSync(`${file}.part.mp4.${sidecar}`, { force: true });
       done((Date.now() - started) / 1000);
@@ -118,7 +119,7 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
   const fps = framesPerSecond(edl.encode);
   const tiny = join(cache, `black-${fps}-${seconds}.mp4`);
   if (!existsSync(tiny)) {
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', `${tiny}.part.mp4`]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', `${tiny}.part.mp4`]);
     renameSync(`${tiny}.part.mp4`, tiny);
   }
   mkdirSync(join(work, 'pieces'), { recursive: true });
@@ -135,7 +136,7 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
     child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
     child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
   });
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', ...audioArguments, `${out}.part${extname(out)}`]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', ...audioArguments, `${out}.part${extname(out)}`]);
   renameSync(`${out}.part${extname(out)}`, out);
 }
 
@@ -162,7 +163,7 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
     made += 1;
   }), SEGMENTS_AT_ONCE);
   const summed = join(work, 'sum.flac');
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
   // The preview's master is one gain to the edit's loudness (measured once on the sum with ebur128) and a limiter at its true-peak
   // ceiling, then the one lossy encode. The final's own master (video-compose masterLinear: measure-and-correct passes, 19 s of
   // this head) stays the final's. Measured on the Ethos forehands piece the preview lands within a few tenths of a LU of the whole
@@ -171,11 +172,11 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   const ceiling = typeof master.master_true_peak_dbfs === 'number' ? master.master_true_peak_dbfs : -1.5;
   let filter = 'anull';
   if (target !== null) {
-    const heard = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+    const heard = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const loudness = Number([...heard.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1)?.[1]);
     if (Number.isFinite(loudness)) filter = `volume=${(target - loudness).toFixed(2)}dB,alimiter=limit=${(10 ** (ceiling / 20)).toFixed(4)}:level=false`;
   }
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
   renameSync(`${out}.part.m4a`, out);
   return made;
 }
@@ -249,8 +250,8 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     const list = join(cache, `join-${basename(target)}.txt`);
     writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
     const joined = `${target}.joined.mp4`;
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), target]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), target]);
     rmSync(joined, { force: true });
     rmSync(list, { force: true });
   }

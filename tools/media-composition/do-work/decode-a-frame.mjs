@@ -25,8 +25,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decoded, logSignature, offsetCube } from './match-shots.mjs';
 import { encodedAs, readRecordingColour } from './recording-colour.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
-const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26 });
+const ffmpeg = args => execFileSync(FFMPEG, ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26 });
 const luma = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
 export async function decodeAFrame({ source, at = 0, out, fact = null, target = 0.45 }) {

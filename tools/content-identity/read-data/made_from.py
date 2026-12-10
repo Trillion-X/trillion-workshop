@@ -14,6 +14,9 @@ from pathlib import Path
 from blake3 import blake3
 
 SIDECAR = ".made-from.json"
+# The one way a tool runs ffmpeg (ffmpeg.mjs beside this file): run it where `ffmpeg` would run; it records what each file it
+# writes was made from.
+FFMPEG = str(Path(__file__).resolve().with_name("ffmpeg.mjs"))
 IDENTITY = re.compile(r"1f:[0-9a-f]{64}")
 
 

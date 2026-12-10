@@ -18,6 +18,9 @@ import numpy as np
 
 from ..ctx import dotted
 from ..report import Finding
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 NAME = 'text'
 
@@ -114,7 +117,7 @@ def _sample_frames(ctx):
     every = c['sample_every_s']
     vf = f'fps=1/{every},scale={w}:{h}'
     def grab(path, pix, pre='', ss=0.0):
-        cmd = ['ffmpeg', '-nostdin', '-v', 'error'] + (['-ss', f'{ss:.4f}'] if ss > 0 else []) + ['-i', path, '-vf', pre + vf, '-f', 'rawvideo', '-pix_fmt', pix, '-']
+        cmd = [FFMPEG, '-nostdin', '-v', 'error'] + (['-ss', f'{ss:.4f}'] if ss > 0 else []) + ['-i', path, '-vf', pre + vf, '-f', 'rawvideo', '-pix_fmt', pix, '-']
         ch = 3 if pix == 'rgb24' else 1
         import subprocess
         raw = subprocess.run(cmd, capture_output=True, check=True).stdout

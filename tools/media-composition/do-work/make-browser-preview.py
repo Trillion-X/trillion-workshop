@@ -8,6 +8,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def probe(path):
@@ -31,7 +33,7 @@ def main():
     if selftest:
         video = "/work/browser-preview-sample-input.mp4"
         subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24",
+            [FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24",
              "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "1.2", "-vf", "format=yuv422p10le",
              "-c:v", "libx264", "-pix_fmt", "yuv422p10le", "-color_range", "pc", "-c:a", "aac", video],
             check=True,
@@ -49,7 +51,7 @@ def main():
     out = "/work/browser-preview.mp4"
     vf = f"scale=w='min({max_width},iw)':h=-2:flags=lanczos,format=yuv420p"
     subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", video,
+        [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", video,
          "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", vf,
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out],

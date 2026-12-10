@@ -19,6 +19,9 @@ import argparse, json, sys
 from pathlib import Path
 import numpy as np
 import cv2
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[4] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 EDGES = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (5, 11), (6, 12), (11, 12),
          (11, 13), (13, 15), (12, 14), (14, 16), (0, 5), (0, 6)]
@@ -107,7 +110,7 @@ def main() -> int:
     vw.release()
     # re-encode to h264 for universal playback (mp4v -> libx264)
     import subprocess
-    r = subprocess.run(["ffmpeg", "-y", "-i", tmp, "-c:v", "libx264", "-pix_fmt", "yuv420p", a.out],
+    r = subprocess.run([FFMPEG, "-y", "-i", tmp, "-c:v", "libx264", "-pix_fmt", "yuv420p", a.out],
                        capture_output=True, text=True)
     Path(tmp).unlink(missing_ok=True)
     if r.returncode != 0 or not Path(a.out).exists():
