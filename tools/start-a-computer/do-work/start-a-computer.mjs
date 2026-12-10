@@ -1549,6 +1549,11 @@ const PLAN_WRITES = /\brm\b|\bmv\b|\binstall\b|\btee\b|\bchmod\b|\bchown\b|\bln\
 export function readsOnly(run = onMachine) {
   const notRun = [];
   const guarded = async (machine, command, input) => {
+    // readOne emits this exact command for text files. A literal filename such
+    // as docker-compose.override.yml cannot turn this command into a write.
+    if (/^if \[ -f '(\/[A-Za-z0-9_./-]+)' \]; then cat '\1'; else exit 3; fi$/.test(command)) {
+      return run(machine, command, input);
+    }
     if (PLAN_READS.test(command) && !PLAN_WRITES.test(command) && !/\b(curl|wget)\s+(-|https?:)/.test(command.replace(/^v=\$\([^)]*agent\.sock[^)]*\)/, ''))) return run(machine, command, input);
     notRun.push(command);
     return '';
