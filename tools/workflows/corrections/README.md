@@ -332,3 +332,9 @@ list now includes In progress. Applies once; the one who applies it keeps a copy
 settled step still ran only for a finding that recovered in that same run, so a task skipped once was never looked at again. It
 now settles every open task of this workflow whose finding (`details.finding`) is Done, in whichever run sees it, so the outcome
 follows the state and not a one-time event. `recovered` still records each outage and the running-again notice once.
+
+`check-the-style-reads-the-voice-rules` (workflow:make-short-videos-from-footage, check-the-style; t11, Dec 9 2026): the step
+handed tool:check-against-a-persons-rules-and-verdicts only {stage, units}, so the tool refused every run (rules is a non-empty
+list), and its words named a word_checks table that exists in no database. A new step voice-rules reads the person's
+voice_law_patterns rows whose channel is video (as workflow:publish-an-article-from-a-customer-question reads the website's)
+from the run's own store, and check-the-style is handed them as rules. Applies once.
