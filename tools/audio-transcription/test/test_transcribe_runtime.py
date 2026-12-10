@@ -1,6 +1,7 @@
 """Exercise the existing hearing decoder resolver with isolated companion programs, without a model or network."""
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -27,6 +28,8 @@ class DecoderCompanions(unittest.TestCase):
                     "elif name == 'ffprobe': print(json.dumps({'format': {'duration': '1'}, 'streams': [{'codec_type': 'audio', 'sample_rate': '16000', 'channels': 1}]}))\n"
                     "else: pathlib.Path(sys.argv[-1]).write_bytes(b'fixture PCM')\n")
                 exe.chmod(0o755)
+            # ffmpeg runs through content-identity's made-from runner, a node program: node is on the run path beside them
+            (companions / "node").symlink_to(shutil.which("node"))
             source = root / "staged.MP4"
             source.write_bytes(b"staged source")
             output = root / "decoded.wav"
