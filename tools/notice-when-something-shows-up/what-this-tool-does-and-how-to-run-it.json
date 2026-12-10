@@ -762,8 +762,7 @@
             "input": {
               "programs": {
                 "git": {}
-              },
-              "waiters": []
+              }
             }
           },
           {
