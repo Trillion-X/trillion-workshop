@@ -27,6 +27,31 @@ test('each named step gets exactly its reviewed changes and nothing else changes
   assert.equal(correctedDefinition(answer.definition, record()).changed, false, 'a corrected recipe is left alone');
 });
 
+test('a reviewed text range can be replaced without copying its original contents', () => {
+  const original = definition();
+  original.steps[0].config.input.do = 'Keep start. Replace the old text. End here. Keep end.';
+  const expected = structuredClone(original);
+  expected.steps[0].config.input.do = 'Keep start. New text. Keep end.';
+  const edit = {
+    step: 'a',
+    original_step_sha256: hash(original.steps[0]),
+    corrected_step_sha256: hash(expected.steps[0]),
+    changes: [{
+      path: ['config', 'input', 'do'],
+      text_before: 'Replace',
+      text_through: 'End here.',
+      text_after: 'New text.',
+    }],
+  };
+  const rule = { steps: [edit] };
+  assert.deepEqual(correctedDefinition(original, rule).definition, expected);
+  assert.equal(correctedDefinition(expected, rule).changed, false);
+  for (const wrongEnd of ['missing.', 'Keep start.', 'e']) {
+    const changed = { ...edit, changes: [{ ...edit.changes[0], text_through: wrongEnd }] };
+    assert.throws(() => correctedDefinition(original, { steps: [changed] }), /change_text_end_anchor_changed/);
+  }
+});
+
 test('a text found twice or not at all, a value changed since the review, or a path that is not there is refused', () => {
   const twice = definition(); twice.steps[0].config.input.do = 'stage final. stage final.';
   const cases = [

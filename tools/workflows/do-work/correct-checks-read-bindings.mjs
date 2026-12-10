@@ -61,9 +61,9 @@ function changeGather(step,rule) {
   }
 }
 
-/** One reviewed change at `path` inside a step: a text found exactly once and replaced (text_before -> text_after), or a value set,
- * added or removed (no value_before: the path holds nothing yet; no value_after: the value is removed). The value found must equal
- * value_before, so a step changed since the review is refused, never overwritten. */
+/** Replace a unique text at `path` (text_before -> text_after), optionally through a unique `text_through` marker after it.
+ * The enclosing reviewed hash covers the whole range, so a shared correction need not copy the original range's private bytes.
+ * Values are set, added or removed only when their state matches value_before (omitted means the path holds nothing yet). */
 function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
@@ -82,7 +82,15 @@ function changeAtPath(step,change) {
     const text=holder[key];
     if(typeof text!=='string'||typeof change.text_before!=='string'||!change.text_before||typeof change.text_after!=='string'
       ||text.split(change.text_before).length!==2)throw new Error('change_text_anchor_changed');
-    holder[key]=text.replace(change.text_before,()=>change.text_after);
+    const [prefix,remainder]=text.split(change.text_before);
+    let suffix=remainder;
+    if(Object.hasOwn(change,'text_through')) {
+      const end=change.text_through;
+      if(typeof end!=='string'||!end||text.split(end).length!==2||!remainder.includes(end))
+        throw new Error('change_text_end_anchor_changed');
+      suffix=remainder.slice(remainder.indexOf(end)+end.length);
+    }
+    holder[key]=prefix+change.text_after+suffix;
     return;
   }
   const had=Object.hasOwn(holder,key);
