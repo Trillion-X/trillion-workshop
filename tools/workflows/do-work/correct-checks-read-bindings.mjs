@@ -209,6 +209,12 @@ export function correctedDefinition(before,rule) {
   return {changed,definition};
 }
 
+/** The ids of the recipe's own steps a corrected definition no longer holds, in their order. */
+export const removedStepIds=(before,after)=>{
+  const kept=new Set((after.steps??[]).map(step=>step.id));
+  return (before.steps??[]).map(step=>step.id).filter(id=>!kept.has(id));
+};
+
 export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   if(typeof database!=='string'||!database||typeof by!=='string'||!by)throw new Error('database_and_actor_required');
   if(typeof rule?.name!=='string'||typeof rule.source_key!=='string'||!rule.source_key)throw new Error('correction_record_required');
@@ -224,9 +230,14 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
     why:rule.why,original_definition_sha256:hash(before.definition),
     ...(schema.changed?{original_input_schema_sha256:hash(before.input_schema)}:{})}};
   // input_schema is written only when the record changes it ($6 null keeps the column), and compared as it was read either way.
-  const wrote=rows('update public.workflow_recipes set definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb returning recipe',
+  // A record that removes steps names each one in the same statement (recipes.removes_steps, read by the owner's trigger
+  // refuse_stale_recipe_writes, which refuses a write that drops a step it does not name: Dec 10 2026, wave1-cascade-builder).
+  const removing=removedStepIds(before.definition,fixed.definition);
+  const named=removing.length?'with named as (select set_config(\'recipes.removes_steps\', $8::text, true) as removes) ':'';
+  const wrote=rows(named+'update public.workflow_recipes set definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb'+(removing.length?' and (select removes from named) is not null':'')+' returning recipe',
     [JSON.stringify(fixed.definition),JSON.stringify(source),rule.recipe,JSON.stringify(before.definition),sourceCompareParam(before),
-      schema.changed?JSON.stringify(schema.input_schema):null,before.input_schema==null?null:JSON.stringify(before.input_schema)]);
+      schema.changed?JSON.stringify(schema.input_schema):null,before.input_schema==null?null:JSON.stringify(before.input_schema),
+      ...(removing.length?[removing.join(',')]:[])]);
   if(wrote.length!==1)throw new Error('original_recipe_changed');
   const read=rows('select recipe,definition,input_schema,source from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].input_schema,schema.input_schema)||!same(read[0].source,source))
