@@ -127,7 +127,7 @@ export type ApplyResult = {
 
 /** What the sync reaches beyond the project folder: fetching a commit, reading a registry, asking a repo for its HEAD. */
 export type Io = {
-  fetchCommit: (scratch: string, repo: string, commit: string, index: number) => { dir: string; folder: (path: string, paths?: string[]) => Fetched };
+  fetchCommit: (scratch: string, repo: string, commit: string, index: number) => { dir: string; folder: (path: string, paths?: string[]) => Fetched; sourcePaths?: (path: string) => string[] };
   readRegistry: (from: string) => Promise<Registry>;
   remoteHead: (repo: string) => string;
 };
@@ -278,6 +278,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     readNow.set(line.from.registry, await registries.get(line.from.registry)!.catch(() => null));
   }
   const commits = new Map<string, ReturnType<Io['fetchCommit']>>();
+  const selectedTrees = new Map<string, ReadonlySet<string>>();
   const fetchAt = (repo: string, commit: string) => {
     const key = `${repo}\n${commit}`;
     if (!commits.has(key)) commits.set(key, io.fetchCommit(scratch, repo, commit, commits.size));
@@ -415,9 +416,38 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     // Validate the incoming own-file selection, not the previous recorded copy. A sync may
     // add or remove local modules; the original pinned tree determines which target the import names.
     const incomingPaths = new Set(fetched.files.map(([file]) => file));
-    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path,
-      folder => folder === upstream.path ? incomingPaths : holds.get(folder) ?? null, fetched.imports,
-      new Set(fetched.source_paths ?? Object.keys(fetched.digests)));
+    let missing: ReturnType<typeof missingTargets>;
+    try {
+      missing = line.projection ? [] : missingTargets(fetched.files, upstream.path,
+        folder => folder === upstream.path ? incomingPaths : holds.get(folder) ?? null, fetched.imports,
+        new Set(fetched.source_paths ?? Object.keys(fetched.digests)), folder => {
+          // Only an explicitly synchronized group can use the incoming dependency tree.
+          const incoming = together && prepared.find(other => other.upstream.repo === upstream.repo && other.upstream.path === folder);
+          if (incoming && incoming.fetched.source_paths) return new Set(incoming.fetched.source_paths);
+          const copy = copies.filter(other => other.source === folder).at(-1);
+          if (!copy) return undefined;
+          const held = record.tools[copy.name];
+          if (typeof held.from !== 'object') return undefined;
+          const pointer = 'repo' in held.from ? held.from : readNow.get(held.from.registry)?.tools[held.from.tool];
+          if (!pointer?.paths) return undefined;
+          const pin = held.source ?? pointer;
+          if (!held.copied_at_commit || !COMMIT.test(held.copied_at_commit) || pin.repo !== upstream.repo || pin.path !== folder)
+            throw new NotAtCommit(`The held selected copy ${copy.name} has no matching exact source location at its copied commit.`);
+          const key = `${pin.repo}\n${held.copied_at_commit}\n${pin.path}`;
+          let tree = selectedTrees.get(key);
+          if (!tree) {
+            const at = fetchAt(pin.repo, held.copied_at_commit);
+            if (!at.sourcePaths) throw new NotAtCommit(`Cannot read the original tree for ${copy.name}.`);
+            tree = new Set(at.sourcePaths(pin.path));
+            selectedTrees.set(key, tree);
+          }
+          return tree;
+        });
+    } catch (error) {
+      if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
+      computed.push(refused('fetch-refused', error.message));
+      continue;
+    }
     if (missing.length) {
       computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));
       continue;
