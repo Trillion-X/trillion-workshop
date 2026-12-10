@@ -907,7 +907,11 @@ const OPS: Record<string, (ask: Ask, io: Io) => Promise<Answer>> = {
 };
 
 /** Runs one operation. */
-export async function runOp(ask: Ask, io: Io): Promise<Answer> {
+export async function runOp(given: Ask, io: Io): Promise<Answer> {
+  // An optional input that arrives as null is not given (Dec 10 2026: workflow:keep-a-thing's record step binds set, ref, run,
+  // expected and note with omit_if_missing and the tool received null; Object.entries(null) refused every keep with "Cannot
+  // convert undefined or null to object"). `parent` is not in this list: a null parent says the version has none.
+  const ask = Object.fromEntries(Object.entries(given).filter(([key, value]) => value !== null || !NAMES.optional_inputs.includes(key))) as Ask;
   const op = OPS[ask.op];
   if (!op) throw new Error(`op must be one of ${Object.keys(OPS).join(', ')}.`);
   if (typeof ask.by !== 'string' || ask.by === '') throw new Error('by (who acts) is needed.');
