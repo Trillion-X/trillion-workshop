@@ -5378,6 +5378,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -5546,6 +5547,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -17830,6 +17832,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
@@ -19936,6 +19939,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
@@ -24092,7 +24096,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -24228,7 +24234,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -28749,6 +28757,14 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/ffmpeg.mjs",
+    "read-data/made-from.mjs"
+   ],
+   "at": "/opt/content-identity"
   }
  ],
  "tool:keep-package-files-current": [
@@ -35618,6 +35634,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36125,6 +36142,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36327,6 +36345,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36529,6 +36548,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -36731,6 +36751,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/identity.mjs",
     "read-data/made-from.mjs"
    ],
@@ -38063,7 +38084,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -38838,6 +38861,22 @@
     "do-work/measure-loudness.mjs"
    ],
    "at": "/opt/media-composition"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:measure-narration-takes": [],
@@ -74023,7 +74062,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/ffmpeg.mjs",
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -76389,6 +76430,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/ffmpeg.mjs",
     "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
