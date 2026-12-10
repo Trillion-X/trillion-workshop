@@ -515,9 +515,14 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
       }
     }
   } else if (ask.content !== undefined) {
+    // A step that took content from an earlier step's answer and found none hands in null or nothing; that is refused by name
+    // here, never walked (Dec 10 2026: "Cannot convert undefined or null to object" told the caller nothing).
+    if (ask.content === null || typeof ask.content !== 'object' || Array.isArray(ask.content)) {
+      throw new Error(`record's content must be an object (the version's content); it is ${ask.content === null ? 'null' : Array.isArray(ask.content) ? 'a list' : typeof ask.content}. A step that fills it from an earlier step's answer got none.`);
+    }
     content = ask.content;
   } else {
-    throw new Error('record needs content or set.');
+    throw new Error('record needs content or set: a step that fills content from an earlier step\'s answer got none.');
   }
   const review = ask.note?.review;
   if (review !== undefined) {

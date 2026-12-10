@@ -30,6 +30,28 @@ test('optional inputs that arrive as null are not given', async () => {
   assert.equal(done.ref, 'main');
 });
 
+// A step that fills content from an earlier step's answer and finds none hands in nothing or null: refused by name, not a JS TypeError.
+test('a record with no content, null content or a list is refused with its reason', async () => {
+  const ask = (more: Record<string, unknown>) => runOp({ op: 'record', database: OWNER, by: 'actor:tester', thing: 'thing:ethos:render:v34-final', kind: 'render', ...more } as never, db.io);
+  await assert.rejects(ask({}), /record needs content or set: a step that fills content/);
+  await assert.rejects(ask({ content: null }), /content must be an object .*it is null/);
+  await assert.rejects(ask({ content: [] }), /content must be an object .*it is a list/);
+  await assert.rejects(ask({ content: 'text' }), /content must be an object .*it is string/);
+});
+
+// The same id kept twice with its facts changed the second time (the lead's case, Dec 10 2026): the second keep is a version on top of the first.
+test('the same thing recorded twice, with facts changed the second time, makes a second version whose parent is the first', async () => {
+  const again = (facts: Record<string, unknown>) => runOp({ op: 'record', database: OWNER, by: 'actor:tester', thing: 'thing:ethos:render:twice', kind: 'render',
+    content: { ...content, facts }, why: 'kept by workflow:keep-a-thing' } as never, db.io);
+  const first = await again({ role: 'final', full_render_count: 1 });
+  const second = await again({ role: 'final', full_render_count: 2 });
+  assert.equal(first.status, 'done', JSON.stringify(first));
+  assert.equal(second.status, 'done', JSON.stringify(second));
+  assert.notEqual(second.version, first.version);
+  assert.deepEqual(second.parents, [first.version]);
+  assert.equal((await again({ role: 'final', full_render_count: 2 })).status, 'same');
+});
+
 test('a keep that passes no links, no set and no parent records its first version', async () => {
   await db.plain(OWNER, `insert into public.things (id, kind, title, facts, made_by) values ('ref_rule:*:main-never-takes-a-variant', 'ref_rule', 'rule', $1::jsonb, 'actor:tester')`, [JSON.stringify(MAIN_RULE)]);
   const done = await runOp({ op: 'record', database: OWNER, by: 'actor:tester', thing: 'thing:ethos:render:v32-final', kind: 'render', content, why: 'kept by workflow:keep-a-thing' } as never, db.io);
