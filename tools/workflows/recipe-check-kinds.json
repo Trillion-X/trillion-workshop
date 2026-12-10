@@ -1102,6 +1102,123 @@
       }
     },
     {
+      "kind": "words-found-in",
+      "meaning": "Every value at path, read as words, is a run of consecutive words of the text at in, read the same way: capital letters, punctuation and the number of spaces or line breaks between words are ignored, so a clip copied from a transcript holds whatever its spacing and a line that was never said does not.",
+      "fields": [
+        {
+          "field": "path",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        },
+        {
+          "field": "in",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        }
+      ],
+      "wrong": {
+        "$values": "path",
+        "transform": [
+          {
+            "op": "op:core.filter_where",
+            "args": {
+              "predicate": [
+                {
+                  "op": "op:core.coalesce",
+                  "args": {
+                    "values": [
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "literal",
+                          "value": {
+                            "$values": "in"
+                          }
+                        },
+                        "transform": [
+                          {
+                            "op": "op:core.array_count_if",
+                            "args": {
+                              "item_var": "$text",
+                              "where": [
+                                {
+                                  "op": "op:core.to_string"
+                                },
+                                {
+                                  "op": "op:core.lower"
+                                },
+                                {
+                                  "op": "op:core.text_regex_replace",
+                                  "args": {
+                                    "pattern": "[^\\p{L}\\p{N}]+",
+                                    "replacement": " "
+                                  }
+                                },
+                                {
+                                  "op": "op:core.contains",
+                                  "args": {
+                                    "value": {
+                                      "$kind": "binding",
+                                      "select": {
+                                        "from": "vars",
+                                        "key": "$item"
+                                      },
+                                      "transform": [
+                                        {
+                                          "op": "op:core.to_string"
+                                        },
+                                        {
+                                          "op": "op:core.lower"
+                                        },
+                                        {
+                                          "op": "op:core.text_regex_replace",
+                                          "args": {
+                                            "pattern": "[^\\p{L}\\p{N}]+",
+                                            "replacement": " "
+                                          }
+                                        },
+                                        {
+                                          "op": "op:core.trim"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "op:core.ge",
+                  "args": {
+                    "value": 1
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          },
+          {
+            "op": "op:core.array_unique"
+          },
+          {
+            "op": "op:core.take",
+            "args": {
+              "count": 8
+            }
+          }
+        ]
+      }
+    },
+    {
       "kind": "excludes-words",
       "meaning": "The text at path contains none of the listed words.",
       "fields": [
