@@ -14,10 +14,17 @@
 // against `total` and the first page's BLAKE3 before they are read.
 //
 // A mail tool bound to one connected account takes it in its input as `connection` (src/workspace/mail-accounts.ts).
+//
+// A page opened inside the Mac app holds no door pass: on loopback the account pass is not served. There the run goes
+// through the app's own page channel (tools/ui/show/local-screen-answers, action `tools.run`), which carries the same
+// tool, input and run key to the engine's tools:run over the app's agent socket, where the signed-in owner's grants admit
+// or refuse it. The app answers the whole finished run, so no byte page comes back that way. A plain browser has no
+// such channel and keeps the door.
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { readJson } from './api.ts';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../ui/show/local-screen-answers/local-screen-answers.ts';
 import failureWords from '../../../say-why-a-call-failed/show/workspace/failure-words.json' with { type: 'json' };
 
 export const TOOL_RUN_PATH = '/work/api/door/tools:run';
@@ -70,12 +77,18 @@ export async function finishRun<T = unknown>(tool: string, input: unknown, reque
   return 'byte_page' in answer ? wholeAnswer<T>(tool, input, requestKey, answer) : answer;
 }
 
+async function doorRun<T>(tool: string, input: unknown, requestKey: string): Promise<Ran<T>> {
+  const request = toolRunRequest(tool, input, requestKey);
+  return finishRun<T>(tool, input, requestKey, await readJson<Ran<T> | BytePage>(request.path, request.init, true));
+}
+
 /** Run one tool in the signed-in person's account and answer its finished run. Pass requestKey to retry a known run
  *  without doing it twice; a run the engine answers busy is sent again under the same key by itself. A failed run
  *  throws with the tool's own words. */
 export async function runWorkshopTool<T = unknown>(tool: string, input: unknown = {}, requestKey = newRunKey('screen')): Promise<Ran<T>> {
-  const request = toolRunRequest(tool, input, requestKey);
-  const ran = await finishRun<T>(tool, input, requestKey, await readJson<Ran<T> | BytePage>(request.path, request.init, true));
+  const ran = hasLocalScreenAnswers()
+    ? await readLocalScreenAnswer<Ran<T>>('tools.run', { tool, input, request_key: requestKey })
+    : await doorRun<T>(tool, input, requestKey);
   if (ran.exit_code !== 0) throw Object.assign(new Error(ran.error?.trim() || failureWords.refused), { ran });
   return ran;
 }
