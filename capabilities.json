@@ -2649,6 +2649,7 @@
     },
     {
       "capability": "merge evidence-backed source inventories and search their entries",
+      "owner": ["tools/search-everything-with-one-question/inventory/"],
       "entry": "design-systems/component-catalog/build-index.mjs",
       "lives_at": [
         "design-systems/component-catalog/build-index.mjs",
