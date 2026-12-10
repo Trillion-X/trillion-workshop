@@ -7,7 +7,7 @@
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
@@ -405,14 +405,28 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
   const sent = { ...asked, spec, out: join(folder, 'drawn') };
-  writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
-  const ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
+  // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
+  // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
+  const drawingKey = jsonDigest({ request: { ...sent, out: null }, renderer: identityOfFile(renderer) });
+  const earlier = context.drawings?.get(drawingKey);
+  const moved = text => text.replaceAll(earlier.folder, folder);
+  let ran;
+  if (earlier) {
+    cpSync(earlier.folder, folder, { recursive: true, mode: fsConstants.COPYFILE_FICLONE });
+    ran = { status: 0, stdout: moved(earlier.stdout), stderr: earlier.stderr };
+    writeFileSync(join(folder, 'overlay-request.json'), moved(readFileSync(join(folder, 'overlay-request.json'), 'utf8')));
+  } else {
+    writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
+    ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  }
   writeFileSync(join(folder, 'overlay-stdout.txt'), ran.stdout ?? '');
   writeFileSync(join(folder, 'overlay-stderr.txt'), ran.stderr ?? '');
   let answer = null;
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  if (!earlier) context.drawings?.set(drawingKey, { folder, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' });
   if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
