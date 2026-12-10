@@ -409,9 +409,30 @@ test('the Export route starts the accept workflow for the piece and the version 
 });
 
 test('an export run is read for the page: its step, its failures and the share link it made', async () => {
-  const { exportStatus, linkOf } = await import('../do-work/exporter.mjs');
+  const { exportStatus, workflowExporter, EXPORT_WORKFLOW } = await import('../do-work/exporter.mjs');
   assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'paused', waiting: [{ step: 'render' }], failed: [] }), { run: '1-2-w', status: 'paused', waiting: ['render'], failed: [], link: null });
   assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'failed', failed: [{ step: 'keep', error: 'refused' }] }).failed, ['keep: refused']);
-  assert.equal(linkOf('{"share":{"link":"https://example.test/s/abc?k=1"}}'), 'https://example.test/s/abc?k=1');
-  assert.equal(linkOf('{"nothing":"https://example.test/x"}'), null, 'only an answer that names a share has a share link');
+  const run = '/x/runs/1-2-workflow_accept-a-version-and-render-its-final';
+  const input = { database: 'd', piece: 'p', ref: hex('a') };
+  const url = 'https://example.test/share/abcd/key';
+  const share = { result: { structuredContent: { url } } };
+  let status = 'paused';
+  const calls = [];
+  const exporter = workflowExporter({ database: 'd', piece: 'p', call: async (_program, args) => {
+    calls.push(args);
+    if (args[0] === 'start') return `run ${run}\n`;
+    if (args[0] === 'runs') return JSON.stringify({ run, workflow: EXPORT_WORKFLOW, status, waiting: [], failed: [], answered: { share: '2026-12-10T12:00:00Z' } });
+    return JSON.stringify({ workflow: EXPORT_WORKFLOW, input, answers: { selected: { share: { answer: share } } } });
+  } });
+  await assert.rejects(exporter.start({ ref: 'main' }), /exact version/);
+  await assert.rejects(exporter.status('1-2-other'), /did not start/);
+  const started = await exporter.start({ ref: input.ref });
+  assert.equal((await exporter.status(started.run)).link, null);
+  assert.deepEqual(calls.map(args => args[0]), ['start', 'runs'], 'a running export needs only status');
+  status = 'completed';
+  assert.equal((await exporter.status(started.run)).link, url);
+  assert.deepEqual(JSON.parse(calls.at(-1)[2]), { sections: ['input'], limit: 1, answers: ['share'] });
+  input.ref = hex('b');
+  await assert.rejects(exporter.status(started.run), /different version/);
+  assert.equal(exportStatus({ status: 'completed' }, { url: 'https://example.test/help' }).link, null);
 });

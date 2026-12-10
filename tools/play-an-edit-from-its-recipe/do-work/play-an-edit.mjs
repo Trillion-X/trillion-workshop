@@ -367,7 +367,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
   const ask = hearing.ask ?? askDatabase;
-  const exporter = reads?.exporter ?? workflowExporter();
+  const exporter = reads?.exporter ?? workflowExporter({ database, piece });
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
