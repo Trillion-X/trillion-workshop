@@ -158,6 +158,10 @@ export function previewEdl(edl, crf = PREVIEW_CRF) {
   const shown = previewEncode(width, height, crf);
   const encode = { ...edl.encode, ...shown };
   delete encode.resolution;
+  // The preview's rate is its crf's: the final's encoder and rate (a VideoToolbox encoder at a target_bitrate, which ignores a crf,
+  // and the bit depth only that encoder takes) are the final's, never the preview's. Dec 9 2026: a 35 s vertical edit naming
+  // h264_videotoolbox at 40M rendered its 540p preview at 17.76 Mbps twice and was refused.
+  for (const key of ['video_encoder', 'target_bitrate', 'bit_depth']) delete encode[key];
   const factor = shown.height / height;
   const out = { ...edl, encode };
   if (factor === 1) return out;
