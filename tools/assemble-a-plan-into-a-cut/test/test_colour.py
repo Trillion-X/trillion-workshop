@@ -34,6 +34,18 @@ class OfCut(unittest.TestCase):
         self.assertEqual(why['colour'], 'record:setting:colour-target~format~acme-short-form')
         self.assertTrue(all(db == 'acme_for_who_runs_it' for db, _, _ in asked))
 
+    def test_a_log_encoded_original_kept_also_as_a_render_is_not_graded(self):
+        # Dec 9 2026: a scratch keeper kept an S-Log3 camera original's bytes as kind 'render'; it was left undecoded as graded
+        def run_sql(ask, sql, params):
+            if 'coach_settings' in sql:
+                return []
+            return [{'identity': IDS['C2979'], 'kind': 'footage', 'look': False, 'graded': '', 'transfer': 's-log3'},
+                    {'identity': IDS['C2979'], 'kind': 'render', 'look': False, 'graded': '', 'transfer': ''},
+                    {'identity': IDS['sep10-compare'], 'kind': 'render', 'look': False, 'graded': '', 'transfer': ''}]
+        _, graded, why = colour.of_cut(REQ, PLAN, IDS, run_sql)
+        self.assertEqual(graded, {'sep10-compare'})
+        self.assertIn('s-log3', why['not_graded'][IDS['C2979']])
+
     def test_a_request_may_override_never_must(self):
         tone, graded, why = colour.of_cut({**REQ, 'colour': {'target': {'median_L': 50}}, 'looks': {'graded': ['C2979']}}, PLAN, IDS, rows([]))
         self.assertEqual(tone, {'target': {'median_L': 50}})
