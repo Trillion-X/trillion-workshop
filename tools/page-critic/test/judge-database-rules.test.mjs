@@ -137,3 +137,42 @@ test('the rules may be read through a held connection, as a run\'s store names i
   assert.equal(report.held, true);
   assert.deepEqual(asked, [{ credential_name: 'rules-db-connection' }, 'speech-db']);
 });
+
+// A cut kept in Files is named by its identity and probed through the Files range server, never copied (t11, Dec 9 2026).
+test('a media file kept in Files is judged by its identity: its header is read through the range server, the role is handed in', { skip: !ffmpegHere }, async () => {
+  const { readFileSync } = await import('node:fs');
+  const { readMediaFile } = await import('../do-work/read-values-of-a-subject.mjs');
+  const heavy = make('kept-heavy.mp4', 'nullsrc=s=320x180:r=10:d=3,geq=random(1)*255:128:128', ['-crf', '0']);
+  const identity = '1f:' + 'ab'.repeat(32);
+  const bytes = readFileSync(heavy);
+  const asked = [];
+  const read = async (named, offset, length) => {
+    asked.push(named);
+    assert.equal(named, identity);
+    return { total: bytes.length, bytes: bytes.subarray(offset, Math.min(bytes.length, offset + length)) };
+  };
+  const [row] = await readMediaFile({ identity, role: 'preview', read });
+  assert.equal(row.name, identity);
+  assert.equal(row.role, 'preview');
+  assert.equal(row.height, 180);
+  assert.ok(row.mbps > 2);
+  assert.ok(asked.length > 1);
+  await assert.rejects(readMediaFile({ identity: 'not-an-identity', read }), /identity must be a Files identity/);
+});
+
+test('rules_of_kind judges every measured rule that reads that kind of subject, and an owner that keeps none refuses', { skip: !ffmpegHere }, async () => {
+  const heavy = make('kind-heavy.mp4', 'nullsrc=s=320x180:r=10:d=3,geq=random(1)*255:128:128', ['-crf', '0']);
+  const asked = [];
+  const readKind = rows => async (database, sql, params) => { asked.push([database, params]); assert.match(sql, /reads'->>'kind' = \$1/); return rows; };
+  const subjects = role => [{ kind: 'media-file', path: heavy, role }];
+  const rows = [{ id: 'grade_rule:preview', facts: JSON.stringify(PREVIEW) }];
+  const failing = await judgeNamedRules({ rules_of_kind: 'media-file', rules_in: 'rules-db', subjects: subjects('preview'), readRows: readKind(rows) });
+  assert.equal(failing.held, false);
+  assert.equal(failing.findings.length, 1);
+  assert.deepEqual(asked, [['rules-db', ['media-file']]]);
+  assert.equal((await judgeNamedRules({ rules_of_kind: 'media-file', rules_in: 'rules-db', subjects: subjects('final'), readRows: readKind(rows) })).held, true);
+  const none = await judgeNamedRules({ rules_of_kind: 'media-file', rules_in: 'rules-db', subjects: subjects('final'), readRows: readKind([]) });
+  assert.equal(none.held, false);
+  assert.match(none.problems[0], /keeps no measured grade_rule row that reads a media-file/);
+  await assert.rejects(judgeNamedRules({ rules_of_kind: 'media-file', rules: ['grade_rule:x'], rules_in: 'rules-db', subjects: [], readRows: readKind([]) }), /rules is required/);
+});
