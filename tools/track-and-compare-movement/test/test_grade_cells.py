@@ -93,6 +93,13 @@ class Grade(unittest.TestCase):
         with self.assertRaisesRegex(grade_cells.NotGraded, "lifted blacks"):
             self.run_grade(Owner(findings=[{"id": "recording-1", "outside": "black point L* 39.5 over 30 (lifted blacks)"}]))
 
+    def test_a_recording_graded_before_the_cut_is_refused_with_each_limit_it_is_outside(self):
+        # the grade owner names a recording graded at its source by the list of limits it is outside of (Dec 9 2026: the list
+        # ended the render stage with "sequence item 0: expected str instance, list found")
+        finding = {"against": "the recording's maker (graded before the cut)", "outside": ["black point L* 39.5 over 30", "chroma 4 under 6"]}
+        with self.assertRaisesRegex(grade_cells.NotGraded, r"graded before the cut\): black point L\* 39.5 over 30, chroma 4 under 6"):
+            self.run_grade(Owner(findings=[finding]))
+
     def test_with_no_owner_or_grade_false_the_edit_comes_back_as_it_came(self):
         def never():
             raise AssertionError("the owner is not asked")
