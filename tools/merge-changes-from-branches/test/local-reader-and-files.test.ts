@@ -6,11 +6,12 @@
 // (on-your-computer) runs here from this tree, and nothing outside the tree is run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runHere, runOp, type Io } from '../do-work/merge.ts';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
+import { openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
 import { startThrowaway, type Throwaway } from './database.ts';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -74,4 +75,30 @@ test('runHere runs an on-your-computer tool from this tree with its input on std
   assert.throws(() => runHere('tool:echo', { run: 'node ../outside.mjs' }, {}, tree), /not `node <a file in this Workshop>`/);
   assert.throws(() => runHere('tool:echo', { run: 'node echo.mjs --job {job}' }, {}, tree), /not `node <a file in this Workshop>`/);
   assert.throws(() => runHere('tool:echo', { run: 'python3 echo.py' }, {}, tree), /not `node <a file in this Workshop>`/);
+});
+
+// Measured Dec 9 2026: every plan and file of a merge was read through Files one process at a time, again on the next merge. A
+// file read once is kept by its identity in the caller's cache and checked against the identity each time it is read from it;
+// files asked together are read together, and one identity asked twice at once is read once.
+test('keptBytesHere reads each identity from Files once, together with the others asked, and from the cache after that', async () => {
+  const at = mkdtempSync(join(tmpdir(), 'merge-files-cache-'));
+  const bodies = ['one', 'two', 'three'].map(text => new TextEncoder().encode(text)), identities = bodies.map(body => makeHashCodeHexFromBytes(body));
+  const held = join(at, 'held.json'), asked = join(at, 'asked.log');
+  writeFileSync(held, JSON.stringify(Object.fromEntries(identities.map((identity, at) => [identity, ['one', 'two', 'three'][at]]))));
+  const reader = join(at, 'reader.mjs');
+  writeFileSync(reader, `import {readFileSync,writeFileSync,appendFileSync} from 'node:fs';let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{` +
+    `const a=JSON.parse(s);appendFileSync(${JSON.stringify(asked)},'start '+a.identity+'\\n');setTimeout(()=>{writeFileSync(a.out,JSON.parse(readFileSync(${JSON.stringify(held)},'utf8'))[a.identity]);appendFileSync(${JSON.stringify(asked)},'end '+a.identity+'\\n');process.stdout.write('{}\\n')},1500)})`);
+  const cache = openIdentityCache({ dir: join(at, 'cache'), budgetBytes: 1024 * 1024 });
+  const hooks = keptBytesHere(process.execPath, { reader, sender: reader, program: '/nowhere/live-namespace' }, cache);
+  const got = await Promise.all([...identities, identities[0]].map(identity => hooks.readBytes!(identity)));
+  assert.deepEqual(got.map(bytes => new TextDecoder().decode(bytes!)), ['one', 'two', 'three', 'one']);
+  const log = readFileSync(asked, 'utf8').split('\n').filter(Boolean);
+  assert.equal(log.filter(line => line.startsWith('start ')).length, 3, 'the identity asked twice at once was read once');
+  assert.ok(log.slice(0, 3).every(line => line.startsWith('start ')), 'the three files were all asked for before any was answered');
+  assert.deepEqual(await hooks.readBytes!(identities[1]), bodies[1]);
+  assert.equal(readFileSync(asked, 'utf8').split('\n').filter(line => line.startsWith('start ')).length, 3, 'the second read came from the cache');
+  // a cache file that no longer holds the identity's bytes is read again from Files
+  writeFileSync(join(at, 'cache', identities[2].replace(':', '_')), 'damaged');
+  assert.deepEqual(await hooks.readBytes!(identities[2]), bodies[2]);
+  assert.equal(readFileSync(asked, 'utf8').split('\n').filter(line => line.startsWith('start ')).length, 4);
 });

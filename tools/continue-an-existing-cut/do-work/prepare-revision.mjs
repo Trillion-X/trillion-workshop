@@ -7,7 +7,7 @@
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
@@ -405,14 +405,28 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
   const sent = { ...asked, spec, out: join(folder, 'drawn') };
-  writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
-  const ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
+  // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
+  // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
+  const drawingKey = jsonDigest({ request: { ...sent, out: null }, renderer: identityOfFile(renderer) });
+  const earlier = context.drawings?.get(drawingKey);
+  const moved = text => text.replaceAll(earlier.folder, folder);
+  let ran;
+  if (earlier) {
+    cpSync(earlier.folder, folder, { recursive: true, mode: fsConstants.COPYFILE_FICLONE });
+    ran = { status: 0, stdout: moved(earlier.stdout), stderr: earlier.stderr };
+    writeFileSync(join(folder, 'overlay-request.json'), moved(readFileSync(join(folder, 'overlay-request.json'), 'utf8')));
+  } else {
+    writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
+    ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  }
   writeFileSync(join(folder, 'overlay-stdout.txt'), ran.stdout ?? '');
   writeFileSync(join(folder, 'overlay-stderr.txt'), ran.stderr ?? '');
   let answer = null;
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  if (!earlier) context.drawings?.set(drawingKey, { folder, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' });
   if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
@@ -1349,6 +1363,24 @@ export function renderFinalOfRevision({ receiptFile, out }) {
   return { ...result, receipt: finalPath };
 }
 
+/**
+ * Refuse an edit that names a file by where it lives. Every file a version's edit uses (a source, a layer, a voice take, a look,
+ * words, a geometry table) is named by what its version's file map holds for it, a Files identity or the saved text itself, so
+ * the version renders the same from any folder on any computer. A name that is a file only on the computer that made the edit is
+ * refused with the field it is in.
+ */
+export function refuseFilesNamedByLocation(edit, resolveFile, heldNames) {
+  const bare = [];
+  const walk = (value, field) => {
+    if (typeof value === 'string') {
+      for (const [name] of namedFiles(value, resolveFile)) if (!resolveFile.identityOf(name) && !heldNames.has(name)) bare.push(`${field || 'edit'}: ${name}`);
+    } else if (Array.isArray(value)) value.forEach((item, at) => walk(item, `${field}[${at}]`));
+    else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) walk(inner, field ? `${field}.${key}` : key);
+  };
+  walk(edit, '');
+  if (bare.length) refuse(`The version names ${bare.length} file${bare.length === 1 ? '' : 's'} by where it lives, not by its Files identity in the version's file map, so it would not render the same elsewhere: ${[...new Set(bare)].slice(0, 8).join('; ')}. Keep each file in Files and name it by identity in the edit's version.`);
+}
+
 /** The names an edit holds replaced by where each is read: a stream address for a recording Files holds, a path for a saved table. */
 function withAddresses(value, resolveFile) {
   const walk = item => {
@@ -1377,7 +1409,8 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
   if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
   const { askDatabase } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
   const { openVersion } = await import('../../play-an-edit-from-its-recipe/do-work/play-an-edit.mjs');
-  const { renderEdl } = await import('../../media-composition/do-work/render-an-edit.mjs');
+  const { renderEdlAsync } = await import('../../media-composition/do-work/render-an-edit.mjs');
+  const { stopReading } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
   const asks = reads?.ask ?? askDatabase;
   const opened = await openVersion({ database, piece, ref, cache }, reads);
   try {
@@ -1389,9 +1422,10 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
     if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= thisRenderAtS)) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
     mkdirSync(join(out, 'render-work'), { recursive: true });
     const resolveFile = pathResolver(opened.editFile, opened.root, opened.remote);
+    refuseFilesNamedByLocation(opened.edit, resolveFile, new Set(Object.keys(opened.head.files ?? {})));
     const edl = withAddresses(opened.edit, resolveFile);
     const started = Date.now();
-    const rendered = renderEdl(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
+    const rendered = await renderEdlAsync(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
     const editIdentity = opened.head.editIdentity;
     const result = {
       protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: thing, kind: 'Video',
@@ -1408,7 +1442,10 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
     result.made = [{ file_identity: result.rendered.identity, kind: result.kind, piece: result.piece }];
     writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
     return { ...result, receipt: finalPath };
-  } finally { opened.stream?.stop(); }
+  } finally {
+    opened.stream?.stop();
+    if (!reads?.ask) stopReading();
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

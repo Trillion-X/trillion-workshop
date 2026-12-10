@@ -16,7 +16,7 @@
  * --preview true renders the budget size (540 rows, at most 2 Mbps) instead of the edit's own size.
  * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }; a preview adds mbps, preview: true, render_seconds.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -203,6 +203,28 @@ export function renderEdl(edl, output, { workdir, cwd } = {}) {
     throw new Error(`The edit could not be rendered: ${said.slice(-3).join(' ').slice(0, 2000)}`);
   }
   return { ...measureVideo(output), segments: edl?.spine?.segments?.length ?? 0 };
+}
+
+/**
+ * The same render with the event loop free. A caller that keeps a child running while it renders (the Files stream a version's
+ * recordings are read through, a database reader) must read that child's pipes: renderEdl blocks the loop in execFileSync, so
+ * a child that wrote more than a pipe holds (64 KB of stream log) stopped, and the render stopped waiting for its bytes with no
+ * error (Dec 9 2026: two renders of a version sat idle for 10 minutes after their first split).
+ */
+export function renderEdlAsync(edl, output, { workdir, cwd } = {}) {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { ...(cwd ? { cwd } : {}), stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-8000); });
+    child.on('error', fail);
+    child.on('close', code => {
+      if (code !== 0) {
+        const lines = said.split('\n').filter(line => line.trim() && !/^\s+at |^Node\.js v|^\s*\^+\s*$/.test(line));
+        return fail(new Error(`The edit could not be rendered: ${lines.slice(-3).join(' ').slice(0, 2000)}`));
+      }
+      try { done({ ...measureVideo(output), segments: edl?.spine?.segments?.length ?? 0 }); } catch (error) { fail(error); }
+    });
+  });
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {

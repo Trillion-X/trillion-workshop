@@ -18,6 +18,7 @@ program or broader execution authority.
 | `read-data/units.ts` | paths and rule patterns, `chooseRule` (kind, then `*`, then the shape default), `units` (content to unit map), identities, shard layout |
 | `read-data/ways.ts` | `mergeContent` (the N-way fold over a base and any number of sides), the ways (`map`, `sequence`, `set`, `lines`, `atomic`, `sum`, `precedence`, `derive`, `tool:<id>`), `together`, `fanIn`/`mergeByFanIn` (`max_parents`) |
 | `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road; run directly, it reads and keeps `1f:` bytes through the person's Files (live-namespace's kept-bytes-on-this-computer.mjs), runs an on-your-computer tool the engine answers with `how` (a `derive` unit's) here from this tree (`runHere`), and reads a transaction's answer under `rows` (the engine) or `statements` (the local reader) |
+| `test/read-once.test.ts`, `test/sql-reader.test.ts` | a merge reads each version row from the database once (a second merge of the same heads reads none), asks the heads', the base's, the rules' and the history's reads together, and the readers it keeps for the run answer requests asked together at the same time (Dec 9 2026: 101 to 113 s of a 156 to 230 s merge was reading) |
 | `read-data/history.ts` | version ids, the version graph (ancestors, best common ancestors), ref sources and globs, resolutions, unit diffs |
 | `read-data/names.json` | every ref prefix, default ref, rule row kind and meaning the operations use (DATA, so the source names no ref and no kind) |
 | `what-this-tool-does-and-how-to-run-it.json` | the tool card: input and output of every op |
@@ -29,6 +30,16 @@ program or broader execution authority.
 | `test/ways.test.ts` | adversarial edges: bytes never merged, `*` fallback, broken rules refused, ordered sequence vs commuting fields, merge of merges, sharding, fan-in bounds |
 | `workshop-imports.json` | the Workshop file this tool imports (the BLAKE3 identity owner) |
 | `moved-from.json` | where each file came from, with its identity |
+
+## Reads cross the network once
+
+Run directly (`node do-work/merge.ts`), the merge keeps this computer's SQL readers for the run (one connection each, up to
+`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With
+`--cache DIR --budget-mb N` (the folder and byte budget the caller's scratch-roots `caches` row declares) a version's row
+and the bytes of a `1f:` file are kept by their identity under DIR (live-namespace `local-identity-cache.mjs`; an identity names
+its value for ever, the least recently read values go first past the budget) and the derive tool is started with the same cache.
+Measured Dec 9 2026 on the Ethos forehand short, three heads of 430 KB each: 38 s of reading before, 10 s cold and 4.6 s with the
+cache full.
 
 The algebra is pure: rows, bytes and tools are reached only through the hooks the caller hands to `mergeContent`
 (`readBytes`, `keepBytes`, `callTool`, `mergeLines`). Run the tests with the Workshop export at
