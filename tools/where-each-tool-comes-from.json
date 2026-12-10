@@ -189,20 +189,21 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/build-a-linux-engine-archive",
-        "commit": "bd783734f0eb0c69a29d0ba8d0d2948a1522fc1d"
+        "commit": "80e4057baf10a891c3a57e7217c2e69ab09c578d"
       },
       "synced": true,
-      "copied_at_commit": "bd783734f0eb0c69a29d0ba8d0d2948a1522fc1d",
-      "copied_at_files_blake3": "5ec4724d74b75919f5e1d1790145af56f207dd2dcf9a4b96143f2679605ad0cf",
-      "closure_blake3": "364ac5be70b93c707b131d36f2ffa09049f214e8d6f958922a5eea55ff47aaf4",
+      "copied_at_commit": "80e4057baf10a891c3a57e7217c2e69ab09c578d",
+      "copied_at_files_blake3": "47a9cb4350b8a7122987c6d146ecc97da50a2c6642b9081b072be153d0865302",
+      "closure_blake3": "c3ab976f0044fa22d214bb79cfa9fa940eeaef8bde49e08def45e6a2037726fb",
       "needs_tools": [],
       "files": {
-        "README.md": "a235f54a5021fccf22b4d01a5445b12a760544e78669516e15430a8f52950b09",
-        "do-work/build-engine-archive.mjs": "75139bdfe0964f78c646329a9cccd1177f131c6f13aa3aaaf427c5928e879cdd",
-        "engine-archives.sql": "a8eb76f2b454d9c18c2815f9ceef1f9481672bcb0fa61cefa85ae985a5cfa3cc",
+        "README.md": "98d24aafbb256a0bad6cc4ed68ae98b3e5589465a1291d59300a6bfd1ba2d4c0",
+        "do-work/build-engine-archive.mjs": "38f0e9146a1fc037e9ff369c81edba2ede2a0a5f404841f9314013a0bbae9f6e",
+        "engine-archives.sql": "8f5a2774ad6624d355c7a7bbd6d94dc4a6ca3a4c475b98ae5dfc3944a5553c40",
         "kits/build-a-linux-engine-archive.json": "6adf8743e69cfb70f8a7e799e8b930feac1132abd93adfb4a2cd06ca7c680505",
         "test/build-engine-archive.test.mjs": "9bd621ad875c6b31154eb5daf9e90ac6720b36b72680193fc23a29bb0f6bb177",
-        "what-this-tool-does-and-how-to-run-it.json": "432659350ea7b32c8c592133712343483ee801ea470c74470448937d8f15fb19"
+        "test/the-engine-reads-each-answer.test.mjs": "162a04f50a7b2c4fd236110da402b97fbd2a354f092232ae0cb92d8c9ba1f359",
+        "what-this-tool-does-and-how-to-run-it.json": "d3512a6fc4e6f96e4a659a62ce308d453c96045f8af6371959255c7db8769f45"
       },
       "source": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
