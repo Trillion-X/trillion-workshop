@@ -462,7 +462,7 @@ function programSource(ws) {
   let result = null;
   if (typeof src === 'string' && isCode(ws)) {
     try {
-      result = { modules: requestsIn(src, { runtimeOnly: true, includeComputed: true }), programs: src.includes('child_process') ? programRequestsIn(src) : [] };
+      result = { modules: requestsIn(src, { runtimeOnly: true, includeComputed: true }), programs: src.includes('child_process') ? programRequestsIn(src, { commonJS: ws.endsWith('.cjs') }) : [] };
     } catch (error) {
       result = { modules: [], programs: [], refused: String(error.message ?? error).slice(0, 300) };
     }
