@@ -3,7 +3,7 @@
 // that runtime code imports is a need like a folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { FetchedCommit } from '../read-data/fetch-folder.ts';
@@ -189,4 +189,42 @@ test('a selected pointer cannot omit its own pinned static module target or sile
   const good = await add({project: accepted, tool:'root', from:{repo,path:'tools/root',commit,paths:[...paths,'do-work/helper.js']},prepare:false});
   assert.deepEqual(good.refused,[]);
   assert.equal(readFileSync(join(accepted,'root','do-work','helper.js'),'utf8'),'export const answer = 42;\n');
+});
+
+test('a fresh selected dependency cannot replace its pinned static module with a similarly named source', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('root'),
+    ...standInTool('helper'),
+    'tools/root/do-work/x.mjs': `import { answer } from ${q('../../helper/do-work/answer.js')};\nexport { answer };\n`,
+    'tools/helper/do-work/answer.js': 'export const answer = 42;\n',
+    'tools/helper/do-work/answer.ts': 'export const answer = 7;\n',
+  });
+  const registry = makeRegistry(repo, commit, ['root', 'helper']);
+  const registryPath = join(registry, 'tools-in-this-registry.json');
+  const data = JSON.parse(readFileSync(registryPath, 'utf8'));
+  const at = new FetchedCommit(scratch('selected-dependency-source'), repo, commit, 0, [repo]);
+  const paths = ['what-this-tool-does-and-how-to-run-it.json', 'do-work/x.mjs', 'do-work/answer.ts'];
+  const select = (selected: string[]) => {
+    data.tools.helper.paths = selected;
+    data.tools.helper.files_blake3 = at.folder('tools/helper', selected).files_blake3;
+    writeFileSync(registryPath, JSON.stringify(data) + '\n');
+  };
+  select(paths);
+  const rejected = emptyProject();
+  const bad = await add({project: rejected, tool: 'root', from: registry, prepare: false});
+  assert.deepEqual(bad.added, []);
+  assert.ok(bad.refused.some(one => one.why === 'import-target-missing' && one.missing_files?.includes('tools/helper/do-work/answer.js')), JSON.stringify(bad.refused));
+  assert.equal(existsSync(join(rejected, 'where-each-tool-comes-from.json')), false);
+  select([...paths, 'do-work/answer.js']);
+  const accepted = emptyProject();
+  const input = {project: accepted, tool: 'root', from: registry, prepare: false};
+  const good = await add(input);
+  assert.deepEqual(good.refused, []);
+  assert.equal(readFileSync(join(accepted, 'helper', 'do-work', 'answer.js'), 'utf8'), 'export const answer = 42;\n');
+  const record = join(accepted, 'where-each-tool-comes-from.json');
+  const before = readFileSync(record, 'utf8');
+  const again = await add(input);
+  assert.deepEqual(again.refused, []);
+  assert.deepEqual(again.added, []);
+  assert.equal(readFileSync(record, 'utf8'), before);
 });
