@@ -33,6 +33,10 @@ Both print one JSON line: `{"result": {...}}` or `{"error": "what to change"}`. 
 
 - **Choosing what to play.** The page has two lists, both read by `GET /versions.json` from the piece's own version rows (`ref_heads` and `versions`): "Line" (every ref of the piece, which follows its head) and "Version" (the saved versions, newest first, each with its editorial label and time). Choosing one opens the page on it: a ref as `/?ref=try/NAME`, a version as `/?ref=1f:...`. `tool:show-project-versions` (V2's page) lists a project folder's git history, not these rows, so it does not show a piece's versions; this page reads the one owner that does.
 
+## Parity: the preview shows what the renderer shows
+
+`node $D/parity-check.mjs --piece PIECE --database DB --cache DIR [--ref REF] [--swap A:B] [--threshold 0.97]` renders the whole spine once at the preview encode (picture only, removed when the check ends) and compares each segment's span with the played preview by SSIM. It prints `{"result": {passed, failed, lowest, spans: [{id, start, seconds, ssim, passed}]}}` and exits 3 when a span is under the threshold. `--swap A:B` plays segment B's source in segment A's place on the render side, so the check must fail on A and on no other span. A span that cannot be compared fails; it is never skipped. Measured Dec 9 2026 on the head of `main` of effortless-forehands-series-part-1: all 10 spans pass (lowest 0.981); with `--swap 05:03` only span 05 fails (0.908).
+
 ## Dry run: what a new version would do, before it is kept
 
 `--dry-run true` reads the head edit (`--parent`) and the candidate (`--edit`) and answers `{"result": {protocol: "edit-dry-run/1", empty, seconds, segments, operations, preview}}`. It renders nothing and writes nothing; read it, then keep the version.

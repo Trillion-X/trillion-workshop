@@ -26,7 +26,7 @@
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped.
  */
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,7 +147,9 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
       mkdirSync(dirname(file), { recursive: true });
       if (IDENTITY.test(text)) {
         // A table is read from Files once by its identity and shared by every head that holds it.
-        writeFileSync(file, await readSmall(text));
+        // Linked, not copied: every head that holds the table shares the one kept file (a head cost 8.3 MB of copies before).
+        await readSmall(text);
+        linkSync(join(cache, 'small', text.replace(':', '-')), file);
       } else writeFileSync(file, text);
     }
   }
@@ -212,6 +214,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
       timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started },
     },
     files,
+    recipe: { edit, root, resolveFile },
     preview: prepared.out,
     captionProxiesMade,
     stop: () => stream?.stop(),

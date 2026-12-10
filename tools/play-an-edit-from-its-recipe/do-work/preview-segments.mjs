@@ -41,11 +41,15 @@ function probe(file) {
   return Number(out.format?.duration);
 }
 
-/** Render one segment alone into `file`; the pieces video-compose makes are in a folder removed after. */
-function renderSegment(edl, segment, file, root, resolveFile) {
+/**
+ * Render the picture of `segments` (one segment, or the whole spine for a parity check) into `file`; the pieces video-compose
+ * makes are in a folder removed after.
+ */
+export function renderSpine(edl, segments, file, root, resolveFile) {
   const work = `${file}.work`;
   mkdirSync(work, { recursive: true });
-  const one = { encode: edl.encode, spine: { segments: [withStreamAddresses(segment, resolveFile)] } };
+  const one = { encode: edl.encode, spine: { segments: segments.map(segment => withStreamAddresses(segment, resolveFile)) } };
+  const label = segments.length === 1 ? `Segment ${segments[0].id}` : 'The whole spine';
   const started = Date.now();
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${file}.part.mp4`, '--workdir', work], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -53,7 +57,7 @@ function renderSegment(edl, segment, file, root, resolveFile) {
     child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
     child.on('close', code => {
       rmSync(work, { recursive: true, force: true });
-      if (code !== 0) return fail(new Error(`Segment ${segment.id} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
+      if (code !== 0) return fail(new Error(`${label} could not be rendered: ${said.trim().split('\n').slice(-2).join(' ')}`));
       // The picture alone: a segment's audio is a little longer than its frames (AAC padding), and the join would carry
       // that surplus into every later segment's time. The narration is laid on after the join.
       execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', `${file}.part.mp4`, '-map', '0:v', '-c:v', 'copy', '-an', file]);
@@ -153,7 +157,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   });
   const rendered = [];
   await inParallel(state.filter(item => !item.reused).map(item => async () => {
-    const seconds = await renderSegment(edl, segments[item.index], item.file, root, resolveFile);
+    const seconds = await renderSpine(edl, [segments[item.index]], item.file, root, resolveFile);
     rendered.push({ id: item.id, key: item.key, bytes: statSync(item.file).size, seconds });
   }), SEGMENTS_AT_ONCE);
 
