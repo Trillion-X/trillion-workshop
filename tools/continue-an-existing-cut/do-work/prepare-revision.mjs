@@ -437,6 +437,9 @@ function measureContact({ video, from, to, crop, pose }, label) {
     by: { program: SWING_CONTACT, identity: identityOfFile(SWING_CONTACT), engine: answer.result.engine } };
 }
 
+// The edit's fields that change only through their own operations: the picture (spine), the sound (audio_graph) and the overlays.
+const FIELDS_OF_THEIR_OWN_OPERATIONS = ['spine', 'audio_graph', 'video_overlays'];
+
 const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
   'replace-narration': {
@@ -751,6 +754,24 @@ const EDIT_OPERATIONS = {
       return { target: { overlay: at }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
     },
   },
+  /**
+   * Set one top-level field of the edit to a value (null removes it): any field the edit's readers take, such as safe_zone, the
+   * rectangle media-composition's safe-zone.mjs holds text and graphics inside. The picture, sound and overlay lists change
+   * only through their own operations. The value is read by the field's own reader when the revision renders (a safe_zone that
+   * is not a rectangle inside its frame refuses there), so this operation holds no copy of any field's shape.
+   */
+  'set-edit-field': {
+    fields: ['op', 'why', 'field', 'value'],
+    apply(edl, op, index) {
+      if (typeof op.field !== 'string' || !/^[a-z][a-z0-9_]*$/.test(op.field)) refuse(`ops[${index}].field must name one top-level field of the edit (lower case words joined by _).`);
+      if (FIELDS_OF_THEIR_OWN_OPERATIONS.includes(op.field)) refuse(`ops[${index}]: the edit's ${op.field} changes only through its own operations (${EDIT_OPERATION_KINDS.filter(kind => kind !== 'set-edit-field').join(', ')}).`);
+      if (op.value === undefined) refuse(`ops[${index}] needs value: the field's new value, or null to remove it.`);
+      const had = Object.hasOwn(edl, op.field), before = had ? clone(edl[op.field]) : null;
+      if (op.value === null ? !had : had && same(edl[op.field], op.value)) refuse(`ops[${index}] changes nothing in the edit's ${op.field}.`);
+      if (op.value === null) delete edl[op.field]; else edl[op.field] = clone(op.value);
+      return { target: { field: op.field }, before, after: op.value };
+    },
+  },
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
@@ -759,7 +780,7 @@ export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 export function applyEditOperations(base, ops, context = {}) {
   if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
   if (!Array.isArray(ops) || ops.length > MAX_OPERATIONS) refuse(`ops must list at most ${MAX_OPERATIONS} operations.`);
-  const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set();
+  const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set(), named = new Set();
   // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
   const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
   let added = 0;
@@ -770,7 +791,8 @@ export function applyEditOperations(base, ops, context = {}) {
     if (typeof op.why !== 'string' || !op.why.trim()) refuse(`ops[${index}] needs why: the correction it carries, in words.`);
     const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
-      : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay'] : [rows, change.target.narration, 'narration row'];
+      : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay']
+      : change.target.field !== undefined ? [named, change.target.field, 'field'] : [rows, change.target.narration, 'narration row'];
     if (key !== undefined) {
       if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
       seen.add(key);
@@ -783,11 +805,13 @@ export function applyEditOperations(base, ops, context = {}) {
     if (change.target.added) added += 1;
     changes.push({ index, op: op.op, why: op.why, ...change });
   });
-  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added }) };
+  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added, fields: named }) };
 }
 
 /** Measure that every span, narration row and other field no operation names is the same bytes, and the spans keep their order. */
 export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved = {}) {
+  // The top-level fields a set-edit-field operation names (moved.fields); every other field must be the same bytes.
+  const named = moved.fields ?? new Set();
   const now = new Map(edl.spine.segments.map(segment => [segment.id, segment]));
   const kept = base.spine.segments.filter(segment => !spans.has(segment.id)).map(segment => {
     const identity = identityOfEntry(segment);
@@ -819,10 +843,10 @@ export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved 
     if (identityOfEntry(overlaysAfter[index]) !== identity) refuse(`overlay ${index} changed though no operation names it.`);
     return [{ overlay: index, identity }];
   });
-  for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!['spine', 'audio_graph', 'video_overlays'].includes(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);
+  for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!FIELDS_OF_THEIR_OWN_OPERATIONS.includes(key) && !named.has(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);
   for (const key of new Set([...Object.keys(base.spine), ...Object.keys(edl.spine)])) if (key !== 'segments' && !equal(base.spine[key], edl.spine[key])) refuse(`spine.${key} changed though no operation names it.`);
   for (const key of new Set([...Object.keys(base.audio_graph ?? {}), ...Object.keys(edl.audio_graph ?? {})])) if (key !== 'narration' && !equal(base.audio_graph?.[key], edl.audio_graph?.[key])) refuse(`audio_graph.${key} changed though no operation names it.`);
-  return { spans: kept, narration, overlays: kept_overlays, fields: Object.keys(base).filter(key => !['spine', 'audio_graph', 'video_overlays'].includes(key)) };
+  return { spans: kept, narration, overlays: kept_overlays, fields: Object.keys(base).filter(key => !FIELDS_OF_THEIR_OWN_OPERATIONS.includes(key) && !named.has(key)) };
 }
 
 /** The cut's picture spans and narration placements in cut seconds, read from the edit: the timeline the edit step hands in. */
