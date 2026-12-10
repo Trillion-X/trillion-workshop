@@ -1519,6 +1519,24 @@
             }
           },
           {
+            "id": "a-main-line-moved",
+            "on": {
+              "fact": {
+                "kind": "something-changed",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "change": "moved"
+                }
+              }
+            },
+            "budget": {
+              "steps": 40,
+              "wall_ms": 3600000
+            }
+          },
+          {
             "id": "an-asked-run-row-changed",
             "on": {
               "fact": {
