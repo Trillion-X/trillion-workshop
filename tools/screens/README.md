@@ -98,3 +98,14 @@ Files under `web/src/workspace/`; the offer row `tool:screen-use-tool` (app-entr
 | File | Purpose |
 |------|---------|
 | `alone-page.tsx` | A screen shown alone (the Mac menu bar panel at `/menu-bar`, words in `src/alone-page.json`): one screen at a time with a back step, mounted through the same screen runner (`screen-runner.ts`) as the full page, so a screen made of screens (Home, the menu bar panel's Now) draws its pieces; an arranged screen fills the window and scrolls inside its panes. The host's own controls (shortcut, menu bar item, Set up this Mac) never share the window with the screen: they are the Settings Menu bar page (`settings-pages.tsx`), which the host opens in place by its address (`/settings?page=menubar&alone=1`, the Mac item's menu row), with Back. |
+
+## The guide page: every guide screen at one address (dec8-d6, Dec 9 2026)
+
+A guide screen is a row, never a page. `show/guide.html` loads `built/guide-boot.mjs` (from `show/guide-boot.ts`), which wears the Screen Look and loads `built/guide.mjs` (from `web/src/workspace/guide-page.ts`) through `load-screen.mjs`. The page reads the row its address names, `/pages/tool:screens/guide.html?row=<row id>`, from `native-screen-program.json`, and mounts the one guide renderer with that row's input; every other word of the address is the screen's own input (a decision's `id`). `show/owned-screen-links.ts` opens every guide row at that address, so the 14 guide offers, each a row in its owner's `part.json`, need no page of their own.
+
+| File | Purpose |
+|------|---------|
+| `guide-page.ts` (+ `guide-page.json`) | The guide page entry: `guideRowOf(address)` finds the guide row an address names; `mount` draws it with `guide-screens.tsx`, or the shared empty state when the address names no guide row. Words and the address shape are in `guide-page.json`. |
+| `guide-screens.tsx` | `mountGuideScreen`: one guide screen, its description read from `/work/api/screens/<name>` and drawn by the shared guide (`tools/ui/show/coss/guide.tsx`). |
+| `guide-screen.ts` | `guideScreen`: a guide drawn from a description built on each read, every action carrying its own work (Spaces, Community, Tours). |
+| `guide-refresh.mjs` | Reads a guide again when its answer says it expires. |

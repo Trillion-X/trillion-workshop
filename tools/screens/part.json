@@ -48,6 +48,15 @@
       {
         "file": "menu-bar-boot.mjs",
         "source": "show/menu-bar-boot.ts"
+      },
+      {
+        "file": "guide.mjs",
+        "source": "web/src/workspace/guide-page.ts",
+        "page": true
+      },
+      {
+        "file": "guide-boot.mjs",
+        "source": "show/guide-boot.ts"
       }
     ],
     "page_compiler": {

@@ -11,6 +11,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/use-your-tools-from-a-shell"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:preview-an-edit-by-its-changed-segments",
         "label": "Make a small preview of an edit, rendering only the segments that changed (runs on your computer)",
@@ -102,6 +110,14 @@
         "published-record"
       ],
       "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/use-your-tools-from-a-shell"
+        ],
         "kind": "ai-tool-descriptor",
         "id": "tool:play-an-edit-from-its-recipe",
         "label": "Show a person a piece's newest edit in their browser, following it as it changes (runs on your computer)",
@@ -137,12 +153,16 @@
             "port": {
               "type": "integer",
               "description": "Optional (add --port N): the port on this computer; any free one when left out."
+            },
+            "serve": {
+              "type": "boolean",
+              "description": "Optional (add --serve false): serve nothing; make that version's preview from the cache, answer its file and stop. A check measures this file when a cut is handed in as a version {piece, ref, version}, never an exported file."
             }
           }
         },
         "output_schema": {
           "type": "object",
-          "description": "The first line printed: {\"result\": {url, piece, ref, head, generation, segments, seconds, prepared, local_only, caption_proxies_made, timing_ms}} or {\"error\": \"what to change\"}. The server then keeps running until stopped; the url is the answer."
+          "description": "The first line printed: {\"result\": {url, piece, ref, head, generation, segments, seconds, prepared, local_only, caption_proxies_made, timing_ms}} or {\"error\": \"what to change\"}. The server then keeps running until stopped; the url is the answer. With --serve false: {\"result\": {preview, identity, bytes, piece, ref, version, generation, seconds, local_only, prepared, timing_ms}} (preview is the file in the cache, identity its BLAKE3) and the program ends."
         },
         "invoke": {
           "kind": "on-your-computer",

@@ -187,10 +187,16 @@ test('the place row runs through its export and refuses an empty request with th
   assert.match(answer.error, /No trading policy was given/);
 });
 
-test('each broker row holds only its own mode\'s credentials, the account read holds none; no row declares a records door; each export exists', async () => {
+test('each broker row holds only its own mode\'s credentials, the account read holds none, the Trading Center holds only the pursuit database it names; no row declares a records door; each export exists', async () => {
   const modules = { 'read-data/trading.mjs': await import('../read-data/trading.mjs'), 'read-data/account-board.ts': await import('../read-data/account-board.ts') };
   for (const { payload } of rows.records) {
     const mode = payload.id.includes('-live-') ? 'live' : 'paper';
+    if (payload.id === 'tool:show-my-trading-center') {
+      assert.deepEqual(payload.invoke.key, [{ secret_name_from_input: 'credential_name', fd: 3, only_when: { input: 'credential_name', present: true } }], payload.id);
+      assert.deepEqual(payload.invoke.run, ['node', '/opt/trading/read-data/show-my-trading-center.mjs'], payload.id);
+      assert.equal(payload.maker, 'maker:trading');
+      continue;
+    }
     if (payload.id === 'tool:read-my-trading-account-board') assert.equal(payload.invoke.key, undefined, payload.id);
     else assert.deepEqual(payload.invoke.key, [{ secret_name: `${mode}-broker-credentials`, fd: 4 }], payload.id);
     assert.equal(payload.invoke.records, undefined, `${payload.id} declares no records door`);

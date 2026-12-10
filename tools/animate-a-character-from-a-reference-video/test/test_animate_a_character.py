@@ -211,3 +211,49 @@ class CharacterTransformTests(unittest.TestCase):
                 a.encode(root, "24/1", out)
             self.assertEqual(out.read_bytes(), b"new derivative")
             self.assertEqual(list(root.glob(".character-*")), [])
+
+    def test_actual_encoded_frame_grid_and_variable_rate_refusal(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, variable, shifted = (root / name for name in
+                                         ("source.mp4", "variable.mp4", "shifted.mp4"))
+            common = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                      "testsrc2=size=64x48:rate=24:duration=0.5"]
+            subprocess.run(common + ["-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                     str(source)], check=True)
+            source_meta = a.probe(source)
+            grid = a.checked_frame_grid(source, source_meta)
+            self.assertEqual(grid["frames"], 12)
+            self.assertEqual(a.check_encoded_grid(source, grid, source_meta),
+                             (source_meta, 0.0))
+            # Drop an interior frame without resetting the timestamp grid.
+            subprocess.run(common + ["-vf", "select=not(eq(n\\,3))",
+                                      "-fps_mode", "vfr", "-c:v", "libx264",
+                                      "-pix_fmt", "yuv420p", str(variable)], check=True)
+            with self.assertRaisesRegex(a.Refusal, "frame timing|frame grid"):
+                a.checked_frame_grid(variable, a.probe(variable))
+            # A different rate is never accepted merely because frame counts agree.
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=64x48:rate=25", "-frames:v", "12",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(shifted)],
+                           check=True)
+            self.assertEqual(a.probe(shifted)[3], source_meta[3])
+            with self.assertRaisesRegex(a.Refusal, "output metadata"):
+                a.check_encoded_grid(shifted, grid, source_meta)
+
+    def test_failed_private_candidate_check_never_retains_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / "result.mp4"
+            def fail(candidate):
+                self.assertNotEqual(candidate, out)
+                self.assertTrue(candidate.exists())
+                self.assertFalse(out.exists())
+                raise a.Refusal("timing mismatch")
+            with patch.object(a.subprocess, "run",
+                              side_effect=lambda argv, **kw: Path(argv[-1]).write_bytes(b"candidate")):
+                with self.assertRaisesRegex(a.Refusal, "timing mismatch"):
+                    a.encode(root, "24/1", out, verify=fail)
+            self.assertFalse(out.exists())
+            self.assertEqual(list(root.glob(".character-*")), [])

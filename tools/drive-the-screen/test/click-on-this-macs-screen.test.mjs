@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clickInput, makeScreenDriver, makeScreenTools, screenSettings } from '../read-data/drive-the-screen.mjs';
+import { clickInput, clickOn, makeScreenDriver, makeScreenTools, screenSettings } from '../read-data/drive-the-screen.mjs';
 import { hardDenyList } from '../read-data/hard-deny.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -136,4 +136,35 @@ test('a deny-list refusal comes before the person\'s place is read or any progra
   refusedBy(await tools.drive(clickInput(settings, { action: 'click', app: 'System Settings', target: 'Screen & System Audio Recording', dry_run: true })), 'privacy-and-security-settings');
   assert.equal(placeRead, false);
   assert.equal(mac.reads.length, 0);
+});
+
+// An `open` with a `url` opens that web address in the app first (the Mac's own open -a), then brings the app to the front with
+// the captures before and after. Dec 10 2026, 12:20 AM CST: `open` only fronted Arc, whose front window showed another page, so
+// the one thing a caller could ask, "show this page", had no single action and would have been typed keystrokes.
+test('an open with a url opens that address in the app, then brings the app to the front; a rehearsal opens nothing', async () => {
+  const mac = pretend();
+  const opened = [];
+  const open = async (app, url) => { opened.push([app, url]); return { ok: true }; };
+  const answer = await clickOn(toolsOn(mac), settings, { action: 'open', app: 'Notes', url: 'http://127.0.0.1:8765/' }, { open });
+  assert.deepEqual(opened, [['Notes', 'http://127.0.0.1:8765/']]);
+  assert.deepEqual(answer.opened, { url: 'http://127.0.0.1:8765/', in: 'Notes', done: true });
+  assert.equal(answer.dispatched, true, JSON.stringify(answer));
+  assert.ok(answer.captures.before.blake3 && answer.captures.after.blake3);
+  const rehearsed = await clickOn(toolsOn(pretend()), settings, { action: 'open', app: 'Notes', url: 'https://example.com/a?b=1', dry_run: true }, { open });
+  assert.equal(opened.length, 1, 'a rehearsal opens nothing');
+  assert.deepEqual(rehearsed.opened, { url: 'https://example.com/a?b=1', in: 'Notes', done: false });
+});
+
+test('a url is only an http or https address with a host, only for an open, and a failed open says so before anything is fronted', async () => {
+  const never = async () => { throw new Error('nothing may be opened'); };
+  for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'x-apple.systempreferences:com.apple.preference.security', 'http://', 'not a url', 42]) {
+    const answer = await clickOn(toolsOn(pretend()), settings, { action: 'open', app: 'Notes', url }, { open: never });
+    assert.match(answer.error, /url must be/, `${url}: ${JSON.stringify(answer)}`);
+  }
+  const click = await clickOn(toolsOn(pretend()), settings, { action: 'click', app: 'Notes', target: 'New Note', url: 'https://example.com/' }, { open: never });
+  assert.match(click.error, /click does not take url/);
+  const mac = pretend();
+  const failed = await clickOn(toolsOn(mac), settings, { action: 'open', app: 'Notes', url: 'https://example.com/' }, { open: async () => ({ ok: false, error: 'no such app' }) });
+  assert.match(failed.error, /Opening https:\/\/example.com\/ in Notes did not finish: no such app/);
+  assert.equal(mac.acts.length, 0, 'the app is not fronted after a failed open');
 });

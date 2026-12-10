@@ -266,16 +266,69 @@
          "show/loading-mark/loading-mark-html.mjs",
          "show/loading-mark/stitch.ts",
          "show/thread-cover",
-         "show/scroll-thread/thread-geometry.mjs"
+         "show/scroll-thread/thread-geometry.mjs",
+         "show/button/button-variants.mjs",
+         "show/site-nav/site-nav-look.mjs",
+         "show/site-footer/site-footer-look.mjs",
+         "show/layer-diagram/layer-diagram.mjs",
+         "show/layer-diagram/graph-contract.json",
+         "show/layer-diagram/graph-contract.mjs",
+         "show/safe-error-card/sanitize-error-text.ts",
+         "show/source-citation/cited-passage-card.mjs",
+         "show/document-page",
+         "show/plan-card/plan-card-html.mjs",
+         "show/media-preview/picture-readiness.json",
+         "show/media-preview/picture-readiness.mjs",
+         "show/request/quiet-retry.json"
         ],
         "at": "/opt/parts/ui"
        },
        {
         "package": "screen-look",
         "paths": [
-         "show/sales-page.css"
+         "show/sales-page.css",
+         "show/plan-card-style.mjs",
+         "read-data/browser-chrome-colour.mjs"
         ],
         "at": "/opt/parts/screen-look"
+       },
+       {
+        "package": "write-a-post-for-each-place",
+        "paths": [
+         "read-data/escape-html.mjs"
+        ],
+        "at": "/opt/parts/write-a-post-for-each-place"
+       },
+       {
+        "package": "live-namespace",
+        "paths": [
+         "do-work/blake3.mjs"
+        ],
+        "at": "/opt/parts/live-namespace"
+       },
+       {
+        "packages": ["node_modules/class-variance-authority"],
+        "paths": [
+         "package.json",
+         "dist/index.mjs"
+        ],
+        "at": "/opt/node_modules/class-variance-authority"
+       },
+       {
+        "packages": ["node_modules/clsx"],
+        "paths": [
+         "package.json",
+         "dist/clsx.mjs"
+        ],
+        "at": "/opt/node_modules/clsx"
+       },
+       {
+        "packages": ["node_modules/tailwind-merge"],
+        "paths": [
+         "package.json",
+         "dist/bundle-mjs.mjs"
+        ],
+        "at": "/opt/node_modules/tailwind-merge"
        },
        {
         "packages": ["node_modules/@noble/hashes"],

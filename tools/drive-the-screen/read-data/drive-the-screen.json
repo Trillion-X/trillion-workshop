@@ -27,6 +27,7 @@
     "key_unknown": "{key} is not a key this Mac's key table knows.",
     "grant_needs": "Name the actions with --actions a,b or --all-actions, and --minutes.",
     "takes_not": "{action} does not take {name}.",
+    "open_failed": "Opening {url} in {app} did not finish: {error}",
     "too_many_steps": "{action} needs {count} steps, more than the {limit} this Mac allows.",
     "off_limits": "{app} is off limits to screen driving here ({what}). Ask the person to do this step themselves.",
     "parked": "The screen permissions file {file} could not be read ({why}), so nothing was written: writing would replace it with an empty one. Fix the file or move it aside.",
@@ -957,7 +958,7 @@
   },
   "click_actions": {
     "_what": "The four actions of tool:click-on-this-macs-screen (drive-the-screen.mjs clickOnThisMacsScreen), each one row of `actions` above: `drive` is that row, `target` whether a target is required, optional or none, `input` the one more input it takes (text or keys).",
-    "open": { "drive": "activate", "target": "none", "what": "Bring the named running app to the front." },
+    "open": { "drive": "activate", "target": "none", "accepts_url": true, "what": "Bring the named running app to the front. With a `url` (an http or https address), open that address in the app first, as the Mac's own open -a does." },
     "click": { "drive": "click", "target": "required", "what": "Click a thing in the named app, found by its accessibility label or role, or by a point from a fresh look." },
     "type": { "drive": "type", "target": "optional", "input": "text", "what": "Type text into the named app, after clicking the target when one is given." },
     "press_key": { "drive": "key", "target": "optional", "input": "keys", "what": "Press a key or a combination such as cmd+s or return in the named app." }

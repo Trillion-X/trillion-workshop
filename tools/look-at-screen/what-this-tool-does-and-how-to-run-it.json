@@ -24,6 +24,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}}}},
             "long_edge": {"type": "number", "minimum": 200, "maximum": 1600, "description": "Longest edge of each picture in pixels (at most 1600, the rules' own limit)"},
             "cursor": {"type": "boolean", "description": "Include the mouse pointer in the picture"}
           }
@@ -152,6 +153,7 @@
             "owner_name"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}}}},
             "owner_name": {
               "type": "string",
               "minLength": 1,

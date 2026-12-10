@@ -37,9 +37,19 @@ then the row, then the request's own `settings`.
 The answer is `{"result": {id, frames, duration_s, overlay, sound?, sfx_only?, timeline}}` or
 `{"result": {id, stills}}`. When the render is refused, the answer is `{"error": "..."}` and the exit code is 1.
 
+A spec for a vertical video names `safe_zone`: the rectangle the platforms the piece goes to leave clear of their own
+interface, in the shape an edit carries it (`{x0, x1, y0, y1, frame: {width, height}, rows}`, in the pixels of `frame`, scaled to
+the canvas; `continue-an-existing-cut` hands over the edit's own). Every box is placed inside it and inside the title-safe area. A
+`boxed_words` group wider than the zone is broken at its words into one-line boxes shown one after another, each from its first
+word's time; a box asked at `center_x` and `bottom` that reaches past the zone is moved just far enough to sit inside it. A
+`boxed_words` event with `drop_ending_comma: true` leaves the comma off a box's last word (one inside a box stays); without it the
+words are shown as given.
+
 A render stops and names the element in these cases:
 
-- an element leaves the title-safe area;
+- an element leaves the title-safe area or the spec's safe zone;
+- a caption word is too wide for a box of its own inside the zone;
+- an overlay video taller than wide places anything and its spec names no `safe_zone`;
 - the last frame still shows something;
 - the spec plays a sound the table does not hold;
 - a type is unknown.

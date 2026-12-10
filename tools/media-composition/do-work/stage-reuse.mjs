@@ -4,18 +4,20 @@
  * PURPOSE: Decides whether an existing render-stage output may be reused on --resume.
  * An output file alone is not proof it came from the current inputs: a changed EDL, input
  * file, or argument list would silently reuse a stale stage. So every stage that ff() writes
- * gets a sidecar `<out>.made-from.json` holding the identity of the exact ffmpeg argument list
- * plus the bytes of each input file. A stage is reusable only when that sidecar
- * exists and equals the identity computed now.
+ * gets its made-from record (content-identity made-from.mjs, the one format every tool writes): its recipe is the identity of
+ * the exact ffmpeg argument list plus the bytes of each input file, its inputs those files by identity, its output the stage's
+ * own bytes. A stage is reusable only when that record is valid for its bytes and its recipe equals the identity computed now.
  *
  * Kept as its own module (not inside video-compose.mjs) because video-compose.mjs runs its CLI
  * at import time, so it cannot be imported by tests.
  */
-import { closeSync, existsSync, fstatSync, openSync, readSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { makeHashCodeHasher, makeHashCodeHexFromBytes, makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
+import { forgetMadeFrom, readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 
-const sidecarOf = out => `${out}.made-from.json`;
+// The program named as the maker of every stage it writes.
+export const STAGE_TOOL = 'media-composition:video-compose';
 
 /** Bounded source reads. A chunk is consumed before the reusable buffer advances. */
 export function* stageInputChunks(path, chunkBytes = 1024 * 1024) {
@@ -85,6 +87,11 @@ export function createStageHashSession({ maxEntries = 64, chunkBytes = 1024 * 10
 
 /** Identity of exact arguments and input bytes, including ordered image-pattern inputs. */
 export function stageIdentity(args, hashSession = null) {
+  return stageBinding(args, hashSession).identity;
+}
+
+/** {identity, inputs: [{path, bytes}]}: the stage identity and each input file it binds, by the BLAKE3 of its bytes. */
+export function stageBinding(args, hashSession = null) {
   const inputs = [];
   const binding = new Set();
   const keep = path => {
@@ -126,33 +133,27 @@ export function stageIdentity(args, hashSession = null) {
       binding.delete(arg);
     }
   });
-  return makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ args, inputs })));
-}
-
-/** The BLAKE3 identity of the bytes `out` holds now, read in bounded chunks (the same owner as the inputs). */
-function outputIdentity(out) {
-  return makeHashCodeHexFromChunks(stageInputChunks(out));
+  return { identity: makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ args, inputs }))), inputs };
 }
 
 /**
- * Write the sidecar for `out`: the recipe identity (`identity`, the args and input bytes that made it) and the BLAKE3 of
- * the output bytes (`output`). Pass identity null before a run so a failed run cannot leave a sidecar vouching for the
- * clobbered file.
+ * Record what made `out`: `binding` is stageBinding(args) taken before the stage ran (its recipe and inputs). Pass null before a
+ * run so a failed run cannot leave a record vouching for the clobbered file.
  */
-export function markStage(out, identity) {
-  const made = identity === null ? { identity } : { identity, output: outputIdentity(out) };
-  writeFileSync(sidecarOf(out), JSON.stringify(made) + '\n');
+export function markStage(out, binding) {
+  if (binding === null) { forgetMadeFrom(out); return; }
+  recordMadeFrom(out, { tool: STAGE_TOOL, recipe: binding.identity,
+    inputs: binding.inputs.map(({ path, bytes }) => ({ identity: bytes, path })) });
 }
 
 /**
- * True only when `out` is non-empty, its sidecar identity equals the identity of these exact args and inputs now, and its
- * bytes still hash to the sidecar's `output` (a damaged or swapped output is never reused).
+ * True only when `out` is non-empty, its made-from record is valid for its bytes (a damaged or swapped output is never reused),
+ * and the record's recipe equals the identity of these exact args and inputs now.
  */
 export function reusable(out, args, hashSession = null) {
   try {
-    const made = JSON.parse(readFileSync(sidecarOf(out), 'utf8'));
-    return statSync(out).size > 0 && typeof made.identity === 'string' && made.identity === stageIdentity(args, hashSession)
-      && typeof made.output === 'string' && made.output === outputIdentity(out);
+    const made = readMadeFrom(out);
+    return statSync(out).size > 0 && made !== null && made.recipe === stageIdentity(args, hashSession);
   } catch {
     return false;
   }

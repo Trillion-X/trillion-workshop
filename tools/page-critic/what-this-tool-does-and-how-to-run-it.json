@@ -16,9 +16,13 @@
       "trillion-workshop/check-every-screen-at-every-width",
       "trillion-workshop/content-identity",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/plan-tasks-and-todo-lists",
       "trillion-workshop/process-session",
       "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:critique-a-public-page",
@@ -105,6 +109,8 @@
      }
     },
     "invoke": {
+     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
+     "max_run_ms": 900000,
      "kind": "container",
      "files": {
       "package_files": [
@@ -244,9 +250,13 @@
       "trillion-workshop/check-every-screen-at-every-width",
       "trillion-workshop/content-identity",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/plan-tasks-and-todo-lists",
       "trillion-workshop/process-session",
       "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:ask-the-design-judges-about-a-page",
@@ -338,6 +348,8 @@
      }
     },
     "invoke": {
+     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
+     "max_run_ms": 900000,
      "kind": "on-your-computer",
      "get_it": [
       "clone the Workshop repository (package.json repository.url)",
@@ -372,9 +384,13 @@
       "trillion-workshop/check-every-screen-at-every-width",
       "trillion-workshop/content-identity",
       "trillion-workshop/headless-browser",
+      "trillion-workshop/live-namespace",
+      "trillion-workshop/plan-tasks-and-todo-lists",
       "trillion-workshop/process-session",
       "trillion-workshop/run-sql-in-my-database",
-      "trillion-workshop/running-programs"
+      "trillion-workshop/running-programs",
+      "trillion-workshop/use-your-tools-from-a-shell",
+      "trillion-workshop/workflows"
     ],
     "kind": "ai-tool-descriptor",
     "id": "tool:keep-page-words",
@@ -474,6 +490,7 @@
      }
     },
     "invoke": {
+     "programs": {"chrome-headless-shell":{"fetch":{"macos-aarch64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip","version":"153.0.8010.12","archive":"zip","blake3":"f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a","executable":"chrome-headless-shell-mac-arm64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"},"linux-x86_64":{"url":"https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip","version":"153.0.8010.12","archive":"zip","blake3":"abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47","executable":"chrome-headless-shell-linux64/chrome-headless-shell","checked_against":"https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"}}}},
      "kind": "container",
      "max_run_ms": 60000,
      "may_reach": [],

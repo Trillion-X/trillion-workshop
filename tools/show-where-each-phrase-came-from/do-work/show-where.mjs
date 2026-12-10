@@ -16,7 +16,7 @@ import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { credentialFor, doorFor, speakAsInstalledSite, engineClient, opWhole, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
+import { credentialFor, doorOfThisCommand, speakAsInstalledSite, engineClient, opWhole, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
 import { askTheReader, sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const say = (message, status) => new CommandError(message, { status });
@@ -58,7 +58,7 @@ export async function main(stdin = process.stdin, print = line => process.stdout
   }
   speakAsInstalledSite();
   const credential = await credentialFor();
-  const client = engineClient({ door: doorFor({ credential }), credential });
+  const client = engineClient({ door: doorOfThisCommand({ credential }), credential });
   print(JSON.stringify(await showWhere({ input, runTool: runToolOn(client) })));
 }
 

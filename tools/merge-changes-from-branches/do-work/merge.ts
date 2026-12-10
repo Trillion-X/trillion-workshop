@@ -33,7 +33,10 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, normalize } from 'node:path';
+import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
+import { identityCacheHere, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
+import { pooledReaders } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { fileURLToPath } from 'node:url';
 import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -49,12 +52,17 @@ const NAMES = JSON.parse(readFileSync(new URL('../read-data/names.json', import.
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 export type SqlRequest = { database: string; sql?: string; params?: Json[]; statements?: { sql: string; params?: Json[] }[]; then?: 'commit' | 'rollback' };
+export type CacheOptions = { dir: string; budgetBytes: number };
 export type SqlAnswer = { columns?: string[]; rows: Row[]; row_count?: number };
 export type Io = {
   sql: (request: SqlRequest) => Promise<SqlAnswer>;
   callTool?: (tool: string, input: Json) => Promise<ToolAnswer>;
   readBytes?: Hooks['readBytes'];
   keepBytes?: Hooks['keepBytes'];
+  /** Opens the connections later reads will ask together, before they are asked (the pool of readers' warm). */
+  warm?: (database: string) => void;
+  /** The local identity cache (live-namespace local-identity-cache.mjs): a version is read from the database once, by its id. */
+  cache?: { get: (key: string) => Uint8Array | null; put: (key: string, bytes: Uint8Array) => void };
 };
 export type Answer = {
   status: 'done' | 'same' | 'stale' | 'refused' | 'conflicted';
@@ -86,7 +94,14 @@ async function read(io: Io, database: string, sql: string, params: Json[] = []):
 /** One transaction (invariant 1); answers each statement's rows. A committed batch the database refuses is rolled back and the
  *  sql tool fails the call with the database's words, so a refusal reaches the caller as the call's error. */
 async function transaction(io: Io, database: string, statements: { sql: string; params?: Json[] }[]): Promise<Row[]> {
-  return (await io.sql({ database, statements, then: 'commit' })).rows;
+  // The engine's run of the SQL tool answers each statement under `rows`; the local reader (sql_here.py --lines) under
+  // `statements`, its own documented shape. Reading only `rows` made every write that went through the local reader answer
+  // "refused" after it had committed (Dec 9 2026: a record, a branch and a merge each wrote and then answered
+  // "(intermediate value) is not iterable" or "Cannot read properties of undefined (reading 'length')").
+  const answer = await io.sql({ database, statements, then: 'commit' }) as SqlAnswer & { statements?: Row[] };
+  const each = answer.rows ?? answer.statements;
+  if (!Array.isArray(each)) throw new Error('The SQL tool answered the transaction with neither rows nor statements.');
+  return each;
 }
 
 /** Replaces `$name` placeholders in DATA SQL (a check's spec) with numbered parameters after `offset`. */
@@ -214,11 +229,27 @@ function graphReader(io: Io, database: string) {
   };
 }
 
+/** The versions' rows by id. A version's id is the hash of what it holds, so a row read once is kept in the local identity cache
+ *  (when the caller gave one) and never crosses the network again; the rows not held are read together in one statement. */
 async function readVersions(io: Io, database: string, ids: string[]): Promise<Map<string, Version & Row>> {
-  if (ids.length === 0) return new Map();
-  const rows = await read(io, database, `select id, thing, kind, content, parents, generation, made_by, made_by_run, note, open_conflicts
-    from public.versions where id = any($1::text[])`, [[...new Set(ids)]]);
-  return new Map(rows.map(row => [row.id, row as Version & Row]));
+  const found = new Map<string, Version & Row>();
+  const unread: string[] = [];
+  for (const id of new Set(ids)) {
+    const held = io.cache?.get(`version-${database}-${id}`);
+    let row: (Version & Row) | null = null;
+    if (held) { try { row = JSON.parse(Buffer.from(held).toString('utf8')); } catch { row = null; } }
+    if (row?.id === id) found.set(id, row); else unread.push(id);
+  }
+  if (unread.length === 0) return found;
+  // One statement for each row: a row is a few hundred KB and one connection carries about 0.1 MB a second to a far server
+  // (measured Dec 9 2026), so rows asked together are carried on the readers' separate connections at the same time.
+  const rows = (await Promise.all(unread.map(id => read(io, database, `select id, thing, kind, content, parents, generation, made_by,
+    made_by_run, note, open_conflicts from public.versions where id = $1`, [id])))).flat();
+  for (const row of rows) {
+    found.set(row.id, row as Version & Row);
+    io.cache?.put(`version-${database}-${row.id}`, Buffer.from(JSON.stringify(row)));
+  }
+  return found;
 }
 
 type Rules = { merge: (kind: string) => { rule: Rule; id: string | null }; ref: (kind: string, ref: string) => (Row & { id: string })[] };
@@ -226,10 +257,9 @@ type Rules = { merge: (kind: string) => { rule: Rule; id: string | null }; ref: 
 /** The rule rows for a kind, owner database first, then each database in `rules_from` (the agency). */
 async function readRules(io: Io, database: string, rulesFrom: string[] = [], ownerRules?: Row[]): Promise<Rules> {
   const layers: Row[][] = ownerRules ? [ownerRules] : [];
-  for (const db of ownerRules ? rulesFrom : [database, ...rulesFrom]) {
-    layers.push(await read(io, db, `select id, kind, head, facts from public.things where kind = any($1::text[]) and state <> 'retired'
-      order by id`, [[NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]));
-  }
+  layers.push(...await Promise.all((ownerRules ? rulesFrom : [database, ...rulesFrom]).map(db => read(io, db,
+    `select id, kind, head, facts from public.things where kind = any($1::text[]) and state <> 'retired' order by id`,
+    [[NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]))));
   return {
     merge: kind => {
       const rows = layers.map(layer => layer.filter(row => row.kind === NAMES.rule_kinds.merge));
@@ -485,9 +515,14 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
       }
     }
   } else if (ask.content !== undefined) {
+    // A step that took content from an earlier step's answer and found none hands in null or nothing; that is refused by name
+    // here, never walked (Dec 10 2026: "Cannot convert undefined or null to object" told the caller nothing).
+    if (ask.content === null || typeof ask.content !== 'object' || Array.isArray(ask.content)) {
+      throw new Error(`record's content must be an object (the version's content); it is ${ask.content === null ? 'null' : Array.isArray(ask.content) ? 'a list' : typeof ask.content}. A step that fills it from an earlier step's answer got none.`);
+    }
     content = ask.content;
   } else {
-    throw new Error('record needs content or set.');
+    throw new Error('record needs content or set: a step that fills content from an earlier step\'s answer got none.');
   }
   const review = ask.note?.review;
   if (review !== undefined) {
@@ -642,6 +677,7 @@ function withMembers(rule: Rule): Rule {
 async function opMerge(ask: Ask, io: Io): Promise<Answer> {
   const { database, thing, into, by } = ask;
   const froms: string[] = [...new Set<string>(ask.from ?? [])].filter(from => from !== into);
+  io.warm?.(database);
   const states = await readRefs(io, database, thing, [into, ...froms]);
   const intoState = states.get(into)!;
   const answer = (more: Partial<Answer>): Answer => ({ status: 'done', thing, ref: into, ...more });
@@ -654,11 +690,11 @@ async function opMerge(ask: Ask, io: Io): Promise<Answer> {
   const arrived = froms.filter(from => states.get(from)!.head);
   const heads = [...(intoState.head ? [intoState.head] : []), ...arrived.map(from => states.get(from)!.head!)];
   if (arrived.length === 0) return answer({ status: 'same', version: intoState.head, sequence: intoState.sequence, skipped: froms });
+  // The history and the rule rows read nothing of each other, so they are read at the same time.
   const history = graphReader(io, database);
-  await history.reach(heads);
+  const [, rules] = await Promise.all([history.reach(heads), readRules(io, database, ask.rules_from)]);
   const { graph, kinds } = history;
   const joined = tips(graph, heads);
-  const rules = await readRules(io, database, ask.rules_from);
   const kind = kinds.get(joined[0])!;
   const common = { io, database, thing, ref: into, kind, by, run: ask.run ?? null, why: ask.why, rules, froms: arrived, state: intoState, lock: ask.$retried === true };
   if (intoState.head && joined.length === 1 && joined[0] === intoState.head) return answer({ status: 'same', version: intoState.head, sequence: intoState.sequence });
@@ -672,8 +708,16 @@ async function opMerge(ask: Ask, io: Io): Promise<Answer> {
     ...[...arrived].sort().map(from => states.get(from)!.head!).filter(head => joined.includes(head))];
   const parents = [...new Set(ordered)];
   const refOf = (head: string) => (head === intoState.head ? into : [...arrived].sort().find(from => states.get(from)!.head === head)!);
-  const resolved = (await read(io, database, `select id from public.versions where thing = $1 and parents @> $2::text[] and parents <@ $2::text[]
-      and open_conflicts = 0 and coalesce((note ->> 'virtual')::boolean, false) = false order by id limit 1`, [thing, parents]))[0];
+  // The heads' own rows (the biggest read of a merge) and the rows of their best common ancestors are read while the question
+  // whether these heads were merged and resolved before is asked: none of the three waits for another.
+  const bases = history.basesOf(parents);
+  const [resolvedRows, headVersions, baseVersions] = await Promise.all([
+    read(io, database, `select id from public.versions where thing = $1 and parents @> $2::text[] and parents <@ $2::text[]
+      and open_conflicts = 0 and coalesce((note ->> 'virtual')::boolean, false) = false order by id limit 1`, [thing, parents]),
+    readVersions(io, database, parents),
+    bases.then(found => readVersions(io, database, found.bases)),
+  ]);
+  const resolved = resolvedRows[0];
   if (resolved) {
     const found = (await readVersions(io, database, [resolved.id])).get(resolved.id)!;
     if (ask.dry_run) return answer({ version: found.id, parents, dry_run: true, resolved: true });
@@ -683,8 +727,8 @@ async function opMerge(ask: Ask, io: Io): Promise<Answer> {
   const memberConflicts: Conflict[] = [];
   const mergeRule = rules.merge(kind);
   const hooks = hooksFor(io, database, rules, made, memberConflicts);
-  const first = await history.basesOf(parents);
-  const contents = await readVersions(io, database, [...parents, ...first.bases]);
+  const first = await bases;
+  const contents = new Map([...headVersions, ...baseVersions]);
   const virtualConflicts: Conflict[] = [];
   const baseOf = async (heads: string[], depth = 0): Promise<Json | undefined> => {
     const best = depth === 0 ? first.bases : (await history.basesOf(heads)).bases;
@@ -868,7 +912,11 @@ const OPS: Record<string, (ask: Ask, io: Io) => Promise<Answer>> = {
 };
 
 /** Runs one operation. */
-export async function runOp(ask: Ask, io: Io): Promise<Answer> {
+export async function runOp(given: Ask, io: Io): Promise<Answer> {
+  // An optional input that arrives as null is not given (Dec 10 2026: workflow:keep-a-thing's record step binds set, ref, run,
+  // expected and note with omit_if_missing and the tool received null; Object.entries(null) refused every keep with "Cannot
+  // convert undefined or null to object"). `parent` is not in this list: a null parent says the version has none.
+  const ask = Object.fromEntries(Object.entries(given).filter(([key, value]) => value !== null || !NAMES.optional_inputs.includes(key))) as Ask;
   const op = OPS[ask.op];
   if (!op) throw new Error(`op must be one of ${Object.keys(OPS).join(', ')}.`);
   if (typeof ask.by !== 'string' || ask.by === '') throw new Error('by (who acts) is needed.');
@@ -892,9 +940,24 @@ export async function runOp(ask: Ask, io: Io): Promise<Answer> {
  * own: TOOL_CALL_COMMAND holds it as a JSON list (the program and its first words, before the tool id), the tool's input
  * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. When this computer's run-sql settings
  * name a local SQL reader (`localReader`), the SQL runs on this computer through it and no engine is asked (code on this computer
- * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND.
+ * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND. Kept bytes are read and kept through the person's
+ * own Files on this computer (live-namespace's kept-bytes-on-this-computer.mjs), so a `lines` unit over `1f:` identities merges
+ * instead of conflicting for want of a reader. A tool the engine answers is run on the caller's own computer (`how`, an
+ * on-your-computer tool such as a `derive` unit's) is run here, from this Workshop tree, with its input on stdin
+ * (`runHere`).
+ *
+ * Reads cross the network once (Dec 9 2026: a merge of the Ethos forehand short spent 101 to 113 s of 156 to 230 s reading). The
+ * SQL readers are kept for the run, one connection each, up to names.json reader_pool answering at once; the merge asks the
+ * reads that do not depend on each other together. A version's row and the bytes of a `1f:` file are kept by their identity in
+ * this computer's identity cache (live-namespace local-identity-cache.mjs identityCacheHere: the folder and byte budget of the
+ * run-sql settings' identity_cache, rendered from the scratch-roots caches row, so no caller passes or forgets them) and read
+ * from it next time; the derive tool reads the same setting.
  */
-export function engineIo(home: string = userInfo().homedir): Io {
+export function engineIo(
+  home: string = userInfo().homedir,
+  cache: CacheOptions | null = identityCacheHere(home),
+  keptBytes?: Pick<Io, 'readBytes' | 'keepBytes'>,
+): Io {
   const given = process.env.TOOL_CALL_COMMAND;
   const command: unknown = given ? JSON.parse(given) : null;
   if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
@@ -906,24 +969,49 @@ export function engineIo(home: string = userInfo().homedir): Io {
     const text = done.stdout.toString('utf8');
     const start = text.indexOf('{');
     if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
-    return JSON.parse(text.slice(start)).result;
+    const answer = JSON.parse(text.slice(start));
+    return answer.result === undefined && answer.how !== undefined ? runHere(tool, answer.how, input) : answer.result;
   };
+  // The readers answer one request per line (sql_here.py --lines) and keep their connection, so a merge opens each once and not
+  // once per read; up to names.json reader_pool of them answer the reads a merge asks together (readers are started when asked).
   const reader = localReader(home);
-  // The reader answers one request per line (sql_here.py --lines): {"result"} or {"error", "exit"} on one line.
-  const read = (request: Json) => {
-    const [readerProgram, ...readerWords] = reader as string[];
-    const done = spawnSync(readerProgram, readerWords, { input: JSON.stringify(request) + '\n', maxBuffer: 1 << 28 });
-    const line = done.stdout.toString('utf8').split('\n').find(text => text.trim().startsWith('{'));
-    const answer = line === undefined ? null : JSON.parse(line) as Row;
-    if (done.status !== 0 || !answer || answer.error !== undefined) {
-      throw new Error(`tool:run-sql-in-my-database failed: ${answer?.error ?? (done.stderr.toString('utf8').trim() || text.trim())}`);
-    }
-    return answer.result;
-  };
+  const ask = reader ? pooledReaders(reader, NAMES.reader_pool) : null;
+  const identities = openIdentityCache(cache);
+  const bytes = keptBytes ?? keptBytesHere(null, undefined, identities);
   return {
-    sql: async request => (reader ? read(request as Json) : call('tool:run-sql-in-my-database', request as Json)),
+    sql: async request => {
+      if (!ask) return call('tool:run-sql-in-my-database', request as Json);
+      const answer = await ask(request as Json);
+      if (answer.exit_code !== 0) throw new Error(`tool:run-sql-in-my-database failed: ${answer.error}`);
+      return answer.result as SqlAnswer;
+    },
     callTool: async (tool, input) => call(tool, input) as ToolAnswer,
+    warm: ask ? database => ask.warm({ database, sql: 'select 1 as warm' }) : undefined,
+    cache: identities,
+    ...bytes,
   };
+}
+
+/** This Workshop tree: tools/<tool>/do-work/ is two folders below it. */
+export const WORKSHOP_TREE = fileURLToPath(new URL('../../../', import.meta.url));
+
+/**
+ * Run here a tool the engine answered with `how` (an on-your-computer tool: the engine holds no code to run it, the caller
+ * does). Its `run` must be `node <a file in this Workshop tree>` with no placeholder: the input goes on stdin, the answer is
+ * the last JSON line on stdout (its `result`, when it has one). Anything else is refused by name, never guessed.
+ */
+export function runHere(tool: string, how: Json, input: Json, tree: string = WORKSHOP_TREE): Json {
+  const run = (how as Row)?.run;
+  const words = typeof run === 'string' ? run.trim().split(/\s+/) : [];
+  const file = words.length === 2 && words[0] === 'node' && !/[{}]/.test(words[1]) && !isAbsolute(words[1]) ? normalize(join(tree, words[1])) : null;
+  if (!file || !file.startsWith(normalize(tree))) {
+    throw new Error(`${tool} runs on the caller's computer, but its run (${JSON.stringify(run)}) is not \`node <a file in this Workshop>\` taking its input on stdin.`);
+  }
+  const done = spawnSync(process.execPath, ['--no-warnings', file], { input: JSON.stringify(input), maxBuffer: 1 << 28, encoding: 'utf8' });
+  const line = (done.stdout || '').trim().split('\n').reverse().find(text => text.trim().startsWith('{'));
+  if (done.status !== 0 || line === undefined) throw new Error(`${tool} failed here: ${(done.stderr || done.stdout || '').trim().slice(-400) || `exit ${done.status}`}`);
+  const answer = JSON.parse(line) as Row;
+  return (answer.result ?? answer) as Json;
 }
 
 /** The run-sql tool's computer settings file, in the OS account's own home (its passwd entry), never $HOME: a run the engine
@@ -971,6 +1059,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ask = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   try {
     const argumentsGiven = process.argv.slice(2);
+    const door = argumentsGiven[0] === '--door';
     if (argumentsGiven.length > 1 || (argumentsGiven.length === 1 && argumentsGiven[0] !== '--door')) {
       throw new Error('Run with --door for the handed descriptor, or no arguments for the configured local command.');
     }

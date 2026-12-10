@@ -28,6 +28,7 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["open-a-local-app"],"properties":{"open-a-local-app":{"type":"object","description":"Open one app you choose on this Mac and hand it a link or text to start with.","required":["app"],"properties":{"app":{"type":"string","description":"An app's bundle identifier"}}}}},
             "app": {
               "type": "string",
               "maxLength": 80,

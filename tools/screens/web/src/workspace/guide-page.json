@@ -1,0 +1,11 @@
+{
+  "_what": "The one page every guide screen opens at (show/guide.html, entry guide-page.ts). `page` is its address, `row` the address word naming the offered row (native-screen-program.json surfaces), `entry` the package entry a guide row names; every other word of the address is that screen's own input (a decision's id). `not_offered` is what the page says when its address names no guide row.",
+  "page": "/pages/tool:screens/guide.html",
+  "row": "row",
+  "entry": "guide",
+  "not_offered": {
+    "title": "This guide is not here",
+    "description": "The address names no guide screen this app offers. Open it again from Find or Home.",
+    "icon": "Compass"
+  }
+}

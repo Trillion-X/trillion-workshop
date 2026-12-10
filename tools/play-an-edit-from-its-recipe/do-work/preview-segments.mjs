@@ -22,9 +22,9 @@
  * (--cache is optional with --dry-run: without it the head's segments are taken as already made)
  * Output (stdout, last line): {"result": {...}} or {"error": "what to change"}
  */
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { PREVIEW_MAX_MBPS, previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
@@ -36,9 +36,31 @@ const SEGMENTS_AT_ONCE = 4;
 
 const refuse = message => { throw new Error(message); };
 
+// A file's length is asked of ffprobe once for its size and time: every head that plays a cached segment would otherwise spawn
+// ffprobe again for it (3.8 to 5.8 s a head for ten segments, measured Dec 9 2026), and a file that changed is probed again.
+const probed = new Map();
 function probe(file) {
-  const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }));
-  return Number(out.format?.duration);
+  const { size, mtimeMs } = statSync(file);
+  const at = `${file}:${size}:${mtimeMs}`;
+  if (!probed.has(at)) {
+    const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }));
+    probed.set(at, Number(out.format?.duration));
+  }
+  return probed.get(at);
+}
+/** The same, for many files at once: ffprobe is spawned for every file not yet probed together, so ten cached segments cost the slowest one. */
+async function probeAll(files) {
+  return Promise.all(files.map(async file => {
+    try {
+      const { size, mtimeMs } = statSync(file);
+      const at = `${file}:${size}:${mtimeMs}`;
+      if (!probed.has(at)) {
+        const out = await new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(text))));
+        probed.set(at, Number(JSON.parse(out).format?.duration));
+      }
+      return probed.get(at) > 0;
+    } catch { return false; }
+  }));
 }
 
 /**
@@ -91,20 +113,15 @@ async function inParallel(jobs, limit) {
 // of a segment by a few frames then keeps the same sound, which is the slowest part of a head (measured Dec 9 2026: 41.9 of 49.8 s
 // for a one-segment change); the narration is placed by its own start times, so trailing silence changes nothing before it.
 export const SOUND_STEP_SECONDS = 5;
-async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
-  const graph = edit.audio_graph;
-  if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
-  const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
-  const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
-  const key = makeHashCodeHexFromJson({ protocol: 'sound/2', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
-  const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
-  try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
-  const work = `${file}.work`;
-  mkdirSync(work, { recursive: true });
+/** One run of video-compose over a tiny black picture of `seconds`: the sound it makes from `graph` and `master` is kept at `out`. */
+async function composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out, audioArguments }) {
   const fps = framesPerSecond(edl.encode);
+  const tiny = join(cache, `black-${fps}-${seconds}.mp4`);
+  if (!existsSync(tiny)) {
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', `${tiny}.part.mp4`]);
+    renameSync(`${tiny}.part.mp4`, tiny);
+  }
   mkdirSync(join(work, 'pieces'), { recursive: true });
-  const tiny = join(work, 'black.mp4');
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=64x112:r=${fps}`, '-t', String(seconds), '-c:v', 'libx264', '-crf', '40', '-pix_fmt', 'yuv420p', tiny]);
   const frames = Math.round(seconds * fps);
   const one = {
     ...master,
@@ -118,9 +135,66 @@ async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
     child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
     child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
   });
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', '-c:a', 'aac', '-b:a', '96k', file]);
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(work, 'sound.mp4'), '-vn', ...audioArguments, `${out}.part${extname(out)}`]);
+  renameSync(`${out}.part${extname(out)}`, out);
+}
+
+/**
+ * Narration placements that do not duck are independent: each is its own chain (trim, level, filters, fades, delay, volume) and the
+ * mix is their plain sum (amix with normalize=0). So each placement is made once, unmastered, under the key of its own row and
+ * the size and time of its file, the stems are summed, and the master (video-compose's own, through replace_audio) is applied to
+ * the sum. A change of one placement makes one stem again, not the whole mix. A graph with ducking, a music bed or anything but
+ * narration is one mix, because a ducked placement is keyed by the others.
+ */
+export const independentPlacements = graph => Object.keys(graph).every(name => name === 'narration') && graph.narration.length > 1 && graph.narration.every(row => !row.duck);
+
+async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out }) {
+  const stems = graph.narration.map(row => {
+    const key = makeHashCodeHexFromJson({ protocol: 'stem/1', row, seconds, files: namedFileFingerprints({ narration: [row] }, resolveFile) });
+    return { row, key, file: join(cache, `stem-${key.replace(':', '-')}.flac`) };
+  });
+  let made = 0;
+  await inParallel(stems.map((stem, at) => async () => {
+    try { if (existsSync(stem.file) && probe(stem.file) > 0) return; } catch { /* made again below */ }
+    const folder = join(work, `stem-${at}`);
+    mkdirSync(folder, { recursive: true });
+    await composeSound({ edl, graph: { narration: [stem.row] }, master: {}, seconds, resolveFile, root, cache, work: folder, out: stem.file, audioArguments: ['-c:a', 'flac'] });
+    made += 1;
+  }), SEGMENTS_AT_ONCE);
+  const summed = join(work, 'sum.flac');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
+  // The preview's master is one gain to the edit's loudness (measured once on the sum with ebur128) and a limiter at its true-peak
+  // ceiling, then the one lossy encode. The final's own master (video-compose masterLinear: measure-and-correct passes, 19 s of
+  // this head) stays the final's. Measured on the Ethos forehands piece the preview lands within a few tenths of a LU of the whole
+  // mix, and costs about a second.
+  const target = typeof master.master_loudnorm === 'number' ? master.master_loudnorm : null;
+  const ceiling = typeof master.master_true_peak_dbfs === 'number' ? master.master_true_peak_dbfs : -1.5;
+  let filter = 'anull';
+  if (target !== null) {
+    const heard = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', summed, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+    const loudness = Number([...heard.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1)?.[1]);
+    if (Number.isFinite(loudness)) filter = `volume=${(target - loudness).toFixed(2)}dB,alimiter=limit=${(10 ** (ceiling / 20)).toFixed(4)}:level=false`;
+  }
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
+  renameSync(`${out}.part.m4a`, out);
+  return made;
+}
+
+async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
+  const graph = edit.audio_graph;
+  if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
+  const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
+  const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
+  const key = makeHashCodeHexFromJson({ protocol: 'sound/2', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
+  try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
+  const work = `${file}.work`;
+  mkdirSync(work, { recursive: true });
+  const stemsMade = independentPlacements(graph)
+    ? await soundFromStems({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file })
+    : (await composeSound({ edl, graph, master, seconds, resolveFile, root, cache, work, out: file, audioArguments: ['-c:a', 'aac', '-b:a', '96k'] }), null);
   rmSync(work, { recursive: true, force: true });
-  return { file, key, made: true };
+  return { file, key, made: true, stems_made: stemsMade };
 }
 
 /**
@@ -149,12 +223,13 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   mkdirSync(cache, { recursive: true });
   const started = Date.now();
   const keyed = segmentKeys(edl, resolveFile);
-  const state = keyed.map(item => {
-    const file = join(cache, cacheFileOf(item.key));
-    let ok = false;
-    try { ok = existsSync(file) && probe(file) > 0; } catch { ok = false; }
-    return { ...item, file, reused: ok };
-  });
+  const keyedAt = Date.now();
+  const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
+  const present = files.map(file => existsSync(file));
+  const valid = await probeAll(files.filter((file, at) => present[at]));
+  let next = 0;
+  const state = keyed.map((item, at) => ({ ...item, file: files[at], reused: present[at] ? valid[next++] : false }));
+  const probedAt = Date.now();
   const rendered = [];
   await inParallel(state.filter(item => !item.reused).map(item => async () => {
     const seconds = await renderSpine(edl, [segments[item.index]], item.file, root, resolveFile);
@@ -198,6 +273,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   }
   return {
     out: target,
+    files_used: [...state.map(item => item.file), ...(sound.file ? [sound.file] : []), target],
     flat_key: flat,
     sound_made: sound.made,
     flat_reused: flatReused,
@@ -212,7 +288,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-')).length,
     layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
     render_seconds: Math.round((Date.now() - started)) / 1000,
-    timing_ms: { keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
+    timing_ms: { keys: keyedAt - started, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - probedAt, keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
     version,
   };
 }

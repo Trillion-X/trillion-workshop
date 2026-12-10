@@ -53,7 +53,7 @@
                 "duration_s",
                 "events"
               ],
-              "description": "The spec: id, duration_s, events [{type, at, ...}], and optionally voice {wav, words, start_s}, canvas [w, h], still_bg, still_format, qscale, encode (a list of ffmpeg output words naming -c:v for overlay.mov, for example [\"-c:v\", \"qtrle\", \"-pix_fmt\", \"argb\"]; ProRes 4444 with alpha when not given), sound_trim_db, subtitles"
+              "description": "The spec: id, duration_s, events [{type, at, ...}], and optionally voice {wav, words, start_s}, canvas [w, h], still_bg, still_format, qscale, encode (a list of ffmpeg output words naming -c:v for overlay.mov, for example [\"-c:v\", \"qtrle\", \"-pix_fmt\", \"argb\"]; ProRes 4444 with alpha when not given), sound_trim_db, subtitles, safe_zone ({x0, x1, y0, y1, frame: {width, height}, rows}, the edit's rectangle clear of the platforms' interface: every box is placed inside it; an overlay video taller than wide that names none places nothing)"
             },
             "assets": {
               "type": "string",

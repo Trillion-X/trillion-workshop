@@ -1,0 +1,49 @@
+{
+  "draft": true,
+  "authored_from": {
+    "descriptor": "tool:merge-edits-by-replaying-their-plans",
+    "source": "tools/continue-an-existing-cut/test/replay-plans.test.mjs",
+    "note": "Example is based on the committed test's assertions and on the Dec 9 2026 replay of three plans of the Ethos forehand short, which gave the same edit in both orders."
+  },
+  "start_here": "Say to your AI: \"Merge the branches of this piece; its edit merges by replaying each branch's plan.\" The merge rule names this tool as the derive unit of the edit, and merge-changes-from-branches runs it.",
+  "lists": [],
+  "no_lists_because": "This item computes one merged edit from the merged content it is handed; it does not maintain its own account list.",
+  "workflows": [],
+  "tools": [
+    "tool:merge-edits-by-replaying-their-plans",
+    "tool:merge-changes-from-branches"
+  ],
+  "instructions": [
+    "1. Each branch keeps its operations at <folder>/plans/<ref>.json beside the edit at <folder>/edit.json, with base.edl_identity naming the edit it started from, said (the person's own words rows, each recording the parts it asks for) and every operation's cites.",
+    "2. The owner's merge_rule names the edit's unit {\"way\": \"derive\", \"tool\": \"tool:merge-edits-by-replaying-their-plans\"}; run merge-changes-from-branches from the folder the edit's relative files are read from.",
+    "3. Read the answer: a merged edit's identity, or a conflict that names its reason (a plan with an operation the person's own words in its said rows do not ask for; two plans naming one span, row, overlay or field; a removal renumbering another plan's row; two adds to one list; a change of length before another plan's time; or two orders that differ). A conflict is parked on its conflict ref, never resolved by hand."
+  ],
+  "worked_examples": [
+    {
+      "title": "merge-edits-by-replaying-their-plans",
+      "ask": "Merge try/framing and try/zone into main; their edit merges by replaying their plans.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:merge-edits-by-replaying-their-plans",
+            "input": {
+              "path": "files[\"src/timeline/edit.json\"]",
+              "content": {
+                "files": {
+                  "src/timeline/edit.json": "1f:<the base edit>",
+                  "src/timeline/plans/try/framing.json": "1f:<its plan>",
+                  "src/timeline/plans/try/zone.json": "1f:<its plan>"
+                }
+              }
+            }
+          }
+        }
+      },
+      "given": "The committed test's base edit and two plans, one changing span 03's framing and one setting safe_zone.",
+      "hands_back": "Expected committed test assertions: value is the merged edit's 1f: identity, replay.json order is [try/framing, try/zone], the edit holds both changes and its 3 narration rows. This is an expected result, not a new execution receipt."
+    }
+  ]
+}

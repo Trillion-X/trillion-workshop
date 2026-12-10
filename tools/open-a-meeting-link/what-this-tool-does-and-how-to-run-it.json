@@ -109,6 +109,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["open-links-in-their-apps"],"properties":{"open-links-in-their-apps":{"type":"object","description":"Open a web or meeting link in the app this Mac opens that kind of link with.","required":[],"properties":{}}}},
             "link": {
               "type": "string",
               "minLength": 1,

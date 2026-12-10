@@ -61,6 +61,14 @@ test('playPlan puts segments on one timeline and marks what changed and what was
   assert.deepEqual(plan.images, [{ media: 'id-a.mp4', x: 4, y: 5, w: 130, start: 0, end: 3 }]);
 });
 
+test('playPlan gives the player the edit\'s safe_zone in its pixels, the zone the render holds images in, and null without one', () => {
+  const zone = { x0: 120, x1: 780, y0: 288, y1: 1130, frame: { width: 1080, height: 1920 } };
+  const marks = { image_overlays: [{ image_path: 'a.mp4', x: 60, y: 300, width: 130, start: 0, end: 3 }] };
+  const held = playPlan(edit([clip('a', 'a.mp4', { frames: 30 })], { ...marks, safe_zone: zone }), name => `id-${name}`);
+  assert.deepEqual(held.zone, { x0: 120, x1: 780, y0: 288, y1: 1130 });
+  assert.equal(playPlan(edit([clip('a', 'a.mp4', { frames: 30 })], marks), name => `id-${name}`).zone, null);
+});
+
 test('sendFile answers byte ranges and the whole file', async () => {
   const file = join(folder, 'range.bin');
   writeFileSync(file, '0123456789');

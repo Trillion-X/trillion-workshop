@@ -22,11 +22,13 @@
  * 4. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
  *    POST /head is answered only to this computer.
  *
- * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]
- * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped.
+ * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--serve false]
+ * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
+ * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
+ * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
  */
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +36,7 @@ import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/ident
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
+import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
@@ -107,18 +110,19 @@ async function keepOnce(file, identity, readBytes) {
 }
 
 /**
- * Everything the page needs for one version of the piece: the edit and its tables read from the version, the sources' stream
- * addresses, the preview made from the segment cache, the dry-run diff against the parent, and the plan. `reads` are the
- * readers (the defaults are the real ones; a test hands in its own).
+ * One version of the piece opened for reading: its edit and the file-map entries the edit names read from the version, its saved
+ * tables written under the version's own folder, and the stream addresses of the recordings it names. The player's preview and
+ * the export's full-size render both start from this, so a version is read one way.
  */
-export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+export async function openVersion({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
+  const headRead = Date.now();
   // A small file is read from Files once, by its identity, and kept: every head that holds it (an edit changes a field, a grade
   // table not at all) reads it from the cache, so a new head costs only the files that are new.
-  // The stream opens once for every file the version holds, and the small ones are read through it as well as the sources.
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files ?? {})].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
-  const stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  // The edit is read first (from the cache, or by itself from Files), then only the file-map entries it names are read from the
+  // database, and the stream opens once for those and the two edits: the small ones are read through it as well as the sources.
+  let stream = null;
   const readSmall = async identity => {
     const kept = join(cache, 'small', identity.replace(':', '-'));
     if (existsSync(kept)) return readFileSync(kept);
@@ -132,6 +136,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   const editFile = join(dir, 'edit.json');
   await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+  head.files = head.readFiles ? await head.readFiles([...allStrings(edit), ...tableNames(edit)]) : head.files ?? {};
+  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  const streamOpened = Date.now();
   let parentFile = null;
   if (head.parentEditIdentity) {
     parentFile = join(dir, 'parent-edit.json');
@@ -164,9 +172,22 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   // A grade table is written under this head's own folder, so its path and time differ for every head; its recipe key follows its identity.
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const read = Date.now();
+  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote };
+}
 
+/**
+ * Everything the page needs for one version of the piece: the version opened (openVersion), the preview made from the segment
+ * cache, the dry-run diff against the parent, and the plan. `reads` are the readers (the defaults are the real ones; a test hands
+ * in its own).
+ */
+export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+  const { cache } = request;
+  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote } = await openVersion(request, reads);
+
+  const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
   const resolveFile = pathResolver(editFile, root, remote);
+  const preparedAt = Date.now();
   let operations = [];
   let dry = null;
   if (parentFile) {
@@ -176,6 +197,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     operations = dry.operations;
   }
 
+  const diffed = Date.now();
   // The layer files the page draws over the picture: a remote one is read from the stream, a local one is served by id.
   const files = new Map();
   const localOnly = [];
@@ -211,18 +233,87 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
       dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
       local_only: localOnly,
       prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, bytes: prepared.bytes, mbps: prepared.mbps, rendered_seconds: prepared.rendered.map(item => [item.id, item.seconds]), steps_ms: prepared.timing_ms ?? null },
-      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started },
+      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
     recipe: { edit, root, resolveFile },
     preview: prepared.out,
+    // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
+    // they are touched as played, and kept while a page holds the head.
+    used: [...(prepared.files_used ?? []), ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
-    stop: () => stream?.stop(),
+    stop: () => { if (!stream?.shared) stream?.stop(); },
   };
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0 }, reads) {
+/**
+ * The preview of one version of the piece, made from the segment cache and not served: the file a check measures when the cut
+ * it is handed is a version {piece, ref, version} rather than an exported file (Brian, 9:32 PM CST Dec 9 2026: "like premiere
+ * pro, for every edit I ... am not seeing a million different exported shit"; a file is made only by Export). It is the same
+ * preview the page plays for that version, kept only in the cache under its recipe key, never handed in and never kept in
+ * Files, and made again from the recipe when the cache has let it go. `ref` is a version id (or a ref name, read at its head).
+ */
+export async function previewOfVersion({ database, piece, ref, cache }, reads) {
   mkdirSync(cache, { recursive: true });
+  const state = await loadHead({ database, piece, ref, cache }, reads);
+  try {
+    touchPlayed(state.used);
+    const bytes = readFileSync(state.preview);
+    return {
+      preview: state.preview, identity: makeHashCodeHexFromBytes(bytes), bytes: bytes.length,
+      piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
+      seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,
+      timing_ms: state.plan.timing_ms,
+    };
+  } finally { state.stop(); }
+}
+
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null }, reads) {
+  mkdirSync(cache, { recursive: true });
+  // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
+  // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
+  rmSync(join(cache, 'heads'), { recursive: true, force: true });
+  // One Files stream for the player: the first head opens it, every later head names its new recordings to it, so a head no longer
+  // pays to start a stream (2 to 9 s) and the recordings the pages already read stay served.
+  let streaming = Promise.resolve(null);
+  const streamOf = (identities, label) => {
+    streaming = streaming.catch(() => null).then(async have => {
+      if (have && (have.alive?.() ?? true)) { have.admit?.(identities); return have; }
+      return (reads?.startStream ?? startStream)(identities, label);
+    });
+    return streaming.then(open => ({ address: open.address, stop() {}, shared: true }));
+  };
+  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
+  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, readers);
+  let loading = 0;
+  const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
+  /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
+  async function loadTracked(request, readers) {
+    // Making room comes first. When it cannot (the files pages are playing are over the budget by themselves), a new head,
+    // which would write more into the cache, is refused, and the reason is what the caller reads back.
+    if (budgetBytes !== null && loading === 0) {
+      const room = evictToBudget({ folder: cache, budgetBytes, protect: lineFiles() });
+      if (!room.met) {
+        throw new Error(`The preview cache ${cache} holds ${(room.after / 1e6).toFixed(1)} MB that open pages are playing, over its ${(budgetBytes / 1e6).toFixed(0)} MB budget, so a new head is refused. Close a page or raise the budget (scratch-roots work_place.caches).`);
+      }
+    }
+    loading += 1;
+    // The files of the head just loaded are kept too: no line holds it yet when the eviction below runs.
+    let loaded = [];
+    try {
+      const state = await loadHead(request, readers);
+      loaded = state.used;
+      touchPlayed(state.used);
+      return state;
+    } finally {
+      loading -= 1;
+      if (loading === 0 && budgetBytes !== null) {
+        const kept = new Set([...lineFiles(), ...loaded]);
+        const result = evictToBudget({ folder: cache, budgetBytes, protect: kept });
+        if (result.evicted.length) process.stderr.write(`cache ${(result.before / 1e6).toFixed(1)} MB over ${(budgetBytes / 1e6).toFixed(0)} MB: removed ${result.evicted.length} least recently played files, now ${(result.after / 1e6).toFixed(1)} MB\n`);
+      }
+    }
+  }
   const page = readFileSync(join(HERE, 'player.html'));
   // One line for each ref the pages ask for: its state, the pages watching it, and the move being made (one at a time; a move
   // asked for while one runs is made after it).
@@ -239,7 +330,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   async function stateOf(name) {
     const line = lineOf(name);
     if (!line.state) {
-      line.loading ??= loadHead({ database, piece, ref: name, cache }, reads).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
+      line.loading ??= loadOne(name).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
       await line.loading;
     }
     return line.state;
@@ -252,7 +343,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     if (line.working) { line.again = version ?? null; return line.working; }
     line.working = (async () => {
       try {
-        const next = await loadHead({ database, piece, ref: version ?? name, cache }, reads);
+        const next = await loadOne(name, version);
         if (next.head === line.state.head) { next.stop(); return { moved: false, ref: name, head: line.state.head }; }
         const old = line.state;
         line.state = next;
@@ -276,8 +367,28 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const ask = hearing.ask ?? askDatabase;
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
+  // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
+  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is
+  // kept by its head. Nothing is read again per page view.
+  let linesRead = null;
+  const versionsOfHead = new Map();
+  const VERSION_CHOICES = 80;
+  const readLines = () => (linesRead ??= ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [`project_folder:${piece}`]).catch(error => { linesRead = null; throw error; }));
+  const readLineVersions = head => {
+    if (!versionsOfHead.has(head)) {
+      versionsOfHead.set(head, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${piece}`, head]).catch(error => { versionsOfHead.delete(head); throw error; }));
+      if (versionsOfHead.size > 64) versionsOfHead.delete(versionsOfHead.keys().next().value);
+    }
+    return versionsOfHead.get(head);
+  };
+  /** A ref of the piece moved or was made: the lines are read again on the next ask, and every open page is told. */
+  const linesChanged = () => {
+    linesRead = null;
+    for (const line of lines.values()) tell(line, 'choices', { at: new Date().toISOString() });
+  };
   /** Every open line is read once: what moved while nothing was listening is found now. */
   const catchUp = async () => {
+    linesChanged();
     const top = Number((await hearing.ask(database, 'select coalesce(max(position), 0) as top from row_changes', []))[0]?.top ?? 0);
     heard = Math.max(heard, top);
     await Promise.all([...lines.keys()].map(name => follow(name, null)));
@@ -289,6 +400,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       "select position, after->>'key' as ref from row_changes where position > $1 and table_name = 'statements' and after->>'place' = 'refs' and after->>'source' like $2 order by position",
       [Math.max(0, Math.min(heard, position) - OUT_OF_ORDER_WINDOW), `ref:project_folder:${piece}#%`]);
     heard = Math.max(heard, position, ...rows.map(row => Number(row.position)));
+    if (rows.length > 0) linesChanged();
     await Promise.all([...new Set(rows.map(row => row.ref))].filter(name => lines.has(name)).map(name => follow(name, null)));
   };
   const listener = hearing.listen
@@ -306,12 +418,14 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(JSON.stringify(state.plan));
       } else if (url.pathname === '/versions.json') {
-        // What a person can choose to play: every line (ref) of the piece and its saved versions, newest first.
-        const thing = `project_folder:${piece}`;
-        const refs = await ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [thing]);
-        const versions = await ask(database, "select id, generation, note->>'editorial_version' as label, made_by, made_at from versions where thing = $1 order by made_at desc limit 80", [thing]);
+        // What a person can choose to play: every line (ref) of the piece, and the versions of the line the page is on
+        // (a ref name, or a version id whose own history is listed), newest first.
+        const refs = await readLines();
+        const shown = refOf(url);
+        const head = /^1f:[0-9a-f]{64}$/.test(shown) ? shown : refs.find(line => line.ref === shown)?.head ?? null;
+        const versions = head === null ? [] : await readLineVersions(head);
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify({ refs, versions }));
+        response.end(JSON.stringify({ refs, line: shown, versions }));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));
@@ -329,7 +443,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify(done));
       } else if (url.pathname === '/preview.mp4') {
-        sendFile(request, response, (await stateOf(refOf(url))).preview);
+        const shown = await stateOf(refOf(url));
+        touchPlayed([shown.preview]);
+        sendFile(request, response, shown.preview);
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
         sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {
@@ -341,7 +457,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       response.end(JSON.stringify({ error: error.message }));
     }
   });
-  server.on('close', () => listener?.stop());
+  server.on('close', () => { listener?.stop(); streaming.then(open => open?.stop(), () => {}); });
   return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
 }
 
@@ -349,8 +465,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]');
-    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0) });
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false]');
+    const serve = args.get('serve') ?? 'true';
+    if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
+    if (serve === 'false') {
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')) });
+      process.stdout.write(`${JSON.stringify({ result: made })}\n`);
+      process.exit(0);
+    }
+    const budget = args.get('budget-mb');
+    if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
+    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });
     process.stdout.write(`${JSON.stringify({ result: { url, piece: state.plan.piece, ref: state.plan.ref, head: state.head, generation: state.plan.generation, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, local_only: state.plan.local_only, caption_proxies_made: state.captionProxiesMade, timing_ms: state.plan.timing_ms } })}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);

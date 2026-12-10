@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "admit-attachments-to-a-message", "folder": "show"}},
   "kind": "tool-rows",
   "record_set": "admit-attachments-to-a-message-tool-rows",
   "what_this_is": "The Workshop rows of tools/admit-attachments-to-a-message.",

@@ -49,9 +49,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -275,7 +280,7 @@
           },
           "workdir": "/opt/notice-when-something-shows-up",
           "may_reach": [],
-          "programs": {"git": {"search": "git", "search_path": ["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"]}},
+          "programs": {"git": {"search": "git", "search_path": ["/Library/Developer/CommandLineTools/usr/bin", "/Applications/Xcode.app/Contents/Developer/usr/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]}},
           "programs_named_by_input": true,
           "run": [
             "node",
@@ -740,6 +745,27 @@
             }
           },
           {
+            "id": "keep-noticing-a-repository-main-line",
+            "on": {
+              "running": {}
+            },
+            "budget": {
+              "steps": 2,
+              "wall_ms": 600000
+            },
+            "retry": {
+              "attempts": 64,
+              "factor": 2,
+              "first_ms": 30000,
+              "most_ms": 600000
+            },
+            "input": {
+              "programs": {
+                "git": {}
+              }
+            }
+          },
+          {
             "id": "replay-main-line-edge-cases",
             "on": {
               "running": {}
@@ -1193,6 +1219,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-messages"],"properties":{"read-messages":{"type":"object","description":"Read your Messages history on this Mac.","required":[],"properties":{}}}},
             "waiters": {
               "type": "array",
               "items": {
@@ -1202,9 +1229,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -1441,6 +1473,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "waiters": {
               "type": "array",
               "items": {
@@ -1450,9 +1483,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -1657,6 +1695,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-devices"],"properties":{"see-connected-devices":{"type":"object","description":"See the devices connected to this Mac, such as phones, cameras and drives that are not opened.","required":[],"properties":{}}}},
             "waiters": {
               "type": "array",
               "items": {
@@ -1666,9 +1705,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -1878,6 +1922,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-messages"],"properties":{"read-messages":{"type":"object","description":"Read your Messages history on this Mac.","required":[],"properties":{}}}},
             "where": {
               "type": "string",
               "description": "The source's name, told as each fact's where (default imessage)"

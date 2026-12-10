@@ -15,6 +15,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-processes"],"properties":{"read-processes":{"type":"object","description":"See the programs running on this Mac, their names and how much memory each one uses.","required":[],"properties":{}}}},
             "name": {
               "type": "string",
               "description": "Only programs whose name has these words, in any case."
@@ -256,6 +257,7 @@
             "programs"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-processes","close-apps"],"properties":{"read-processes":{"type":"object","description":"See the programs running on this Mac, their names and how much memory each one uses.","required":[],"properties":{}},"close-apps":{"type":"object","description":"See which apps are open and close any of them, stopping an app that does not close when asked.","required":[],"properties":{}}}},
             "programs": {
               "type": "array",
               "description": "The picked list tool:choose-programs-left-running answered."
@@ -362,6 +364,7 @@
             "expect_command"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-processes","close-apps"],"properties":{"read-processes":{"type":"object","description":"See the programs running on this Mac, their names and how much memory each one uses.","required":[],"properties":{}},"close-apps":{"type":"object","description":"See which apps are open and close any of them, stopping an app that does not close when asked.","required":[],"properties":{}}}},
             "programs": {
               "type": "array",
               "description": "Each program to pause or resume: {pid, started_at_ms, why?}."

@@ -17,7 +17,8 @@ program or broader execution authority.
 | `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
 | `read-data/units.ts` | paths and rule patterns, `chooseRule` (kind, then `*`, then the shape default), `units` (content to unit map), identities, shard layout |
 | `read-data/ways.ts` | `mergeContent` (the N-way fold over a base and any number of sides), the ways (`map`, `sequence`, `set`, `lines`, `atomic`, `sum`, `precedence`, `derive`, `tool:<id>`), `together`, `fanIn`/`mergeByFanIn` (`max_parents`) |
-| `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road |
+| `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road; run directly, it reads and keeps `1f:` bytes through the person's Files (live-namespace's kept-bytes-on-this-computer.mjs), runs an on-your-computer tool the engine answers with `how` (a `derive` unit's) here from this tree (`runHere`), and reads a transaction's answer under `rows` (the engine) or `statements` (the local reader) |
+| `test/read-once.test.ts`, `test/sql-reader.test.ts` | a merge reads each version row from the database once (a second merge of the same heads reads none), asks the heads', the base's, the rules' and the history's reads together, and the readers it keeps for the run answer requests asked together at the same time (Dec 9 2026: 101 to 113 s of a 156 to 230 s merge was reading) |
 | `read-data/history.ts` | version ids, the version graph (ancestors, best common ancestors), ref sources and globs, resolutions, unit diffs |
 | `read-data/names.json` | every ref prefix, default ref, rule row kind and meaning the operations use (DATA, so the source names no ref and no kind) |
 | `what-this-tool-does-and-how-to-run-it.json` | the tool card: input and output of every op |
@@ -29,6 +30,17 @@ program or broader execution authority.
 | `test/ways.test.ts` | adversarial edges: bytes never merged, `*` fallback, broken rules refused, ordered sequence vs commuting fields, merge of merges, sharding, fan-in bounds |
 | `workshop-imports.json` | the Workshop file this tool imports (the BLAKE3 identity owner) |
 | `moved-from.json` | where each file came from, with its identity |
+
+## Reads cross the network once
+
+Run directly (`node do-work/merge.ts`), the merge keeps this computer's SQL readers for the run (one connection each, up to
+`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With the
+computer's `identity_cache` setting ({dir, budget_mb} in the run-sql settings file, kept with `sql_here.py --keep-settings`
+and rendered from the scratch-roots `caches` row, so no caller passes or forgets it) a version's row and the bytes of a `1f:`
+file are kept by their identity in that folder (live-namespace `local-identity-cache.mjs`; an identity names its value for ever,
+the least recently read values go first past the budget); the derive tool reads the same setting.
+Measured Dec 9 2026 on the Ethos forehand short, three heads of 430 KB each: 38 s of reading before, 10 s cold and 4.6 s with the
+cache full.
 
 The algebra is pure: rows, bytes and tools are reached only through the hooks the caller hands to `mergeContent`
 (`readBytes`, `keepBytes`, `callTool`, `mergeLines`). Run the tests with the Workshop export at
@@ -44,4 +56,14 @@ frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`, `undo: revert`)
 and writes nothing. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`
 refuses a move of main to a variant's head (a fast-forward) or to a merge whose `note.from` names a variant. `try/<name>` is an
 experiment: merged into main when it wins, otherwise left unmerged. `test/operations.test.ts` proves the two rows' exact facts.
+
+Each accepted version is one row of the view `accepted_versions` (`read-data/accepted-versions.sql`, applied to each owner
+database that keeps statements and loaded by the test fixture): the statement that made its `release/accepted/<8 hex>` ref, the
+thing, ref, version, when, by and run, the thing's own row (kind, title, facts), and the thing's accepted version before it
+(`supersedes_ref`, `supersedes_version`) and after it (`superseded_by_ref`, `superseded_by_version`). That statement is the seed of
+everything after the edit (Brian, Dec 10 2026: one seed "is supposed to go down many branches and leaves ... automatically
+triggered"): the owner's row-change trigger tells it, workflow:route-each-row-change chooses each workflow row whose fires_when
+matches a release/accepted ref made, and each run reads its seed here by the statement id its fact carries (`after.id`). A later
+acceptance supersedes the earlier one, so a leaf that started from the older one and has sent nothing yet stops, and a leaf that
+already sent applies its place's stale_leaf_action. `test/operations.test.ts` reads two acceptances of one thing back.
 

@@ -1322,7 +1322,14 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   server.headersTimeout = server.keepAliveTimeout + 1000;
   // Every hold of this stream ends (its owner calls this when the stream ends).
   const releaseAll = () => Promise.all([...holding].map(releaseHold));
-  return { server, route, releaseAll };
+  // A reader that stays open (the edit player, one stream for every version it shows) names more recordings as it meets them.
+  const admit = more => {
+    for (const identity of more) {
+      if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
+      if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
+    }
+  };
+  return { server, route, releaseAll, admit };
 }
 
 // Run as a program when the file node was asked to run is this one, compared by real paths: the place is a link to a tree (since
@@ -1336,7 +1343,11 @@ if (isProgram()) {
       const options = JSON.parse(line);
       const read = await readerFor(options);
       console.error('files-stream: reading Files on the ' + read.road + ' road');
-      const { server, route, releaseAll } = streamServer({ ...options, read });
+      const { server, route, releaseAll, admit } = streamServer({ ...options, read });
+      // Later lines name more recordings: {"admit": ["1f:...", ...]}. A line that is not one is ignored, as the stream's other input is.
+      input.on('line', more => {
+        try { const named = JSON.parse(more); if (Array.isArray(named.admit)) admit(named.admit); } catch (error) { console.error('files-stream: ' + error.message); }
+      });
       input.once('close', () => {
         server.closeAllConnections();
         server.close(() => Promise.all([read.tellDelivered?.(), releaseAll()]).finally(() => process.exit(0)));

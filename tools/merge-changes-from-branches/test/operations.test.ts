@@ -381,6 +381,20 @@ test('rule rows: an accepted release is frozen, a variant never merges into main
     const won = await op({ op: 'merge', thing, into: 'main', from: ['try/hook-b'] });
     assert.equal(won.status, 'done', JSON.stringify(won));
     assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, hook.version);
+
+    // Each accepted version is one row of accepted_versions, read from the statement that made its ref: the seed every later
+    // workflow of the thing starts from. A second acceptance supersedes the first, and the first names what superseded it.
+    const second = `release/accepted/${hook.version!.slice(3, 11)}`;
+    assert.equal((await op({ op: 'branch', thing, from: hook.version, names: [second], run: 'run:accept-2' })).status, 'done');
+    const seeds = await plain(OWNER, 'select statement, ref, version, by, run, kind, supersedes_ref, supersedes_version, superseded_by_ref from public.accepted_versions where thing = $1 order by statement', [thing]);
+    assert.deepEqual(seeds.map(seed => [seed.ref, seed.version, seed.kind, seed.supersedes_ref, seed.supersedes_version, seed.superseded_by_ref]), [
+      [release, accepted.version, 'project_folder', null, null, second],
+      [second, hook.version, 'project_folder', release, accepted.version, null],
+    ]);
+    assert.equal(seeds[1].by, 'actor:tester');
+    assert.equal(seeds[1].run, 'run:accept-2');
+    const [made] = await plain(OWNER, "select id from public.statements where place = 'refs' and change = 'made' and key = $1", [second]);
+    assert.equal(String(seeds[1].statement), String(made.id), 'the seed is the statement that made the ref');
   } finally {
     await plain(OWNER, "delete from public.things where id in ('ref_rule:*:release-accepted-is-frozen', 'ref_rule:*:main-never-takes-a-variant')");
   }

@@ -9,7 +9,7 @@
 //   own here: a new rule of a known kind is a new row, and a new kind is a new reader there.
 //
 //   import { judgeDatabaseRules, readThroughSqlHere } from '.../tools/page-critic/do-work/judge-database-rules.mjs';
-//   await judgeDatabaseRules({ rubrics: [grade_rule facts with id], subjects: [{ kind: 'database', name } | { kind: 'media-file', path, role? } | { kind: 'repository', path }], readRows })
+//   await judgeDatabaseRules({ rubrics: [grade_rule facts with id], subjects: [{ kind: 'database', name } | { kind: 'media-file', path | identity, role? } | { kind: 'repository', path }], readRows })
 //   -> { said, findings: [{ rubric, subject, state, says, values }], verdicts, calibration, refused, not_applicable, elapsed_ms }
 //   readRows(database, sql) answers the rows as [{column: value}] and throws an error whose `missing_relation` is true when the
 //   database does not hold what the SQL names. readThroughSqlHere is the reader that asks tool:run-sql-in-my-database's
@@ -21,6 +21,8 @@
 //   await judgeNamedRules({ rules: ['grade_rule:<id>', ...], rules_in, subjects, readRows })
 //   -> the report above, plus held (no finding and no refused rule) and problems (each finding's says and each refusal's why)
 //   node judge-database-rules.mjs < { "rules": [...], "rules_in": "<database>", "subjects": [...] }     the same as JSON
+//   { "rules_of_kind": "media-file" } in place of rules judges every measured grade_rule row whose reads.kind is that kind of subject
+//   (so a rule added later as a row judges the next cut too); an owner that keeps none refuses, never passes by judging nothing.
 //   This is the entry a workflow step's grade-rule check runs (tools/workflows/recipe-check-kinds.json): it reads each named
 //   rule's grade_rule row (things, kind grade_rule) from rules_in itself (a database name, or { credential_name } as a run's
 //   store names its held connection), and a named rule this module cannot decide is refused.
@@ -57,7 +59,7 @@ const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole
 // The kind of subject a rule is decided over: a rule that names its own SQL reads databases; any other rule reads the subjects of
 // its reads.kind when a reader for that kind exists (read-values-of-a-subject.mjs); a page rule has none and is not this module's.
 const subjectKindOf = rule => (typeof rule.reads?.sql === 'string' ? 'database' : rule.reads?.kind in SUBJECT_READERS ? rule.reads.kind : null);
-const nameOf = subject => subject.name ?? subject.path;
+const nameOf = subject => subject.name ?? subject.path ?? subject.identity;
 
 export async function judgeDatabaseRules({ rubrics, subjects, readRows }) {
   const started = performance.now();
@@ -110,16 +112,25 @@ export async function judgeDatabaseRules({ rubrics, subjects, readRows }) {
 // The named grade_rule rows, read from their owner's database (rules_in), judged over the subjects; a named rule with no
 // row, or one this module does not decide (no calibration entry after judging), is refused by name.
 const RULE_ROWS = "SELECT id, facts FROM things WHERE kind = 'grade_rule' AND id = ANY($1::text[])";
-export async function judgeNamedRules({ rules, rules_in, subjects, readRows }) {
-  if (!Array.isArray(rules) || !rules.length || !rules.every(rule => typeof rule === 'string' && rule)) throw new Error('rules is required: the grade_rule ids to judge');
+// Every measured grade_rule row whose reading is of one kind of subject (`rules_of_kind`: media-file, repository): a step that
+// judges what it made by the kind of thing it made names no rule, so a rule added later as a row judges it too.
+const RULE_ROWS_OF_KIND = "SELECT id, facts FROM things WHERE kind = 'grade_rule' AND facts->'reads'->>'kind' = $1 AND facts->>'decided_by' = 'measured' ORDER BY id";
+export async function judgeNamedRules({ rules: named, rules_of_kind, rules_in, subjects, readRows }) {
+  const ofKind = rules_of_kind !== undefined;
+  if (ofKind ? typeof rules_of_kind !== 'string' || !rules_of_kind || named !== undefined : !Array.isArray(named) || !named.length || !named.every(rule => typeof rule === 'string' && rule)) {
+    throw new Error('rules is required: the grade_rule ids to judge, or rules_of_kind alone: the kind of subject whose measured rules to judge');
+  }
   const heldBy = typeof rules_in?.credential_name === 'string' && rules_in.credential_name;
   if (!(typeof rules_in === 'string' && rules_in) && !heldBy) throw new Error('rules_in is required: the database that keeps the grade_rule rows, by name or as { credential_name }');
-  const found = new Map((await readRows(rules_in, RULE_ROWS, [rules])).map(row => [row.id, { ...(typeof row.facts === 'string' ? JSON.parse(row.facts) : row.facts), id: row.id }]));
+  const rows = await readRows(rules_in, ofKind ? RULE_ROWS_OF_KIND : RULE_ROWS, [ofKind ? rules_of_kind : named]);
+  const found = new Map(rows.map(row => [row.id, { ...(typeof row.facts === 'string' ? JSON.parse(row.facts) : row.facts), id: row.id }]));
+  const rules = ofKind ? [...found.keys()] : named;
   const report = await judgeDatabaseRules({ rubrics: rules.filter(rule => found.has(rule)).map(rule => found.get(rule)), subjects, readRows });
   for (const rule of rules) {
     if (!found.has(rule)) report.refused.push({ rubric: rule, why: `${heldBy || rules_in} keeps no grade_rule row ${rule}` });
     else if (!report.calibration.some(one => one.rubric === rule)) report.refused.push({ rubric: rule, why: `${rule} names no SQL or reader of a kind this judge reads, or no measured fails_when, so it is not judged here` });
   }
+  if (ofKind && !rules.length) report.refused.push({ rubric: `rules of ${rules_of_kind}`, why: `${heldBy || rules_in} keeps no measured grade_rule row that reads a ${rules_of_kind}, so nothing was judged` });
   report.held = report.findings.length === 0 && report.refused.length === 0;
   report.problems = [...report.findings.map(finding => finding.says), ...report.refused.map(one => `${one.rubric}${one.subject ? ` (${one.subject})` : ''} refused: ${one.why}`)];
   report.said = `${report.findings.length} finding(s) in ${report.verdicts.length} reading(s); ${report.refused.length} refused, ${report.not_applicable.length} not applicable.`;
@@ -152,7 +163,7 @@ export function readThroughSqlHere(database, sql, params) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
-  const { rubrics, rules, rules_in, subjects } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  const report = rules ? await judgeNamedRules({ rules, rules_in, subjects, readRows: readThroughSqlHere }) : await judgeDatabaseRules({ rubrics, subjects, readRows: readThroughSqlHere });
+  const { rubrics, rules, rules_of_kind, rules_in, subjects } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const report = rules || rules_of_kind ? await judgeNamedRules({ rules, rules_of_kind, rules_in, subjects, readRows: readThroughSqlHere }) : await judgeDatabaseRules({ rubrics, subjects, readRows: readThroughSqlHere });
   process.stdout.write(`${JSON.stringify(report, null, 1)}\n`);
 }

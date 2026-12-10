@@ -150,6 +150,7 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
             if upper < lower:
                 raise ValueError("inverted separation bounds")
         errors, missing, outside = [], [], []
+        distances = []
         # A fixed frame near a marked event is not evidence for that event.
         # When explicitly tied to an event, check the two independently
         # marked event frames; the event's timing tolerance still applies.
@@ -166,7 +167,8 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
                 record("separation", name, [], [], limit)
                 results["separation:" + name].update({
                     "event": event, "source_frame": x, "derivative_frame": y,
-                    "outside_bounds_frames": []})
+                    "outside_bounds_frames": [], "distances": [],
+                    "min_distance_fraction": lower, "max_distance_fraction": upper})
                 continue
             pairs = [(frame_index(x, frame_count), frame_index(y, frame_count))]
         else:
@@ -174,16 +176,20 @@ def compare_landmarks(source, derivative, *, source_digest, derivative_digest,
         for i, j in pairs:
             p, q = point(a, i, first, source_size), point(a, i, second, source_size)
             r, s = point(b, j, first, derivative_size), point(b, j, second, derivative_size)
-            if any(v is None for v in (p, q, r, s)):
+            x = None if p is None or q is None else math.hypot(p[0]-q[0], p[1]-q[1])
+            y = None if r is None or s is None else math.hypot(r[0]-s[0], r[1]-s[1])
+            distances.append({"source_frame": i, "derivative_frame": j,
+                              "source_distance_fraction": x, "derivative_distance_fraction": y})
+            if x is None or y is None:
                 missing.append(i)
                 continue
-            x = math.hypot(p[0]-q[0], p[1]-q[1])
-            y = math.hypot(r[0]-s[0], r[1]-s[1])
             errors.append(abs(x-y))
             if min(x, y) < lower or (upper is not None and max(x, y) > upper):
                 outside.append(i)
         record("separation", name, errors, missing, limit)
-        results["separation:" + name]["outside_bounds_frames"] = outside
+        results["separation:" + name].update({
+            "outside_bounds_frames": outside, "distances": distances,
+            "min_distance_fraction": lower, "max_distance_fraction": upper})
         if "event" in spec:
             results["separation:" + name].update({
                 "event": event, "source_frame": pairs[0][0],

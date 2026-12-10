@@ -24,9 +24,9 @@ export function audioGain(value, fallback) {
 }
 
 /**
- * `{fps, total_frames, music, narration, visual, unplaced}` for an edit. `elapsed` is the timeline's length in seconds (the
+ * `{fps, total_frames, music, narration, visual, unplaced, unknown_role}` for an edit. `elapsed` is the timeline's length in seconds (the
  * cuts' sum), `sourceMetadata` is `{[absolute source]: {duration, ...}}` from a probe. Each layer is `{id, index, source, item,
- * start_frame, end_frame, in_frame, out_frame, ...}`: music and narration carry `gain`, an image carries `still: true`.
+ * start_frame, end_frame, in_frame, out_frame, ...}`: music and narration carry `gain` and `role` (what the sound is for: the music bed is `music`, a narration row its own `role`, else `unknown`, its index listed in `unknown_role`), an image carries `still: true`.
  * `unplaced` lists `{kind, index, reason}` for a narration item with no file (`generated-audio`) and for a narration or video
  * layer whose length neither the edit nor a probe gives (`length-unknown`).
  */
@@ -47,7 +47,7 @@ export function layersOf(edl, { elapsed, sourceMetadata = {} } = {}) {
     if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from) throw new Error('Use a valid music source range.');
     const end = Math.min(totalFrames, frame(to - from));
     if (end < 1) throw new Error('Music is shorter than one exportable frame.');
-    music = { id: 'music-1', index: 0, source: bed.artifact, item: bed, start_frame: 0, end_frame: end, in_frame: frame(from), out_frame: frame(to), gain: audioGain(bed.volume, 0.9) };
+    music = { id: 'music-1', index: 0, role: 'music', source: bed.artifact, item: bed, start_frame: 0, end_frame: end, in_frame: frame(from), out_frame: frame(to), gain: audioGain(bed.volume, 0.9) };
   }
 
   const narration = [];
@@ -62,7 +62,7 @@ export function layersOf(edl, { elapsed, sourceMetadata = {} } = {}) {
       const start = frame(startSeconds);
       const end = Math.min(totalFrames, frame(startSeconds + to - from));
       if (end <= start) throw new Error('Added audio is shorter than one exportable frame.');
-      narration.push({ id: `placement-${index + 1}`, index, source: item.artifact, item, start_frame: start, end_frame: end, in_frame: frame(from), out_frame: frame(from) + end - start, gain: audioGain(item.volume, 1) });
+      narration.push({ id: `placement-${index + 1}`, index, role: item.role ?? 'unknown', source: item.artifact, item, start_frame: start, end_frame: end, in_frame: frame(from), out_frame: frame(from) + end - start, gain: audioGain(item.volume, 1) });
     }
   }
 
@@ -92,5 +92,8 @@ export function layersOf(edl, { elapsed, sourceMetadata = {} } = {}) {
     visual.push({ id: `visual-placement-${index + 1}`, kind: 'video', index, source: item.source_path, item, start_frame: start, end_frame: end, in_frame: frame(from), out_frame: frame(from) + end - start });
   }
 
-  return { fps, total_frames: totalFrames, music, narration, visual, unplaced };
+  // A placement that names no role is read as unknown and named here, never guessed (an old edit's music_bed is the placement
+  // with role music).
+  const unknown_role = narration.filter(layer => layer.role === 'unknown').map(layer => layer.index);
+  return { fps, total_frames: totalFrames, music, narration, visual, unplaced, unknown_role };
 }

@@ -31,6 +31,7 @@
           "required": ["origin", "row_kind", "records"],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "origin": { "type": "string", "format": "uri", "description": "The https address the public server answers on, with no path, like https://example.com. Every address in the files is under <origin>/share/." },
             "row_kind": { "type": "string", "description": "The record kind of the shared Lists' rows (record:<the List's row_type>), the one row kind this run is granted to list. A shared List whose rows are another kind is left out with its reason and has no files in this folder; a person who shares Lists of several row kinds gives each kind its own folder." },
             "records": {
