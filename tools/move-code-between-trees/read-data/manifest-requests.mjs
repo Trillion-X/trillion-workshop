@@ -22,7 +22,7 @@ const dependencyPath = keys => {
  *  the full TOML string token, allowing a relocated reference to be written without
  *  changing any other bytes. Workspace inheritance/glob expansion remains an owner
  *  responsibility, not an invented interpretation of arbitrary TOML data. */
-export function manifestRequestsIn(file, text) {
+export function manifestRequestsIn(file, text, { workspacePatterns = false } = {}) {
   if (!isManifest(file)) return [];
   const ast = parseTOML(text, {tomlVersion:'1.0.0'});
   const found = [];
@@ -43,7 +43,10 @@ export function manifestRequestsIn(file, text) {
         for (const member of value.elements) {
           if (member.type !== 'TOMLValue' || member.kind !== 'string' || !member.value)
             throw new Error(`${file}: ${keys.join('.')} contains an invalid member path`);
-          if (/[*?\[\]]/u.test(member.value)) continue;
+          if (/[*?\[\]]/u.test(member.value)) {
+            if (workspacePatterns) found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-member-pattern',whole:member.range});
+            continue;
+          }
           found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-path',whole:member.range});
         }
       } else if (dependencyPath(keys) || (keys.length === 2 && keys[0] === 'package' && keys[1] === 'workspace')) {
