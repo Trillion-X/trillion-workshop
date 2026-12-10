@@ -29,6 +29,7 @@ function fixture() {
       files:{package_files:[{package:'workflows',paths:['do-work/run-a-function.mjs'],at:'/opt/workflows'},
         {package:'user',paths:['do-work'],at:'/opt/user'}]}}),
     row('tool:fake-export-runner',{run:['node','do-work/run-an-export.mjs','do-work/exported.mjs','go']}),
+    row('tool:absolute-import',{run:['node','do-work/absolute.mjs']}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
     row('tool:variant-real',{by_input:{input:'operation',variants:{
@@ -48,6 +49,9 @@ function fixture() {
   put('tools/helper/read-data/own.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('own-probe', []);");
   put('tools/user/do-work/lazy.mjs', "import './lazy-child.mjs';\nimport {execFileSync} from 'node:child_process';\nexecFileSync('lazy', []);");
   put('tools/user/do-work/lazy-child.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('lazy-child', []);");
+  put('tools/user/do-work/absolute.mjs', "import '/opt/helper/read-data/absolute.mjs'; import '/opt/hidden/do-work/hidden.mjs';");
+  put('tools/helper/read-data/absolute.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('absolute-probe', []);");
+  put('tools/hidden/do-work/hidden.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
   put('tools/user/do-work/alternate.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('alternate-probe', []);");
   put('tools/records-door/do-work/run-an-export.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
   put('tools/workflows/do-work/run-a-function.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
@@ -57,7 +61,7 @@ function fixture() {
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,'absolute-probe':pinned,'hidden-probe':pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -102,9 +106,13 @@ test('source references follow actual entry imports; unused neighbors and type-o
   assert.ok(exported.normal.refs.some(ref=>ref.name==='unused-export' && ref.deferred==='conditional-executable'));
   assert.ok(!exported.unmounted.refs.some(ref=>ref.source==='tools/user/do-work/exported.mjs'));
   assert.deepEqual(results.find(row=>row.id==='tool:fake-export-runner').programReferences.uses,[]);
+  const absolute = results.find(row=>row.id==='tool:absolute-import').programReferences;
+  assert.deepEqual(absolute.uses,['absolute-probe']);
+  assert.ok(absolute.refs.some(ref=>ref.source==='tools/helper/read-data/absolute.mjs' && ref.name==='absolute-probe' && !ref.deferred));
+  assert.ok(!absolute.refs.some(ref=>ref.source==='tools/hidden/do-work/hidden.mjs'), 'an unmounted absolute module adds no executable');
   const workflow = results.find(row=>row.id==='tool:function-entry').programReferences;
   assert.deepEqual(workflow.uses,['export-load']);
   assert.ok(workflow.refs.some(ref=>ref.name==='export-call' && ref.deferred==='conditional-executable'));
-  assert.deepEqual(programUsesByRow({repo}),{'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  assert.deepEqual(programUsesByRow({repo}),{'tool:absolute-import':['absolute-probe'],'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
