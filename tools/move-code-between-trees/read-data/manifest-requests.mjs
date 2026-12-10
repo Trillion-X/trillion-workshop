@@ -35,6 +35,17 @@ export function manifestRequestsIn(file, text) {
       const value = node.value;
       if (value.type === 'TOMLInlineTable') {
         for (const child of value.body) read(child, keys);
+      } else if (keys.length === 2 && keys[0] === 'workspace' && ['members', 'default-members'].includes(keys[1])) {
+        // A selected workspace pointer must retain its explicitly named member manifests.
+        // Wildcards require Cargo's workspace expansion; do not guess a folder or add a
+        // new source grant for a pattern. Exclude entries are not dependency edges.
+        if (value.type !== 'TOMLArray') throw new Error(`${file}: ${keys.join('.')} is not an array`);
+        for (const member of value.elements) {
+          if (member.type !== 'TOMLValue' || member.kind !== 'string' || !member.value)
+            throw new Error(`${file}: ${keys.join('.')} contains an invalid member path`);
+          if (/[*?\[\]]/u.test(member.value)) continue;
+          found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-path',whole:member.range});
+        }
       } else if (dependencyPath(keys) || (keys.length === 2 && keys[0] === 'package' && keys[1] === 'workspace')) {
         if (value.type !== 'TOMLValue' || value.kind !== 'string' || !value.value)
           throw new Error(`${file}: ${keys.join('.')} is not a nonempty local path`);
