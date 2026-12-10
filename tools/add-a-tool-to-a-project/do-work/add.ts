@@ -494,11 +494,12 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     if (fresh.length === 0) return { added: [], already, refused: [], prepared: [], not_prepared: [], tests_left_out: [], import_map: importMapOf(record, recordAt), import_names: await writeImportNames(project, recordAt, clones) };
 
     const lines: Record<string, ToolRecord> = {};
-    // Where each recorded copy's source is now: its pointer's place (a registry line's pointer as the registry names it now, so
-    // a pointer that moved to another repository places its copy there), never where it was copied from.
+    // Where each recorded copy actually came from. A registry pointer may have moved since a held
+    // copy was installed; the incoming location is not a valid projection target until that copy is synchronized.
+    // Older records without source provenance retain their existing direct/registry fallback.
     const known = new Map(Object.entries(record.tools).flatMap(([name, line]) => {
       const pointer = typeof line.from === 'object' && 'registry' in line.from && registry?.address === line.from.registry ? registry.tools[line.from.tool] : undefined;
-      const source = typeof line.from === 'object' && 'repo' in line.from ? line.from : pointer ? { repo: recordedAddress(pointer.repo), path: pointer.path } : undefined;
+      const source = line.source ?? (typeof line.from === 'object' && 'repo' in line.from ? line.from : pointer ? { repo: recordedAddress(pointer.repo), path: pointer.path } : undefined);
       return source ? [[name, { at: line.at, source }] as const] : [];
     }));
     for (const member of members.values()) known.set(member.folder, member);
