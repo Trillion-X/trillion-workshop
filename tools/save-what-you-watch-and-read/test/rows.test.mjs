@@ -55,6 +55,38 @@ test('the two folder rows run on the person\'s computer over a granted folder, r
   }
 });
 
+test('the files row accepts an explicit folder request without replacing the engine grant or requiring it for kept grants', () => {
+  const item = row('tool:find-new-or-changed-files');
+  const input = item.input_schema;
+  assert.equal(input.additionalProperties, false);
+  assert.deepEqual(input.required, ['source_ref']);
+  const computer = input.properties.computer;
+  assert.equal(computer.additionalProperties, false);
+  assert.deepEqual(computer.required, ['read-a-folder']);
+  assert.deepEqual(Object.keys(computer.properties), ['read-a-folder']);
+  const grant = computer.properties['read-a-folder'];
+  assert.equal(grant.additionalProperties, false);
+  assert.deepEqual(grant.required, ['folder']);
+  assert.deepEqual(Object.keys(grant.properties), ['folder']);
+  assert.equal(grant.properties.folder.type, 'string');
+  assert.equal(grant.properties.folder.minLength, 1);
+  assert.deepEqual(item.invoke.capabilities, ['read-a-folder']);
+  assert.ok(item.invoke.run.some(part => part.fill?.from === 'task' && part.fill.field === 'grants.read-a-folder.folder'));
+});
+
+test('the files command uses only the folder supplied by the engine, not a folder in the request', { skip }, t => {
+  const item = row('tool:find-new-or-changed-files');
+  const granted = madeUpFolder(t);
+  const other = tempFolder(join(tmpdir(), 'save-what-you-read-outside-'));
+  t.after(() => rmSync(other, { recursive: true, force: true }));
+  writeFileSync(join(other, 'outside.txt'), 'outside');
+  const { status, answer } = run(item, granted, {
+    source_ref: 'source:saved', computer: { 'read-a-folder': { folder: other } }, glob: '**/*.txt'
+  });
+  assert.equal(status, 0);
+  assert.deepEqual(answer.result.observations.map(o => o.native_ref).sort(), ['saved/one.txt', 'saved/two.txt']);
+});
+
 test('the observation row runs in a container with no folder and its sample run is the line the engine checks', { skip }, () => {
   const item = row('tool:observe-something-i-watched-or-read');
   assert.equal(item.invoke.kind, 'container');
