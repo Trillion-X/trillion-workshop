@@ -63,6 +63,25 @@ test('(-) a move with a stale expected answers stale, with expected and found, a
   assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head, versions);
 });
 
+test('a branch by exact version can only point to a version of its own timeline', async () => {
+  const thing = 'project_folder:branch-owner';
+  const other = 'project_folder:other-branch-owner';
+  const version = (await op({ op: 'record', thing, kind: 'project_folder', content: { files: {} } })).version;
+  await op({ op: 'record', thing: other, kind: 'project_folder', content: { files: {} } });
+  assert.ok(version);
+  const ref = `release/accepted/${version.slice(3, 11)}`;
+
+  const otherCount = await statementsOf(other);
+  const refused = await op({ op: 'branch', thing: other, from: version, names: [ref] });
+  assert.equal(refused.status, 'refused');
+  assert.equal(await statementsOf(other), otherCount);
+  assert.deepEqual(await plain(OWNER, 'select version from accepted_versions where thing = $1', [other]), []);
+
+  const accepted = await op({ op: 'branch', thing, from: version, names: [ref] });
+  assert.equal(accepted.status, 'done');
+  assert.deepEqual(await plain(OWNER, 'select version from accepted_versions where thing = $1', [thing]), [{ version }]);
+});
+
 test('a review version keeps its exact edit receipt and retries do not move main', async () => {
   const thing = 'project_folder:review';
   const ref = 'review/episode';

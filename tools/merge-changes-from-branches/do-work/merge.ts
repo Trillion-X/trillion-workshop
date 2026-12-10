@@ -612,7 +612,7 @@ function branchStatement(ask: Ask, names: string[], from: string): { sql: string
         insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning)
         select s.src, $3, '${NAMES.place}', 'made', now(), s.ref, null, $4::jsonb, $5::jsonb, $6
         from unnest($1::text[], $2::text[]) as s(src, ref)
-        where exists (select 1 from public.versions where id = $7)
+        where exists (select 1 from public.versions where id = $7 and thing = $9)
         on conflict (source, told) do nothing
         returning id),
       mentioned as (
@@ -621,12 +621,14 @@ function branchStatement(ask: Ask, names: string[], from: string): { sql: string
         on conflict do nothing returning 1)
       select (select count(*) from made) as made, (select count(*) from mentioned) as mentions`,
     params: [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
-      NAMES.meanings.made ?? null, from, JSON.stringify(mentions)],
+      NAMES.meanings.made ?? null, from, JSON.stringify(mentions), ask.thing],
   };
 }
 
 async function opBranch(ask: Ask, io: Io): Promise<Answer> {
-  const from = await headOf(io, ask.database, ask.thing, ask.from);
+  const from = /^1f:[0-9a-f]{64}$/.test(ask.from)
+    ? (await read(io, ask.database, 'select id from public.versions where id = $1 and thing = $2', [ask.from, ask.thing]))[0]?.id
+    : (await readRefs(io, ask.database, ask.thing, [ask.from])).get(ask.from)?.head;
   if (!from) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
   const names: string[] = ask.names ?? [];
   const states = await readRefs(io, ask.database, ask.thing, names);
