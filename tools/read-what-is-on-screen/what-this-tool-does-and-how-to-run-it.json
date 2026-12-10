@@ -23,6 +23,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-the-screen-text"],"properties":{"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}}}},
             "watch_seconds": {"type": "number", "minimum": 5, "maximum": 240, "default": 50, "description": "How long to watch the screen in this run"},
             "tick_seconds": {"type": "number", "minimum": 10, "maximum": 600, "default": 60, "description": "Read the same window again after this many seconds even when nothing changed"}
           }

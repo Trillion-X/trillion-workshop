@@ -16,7 +16,9 @@
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}}
+          }
         },
         "output_schema": {
           "type": "object",
@@ -131,6 +133,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "path": {
               "type": "string",
               "description": "A full path on a connected drive, like /Volumes/Drive/DCIM"
@@ -279,6 +282,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "mount": {
               "type": "string",
               "description": "Where the drive is mounted on the computer, as tool:list-connected-drives lists it, like /Volumes/Drive"
@@ -405,6 +409,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "mount": {
               "type": "string",
               "description": "Where the drive is mounted on the computer, as tool:list-connected-drives lists it, like /Volumes/Drive"
@@ -546,6 +551,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "mount": {
               "type": "string",
               "description": "Where the drive is mounted on the computer, as tool:list-connected-drives lists it, like /Volumes/Drive"
@@ -682,6 +688,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "path": {
               "type": "string",
               "description": "The card's mount on a connected drive, like /Volumes/1TB SSD"
@@ -834,6 +841,7 @@
             "mount"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}}}},
             "mount": {
               "type": "string",
               "description": "Where the drive is mounted, as tool:list-connected-drives lists it, like /Volumes/1TB SSD"

@@ -20,6 +20,7 @@
           "required": ["attachment"],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "attachment": { "description": "The attachment's row id in chat.db (a whole number, or digits as text), or its guid", "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "string", "minLength": 1, "maxLength": 200 }] },
             "as": { "enum": ["original", "jpeg"], "default": "original", "description": "original answers the file as it is; jpeg answers a picture converted by macOS sips" },
             "most_px": { "type": "integer", "minimum": 64, "maximum": 4096, "default": 2048, "description": "With as jpeg: the largest side of the JPEG in pixels" }

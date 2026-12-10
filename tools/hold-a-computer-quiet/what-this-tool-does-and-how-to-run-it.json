@@ -34,6 +34,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["close-apps","run-shortcuts","read-processes"],"properties":{"close-apps":{"type":"object","description":"See which apps are open and close any of them, stopping an app that does not close when asked.","required":[],"properties":{}},"run-shortcuts":{"type":"object","description":"See the Shortcuts on this Mac and run the ones a tool names.","required":[],"properties":{}},"read-processes":{"type":"object","description":"See the programs running on this Mac, their names and how much memory each one uses.","required":[],"properties":{}}}},
             "id": {
               "type": "string"
             },
@@ -178,6 +179,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["run-shortcuts"],"properties":{"run-shortcuts":{"type":"object","description":"See the Shortcuts on this Mac and run the ones a tool names.","required":[],"properties":{}}}},
             "id": {
               "type": "string"
             }
@@ -410,6 +412,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["run-shortcuts"],"properties":{"run-shortcuts":{"type":"object","description":"See the Shortcuts on this Mac and run the ones a tool names.","required":[],"properties":{}}}},
             "on": {
               "type": "boolean"
             }
