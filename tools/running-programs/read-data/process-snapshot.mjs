@@ -83,8 +83,10 @@ export function readProcessSnapshotSync({readers=settings.readers,has=fs.existsS
     return result.programs.some(p=>p.pid===process.pid)?result:unavailable('process_self_missing');
   };
   if(reader.reads==='process-table-folder')return checked(readProcessTableSnapshot(reader.at,{commandBytes}));
+  // spawnSync waits for the helper to exit after the deadline. A helper that
+  // ignores SIGTERM must not keep a caller waiting for process evidence.
   const ran=exec(reader.at,['-l','JavaScript',READER,'snapshot',String(commandBytes)],
-    {encoding:'utf8',timeout:60_000,maxBuffer:64*1024*1024});
+    {encoding:'utf8',timeout:60_000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
   if(ran.error||ran.status!==0)return unavailable('process_reader_failed');
   try {return checked(JSON.parse(String(ran.stdout).trim().split('\n').at(-1)));}
   catch {return unavailable('process_reader_invalid');}
