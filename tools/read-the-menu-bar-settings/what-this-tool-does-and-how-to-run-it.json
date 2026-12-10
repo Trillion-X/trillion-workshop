@@ -12,6 +12,10 @@
     "published-record"
    ],
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/screens",
+      "trillion-workshop/ui"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:read-the-menu-bar-settings",
     "label": "Read the Mac menu bar's own settings",

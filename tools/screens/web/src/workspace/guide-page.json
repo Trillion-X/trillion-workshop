@@ -1,5 +1,5 @@
 {
-  "_what": "The one page every guide screen opens at (show/guide.html, entry guide-page.ts). `page` is its address, `row` the address word naming the offered row (native-screen-program.json surfaces), `entry` the package entry a guide row names; every other word of the address is that screen's own input (a decision's id). `not_offered` is what the page says when its address names no guide row.",
+  "_what": "The one page every guide screen opens at (show/guide.html, entry guide-page.ts). `page` is its address, `row` the address word naming the offered row (native-screen-program.json surfaces), `entry` the package entry a guide row names; every other word of the address is that screen's own input (a decision's id). `not_offered` is what the page says when its address names no guide row. `describe_with` is the one tool a guide screen reads its description through (guide-screens.tsx, decision dec8-d6-screen-reads-20261210, Dec 10 2026: through tools:run as the signed-in person, never a page route): it finds the screen by its name in its owner's catalogue (tools/show-my-screens-from-a-catalogue-of-reads-and-layouts) and runs that screen's reads, given { screen, query, browser }: the row's surface_input.screen, the row's other text input as the query, and the browser facts `browser` names (each the field a read binds and the page fact it is read from).",
   "page": "/pages/tool:screens/guide.html",
   "row": "row",
   "entry": "guide",
@@ -7,5 +7,10 @@
     "title": "This guide is not here",
     "description": "The address names no guide screen this app offers. Open it again from Find or Home.",
     "icon": "Compass"
+  },
+  "describe_with": "tool:describe-a-screen-from-its-reads",
+  "browser": {
+    "origin": "origin",
+    "user_agent": "user_agent"
   }
 }

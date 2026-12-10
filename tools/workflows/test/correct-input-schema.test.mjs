@@ -96,3 +96,30 @@ test('a step record never writes the input_schema column, even when it is null',
   assert.equal(row.input_schema, null);
   assert.equal(asked.find(ask => ask.sql.startsWith('update')).params[5], null);
 });
+
+test('a record that removes steps names each removal in its one write, and a record that removes none names nothing', async () => {
+  const gone = { id: 'publish', kind: 'ask', config: { name: 'anyone' } };
+  const row = { recipe: 'r', definition: { steps: [{ id: 'made', kind: 'ask' }, gone], edges: [{ from: 'made', kind: 'always', to: 'publish' }] }, input_schema: null, source: null };
+  const rule = { name: 'n', source_key: 'k', recipe: 'r', why: 'w', steps: [
+    { edges_changed: [{ before: { from: 'made', kind: 'always', to: 'publish' } }] },
+    { step: 'publish', removed_step: true, original_step_sha256: hash(gone) }] };
+  const asked = [];
+  const sqlRows = (sql, params) => {
+    asked.push({ sql, params });
+    if (sql.startsWith('select recipe,definition,input_schema,source,source is null')) return [{ ...structuredClone(row), source_is_sql_null: true }];
+    if (sql.includes('update public.workflow_recipes')) { Object.assign(row, { definition: JSON.parse(params[0]), source: JSON.parse(params[1]) }); return [{ recipe: 'r' }]; }
+    if (sql.startsWith('select recipe,definition,input_schema,source from')) return [structuredClone(row)];
+    throw new Error('unexpected ' + sql);
+  };
+  const answer = await applyCorrection({ database: 'd', by: 'b', rule }, { sqlRows });
+  assert.equal(answer.changed, true);
+  const write = asked.find(ask => ask.sql.includes('update public.workflow_recipes'));
+  assert.match(write.sql, /^with named as \(select set_config\('recipes\.removes_steps', \$8::text, true\)/);
+  assert.match(write.sql, /\(select removes from named\) is not null returning recipe$/);
+  assert.equal(write.params[7], 'publish');
+  assert.deepEqual(row.definition, { steps: [{ id: 'made', kind: 'ask' }], edges: [] });
+  const { asked: plain, sqlRows: plainRows } = store({ recipe: 'workflow:change-a-computer-row', definition: definition(), input_schema: original(), source: null });
+  await applyCorrection({ database: 'd', by: 'b', rule: record() }, { sqlRows: plainRows });
+  const plainWrite = plain.find(ask => ask.sql.startsWith('update'));
+  assert.equal(plainWrite.params.length, 7, 'no removal is named when none is made');
+});

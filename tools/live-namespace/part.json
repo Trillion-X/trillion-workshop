@@ -3,6 +3,8 @@
     "Trillion-X/trillion-apps"
   ],
   "public": [
+    "do-work/files-stream.mjs",
+    "do-work/kept-bytes-on-this-computer.mjs",
     "do-work/blake3.mjs",
     "do-work/content-chunks-browser.mjs",
     "do-work/growing-file-problem.ts",

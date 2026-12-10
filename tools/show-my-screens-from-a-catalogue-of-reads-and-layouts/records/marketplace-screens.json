@@ -8754,7 +8754,7 @@
     ],
     "layout": {
      "title": "AI apps & keys",
-     "lead": "The AI apps that use your Trillion, and what each one can reach.",
+     "lead": "The AI apps that use your account, and what each one can reach.",
      "sections": [
       {
        "id": "apps",
@@ -18389,6 +18389,110 @@
          }
         }
        }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "kind": "ai-tool-descriptor",
+   "id": "tool:get-started",
+   "status": "active",
+   "licence_class": "licence:maker-own",
+   "placements": [
+    "placement:this-account"
+   ],
+   "needs": {
+    "expected_seconds": 5,
+    "network_egress": false
+   },
+   "read_only": true,
+   "label": "Get started",
+   "job": "Show the setup steps this account still has to finish",
+   "description": "A screen: the required setup steps with their live checked progress, the way to connect an AI, and what is left before the rest of the app opens.",
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "user_agent": {
+      "type": "string"
+     },
+     "origin": {
+      "type": "string"
+     }
+    }
+   },
+   "output_schema": {
+    "type": "object",
+    "required": [
+     "title",
+     "ready",
+     "requirements"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "ready": {
+      "type": "boolean"
+     },
+     "requirements": {
+      "type": "array"
+     }
+    }
+   },
+   "invoke": {
+    "kind": "account-action",
+    "action": "read-setup"
+   },
+   "verify": [
+    {
+     "kind": "sample-run",
+     "input": {},
+     "output_selector": "$.requirements",
+     "contains": "["
+    }
+   ],
+   "screen": {
+    "kind": "reads",
+    "label": "Get started",
+    "reads": [
+     {
+      "id": "setup",
+      "tool": "tool:read-setup",
+      "input": {
+       "user_agent": {
+        "$kind": "binding",
+        "select": {
+         "from": "self",
+         "path": [
+          "browser",
+          "user_agent"
+         ]
+        },
+        "default": ""
+       },
+       "origin": {
+        "$kind": "binding",
+        "select": {
+         "from": "self",
+         "path": [
+          "browser",
+          "origin"
+         ]
+        },
+        "default": ""
+       }
+      }
+     }
+    ],
+    "layout": {
+     "$kind": "binding",
+     "select": {
+      "from": "self",
+      "path": [
+       "reads",
+       "setup"
       ]
      }
     }

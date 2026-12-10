@@ -14,7 +14,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:find-my-mailbox",
@@ -264,7 +271,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:list-new-mail",
@@ -531,7 +545,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:find-mail",
@@ -800,7 +821,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-mail-headers",
@@ -1078,7 +1106,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-mail",
@@ -1356,7 +1391,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-conversation",
@@ -1654,7 +1696,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:organize-mail",
@@ -1929,7 +1978,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:organize-a-conversation",
@@ -2183,7 +2239,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:trash-mail",
@@ -2437,7 +2500,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:restore-mail",
@@ -2691,7 +2761,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:trash-a-conversation",
@@ -2928,7 +3005,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:restore-a-conversation",
@@ -3165,7 +3249,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:list-mail-drafts",
@@ -3438,7 +3529,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:read-a-mail-draft",
@@ -3730,7 +3828,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:save-a-mail-draft",
@@ -4018,7 +4123,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:delete-a-mail-draft",
@@ -4257,7 +4369,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:send-a-mail-draft",
@@ -4504,7 +4623,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:list-send-as-addresses",
@@ -4758,7 +4884,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:set-a-mail-signature",
@@ -5004,7 +5137,14 @@
         "uses_tools": [
           "trillion-workshop/composio-connection",
           "trillion-workshop/content-identity",
-          "trillion-workshop/workflows"
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/refuse-a-change-made-from-an-open-page",
+          "trillion-workshop/say-why-a-call-failed",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/ui",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-screens"
         ],
         "kind": "ai-tool-descriptor",
         "id": "tool:keep-a-mail-attachment",

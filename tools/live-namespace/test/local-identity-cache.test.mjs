@@ -1,12 +1,11 @@
 // A folder that keeps what was read by an identity once (local-identity-cache.mjs): a value read again comes from the folder, a
-// value past the byte budget goes least recently read first, a cache with no folder keeps nothing, and the command line that
-// names the folder and its budget is both or neither.
+// value past the byte budget goes least recently read first, a cache with no folder keeps nothing, and this computer's settings name the folder and its budget.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, utimesSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { argumentsOfCache, cacheFromArguments, openIdentityCache } from '../do-work/local-identity-cache.mjs';
+import { identityCacheHere, openIdentityCache } from '../do-work/local-identity-cache.mjs';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'identity-cache-'));
 const identity = letter => `1f:${letter.repeat(64)}`;
@@ -48,15 +47,20 @@ test('a cache with no folder keeps nothing and answers null', () => {
   assert.equal(none.stats().dir, null);
 });
 
-test('the command line names the folder and the budget together, as absolute and above zero, or names neither', () => {
-  assert.equal(cacheFromArguments([]), null);
-  assert.deepEqual(cacheFromArguments(['--cache', '/work/cache', '--budget-mb', '200']), { dir: '/work/cache', budgetBytes: 200 * 1024 * 1024 });
-  assert.throws(() => cacheFromArguments(['--cache', '/work/cache']), /go together/);
-  assert.throws(() => cacheFromArguments(['--budget-mb', '5']), /go together/);
-  assert.throws(() => cacheFromArguments(['--cache', 'relative', '--budget-mb', '5']), /go together/);
-  assert.throws(() => cacheFromArguments(['--cache', '/work/cache', '--budget-mb', '0']), /go together/);
-  const options = { dir: '/work/cache', budgetBytes: 50 * 1024 * 1024 };
-  assert.deepEqual(cacheFromArguments(argumentsOfCache(options)), options);
-  assert.deepEqual(argumentsOfCache(null), []);
+test('this computer\'s run-sql settings name the folder and budget; none is no cache; a malformed one is refused by name', () => {
+  const home = settings => {
+    const at = mkdtempSync(join(tmpdir(), 'identity-cache-home-'));
+    if (settings !== undefined) {
+      mkdirSync(join(at, '.config', 'run-sql-in-my-database'), { recursive: true });
+      writeFileSync(join(at, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify(settings));
+    }
+    return at;
+  };
+  assert.equal(identityCacheHere(home(undefined)), null);
+  assert.equal(identityCacheHere(home({ local_reader: ['x'] })), null);
+  assert.deepEqual(identityCacheHere(home({ identity_cache: { dir: '/work/cache', budget_mb: 200 } })), { dir: '/work/cache', budgetBytes: 200 * 1024 * 1024 });
+  for (const bad of [{ dir: 'relative', budget_mb: 5 }, { dir: '/work/cache', budget_mb: 0 }, { dir: '/work/cache' }, null, 'x']) {
+    assert.throws(() => identityCacheHere(home({ identity_cache: bad })), /malformed identity_cache/);
+  }
   assert.equal(existsSync('/work/cache'), false);
 });

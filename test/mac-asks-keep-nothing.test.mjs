@@ -8,9 +8,9 @@ import test from 'node:test';
 // The current owners, imported as they are: one module graph, so the three share module state. (They were bundled in
 // memory while they imported TypeScript Node could not strip; a bundle names one import.meta.url for every file, and the
 // timed-action engine's wasm, read beside its own file since b4ba6863a, could not be found from it.)
-import { makeAgents } from 'trillion-workshop/tools/shared-code/src/agents.mjs';
-import { agentStoreForTests } from 'trillion-workshop/tools/shared-code/test/agent-store-for-tests.mjs';
-import { runOnAgent } from 'trillion-workshop/tools/hand-off-jobs-between-agents/src/agent-tool-runs.mjs';
+import { makeAgents } from '../tools/shared-code/src/agents.mjs';
+import { agentStoreForTests } from '../tools/shared-code/test/agent-store-for-tests.mjs';
+import { runOnAgent } from '../tools/hand-off-jobs-between-agents/src/agent-tool-runs.mjs';
 
 function account({ live = true } = {}) {
   const store = agentStoreForTests();

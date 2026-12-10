@@ -1,9 +1,9 @@
-// The suite runner (test-helpers/run-each-tools-tests.mjs) on a made-up Workshop: two tools with their own runner, two with
-// node:test files and one root test. Every part runs once in a whole run and once across the shards of a sharded run, and a
-// failing part is named on the last line.
+// The suite runner (test-helpers/run-each-tools-tests.mjs) on a made-up Workshop: two tools with their own runner, three with
+// node:test files (one pins a package in its own lock, which the suite installs first) and one root test. Every part runs
+// once in a whole run and once across the shards of a sharded run, and a failing part is named on the last line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,6 +30,18 @@ test(${JSON.stringify(name)}, () => {
   };
   nodeTest(join(top, 'test'), 'root');
   for (const name of ['plain-one', 'plain-two']) nodeTest(join(top, 'tools', name, 'test'), name);
+  // A node:test tool that pins a package of its own (its own package-lock.json): its test imports it, so it runs only when the
+  // suite installed the lock first.
+  const greet = join(top, 'greet');
+  mkdirSync(greet);
+  writeFileSync(join(greet, 'package.json'), JSON.stringify({ name: 'greet', version: '1.0.0', type: 'module', main: 'index.js' }));
+  writeFileSync(join(greet, 'index.js'), 'export const greeting = "pinned";\n');
+  const packed = join(top, execFileSync('npm', ['pack', '--silent', '--pack-destination', top], { cwd: greet, encoding: 'utf8' }).trim());
+  const pinned = join(top, 'tools', 'plain-pinned');
+  nodeTest(join(pinned, 'test'), 'plain-pinned');
+  writeFileSync(join(pinned, 'test', 'plain-pinned.test.mjs'), `import { greeting } from 'greet';\n${readFileSync(join(pinned, 'test', 'plain-pinned.test.mjs'), 'utf8')}`);
+  writeFileSync(join(pinned, 'package.json'), JSON.stringify({ name: 'plain-pinned', private: true, type: 'module', devDependencies: { greet: `file:${packed}` } }));
+  execFileSync('npm', ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund', '--silent'], { cwd: pinned });
   for (const name of ['own-one', 'own-two']) {
     const folder = join(top, 'tools', name);
     mkdirSync(folder, { recursive: true });
@@ -47,7 +59,7 @@ process.exit(${failing.includes(name) ? 1 : 0});
   return { suite, parts };
 }
 
-const every = ['own-one', 'own-two', 'plain-one', 'plain-two', 'root'];
+const every = ['own-one', 'own-two', 'plain-one', 'plain-pinned', 'plain-two', 'root'];
 
 test('a whole run runs every part once and passes', () => {
   const made = workshop();

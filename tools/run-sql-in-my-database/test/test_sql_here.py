@@ -99,11 +99,18 @@ class KeepingSettings(WithSettings):
         self.assertEqual(sql_here.rules()["connect_tries"], 5)
         self.assertEqual(oct(os.stat(self.settings_path).st_mode & 0o777), "0o600")
 
+    def test_the_identity_cache_is_kept_as_its_folder_and_budget(self):
+        kept = sql_here.keep_settings({"identity_cache": {"dir": "/work/identity-cache", "budget_mb": 200}})
+        self.assertEqual(kept["identity_cache"], {"dir": "/work/identity-cache", "budget_mb": 200})
+        self.assertEqual(kept["engine_operation_command"], ["/bin/false"], "a setting not given stays")
+
     def test_an_unknown_or_misshapen_setting_is_refused_and_nothing_is_written(self):
         with open(self.settings_path, encoding="utf-8") as handle:
             before = handle.read()
         for given in ({"sql_reader": ["sh"]}, {"direct_connections": {"most_from_this_mac": 9}}, {"held_value_reader": "sh -c x"},
-                      {"engine_operation_command": []}, {"direct_connections": []}, {}, []):
+                      {"engine_operation_command": []}, {"direct_connections": []}, {}, [],
+                      {"identity_cache": {"dir": "relative", "budget_mb": 5}}, {"identity_cache": {"dir": "/c", "budget_mb": 0}},
+                      {"identity_cache": {"dir": "/c"}}, {"identity_cache": "/c"}, {"identity_cache": {"dir": "/c", "budget_mb": True}}):
             with self.subTest(given=given), self.assertRaises(sql_here.HeldDatabaseError):
                 sql_here.keep_settings(given)
         with open(self.settings_path, encoding="utf-8") as handle:

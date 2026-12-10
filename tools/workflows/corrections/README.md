@@ -405,3 +405,27 @@ person and `said: {transcript, message, words}`; trillion-x workflow-host piece_
 transcript (a user line the person typed, never a message carried in) and counts the review as theirs. Why: Brian accepted v32
 ("the video is good it can now be exported.", 10:19 PM CST Dec 9) and no gate decision counted it, and every AI of the session
 shares one actor id, so none can review what it made. Applies once with the same corrector.
+
+Everything after the edit starts from the accepted version (Dec 10 2026, wave1-cascade-builder). Brian (relayed by team-lead,
+after-edit cascade plan): one seed "is supposed to go down many branches and leaves ... automatically triggered ... no one is
+triggering these things manually ... no provider named". The corrector gains a third step form, `removed_step` (a part whose
+`step` names the step, `removed_step: true` and its reviewed `original_step_sha256`): the step is removed once, a step of that id
+that is not exactly the reviewed one is refused, a recipe that no longer holds it changes nothing, and a result whose edges still
+name a removed step is refused (`edge_names_a_removed_step`), so the same record removes its edges with `edges_changed`.
+- `content-ends-at-the-accepted-version.json` (workflow:make-one-piece-of-content-from-audience-to-publish): person-sees#answer
+  goes to the new `accept` step (tool:merge-changes-from-branches op branch, `release/accepted/<8 hex>` of the version person-sees
+  answered, the mark publish used to make), then `time-target`, and the run ends. The publish and learn groups (20 steps, 22
+  edges) leave the row; person-sees says the accept step reads the decision; `rules#read` no longer reads rules for publish and
+  learn. The steps 287 to 268, edges 349 to 328; `wf check` walks the corrected definition. What publish and learn did is done by
+  leaf workflow rows of each pursuit whose fires_when matches a `release/accepted/` ref made in its own statements (where the
+  pursuit's database, place statements, change added, after.place refs, after.change made, after.key starts with
+  release/accepted/), each reading its seed from the version layer's `accepted_versions` view
+  (tools/merge-changes-from-branches/read-data/accepted-versions.sql), and by workflow:record-a-published-piece-and-its-verdict
+  when a post's numbers are kept. `grade_rule:no-workflow-posts-after-it-marks-a-version-accepted` fails a row that marks and posts.
+- `edit-review-by-the-person-marks-the-version-accepted.json` (workflow:make-one-piece-edit): a piece made by standalone edit
+  runs is accepted at review, where the person's own words (said, read back by the review gate) count as their review, and
+  nothing marked it. `review#accept` marks the version the person passed with the same `release/accepted/<8 hex>` mark, on an
+  `on_result` edge from review that holds only when a passing review carries said.
+- `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
+  reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
+

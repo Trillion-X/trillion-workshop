@@ -18,7 +18,10 @@
 //      pg_advisory_xact_lock of the source (up to names.json lost_race_attempts); with `expected` given it answers `stale`
 //      with what was expected and what was found.
 //   3. Every write names what it read: the statement's detail holds `expected` (the told number read), the actor, the run, the
-//      why and the checks that guarded it; a version's note holds the rule rows that merged it.
+//      why and the checks that guarded it; a version's note holds the rule rows that merged it. A recorded version's note also
+//      holds its lineage, made by this tool and never left to the caller: piece_id (the row that names the thing as its timeline,
+//      read-data/names.json lineage.piece), continued_from (its parent) and operations_identity (the identity of the operations
+//      file its file map keeps for the ref it was recorded on, at <folder>/<lineage.plans_folder>/<ref>.json), null where none.
 //   4. A merge never spans databases and never lands a conflict: content still holding a `$conflict` (versions.open_conflicts,
 //      also for markers a merge carried over) is kept on `conflict/<into>/<id8>` and the into ref does not move. A resolved
 //      version whose parents are the same heads is landed by the next merge of those heads.
@@ -35,7 +38,7 @@ import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { isAbsolute, join, normalize } from 'node:path';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { argumentsOfCache, cacheFromArguments, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
+import { identityCacheHere, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
 import { pooledReaders } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { fileURLToPath } from 'node:url';
 import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
@@ -153,10 +156,11 @@ function refStateOf(row: Row): RefState {
 }
 
 /**
- * What a record needs from the owner database, in one round trip: the ref's state, its head version, the thing's kind
- * and the owner's rule rows. Each round trip through the engine's door costs seconds, so a record reads once.
+ * What a record needs from the owner database, in one round trip: the ref's state, its head version, the thing's kind, the
+ * piece that names the thing as its timeline and the owner's rule rows. Each round trip through the engine's door costs seconds,
+ * so a record reads once.
  */
-async function readForRecord(io: Io, database: string, thing: string, ref: string): Promise<{ state: RefState; head: (Version & Row) | undefined; thingKind: string | null; ownerRules: Row[] }> {
+async function readForRecord(io: Io, database: string, thing: string, ref: string): Promise<{ state: RefState; head: (Version & Row) | undefined; thingKind: string | null; pieceId: string | null; ownerRules: Row[] }> {
   const row = (await read(io, database, `with st as (${REF_STATE_SQL}
     from (select $1::text as src, $2::text as ref) as s
     left join public.ref_heads h on h.source = s.src
@@ -165,11 +169,12 @@ async function readForRecord(io: Io, database: string, thing: string, ref: strin
       (select row_to_json(v) from (select id, thing, kind, content, parents, generation, made_by, made_by_run, note, open_conflicts
         from public.versions where id = (select head from st)) as v) as head,
       (select kind from public.things where id = $3) as thing_kind,
+      (select id from public.things where kind = $5 and facts ->> $6 = $3 order by id limit 1) as piece_id,
       coalesce((select json_agg(r order by r.id) from (select id, kind, head, facts from public.things
         where kind = any($4::text[]) and state <> 'retired') as r), '[]') as rules
-    from st`, [sourceOf(thing, ref), ref, isThingsRow(thing) ? thing : null, [NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]))[0] ?? {};
+    from st`, [sourceOf(thing, ref), ref, isThingsRow(thing) ? thing : null, [NAMES.rule_kinds.merge, NAMES.rule_kinds.ref], NAMES.lineage.piece.kind, NAMES.lineage.piece.fact]))[0] ?? {};
   return { state: refStateOf(row.state ?? { ref, source: sourceOf(thing, ref), last_told: '0' }), head: row.head ?? undefined,
-    thingKind: row.thing_kind ?? null, ownerRules: row.rules ?? [] };
+    thingKind: row.thing_kind ?? null, pieceId: row.piece_id ?? null, ownerRules: row.rules ?? [] };
 }
 
 /** The graph of every version the heads descend from (ids, parents, generation, kind). */
@@ -483,6 +488,32 @@ async function tellOnly(io: Io, database: string, thing: string, ref: string, ch
 
 type Ask = Row & { op: string; database: string; thing: string; by: string };
 
+/**
+ * The three facts every recorded version carries (grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations, T20-06), made
+ * here in the one place that records a version so no workflow has to remember them: the piece that names the thing as its
+ * timeline (null when none does), the version this one continues (null for a thing's first), and the identity of the operations
+ * file the version's file map keeps for the ref it is recorded on, at <folder>/<plans_folder>/<ref>.json (null when the map
+ * holds none; a map holding the same ref's file in two folders cannot say which operations made this version, so it is refused).
+ */
+function lineageOf(thing: string, ref: string, parents: string[], content: Json, pieceId: string | null): Row {
+  const files = (content as Row | null)?.files;
+  const suffix = `${NAMES.lineage.plans_folder}/${ref}.json`;
+  const named = files && !Array.isArray(files) && typeof files === 'object'
+    ? Object.keys(files).filter(key => key === suffix || key.endsWith(`/${suffix}`)) : [];
+  if (named.length > 1) {
+    throw new Error(`${thing}'s files hold the operations of ${ref} in ${named.length} places (${named.join(', ')}); a version names one operations file.`);
+  }
+  const identity = named.length === 1 ? (files as Row)[named[0]] : null;
+  return { piece_id: pieceId, continued_from: parents[0] ?? null, operations_identity: typeof identity === 'string' ? identity : null };
+}
+
+/** A caller's note with the lineage: a fact the tool knows replaces the caller's; one it does not know leaves the caller's. */
+function noteWithLineage(given: Json | undefined, lineage: Row): Row {
+  const note: Row = given === undefined || given === null ? {} : typeof given === 'object' && !Array.isArray(given) ? { ...given } : { why: given };
+  for (const [key, value] of Object.entries(lineage)) if (value !== null || !(key in note)) note[key] = value;
+  return note;
+}
+
 async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   const ref = ask.ref ?? NAMES.default_ref;
   const known = await readForRecord(io, ask.database, ask.thing, ref);
@@ -515,9 +546,14 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
       }
     }
   } else if (ask.content !== undefined) {
+    // A step that took content from an earlier step's answer and found none hands in null or nothing; that is refused by name
+    // here, never walked (Dec 10 2026: "Cannot convert undefined or null to object" told the caller nothing).
+    if (ask.content === null || typeof ask.content !== 'object' || Array.isArray(ask.content)) {
+      throw new Error(`record's content must be an object (the version's content); it is ${ask.content === null ? 'null' : Array.isArray(ask.content) ? 'a list' : typeof ask.content}. A step that fills it from an earlier step's answer got none.`);
+    }
     content = ask.content;
   } else {
-    throw new Error('record needs content or set.');
+    throw new Error('record needs content or set: a step that fills content from an earlier step\'s answer got none.');
   }
   const review = ask.note?.review;
   if (review !== undefined) {
@@ -540,7 +576,8 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
     return { status: 'stale', thing: ask.thing, ref, stale: { expected: state.sequence, found: state.sequence, found_head: state.head, parent: ask.parent }, wrote: { versions: 0, statements: 0, rows: 0 } };
   }
   const parents = state.head ? [state.head] : [];
-  const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents, note: ask.note ?? {} };
+  const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents,
+    note: noteWithLineage(ask.note, lineageOf(ask.thing, ref, parents, content, known.pieceId)) };
   if (state.head && head && versionId(ask.thing, kind, content, head.parents) === state.head) {
     if (review !== undefined && !isDeepStrictEqual(review, (head.note as Row | undefined)?.review)) {
       return { status: 'refused', thing: ask.thing, ref, refused: { why: 'That saved version has a different review note.' } };
@@ -943,13 +980,14 @@ export async function runOp(given: Ask, io: Io): Promise<Answer> {
  *
  * Reads cross the network once (Dec 9 2026: a merge of the Ethos forehand short spent 101 to 113 s of 156 to 230 s reading). The
  * SQL readers are kept for the run, one connection each, up to names.json reader_pool answering at once; the merge asks the
- * reads that do not depend on each other together. With `cache` (--cache DIR --budget-mb N, the folder and byte budget the
- * caller's scratch-roots caches row declares) a version's row and the bytes of a `1f:` file are kept by their identity in that
- * folder (live-namespace local-identity-cache.mjs) and read from it next time; the derive tool is started with the same cache.
+ * reads that do not depend on each other together. A version's row and the bytes of a `1f:` file are kept by their identity in
+ * this computer's identity cache (live-namespace local-identity-cache.mjs identityCacheHere: the folder and byte budget of the
+ * run-sql settings' identity_cache, rendered from the scratch-roots caches row, so no caller passes or forgets them) and read
+ * from it next time; the derive tool reads the same setting.
  */
 export function engineIo(
   home: string = userInfo().homedir,
-  cache: CacheOptions | null = null,
+  cache: CacheOptions | null = identityCacheHere(home),
   keptBytes?: Pick<Io, 'readBytes' | 'keepBytes'>,
 ): Io {
   const given = process.env.TOOL_CALL_COMMAND;
@@ -964,7 +1002,7 @@ export function engineIo(
     const start = text.indexOf('{');
     if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
     const answer = JSON.parse(text.slice(start));
-    return answer.result === undefined && answer.how !== undefined ? runHere(tool, answer.how, input, WORKSHOP_TREE, argumentsOfCache(cache)) : answer.result;
+    return answer.result === undefined && answer.how !== undefined ? runHere(tool, answer.how, input) : answer.result;
   };
   // The readers answer one request per line (sql_here.py --lines) and keep their connection, so a merge opens each once and not
   // once per read; up to names.json reader_pool of them answer the reads a merge asks together (readers are started when asked).
@@ -994,14 +1032,14 @@ export const WORKSHOP_TREE = fileURLToPath(new URL('../../../', import.meta.url)
  * does). Its `run` must be `node <a file in this Workshop tree>` with no placeholder: the input goes on stdin, the answer is
  * the last JSON line on stdout (its `result`, when it has one). Anything else is refused by name, never guessed.
  */
-export function runHere(tool: string, how: Json, input: Json, tree: string = WORKSHOP_TREE, extra: string[] = []): Json {
+export function runHere(tool: string, how: Json, input: Json, tree: string = WORKSHOP_TREE): Json {
   const run = (how as Row)?.run;
   const words = typeof run === 'string' ? run.trim().split(/\s+/) : [];
   const file = words.length === 2 && words[0] === 'node' && !/[{}]/.test(words[1]) && !isAbsolute(words[1]) ? normalize(join(tree, words[1])) : null;
   if (!file || !file.startsWith(normalize(tree))) {
     throw new Error(`${tool} runs on the caller's computer, but its run (${JSON.stringify(run)}) is not \`node <a file in this Workshop>\` taking its input on stdin.`);
   }
-  const done = spawnSync(process.execPath, ['--no-warnings', file, ...extra], { input: JSON.stringify(input), maxBuffer: 1 << 28, encoding: 'utf8' });
+  const done = spawnSync(process.execPath, ['--no-warnings', file], { input: JSON.stringify(input), maxBuffer: 1 << 28, encoding: 'utf8' });
   const line = (done.stdout || '').trim().split('\n').reverse().find(text => text.trim().startsWith('{'));
   if (done.status !== 0 || line === undefined) throw new Error(`${tool} failed here: ${(done.stderr || done.stdout || '').trim().slice(-400) || `exit ${done.status}`}`);
   const answer = JSON.parse(line) as Row;
@@ -1054,11 +1092,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const argumentsGiven = process.argv.slice(2);
     const door = argumentsGiven[0] === '--door';
-    const cache = door ? null : cacheFromArguments(argumentsGiven);
-    if (door ? argumentsGiven.length > 1 : argumentsGiven.length !== (cache ? 4 : 0)) {
-      throw new Error('Run with --door for the handed descriptor, or with no arguments (or --cache DIR --budget-mb N) for the configured local command.');
+    if (argumentsGiven.length > 1 || (argumentsGiven.length === 1 && argumentsGiven[0] !== '--door')) {
+      throw new Error('Run with --door for the handed descriptor, or no arguments for the configured local command.');
     }
-    process.stdout.write(`${JSON.stringify(await runOp(ask, door ? doorIo() : engineIo(undefined, cache)))}\n`);
+    process.stdout.write(`${JSON.stringify(await runOp(ask, argumentsGiven.length === 1 ? doorIo() : engineIo()))}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ status: 'refused', refused: { why: (error as Error).message } })}\n`);
     process.exitCode = 1;

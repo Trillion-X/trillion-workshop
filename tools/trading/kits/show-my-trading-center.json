@@ -1,0 +1,43 @@
+{
+  "start_here": "Say to your AI: \"Show my Trading Center\". It runs tool:show-my-trading-center with {\"credential_name\": \"trading_for_who_runs_it-connection\"} on the computer that holds your trading database's connection, and shows each trading agent's last run: account value, today's change and goal, its figures, why it held, the signals it weighed and what it holds. On a screen of yours the same view is at /trading-center.",
+  "lists": [],
+  "no_lists_because": "It reads the trading pursuit's own table trading_agent_cycles (tools/trading/read-data/trading-center.sql) and keeps no row.",
+  "workflows": [],
+  "tools": [
+    "tool:show-my-trading-center"
+  ],
+  "instructions": [
+    "1. Make the table once in the trading pursuit's own database: run tools/trading/read-data/trading-center.sql there (it applies again without change).",
+    "2. Each trading agent keeps one row per cycle it runs: INSERT INTO trading_agent_cycles (agent, cycle) VALUES ('<agent>', '<its cycle as JSON>'::jsonb).",
+    "3. Say to your AI: \"Show my Trading Center\". The AI calls do_one_thing_in_my_account with method tools:run, tool tool:show-my-trading-center and input {\"credential_name\": \"trading_for_who_runs_it-connection\"}, pinned to the computer that holds that connection.",
+    "4. Read what comes back: agents (one row per agent), signals and positions, each with its count. With no cycle kept, every list is empty and the screen says so."
+  ],
+  "worked_examples": [
+    {
+      "title": "The Trading Center before any agent has run",
+      "ask": "Show my Trading Center",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:show-my-trading-center",
+            "input": {
+              "credential_name": "trading_for_who_runs_it-connection"
+            }
+          }
+        }
+      },
+      "hands_back": "It answered {\"agents\":[],\"signals\":[],\"positions\":[],\"agent_count\":0,\"signal_count\":0,\"position_count\":0}: the table holds no cycle yet, and the screen says no trading agent has kept a run.",
+      "answers": {
+        "agents": [],
+        "signals": [],
+        "positions": [],
+        "agent_count": 0,
+        "signal_count": 0,
+        "position_count": 0
+      }
+    }
+  ]
+}

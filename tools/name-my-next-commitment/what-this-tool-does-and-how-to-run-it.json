@@ -12,6 +12,18 @@
     "published-record"
    ],
    "payload": {
+    "uses_tools": [
+      "trillion-workshop/choose-and-publish-screen-looks",
+      "trillion-workshop/content-identity",
+      "trillion-workshop/hand-off-jobs-between-agents",
+      "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+      "trillion-workshop/records-door",
+      "trillion-workshop/refuse-a-change-made-from-an-open-page",
+      "trillion-workshop/say-why-a-call-failed",
+      "trillion-workshop/send-requests-to-an-engine",
+      "trillion-workshop/ui",
+      "trillion-workshop/workspace-screens"
+    ],
     "kind": "ai-tool-descriptor",
     "id": "tool:name-my-next-commitment",
     "label": "Name my next commitment for the menu bar",

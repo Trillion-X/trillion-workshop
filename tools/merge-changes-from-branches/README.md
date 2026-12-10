@@ -34,10 +34,11 @@ program or broader execution authority.
 ## Reads cross the network once
 
 Run directly (`node do-work/merge.ts`), the merge keeps this computer's SQL readers for the run (one connection each, up to
-`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With
-`--cache DIR --budget-mb N` (the folder and byte budget the caller's scratch-roots `caches` row declares) a version's row
-and the bytes of a `1f:` file are kept by their identity under DIR (live-namespace `local-identity-cache.mjs`; an identity names
-its value for ever, the least recently read values go first past the budget) and the derive tool is started with the same cache.
+`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With the
+computer's `identity_cache` setting ({dir, budget_mb} in the run-sql settings file, kept with `sql_here.py --keep-settings`
+and rendered from the scratch-roots `caches` row, so no caller passes or forgets it) a version's row and the bytes of a `1f:`
+file are kept by their identity in that folder (live-namespace `local-identity-cache.mjs`; an identity names its value for ever,
+the least recently read values go first past the budget); the derive tool reads the same setting.
 Measured Dec 9 2026 on the Ethos forehand short, three heads of 430 KB each: 38 s of reading before, 10 s cold and 4.6 s with the
 cache full.
 
@@ -47,6 +48,15 @@ The algebra is pure: rows, bytes and tools are reached only through the hooks th
 offer-changes keeps its own held-equal tests (`test/classify.test.ts`, `test/golden.test.ts`) through its two re-export files
 `read-data/classify.ts` and `read-data/merge-text.ts`, which hold no logic.
 
+## The lineage every recorded version carries
+
+A version made by `record` has `note.piece_id` (the row of the kind and fact in `read-data/names.json` `lineage.piece`, a `piece`
+row whose `timeline` fact names the thing; null when none does), `note.continued_from` (its parent, null for a thing's first) and
+`note.operations_identity` (the identity its file map holds at `<folder>/plans/<ref>.json` for the ref it was recorded on; null when
+the map holds none; refused when two folders hold one). The tool writes them, so a writer that passes no note (the forehand short's
+v33 and v34 on Dec 10 2026 were kept with `{}`) still has them; a fact the tool cannot know (null) leaves the caller's own.
+`grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations` reads `note.operations_identity`.
+
 ## Accepted releases, delivery variants and experiments
 
 A thing that is delivered keeps three kinds of refs beside `main`, all governed by `ref_rule` rows of its owner (One History plan V5,
@@ -55,4 +65,14 @@ frozen by `ref_rule:*:release-accepted-is-frozen` (`movers: []`, `undo: revert`)
 and writes nothing. `variant/<shape>` (another aspect or length) is a long-lived line: `ref_rule:*:main-never-takes-a-variant`
 refuses a move of main to a variant's head (a fast-forward) or to a merge whose `note.from` names a variant. `try/<name>` is an
 experiment: merged into main when it wins, otherwise left unmerged. `test/operations.test.ts` proves the two rows' exact facts.
+
+Each accepted version is one row of the view `accepted_versions` (`read-data/accepted-versions.sql`, applied to each owner
+database that keeps statements and loaded by the test fixture): the statement that made its `release/accepted/<8 hex>` ref, the
+thing, ref, version, when, by and run, the thing's own row (kind, title, facts), and the thing's accepted version before it
+(`supersedes_ref`, `supersedes_version`) and after it (`superseded_by_ref`, `superseded_by_version`). That statement is the seed of
+everything after the edit (Brian, Dec 10 2026: one seed "is supposed to go down many branches and leaves ... automatically
+triggered"): the owner's row-change trigger tells it, workflow:route-each-row-change chooses each workflow row whose fires_when
+matches a release/accepted ref made, and each run reads its seed here by the statement id its fact carries (`after.id`). A later
+acceptance supersedes the earlier one, so a leaf that started from the older one and has sent nothing yet stops, and a leaf that
+already sent applies its place's stale_leaf_action. `test/operations.test.ts` reads two acceptances of one thing back.
 

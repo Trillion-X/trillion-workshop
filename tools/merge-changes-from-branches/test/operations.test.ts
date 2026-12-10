@@ -86,7 +86,7 @@ test('a review version keeps its exact edit receipt and retries do not move main
   assert.equal(kept.status, 'done', JSON.stringify(kept));
   assert.equal(kept.read_back?.landed, true);
   const [row] = await plain(OWNER, 'select note, made_by_run, parents from public.versions where thing = $1 and id = $2', [thing, kept.version]);
-  assert.deepEqual(row, { note: { review }, made_by_run: review.run, parents: [main.version] });
+  assert.deepEqual(row, { note: { review, piece_id: null, continued_from: main.version, operations_identity: null }, made_by_run: review.run, parents: [main.version] });
   const again = await op(ask);
   assert.equal(again.status, 'same');
   assert.equal(again.version, kept.version);
@@ -381,7 +381,64 @@ test('rule rows: an accepted release is frozen, a variant never merges into main
     const won = await op({ op: 'merge', thing, into: 'main', from: ['try/hook-b'] });
     assert.equal(won.status, 'done', JSON.stringify(won));
     assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, hook.version);
+
+    // Each accepted version is one row of accepted_versions, read from the statement that made its ref: the seed every later
+    // workflow of the thing starts from. A second acceptance supersedes the first, and the first names what superseded it.
+    const second = `release/accepted/${hook.version!.slice(3, 11)}`;
+    assert.equal((await op({ op: 'branch', thing, from: hook.version, names: [second], run: 'run:accept-2' })).status, 'done');
+    const seeds = await plain(OWNER, 'select statement, ref, version, by, run, kind, supersedes_ref, supersedes_version, superseded_by_ref from public.accepted_versions where thing = $1 order by statement', [thing]);
+    assert.deepEqual(seeds.map(seed => [seed.ref, seed.version, seed.kind, seed.supersedes_ref, seed.supersedes_version, seed.superseded_by_ref]), [
+      [release, accepted.version, 'project_folder', null, null, second],
+      [second, hook.version, 'project_folder', release, accepted.version, null],
+    ]);
+    assert.equal(seeds[1].by, 'actor:tester');
+    assert.equal(seeds[1].run, 'run:accept-2');
+    const [made] = await plain(OWNER, "select id from public.statements where place = 'refs' and change = 'made' and key = $1", [second]);
+    assert.equal(String(seeds[1].statement), String(made.id), 'the seed is the statement that made the ref');
   } finally {
     await plain(OWNER, "delete from public.things where id in ('ref_rule:*:release-accepted-is-frozen', 'ref_rule:*:main-never-takes-a-variant')");
+  }
+});
+
+// The lineage every recorded version carries (grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations, T20-06): made by
+// the one tool that records a version, so a writer that passes no note (the Dec 10 2026 versions v33 and v34 of the forehand
+// short, kept with notes {}) still gets piece_id, continued_from and operations_identity.
+test('a recorded version carries piece_id, continued_from and operations_identity, the tool\'s own facts replacing a caller\'s', async () => {
+  const thing = 'project_folder:lineage';
+  const piece = 'piece:lineage';
+  await plain(OWNER, "insert into public.things (id, kind, title, facts, made_by) values ($1, 'piece', 'A piece', $2::jsonb, 'actor:tester')", [piece, JSON.stringify({ timeline: thing })]);
+  const planOne = `1f:${'1'.repeat(64)}`;
+  const planTwo = `1f:${'2'.repeat(64)}`;
+  try {
+    const first = await op({ op: 'record', thing, kind: 'project_folder', content: { files: { 'src/timeline/edit.json': 'v1' } } });
+    assert.equal(first.status, 'done', JSON.stringify(first));
+    const [one] = await plain(OWNER, 'select note from public.versions where id = $1', [first.version]);
+    assert.deepEqual(one.note, { piece_id: piece, continued_from: null, operations_identity: null });
+
+    assert.equal((await op({ op: 'branch', thing, from: 'main', names: ['try/captions'] })).status, 'done');
+    const second = await op({
+      op: 'record', thing, ref: 'try/captions', note: { why: 'captions', continued_from: 'a lie', operations_identity: 'kept by the caller' },
+      set: { 'files["src/timeline/edit.json"]': 'v2', 'files["src/timeline/plans/try/captions.json"]': planOne, 'files["src/timeline/plans/try/other.json"]': planTwo },
+    });
+    assert.equal(second.status, 'done', JSON.stringify(second));
+    const [two] = await plain(OWNER, 'select note from public.versions where id = $1', [second.version]);
+    assert.deepEqual(two.note, { why: 'captions', piece_id: piece, continued_from: first.version, operations_identity: planOne });
+
+    // a caller that knows the operations where the tool cannot (a ref with no plan file in the map) keeps its own; a string note is its why
+    const third = await op({ op: 'record', thing, note: { operations_identity: planTwo }, set: { 'files["src/timeline/edit.json"]': 'v3' } });
+    assert.equal(third.status, 'done', JSON.stringify(third));
+    assert.equal((await plain(OWNER, 'select note from public.versions where id = $1', [third.version]))[0].note.operations_identity, planTwo);
+    const fourth = await op({ op: 'record', thing, note: 'a prose why', set: { 'files["src/timeline/edit.json"]': 'v4' } });
+    assert.deepEqual((await plain(OWNER, 'select note from public.versions where id = $1', [fourth.version]))[0].note,
+      { why: 'a prose why', piece_id: piece, continued_from: third.version, operations_identity: null });
+
+    // two places holding the operations of one ref: no version is written, the refusal names both places
+    assert.equal((await op({ op: 'branch', thing, from: 'main', names: ['try/twice'] })).status, 'done');
+    await assert.rejects(op({
+      op: 'record', thing, ref: 'try/twice',
+      set: { 'files["a/plans/try/twice.json"]': planOne, 'files["b/plans/try/twice.json"]': planTwo },
+    }), /a\/plans\/try\/twice\.json, b\/plans\/try\/twice\.json/);
+  } finally {
+    await plain(OWNER, 'delete from public.things where id = $1', [piece]);
   }
 });

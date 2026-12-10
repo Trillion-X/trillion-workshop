@@ -11,8 +11,8 @@
  * Invariants
  *   1. A key names its value for ever (an identity is a hash of what it names), so a value is never changed or expired by age:
  *      it is kept until the folder's byte budget needs its room.
- *   2. The folder is the one the caller declares (the scratch-roots caches row) and its byte budget is a number the caller
- *      gives; this file reads no DATA file and picks no folder. A cache with no folder is no cache: get answers null, put keeps
+ *   2. The folder and its byte budget are this computer's setting (identityCacheHere), rendered from the scratch-roots `caches`
+ *      row; this file reads no DATA file and picks no folder. A cache with no folder is no cache: get answers null, put keeps
  *      nothing.
  *   3. A value is written whole (a temporary name, then a rename), so a reader never sees half of one; a file that cannot be
  *      read back as what was kept is a miss, never an error.
@@ -23,25 +23,32 @@
  *   cache.get(key) -> Buffer | null;   cache.put(key, bytes);   cache.trim();   cache.stats() -> {hits, misses, kept}
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { userInfo } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 
 /** The file name of a key: its characters made safe for a file name (an identity holds ":"). */
 const nameOf = key => `${key.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 
-/** What a program is given on its command line to open the cache: `--cache DIR --budget-mb N`; both or neither. */
-export function cacheFromArguments(argv) {
-  const at = flag => { const k = argv.indexOf(flag); return k < 0 ? null : argv[k + 1] ?? ''; };
-  const dir = at('--cache'), budget = at('--budget-mb');
-  if (dir === null && budget === null) return null;
-  const megabytes = Number(budget);
-  if (!dir || !dir.startsWith('/') || !Number.isFinite(megabytes) || megabytes <= 0) {
-    throw new Error('--cache DIR (an absolute folder) and --budget-mb N (megabytes, above zero) go together.');
+/**
+ * This computer's cache: `identity_cache` {dir, budget_mb} in the run-sql tool's computer settings file (the one place a computer
+ * keeps its settings, in the OS account's own home, never $HOME), rendered there from the work place's declared `caches` row with
+ * sql_here.py --keep-settings, so no caller passes a folder or a budget and none can forget them. Null when this computer keeps
+ * none (a program then keeps no cache); a file that names a malformed one is refused by name.
+ */
+export function identityCacheHere(home = userInfo().homedir) {
+  const file = join(home, '.config', 'run-sql-in-my-database', 'settings.json');
+  let kept;
+  try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error(`this computer's run-sql settings ${file} could not be read as JSON`);
   }
-  return { dir, budgetBytes: Math.floor(megabytes * 1024 * 1024) };
+  const cache = kept?.identity_cache;
+  if (cache === undefined) return null;
+  if (!cache || typeof cache.dir !== 'string' || !isAbsolute(cache.dir) || !(typeof cache.budget_mb === 'number' && cache.budget_mb > 0)) {
+    throw new Error(`this computer's run-sql settings (${file}) name a malformed identity_cache: {dir: an absolute folder, budget_mb: megabytes above zero}`);
+  }
+  return { dir: cache.dir, budgetBytes: Math.floor(cache.budget_mb * 1024 * 1024) };
 }
-
-/** The arguments that hand a cache to a program started by this one (cacheFromArguments reads them back). */
-export const argumentsOfCache = options => (options ? ['--cache', options.dir, '--budget-mb', String(options.budgetBytes / (1024 * 1024))] : []);
 
 export function openIdentityCache(options) {
   const counts = { hits: 0, misses: 0, kept: 0 };
