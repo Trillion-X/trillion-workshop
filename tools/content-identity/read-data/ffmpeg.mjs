@@ -11,6 +11,7 @@
 // A run whose outputs are a pipe, standard output or the null muxer writes no file and records nothing.
 //
 //   import { FFMPEG } from '.../content-identity/read-data/ffmpeg.mjs';   spawn(FFMPEG, args), execFileSync(FFMPEG, args)
+//   (FFMPEG is the `ffmpeg` script beside this file; it starts this runner with MADE_FROM_NODE, the caller's own node)
 //   Python: from made_from import FFMPEG                                    subprocess.run([FFMPEG, ...])
 //
 // The ffmpeg program run is FFMPEG_PROGRAM when set (a tool that resolved its own build of ffmpeg sets it), else `ffmpeg`.
@@ -25,8 +26,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHasher, makeHashCodeHexFromBytes } from './identity.mjs';
 import { forgetMadeFrom, recordMadeFrom } from './made-from.mjs';
 
-/** The program a tool runs in place of `ffmpeg`. */
-export const FFMPEG = fileURLToPath(import.meta.url);
+/** The program a tool runs in place of `ffmpeg`: the `ffmpeg` script beside this file, which starts this runner. */
+export const FFMPEG = fileURLToPath(new URL('./ffmpeg', import.meta.url));
+const RUNNER = fileURLToPath(import.meta.url);
+// The node this program runs on starts the runner, so a child given a run path without node still has it.
+process.env.MADE_FROM_NODE ??= process.execPath;
 
 // ffmpeg options that take no value; every other option takes the next argument as its value.
 const FLAGS = new Set(['-y', '-n', '-nostdin', '-stdin', '-hide_banner', '-nostats', '-stats', '-shortest', '-re', '-an', '-vn', '-sn',
@@ -157,7 +161,7 @@ export function runningTool(pid = process.ppid) {
     const [, parent, command] = line.match(/^(\d+)\s+(.*)$/) ?? [];
     if (!command) break;
     // the runner's own path (a parent that only starts it, such as `time`) names no tool
-    const named = command.replaceAll(FFMPEG, ' ');
+    const named = command.replaceAll(RUNNER, ' ').replaceAll(FFMPEG, ' ');
     const found = named.match(/(?:^|[\s/])tools\/([a-z0-9][a-z0-9-]*\/[^\s'"]+)/) ?? named.match(/\/opt\/([a-z0-9][a-z0-9-]*\/(?:do-work|read-data)\/[^\s'"]+)/);
     if (found) return `tools/${found[1]}`;
     at = Number(parent);
@@ -184,7 +188,7 @@ export function recordOutputs(args, { tool = null, handed = process.env.MADE_FRO
 
 /** Run ffmpeg with `args` as a tool would, recording what it wrote; resolves to its exit code. */
 export function runFfmpeg(args, { program = process.env.FFMPEG_PROGRAM || 'ffmpeg' } = {}) {
-  if (program && existsSync(program) && realpathSync(program) === realpathSync(FFMPEG)) throw new Error('FFMPEG_PROGRAM names this runner, not ffmpeg.');
+  if (program && existsSync(program) && [FFMPEG, RUNNER].includes(realpathSync(program))) throw new Error('FFMPEG_PROGRAM names this runner, not ffmpeg.');
   for (const out of ffmpegOutputs(args)) for (const file of filesOf(out)) forgetMadeFrom(file);
   return new Promise((done, failed) => {
     const child = spawn(program, args, { stdio: 'inherit' });

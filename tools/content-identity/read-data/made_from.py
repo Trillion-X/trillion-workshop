@@ -9,12 +9,16 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 SIDECAR = ".made-from.json"
-# The one way a tool runs ffmpeg (ffmpeg.mjs beside this file): run it where `ffmpeg` would run; it records what each file it
-# writes was made from.
-FFMPEG = str(Path(__file__).resolve().with_name("ffmpeg.mjs"))
+# The one way a tool runs ffmpeg (the `ffmpeg` script beside this file, which starts ffmpeg.mjs): run it where `ffmpeg` would
+# run; it records what each file it writes was made from. The node found now starts it, even for a child given a run path
+# without node.
+FFMPEG = str(Path(__file__).resolve().with_name("ffmpeg"))
+if shutil.which("node"):
+    os.environ.setdefault("MADE_FROM_NODE", shutil.which("node"))
 IDENTITY = re.compile(r"1f:[0-9a-f]{64}")
 
 

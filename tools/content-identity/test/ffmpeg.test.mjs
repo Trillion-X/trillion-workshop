@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,8 +58,21 @@ test('a binding handed by the caller is used only when it is the binding of thes
 });
 
 test('FFMPEG is this runner, and the Python twin names the same program', () => {
-  assert.equal(FFMPEG, fileURLToPath(new URL('../read-data/ffmpeg.mjs', import.meta.url)));
+  assert.equal(FFMPEG, fileURLToPath(new URL('../read-data/ffmpeg', import.meta.url)));
   const named = execFileSync('python3', ['-I', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); from made_from import FFMPEG; print(FFMPEG)',
     fileURLToPath(new URL('../read-data', import.meta.url))], { encoding: 'utf8' }).trim();
   assert.equal(named, FFMPEG);
+});
+
+test('a program given a run path without node still runs ffmpeg through FFMPEG, with the node that loaded its caller', { skip: !hasFfmpeg }, () => {
+  const dir = tempFolder(join(tmpdir(), 'ffmpeg-runner-'));
+  const take = join(dir, 'take.wav'), clip = join(dir, 'clip.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1', take]);
+  const only = tempFolder(join(tmpdir(), 'only-ffmpeg-'));
+  // the ffmpeg build itself (the first one on PATH that is a program, not a script standing in front of it)
+  const build = execFileSync('sh', ['-c', 'which -a ffmpeg'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+    .find(path => !readFileSync(path).subarray(0, 2).equals(Buffer.from('#!')));
+  symlinkSync(build, join(only, 'ffmpeg'));
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', take, clip], { env: { ...ENV, PATH: only } });
+  assert.equal(readMadeFrom(clip).inputs[0].path, take);
 });

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 // The runner itself, and the installer that downloads and checks an ffmpeg build (it names the program; it runs no media).
-const ALLOWED = new Set(['tools/content-identity/read-data/ffmpeg.mjs', 'tools/audio-transcription/hearing/setup/setup.py']);
+const ALLOWED = new Set(['tools/content-identity/read-data/ffmpeg.mjs', 'tools/content-identity/read-data/ffmpeg', 'tools/audio-transcription/hearing/setup/setup.py']);
 const Q = String.raw`(['"\x60])ffmpeg\1`;
 const CALLS = String.raw`(?:run|Popen|check_output|check_call|call|sh|_raw|spawn|spawnSync|execFile|execFileSync|execFileAsync|ran|runFile|spawned|exec|execa|start)`;
 // `ffmpeg` as the program of a command: the first item of an argument list, the first argument of a process call (by name

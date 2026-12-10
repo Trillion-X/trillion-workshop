@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,8 +30,6 @@ function runCli(stderr, status = 0) {
     const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
     writeFileSync(join(folder, 'ffmpeg'), `#!/bin/sh\nprintf '%s' ${quote(stderr)} >&2\nexit ${status}\n`, { mode: 0o755 });
   }
-  // ffmpeg runs through content-identity's made-from runner, a node program: node is on the private PATH
-  symlinkSync(process.execPath, join(folder, 'node'));
   return spawnSync(process.execPath, [cli, 'made-up-input.wav'], {
     encoding: 'utf8', env: { ...process.env, PATH: folder }, timeout: 10_000,
   });
