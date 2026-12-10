@@ -34,7 +34,7 @@ import { importRootOf, placeOf, recordPlaceIn, RECORD_FILE } from './record.ts';
 
 export type FileMap = Record<string, Hex64>;
 export type SourceImports = Record<string, string>;
-export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64; imports?: SourceImports };
+export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64; imports?: SourceImports; source_paths?: string[] };
 
 /** Refused because the folder (or one of its named paths) is not in the commit. */
 export class NotAtCommit extends Error {}
@@ -164,6 +164,7 @@ export class FetchedCommit {
       return [relative, bytes, modes.get(name) ?? false];
     });
     const digests: FileMap = Object.fromEntries(files.map(([relative, bytes]) => [relative, fileDigest(bytes)]));
-    return { files, digests, files_blake3: identityOfDigests(digests) };
+    // Names only, from the already-read pinned tree. No additional blobs are acquired.
+    return { files, digests, files_blake3: identityOfDigests(digests), source_paths: regular.map(entry => inside(entry.name)) };
   }
 }
