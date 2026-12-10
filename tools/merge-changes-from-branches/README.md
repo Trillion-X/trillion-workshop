@@ -34,10 +34,11 @@ program or broader execution authority.
 ## Reads cross the network once
 
 Run directly (`node do-work/merge.ts`), the merge keeps this computer's SQL readers for the run (one connection each, up to
-`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With
-`--cache DIR --budget-mb N` (the folder and byte budget the caller's scratch-roots `caches` row declares) a version's row
-and the bytes of a `1f:` file are kept by their identity under DIR (live-namespace `local-identity-cache.mjs`; an identity names
-its value for ever, the least recently read values go first past the budget) and the derive tool is started with the same cache.
+`reader_pool` in `read-data/names.json`) and asks the reads that do not depend on each other together. With the
+computer's `identity_cache` setting ({dir, budget_mb} in the run-sql settings file, kept with `sql_here.py --keep-settings`
+and rendered from the scratch-roots `caches` row, so no caller passes or forgets it) a version's row and the bytes of a `1f:`
+file are kept by their identity in that folder (live-namespace `local-identity-cache.mjs`; an identity names its value for ever,
+the least recently read values go first past the budget); the derive tool reads the same setting.
 Measured Dec 9 2026 on the Ethos forehand short, three heads of 430 KB each: 38 s of reading before, 10 s cold and 4.6 s with the
 cache full.
 

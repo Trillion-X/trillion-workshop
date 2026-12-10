@@ -61,3 +61,17 @@ test('requests asked one at a time stay on one kept reader; requests asked toget
   assert.ok(new Set(together.map(one => one.pid)).size >= 2, `the requests asked together went to more than one reader, so each was answered while the others were: ${together.map(one => one.pid)}`);
   io.warm!('x');
 });
+
+// The cache folder and budget are this computer's setting (identity_cache in the run-sql settings, rendered from the scratch-roots
+// caches row): the tool takes them from there, so no caller passes them and none can forget them.
+test('engineIo opens the identity cache this computer\'s settings name, and keeps none when they name none', () => {
+  const dir = join(folder, 'identity-cache');
+  const io = engineIo(home('with-cache', { local_reader: [process.execPath, reader], identity_cache: { dir, budget_mb: 5 } }));
+  assert.equal(io.cache!.get('version-x-1f:aa'), null);
+  io.cache!.put('version-x-1f:aa', Buffer.from('row'));
+  assert.equal(Buffer.from(io.cache!.get('version-x-1f:aa')!).toString('utf8'), 'row');
+  assert.ok(existsSync(dir));
+  const none = engineIo(home('no-cache', { local_reader: [process.execPath, reader] }));
+  none.cache!.put('version-x-1f:aa', Buffer.from('row'));
+  assert.equal(none.cache!.get('version-x-1f:aa'), null);
+});
