@@ -2136,6 +2136,11 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "action": {
+              "type": "string",
+              "const": "finish",
+              "description": "The move this tool makes. The shell's task commands name their move on every call, so the card declares it; the tool makes no other move"
+            },
             "as": {
               "type": "string",
               "description": "The record id of the one finishing (the taker)"
