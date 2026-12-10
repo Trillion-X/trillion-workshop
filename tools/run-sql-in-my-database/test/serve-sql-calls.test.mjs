@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { cancelling, capOf, connectionBudget, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
+import { answerCall, cancelling, capOf, connectionBudget, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
 import { openClient } from '../do-work/run-sql.mjs';
 
 const PORT = 56000 + (process.pid % 900);
@@ -222,7 +222,7 @@ test('a full login pauses all opening and the waiting requests are served after;
   const fake = () => ({ on() {}, end: async () => {} });
   const open = async () => {
     tries += 1;
-    if (tries <= 2) throw Object.assign(new Error('too many connections for role "x"'), { code: '53300' });
+    if (tries <= 3) throw Object.assign(new Error('too many connections for role "x"'), { code: '53300' });
     return fake();
   };
   const kept = keptConnections(open, { idleCloseMs: 10_000, limitOf: async () => -1, fullWaitFirstMs: 40, fullWaitMostMs: 100 });
@@ -230,10 +230,11 @@ test('a full login pauses all opening and the waiting requests are served after;
   const short = kept.take(20);
   const long = kept.take(5_000);
   await assert.rejects(short, /came free within the run's 20 ms.*nothing was run/);
+  assert.equal(tries, 2, 'the two queued requests of a cold pool open at once, within most_connections');
   assert.equal(kept.paused(), true, 'nothing opens while the server says full');
   const client = await long;
-  assert.equal(tries, 3, 'one try after each pause, never one per waiting request');
-  assert.ok(Date.now() - started >= 40 + 80, 'the second wait was doubled');
+  assert.equal(tries, 4, 'after each pause one try per request still waiting, never more');
+  assert.ok(Date.now() - started >= 40 + 80, 'two refusals of one round paused once (40 ms); the next round\'s doubled it (80 ms)');
   assert.equal(kept.cap(), 2);
   kept.giveBack(client, false);
   await kept.closeAll();
@@ -406,10 +407,78 @@ test('a call cancelled while it waits for a connection never runs', async () => 
   const calls = cancelling(async () => { throw new Error('no cancel connection is needed'); });
   const watched = calls.watch(7, 'postgres://unused');
   assert.equal(await calls.cancel(7), true);
+  assert.equal(watched.signal.aborted, true);
   assert.throws(() => watched.lentTo({ processID: 1 }), /cancelled before a connection came/);
   watched.done();
   assert.equal(calls.running(), 0);
   assert.equal(await calls.cancel(8), false, 'a cancel of no running call changes nothing');
+});
+
+test('a call cancelled while it waits leaves the line at once: the next request takes the connection it would have', async () => {
+  const fake = { on() {}, end: async () => {} };
+  const kept = keptConnections(async () => fake, { idleCloseMs: 10_000, limitOf: async () => 1 });
+  const first = await kept.take(5_000);
+  const calls = cancelling(async () => { throw new Error('no cancel connection is needed'); });
+  const watched = calls.watch(1, 'postgres://unused');
+  const cancelled = kept.take(5_000, { signal: watched.signal });
+  const next = kept.take(5_000);
+  assert.equal(kept.waiting(), 2);
+  await calls.cancel(1);
+  await assert.rejects(cancelled, /cancelled before a connection came for it: nothing of it ran/);
+  assert.equal(kept.waiting(), 1, 'the cancelled request is out of the line before any connection came');
+  kept.giveBack(first, false);
+  assert.equal(await next, fake, 'the connection went to the request behind it, still open');
+  await assert.rejects(kept.take(5_000, { signal: watched.signal }), /cancelled before a connection came/, 'a call cancelled before it asks never joins the line');
+  kept.giveBack(fake, false);
+  await kept.closeAll();
+});
+
+test('a cold pool: 8 reads at once, each connect slowed to 3 s, all answer; the pool opens most_connections at once, not one after another', async () => {
+  let connecting = 0;
+  let mostConnecting = 0;
+  let connects = 0;
+  const slowOpen = async connection => {
+    connects += 1;
+    connecting += 1;
+    mostConnecting = Math.max(mostConnecting, connecting);
+    await new Promise(done => setTimeout(done, 3000));
+    connecting -= 1;
+    return openClient(connection);
+  };
+  const pools = connectionPools(slowOpen);
+  const started = Date.now();
+  const answers = await Promise.all(Array.from({ length: 8 }, (_, n) =>
+    answerCall(pools, { credential_name: 'held-connection', sql: 'SELECT $1::int AS n', params: [n], statement_timeout_ms: 5000 }, { held: { 3: CONNECTION } })));
+  const took = Date.now() - started;
+  assert.deepEqual(answers.map(answer => answer.rows[0].n), Array.from({ length: 8 }, (_, n) => n), 'every read answered, none refused after 3000 ms');
+  assert.equal(mostConnecting, TIME_LIMITS.most_connections, 'the queued reads opened most_connections connections at once');
+  assert.equal(connects, TIME_LIMITS.most_connections, 'and no more: the rest waited for those');
+  assert.ok(took < 3000 * 2, `the burst paid one connect, not one after another (${took} ms)`);
+  await pools.closeAll();
+});
+
+test('an unreachable database is still refused within the run\'s limit, with nothing run', async () => {
+  const refused = connectionPools(openClient);
+  const started = Date.now();
+  await assert.rejects(answerCall(refused, { credential_name: 'held-connection', sql: 'SELECT 1', statement_timeout_ms: 5000 },
+    { held: { 3: 'postgres://nobody:made-up-pw@127.0.0.1:1/postgres' } }), /ECONNREFUSED/);
+  assert.ok(Date.now() - started < 5000, 'a refused connect answers at once, not at the end of the run');
+  const silent = connectionPools(() => new Promise(() => {}));
+  const quiet = Date.now();
+  await assert.rejects(answerCall(silent, { credential_name: 'held-connection', sql: 'SELECT 1', statement_timeout_ms: 5000 },
+    { held: { 3: 'postgres://nobody:made-up-pw@192.0.2.1:5432/postgres' } }, undefined, {}, usedMs => 300 - usedMs),
+  /no connection to this database came free within the run's 300 ms.*nothing was run/);
+  assert.ok(Date.now() - quiet < 1000, 'a connect that never answers is refused when the run\'s time ends');
+});
+
+test('a statement\'s time starts when its connection is handed over, and never passes the run\'s end', async () => {
+  const pools = connectionPools(async connection => { await new Promise(done => setTimeout(done, 400)); return openClient(connection); });
+  const timeOf = async (statementMs, runLeft) => (await answerCall(pools, { credential_name: 'held-connection', sql: "SELECT setting::int AS ms FROM pg_settings WHERE name = 'statement_timeout'", statement_timeout_ms: statementMs },
+    { held: { 3: CONNECTION } }, undefined, {}, runLeft)).rows[0].ms;
+  assert.equal(await timeOf(5000, usedMs => 300_000 - usedMs), 5000 - TIME_LIMITS.margin_ms, 'a 400 ms wait for the connection takes nothing from the statement\'s 3000 ms');
+  const short = await timeOf(5000, usedMs => 1000 - usedMs);
+  assert.ok(short > 0 && short <= 1000, `a run with less left than the statement asks gets what is left (${short} ms)`);
+  await pools.closeAll();
 });
 
 test('one process holds at most its whole budget across pools: an idle connection of another pool is closed to make room, a busy one is waited for', async () => {

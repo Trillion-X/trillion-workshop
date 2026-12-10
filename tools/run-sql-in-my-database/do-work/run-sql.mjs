@@ -606,6 +606,10 @@ export function timeLimitOf(asked, usedMs = Math.ceil(process.uptime() * 1000), 
   return left;
 }
 
+/** What is left of the run itself after `usedMs`: the row's own ceiling (invoke.max_run_ms) less `margin_ms` and the time used.
+ * A kept session's call waits for its connection this long, then its statements get their own time (timeLimitOf). */
+export const runLeftOf = (usedMs, { limits = TIME_LIMITS, ceilingMs = ROW?.invoke?.max_run_ms } = {}) => ceilingMs - limits.margin_ms - usedMs;
+
 // The two settings the server ends a statement and an open transaction by, each lowered to the run's time and never raised
 // past a shorter one the login or its database already holds (a recipe's per-login statement_timeout stays the login's).
 const ENDS_BY = ['statement_timeout', 'idle_in_transaction_session_timeout'];
