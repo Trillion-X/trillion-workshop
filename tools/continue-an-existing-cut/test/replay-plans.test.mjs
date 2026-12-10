@@ -94,13 +94,17 @@ test('the derive call reads the base edit and the plans beside it from Files, re
     'src/timeline/plans/try/framing.json': keep({ version: 1, base: { edl_identity: baseId }, ...asked('try/framing', [framing], ['span 03']), ref: undefined }),
     'src/timeline/plans/try/zone.json': keep({ version: 1, base: { edl_identity: baseId }, ...asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }], ['field safe_zone']), ref: undefined }),
     'src/timeline/plans/main.json': keep({ version: 1, base: { edl_identity: '1f:' + 'c'.repeat(64) }, ops: [{ op: 'remove-narration', row: 0, why: 'Long ago.' }] }),
+    'src/evidence/source-words/C1.words.json': keep({ source: '1f:' + 'd'.repeat(64), words: [{ text: 'a', start: 1, end: 1.4 }] }),
   } };
   const answer = await deriveEdit({ path: 'files["src/timeline/edit.json"]', content }, hooks, at);
   assert.match(answer.value, /^1f:/);
   const edl = JSON.parse(held.get(answer.value).toString('utf8'));
   assert.deepEqual(edl.safe_zone, zone);
   assert.equal(edl.audio_graph.narration.length, 3);
-  const receipt = JSON.parse(readFileSync(join(at, 'replayed', (await import('node:fs')).readdirSync(join(at, 'replayed'))[0], 'replay.json'), 'utf8'));
+  const replayed = join(at, 'replayed', (await import('node:fs')).readdirSync(join(at, 'replayed'))[0]);
+  assert.equal(readFileSync(join(replayed, 'words', 'C1.words.json'), 'utf8'), held.get(content.files['src/evidence/source-words/C1.words.json']).toString('utf8'),
+    'the project\'s saved words are laid beside the replay, so its room is judged against them');
+  const receipt = JSON.parse(readFileSync(join(replayed, 'replay.json'), 'utf8'));
   assert.deepEqual(receipt.order, ['try/framing', 'try/zone']);
   assert.equal(kept.length, 1);
   assert.deepEqual(placeOf('files["a/b.json"]'), ['files', 'a/b.json']);
