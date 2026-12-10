@@ -277,3 +277,21 @@ test('the cache is kept inside its budget by removing the least recently played 
   assert.equal(existsSync(playing) && existsSync(first), true);
   assert.throws(() => evictToBudget({ folder, budgetBytes: -1 }), /budget is a number of bytes/);
 });
+
+test('a new head is refused, and the reason read back, when the files pages play are over the cache budget by themselves', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-budget-'));
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, Buffer.alloc(50, 1)); return { out: file, files_used: [file], segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 50, mbps: 0.1 }; },
+  };
+  // 20 bytes of budget, and the one open page plays a 50-byte file: nothing can be evicted to make room.
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, budgetBytes: 20 }, reads);
+  try {
+    assert.equal((await fetch(`${url}plan.json`)).status, 200, 'the open page keeps playing');
+    const refused = await fetch(`${url}plan.json?ref=try/new`);
+    assert.equal(refused.status, 500);
+    assert.match((await refused.json()).error, /holds 0\.0 MB that open pages are playing, over its 0 MB budget, so a new head is refused/);
+  } finally { server.closeAllConnections(); server.close(); }
+});

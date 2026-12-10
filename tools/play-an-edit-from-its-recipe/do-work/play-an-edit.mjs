@@ -235,15 +235,26 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
   async function loadTracked(request, readers) {
+    // Making room comes first. When it cannot (the files pages are playing are over the budget by themselves), a new head,
+    // which would write more into the cache, is refused, and the reason is what the caller reads back.
+    if (budgetBytes !== null && loading === 0) {
+      const room = evictToBudget({ folder: cache, budgetBytes, protect: lineFiles() });
+      if (!room.met) {
+        throw new Error(`The preview cache ${cache} holds ${(room.after / 1e6).toFixed(1)} MB that open pages are playing, over its ${(budgetBytes / 1e6).toFixed(0)} MB budget, so a new head is refused. Close a page or raise the budget (scratch-roots work_place.caches).`);
+      }
+    }
     loading += 1;
+    // The files of the head just loaded are kept too: no line holds it yet when the eviction below runs.
+    let loaded = [];
     try {
       const state = await loadHead(request, readers);
+      loaded = state.used;
       touchPlayed(state.used);
       return state;
     } finally {
       loading -= 1;
       if (loading === 0 && budgetBytes !== null) {
-        const kept = lineFiles();
+        const kept = new Set([...lineFiles(), ...loaded]);
         const result = evictToBudget({ folder: cache, budgetBytes, protect: kept });
         if (result.evicted.length) process.stderr.write(`cache ${(result.before / 1e6).toFixed(1)} MB over ${(budgetBytes / 1e6).toFixed(0)} MB: removed ${result.evicted.length} least recently played files, now ${(result.after / 1e6).toFixed(1)} MB\n`);
       }
