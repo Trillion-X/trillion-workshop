@@ -108,10 +108,10 @@ class Relay(unittest.TestCase):
                                  f'afade=t=out:st={round(seconds - 0.04, 4)}:d=0.04:curve=qsin',
                 'ambient_from': {'identity': '1f:rec', 'in': 12.945, 'out': 13.255}}
 
-    def relay(self, rows, root):
-        reply = subprocess.run([sys.executable, '-I', str(PROGRAM), 'relay'], input=json.dumps({'rows': rows, 'root': root}),
+    def relay(self, rows, root, length_s=60.0, refused=False):
+        reply = subprocess.run([sys.executable, '-I', str(PROGRAM), 'relay'], input=json.dumps({'rows': rows, 'root': root, 'length_s': length_s}),
                                capture_output=True, text=True)
-        self.assertEqual(reply.returncode, 0, reply.stderr)
+        self.assertEqual(reply.returncode, 1 if refused else 0, reply.stderr)
         return json.loads(reply.stdout.strip().splitlines()[-1])
 
     def test_a_looped_row_is_laid_again_from_room_as_long_as_its_span(self):
@@ -133,14 +133,20 @@ class Relay(unittest.TestCase):
             self.assertEqual(row['start'], 16.5183)
             self.assertEqual(row['level'], self.looped_row('span.wav', 2.0742)['level'], 'the same file at the same level')
             self.assertEqual(row['ambient_from']['in'], round(row['in'] + 12.945 - 0.895, 3))
-            self.assertEqual(out['relaid'], [{'row': 1, 'seconds': 2.0742, 'sample_s': 0.31, 'pieces': 1, 'silent': False}])
+            self.assertEqual(out['relaid'], [{'row': 1, 'why': 'loops a sample', 'seconds': 2.0742, 'pieces': 1}])
 
-    def test_a_looped_row_whose_file_has_too_little_room_becomes_silent(self):
+    def test_a_looped_row_whose_file_has_too_little_room_is_refused_naming_the_shortfall(self):
         with tempfile.TemporaryDirectory() as tmp:
             ffmpeg('-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=0.6:a=0.0005:s=7', str(Path(tmp) / 'short.wav'))
-            out = self.relay([self.looped_row('short.wav', 11.8733, (0.1, 0.41))], tmp)
-            self.assertEqual(out['rows'], [[]])
-            self.assertTrue(out['relaid'][0]['silent'])
+            out = self.relay([self.looped_row('short.wav', 11.8733, (0.1, 0.41))], tmp, refused=True)
+            self.assertIn('needs 11.873 s of room', out['error'])
+            self.assertIn('short.wav', out['error'], 'names the file whose room is short')
+
+    def test_relay_needs_the_cuts_length(self):
+        reply = subprocess.run([sys.executable, '-I', str(PROGRAM), 'relay'], input=json.dumps({'rows': [], 'root': '.'}),
+                               capture_output=True, text=True)
+        self.assertEqual(reply.returncode, 2)
+        self.assertIn('length_s', reply.stderr)
 
     def test_a_gain_row_keeps_its_room_level_on_each_piece(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -180,6 +186,125 @@ class Relay(unittest.TestCase):
     def test_main_refuses_other_commands(self):
         with patch.object(sys, 'stdin', io.StringIO('{}')):
             self.assertEqual(room_fill.main(['loop']), 2)
+
+
+class Pool(unittest.TestCase):
+    """One pool per cut: a recorded second of room is played at most once in the whole cut."""
+
+    def test_a_pool_exactly_enough_fills_and_then_holds_nothing(self):
+        pool = room_fill.Pool()
+        found = [(0.0, 1.2, -60.0), (2.0, 3.2, -60.0)]
+        pieces = pool.fill('1f:rec', found, 2.32, 0.08)
+        self.assertEqual(sorted((a, b) for _, a, b, _ in pieces), [(0.0, 1.2), (2.0, 3.2)], 'both stretches, whole, joined once')
+        self.assertAlmostEqual(max(at + b - a for at, a, b, _ in pieces), 2.32, places=3)
+        self.assertEqual(pool.left('1f:rec', found), [])
+        self.assertEqual(pool.fill('1f:rec', found, 0.2, 0.08), [], 'nothing is played twice')
+
+    def test_what_is_left_is_on_the_files_clock_and_a_cut_stretch_keeps_its_unplayed_rest(self):
+        pool = room_fill.Pool()
+        pool.take('1f:rec', 10.0, 11.0)
+        # a file placed 9 s into the recording: its 1.0-2.0 is the recording's 10.0-11.0
+        self.assertEqual(pool.left('1f:rec', [(0.5, 3.0, -60.0)], offset=9.0), [(0.5, 1.0, -60.0), (2.0, 3.0, -60.0)])
+        self.assertTrue(pool.plays('1f:rec', 1.5, 1.6, offset=9.0))
+        self.assertFalse(pool.plays('1f:rec', 2.0, 2.5, offset=9.0), 'touching is not playing again')
+        self.assertFalse(pool.plays('other', 1.5, 1.6, offset=9.0), 'another recording is another pool')
+
+
+def room_levels(stretches, seconds):
+    """10 ms levels: room (-60 dB) inside each (from, to), speech (-20 dB) everywhere else"""
+    return tuple(-60.0 if any(a <= (i + 0.5) * 0.01 < b for a, b in stretches) else -20.0 for i in range(round(seconds / 0.01)))
+
+
+# the v30 shape: one recording with 11 stretches of room 1.2 s long, 0.5 s of speech between them
+V30_STRETCHES = [(round(0.5 + 1.7 * k, 2), round(1.7 * (k + 1), 2)) for k in range(11)]
+
+
+class RelayCut(unittest.TestCase):
+    """relay_cut lays a cut's room rows from one pool: no recorded second twice, nothing past the cut's end."""
+
+    def plain(self, start, a, b, name):
+        """a room row already laid from the recording (one piece), as a relay or the cutter writes it"""
+        return {'artifact': 'rec.wav', 'start': start, 'in': a, 'out': b, 'name': name,
+                'audio_filters': f'volume=2.0dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st={round(b - a - 0.08, 4)}:d=0.08:curve=qsin',
+                'ambient_from': {'identity': '1f:rec', 'in': a, 'out': b}}
+
+    def looped(self, start, seconds, sample=(0.6, 0.91)):
+        return {'artifact': 'rec.wav', 'start': start, 'in': sample[0], 'out': sample[1], 'name': f'room bridge at {start} s',
+                'audio_filters': f'volume=2.0dB,aloop=loop=-1:size=14880,atrim=0:{seconds},asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,'
+                                 f'afade=t=out:st={round(seconds - 0.04, 4)}:d=0.04:curve=qsin',
+                'ambient_from': {'identity': '1f:rec', 'in': sample[0], 'out': sample[1]}}
+
+    def laid(self, rows, length_s, stretches=V30_STRETCHES, seconds=19.2):
+        with patch.object(room_fill, '_levels', lambda path: room_levels(stretches, seconds)):
+            replaced, relaid = room_fill.relay_cut(rows, '.', RULES, length_s)
+        return [r for row, new in zip(rows, replaced) for r in (new if new is not None else [row])], relaid
+
+    def assert_played_once_and_inside(self, rows, length_s, stretches=V30_STRETCHES):
+        played = sorted((r['ambient_from']['in'], r['ambient_from']['out']) for r in rows if r.get('ambient_from'))
+        for (a, b), (c, d) in zip(played, played[1:]):
+            self.assertLessEqual(b, c + 1e-6, f'room {a}-{b} and {c}-{d} of the recording are both played')
+        for r in rows:
+            self.assertLessEqual(r['start'] + r['out'] - r['in'], length_s + 1e-6, f'{r["name"]} runs past the cut end')
+            self.assertTrue(any(lo - 1e-6 <= r['in'] and r['out'] <= hi + 1e-6 for lo, hi in stretches), f'{r["name"]} plays only room')
+            self.assertNotIn('aloop', r['audio_filters'])
+
+    def test_the_v30_shape_three_rows_from_the_same_stretches_never_repeat_and_end_at_the_cut(self):
+        # what v30 held: three relaid rows each laid from the same ranked stretches (0, 1, 2, ...), at 0.00, 23.79 and 28.93 s, the
+        # last running to 34.11 s of a 33.5 s cut
+        rows = []
+        for start, count, length in ((0.0, 3, 1.0), (23.79, 3, 1.0), (28.93, 5, 1.1)):
+            for k in range(count):
+                a = V30_STRETCHES[k][0]
+                rows.append(self.plain(round(start + k * (length - 0.08), 4), a, round(a + length, 3), f'room bridge at {start} s, piece {k + 1} of {count}'))
+        self.assertGreater(max(r['start'] + r['out'] - r['in'] for r in rows), 33.5, 'the case runs past the end as v30 did')
+        laid, relaid = self.laid(rows, 33.5)
+        self.assert_played_once_and_inside(laid, 33.5)
+        self.assertEqual(laid[:3], rows[:3], 'the first row to play a stretch keeps it, the same bytes')
+        # rows 3-5 and 6-8 play stretches 0-2 again and are laid again; row 9 plays stretch 3 first and keeps it; row 10 (stretch 4)
+        # keeps its room, cut to the end
+        self.assertEqual([(item['row'], item['why']) for item in relaid],
+                         [(k, 'plays room the cut already plays') for k in range(3, 9)] + [(10, 'runs past the cut end')])
+        self.assertEqual(laid[-2:], [rows[9], room_fill.clipped(rows[10], 0.49, RULES['audio']['edge_fade_s']['tail'])])
+        self.assertAlmostEqual(max(r['start'] + r['out'] - r['in'] for r in laid), 33.5, places=3, msg='the last piece ends at the cut end')
+        last = max(laid, key=lambda r: r['start'])
+        self.assertIn('afade=t=out:st=', last['audio_filters'])
+        self.assertTrue(last['audio_filters'].endswith(f':d={RULES["audio"]["edge_fade_s"]["tail"]}:curve=qsin'), 'it fades out over the edge')
+
+    def test_one_looped_row_is_laid_from_distinct_room(self):
+        laid, relaid = self.laid([self.looped(2.0, 3.0)], 33.5)
+        self.assert_played_once_and_inside(laid, 33.5)
+        self.assertGreater(len(laid), 1, 'no stretch is 3 s long: distinct stretches, crossfaded')
+        self.assertEqual(relaid, [{'row': 0, 'why': 'loops a sample', 'seconds': 3.0, 'pieces': len(laid)}])
+        self.assertAlmostEqual(max(r['start'] + r['out'] - r['in'] for r in laid), 5.0, places=3)
+
+    def test_a_pool_exactly_enough_fills_every_row(self):
+        two = [(1.0, 2.2), (3.0, 4.2)]
+        laid, _ = self.laid([self.looped(0.0, 1.2, (1.1, 1.3)), self.looped(5.0, 1.2, (3.1, 3.3))], 33.5, two, 5.0)
+        self.assert_played_once_and_inside(laid, 33.5, two)
+        self.assertEqual(sorted((r['in'], r['out']) for r in laid), [(1.0, 2.2), (3.0, 4.2)], 'each whole stretch, once')
+
+    def test_a_pool_too_small_is_refused_naming_the_shortfall(self):
+        two = [(1.0, 2.2), (3.0, 4.2)]
+        rows = [self.looped(0.0, 1.2, (1.1, 1.3)), self.looped(5.0, 1.2, (3.1, 3.3)), self.looped(9.0, 0.5, (1.1, 1.3))]
+        with self.assertRaises(room_fill.Short) as refused:
+            self.laid(rows, 33.5, two, 5.0)
+        self.assertIn("room bridge at 9.0 s' at 9.0 s needs 0.5 s of room", str(refused.exception))
+        self.assertIn('rec.wav 0.0 s', str(refused.exception), 'what the room left holds')
+
+    def test_a_row_wholly_past_the_end_is_dropped_and_one_across_it_is_cut_to_it(self):
+        rows = [self.plain(32.8, 0.5, 1.7, 'room across the end'), self.plain(34.0, 2.2, 3.4, 'room past the end'), self.looped(33.5, 2.0)]
+        laid, relaid = self.laid(rows, 33.5)
+        self.assert_played_once_and_inside(laid, 33.5)
+        self.assertEqual(len(laid), 1)
+        self.assertEqual((laid[0]['in'], laid[0]['out'], laid[0]['ambient_from']['out']), (0.5, 1.2, 1.2), 'cut to 0.7 s, its recording span with it')
+        self.assertEqual(laid[0]['audio_filters'], 'volume=2.0dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.64:d=0.06:curve=qsin')
+        self.assertEqual([(item['row'], item['why']) for item in relaid],
+                         [(0, 'runs past the cut end'), (1, 'starts at or past the cut end'), (2, 'starts at or past the cut end')])
+
+    def test_rows_that_are_not_room_are_left_as_they_are(self):
+        speech = {'artifact': 'line.wav', 'start': 0.0, 'in': 0.0, 'out': 40.0, 'name': 'a spoken line', 'audio_filters': 'alimiter=limit=0.79'}
+        replaced, relaid = room_fill.relay_cut([speech], '.', RULES, 33.5)
+        self.assertEqual((replaced, relaid), ([None], []))
 
 
 if __name__ == '__main__':

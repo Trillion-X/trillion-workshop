@@ -23,7 +23,7 @@
  *      order and in the reverse order, and two different edits are a conflict naming the first place they differ.
  *   2. A conflict is answered, never resolved: {conflict: reason}. A refusal of continue-an-existing-cut is a conflict in its own
  *      words.
- *   3. The edit answered is the forward order's, laid by applyEditOperations and relayLoopedRoom (the one owner of each
+ *   3. The edit answered is the forward order's, laid by applyEditOperations and relayRoom (the one owner of each
  *      operation and of room), kept in Files, and answered by its identity: {value: "1f:..."}.
  *
  * Standard input: the derive call {kind, path, together, content}. path is the edit's place, `<field>["<file name>"]`.
@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { applyEditOperations, identityOfFile, relayLoopedRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { applyEditOperations, identityOfFile, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
 
 const EPS = 1e-6;
 const byBytes = (a, b) => (Buffer.compare(Buffer.from(a), Buffer.from(b)));
@@ -112,12 +112,12 @@ function firstDifference(a, b, path = '') {
   return path || '(the whole edit)';
 }
 
-/** Apply the plans' operations in the given order to the base, into `out`; then lay looped room again. */
+/** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom). */
 function applyInOrder(base, plans, out) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
   const { edl, changes } = applyEditOperations(base, ops, { out });
-  const room_relaid = relayLoopedRoom(edl);
+  const room_relaid = relayRoom(edl);
   return { edl, changes, room_relaid };
 }
 
