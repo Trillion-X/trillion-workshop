@@ -11,7 +11,8 @@
  *
  * The plans
  *   An edit kept at <folder>/edit.json in a content's file map has its plans beside it, one per ref that changed it:
- *   <folder>/plans/<ref>.json, each an operations file (version 1, base.edl_identity, ops). The plans replayed are those whose
+ *   <folder>/plans/<ref>.json, each an operations file (version 1, base.edl_identity, said, ops; each op cites the person's words in
+ *   said that ask for its part, and a plan with an op they do not ask for does not apply: refuseWhatThePersonDidNotAsk). The plans replayed are those whose
  *   base is the edit the merge started from (the derive unit's value in the merged content is the base's, since a derived unit is
  *   never merged); a plan with another base was replayed before, and is history.
  *
@@ -37,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { applyEditOperations, identityOfFile, relayLoopedRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { applyEditOperations, identityOfFile, refuseWhatThePersonDidNotAsk, relayLoopedRoom, timelineOfEdit } from './prepare-revision.mjs';
 
 const EPS = 1e-6;
 const byBytes = (a, b) => (Buffer.compare(Buffer.from(a), Buffer.from(b)));
@@ -47,6 +48,8 @@ const PLACES_AT = { 'replace-narration': 'start', 'add-placement': 'start', 'add
 /** What one plan does to the base, measured by applying it alone (a dry run: nothing drawn, nothing written). */
 export function factsOfPlan(base, plan) {
   const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true });
+  // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
+  refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
   const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
   const name = (what, key) => facts.names.set(`${what} ${key}`, what);
   const starts = new Map(timelineOfEdit(base).segments.map(row => [row.span, row.start]));
@@ -162,7 +165,7 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
   const plans = [];
   for (const name of Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes)) {
     const plan = await read(files[name]);
-    if (plan?.base?.edl_identity === baseIdentity) plans.push({ ref: name.slice(folder.length, -'.json'.length), identity: files[name], ops: plan.ops });
+    if (plan?.base?.edl_identity === baseIdentity) plans.push({ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: plan.said, ops: plan.ops });
   }
   const base = await read(baseIdentity);
   mkdirSync(join(here, 'replayed'), { recursive: true });
