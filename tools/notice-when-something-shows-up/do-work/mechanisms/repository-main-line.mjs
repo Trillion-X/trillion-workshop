@@ -79,6 +79,15 @@ export function describeMechanism() {
     mechanism_ref: MECHANISM_REF,
     detail_fields: ["where", "place", "change", "at", "key", "before", "after", "kinds"],
     conditions: ["became-reachable"],
+    // What a waiter row of this leaf tells when it names no emitted_record (emit-arrival-fact.mjs resolveMechanism): the
+    // eight fields every source tells at where::something-changed, so workflow:route-each-row-change and the fact wakes
+    // that hear {where} take a main-line move as they take any other change.
+    emitted_record: {
+      change_kind: "something-changed",
+      address_label: "where::something-changed",
+      path_labels: ["current-item", "something-changed"],
+      payload_fields: ["where", "place", "change", "at", "key", "before", "after", "kinds"],
+    },
   };
 }
 

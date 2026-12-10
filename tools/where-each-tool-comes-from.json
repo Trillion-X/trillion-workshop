@@ -512,7 +512,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "e87d23d924eb1d1663895d629640c04be6c61893"
+        "commit": "af899983f9aeb0452c0b1f45553ef782884881c8"
       },
       "synced": true,
       "projection": {
@@ -522,13 +522,13 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "e87d23d924eb1d1663895d629640c04be6c61893",
-      "copied_at_files_blake3": "af9700925466388d36a315a6d522fc25d96ebacbada8a86738fcf6e4ac7cc548",
+      "copied_at_commit": "af899983f9aeb0452c0b1f45553ef782884881c8",
+      "copied_at_files_blake3": "a508c1573be41433c3cfc79009c29ffb2fedf978e0e8e9cf647e02f3e2efe81b",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
         "do-work/door-call.json": "5d84431277edc0d38dadc5ebb2fa6c5c77636177184d2bc97e40c2232d182347",
-        "do-work/emit-arrival-fact.mjs": "f4790d86a91fd258540276030e85e63bb48122f287af83f253cb9f46d3f5fd71",
+        "do-work/emit-arrival-fact.mjs": "d6e4f631199e72ba4e4b6b2360cea245c79afc166b3416184e34f8488072cb2d",
         "do-work/kept-places.mjs": "3b452b003b9dbc597bffed9eabf3c629be12668a9d772a6e6caa57d3d483b95e",
         "do-work/mechanisms/README.md": "52368690578361617d9f25b200970f836c735d2b4ff728b7ae357c1a8c1eb803",
         "do-work/mechanisms/change-fields.mjs": "7ff4117f9494b93093209869f043d0a7d3d20e111eedd6b8462fecba4e845298",
@@ -543,7 +543,7 @@
         "do-work/mechanisms/postgres-logical-replication.mjs": "21938d2dcb90588984e2a5d165e4f486ef96c3fe7bab8fdac5fd868b802800a6",
         "do-work/mechanisms/postgres-row-comparison.mjs": "1afb9f1a0f765612a2b1a3978cd53b80ea750e632b9dfc979142aebc50cb9fe0",
         "do-work/mechanisms/postgres-scoped-replication.mjs": "14d7f6a2413aca3155e8e7a00f69c0bf07f4d4d93556ba22de6cfc77bf9eacf6",
-        "do-work/mechanisms/repository-main-line.mjs": "efa44dc609b87bd7123e2c38f949cdc427b1501e047298f5c46ff45abeac825a",
+        "do-work/mechanisms/repository-main-line.mjs": "fa5c1919f17cbec3152c850b1484722beeb8626c0de18083f20169f37104c31d",
         "do-work/mechanisms/row-changes.mjs": "beb37fdb629144b00fdf600f285653ade3f9e103bc40d45dd5c9cd59a7a2aa85",
         "do-work/mechanisms/service-lists.mjs": "14006aadff44d349b98f3fac7d7d1192e18dd37ada00ff671c0b919dbb997f60",
         "do-work/mechanisms/signed-service-calls.mjs": "356d1d31842234d1f579907357fb04e0f07d51d5b74e2b49842ddaa13c6be89a",
@@ -574,11 +574,13 @@
         "receivers/github-pull-request-review.json": "608675c192b54646a9a7a8c8040d749cd1adb06b546554a6aa9b0252e52f0bf7",
         "receivers/github-push.json": "b45fd64c85b2c71870bc330aa0f0ea632b349fee93fed10e2cdb62952face91c",
         "receivers/sample.json": "d24d3a27192a1be424e5e733303e84f30189f6649a3fa7c9fae123b04d55282e",
-        "tests/README.md": "802b910b9f8ce4cdc9d28a6c7c67bc114d6075c6b03fac7dec3ca133c0b6989a",
+        "tests/README.md": "d67c9a25e2842d92aef38d7e6bebf393df325d5cb752e82192828a06d3c270bb",
         "tests/due-time-kept-one-offs.test.mjs": "2ac0e2c330c19e74c1efa9b6eb5b85d891002adf54b46b5dad92976c076eb20f",
         "tests/due-time.test.mjs": "42b4944ed75bd0eba0112f840e7f6347eb683eadfd1367699fa0824082aee2dd",
         "tests/emit-arrival-fact.test.mjs": "87f01615254054ad48357eaa367f437e20a14b67575301aa69c86d95d93e2bc7",
+        "tests/emitted-record-from-the-mechanism.test.mjs": "bbeeab217548f609d6be5cabe02d966eda41d83071093a905983360ec7443df7",
         "tests/files-someone-finished-putting-here.test.mjs": "0cdc24b1c304a306af922ffe72de63f3b959e4cf41b2551aae47a599d8073241",
+        "tests/git-program-is-a-real-git.test.mjs": "c892123ffc96c15a436d2f48905e75709b84aa95ad5b043b5f95e70e14c73215",
         "tests/github-push-shape.test.mjs": "259752a55df55204de506cda75cd13104a41c16d72dd3ead0055f04b39ef7885",
         "tests/github-reviewed-edit.test.mjs": "f5aa032012f413dd162f434efe40b048cd00d688c6903c6081058f7dced1824c",
         "tests/github-signed-webhook-rule.test.mjs": "6b3c113fa8746c6d5053785a962f035b839a2a47f736a2473cfde3e8960c7bf2",
@@ -615,8 +617,9 @@
         "tests/usb-device-attachment.test.mjs": "65e9f05ef42f450cc45f7b3ef548bd6db785f922b2f37491f5f8dc0a01e2111d",
         "tests/waiter-health.test.mjs": "b7625a5e438b8cb9f27d13c6fc1f6f7364588a932375158858de18ead94fa0c5",
         "tests/whatsapp-linked-device.test.mjs": "fcd8a6ede3382418c2d2507630462955e9332f8698530eeadb65a9b518f5b933",
+        "tests/where-is-the-declared-place.test.mjs": "c66f91a0aff223174881a4ef93a5ff85b45518748a1a57b912d4acb5ef0de68f",
         "things-to-store-and-run.json": "e047f06779543f75ef69815d756a1a0d6a00cb020e52a2bd461f8b6837eedf4a",
-        "what-this-tool-does-and-how-to-run-it.json": "42eed05ff57768764a1f7aaf1b639bb1300cd93a2b760fed0e9482d4f6a0ce34",
+        "what-this-tool-does-and-how-to-run-it.json": "a789e6f5dda5b7e13c063c4dbe0a9c690d32131f275a56457630f80e69b46a10",
         "read-data/workshop-projection.mjs": "b57124d08c81d50c2e7ec38fbc49eb92ef71cecc357aff725e94005001ece6b5"
       },
       "needs_tools": [],

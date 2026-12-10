@@ -49,9 +49,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -275,7 +280,7 @@
           },
           "workdir": "/opt/notice-when-something-shows-up",
           "may_reach": [],
-          "programs": {"git": {"search": "git", "search_path": ["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"]}},
+          "programs": {"git": {"search": "git", "search_path": ["/Library/Developer/CommandLineTools/usr/bin", "/Applications/Xcode.app/Contents/Developer/usr/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]}},
           "programs_named_by_input": true,
           "run": [
             "node",
@@ -1225,9 +1230,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -1474,9 +1484,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
@@ -1691,9 +1706,14 @@
                   "id",
                   "is_active",
                   "mechanism_capability_ref",
-                  "mechanism_leaf",
-                  "emitted_record"
-                ]
+                  "mechanism_leaf"
+                ],
+                "properties": {
+                  "emitted_record": {
+                    "type": "object",
+                    "description": "The fact this waiter tells: {change_kind, address_label, path_labels, payload_fields}. Left out, the waiter tells the record its mechanism leaf declares (describeMechanism().emitted_record); a leaf that declares none refuses a row without one."
+                  }
+                }
               },
               "minItems": 1
             },
