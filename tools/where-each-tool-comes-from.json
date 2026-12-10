@@ -1173,7 +1173,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows",
-        "commit": "4e6920f3062cdc26c4e67ce95ee27b870029e9b6"
+        "commit": "80e4057baf10a891c3a57e7217c2e69ab09c578d"
       },
       "synced": true,
       "projection": {
@@ -1183,10 +1183,10 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows"
       },
-      "copied_at_commit": "4e6920f3062cdc26c4e67ce95ee27b870029e9b6",
-      "copied_at_files_blake3": "07c0341480b1f05ccbccc1c44897e23ddf4059088b16bb293e92405b94f516a3",
+      "copied_at_commit": "80e4057baf10a891c3a57e7217c2e69ab09c578d",
+      "copied_at_files_blake3": "e99ba911360971c0ae7e276350ede9766f8e16e0842e35e93d9125f7ea208457",
       "files": {
-        "README.md": "95f2554a60bd1e6b3f254f6ec33c89b981d314eb60ea9dccf530a80937be448e",
+        "README.md": "dcb6289be6f67e143c80b895af1077e7422b43637e4e7699cc8229f525a1408d",
         "branches/fires-when.json": "86f03c10c22560f4ef9f610ee0f5d06a51c837f887561ccdedea494293614db7",
         "citation-resolvers.json": "5553e3cd7f3e56263f0532c16aff8ced0283ef5508ee8cefb9692b9eb2aa42e2",
         "do-work/cancel-a-workflow-run.mjs": "b59cc91915a228af45de543df9e4e895672126d6894499bf4b59ec4d7b214e00",
@@ -1266,7 +1266,7 @@
         "read-data/workflow-run-holder.mjs": "43c3fd282d1635b788dc4497c665c285f92be44fdb05d1cb5e241ed265101247",
         "read-data/workshop-tool-ids.mjs": "a540cd02ff43f5b1570b2724c8b373b5d95e111bdb29a12f1011fabde05855f1",
         "read-data/write-a-source-copy.mjs": "b65a4bcc4278a6915b867a58745aa8d6d0f234ce56457006379cd27c0500fe66",
-        "recipe-check-kinds.json": "25b89077951ee383898580783f0b4ba2b157800cef844eece07064bc6ae6cc96",
+        "recipe-check-kinds.json": "dd0a370ae4b274043ffdbe1742e7b45e2295402142bc95463884418993d03141",
         "recipe-wake-causes.json": "37ba5ace4fb10e057d83ec57606e7b07b972b9a6ca7af491ec6245c508be0ed1",
         "sql/consent-stack.sql": "e425b0cd319bcb427eafb5fbe60525e6a2865773ded0c389632d646038fb1cc2",
         "sql/kept-schema-carries-a-fill.sql": "02ae19ea347563f4ec699ab335813ece8211445efd248c5373648268a2f514d7",
@@ -1309,7 +1309,7 @@
         "test/library-checks.test.mjs": "d5496ab84f573dbfb333b09cb58863819f473bef90ace26c4b8b8aeecea40629",
         "test/lifecycle-result-shapes.test.mjs": "308d9079563e3b0a12e8b04d4d2df9134bf4662b36599db2a93c1b249d784445",
         "test/model-first.test.mjs": "fbfebbecc8cb44f4472dab917688a70636d0cbad8e385d8d63c6c3afb3250cd8",
-        "test/narrowed-row-change-wakes.test.mjs": "3c58de6cbf5cd3afbe6210161c178e9c68e9e853a1348d624de2bad171d5394b",
+        "test/narrowed-row-change-wakes.test.mjs": "b4d525a2271abb65e3bdcce67e83e7c48e1113c647e3a7399a81fd57e7b49cff",
         "test/offer-changes-between-a-copied-tool-and-its-source-fires.test.mjs": "ee01a4c1c0f5777ccfb8474d8dd35ebaf170da94c8c7d79ad68b78afbb00f137",
         "test/one-claim-per-due-occurrence.test.mjs": "896a08b57c19749731c9bcb66043781cb0f169cb6478fa20b284bcf0b8216ab8",
         "test/pin-a-commit-by-its-files.test.mjs": "db23ecbafa4533ef0c27d6405af2964a0fd94a8c133ac111106764491f7e2800",
@@ -1329,6 +1329,7 @@
         "test/test_pending_applications.py": "8ed027b1db0bb3fef23fdf08ac50e8df856a4a03cf52bfa2fbd294dc393dc7fa",
         "test/values-binding-list-of-paths.test.mjs": "f96d3def8ffe6ac734415264d62bb3b1c3cf0a3ff65c3b7c6c6672621c1b1b4c",
         "test/wake-keys-are-declaration-keys.test.mjs": "a321d6a31ea9601ed8d2ae2920520ccffaa3d10f6dbc26ce9e32a8a5358b0d28",
+        "test/words-found-in.test.mjs": "4aa200040ab04d5149efc3a4f03c14b0eaf7ee5654fd4d353f9d5d7c68bb7885",
         "test/workflow-information-is-input.test.mjs": "9c1a552f5cd171d48467932c407e2174b9949eeb3cec016e4d1c098f8be27b1a",
         "test/workflow-rows-awaiting-repair.json": "bc776938af1ba79b0d0c34306242dedb5da137826e4ef6e1f1cd6c2db65fd0ff",
         "test/workflow-rows.test.mjs": "e1bd043507ba9ead2b0be62dabb1269e117ab6df6c7ea9fab045e50d188e7f96",
@@ -1337,7 +1338,7 @@
         "use-case-catalog/apply-delta.sql": "13ea36ce62b49f46e22bb139fd126102994bae9a5777baa796b5ba5b7627943b",
         "use-case-catalog/do-work/render-public-catalog.mjs": "9da733f3e62d2a58b7254f1d723bbbc9a85d511d78b85c48876bd2a30e02c974",
         "use-case-catalog/test/render-public-catalog.test.mjs": "830b8dadc75d695bf500937f35c1729d7f1d11ac16ea4c9eac0da28d8fad868e",
-        "what-this-tool-does-and-how-to-run-it.json": "a8def509e76673e4876f6384a3f6661b906b5bb2729b11b18b651f235d6063fb",
+        "what-this-tool-does-and-how-to-run-it.json": "dd3d5a1dc6c33a78c6dbe7cbf2aded00acf4dfa8073a3577073a764bc1ee45be",
         "ask-rights.json": "25cb58db98c2fbe7c5607f58b5675989f2a22eb56b6b408311a7ba648b6a3a93",
         "ask-words.json": "6d27c69c37c9d6938e285ca9834bdd8d95f0654d6adc1e070df3e24221fef22d",
         "run-end.json": "cc153f4c2ccac416259d0d48625b1231518ad08c010ca26855d9993557e73e5b"
