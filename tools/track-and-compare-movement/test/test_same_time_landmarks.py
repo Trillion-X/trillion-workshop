@@ -171,6 +171,39 @@ class LandmarkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "declared event instead of frames"):
             self.compare()
 
+    def test_event_separation_retains_absolute_evidence_on_failure(self):
+        self.event_gap()
+        self.b["events"]["contact"] = 3
+        result = self.compare()
+        measurement = result["measurements"]["separation:event_gap"]
+        self.assertFalse(result["passed"])
+        self.assertEqual(measurement["min_distance_fraction"], 0)
+        self.assertEqual(measurement["max_distance_fraction"], .05)
+        self.assertEqual(len(measurement["distances"]), 1)
+        evidence = measurement["distances"][0]
+        self.assertEqual((evidence["source_frame"], evidence["derivative_frame"]), (2, 3))
+        self.assertAlmostEqual(evidence["source_distance_fraction"], .02)
+        self.assertAlmostEqual(evidence["derivative_distance_fraction"], .18)
+
+    def test_event_separation_retains_observed_side_when_other_is_missing(self):
+        self.event_gap()
+        self.b["frames"][2]["points"]["ball"] = None
+        result = self.compare()
+        evidence = result["measurements"]["separation:event_gap"]["distances"][0]
+        self.assertFalse(result["passed"])
+        self.assertAlmostEqual(evidence["source_distance_fraction"], .02)
+        self.assertIsNone(evidence["derivative_distance_fraction"])
+
+    def test_fixed_frame_separation_evidence_preserves_frame_mapping(self):
+        self.policy["separations"] = {"gap": {"first": "tip", "second": "ball",
+            "frames": [2, 0], "max_error_fraction": .01}}
+        result = self.compare()
+        evidence = result["measurements"]["separation:gap"]["distances"]
+        self.assertTrue(result["passed"])
+        self.assertEqual([(row["source_frame"], row["derivative_frame"]) for row in evidence],
+                         [(0, 0), (2, 2)])
+        self.assertAlmostEqual(evidence[0]["source_distance_fraction"], .15)
+
     def test_event_separation_requires_declared_event(self):
         self.event_gap()
         self.policy["separations"]["event_gap"]["event"] = "undeclared"
