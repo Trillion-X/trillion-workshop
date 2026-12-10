@@ -22,7 +22,8 @@
 // answered from the folder: the path, the path + ".html", or the path's index.html, with its type, the folder's
 // cache-control, an ETag and Last-Modified (304 when they match); anything else is 404 "Not found".
 // Environment (from the compose file, none of them a key): ENGINE_SOCKET (the vault socket's path in the container),
-// ENGINE_PERSON (the person whose vault holds the values), CREDENTIALS_FOLDER (an in-memory folder), PORT, and optionally
+// ENGINE_PERSON (the person whose vault holds the values), or instead of both ENGINE_READER (the engine's signed reader on a
+// computer whose engine answers only its own signed code; see readThroughReader), CREDENTIALS_FOLDER (an in-memory folder), PORT, and optionally
 // SITE_FOLDER (the site's repository, the working folder by default) and SITE_SOCKET (/tmp/site.sock by default).
 // A value never reaches a line this writes: a refusal names the vault name and the engine's word only.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
@@ -38,14 +39,32 @@ if (!keysFile) { console.error('name the site\'s keys file, relative to the site
 const { program, keys = {}, environment = {}, redirect_hosts: redirectHosts, routes = {}, files, program_paths: programPaths = [] } = JSON.parse(readFileSync(join(repository, keysFile), 'utf8'));
 const engineSocket = process.env.ENGINE_SOCKET;
 const person = process.env.ENGINE_PERSON;
+const engineReader = process.env.ENGINE_READER;
 const folder = process.env.CREDENTIALS_FOLDER ?? '/run/site-credentials';
 const port = Number(process.env.PORT ?? 3000);
 const siteSocket = process.env.SITE_SOCKET ?? '/tmp/site.sock';
 
 const stop = (words) => { console.error(words); process.exit(1); };
 
-// One value from the engine, as bytes; a refusal is the engine's status and word.
-const read = (name) => new Promise((resolve, reject) => {
+// One value through the engine's own signed reader (ENGINE_READER, a program run as `<reader> read <name>` that writes the one
+// value on its standard output and exits 3 when the vault does not hold the name): the way a computer whose engine admits only
+// its own signed code reads, as a Mac's does (its agent socket drops the OS user of any peer not signed by its team, Dec 9 2026).
+// The value goes from the reader's standard output into this process's memory only; the reader's own lines are dropped.
+const readThroughReader = (name) => new Promise((resolve, reject) => {
+  const reader = spawn(engineReader, ['read', name], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const parts = [];
+  reader.stdout.on('data', part => parts.push(part));
+  reader.on('error', () => reject(new Error(`the engine's reader did not start: ${engineReader}`)));
+  reader.on('close', (code) => {
+    if (code === 0) return resolve(Buffer.concat(parts));
+    reject(new Error(code === 3 ? `the vault does not hold ${name}` : `the engine's reader could not read ${name} (exit ${code})`));
+  });
+});
+
+// One value from the engine, as bytes: on its vault socket when one is given, else through its signed reader. A socket refusal
+// is the engine's status and word.
+const read = (name) => engineSocket ? readFromSocket(name) : readThroughReader(name);
+const readFromSocket = (name) => new Promise((resolve, reject) => {
   const body = JSON.stringify({ person, name });
   const ask = request({ socketPath: engineSocket, path: '/vault/read', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, (answer) => {
     const parts = [];
@@ -63,8 +82,8 @@ const read = (name) => new Promise((resolve, reject) => {
 });
 
 if (Object.keys(keys).length) {
-  if (!person) stop('ENGINE_PERSON is needed: the person whose vault holds this site\'s values');
-  if (!engineSocket) stop('ENGINE_SOCKET is needed: the engine\'s vault socket in this container');
+  if (!engineSocket && !engineReader) stop('ENGINE_SOCKET (the engine\'s vault socket in this container) or ENGINE_READER (the engine\'s signed reader on this computer) is needed');
+  if (engineSocket && !person) stop('ENGINE_PERSON is needed: the person whose vault holds this site\'s values');
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   for (const [file, name] of Object.entries(keys)) {
     try { writeFileSync(join(folder, file), await read(name), { mode: 0o400 }); }

@@ -115,11 +115,12 @@ async function keepOnce(file, identity, readBytes) {
 export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
+  const headRead = Date.now();
   // A small file is read from Files once, by its identity, and kept: every head that holds it (an edit changes a field, a grade
   // table not at all) reads it from the cache, so a new head costs only the files that are new.
-  // The stream opens once for every file the version holds, and the small ones are read through it as well as the sources.
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files ?? {})].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
-  const stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  // The edit is read first (from the cache, or by itself from Files), then only the file-map entries it names are read from the
+  // database, and the stream opens once for those and the two edits: the small ones are read through it as well as the sources.
+  let stream = null;
   const readSmall = async identity => {
     const kept = join(cache, 'small', identity.replace(':', '-'));
     if (existsSync(kept)) return readFileSync(kept);
@@ -133,6 +134,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   const editFile = join(dir, 'edit.json');
   await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+  head.files = head.readFiles ? await head.readFiles([...allStrings(edit), ...tableNames(edit)]) : head.files ?? {};
+  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  const streamOpened = Date.now();
   let parentFile = null;
   if (head.parentEditIdentity) {
     parentFile = join(dir, 'parent-edit.json');
@@ -166,8 +171,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const read = Date.now();
 
+  const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
   const resolveFile = pathResolver(editFile, root, remote);
+  const preparedAt = Date.now();
   let operations = [];
   let dry = null;
   if (parentFile) {
@@ -177,6 +184,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     operations = dry.operations;
   }
 
+  const diffed = Date.now();
   // The layer files the page draws over the picture: a remote one is read from the stream, a local one is served by id.
   const files = new Map();
   const localOnly = [];
@@ -212,7 +220,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
       dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
       local_only: localOnly,
       prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, bytes: prepared.bytes, mbps: prepared.mbps, rendered_seconds: prepared.rendered.map(item => [item.id, item.seconds]), steps_ms: prepared.timing_ms ?? null },
-      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started },
+      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
     recipe: { edit, root, resolveFile },

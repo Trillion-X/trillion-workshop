@@ -1591,11 +1591,11 @@ def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed
     (one pause as long as the line, else distinct pauses joined by crossfades, never one pause looped) and brought to the level its
     span is brought to (level.like), so its room is the span's room, gain only. The span before the line is the neighbour, else the
     one after. A line over a moving clip has that clip's own sound under it and takes none. A line whose neighbour's pauses do not add
-    up to it has no bed."""
+    up to it has no bed. Every bed draws from one room_fill.Pool, so no pause is played under two lines."""
     rule = rules['audio'].get('room_bed')
     if not rule:
         return []
-    out = []
+    out, pool = [], room_fill.Pool()
     for i, s in enumerate(segs):
         if piece[i] != 'voiced_line' or i in over:
             continue
@@ -1613,13 +1613,20 @@ def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed
             if gap_to - gap_from >= rule['min_gap_s']:
                 pauses.append((round(gap_from - first, 3), round(gap_to - first, 3), 0.0))
         start, dur = at_start[i]
-        pieces = room_fill.fill(pauses, dur, rule['join_s'])
+        source, offset = room_source(here)
+        pieces = pool.fill(source, pauses, dur, rule['join_s'], offset)
         if not pieces:
             continue  # its pauses do not add up to the line: the line has no bed, never a looped one
         fades = au['edge_fade_s']
         out += room_fill.placements(here['artifact'], pieces, start, fades['head'], fades['tail'], f'room under voiced line {i}, from {span_key(n)}',
                                     curve='tri', level={**level, 'like': {'in': here['in'], 'out': here['out']}})
     return out
+
+
+def room_source(span):
+    """(the room_fill.Pool source a placed span's room is played from, source second minus file second): its recording, else its file"""
+    recording = span.get('recording')
+    return (recording['identity'], recording['in'] - span['in']) if recording else (span['artifact'], 0.0)
 
 
 def span_room(p, seg, src, placement, first, rules):
@@ -1711,7 +1718,9 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
     one recording ends or starts, overlap the bed with that recording's own equal-power fade. A gap between two rooms fades from
     one to the other. Each bed is laid by room_fill: from the room inside the nearest span that holds enough of it (the span beside
     the gap first), else from the recordings' room (room_donors) brought to the cut's room level, else it stays silent. Room is
-    never looped (Dec 9 2026: a 0.31 s sample looped for 11.87 s under speech read as 'hh hh hh hh').
+    never looped (Dec 9 2026: a 0.31 s sample looped for 11.87 s under speech read as 'hh hh hh hh'), and every bed draws from one
+    room_fill.Pool, so no recorded second of room is played in two beds (Dec 9 2026: beds laid each from the same ranked stretches
+    repeated the same order of room three times in one cut).
     """
     if not at_start:
         return []
@@ -1725,7 +1734,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
     # read digital silence, a 59.5 dB step on the room-join check)
     coverage = sorted([r for r in records if not spans[r[-1]].get('converted_voice')] + cards, key=lambda item: item[0])
     spec = rules['audio']['room_bed']
-    room, own, donors = [], {}, None
+    room, own, donors, pool = [], {}, None, room_fill.Pool()
     levels = room_levels(p, lay, spans, rules)  # {span: its room at piece gain}, and the cut's room each recording is brought to
 
     def neighbours(at, preferred):
@@ -1742,7 +1751,8 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         duration = b - a
         head, tail = round(min(head, duration / 2), 4), round(min(tail, duration / 2), 4)
         for i in ([] if lift_db is not None else order):
-            pieces = room_fill.fill(own_room(i), duration, spec['join_s'])
+            source, offset = room_source(spans[i])
+            pieces = pool.fill(source, own_room(i), duration, spec['join_s'], offset)
             if pieces:
                 source, recording = spans[i], spans[i].get('recording')
                 room.extend(room_fill.placements(source['artifact'], pieces, a, head, tail, f'room bridge at {a:.3f} s, from {span_key(lay["segs"][i])}',
@@ -1769,14 +1779,16 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             donors = room_donors(p, lay, spec)
         made = []
         for clip, donor in donors.items():
-            pieces = room_fill.fill(donor['stretches'], duration, spec['join_s'])
+            pieces = room_fill.fill(pool.left(donor['identity'], donor['stretches']), duration, spec['join_s'])
             if pieces:
                 tones = sorted(piece[3] for piece in pieces)
                 made.append((abs(tones[len(tones) // 2] - target), clip, pieces))
         if not made:
-            return  # no recording in the edit holds room enough for this stretch: it stays silent, never a loop
+            return  # no recording in the edit holds room enough this cut has not played: it stays silent, never a loop or a repeat
         _, clip, pieces = min(made, key=lambda m: (m[0], m[1]))
         donor = donors[clip]
+        for _, start_in, end_in, _ in pieces:
+            pool.take(donor['identity'], start_in, end_in)
         room.extend(room_fill.placements(lambda start_in, end_in: streams.exact_sound(donor['src'], start_in, end_in), pieces, a, head, tail,
                                          f'room bridge at {a:.3f} s, from {clip}', target_db=target,
                                          gain_db=tuple(spans[order[0]]['level']['gain_db']), ambient=(donor['identity'], 0.0)))

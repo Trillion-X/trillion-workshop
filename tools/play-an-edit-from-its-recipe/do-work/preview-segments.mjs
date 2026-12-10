@@ -22,7 +22,7 @@
  * (--cache is optional with --dry-run: without it the head's segments are taken as already made)
  * Output (stdout, last line): {"result": {...}} or {"error": "what to change"}
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,9 +36,31 @@ const SEGMENTS_AT_ONCE = 4;
 
 const refuse = message => { throw new Error(message); };
 
+// A file's length is asked of ffprobe once for its size and time: every head that plays a cached segment would otherwise spawn
+// ffprobe again for it (3.8 to 5.8 s a head for ten segments, measured Dec 9 2026), and a file that changed is probed again.
+const probed = new Map();
 function probe(file) {
-  const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }));
-  return Number(out.format?.duration);
+  const { size, mtimeMs } = statSync(file);
+  const at = `${file}:${size}:${mtimeMs}`;
+  if (!probed.has(at)) {
+    const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }));
+    probed.set(at, Number(out.format?.duration));
+  }
+  return probed.get(at);
+}
+/** The same, for many files at once: ffprobe is spawned for every file not yet probed together, so ten cached segments cost the slowest one. */
+async function probeAll(files) {
+  return Promise.all(files.map(async file => {
+    try {
+      const { size, mtimeMs } = statSync(file);
+      const at = `${file}:${size}:${mtimeMs}`;
+      if (!probed.has(at)) {
+        const out = await new Promise((done, fail) => execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' }, (error, text) => (error ? fail(error) : done(text))));
+        probed.set(at, Number(JSON.parse(out).format?.duration));
+      }
+      return probed.get(at) > 0;
+    } catch { return false; }
+  }));
 }
 
 /**
@@ -149,12 +171,13 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   mkdirSync(cache, { recursive: true });
   const started = Date.now();
   const keyed = segmentKeys(edl, resolveFile);
-  const state = keyed.map(item => {
-    const file = join(cache, cacheFileOf(item.key));
-    let ok = false;
-    try { ok = existsSync(file) && probe(file) > 0; } catch { ok = false; }
-    return { ...item, file, reused: ok };
-  });
+  const keyedAt = Date.now();
+  const files = keyed.map(item => join(cache, cacheFileOf(item.key)));
+  const present = files.map(file => existsSync(file));
+  const valid = await probeAll(files.filter((file, at) => present[at]));
+  let next = 0;
+  const state = keyed.map((item, at) => ({ ...item, file: files[at], reused: present[at] ? valid[next++] : false }));
+  const probedAt = Date.now();
   const rendered = [];
   await inParallel(state.filter(item => !item.reused).map(item => async () => {
     const seconds = await renderSpine(edl, [segments[item.index]], item.file, root, resolveFile);
@@ -213,7 +236,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
     segment_files_in_cache: readdirSync(cache).filter(name => name.endsWith('.mp4') && !name.startsWith('flat-')).length,
     layers_not_in_flat_file: ['video_overlays', 'image_overlays'].filter(layer => (edit[layer] ?? []).length),
     render_seconds: Math.round((Date.now() - started)) / 1000,
-    timing_ms: { keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
+    timing_ms: { keys: keyedAt - started, probe_cached_segments: probedAt - keyedAt, render_segments: segmentsDone - probedAt, keys_and_segments: segmentsDone - started, sound: soundDone - segmentsDone, join: Date.now() - soundDone },
     version,
   };
 }

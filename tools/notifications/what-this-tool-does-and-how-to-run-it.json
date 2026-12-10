@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "notifications", "folder": "show"}},
   "kind": "tool-rows",
   "record_set": "notifications-tool-rows",
   "what_this_is": "The Workshop rows for a person's notification choices and the notices recorded for them, in tools/notifications, kept in their own records; each run is given the rows it reads and answers the rows it keeps.",

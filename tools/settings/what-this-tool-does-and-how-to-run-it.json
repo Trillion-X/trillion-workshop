@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "settings", "folder": "show"}},
   "kind": "package-set-records",
   "record_set": "settings-tool-rows",
   "what_this_is": "The Workshop row for the settings folder: the one reader every Workshop tool uses to read the settings a person keeps for it as rows of their the settings table, by person, film, piece or account.",

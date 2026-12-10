@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "make-things-feel-good", "folder": "show"}},
   "records": [
     {
       "payload": {

@@ -41,8 +41,9 @@ A spec for a vertical video names `safe_zone`: the rectangle the platforms the p
 interface, in the shape an edit carries it (`{x0, x1, y0, y1, frame: {width, height}, rows}`, in the pixels of `frame`, scaled to
 the canvas; `continue-an-existing-cut` hands over the edit's own). Every box is placed inside it and inside the title-safe area. A
 `boxed_words` group wider than the zone is broken at its words into one-line boxes shown one after another, each from its first
-word's time; a box asked at `center_x` and `bottom` that reaches past the zone is moved just far enough to sit inside it; a box never
-ends on a comma (the comma that ends a box is left off; one inside a box stays).
+word's time; a box asked at `center_x` and `bottom` that reaches past the zone is moved just far enough to sit inside it. A
+`boxed_words` event with `drop_ending_comma: true` leaves the comma off a box's last word (one inside a box stays); without it the
+words are shown as given.
 
 A render stops and names the element in these cases:
 

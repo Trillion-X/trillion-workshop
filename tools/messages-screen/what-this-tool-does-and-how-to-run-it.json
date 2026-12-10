@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "messages-screen", "folder": "show"}},
   "records": [
     {
       "payload": {

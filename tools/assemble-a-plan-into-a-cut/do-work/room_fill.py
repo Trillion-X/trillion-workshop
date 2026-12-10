@@ -15,14 +15,25 @@ sample and played it with ffmpeg aloop for 11.87 s under speech, so the room's o
                                          until they add up to `seconds`; [] when they cannot (the stretch stays silent)
   placements(artifact, pieces, ...)      the narration rows that lay those pieces from `start`: each a plain slice of its file, faded in
                                          and out over its overlap with its neighbours (qsin, equal power), the first and last over head and tail
-  relay(row, root, rules, recordings)    the rows that lay a row with an ffmpeg aloop again by this rule, from the row's own file, else from
-                                         the whole recording it was cut from when the edit holds it; [] is silent
+  Pool                                   the recorded room one cut has played, by recording, in that recording's seconds: every maker
+                                         of the cut fills from what it has not played (Pool.fill), so no recorded second of room is
+                                         heard twice in a cut, across all its room rows (Dec 9 2026: a carried edit laid three room
+                                         rows each from the same ranked stretches, so the same order of room repeated at 0.00, 23.79
+                                         and 28.93 s)
+  relay_cut(rows, root, rules, length_s) the cut's narration rows with its room laid again by this rule: a room row (an ffmpeg aloop, or
+                                         a row laid from a recording's room, ambient_from) that loops, plays room an earlier room row
+                                         already plays, or runs past the cut's end is laid again from the room the cut has not
+                                         played (its own file, else the whole recording it was cut from), at most to the cut's end; a
+                                         row wholly past the end is dropped. Refused (Short) naming the row and the seconds missing
+                                         when the room left cannot fill it: room is never played twice and never silently dropped
 
-Command: python3 room_fill.py relay  (standard input {"rows": [narration rows], "root": the folder relative files are read from})
-prints {"rows": [null for a row left as it is, else the rows that replace it], "relaid": [{row, seconds, sample_s, pieces, silent}]}.
+Command: python3 room_fill.py relay  (standard input {"rows": [narration rows], "root": the folder relative files are read from,
+"length_s": the cut's length after its operations}) prints {"rows": [null for a row left as it is, else the rows that replace it],
+"relaid": [{row, why, seconds, pieces}]}; exit 1 with {"error"} when the room left is short.
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -124,6 +135,39 @@ def fill(found: list[tuple[float, float, float]], seconds: float, join_s: float)
     return []
 
 
+class Pool:
+    """The recorded room one cut has played: {source: [(from, to)]} in the source's own seconds, a source being a recording's
+    identity (its files placed by an offset: source second = file second + offset) or, for a file not cut from a named recording,
+    the file. Every room row of a cut is filled through one Pool, so a recorded second of room plays at most once in the cut."""
+
+    def __init__(self):
+        self.played: dict[str, list[tuple[float, float]]] = {}
+
+    def left(self, source: str, found: list[tuple[float, float, float]], offset: float = 0.0) -> list[tuple[float, float, float]]:
+        """`found` (on the file's clock) without what the cut has played of the source"""
+        guards = sorted((a - offset, b - offset) for a, b in self.played.get(source, []))
+        return [(round(a, 3), round(b, 3), db) for lo, hi, db in found for a, b in _outside(lo, hi, guards) if b - a > 1e-6]
+
+    def plays(self, source: str, a: float, b: float, offset: float = 0.0) -> bool:
+        """whether the cut already plays any of the source's [a, b] (file clock)"""
+        return any(lo < b + offset - 1e-6 and hi > a + offset + 1e-6 for lo, hi in self.played.get(source, []))
+
+    def take(self, source: str, a: float, b: float, offset: float = 0.0) -> None:
+        self.played.setdefault(source, []).append((round(a + offset, 3), round(b + offset, 3)))
+
+    def fill(self, source: str, found: list[tuple[float, float, float]], seconds: float, join_s: float,
+             offset: float = 0.0) -> list[tuple[float, float, float, float]]:
+        """fill() from the room of `found` the cut has not played, and keep what it takes as played; [] when that cannot fill"""
+        pieces = fill(self.left(source, found, offset), seconds, join_s)
+        for _, a, b, _ in pieces:
+            self.take(source, a, b, offset)
+        return pieces
+
+    def seconds_left(self, source: str, found: list[tuple[float, float, float]], join_s: float, offset: float = 0.0) -> float:
+        """the seconds of room of `found` not yet played that fill could use (stretches at least two joins long)"""
+        return round(float(sum(b - a for a, b, _ in self.left(source, found, offset) if b - a >= 2 * join_s)), 3)
+
+
 def placements(artifact, pieces: list[tuple[float, float, float, float]], start: float, head: float, tail: float, name: str,
                curve: str = 'qsin', level: dict | None = None, target_db: float | None = None,
                gain_db: tuple[float, float] = (-math.inf, math.inf), ambient: tuple[str, float] | None = None) -> list[dict]:
@@ -156,6 +200,7 @@ TRIM = re.compile(r'atrim=0:([0-9.]+)')
 GAIN = re.compile(r'^volume=(-?[0-9.]+)dB,')
 FADE_IN = re.compile(r'afade=t=in:d=([0-9.]+)(?::curve=(\w+))?')
 FADE_OUT = re.compile(r'afade=t=out:st=[0-9.]+:d=([0-9.]+)(?::curve=(\w+))?')
+FADE_OUT_CLAUSE = re.compile(r',?afade=t=out:st=[0-9.]+:d=[0-9.]+(?::curve=\w+)?')
 
 
 def looped(row: dict) -> bool:
@@ -189,57 +234,142 @@ def heard_gain(path: str, row: dict) -> float | None:
     return hi if loud is None else min(hi, max(lo, level['lufs'] - loud))
 
 
-def relay(row: dict, root: str, rules: dict, recordings: dict) -> list[dict]:
-    """The rows that lay a looped row again by this rule: the stretch it filled (its atrim) from the room of its own file, at the level
-    it had (its level, or its own gain moved by what each piece's room differs from the looped sample's); when its own file holds too
-    little room, from the room of the whole recording it was cut from (`recordings`, by its ambient_from identity), each piece dialled
-    to the room the looped sample was heard at; else [] (silent). Each piece's gain matches a level already heard, so it is not held to
-    a speech gain's bounds. Words are not known here, so the room tone of a file is the 10th percentile of its levels."""
-    filters = row['audio_filters']
-    seconds = float(TRIM.search(filters).group(1)) if TRIM.search(filters) else float(row['out']) - float(row['in'])
+class Short(Exception):
+    """The room a cut has not yet played cannot fill a room row: refused, never played twice and never silently dropped."""
+
+
+@functools.lru_cache(maxsize=None)
+def _levels(path: str) -> tuple[float, ...]:
+    """a whole file's 10 ms levels, read once per file however many room rows are laid from it"""
+    return tuple(levels_of_file(path))
+
+
+def _room(path: str, spec: dict) -> list[tuple[float, float, float]]:
+    """a whole file's room; words are not known here, so its room tone is the 10th percentile of its levels"""
+    return stretches(list(_levels(path)), STEP_S, [], min_s=spec['min_gap_s'], clear_s=0.0, percentile_without_words=10)
+
+
+def _source(row: dict, root: str) -> tuple[str, float]:
+    """(the pool source a room row plays, source second minus file second): its recording by ambient_from, else its file"""
+    ambient = row.get('ambient_from')
+    if ambient:
+        return ambient['identity'], float(ambient['in']) - float(row['in'])
+    return _file(root, row['artifact']), 0.0
+
+
+def _seconds(row: dict) -> float:
+    """how long a room row plays: its atrim when it loops a sample, else out minus in"""
+    trim = TRIM.search(row.get('audio_filters') or '')
+    return float(trim.group(1)) if trim else float(row['out']) - float(row['in'])
+
+
+def clipped(row: dict, seconds: float, tail_s: float) -> dict:
+    """a plain room row cut to its first `seconds`, fading out over tail_s (at most what its fade-in leaves) to the cut's end"""
+    filters = FADE_OUT_CLAUSE.sub('', row.get('audio_filters') or '').strip(',')
+    fade_in, fade_out = FADE_IN.search(filters), FADE_OUT.search(row.get('audio_filters') or '')
+    tail = round(max(0.0, min(tail_s, seconds - (float(fade_in.group(1)) if fade_in else 0.0))), 4)
+    out = {**row, 'out': round(float(row['in']) + seconds, 3)}
+    if tail > 0:
+        out['audio_filters'] = ','.join(filter(None, [filters, f'afade=t=out:st={round(seconds - tail, 4)}:d={tail}:curve={(fade_out and fade_out.group(2)) or "qsin"}']))
+    if row.get('ambient_from'):
+        out['ambient_from'] = {**row['ambient_from'], 'out': round(float(row['ambient_from']['in']) + seconds, 3)}
+    return out
+
+
+def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, seconds: float, tail_s: float | None = None) -> list[dict]:
+    """The rows that lay a room row again by this rule, for its first `seconds`, from the room of the cut `pool` has not played: from
+    its own file, at the level it had (its level, or its own gain moved by what each piece's room differs from the row's own sample);
+    when its own file holds too little, from the whole recording it was cut from (`recordings`, by its ambient_from identity), each
+    piece dialled to the room the row was heard at. Each piece's gain matches a level already heard, so it is not held to a speech
+    gain's bounds. The last piece fades out over tail_s when given (the cut's end), else over the row's own fade-out. Short when
+    neither holds room enough."""
+    filters = row['audio_filters'] or ''
     spec = rules['audio']['room_bed']
     own = _file(root, row['artifact'])
-    levels = levels_of_file(own)
-    sample = sorted(db for i, db in enumerate(levels) if row['in'] <= (i + 0.5) * STEP_S < row['out'])
+    sample = sorted(db for i, db in enumerate(_levels(own)) if row['in'] <= (i + 0.5) * STEP_S < row['out'])
     fade_in, fade_out = FADE_IN.search(filters), FADE_OUT.search(filters)
-    head, tail = float(fade_in.group(1)) if fade_in else 0.0, float(fade_out.group(1)) if fade_out else 0.0
-    curve, name = (fade_in and fade_in.group(2)) or 'tri', row.get('name') or 'room'
+    head = float(fade_in.group(1)) if fade_in else 0.0
+    tail = tail_s if tail_s is not None else float(fade_out.group(1)) if fade_out else 0.0
+    curve, name, start = (fade_in and fade_in.group(2)) or 'tri', row.get('name') or 'room', float(row['start'])
     gain = GAIN.search(filters)
     ambient = row.get('ambient_from')
-    pieces = fill(stretches(levels, STEP_S, [], min_s=spec['min_gap_s'], clear_s=0.0, percentile_without_words=10), seconds, spec['join_s'])
+    source, offset = _source(row, root)
+    found = _room(own, spec)
+    pieces = pool.fill(source, found, seconds, spec['join_s'], offset)
     if pieces:
-        return placements(row['artifact'], pieces, float(row['start']), head, tail, name, curve=curve, level=row.get('level'),
+        return placements(row['artifact'], pieces, start, head, tail, name, curve=curve, level=row.get('level'),
                           target_db=sample[len(sample) // 2] + float(gain.group(1)) if gain and sample else None,
-                          ambient=(ambient['identity'], ambient['in'] - float(row['in'])) if ambient else None)
+                          ambient=(ambient['identity'], offset) if ambient else None)
+    left = {row['artifact']: pool.seconds_left(source, found, spec['join_s'], offset)}
     recording = recordings.get(ambient['identity']) if ambient else None
-    if not recording or _file(root, recording) == own or not sample:
-        return []
-    heard = float(gain.group(1)) if gain else heard_gain(own, row) if row.get('level') else 0.0
-    if heard is None:
-        return []
-    found = stretches(levels_of_file(_file(root, recording)), STEP_S, [], min_s=spec['min_gap_s'], clear_s=0.0, percentile_without_words=10)
-    pieces = fill(found, seconds, spec['join_s'])
-    if not pieces:
-        return []
-    return placements(recording, pieces, float(row['start']), head, tail, name, curve=curve, target_db=sample[len(sample) // 2] + heard,
-                      ambient=(ambient['identity'], 0.0))
+    if recording and _file(root, recording) != own and sample:
+        heard = float(gain.group(1)) if gain else heard_gain(own, row) if row.get('level') else 0.0
+        if heard is None:
+            raise Short(f"room row '{name}' at {start} s: its own file holds {left[row['artifact']]} s of room this cut has not played, "
+                        f"short of {round(seconds, 3)} s, and its level holds a floor_db, so room from {recording} cannot be dialled to it")
+        whole = _room(_file(root, recording), spec)
+        pieces = pool.fill(ambient['identity'], whole, seconds, spec['join_s'])
+        if pieces:
+            return placements(recording, pieces, start, head, tail, name, curve=curve, target_db=sample[len(sample) // 2] + heard,
+                              ambient=(ambient['identity'], 0.0))
+        left[recording] = pool.seconds_left(ambient['identity'], whole, spec['join_s'])
+    held = '; '.join(f'{file} {seconds_left} s' for file, seconds_left in left.items())
+    raise Short(f"room row '{name}' at {start} s needs {round(seconds, 3)} s of room, and the room this cut has not yet played is "
+                f"short of it ({held}, in stretches of at least {2 * spec['join_s']} s): refused rather than playing room twice or "
+                f"leaving the row silent")
+
+
+def relay_cut(rows: list[dict], root: str, rules: dict, length_s: float) -> tuple[list, list[dict]]:
+    """([null for a row left as it is, else the rows that replace it], [{row, why, seconds, pieces}]): the cut's room rows laid so no
+    recorded second of room plays twice and none plays past length_s. Room rows are taken in the order they start; the first to play
+    a stretch of room keeps it, so a later row that plays it again, or that loops a sample, is laid again from what the cut has not
+    played (relay). A row starting at or past the cut's end is dropped; one running past it is cut to it, fading out over the edge."""
+    tail_s = rules['audio']['edge_fade_s']['tail']
+    recordings, pool = recordings_of(rows), Pool()
+    out, relaid, again = [None] * len(rows), [], []
+    room = sorted((k for k, row in enumerate(rows) if looped(row) or row.get('ambient_from')), key=lambda k: (float(rows[k]['start']), k))
+    for k in room:
+        row = rows[k]
+        start = float(row['start'])
+        seconds = round(min(_seconds(row), length_s - start), 4)
+        if seconds <= 1e-6:
+            out[k] = []
+            relaid.append({'row': k, 'why': 'starts at or past the cut end', 'seconds': 0.0, 'pieces': 0})
+            continue
+        if looped(row):
+            again.append((k, 'loops a sample', seconds))
+            continue
+        source, offset = _source(row, root)
+        a = float(row['in'])
+        if pool.plays(source, a, a + seconds, offset):
+            again.append((k, 'plays room the cut already plays', seconds))
+            continue
+        pool.take(source, a, a + seconds, offset)
+        if seconds < _seconds(row) - 1e-6:
+            out[k] = [clipped(row, seconds, tail_s)]
+            relaid.append({'row': k, 'why': 'runs past the cut end', 'seconds': seconds, 'pieces': 1})
+    for k, why, seconds in again:
+        row = rows[k]
+        laid = relay(row, root, rules, recordings, pool, seconds, tail_s if seconds < _seconds(row) - 1e-6 else None)
+        out[k] = laid
+        relaid.append({'row': k, 'why': why, 'seconds': seconds, 'pieces': len(laid)})
+    return out, sorted(relaid, key=lambda item: item['row'])
 
 
 def main(argv: list[str]) -> int:
     if argv != ['relay']:
-        print('usage: room_fill.py relay < {"rows": [...], "root": DIR}', file=sys.stderr)
+        print('usage: room_fill.py relay < {"rows": [...], "root": DIR, "length_s": the cut\'s length}', file=sys.stderr)
         return 2
     asked = json.loads(sys.stdin.read())
-    rules = json.loads(RULES.read_text())
-    rows, relaid, recordings = [], [], recordings_of(asked['rows'])
-    for k, row in enumerate(asked['rows']):
-        if not looped(row):
-            rows.append(None)
-            continue
-        laid = relay(row, asked.get('root') or '.', rules, recordings)
-        rows.append(laid)
-        relaid.append({'row': k, 'seconds': float(TRIM.search(row['audio_filters']).group(1)) if TRIM.search(row['audio_filters']) else None,
-                       'sample_s': round(int(LOOP.search(row['audio_filters']).group(1)) / 48000, 4), 'pieces': len(laid), 'silent': not laid})
+    if not isinstance(asked.get('length_s'), (int, float)) or not asked['length_s'] > 0:
+        print('room_fill.py relay needs length_s, the cut\'s length in seconds after its operations', file=sys.stderr)
+        return 2
+    try:
+        rows, relaid = relay_cut(asked['rows'], asked.get('root') or '.', json.loads(RULES.read_text()), float(asked['length_s']))
+    except Short as short:
+        print(str(short), file=sys.stderr)
+        print(json.dumps({'error': str(short)}))
+        return 1
     print(json.dumps({'rows': rows, 'relaid': relaid}))
     return 0
 

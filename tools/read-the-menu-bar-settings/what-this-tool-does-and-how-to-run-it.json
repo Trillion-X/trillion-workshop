@@ -1,4 +1,5 @@
 {
+ "invoke": {"pages": {"package": "read-the-menu-bar-settings", "folder": "show"}},
  "kind": "tool-rows",
  "record_set": "read-the-menu-bar-settings-tool-rows",
  "what_this_is": "The Workshop rows for the tools in tools/read-the-menu-bar-settings: what each tool does, what it takes and gives back, and how it runs.",

@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "what-is-waiting-on-me", "folder": "show"}},
   "kind": "tool-rows",
   "record_set": "what-is-waiting-on-me-tool-rows",
   "what_this_is": "The Workshop row for the tool in tools/what-is-waiting-on-me: everything waiting on a person, merged from the places they keep it.",

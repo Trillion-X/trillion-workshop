@@ -867,7 +867,7 @@ const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").repl
  * message is not the person's words); when its quoted words are not in the row; and when no cited row records the part the op
  * changes in its `parts` (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge, and
  * recorded there; quoted words alone never name a part). Answers [{index, part, rows}] for the receipt ([] for a revision with no
- * operation, which only lays looped room again by the room rule).
+ * operation, which only lays the room again by the room rule).
  */
 export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   if (!changes.length) return [];
@@ -902,7 +902,7 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   });
 }
 
-/** Apply operations (none, when the revision only lays looped room again) to a copy of the edit. Pure: returns the new edit, each
+/** Apply operations (none, when the revision only lays room again) to a copy of the edit. Pure: returns the new edit, each
  * change, and what was carried over unchanged. */
 export function applyEditOperations(base, ops, context = {}) {
   if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
@@ -1042,18 +1042,21 @@ function refuseBriefShowing({ edlPath, workshop, limits }) {
 }
 
 /**
- * Lay again, by the cutter's one room rule, every narration row an older cutter laid as an ffmpeg aloop of a short room sample: room is
- * filled from recorded room as long as its span, or from distinct stretches each played once, or left silent, never looped
- * (assemble-a-plan-into-a-cut room_fill.py, the one owner; Dec 9 2026, a 0.31 s sample looped for 11.87 s read as 'hh hh hh hh' and
- * every revision carried it on). Each such row is replaced in place by the rows that lay it again; files named relative to the edit
- * are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when no row loops).
+ * Lay the edit's room again, after its operations, by the cutter's one room rule (assemble-a-plan-into-a-cut room_fill.py relay, the
+ * one owner): across all the edit's room rows (an ffmpeg aloop of a short room sample, or a row laid from a recording's room,
+ * ambient_from) no recorded second of room plays twice and none plays past the cut's end. A row that loops, or plays room an earlier
+ * row already plays, is laid again from the room the cut has not played; a row past the end is cut to it or dropped; the edit is
+ * refused, naming the shortfall, when the room left cannot fill a row. Why (Dec 9 2026): a 0.31 s sample looped for 11.87 s read as
+ * 'hh hh hh hh'; then three relaid rows each drew on the same ranked stretches, so the same room order repeated at 0.00, 23.79 and
+ * 28.93 s, and ran to 36.3 s of a 33.5 s cut. Each changed row is replaced in place by the rows that lay it; files named relative to
+ * the edit are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when nothing changed).
  */
-export function relayLoopedRoom(edl) {
+export function relayRoom(edl) {
   const rows = edl.audio_graph?.narration ?? [];
-  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? ''))) return [];
+  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.ambient_from)) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
-  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify({ rows, root: process.cwd() }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (ran.status !== 0) refuse(`The looped room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-400)}`);
+  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify({ rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
   edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
   return answer.relaid.map(item => ({ ...item, before: rows[item.row] }));
@@ -1101,8 +1104,8 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
-    // after the operations, a row the prior edit looped is laid again (room_relaid names each, its row as the operations left it)
-    room_relaid = relayLoopedRoom(applied.edl);
+    // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
+    room_relaid = relayRoom(applied.edl);
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
@@ -1117,7 +1120,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
       diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
     };
   }
-  if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no looped room row in the prior edit to lay again, this revision would change nothing.`);
+  if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no room row in the prior edit to lay again, this revision would change nothing.`);
   mkdirSync(out, { recursive: true });
   const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
