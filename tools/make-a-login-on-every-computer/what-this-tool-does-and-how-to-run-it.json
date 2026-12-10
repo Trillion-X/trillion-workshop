@@ -123,6 +123,7 @@
         },
         "invoke": {
           "kind": "computer",
+          "capabilities": [],
           "may_reach": [],
           "workdir": "/opt/make-a-login-on-every-computer",
           "stdout": "json",
