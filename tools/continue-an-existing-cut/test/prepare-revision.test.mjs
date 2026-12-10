@@ -243,6 +243,13 @@ test('pins are BLAKE3 Files identities; a layout pin committed before them as ra
 });
 
 // ---- A correction as edit operations on the saved edit ----
+// Every operation cites the person's own words that ask for its part (refuseWhatThePersonDidNotAsk). The tests of what an operation
+// does cite one row of the person's that asks for every part of the fixtures; the tests of the cite itself are further down.
+const PERSON = 'Jibran';
+const ASKS_FOR_EVERY_PART = { id: 'seed:test:asks-for-every-part', by: PERSON, words: 'Change each of these parts as the operation says.',
+  parts: ['span 01', 'span 02', 'span 03', 'span 04', 'narration 0', 'narration 1', 'narration 2', 'narration new', 'overlay 0', 'overlay 1', 'overlay new', 'field safe_zone'] };
+const askedFor = operations => ({ ...operations, said: { person: PERSON, rows: [ASKS_FOR_EVERY_PART] },
+  ops: operations.ops.map(op => ({ ...op, cites: [{ row: ASKS_FOR_EVERY_PART.id, words: 'change each of these parts' }] })) });
 const WORKSHOP = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
 function opsFolder(t) {
   const at = mkdtempSync(join(tmpdir(), 'cut-edit-operations-'));
@@ -271,8 +278,8 @@ const textOf = value => JSON.stringify(value);
 test('an operation list that changes only span 3 leaves every other span, narration row and field the same bytes', t => {
   const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base, null, 2));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
-    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] }));
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] })));
   const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
   const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
   for (const [k, segment] of base.spine.segments.entries()) {
@@ -301,8 +308,8 @@ test('a carried room row an older cutter looped is laid again from room as long 
   // the cut is 7.5 s: the second looped row (11.87 s from 5.5 s) runs past its end, and a third starts after it
   base.audio_graph.narration.push(looped(2, 2.0742), looped(5.5, 11.8733), looped(9, 1));
   writeFileSync(baseFile, JSON.stringify(base, null, 2));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
-    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] }));
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] })));
   const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
   const written = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration;
   assert.equal(written.filter(row => /aloop/.test(row.audio_filters ?? '')).length, 0, 'nothing in the revision loops');
@@ -539,9 +546,9 @@ function renderFixture(t, { size = [90, 160], render, name = 'out', image_overla
       safe_zone: { x0: 0, x1: size[0], y0: 0, y1: size[1], frame: { width: size[0], height: size[1] }, rows: ['test-fixture-whole-frame'] } } : {}) };
   const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
     base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
-    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] }));
+    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] })));
   return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name), ...contacts(top.path, 0.5, 0.5) }) };
 }
 
@@ -635,7 +642,7 @@ test('render-final refuses a receipt of a revision that rendered nothing to name
   const base = savedEdit(at), ops = join(at, 'ops.json'), baseFile = join(at, 'prior-edit.json');
   writeFileSync(baseFile, JSON.stringify(base));
   const first = base.spine.segments[0];
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'p', kind: 'Video', base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, ops: [{ op: 'change-framing', span: first.id, framing: { layout: 'crop-to-fill' }, why: 'w' }] }));
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'p', kind: 'Video', base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, ops: [{ op: 'change-framing', span: first.id, framing: { layout: 'crop-to-fill' }, why: 'w' }] })));
   const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
   assert.equal(result.status, 'edit_written');
   assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'final') }), /named a Workshop to render with/);
@@ -679,8 +686,8 @@ test('replace-overlay with captions draws them with the Workshop overlay rendere
   const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
   const baseFile = join(at, 'prior.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
-  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
-    ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] }));
+  writeFileSync(ops, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }] })));
   const result = continueByOperations({ operationsFile: ops, out });
   const written = JSON.parse(readFileSync(result.edl.file, 'utf8'));
   assert.equal(written.video_overlays[0].source_path, join(out, 'overlay-0/drawn/overlay.mov'));
@@ -848,7 +855,7 @@ function batch(at, ops, base = savedEdit(at)) {
   const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base, null, 2));
   const identity = makeHashCodeHexFromBytes(readFileSync(baseFile));
-  writeFileSync(file, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: identity }, ops }));
+  writeFileSync(file, JSON.stringify(askedFor({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: identity }, ops })));
   return { file, baseFile, identity };
 }
 const twoGoodOps = at => {
@@ -932,12 +939,78 @@ test('a dry run does not need the render limits or Workshop an apply that render
   assert.equal(continueByOperations({ operationsFile: file, out: join(at, 'out'), dryRun: true }).status, 'dry_run');
 });
 
+// ---- An approved part changes only when the person's own words ask for that part (Brian, Dec 9 2026, 9:10 PM CST) ----
+// Brian's 2:27 PM CST splice correction as his store keeps it (trillion_x_pursuits_for_who_runs_it public.seeds, sender Jibran,
+// "typed by the person in a Claude Code chat"), with the part it asks for recorded: the splice after drags at the end of span 03.
+const SPLICE = { id: 'relayed:claude-code:ethos video short and animated:988877ff04bfcf38ece942376a84644c', by: 'Jibran', at: '2026-12-09T20:22:09+00:00',
+  words: 'This is thefirs titme this has ever hapepend hte graphics the captiosn are masively large on the lastest privew i was jus tshown idk what hapepned bt ut that is an easy fix alos at 16 or 17 second mark they cheated instead they should jus tchut hta tclip out and go from"Drags." to then cutting and go oing to where i say "so," bc they did two diffent swings merged togehter if that was on purseo for some other reasont o pursely show soetmgin in between fine but in this case no it wasn t and thtawas a rwog ng editorial mistake baes don a wrong tihking or noknow rule of any thinkgin at all its a bUDAG thing but also a client thing for this stutennis tuff so we need th ebudag question thent eh plgu in insturciotn for htis client (tehos , our tennis client) and that woudl then get fixed and thsi isseu wont hapenagain',
+  parts: ['span 03', 'span 04c', 'span 05'] };
+const SPLICE_CITE = { row: SPLICE.id, words: 'they did two diffent swings merged togehter' };
+// The lead's brief for v30, which listed "federer" as a fix; Brian never asked for a change to the approved Federer comparison.
+const LEAD_BRIEF = { id: 'message:team-lead:v30-edit-brief', by: 'team-lead', words: 'Fixes for v30: federer, the captions, the room.' };
+// v30's operation: span 02 (the approved Federer-vs-Brian comparison) cut away to Brian's lower panel, grey bars above and below.
+const FEDERER_CUT_AWAY = { op: 'cut-away', span: '02', from: 0.2, to: 1.2, clip: { crop: { w: 1080, h: 960, x: 0, y: 960 }, reframe: { fill_mode: 'blur' } }, why: 'Federer fix from the brief.' };
+const SPLICE_REMOVE = { op: 'remove', span: '03', from: 2.37, to: 3, why: 'Brian 2:27 PM CST Dec 9: span 03 ends at drags; the joined swing after it goes.' };
+
+function cited(at, ops, rows = [SPLICE, LEAD_BRIEF]) {
+  const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(savedEdit(at), null, 2));
+  writeFileSync(file, JSON.stringify({ version: 1, piece: 'thing:ethos:piece:effortless-forehands-series-part-1', kind: 'Video',
+    base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, said: { person: 'Jibran', rows }, ops }));
+  return file;
+}
+
+test('the v30 Federer cut-away, citing the lead\'s brief, is refused and writes nothing; so is the same op citing Brian\'s splice words', t => {
+  const at = opsFolder(t), out = join(at, 'out');
+  for (const dryRun of [true, false]) {
+    assert.throws(() => continueByOperations({ operationsFile: cited(at, [{ ...FEDERER_CUT_AWAY, cites: [{ row: LEAD_BRIEF.id, words: 'federer' }] }]), out, dryRun }),
+      /ops\[0\] \(cut-away on span 02\) cites message:team-lead:v30-edit-brief, words of team-lead, not of Jibran: a brief or a lead's message is not the person's own words/);
+    assert.equal(existsSync(out), false);
+  }
+  assert.throws(() => continueByOperations({ operationsFile: cited(at, [{ ...FEDERER_CUT_AWAY, cites: [SPLICE_CITE] }]), out }),
+    /cut-away on span 02\): the person's cited words do not ask for span 02; they ask for span 03, span 04c, span 05/);
+  assert.throws(() => continueByOperations({ operationsFile: cited(at, [{ ...FEDERER_CUT_AWAY, cites: [{ row: SPLICE.id, words: 'federer' }] }]), out }), /quotes words that are not in/);
+  assert.equal(existsSync(out), false);
+});
+
+test('an operation citing Brian\'s 2:27 PM splice correction on span 03 applies, and the receipt names the row that asked', t => {
+  const at = opsFolder(t);
+  const result = continueByOperations({ operationsFile: cited(at, [{ ...SPLICE_REMOVE, cites: [SPLICE_CITE] }]), out: join(at, 'out') });
+  assert.equal(result.status, 'edit_written');
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [SPLICE.id] }]);
+  assert.deepEqual(result.carried_over.spans.map(row => row.span), ['01', '02', '04']);
+});
+
+test('an operation that cites nothing is refused, as are a row not handed in, a row with no recorded part, and said without a person', t => {
+  const at = opsFolder(t), out = join(at, 'out');
+  const refused = (ops, pattern, rows) => assert.throws(() => continueByOperations({ operationsFile: cited(at, ops, rows), out }), pattern);
+  refused([SPLICE_REMOVE], /ops\[0\] \(remove on span 03\) cites nothing: every operation cites the person's own words/);
+  refused([{ ...SPLICE_REMOVE, cites: [] }], /cites nothing/);
+  refused([{ ...SPLICE_REMOVE, cites: [{ row: 'seed:never-kept', words: 'two swings' }] }], /cites seed:never-kept, which is not among the rows of the person's words/);
+  refused([{ ...SPLICE_REMOVE, cites: [SPLICE_CITE] }], /no cited row records the part it asks for/, [{ ...SPLICE, parts: undefined }]);
+  refused([{ ...SPLICE_REMOVE, cites: [{ ...SPLICE_CITE, by: 'Jibran' }] }], /cites\[0\] has unsupported fields/);
+  const file = cited(at, [{ ...SPLICE_REMOVE, cites: [SPLICE_CITE] }]), asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, said: undefined }));
+  assert.throws(() => continueByOperations({ operationsFile: file, out }), /operations.said must be \{person, rows\}/);
+  assert.equal(existsSync(out), false);
+});
+
+// The real v30 correction (operations 34 on v25's edit), written before operations cited the person's words.
 const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
-test('the v30 correction (operations 34) is read as it is: its dry run names the cut it changes and writes nothing', { skip: !existsSync(V34) }, t => {
-  const out = join(opsFolder(t), 'out');
-  const answer = continueByOperations({ operationsFile: V34, out, dryRun: true });
+test('the v30 correction (operations 34) as it was written cites nothing and is refused; its splice removals citing Brian\'s words dry-run', { skip: !existsSync(V34) }, t => {
+  const at = opsFolder(t), out = join(at, 'out');
+  assert.throws(() => continueByOperations({ operationsFile: V34, out, dryRun: true }), /operations.said must be|cites nothing/);
+  const written = JSON.parse(readFileSync(V34, 'utf8')), file = join(at, 'ops.json');
+  // the three removals cite Brian's 2:27 PM splice words; the voice, breath, room and caption operations cite a stand-in row of his
+  // for his 1:22 PM and 1:47 PM words, recording the narration rows and overlay they ask for
+  const others = { id: 'seed:test:v30-voice-breath-and-captions', by: 'Jibran', words: 'the opening lines in Ming, no hh breath sounds, captions follow the cut',
+    parts: [0, 1, 4, 5, 6, 8, 9, 10, 11, 12, 13].map(row => `narration ${row}`).concat('overlay 0') };
+  const ops = written.ops.map(op => ({ ...op, cites: op.op === 'remove' ? [SPLICE_CITE] : [{ row: others.id, words: 'no hh breath sounds' }] }));
+  writeFileSync(file, JSON.stringify({ ...written, said: { person: 'Jibran', rows: [SPLICE, others] }, ops }));
+  const answer = continueByOperations({ operationsFile: file, out, dryRun: true });
   assert.equal(existsSync(out), false);
   assert.equal(answer.changes.length, 15);
+  assert.deepEqual(answer.asked.filter(row => row.rows[0] === SPLICE.id).map(row => row.part), ['span 03', 'span 04c', 'span 05']);
   assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
     [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
   assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);

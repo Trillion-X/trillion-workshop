@@ -14,9 +14,9 @@
     "tool:merge-changes-from-branches"
   ],
   "instructions": [
-    "1. Each branch keeps its operations at <folder>/plans/<ref>.json beside the edit at <folder>/edit.json, with base.edl_identity naming the edit it started from.",
+    "1. Each branch keeps its operations at <folder>/plans/<ref>.json beside the edit at <folder>/edit.json, with base.edl_identity naming the edit it started from, said (the person's own words rows, each recording the parts it asks for) and every operation's cites.",
     "2. The owner's merge_rule names the edit's unit {\"way\": \"derive\", \"tool\": \"tool:merge-edits-by-replaying-their-plans\"}; run merge-changes-from-branches from the folder the edit's relative files are read from.",
-    "3. Read the answer: a merged edit's identity, or a conflict that names its reason (two plans naming one span, row, overlay or field; a removal renumbering another plan's row; two adds to one list; a change of length before another plan's time; or two orders that differ). A conflict is parked on its conflict ref, never resolved by hand."
+    "3. Read the answer: a merged edit's identity, or a conflict that names its reason (a plan with an operation the person's own words in its said rows do not ask for; two plans naming one span, row, overlay or field; a removal renumbering another plan's row; two adds to one list; a change of length before another plan's time; or two orders that differ). A conflict is parked on its conflict ref, never resolved by hand."
   ],
   "worked_examples": [
     {

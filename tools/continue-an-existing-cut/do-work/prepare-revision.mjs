@@ -839,6 +839,69 @@ const EDIT_OPERATIONS = {
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
+// ---- Which part each operation changes, and whether the person's own words asked for that part ----------------------------
+// An approved part of a cut changes only when the person's own words ask for that part (grade_rule:an-approved-part-changes-only-
+// when-the-persons-words-ask-for-it; Brian, Dec 9 2026, 9:10 PM CST: "the structure that locks shit in, that locks it so that y'all
+// don't go fucking something up that was fine"). Known bad: v30 of the Ethos forehand short laid a cut-away on span 02, the approved
+// Federer comparison, because a lead's brief listed "federer"; the person never asked. carriedOver already refuses a change to a part
+// no operation names; this refuses an operation that names a part the person's words never asked for.
+
+/** The part of the cut one change targets, in the words a correction row records it with ("span 03", "narration 2", "overlay
+ * new", "field safe_zone"). A range removal that takes narration with it is the span's change. */
+export function partOfChange({ target }) {
+  if (target.span !== undefined) return `span ${target.span}`;
+  if (target.field !== undefined) return `field ${target.field}`;
+  if (target.overlay !== undefined) return target.added ? 'overlay new' : `overlay ${target.overlay}`;
+  if (target.narration_added !== undefined) return 'narration new';
+  if (target.narration !== undefined) return `narration ${target.narration}`;
+  return `narration ${target.narration_removed[0]}`;
+}
+
+const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Refuse every operation the person's own words did not ask for. `said` is {person, rows: [{id, by, words, parts?}]}: the rows of
+ * the person's own words the operations cite (their correction or review rows, as the step read them from the person's store),
+ * `person` naming who the piece answers to. Each op carries `cites`: [{row, words}], `words` quoted exactly from that row. An op is
+ * refused when it cites nothing; when a cited row is not in `said`, or is by anyone but the person (a builder's brief or a lead's
+ * message is not the person's words); when its quoted words are not in the row; and when no cited row records the part the op
+ * changes in its `parts` (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge, and
+ * recorded there; quoted words alone never name a part). Answers [{index, part, rows}] for the receipt ([] for a revision with no
+ * operation, which only lays the room again by the room rule).
+ */
+export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
+  if (!changes.length) return [];
+  if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
+    refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
+  }
+  const rows = new Map();
+  said.rows.forEach((row, at) => {
+    fields(row, ['id', 'by', 'at', 'words', 'parts'], `operations.said.rows[${at}]`);
+    if (typeof row.id !== 'string' || !row.id || rows.has(row.id)) refuse(`operations.said.rows[${at}].id must name one row of the person's store, once.`);
+    if (typeof row.by !== 'string' || !row.by.trim() || typeof row.words !== 'string' || !row.words.trim()) refuse(`operations.said.rows[${at}] needs by (who said it) and words (what they said, as the row holds them).`);
+    if (row.parts !== undefined && !(Array.isArray(row.parts) && row.parts.every(part => typeof part === 'string' && part.trim()))) refuse(`operations.said.rows[${at}].parts must list the parts of the cut the row asks to change ("span 03").`);
+    rows.set(row.id, row);
+  });
+  return changes.map(change => {
+    const { index } = change, op = ops[index], part = partOfChange(change);
+    const label = `ops[${index}] (${op.op} on ${part})`;
+    if (!Array.isArray(op.cites) || !op.cites.length) refuse(`${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`);
+    const asking = op.cites.map((cite, at) => {
+      fields(cite, ['row', 'words'], `ops[${index}].cites[${at}]`);
+      const row = rows.get(cite.row);
+      if (!row) refuse(`${label} cites ${cite.row ?? 'no row'}, which is not among the rows of the person's words (operations.said.rows).`);
+      if (row.by !== said.person) refuse(`${label} cites ${row.id}, words of ${row.by}, not of ${said.person}: a brief or a lead's message is not the person's own words, and an approved part changes only when the person's own words ask for it.`);
+      if (typeof cite.words !== 'string' || plainWords(cite.words).length < 3 || !plainWords(row.words).includes(plainWords(cite.words))) refuse(`${label} quotes words that are not in ${row.id}: quote the person's words exactly as the row holds them.`);
+      return row;
+    });
+    if (!asking.some(row => row.parts?.includes(part))) {
+      const recorded = [...new Set(asking.flatMap(row => row.parts ?? []))];
+      refuse(`${label}: the person's cited words do not ask for ${part}${recorded.length ? `; they ask for ${recorded.join(', ')}` : ', and no cited row records the part it asks for (its parts, decided once by the grade rule\'s judge when the row is kept)'}. An approved part changes only when the person's own words ask for that part.`);
+    }
+    return { index, part, rows: asking.map(row => row.id) };
+  });
+}
+
 /** Apply operations (none, when the revision only lays room again) to a copy of the edit. Pure: returns the new edit, each
  * change, and what was carried over unchanged. */
 export function applyEditOperations(base, ops, context = {}) {
@@ -851,7 +914,8 @@ export function applyEditOperations(base, ops, context = {}) {
   const ctx = { ...context, origin };
   ops.forEach((op, index) => {
     if (!object(op) || !EDIT_OPERATIONS[op.op]) refuse(`ops[${index}].op must be one of ${EDIT_OPERATION_KINDS.join(', ')}.`);
-    fields(op, EDIT_OPERATIONS[op.op].fields, `ops[${index}]`);
+    // every operation may carry cites: the person's words that ask for it (refuseWhatThePersonDidNotAsk reads them)
+    fields(op, [...EDIT_OPERATIONS[op.op].fields, 'cites'], `ops[${index}]`);
     if (typeof op.why !== 'string' || !op.why.trim()) refuse(`ops[${index}] needs why: the correction it carries, in words.`);
     const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
@@ -1015,7 +1079,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const receiptPath = join(out, 'operations-applied.json');
   if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
-  fields(operations, ['version', 'piece', 'kind', 'base', 'ops', 'render'], 'operations');
+  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'ops', 'render'], 'operations');
   if (operations.version !== 1) refuse('operations.version must be 1.');
   if (typeof operations.piece !== 'string' || !PIECE.test(operations.piece)) refuse('operations.piece must be the stable id of the piece across its versions.');
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
@@ -1036,9 +1100,10 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
-  let applied, room_relaid;
+  let applied, room_relaid, asked;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
+    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl);
   } catch (error) {
@@ -1050,7 +1115,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     return {
       protocol: 'cut-edit-operations-dry-run/1', status: 'dry_run', ok: true, written: false, piece: operations.piece, kind: operations.kind,
       base: { edl: operations.base.edl, identity: baseIdentity },
-      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), room_relaid: room_relaid.map(item => item.row),
+      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, room_relaid: room_relaid.map(item => item.row),
       carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
       diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
     };
@@ -1073,7 +1138,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
     render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
