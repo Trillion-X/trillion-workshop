@@ -1,0 +1,100 @@
+/**
+ * file: tools/play-an-edit-from-its-recipe/do-work/files-road.mjs
+ *
+ * PURPOSE: The two ways this tool reads the person's Files, both through programs that already exist, with media read as byte
+ * ranges and never copied (CLAUDE.md rule 17):
+ *   - readSmall(identity): a small file (an edit, a grade table) whole, as raw spans of `read_file_span` through the engine's
+ *     tools:run of tool:your-files.
+ *   - startStream(identities): live-namespace's files-stream.mjs, the seekable local address a renderer and a browser read a
+ *     recording from by byte range; `address(identity)` is where one is read.
+ *
+ * NON-NEGOTIABLE INVARIANTS:
+ * 1. A file larger than SMALL_BYTES is refused by readSmall: a recording is streamed, not read whole.
+ * 2. Every identity is BLAKE3 (1f: and 64 hex digits); a stream names its identities when it starts.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const STREAM = fileURLToPath(new URL('../../live-namespace/do-work/files-stream.mjs', import.meta.url));
+const IDENTITY = /^1f:[0-9a-f]{64}$/;
+export const SMALL_BYTES = 16 * 1024 * 1024;
+// The engine's answer to one call may not pass 1,114,112 bytes (reply_too_large), and base64 is a third larger than its bytes.
+const SPAN_BYTES = 768 * 1024;
+
+/** The engine's answer to one tool call, as the object it prints after its first line. */
+export function engineCall(call, run = spawnSync) {
+  const input = JSON.stringify({ tool: 'workshop/tool:your-files', call });
+  const out = run('trillion', ['run-an-engine-operation', 'tools:run', input], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 180000 });
+  const text = `${out.stdout ?? ''}`;
+  const start = text.indexOf('{');
+  if (out.status !== 0 || start < 0) throw new Error(`Files did not answer: ${(out.stderr || text).trim().split('\n')[0]}`);
+  const body = JSON.parse(text.slice(start));
+  if (body.error) throw new Error(`Files refused: ${body.error.message ?? 'no reason given'}`);
+  const answer = body.result;
+  if (answer?.isError) throw new Error(`Files refused: ${answer.structuredContent?.cause?.words ?? answer.structuredContent?.code ?? 'no reason given'}`);
+  return answer.structuredContent;
+}
+
+/** A small file whole, by identity. */
+export function readSmall(identity, call = engineCall) {
+  if (!IDENTITY.test(identity ?? '')) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
+  const chunks = [];
+  // A span must lie inside the file, so its length is read first (one byte), then the file in spans.
+  const total = call({ name: 'read_file_span', arguments: { name_or_identity: identity, offset: 0, length: 1 } }).byte_length;
+  if (total > SMALL_BYTES) throw new Error(`${identity} is ${total} bytes; a recording is streamed, not read whole.`);
+  let offset = 0;
+  while (offset < total) {
+    const part = call({ name: 'read_file_span', arguments: { name_or_identity: identity, offset, length: Math.min(SPAN_BYTES, total - offset) } });
+    const bytes = Buffer.from(part.content, 'base64');
+    if (bytes.length === 0) throw new Error(`Files answered no bytes at ${offset} of ${identity}.`);
+    chunks.push(bytes);
+    offset += bytes.length;
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * A small file whole, by identity, through a stream already open (`stream.address(identity)`): one local HTTP read, where the
+ * engine road above costs a command start and two round trips for each file (measured Dec 9 2026: 13 s of a 19 s head).
+ * Answers a promise of the bytes; a file larger than SMALL_BYTES is refused.
+ */
+export async function readSmallFromStream(identity, stream) {
+  if (!IDENTITY.test(identity ?? '')) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
+  const response = await fetch(stream.address(identity));
+  if (!response.ok) throw new Error(`The Files stream refused ${identity}: ${response.status} ${response.headers.get('x-files-refusal') ?? ''}`.trim());
+  const length = Number(response.headers.get('content-length') ?? 0);
+  if (length > SMALL_BYTES) { await response.body?.cancel(); throw new Error(`${identity} is ${length} bytes; a recording is streamed, not read whole.`); }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+/**
+ * The stream server for `identities`: its program is started with the names and kept open on its standard input, which is how
+ * it is told to stop. Answers {address(identity), stop()}.
+ */
+export async function startStream(identities, caller) {
+  for (const identity of identities) if (!IDENTITY.test(identity)) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
+  const child = spawn(process.execPath, [STREAM], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let said = '';
+  child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+  child.stdin.write(`${JSON.stringify({ identities, caller })}\n`);
+  const lines = createInterface({ input: child.stdout });
+  const base = await Promise.race([
+    once(lines, 'line').then(([line]) => line.trim()),
+    once(child, 'exit').then(() => { throw new Error(`The Files stream did not start: ${said.trim().split('\n').slice(-1)[0] ?? ''}`); }),
+  ]);
+  const address = identity => `${base}${identity}`;
+  const stop = () => { child.stdin.end(); };
+  // A label no lead has released is refused before any byte is read; say which label, so the lead can release it.
+  const first = await fetch(address(identities[0]), { headers: { range: 'bytes=0-0' } });
+  await first.arrayBuffer().catch(() => {});
+  const refusal = first.headers.get('x-files-refusal');
+  if (first.status === 403 && refusal) {
+    stop();
+    throw new Error(refusal === 'caller_not_released'
+      ? `The Files read label ${caller} has not been released. A lead releases it once, with a byte allowance: caller-read-budget.mjs release '{"label":"${caller}","cap_bytes":N,"lane":"...","lead":"..."}'.`
+      : `Files refused the read for ${caller}: ${refusal}.`);
+  }
+  return { address, stop };
+}

@@ -163,3 +163,147 @@ measure read (`steps.checks#gather.measure.timeline`). The checklist's render ch
 (tool:check-a-rendered-video `batch --cut-timelines`); before, it read joins only from the spec's `edit.cuts`, which no assembled cut has, so the
 15 joins of a 16-segment cut went unchecked and the joins check passed. Without the timeline the joins are reported not measured. Applied with
 `do-work/correct-checks-read-bindings.mjs`.
+
+Every part says what it is about and makes its point demonstrably clear (Dec 9 2026). The person: "IS IT DEMONSTRABLY CLEAR
+ENOUGH THE POINT THAT IS BEING MADE? ... we can pull 1 2 5 10 of those techniques for each part of the video", and "the
+entire swing should've been slow motion for both not just the contact point ... what is the video ABOUT ... this is a
+BLIND UNIVERSAL AGNOSTIC GENERIC thing". The techniques are the owner's rows of kind `clarity_technique` (placed by the
+owner's `where_each_kind_lives` row; writer workflow:keep-a-thing), each with `makes_clear`, `fits_when` (what a part must
+be about for the move to fit), `per_medium`, `parameters`, `made_by`, `how` and `sources`. One record per recipe, applied
+with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`:
+- `*-asks-what-each-part-is-about-and-if-it-is-clear.json`: the step that plans each part (or the cover) first answers
+  what the part is about from the piece's own row or brief and script words, picks 1 to 10 rows whose `fits_when`
+  matches, names what each serves, checks every edit instruction for the part against that answer whoever gave it, and
+  answers a required `clarity` list: `{part, about, about_from, point, techniques: [{technique, serves, parameters}],
+  instructions_checked: [{instruction, by, verdict, corrected_to}]}`. Steps: workflow:make-one-piece-edit (`edit`,
+  `edit#again`, `edit#continue`), workflow:make-one-piece-film (`film`, `film#again`), workflow:make-a-2d-explainer-video
+  and workflow:make-a-stickman-explainer-video (`build`), workflow:make-a-map-explainer-short (`beats`),
+  workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner (`draw-the-scenes`, `draw-the-scenes#again`),
+  workflow:make-one-piece-of-content-from-audience-to-publish (the cover: `titles-and-hooks`, `titles-and-hooks#again`;
+  its embedded copies of edit and film follow their rows by trigger).
+- `comments-ask-for-clarity-grow-the-technique-rows.json` (workflow:keep-customer-phrases-from-new-comments) adds
+  `clarity#asks` (new comments that ask for something to be made clearer), `clarity#keep` (each adds or strengthens a row
+  with the comment and its link as a source) and `clarity#research` (a web search adds rows with URL and a quoted line)
+  between `read` and `sift`. Its filter, run in a rolled-back transaction on 8 shaped comments, found the 5 that ask and
+  left out praise, a creator's own comment and one with no link.
+The owner's rows were corrected in three passes on Dec 9 2026 and now hold exactly these final steps; each record,
+applied to them again, answered `changed: false`. A recipe definition larger than an argument list (the content recipe,
+2.3 MB: spawnSync E2BIG from the corrector's command call) is applied with the same `applyCorrection` given a `sqlRows`
+that sends the statement to psql in a file.
+
+A piece has one timeline (T20-10, Dec 9 2026). The cut rows are not it: each cut keep got a new thing id, so the six forehand cuts stopped at v23 with no head, and edit#prior-cut took "latest kept cut". The timeline is the `main` ref of the piece's project_folder thing (merge-changes-from-branches; `things.head` is its projection), moved only by a `record` that names its parent: a stale parent answers `stale` with `found_head` and writes nothing. `edit-prior-cut-reads-the-timeline-head.json` (workflow:make-one-piece-of-content-from-audience-to-publish, inside workflow:make-one-piece-edit, step `edit#prior-cut`) and `edit-prior-cut-reads-the-timeline-head-standalone.json` (workflow:make-one-piece-edit) make the step read `things.head` of `project_folder:PIECE_ID` first; only a piece with no head reads `prior_cut`, a predecessor run or a kept cut row. Applied with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`; `test/edit-prior-cut-reads-the-timeline-head.test.mjs` runs the step's program against a stand-in database reader.
+
+`keep-a-thing-names-the-version-it-was-made-from.json` (workflow:keep-a-thing, step `keep` and `record` of its inline `workflow:keep-a-thing:record-one`; T20-10, Dec 9 2026): a keep that gives `facts.version_parent` (a version id, null for the first) is refused, writing nothing, when that is not the head of its ref (`facts.version_ref`, main when not given), and the refusal names the head; the same keep passes `ref`, `parent` and `note` to the record (`facts.version_note`), which checks the parent again atomically. A keep with no `version_parent` behaves as before. `test/keep-names-the-version-it-was-made-from.test.mjs` runs the refusal's own SQL on a throwaway PostgreSQL against versions the merge tool recorded.
+
+`keep-a-thing-passes-the-versions-set-and-expected.json` (workflow:keep-a-thing, steps `keep` and `record`; T20-10, Dec 9 2026): a piece's project thing holds its timeline as `content.files`, not as the row a keep writes, so a keep of it says which place it changes (`facts.version_set`, the record's `set`) and may name the told number it read (`facts.version_expected`, the record's `expected`). Both reach the record beside `ref`, `parent` and `note`. keep-a-thing has no list of allowed kinds: any kind with a `where_each_kind_lives` row for its owner (or a `*` row) is kept, and a kind with none is refused naming the missing row; a project thing is kept once its owner has a `project_folder` row. `test/keep-passes-the-versions-set-and-expected.test.mjs` keeps a project thing from its head (the head moves) and from an older version or told number (refused naming the head, nothing written).
+
+Nothing is shown that the checks did not measure (Dec 9 2026). `checks-gate-keeps-the-checks-stamp.json`
+(workflow:make-one-piece-of-content-from-audience-to-publish: `checks#gate`, `checks#gate#again`, `person-sees`,
+`person-sees#again`): the gate keeps a checks stamp (`checks-stamp/1`: `of`, the cut's Files identity; `checks_run`, the
+BLAKE3 identity of its check results over those bytes; `passed`) on the row of each ready cut every check passed, through
+the agency's `.claude/hooks/lib/checks_stamp.py` (`keep_for_gate`: the kept copy's bytes verified by BLAKE3, kept through
+keep_first and workflow:keep-a-thing, read back), and a cut whose stamp is not kept does not pass; person-sees says each cut
+is shown only after its stamp reads back for its own bytes (`checks_stamp.py --lookup FILE`). Why: the person, Dec 9 2026 ~1:25
+PM CST, about v26 previews rendered by hand and shown with no check run: "so again idk how that was structurally able to be
+done by hand". The corrected gate program, run on the v26 preview's identity with every result passed, answered
+`passed: false` with "its checks stamp was not kept: no kept copy ... with those bytes". Applied to the owner's row on Dec 9 2026
+(3:26 PM CST) against its person-sees steps as they then stood (another correction had changed them since the first review), by
+applyCorrection with a sqlRows that sends each statement to psql in a file (the recipe is larger than the engine door takes);
+read back (definition sha256 a37fd3bac931...); applied again it answered `changed: false`.
+One history for everything that changes (One History plan, Dec 9 2026). A piece's history is its `project_folder` thing in
+`tool:merge-changes-from-branches`; these records make the steps around it read and write that history instead of loose files.
+Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR` and checked by
+`test/one-history-records.test.mjs`:
+- `keep-media-edits-and-versions-keeps-each-snapshot-as-a-version.json` (workflow:keep-media-edits-and-versions, `prove`,
+  `prove#again` and their check steps): the live row kept a snapshot as one current state replaced whole while its kit lists
+  `tool:merge-changes-from-branches`; the published recipe (trillion-x `marketplace/published-workflows`) keeps each snapshot as a
+  version naming its parent, refuses one that names none, and joins two sessions through the merge tool. The row now says the same,
+  with the tenth example attempt (a parentless snapshot, refused) in its words and in every check list.
+- `person-sees-names-the-version-shown.json` (workflow:make-one-piece-of-content-from-audience-to-publish, `person-sees`,
+  `person-sees#again`): a shown cut is answered with `version`, the version id of the piece it is, and each stand on it is kept
+  with that version id as its `artifact_ref`, so the person's words name the version they judged.
+- `publish-and-learn-keep-the-piece-history.json` (the same recipe, `publish`, `publish#again`, `learn`, `learn#again`): publish
+  branches `release/accepted/<id8>` from the accepted version (frozen by the owner's row `ref_rule:*:release-accepted-is-frozen`),
+  keeps each delivery shape on its own `variant/<shape>` (never merged into main: `ref_rule:*:main-never-takes-a-variant`) and each
+  hook experiment on `try/<name>`, and answers `history`; learn merges the winning try into main and drops the others, answering
+  `tries`. The two rule rows are things rows of kind `ref_rule` in each owner database; their facts are the ones
+  `tools/merge-changes-from-branches/test/operations.test.ts` proves.
+- `edit-keep-records-the-cut-on-the-piece-history.json` (inside the content workflow) and `...-standalone.json`
+  (workflow:make-one-piece-edit), step `edit#keep`: the step hands its program (`.claude/hooks/lib/keep_a_handed_cut.py` in the
+  ai-command-center checkout) `piece_id` and `prior` (edit#prior-cut's answer), and the program keeps the cut through
+  workflow:keep-a-thing as the next version of `project_folder:PIECE_ID` (kind `project_folder`, `facts.version_ref` main,
+  `facts.version_parent` the head prior-cut read, `facts.version_set` the `content.files` places it changes, `facts.version_note`
+  the run and step), never as a thing of its own; a stale head is refused naming the head and nothing is written.
+- `fix-once-keeps-the-fix-on-the-piece-history.json` (workflow:make-one-piece-checks-fix-once, `edit#fix#keep`): the program
+  answers `version`, the version its keep recorded (read back from the ref's head, which must hold the cut and name the given
+  parent), and edit#fix#keep hands that as the parent of the fixed cut, so a fix is the next version of the piece, never a cut row.
+- `keep-a-thing-passes-the-version-run.json` (workflow:keep-a-thing, `keep` and `record` of `workflow:keep-a-thing:record-one`): a
+  keep that gives `facts.version_run` hands it to the record as `run`, so the version names the run that made it
+  (`versions.made_by_run`) and a render's review note (`facts.version_note.review`, whose run must be the record's) is kept with
+  it. edit#keep's keeper gives both. `test/keep-passes-the-version-run.test.mjs` proves the note refused without the run and kept with it.
+- `keep-a-thing-records-a-keep-that-names-its-ref.json` (workflow:keep-a-thing, `keep`): a keep that names `facts.version_ref` takes
+  the record route even when its thing has no history yet, so the first cut of a new piece starts its main (before, three keeps of
+  a new piece wrote its row three times and no version). `test/keep-records-a-keep-that-names-its-ref.test.mjs`.
+- `a-correction-names-the-version-it-corrects.json` (workflow:make-a-correction-hold-everywhere, `say-each-rule`): each rule's
+  bad case answers `version`, the version id of the kept thing the person saw (null only when their case is not a kept thing), so a
+  correction names the version it corrects.
+- `edit-steps-name-each-derived-source.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, `edit#continue`) and
+  `fix-once-names-each-derived-source.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`): each step answers `derived`, every
+  source of its edit that is not an original in Files with `made_from` {tool, recipe, from}. The keeper records it in the version
+  (its bytes never go to Files) and refuses by name a source that is neither, so a version is remade on any computer.
+The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
+
+The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
+together if that was on purpose for some other reason to purposely show something in between fine but in this case no it wasn't").
+Five records `a-cut-never-joins-two-moments-*.json` add one sentence to the end of the `do` text of each step that places footage:
+`edit`, `edit#again`, `edit#continue` (workflow:make-one-piece-edit, which the audience-to-publish recipe carries as its own copy),
+`edit#fix` (workflow:make-one-piece-checks-fix-once and -next), `apply-it-in-the-editing-tool`
+(workflow:make-a-piece-with-a-known-edit-technique) and `lay-out-and-render`
+(workflow:make-a-private-edit-from-separate-picture-and-sound). The sentence is generic and names no client; a client's answer is its own
+standing_rule, read by the step. Each record applies once and a second apply changes nothing (checked with `correctedDefinition`).
+The four program-only progression workflows (make-a-progression-from-saved-matches, make-matched-movement-clips,
+render-saved-matched-pairs, search-for-a-longer-progression-on-this-computer) have no step text; they place footage through
+tool:assemble-a-plan-into-a-cut, which refuses the join.
+
+Ordered outcomes are checked in order (Dec 9 2026). A `covers` check whose one listed value is the whole expected list (a prove step's
+`outcomes`, a find step's `answers`, a feed) never holds when the values at its path are a list of words: covers asks that each listed
+value appears among them, and no word is a list, so a step answered exactly as its intent says was refused (a calendar task workflow's
+prove step, outcomes kept, repeated, kept, kept, repeated, refused, ... matching the expected list item for item, refused twice). 58
+records named `<recipe>-checks-ordered-outcomes-with-equals-in-order.json` turn each such rule (136 in all) into the `equals-in-order`
+kind (recipe-check-kinds.json: the values at path are exactly the listed values, in order and number). Each record changes, for the
+rule at index i of step S and of its correction round S#again: the rule in `config.context.checks.i`, its `holds` binding in
+`S#checks` `config.value.held.i` and its `wrong` binding in `S#wrong` `config.value.problems.i.wrong`, both made by checkBindings; the
+bindings each row held were recomputed from the old rule and matched before any record was written. Proved on the engine: the
+calendar workflow's corrected prove checks pass the expected outcomes and refuse the same outcomes with two swapped.
+
+The render check judges each part of a cut the content pipeline makes (Dec 9 2026). tool:check-a-rendered-video serves-about
+judges a cut's parts only from the spec's `clarity` parts with their spine `segments`, and the pipeline handed it none, so it found
+an empty set. Four records: `make-one-piece-edit-names-each-parts-segments-for-the-render-check` (edit, edit#again, edit#continue)
+and `make-one-piece-film-names-each-parts-segments-for-the-render-check` (film, film#again) add `segments` (the ids of the spine
+segments that show the part) to each clarity part, required, and keep the answer beside the cut as cuts/clarity/<cut>.json;
+`make-one-piece-checks-hands-the-clarity-parts-to-the-render-check` (checks, checks#again) and
+`make-one-piece-checks-fix-once-hands-the-clarity-parts-to-the-render-check` (checks#recheck) put that answer and the cut's edit
+into the spec the render check reads, so a serves or told-apart FAIL is a failed check. Each changes its recipe once and nothing on a
+second apply.
+
+The edit step that changes an existing cut (Dec 9 2026, workflow:make-one-piece-edit; applied by
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database trillion_x_pursuits_for_who_runs_it --by ACTOR`, read back,
+the embedded copy in workflow:make-one-piece-of-content-from-audience-to-publish following by its trigger):
+- `edit-continue-branches-each-correction-and-merges-n-way` (edit#continue, edit#keep): the render names the person's render-check
+  limits (their check-a-rendered-video settings row, read with tools/settings), every operation tool:continue-an-existing-cut
+  names, one try/<name> branch per independent correction from the head applied at once, one N-way merge into main through
+  tool:merge-changes-from-branches (a conflict parks on conflict/main/<id8>), the merged edit previewed at 540p, and edit#keep
+  keeping the cut after the merge (lesson L232; Brian, Dec 9 2026 4:22 PM CST). Measured by
+  grade_rule:independent-edits-of-a-piece-branch-and-merge-n-way.
+- `edit-continue-lays-audio-by-role` (edit#continue): every audio placement carries its role (voice, music, effect, room) and music
+  and effects are placements of their own; the step names each placement lacking a role, since continue-an-existing-cut writes none yet.
+- `edit-prior-cut-reads-the-timeline-the-piece-names` (edit#prior-cut): the head is read from the thing the piece row names in
+  facts.timeline, never from an id built from the piece id. Measured by grade_rule:a-piece-names-its-timeline-as-a-fact.
+
+Animated explainers are judged part by part too (Dec 9 2026). Their kits render with no composition edit, so serves-about could
+not place their parts. Four records, `<workflow>-judges-each-part-by-its-span` (make-a-2d-explainer-video: build, check;
+make-a-stickman-explainer-video: build, check; make-a-map-explainer-short: beats, check, check#again;
+make-a-personalised-explainer-video: draw-the-scenes, draw-the-scenes#again, check-it): the planning step gives, for a part
+that shows several things at once, its span and cells in the rendered video and the marks laid over them (optional fields of
+each clarity part), and the check step after the render runs tool:check-a-rendered-video serves-about on that answer; a
+told-apart FAIL is a failed law. Each changes its recipe once and nothing on a second apply.

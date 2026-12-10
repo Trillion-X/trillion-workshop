@@ -1871,11 +1871,10 @@
         "listed_on": "2026-12-08T21:00:00Z",
         "label": "Write the transcription request for one verified footage recording",
         "job": "Make the one request tool:transcribe-an-owners-recordings takes for a single recording of mine, or say it already has timed segments",
-        "description": "Takes one verified footage row (identity, name, owner_db) and its owner's keep shape (the owner's own column names, DATA). Asks the owner's database once, rolled back, whether that recording already has timed segments in that shape (a shape that keeps words counts only a non-empty words column). If it has, answers jobs 0 and no request. Else writes request.json in a folder named by the recording's own 16 hex under the computer's state home and answers its path with jobs 1: cli, computer, state, the one job, the shape and one lane. No one answers it; a missing shape or a malformed row stops it with an error.",
+        "description": "Takes one verified footage row (identity, name, owner_db) and its owner's keep shape (the owner's own column names, DATA). Asks the owner's database once, rolled back, whether that recording already has timed segments in that shape (a shape that keeps words counts only a non-empty words column). If it has, answers jobs 0 and no request. Else writes request.json in a folder named by the recording's own 16 hex under the computer's state home and answers its path with jobs 1: cli, computer, state, the one job, the shape and one lane. No one answers it; a missing shape or a malformed row stops it with an error. With find_next { owner_db } in place of footage it chooses the recording itself: the owner's next footage row of a recording kind with no timed segments in that shape, leaving out every recording this computer already heard (a done.jsonl in its state folder, even one that found no speech) or failed within retry_failed_after_hours (24), and answers jobs 0 when none is left. The engine cannot run this tool (it answers how to run it), so the run that walks the backlog is this computer's own wf run, started by its launchd job.",
         "input_schema": {
           "type": "object",
           "required": [
-            "footage",
             "owner_keep_shape",
             "cli"
           ],
@@ -1902,7 +1901,7 @@
                   "pattern": "^[a-z_][a-z0-9_]*$"
                 }
               },
-              "description": "The verified footage row: its Files identity, its file name and the database that owns it."
+              "description": "The verified footage row: its Files identity, its file name and the database that owns it. Give it or find_next."
             },
             "owner_keep_shape": {
               "type": "object",
@@ -1923,6 +1922,30 @@
               "type": "string",
               "description": "A folder on this computer that holds one folder per recording; the computer's own state home when none is given",
               "x-free-text-because": "A folder path on this computer."
+            },
+            "find_next": {
+              "type": "object",
+              "required": [
+                "owner_db"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "owner_db": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]*$"
+                },
+                "look_at": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "How many untimed footage rows the owner's database answers at once (100 when none is given)"
+                }
+              },
+              "description": "Give this instead of footage to have the tool choose the next recording without timed segments from the owner's footage rows."
+            },
+            "retry_failed_after_hours": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How long a recording whose last try failed is left alone before it is chosen again (24 when none is given)"
             }
           }
         },

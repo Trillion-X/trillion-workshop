@@ -1,0 +1,1585 @@
+{
+  "recipe": "workflow:find-where-someone-appeared",
+  "source_key": "find_where_someone_appeared_checks_ordered_outcomes_with_equals_in_order",
+  "why": "A covers check whose one listed value is the whole expected list never holds when the values at its path are a list of words (no word is a list), so a step answered exactly as its intent says was refused: workflow:keep-my-calendar-tasks-and-proposals run 1796847504-45181060757000, prove, outcomes kept, repeated, kept, kept, repeated, refused, kept, repeated, kept, refused, kept, kept, kept, refused, refused, kept, repeated, kept, kept, repeated (the expected list itself) refused twice (Dec 9 2026). The rule becomes equals-in-order: the values at the path are exactly the listed values, in order and number.",
+  "steps": [
+    {
+      "step": "prove",
+      "original_step_sha256": "f122a6d1e9f99a27225b0b1ea904a453c0d54bcd74dab5b0b42a7b4fa06cec24",
+      "corrected_step_sha256": "7ba7ecb1b9933a0f87642557e7c8caf0a4e888b330024e15a71ecbd7d756920c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt answers the rows, the tallies, or the refusal the intent gives",
+            "values": [
+              [
+                {
+                  "ids": [
+                    "ann-heard-1",
+                    "ann-seen-1",
+                    "ann-heard-2"
+                  ],
+                  "people": [
+                    {
+                      "id": "ann",
+                      "label": "Ann Sample",
+                      "appearances": 3
+                    }
+                  ],
+                  "recordings": [
+                    {
+                      "id": "rec-a",
+                      "label": "call.mp4",
+                      "appearances": 2
+                    },
+                    {
+                      "id": "rec-b",
+                      "label": "other.wav",
+                      "appearances": 1
+                    }
+                  ]
+                },
+                {
+                  "ids": [
+                    "ann-seen-1"
+                  ]
+                },
+                {
+                  "ids": [
+                    "ann-heard-2"
+                  ]
+                },
+                {
+                  "reason": "Give a person, a recording or words to look for."
+                },
+                {
+                  "ids": [
+                    "bo-heard-1"
+                  ]
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt answers the rows, the tallies, or the refusal the intent gives",
+            "values": [
+              {
+                "ids": [
+                  "ann-heard-1",
+                  "ann-seen-1",
+                  "ann-heard-2"
+                ],
+                "people": [
+                  {
+                    "id": "ann",
+                    "label": "Ann Sample",
+                    "appearances": 3
+                  }
+                ],
+                "recordings": [
+                  {
+                    "id": "rec-a",
+                    "label": "call.mp4",
+                    "appearances": 2
+                  },
+                  {
+                    "id": "rec-b",
+                    "label": "other.wav",
+                    "appearances": 1
+                  }
+                ]
+              },
+              {
+                "ids": [
+                  "ann-seen-1"
+                ]
+              },
+              {
+                "ids": [
+                  "ann-heard-2"
+                ]
+              },
+              {
+                "reason": "Give a person, a recording or words to look for."
+              },
+              {
+                "ids": [
+                  "bo-heard-1"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#checks",
+      "original_step_sha256": "b4f20b0ebebbe1648b7918567f58ca2e1c403fe77050f29b6949940e42b0c389",
+      "corrected_step_sha256": "ac5e86180c0dbcc0300d9195ed4ca44bd94e2637316268916fd845fdd25db797",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "ids": [
+                              "ann-heard-1",
+                              "ann-seen-1",
+                              "ann-heard-2"
+                            ],
+                            "people": [
+                              {
+                                "id": "ann",
+                                "label": "Ann Sample",
+                                "appearances": 3
+                              }
+                            ],
+                            "recordings": [
+                              {
+                                "id": "rec-a",
+                                "label": "call.mp4",
+                                "appearances": 2
+                              },
+                              {
+                                "id": "rec-b",
+                                "label": "other.wav",
+                                "appearances": 1
+                              }
+                            ]
+                          },
+                          {
+                            "ids": [
+                              "ann-seen-1"
+                            ]
+                          },
+                          {
+                            "ids": [
+                              "ann-heard-2"
+                            ]
+                          },
+                          {
+                            "reason": "Give a person, a recording or words to look for."
+                          },
+                          {
+                            "ids": [
+                              "bo-heard-1"
+                            ]
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "ids": [
+                        "ann-heard-1",
+                        "ann-seen-1",
+                        "ann-heard-2"
+                      ],
+                      "people": [
+                        {
+                          "id": "ann",
+                          "label": "Ann Sample",
+                          "appearances": 3
+                        }
+                      ],
+                      "recordings": [
+                        {
+                          "id": "rec-a",
+                          "label": "call.mp4",
+                          "appearances": 2
+                        },
+                        {
+                          "id": "rec-b",
+                          "label": "other.wav",
+                          "appearances": 1
+                        }
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-seen-1"
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-heard-2"
+                      ]
+                    },
+                    {
+                      "reason": "Give a person, a recording or words to look for."
+                    },
+                    {
+                      "ids": [
+                        "bo-heard-1"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#wrong",
+      "original_step_sha256": "992e85f0aabd1ec005b79248aae867c606691cf404e0d5e3132ebe342c785615",
+      "corrected_step_sha256": "4c2cd8e0f7a8284fc170c955f64cd2d074ff852148fd3d1419e43663016598ce",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "ids": [
+                      "ann-heard-1",
+                      "ann-seen-1",
+                      "ann-heard-2"
+                    ],
+                    "people": [
+                      {
+                        "id": "ann",
+                        "label": "Ann Sample",
+                        "appearances": 3
+                      }
+                    ],
+                    "recordings": [
+                      {
+                        "id": "rec-a",
+                        "label": "call.mp4",
+                        "appearances": 2
+                      },
+                      {
+                        "id": "rec-b",
+                        "label": "other.wav",
+                        "appearances": 1
+                      }
+                    ]
+                  },
+                  {
+                    "ids": [
+                      "ann-seen-1"
+                    ]
+                  },
+                  {
+                    "ids": [
+                      "ann-heard-2"
+                    ]
+                  },
+                  {
+                    "reason": "Give a person, a recording or words to look for."
+                  },
+                  {
+                    "ids": [
+                      "bo-heard-1"
+                    ]
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "ids": [
+                        "ann-heard-1",
+                        "ann-seen-1",
+                        "ann-heard-2"
+                      ],
+                      "people": [
+                        {
+                          "id": "ann",
+                          "label": "Ann Sample",
+                          "appearances": 3
+                        }
+                      ],
+                      "recordings": [
+                        {
+                          "id": "rec-a",
+                          "label": "call.mp4",
+                          "appearances": 2
+                        },
+                        {
+                          "id": "rec-b",
+                          "label": "other.wav",
+                          "appearances": 1
+                        }
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-seen-1"
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-heard-2"
+                      ]
+                    },
+                    {
+                      "reason": "Give a person, a recording or words to look for."
+                    },
+                    {
+                      "ids": [
+                        "bo-heard-1"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again",
+      "original_step_sha256": "e0ff8da6cf129e021e780f7d279166366b3a4fa1c82632a9701ad87cb33e6f42",
+      "corrected_step_sha256": "ce45e1d5be32b964d020fa1b9b2a4e5d36dab38451d2db3e064352529a5c1967",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "context",
+            "checks",
+            "0"
+          ],
+          "value_before": {
+            "kind": "covers",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt answers the rows, the tallies, or the refusal the intent gives",
+            "values": [
+              [
+                {
+                  "ids": [
+                    "ann-heard-1",
+                    "ann-seen-1",
+                    "ann-heard-2"
+                  ],
+                  "people": [
+                    {
+                      "id": "ann",
+                      "label": "Ann Sample",
+                      "appearances": 3
+                    }
+                  ],
+                  "recordings": [
+                    {
+                      "id": "rec-a",
+                      "label": "call.mp4",
+                      "appearances": 2
+                    },
+                    {
+                      "id": "rec-b",
+                      "label": "other.wav",
+                      "appearances": 1
+                    }
+                  ]
+                },
+                {
+                  "ids": [
+                    "ann-seen-1"
+                  ]
+                },
+                {
+                  "ids": [
+                    "ann-heard-2"
+                  ]
+                },
+                {
+                  "reason": "Give a person, a recording or words to look for."
+                },
+                {
+                  "ids": [
+                    "bo-heard-1"
+                  ]
+                }
+              ]
+            ]
+          },
+          "value_after": {
+            "kind": "equals-in-order",
+            "path": [
+              "this",
+              "answers"
+            ],
+            "says": "Each attempt answers the rows, the tallies, or the refusal the intent gives",
+            "values": [
+              {
+                "ids": [
+                  "ann-heard-1",
+                  "ann-seen-1",
+                  "ann-heard-2"
+                ],
+                "people": [
+                  {
+                    "id": "ann",
+                    "label": "Ann Sample",
+                    "appearances": 3
+                  }
+                ],
+                "recordings": [
+                  {
+                    "id": "rec-a",
+                    "label": "call.mp4",
+                    "appearances": 2
+                  },
+                  {
+                    "id": "rec-b",
+                    "label": "other.wav",
+                    "appearances": 1
+                  }
+                ]
+              },
+              {
+                "ids": [
+                  "ann-seen-1"
+                ]
+              },
+              {
+                "ids": [
+                  "ann-heard-2"
+                ]
+              },
+              {
+                "reason": "Give a person, a recording or words to look for."
+              },
+              {
+                "ids": [
+                  "bo-heard-1"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#checks",
+      "original_step_sha256": "0e6d72de53bcf98f177fe06c7db3ffc0cd9c2b86ce078d7314a5760cac8417a3",
+      "corrected_step_sha256": "a5c01347b5833ac429de82bb6cb2e446a58c2468c7f991eac7e8676a3a32511e",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "held",
+            "0"
+          ],
+          "value_before": {
+            "take": "all",
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.concat_arrays",
+                "args": {
+                  "value": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": [
+                        [
+                          {
+                            "ids": [
+                              "ann-heard-1",
+                              "ann-seen-1",
+                              "ann-heard-2"
+                            ],
+                            "people": [
+                              {
+                                "id": "ann",
+                                "label": "Ann Sample",
+                                "appearances": 3
+                              }
+                            ],
+                            "recordings": [
+                              {
+                                "id": "rec-a",
+                                "label": "call.mp4",
+                                "appearances": 2
+                              },
+                              {
+                                "id": "rec-b",
+                                "label": "other.wav",
+                                "appearances": 1
+                              }
+                            ]
+                          },
+                          {
+                            "ids": [
+                              "ann-seen-1"
+                            ]
+                          },
+                          {
+                            "ids": [
+                              "ann-heard-2"
+                            ]
+                          },
+                          {
+                            "reason": "Give a person, a recording or words to look for."
+                          },
+                          {
+                            "ids": [
+                              "bo-heard-1"
+                            ]
+                          }
+                        ]
+                      ]
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.array_length"
+              },
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "transform": [
+                      {
+                        "op": "op:core.map_to_nodes",
+                        "args": {
+                          "item_var": "$v",
+                          "template": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.type_of"
+                              },
+                              {
+                                "op": "op:core.equals",
+                                "args": {
+                                  "value": "string"
+                                }
+                              },
+                              {
+                                "op": "op:core.if",
+                                "args": {
+                                  "else": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    }
+                                  },
+                                  "then": {
+                                    "$kind": "binding",
+                                    "select": {
+                                      "key": "$v",
+                                      "from": "vars"
+                                    },
+                                    "transform": [
+                                      {
+                                        "op": "op:core.to_string"
+                                      },
+                                      {
+                                        "op": "op:core.trim"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "op": "op:core.array_unique"
+                      },
+                      {
+                        "op": "op:core.array_length"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "ids": [
+                        "ann-heard-1",
+                        "ann-seen-1",
+                        "ann-heard-2"
+                      ],
+                      "people": [
+                        {
+                          "id": "ann",
+                          "label": "Ann Sample",
+                          "appearances": 3
+                        }
+                      ],
+                      "recordings": [
+                        {
+                          "id": "rec-a",
+                          "label": "call.mp4",
+                          "appearances": 2
+                        },
+                        {
+                          "id": "rec-b",
+                          "label": "other.wav",
+                          "appearances": 1
+                        }
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-seen-1"
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-heard-2"
+                      ]
+                    },
+                    {
+                      "reason": "Give a person, a recording or words to look for."
+                    },
+                    {
+                      "ids": [
+                        "bo-heard-1"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "prove#again#wrong",
+      "original_step_sha256": "786b9d9d36c430cf002db2fe2bb0850a05b78b36f41df8be6c510ad3a3881b5a",
+      "corrected_step_sha256": "eef4be11946745db81e237eb7c96f3802ed945646f6ce16a9b5175bbef50dbaa",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "value",
+            "problems",
+            "0",
+            "wrong"
+          ],
+          "value_before": {
+            "$kind": "binding",
+            "select": {
+              "from": "literal",
+              "value": [
+                [
+                  {
+                    "ids": [
+                      "ann-heard-1",
+                      "ann-seen-1",
+                      "ann-heard-2"
+                    ],
+                    "people": [
+                      {
+                        "id": "ann",
+                        "label": "Ann Sample",
+                        "appearances": 3
+                      }
+                    ],
+                    "recordings": [
+                      {
+                        "id": "rec-a",
+                        "label": "call.mp4",
+                        "appearances": 2
+                      },
+                      {
+                        "id": "rec-b",
+                        "label": "other.wav",
+                        "appearances": 1
+                      }
+                    ]
+                  },
+                  {
+                    "ids": [
+                      "ann-seen-1"
+                    ]
+                  },
+                  {
+                    "ids": [
+                      "ann-heard-2"
+                    ]
+                  },
+                  {
+                    "reason": "Give a person, a recording or words to look for."
+                  },
+                  {
+                    "ids": [
+                      "bo-heard-1"
+                    ]
+                  }
+                ]
+              ]
+            },
+            "transform": [
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$v",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$v",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.type_of"
+                      },
+                      {
+                        "op": "op:core.equals",
+                        "args": {
+                          "value": "string"
+                        }
+                      },
+                      {
+                        "op": "op:core.if",
+                        "args": {
+                          "else": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            }
+                          },
+                          "then": {
+                            "$kind": "binding",
+                            "select": {
+                              "key": "$v",
+                              "from": "vars"
+                            },
+                            "transform": [
+                              {
+                                "op": "op:core.to_string"
+                              },
+                              {
+                                "op": "op:core.trim"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "op:core.filter_where",
+                "args": {
+                  "predicate": [
+                    {
+                      "op": "op:core.in_list",
+                      "args": {
+                        "values": {
+                          "take": "all",
+                          "$kind": "binding",
+                          "values": [
+                            "steps",
+                            "prove#again",
+                            "answers"
+                          ],
+                          "transform": [
+                            {
+                              "op": "op:core.map_to_nodes",
+                              "args": {
+                                "item_var": "$v",
+                                "template": {
+                                  "$kind": "binding",
+                                  "select": {
+                                    "key": "$v",
+                                    "from": "vars"
+                                  },
+                                  "transform": [
+                                    {
+                                      "op": "op:core.type_of"
+                                    },
+                                    {
+                                      "op": "op:core.equals",
+                                      "args": {
+                                        "value": "string"
+                                      }
+                                    },
+                                    {
+                                      "op": "op:core.if",
+                                      "args": {
+                                        "else": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          }
+                                        },
+                                        "then": {
+                                          "$kind": "binding",
+                                          "select": {
+                                            "key": "$v",
+                                            "from": "vars"
+                                          },
+                                          "transform": [
+                                            {
+                                              "op": "op:core.to_string"
+                                            },
+                                            {
+                                              "op": "op:core.trim"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "op:core.not"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.array_unique"
+              },
+              {
+                "op": "op:core.take",
+                "args": {
+                  "count": 8
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "$value",
+                      "from": "vars"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "value_after": {
+            "$kind": "binding",
+            "values": [
+              "steps",
+              "prove#again",
+              "answers"
+            ],
+            "take": "all",
+            "transform": [
+              {
+                "op": "op:core.eq",
+                "args": {
+                  "value": [
+                    {
+                      "ids": [
+                        "ann-heard-1",
+                        "ann-seen-1",
+                        "ann-heard-2"
+                      ],
+                      "people": [
+                        {
+                          "id": "ann",
+                          "label": "Ann Sample",
+                          "appearances": 3
+                        }
+                      ],
+                      "recordings": [
+                        {
+                          "id": "rec-a",
+                          "label": "call.mp4",
+                          "appearances": 2
+                        },
+                        {
+                          "id": "rec-b",
+                          "label": "other.wav",
+                          "appearances": 1
+                        }
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-seen-1"
+                      ]
+                    },
+                    {
+                      "ids": [
+                        "ann-heard-2"
+                      ]
+                    },
+                    {
+                      "reason": "Give a person, a recording or words to look for."
+                    },
+                    {
+                      "ids": [
+                        "bo-heard-1"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "op:core.if",
+                "args": {
+                  "then": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "literal",
+                      "value": []
+                    }
+                  },
+                  "else": {
+                    "$kind": "binding",
+                    "values": [
+                      "steps",
+                      "prove#again",
+                      "answers"
+                    ],
+                    "take": "all"
+                  }
+                }
+              },
+              {
+                "op": "op:core.map_to_nodes",
+                "args": {
+                  "item_var": "$value",
+                  "template": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "vars",
+                      "key": "$value"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.stringify",
+                        "args": {
+                          "format": "json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

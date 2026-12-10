@@ -8,6 +8,7 @@
   sweep PIECE --previews DIR [--previews DIR] [--only ID[,ID]]   run the checker over every item of the folders, record, list faults by rule
   run-gates PIECE --lane-dir DIR [--option ID[,ID]] [--at STAGE]  run the schema's gates over a folder's items and record their rows
   run-files PIECE --file PATH [--file PATH] [--at STAGE]          the same for single offered files
+  add-item PIECE --file PATH [--file PATH]                offer each handed-in file (a cut) to the piece: its path joins the piece's item globs, so the gate and answers find it
   scope PIECE [--lane NAME]                              the items a whole-lane gate must cover: latest round plus live picks
   audit PIECE [--hold] [--file PATH]                      list each linked file whose item has an open or failed required row
   checklist [--check | --write | --problems]              generate the checklist document from the person's text; compare it with the file;
@@ -31,6 +32,7 @@ import checklist_rows  # noqa: E402
 import library_applications  # noqa: E402
 import gate_answers  # noqa: E402
 import gate_audit  # noqa: E402
+import gate_pieces  # noqa: E402
 import gate_reports  # noqa: E402
 import gate_runs  # noqa: E402
 from gate_library import PROGRAM, Library, comma_list  # noqa: E402
@@ -74,6 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
     rf.add_argument('piece', type=Path)
     rf.add_argument('--file', type=Path, action='append', required=True)
     rf.add_argument('--at')
+    ai = sub.add_parser('add-item')
+    ai.add_argument('piece', type=Path)
+    ai.add_argument('--file', type=Path, action='append', required=True)
     sc = sub.add_parser('scope')
     sc.add_argument('piece', type=Path)
     sc.add_argument('--lane')
@@ -112,6 +117,8 @@ def run(lib: Library, a: argparse.Namespace):
         return gate_runs.run_lane(lib, a.piece, a.lane_dir, comma_list([a.option]) if a.option else None, a.at)
     if a.cmd == 'run-files':
         return gate_runs.run_files(lib, a.piece, a.file, a.at)
+    if a.cmd == 'add-item':
+        return {'items': [gate_pieces.add_item(lib, a.piece, f) for f in a.file]}
     if a.cmd == 'scope':
         return gate_audit.scope_options(lib, a.piece, a.lane)
     if a.cmd == 'audit':

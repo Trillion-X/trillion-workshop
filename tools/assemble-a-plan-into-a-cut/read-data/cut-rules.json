@@ -5,12 +5,12 @@
   "piece_lufs": -16.0,
   "piece_gain_db": [-12.0, 14.0],
   "tolerance_lu": 1.0,
-  "room_bed": {"min_gap_s": 0.25, "clear_s": 0.05, "bridge_joins": true, "level": {"cap_db": 8, "tolerance_db": 1.0}},
+  "room_bed": {"min_gap_s": 0.25, "clear_s": 0.05, "join_s": 0.08, "bridge_joins": true, "level": {"cap_db": 8, "tolerance_db": 1.0}},
   "limit": 0.89,
   "limiter_level": false,
   "loudnorm": {"I": -16, "TP": -1.5, "LRA": 11},
   "edge_fade_s": {"head": 0.04, "tail": 0.06},
-  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span and each voiced line is brought to piece_lufs (gain held to piece_gain_db, measured on it as heard; a span the held gain leaves more than tolerance_lu from piece_lufs is refused by name; floor_db, when a request gives it, also holds the gain so its quiet between the words stays under that floor) and limited at limit (a ceiling: the limiter's auto-level, which lifts the output back up by 1/limit, is off unless limiter_level is true); a voiced line beside a recorded span gets that span's own room (its longest pause between words, room_bed) looped under it at the span's level, since a made voice is silent between its words and the room would drop out at the join; every breath pause and uncovered stretch, including those under moving voice-overs, is filled with the recorded room (room_bed.bridge_joins, on unless a request turns it off), using a level-checked gap between the recorded words and the recording's own gain; if the cut's spans hold no such room the cutter finds one on a recording in the edit (0.3 s of steady, audible room before its first word, after its last or between words) and matches its median quiet level to the neighbouring graded span at piece gain, or refuses naming what it looked at; room_bed.level levels the rooms of different recordings: every bed is laid at the cut's room (the loudest recording's, at most cap_db above the quietest's) and a recording quieter than it by tolerance_db or more gets a bed under it adding the difference, so a join between two recordings has about the same room on both sides (null turns it off); room_bed.donor may name one instead, from and to on a source in the edit, with the same minimum and word guard; the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
+  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span and each voiced line is brought to piece_lufs (gain held to piece_gain_db, measured on it as heard; a span the held gain leaves more than tolerance_lu from piece_lufs is refused by name; floor_db, when a request gives it, also holds the gain so its quiet between the words stays under that floor) and limited at limit (a ceiling: the limiter's auto-level, which lifts the output back up by 1/limit, is off unless limiter_level is true); a voiced line beside a recorded span gets that span's own room (its pauses between words, room_bed) under it at the span's level, since a made voice is silent between its words and the room would drop out at the join; room is never looped (Dec 9 2026: a 0.31 s room sample looped for 11.87 s read as 'hh hh hh hh' at 17 s and 28 s): every stretch is filled from one recorded stretch of room at least as long as it, else from distinct stretches of the same recording each played once and joined by equal-power crossfades of at least room_bed.join_s, else left silent (room_fill.py, the one owner); every breath pause and uncovered stretch, including those under moving voice-overs, is filled with the recorded room (room_bed.bridge_joins, on unless a request turns it off), using a level-checked gap between the recorded words and the recording's own gain; if the cut's spans hold no such room the cutter finds the room of the recordings in the edit (steady, audible runs of at least 0.3 s before their first word, after their last or between words), fills each stretch from the recording whose room is nearest the neighbouring span's, matches each piece's median quiet level to it at piece gain, and refuses naming what it looked at only when no recording has any; room_bed.level levels the rooms of different recordings: every bed is laid at the cut's room (the loudest recording's, at most cap_db above the quietest's) and a recording quieter than it by tolerance_db or more gets a bed under it adding the difference, so a join between two recordings has about the same room on both sides (null turns it off); room_bed.donor may name one instead, from and to on a source in the edit, with the same minimum and word guard; the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
  },
  "edges": {
   "handle_s": 0.15,
@@ -20,6 +20,35 @@
   "crossfade_min_s": 0.04,
   "speech_lead_s": 0.09,
   "why": "an edge takes at most handle_s beyond from/to, and less when the neighbouring word is closer (kept safety_s clear), so no cut catches the word before or after; two recorded spans that follow each other cross-fade over crossfade_frames (never under crossfade_min_s) and the picture cuts halfway; a span after a held frame starts speech_lead_s before its first word; breath_s (no default) is the least non-speech at every join, a voiced line's room_after_s included, held with a silent pause when a join has less: give it from the person's breath row, {\"row\": \"piece_checks.breath-between-cuts.min_value\"} with the request's rows; sound_floor_db (default: the audio-transcription word timer's own floor, wordtime.SOUND_FLOOR_DB, -45 dBFS, so no request is laid out by one rule and measured by another) makes every word edge the cutter uses (its joins, its rooms, its pauses and its captions) the edge of the word's sound, by the audio-transcription word timer's sound_bounds, the same edges the measure step hears: a level under it (after the piece's loudness gain, and for joins under the room tone plus 6 dB) is not the word; give it from the loudness row, {\"row\": \"loudness.silence_below_db\"}; with it every join is also read as the measure step reads it (audio-transcription room_and_quiet: quiet under the spans' room tone plus 6 dB on 50 ms smoothed 10 ms levels, the run holding the join) and its pause grown until that reads breath_s and a frame"
+ },
+ "seen": {
+  "shot": 0.5,
+  "insert": 1.0,
+  "why": "the person's one table of how long a thing must be on screen to be seen, the same section (seen) the render check (check-a-rendered-video cut-placement) reads from the format's limits row; a request gives its own from that row: {\"row\": \"...\"}. shot: the fewest seconds any one edit clip is on screen; under it a picture reads as a blip from another moment, not a shot. insert: the fewest seconds a clip of another source shown between two clips of one source (A, B, A) is on screen; under it a viewer sees the insert but cannot read it (a correction, Dec 9 2026, about a short-form cut: \"there are several frames in here that are blips from another frame that shouldnt have been there ... the program that does this should have made it structurally impossible\"; \"this is not just an issue for tennis but for anything\"; known bad version 20b's breath clips of 5 to 10 frames and version 28's inserts of 0.6 s and 0.77 s). A breath pause is more frames of the clip before it, never a clip of its own; a clip under either number, or a clip that replays seconds its neighbour just showed, is refused unless its plan entry (a segment, or an over span) says \"flash\": true, and the edit clip carries that mark for the render check"
+ },
+ "cut_placement": {
+  "edit_globs": ["edit.json"],
+  "panels": [
+   {"name": "the whole frame", "x": 0, "y": 0, "w": 1, "h": 1},
+   {"name": "the top half", "x": 0, "y": 0, "w": 1, "h": 0.5},
+   {"name": "the bottom half", "x": 0, "y": 0.5, "w": 1, "h": 0.5},
+   {"name": "the left half", "x": 0, "y": 0, "w": 0.5, "h": 1},
+   {"name": "the right half", "x": 0.5, "y": 0, "w": 0.5, "h": 1}
+  ],
+  "sample_long_px": 96,
+  "tile_px": [9, 9],
+  "tile_diff": 10,
+  "cut_share": 0.4,
+  "cut_ratio": 4,
+  "window_frames": 3,
+  "still_floor": 0.4,
+  "insert_match": 0.5,
+  "rest_frames": 3,
+  "moving_tiles": 3,
+  "moving_ratio": 1.6,
+  "alpha_threshold": 8,
+  "alpha_dilate_frames": 3,
+  "why": "the measuring numbers of check-a-rendered-video's cut-placement, which the cutter runs on every cut it makes and refuses on: a movement cut part-way or two movements spliced into one across a cut (a correction, Dec 9 2026: \"they did two different swings merged together\"), a picture under seen.shot, an insert under seen.insert, a replay. The cut's edit is edit.json beside it. A request gives the format's own from its check-a-rendered-video limits row: {\"row\": \"...cut_placement\"}. Calibrated on a short-form cut's versions 28 and 33: the cut mid-takeback ends at 2.1 times its recording's usual movement and the spliced swings at 1.7, cuts that land after a movement at 0.5 to 0.6"
  },
  "voiced_line": {
   "room_after_s": 0.3,

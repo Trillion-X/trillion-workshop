@@ -37,6 +37,7 @@ import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, 
 import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
+import { placementZone } from './safe-zone.mjs';
 
 import { createKeyframeEffects, resolveEffectFragment, createTransitionRenderers, resolveTemplateEffect, VIZ_PRODUCERS, createEffectProducers, createComputeEffects, createPulseEffects, createStabilizeEffect, resolveLookStack } from './effect-registry.mjs';
 
@@ -153,6 +154,10 @@ const { width: W, height: H } = resolveRenderDimensions(
   enc,
   enc.resolution === 'source' ? probeFirstSpineFrameDimensions() : undefined,
 );
+// The rectangle every full-frame text and graphic is held inside (safe-zone.mjs): the edit's safe_zone in this render's pixels,
+// null for a picture as wide as it is tall or wider that names none; a taller picture that lays text or graphics must name one.
+// It places only what is laid over the picture; the picture keeps filling the whole W x H frame.
+const SAFE = placementZone(edl, W, H);
 const FPS = enc.fps ?? '24000/1001';
 // FPS may be a fraction string ('24000/1001') that ffmpeg accepts verbatim in filters/-r,
 // but arithmetic (e.g. transition cut-floor) needs a real number. Parse num/den or plain number,
@@ -222,8 +227,10 @@ const DET_FILTER_ARGS = DETERMINISTIC ? ['-filter_threads', '1'] : [];
 // A web address input (a Namespace read link) is read in ranges: ffmpeg must reopen it where a response ends, or the
 // stream stops early ("Stream ends prematurely"). These flags make it reconnect at that point.
 const RECONNECT_ARGS = ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'];
+// The local Files stream (127.0.0.1) answers whole bodies with their length, so a read that reaches the end of a file has ended. -reconnect_at_eof there reconnected at the end of any input read to its end (a sound shorter than the picture) until ffmpeg failed with "Input/output error", which failed every lay preview (space-and-editing T11, Dec 9 2026): a local address is read without it.
+const LOCAL_RECONNECT_ARGS = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"];
 function withReconnect(ffArgs) {
-  return ffArgs.flatMap((arg, at) => (arg === '-i' && /^https?:\/\//.test(ffArgs[at + 1] ?? '') ? [...RECONNECT_ARGS, arg] : [arg]));
+  return ffArgs.flatMap((arg, at) => (arg === "-i" && /^https?:[/][/]/.test(ffArgs[at + 1] ?? "") ? [...(/^http:[/][/]127[.]0[.]0[.]1[:/]/.test(ffArgs[at + 1]) ? LOCAL_RECONNECT_ARGS : RECONNECT_ARGS), arg] : [arg]));
 }
 
 // Pieces made once ever (edl.segment_store: {argv}, a command the caller gives): before a piece that reads a Files stream is
@@ -1776,7 +1783,7 @@ function buildClip(segment) {
   if (segment.label && segment.label.text) {
     const lf = join(T, `label-${segment.id}.txt`);
     writeFileSync(lf, translateText(String(segment.label.text), segment.label.translate));
-    vParts.push(drawtextFilter({ ...segment.label, textfile: lf }, H));
+    vParts.push(drawtextFilter({ ...segment.label, textfile: lf }, H, SAFE));
   }
 
   // ---- audio chain ----
@@ -2608,7 +2615,7 @@ if (textOverlays.length > 0) {
       y_expr: yNorm ? undefined : (tYe ? `(${tYe})*h-text_h/2` : undefined),
       x_norm_expr: xNorm ?? undefined,
       y_norm_expr: yNorm ?? undefined,
-    }, H);
+    }, H, SAFE);
     // Alpha is ONE piecewiseExpr path: an explicit alpha envelope, else fade_in/fade_out expanded to
     // a trapezoid envelope (0->1 over fade_in, hold, 1->0 over fade_out), else full opacity (no alpha).
     const fi = Number.isFinite(o.fade_in) && o.fade_in > 0 ? o.fade_in : 0;
@@ -2671,8 +2678,11 @@ if (imageOverlays.length > 0) {
     // become the normalized-track expression centered on the overlay (`*W-w/2`). Else a static expr.
     const txExpr = o.track ? trackNormExpr(o.track, 'x') : null;
     const tyExpr = o.track ? trackNormExpr(o.track, 'y') : null;
-    const x = txExpr ? `(${txExpr})*W-w/2` : (o.x !== undefined && o.x !== null ? String(o.x) : '(W-w)/2');
-    const y = tyExpr ? `(${tyExpr})*H-h/2` : (o.y !== undefined && o.y !== null ? String(o.y) : '(H-h)/2');
+    const xAsked = txExpr ? `(${txExpr})*W-w/2` : (o.x !== undefined && o.x !== null ? String(o.x) : '(W-w)/2');
+    const yAsked = tyExpr ? `(${tyExpr})*H-h/2` : (o.y !== undefined && o.y !== null ? String(o.y) : '(H-h)/2');
+    // held inside the safe zone: an image asked for under the platforms' interface is moved just far enough to clear it
+    const x = SAFE ? heldInside(xAsked, SAFE.x0, SAFE.x1, 'w') : xAsked;
+    const y = SAFE ? heldInside(yAsked, SAFE.y0, SAFE.y1, 'h') : yAsked;
     const start = Number.isFinite(o.start) ? Math.max(0, o.start) : 0;
     const end = Number.isFinite(o.end) ? o.end : 1e9;
     const out = i === imageOverlays.length - 1 ? '[ov]' : `[b${i}]`;
@@ -3144,6 +3154,8 @@ writeFileSync(args.get('result') ?? `${OUT}.result.json`, JSON.stringify(result)
 //       compositor has checked that every cell still comes out the same length, which
 //       keeps the stack from desyncing. Identity when absent.
 
+import { heldInside } from './safe-zone.mjs';
+
 /**
  * Build the video filter graph for a split.
  * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
@@ -3295,7 +3307,9 @@ function safeColor(value, fallback) {
   return typeof value === 'string' && /^#?[0-9a-zA-Z]+(@[0-9.]+)?$/.test(value) ? value : fallback;
 }
 
-function drawtextFilter(label, ch) {
+// `zone` (a full-frame text only, safe-zone.mjs): the rectangle the text box is held inside, or null; a split cell's own label is
+// drawn at the cell's size and takes none.
+function drawtextFilter(label, ch, zone = null) {
   const pad = Number.isFinite(label.pad) ? Math.max(0, Math.round(label.pad)) : Math.round(ch * 0.03);
   // Size is bounded to [8, ch]: a caption can never be smaller than legible nor taller
   // than the frame (a NaN/negative/absurd DATA value can't corrupt the graph or explode).
@@ -3320,12 +3334,14 @@ function drawtextFilter(label, ch) {
   // envelope) that rides the SAME pad->pixel mapping as a static x/y, so the pad math stays in one place.
   const mapX = (e) => `${pad}+(w-text_w-${2 * pad})*(${e})`;
   const mapY = (e) => `${pad}+(h-text_h-${2 * pad})*(${e})`;
-  const x = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
+  const xAsked = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
     : typeof label.x_norm_expr === 'string' && label.x_norm_expr ? mapX(label.x_norm_expr)
     : mapX(String(fx));
-  const y = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
+  const yAsked = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
     : typeof label.y_norm_expr === 'string' && label.y_norm_expr ? mapY(label.y_norm_expr)
     : mapY(String(fy));
+  const x = zone ? heldInside(xAsked, zone.x0, zone.x1, 'text_w') : xAsked;
+  const y = zone ? heldInside(yAsked, zone.y0, zone.y1, 'text_h') : yAsked;
   const parts = [
     `textfile='${label.textfile}'`,
     'expansion=none',

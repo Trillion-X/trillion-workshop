@@ -1,0 +1,350 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "edit_steps_show_a_preview_and_render_the_final_once_after_accept",
+  "why": "The edit steps rendered every cut, and every revision of it, at the video's own size: one piece went through 28 full-size revisions of 1.2 to 1.6 GB each on Dec 9 2026, none at preview size. grade_rule:previews-are-played-not-exported says a cut shown before it is accepted is 540p at no more than 2 Mbps and is not exported. edit and edit#again now build a preview first (assemble-a-plan-into-a-cut preview: true) and the final once after the accept, edit#continue renders its revisions as previews and the final once in render-final, each hands in the previews it showed, and each offers its cuts to the piece's gate (checklist_gate add-item) so the gate's batch finds them. Which check runs at which stage is kept once, in limits.stages of the render-check limits row, never in a step. The edit#continue part restores and extends the earlier correction edit-continue-renders-a-preview-until-accepted, whose change a later full rewrite of the recipe row removed (Dec 9 2026).",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit",
+      "original_step_sha256": "d26dab626fa61944edc9d18e5c1d46281a30f9afc5de99cb3a1550e423a4195e",
+      "corrected_step_sha256": "3cb35988d941b8ad39f45b41ff6244fbcf2cf4b1ae54a5035cc51a9f80c4a2f0",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Cut it with tool:assemble-a-plan-into-a-cut (it renders through the media-composition tools), with the person's checks rows in the request so the cut only moves when they pass.",
+          "text_after": "Cut it with tool:assemble-a-plan-into-a-cut (it renders through the media-composition tools), with the person's checks rows in the request so the cut only moves when they pass. Build it in two stages. First a preview: the request with preview: true makes work/<slug>/<cut>.preview.mp4 (540 rows at most, at most 2 Mbps, the budget of grade_rule:previews-are-played-not-exported), fills stage: preview into every check row that asks for it, keeps nothing in Files and moves nothing; which check runs at which stage is kept once, in limits.stages of the format's render-check limits row (record:setting:check-a-rendered-video~format~<owner>-<format>), read by tool:check-a-rendered-video's --stage and measure stage; a check it names no stage for runs at both. Show the person that preview; each correction is another preview. When the person accepts, build the same plan again without preview: the final, full size, with stage: final, kept and moved once. Cite the person's rules for a cut that changes after it is approved (standing_rule:an-approved-cut-changes-only-by-operations-on-its-recipe, grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations) and for the cut that is accepted (grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews). Offer every cut you hand in, preview or final, to the piece's gate so its batch finds it: run tool:gate-a-piece-against-a-checklist with command `add-item PIECE --file CUT` (the person's library and schema as for the gate; the cut's path joins the piece's item globs in its piece config, and a cut already matched changes nothing)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "previews"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "stage"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A preview the person was shown (assemble-a-plan-into-a-cut build with preview: true: <cut>.preview.mp4), at the preview budget"
+                },
+                "stage": {
+                  "const": "preview"
+                }
+              }
+            },
+            "description": "Every preview shown to the person before the accept. A preview is not a made file and is not kept in Files; the cut handed in as made is the same plan built again without preview after the accept."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every beat of the script is in the edit",
+            "Every edit decision cites only the person's library rows",
+            "The edit plan cites the person's own purpose record",
+            "The edit plan answers every test of the purpose record",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Every beat of the script is in the edit",
+            "Every edit decision cites only the person's library rows",
+            "The edit plan cites the person's own purpose record",
+            "The edit plan answers every test of the purpose record",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "Every preview handed in is judged by grade_rule:previews-are-played-not-exported: run tool:page-critic judge-database-rules with that rubric and subjects [{kind: 'media-file', path: the preview file, role: 'preview'}], and it reports no finding and no refused rule"
+          ]
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#again",
+      "original_step_sha256": "b854e9b6f302635831cf239ccd2a9cc38d8330daf34734cfd64f8c15f05c32f5",
+      "corrected_step_sha256": "fbf7460a0d8f841716115b8090920efd18ddcd934b986c4a17ec75947c5f0b02",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Cut it with tool:assemble-a-plan-into-a-cut (it renders through the media-composition tools), with the person's checks rows in the request so the cut only moves when they pass.",
+          "text_after": "Cut it with tool:assemble-a-plan-into-a-cut (it renders through the media-composition tools), with the person's checks rows in the request so the cut only moves when they pass. Build it in two stages. First a preview: the request with preview: true makes work/<slug>/<cut>.preview.mp4 (540 rows at most, at most 2 Mbps, the budget of grade_rule:previews-are-played-not-exported), fills stage: preview into every check row that asks for it, keeps nothing in Files and moves nothing; which check runs at which stage is kept once, in limits.stages of the format's render-check limits row (record:setting:check-a-rendered-video~format~<owner>-<format>), read by tool:check-a-rendered-video's --stage and measure stage; a check it names no stage for runs at both. Show the person that preview; each correction is another preview. When the person accepts, build the same plan again without preview: the final, full size, with stage: final, kept and moved once. Cite the person's rules for a cut that changes after it is approved (standing_rule:an-approved-cut-changes-only-by-operations-on-its-recipe, grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations) and for the cut that is accepted (grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews). Offer every cut you hand in, preview or final, to the piece's gate so its batch finds it: run tool:gate-a-piece-against-a-checklist with command `add-item PIECE --file CUT` (the person's library and schema as for the gate; the cut's path joins the piece's item globs in its piece config, and a cut already matched changes nothing)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity"
+          ],
+          "value_after": [
+            "plan_file",
+            "cuts",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "timeline",
+            "made",
+            "clarity",
+            "previews"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "previews"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "stage"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A preview the person was shown (assemble-a-plan-into-a-cut build with preview: true: <cut>.preview.mp4), at the preview budget"
+                },
+                "stage": {
+                  "const": "preview"
+                }
+              }
+            },
+            "description": "Every preview shown to the person before the accept. A preview is not a made file and is not kept in Files; the cut handed in as made is the same plan built again without preview after the accept."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_before": [
+            "Every beat of the script is in the edit",
+            "Every edit decision cites only the person's library rows",
+            "The edit plan cites the person's own purpose record",
+            "The edit plan answers every test of the purpose record",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept"
+          ],
+          "value_after": [
+            "Every beat of the script is in the edit",
+            "Every edit decision cites only the person's library rows",
+            "The edit plan cites the person's own purpose record",
+            "The edit plan answers every test of the purpose record",
+            "The owner's active grade_rule rows judged by media file, kept thing or repository (chosen by each row's reads.kind and run through the Workshop's judge-database-rules) report no finding and no refused rule for what this step made or kept",
+            "Every preview handed in is judged by grade_rule:previews-are-played-not-exported: run tool:page-critic judge-database-rules with that rubric and subjects [{kind: 'media-file', path: the preview file, role: 'preview'}], and it reports no finding and no refused rule"
+          ]
+        }
+      ]
+    },
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#continue",
+      "original_step_sha256": "e1474b5c4be1f265d6315276fdae755ea8f3d3bbf595e8a164499cfcb41b25f4",
+      "corrected_step_sha256": "ed5ed174ec87e35270009683b1e10c4b6299e5065c529b802538b6b55b0ac29f",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "and writes edit.json, timeline.json and operations-applied.json naming the new edit and the rendered cut by identity.",
+          "text_after": "and writes edit.json, timeline.json and operations-applied.json naming the new edit. With render: {workshop} it also renders a PREVIEW for the person to look at (preview.mp4 (540 rows tall, at most 2 Mbps: the budget of grade_rule:previews-are-played-not-exported)); the receipt's rendered names it: {file, role: 'preview', edl_identity, seconds, measured.mbps}. A preview is never handed in as made and is never kept in Files, because its recipe is its edit. Show the person the preview; each further correction is a new operations file in a new folder. Only when the person accepts one revision, render the full-size cut once from that revision's saved edit: node WORKSHOP/tools/continue-an-existing-cut/do-work/continue-cut.mjs (WORKSHOP is the folder render.workshop names) --job THAT_REVISION_operations-applied.json --phase render-final --out NEW_FOLDER. It checks the saved edit is the bytes the receipt names and writes cut.mp4 and final-rendered.json ({made, edl, rendered}). render: {workshop, final: true} in an operations file renders full size at once; use it only when the person asked for the final with no preview. Which check runs at which stage is kept once, in limits.stages of the format's render-check limits row (record:setting:check-a-rendered-video~format~<owner>-<format>), read by tool:check-a-rendered-video's --stage and measure stage; a check it names no stage for runs at both."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Hand in made = the receipt's made;",
+          "text_after": "Hand in made = final-rendered.json's made (the accepted full-size cut);"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "receipt = operations-applied.json;",
+          "text_after": "receipt = the accepted revision's operations-applied.json; final_receipt = final-rendered.json; previews = one per preview shown to the person, read from that revision's receipt rendered: {file, edl_identity, seconds, role: 'preview'}, the accepted revision's among them;"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Whoever answers this step does not answer edit:review.",
+          "text_after": "Whoever answers this step does not answer edit:review. Cite the person's rules for a cut that changes after it is approved (standing_rule:an-approved-cut-changes-only-by-operations-on-its-recipe, grade_rule:a-later-cut-of-a-piece-names-its-parent-and-operations) and for the cut that is accepted (grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews). Offer every cut you hand in, preview or final, to the piece's gate so its batch finds it: run tool:gate-a-piece-against-a-checklist with command `add-item PIECE --file CUT` (the person's library and schema as for the gate; the cut's path joins the piece's item globs in its piece config, and a cut already matched changes nothing)."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "required"
+          ],
+          "value_before": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity"
+          ],
+          "value_after": [
+            "made",
+            "cuts",
+            "edit",
+            "timeline",
+            "plan_file",
+            "receipt",
+            "edits",
+            "purpose_record",
+            "purpose_answers",
+            "clarity",
+            "previews",
+            "final_receipt"
+          ]
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "previews"
+          ],
+          "value_after": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "edl_identity",
+                "role"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The preview file the person was shown (preview.mp4 of a revision), at the preview budget"
+                },
+                "role": {
+                  "const": "preview"
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How long the preview took to render, from the receipt"
+                },
+                "edl_identity": {
+                  "type": "string",
+                  "pattern": "^1f:[0-9a-f]{64}$",
+                  "description": "The Files identity of the edit the preview was rendered from"
+                }
+              }
+            },
+            "description": "Every preview shown to the person before the accept. A preview is not a made file and is not kept in Files; the accepted cut is rendered from the edit of one of them."
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "final_receipt"
+          ],
+          "value_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "final-rendered.json the render-final phase wrote: the accepted full-size cut, made from the saved edit of a preview shown"
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "checks"
+          ],
+          "value_after": [
+            "Every preview handed in is judged by grade_rule:previews-are-played-not-exported: run tool:page-critic judge-database-rules with that rubric and subjects [{kind: 'media-file', path: the preview file, role: 'preview'}], and it reports no finding and no refused rule",
+            "The accepted cut was rendered once from the exact edit a preview showed: final_receipt's edl.identity equals the edl_identity of one of previews, and no made file is a preview"
+          ]
+        }
+      ]
+    }
+  ]
+}

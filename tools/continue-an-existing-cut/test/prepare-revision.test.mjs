@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -251,6 +251,12 @@ function opsFolder(t) {
 }
 const media = (at, name, body) => { const path = join(at, name); writeFileSync(path, body); return { path, identity: makeHashCodeHexFromBytes(Buffer.from(body)) }; };
 const span = (id, source, frames, extra = {}) => ({ id, kind: 'clip', source, in: 0, out: frames / 30, frames, muted: true, ...extra });
+// A stack is lined up at contact: the pose reader is replaced by planned contacts (the clip's at clipAt, the span's ownAfter seconds into its range).
+const ALIGN = { at: 'contact', search: [3, 7], pose: { python: 'python3', checkpoint: '/models/pose.pt' } };
+const contacts = (clipPath, clipAt, ownAfter, asked = []) => ({ measureContact: (read) => {
+  asked.push(read);
+  return { contact_s: read.video === clipPath ? clipAt : read.from + ownAfter, length_s: 10, by: { program: 'swing_contact.py' } };
+} });
 function savedEdit(at) {
   return {
     encode: { width: 1080, height: 1920, fps: '30/1', crf: 14 },
@@ -285,15 +291,44 @@ test('an operation list that changes only span 3 leaves every other span, narrat
   assert.equal(result.approved, false);
 });
 
+test('a carried room row an older cutter looped is laid again from room as long as its span, never looped (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
+  // a recording with 1 s of tone, 6 s of steady room, 1 s of tone: the prior edit looped 0.31 s of its room for 2.07 s and for 11.87 s
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=6:a=0.0005:s=7',
+    '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1:sample_rate=48000', '-filter_complex', '[0:a]volume=0.3[a];[2:a]volume=0.3[c];[a][1:a][c]concat=n=3:v=0:a=1', join(at, 'room.wav')]);
+  const looped = (start, seconds) => ({ artifact: join(at, 'room.wav'), start, in: 1.2, out: 1.51, name: `room bridge at ${start} s`, level: { lufs: -16, gain_db: [-12, 14], like: { in: 0, out: 8 } },
+    audio_filters: `aloop=loop=-1:size=14880,atrim=0:${seconds},asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=${Math.round((seconds - 0.04) * 1e4) / 1e4}:d=0.04:curve=qsin` });
+  base.audio_graph.narration.push(looped(16.5183, 2.0742), looped(0, 11.8733));
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) },
+    ops: [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' }] }));
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  const written = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration;
+  assert.equal(written.filter(row => /aloop/.test(row.audio_filters ?? '')).length, 0, 'nothing in the revision loops');
+  assert.equal(textOf(written.slice(0, 2)), textOf(base.audio_graph.narration.slice(0, 2)), 'rows that never looped are the same bytes');
+  assert.equal(written.length, 3, 'the 2.07 s span is laid from one stretch of room; the 11.87 s span has no room that long and stays silent');
+  const laid = written[2];
+  assert.ok(laid.in >= 1 && laid.out <= 7 + 1e-6, 'inside the room, never in the tone');
+  assert.ok(Math.abs(laid.out - laid.in - 2.0742) < 0.002, 'as long as its span');
+  assert.equal(laid.start, 16.5183);
+  assert.deepEqual(laid.level, base.audio_graph.narration[2].level);
+  assert.deepEqual(result.room_relaid.map(({ row, pieces, silent }) => ({ row, pieces, silent })), [{ row: 2, pieces: 1, silent: false }, { row: 3, pieces: 0, silent: true }]);
+  assert.equal(textOf(result.room_relaid[1].before), textOf(base.audio_graph.narration[3]));
+  assert.deepEqual(result.timeline.audio_segments.map(row => row.dur), [2.074], 'the timeline reads the laid room as its real length');
+});
+
 test('each operation kind changes only its own span or row, recorded before and after', t => {
   const at = opsFolder(t), base = savedEdit(at);
   const voice = media(at, 'new-hook.wav', 'new hook bytes'), clip = media(at, 'hard-swing.mp4', 'hard swing bytes'), other = media(at, 'other.mp4', 'other bytes');
+  const asked = [];
   const { edl, changes, carried_over } = applyEditOperations(base, [
     { op: 'replace-narration', row: 0, artifact: voice.path, artifact_identity: voice.identity, text: 'Do you swing super hard and not get a lot of power?', why: 'Exact hook words.' },
-    { op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 4 }, from: 0.5, to: 1.5, why: 'Show the hard, low-power swing above his.' },
+    { op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 0.5, to: 1.5, align: ALIGN, why: 'Show the hard, low-power swing above his.' },
     { op: 'replace-source', span: '02', source: other.path, identity: other.identity, why: 'A continuous take.' },
     { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'Fill the frame.' },
-  ]);
+  ], contacts(clip.path, 4.5, 0.5, asked));
+  assert.deepEqual(asked.map(r => [r.video, r.from, r.to]), [[base.spine.segments[0].source, 0.5, 1.5], [clip.path, 3, 7]]);
+  assert.deepEqual(edl.spine.segments[1].alignment.output_frame, 15);
   assert.equal(edl.audio_graph.narration[0].artifact_identity, voice.identity);
   assert.equal(edl.audio_graph.narration[0].name, 'Do you swing super hard and not get a lot of power?');
   assert.equal('picture_over' in edl.audio_graph.narration[0], false);
@@ -310,10 +345,30 @@ test('each operation kind changes only its own span or row, recorded before and 
   assert.deepEqual(carried_over.spans.map(row => row.span), ['03']);
   assert.deepEqual(carried_over.narration.map(row => row.narration), [1]);
   assert.deepEqual(changes.map(c => c.op), ['replace-narration', 'stack', 'replace-source', 'change-framing']);
-  const below = applyEditOperations(base, [{ op: 'stack', span: '04', position: 'below', clip: { source: clip.path, identity: clip.identity, in: 0 }, why: 'Whole span.' }]).edl;
+  const below = applyEditOperations(base, [{ op: 'stack', span: '04', position: 'below', clip: { source: clip.path, identity: clip.identity }, align: ALIGN, why: 'Whole span.' }], contacts(clip.path, 3.4, 0.4)).edl;
   assert.deepEqual(below.spine.segments.map(s => s.id), ['01', '02', '03', '04:stacked']);
   assert.equal(below.spine.segments[3].sources[1].identity, clip.identity);
   assert.equal(timelineOfEdit(edl).length_s, timelineOfEdit(base).length_s);
+});
+
+test('a stack is lined up at its measured contact, never at a typed start', t => {
+  const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'hard-swing.mp4', 'hard swing bytes');
+  const stack = extra => ({ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 0.5, to: 1.5, why: 'Compare the swings.', ...extra });
+  const refuses = (op, pattern, ctx = contacts(clip.path, 4.5, 0.5)) => assert.throws(() => applyEditOperations(base, [op], ctx), pattern);
+  // The corrected case: the span's contact 0.3 s into the split, the clip's 1.7 s into its own 3 s: lined up, the clip starts 1.4 s in
+  const { edl, changes } = applyEditOperations(base, [stack({ align: { ...ALIGN, search: [0, 3] } })], contacts(clip.path, 1.7, 0.3));
+  const split = edl.spine.segments[1];
+  assert.deepEqual([split.sources[0].in, split.sources[0].out], [1.4, 2.4]);
+  assert.deepEqual([split.alignment.output_frame, split.alignment.span.contact_s, split.alignment.clip.contact_s], [9, 0.8, 1.7]);
+  assert.deepEqual(changes[0].aligned, split.alignment);
+  refuses(stack({}), /align is needed/);
+  refuses(stack({ clip: { source: clip.path, identity: clip.identity, in: 4 }, align: ALIGN }), /unsupported fields/);
+  refuses(stack({ align: { ...ALIGN, at: 'takeback' } }), /must be "contact"/);
+  refuses(stack({ align: { ...ALIGN, search: [5, 2] } }), /search must be/);
+  refuses(stack({ align: { ...ALIGN, pose: { checkpoint: '/m.pt' } } }), /needs python/);
+  refuses(stack({ align: ALIGN }), /start before its file does/, contacts(clip.path, 0.2, 0.9));
+  refuses(stack({ align: ALIGN }), /past its file's 10 s/, contacts(clip.path, 9.8, 0.1));
+  refuses(stack({ align: ALIGN }), /could not be measured|no swing/, { measureContact: () => { throw new Error('no swing in the stretch'); } });
 });
 
 test('cut-away shows another framing or file for a range inside a span and keeps the cut, its words and every other span', t => {
@@ -353,6 +408,31 @@ test('cut-away shows another framing or file for a range inside a span and keeps
   refuses([{ op: 'cut-away', span: '02', from: 0, to: 1, clip: { identity: other.identity, crop: panel.crop }, why: 'w' }], /goes with clip.source/);
 });
 
+test('set-edit-field sets, changes or removes one top-level field and leaves every span, row, overlay and other field the same bytes', t => {
+  const at = opsFolder(t), base = { ...savedEdit(at), title: 'the cut' };
+  const zone = { x0: 60, x1: 1020, y0: 220, y1: 1500, frame: { width: 1080, height: 1920 }, rows: ['all-vertical-platforms'] };
+  const set = applyEditOperations(base, [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Text and graphics sit clear of every vertical platform.' }]);
+  assert.deepEqual(set.edl.safe_zone, zone);
+  assert.deepEqual(set.changes.map(c => [c.op, c.target.field, c.before]), [['set-edit-field', 'safe_zone', null]]);
+  assert.deepEqual(set.edl.spine, base.spine);
+  assert.deepEqual(set.edl.audio_graph, base.audio_graph);
+  assert.ok(!set.carried_over.fields.includes('safe_zone') && set.carried_over.fields.includes('title'));
+  const changed = applyEditOperations(set.edl, [{ op: 'set-edit-field', field: 'safe_zone', value: { ...zone, y1: 1400 }, why: 'Lower edge moved up.' }]);
+  assert.equal(changed.edl.safe_zone.y1, 1400);
+  assert.deepEqual(changed.changes[0].before, zone);
+  const removed = applyEditOperations(set.edl, [{ op: 'set-edit-field', field: 'safe_zone', value: null, why: 'The piece lays no text.' }]);
+  assert.ok(!Object.hasOwn(removed.edl, 'safe_zone'));
+  const refuses = (edl, ops, pattern) => assert.throws(() => applyEditOperations(edl, ops), pattern);
+  refuses(base, [{ op: 'set-edit-field', field: 'spine', value: {}, why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'audio_graph', value: {}, why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'video_overlays', value: [], why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'Safe Zone', value: zone, why: 'w' }], /must name one top-level field/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', why: 'w' }], /needs value/);
+  refuses(base, [{ op: 'set-edit-field', field: 'title', value: 'the cut', why: 'w' }], /changes nothing/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', value: null, why: 'w' }], /changes nothing/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'a' }, { op: 'set-edit-field', field: 'safe_zone', value: { ...zone, y1: 1400 }, why: 'b' }], /more than one operation/);
+});
+
 test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
   const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'x.mp4', 'x');
   const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
@@ -362,7 +442,7 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   refuses([{ op: 'change-framing', span: '02', crop: { w: 1 } }], /needs why/);
   refuses([{ op: 'change-framing', span: '02', crop: { w: 1 }, why: 'a' }, { op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, why: 'b' }], /more than one operation/);
   refuses([{ op: 're-render-everything', why: 'w' }], /must be one of/);
-  refuses([{ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity, in: 0 }, from: 1, to: 9, why: 'w' }], /range inside span/);
+  refuses([{ op: 'stack', span: '01', position: 'above', clip: { source: clip.path, identity: clip.identity }, from: 1, to: 9, align: ALIGN, why: 'w' }], /range inside span/);
   refuses([{ op: 'replace-source', span: '02', source: clip.path, identity: clip.identity, in: 0, out: 3, why: 'w' }], /keeps its 45 frames/);
   const baseFile = join(at, 'prior.json'), out = join(at, 'out'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
@@ -371,23 +451,50 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   assert.equal(existsSync(join(out, 'edit.json')), false);
 });
 
-/** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. */
-function renderFixture(t, { size = [90, 160], render, name = 'out' }) {
+/** The person's render-check limits as far as a render reads them: the seen minimums and how a slowed stretch is told. */
+function seenLimits(at) {
+  const file = join(at, 'limits.json');
+  writeFileSync(file, JSON.stringify({ seen: { shot: 0.5, insert: 1, freeze: 1, slow: 1, graphic: 1, text: 1.5 }, dwell: { slow_below: 0.95, tolerance_s: 0.15 } }));
+  return file;
+}
+
+/** A 3-span vertical fixture at `size` whose first span the operations stack a clip over, with its operations file. A render is
+ * measured against seenLimits unless it names its own limits; image_overlays are laid on the prior edit. */
+function renderFixture(t, { size = [90, 160], render, name = 'out', image_overlays }) {
   const at = opsFolder(t);
+  render = render && { limits: seenLimits(at), ...render };
   const make = (file, args) => { execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, join(at, file)]); return { path: join(at, file), identity: identityOfFile(join(at, file)) }; };
   const clip = color => make(`${color}.mp4`, ['-f', 'lavfi', '-i', `color=c=${color}:s=${size[0]}x${size[1]}:r=30:d=1`, '-pix_fmt', 'yuv420p']);
   const [red, green, blue, top] = ['red', 'green', 'blue', 'white'].map(clip);
   const voice = make('voice.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2.5']);
   const base = { encode: { width: size[0], height: size[1], fps: '30/1', crf: 30, preset: 'ultrafast' },
     spine: { segments: [span('01', red.path, 30), span('02', green.path, 30), span('03', blue.path, 30)] },
-    audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] } };
+    audio_graph: { narration: [{ artifact: voice.path, start: 0, name: 'tone' }] },
+    ...(image_overlays ? { image_overlays: image_overlays.map(o => ({ ...o, image_path: make(o.image_path.split('/').pop(), ['-f', 'lavfi', '-i', 'color=c=red:s=16x16', '-frames:v', '1']).path })),
+      safe_zone: { x0: 0, x1: size[0], y0: 0, y1: size[1], frame: { width: size[0], height: size[1] }, rows: ['test-fixture-whole-frame'] } } : {}) };
   const baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json');
   writeFileSync(baseFile, JSON.stringify(base));
   writeFileSync(ops, JSON.stringify({ version: 1, piece: 'fixture-piece', kind: 'Video', render,
     base: { edl: baseFile, edl_identity: identityOfFile(baseFile) },
-    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity, in: 0 }, why: 'Stack a clip over span 3 only.' }] }));
-  return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name) }) };
+    ops: [{ op: 'stack', span: '03', position: 'above', clip: { source: top.path, identity: top.identity }, align: { ...ALIGN, search: [0, 1] }, why: 'Stack a clip over span 3 only.' }] }));
+  return { at, result: continueByOperations({ operationsFile: ops, out: join(at, name), ...contacts(top.path, 0.5, 0.5) }) };
 }
+
+test('an edit that shows a picture too briefly to see is refused before anything renders, and a render names the limits it met', { timeout: 180000 }, t => {
+  // Dec 9 2026: v26 laid two arrows over its slowed contact for 0.4 s; seeing a graphic needs the limits' seen.graphic (1 s)
+  const arrow = { image_path: '/marks/arrow-red-up.png', x: 10, y: 10, start: 1.0666667, end: 1.4666667 };
+  assert.throws(() => renderFixture(t, { render: { workshop: WORKSHOP }, image_overlays: [arrow], name: 'brief' }),
+    /too briefly to see: graphic arrow-red-up\.png laid over the cut for 0\.40 s at 1\.07 s \(a graphic needs 1 s\)/);
+  const { at, result } = renderFixture(t, { render: { workshop: WORKSHOP }, image_overlays: [{ ...arrow, end: 2.3 }] });
+  assert.equal(result.status, 'preview_rendered');
+  assert.equal(result.render_limits.identity, identityOfFile(join(at, 'limits.json')));
+  assert.deepEqual(result.shown.map(x => [x.kind, x.id, x.short]), [['graphic', 'arrow-red-up.png', false]]);
+  assert.equal(existsSync(join(at, 'brief', 'preview.mp4')), false);
+});
+
+test('a render that names no limits is refused: what it shows would never be measured', t => {
+  assert.throws(() => renderFixture(t, { render: { workshop: WORKSHOP, limits: undefined } }), /operations\.render\.limits/);
+});
 
 test('render with final: true renders the cut at the edit\'s own size and names it by identity in made', { timeout: 180000 }, t => {
   const { result } = renderFixture(t, { render: { workshop: WORKSHOP, final: true } });
@@ -427,6 +534,35 @@ test('render-final renders the saved edit of an accepted preview once, at the ed
   assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: finalOut }), /already holds a final render receipt/);
   writeFileSync(result.edl.file, '{}');
   assert.throws(() => renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'again') }), /edit changed/);
+});
+
+test('an accept after 540p reviews and one full render passes the four facts of the rule; an earlier full render counts and fails it', { timeout: 300000 }, t => {
+  const { at, result } = renderFixture(t, { size: [360, 640], render: { workshop: WORKSHOP } });
+  const before = Date.now() / 1000;
+  const done = renderFinalOfRevision({ receiptFile: result.receipt, out: join(at, 'accepted') });
+  const facts = done.accept;
+  assert.equal(facts.full_render_count, 1);
+  assert.equal(facts.largest_review_height, 540);
+  assert.ok(facts.accepted_at_s >= before - 1 && facts.first_full_render_at_s >= facts.accepted_at_s, JSON.stringify(facts));
+  // the person looked at a full-size revision before, and at the 540p one now: two full renders, so the rule fails
+  const earlier = renderFixture(t, { size: [360, 640], render: { workshop: WORKSHOP, final: true }, name: 'earlier' });
+  const job = join(at, 'accept-job.json');
+  writeFileSync(job, JSON.stringify({ version: 1, receipt: result.receipt, reviewed: [earlier.result.receipt], accepted_at_s: before - 5 }));
+  const twice = renderFinalOfRevision({ receiptFile: job, out: join(at, 'accepted-twice') }).accept;
+  assert.equal(twice.full_render_count, 2);
+  assert.equal(twice.accepted_at_s, before - 5);
+  assert.ok(twice.first_full_render_at_s >= Date.parse(earlier.result.applied_at) / 1000 - 1);
+  assert.equal(twice.largest_review_height, 540);
+});
+
+test('an accept job refuses a time after now, another piece\'s receipt and an unknown field', t => {
+  const { at, result } = renderFixture(t, { render: { workshop: WORKSHOP } });
+  const job = (body, name) => { const file = join(at, name); writeFileSync(file, JSON.stringify({ version: 1, receipt: result.receipt, ...body })); return file; };
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ accepted_at_s: Date.now() / 1000 + 3600 }, 'late.json'), out: join(at, 'o1') }), /later than now/);
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ approved: true }, 'extra.json'), out: join(at, 'o2') }), /unsupported fields/);
+  const other = JSON.parse(readFileSync(result.receipt, 'utf8'));
+  writeFileSync(join(at, 'other.json'), JSON.stringify({ ...other, piece: 'another-piece' }));
+  assert.throws(() => renderFinalOfRevision({ receiptFile: job({ reviewed: [join(at, 'other.json')] }, 'mix.json'), out: join(at, 'o3') }), /not a revision receipt of the piece/);
 });
 
 test('render-final refuses a receipt of a revision that rendered nothing to name a Workshop', t => {
@@ -625,4 +761,104 @@ test('remove-narration takes one row out and leaves the picture and every other 
   assert.deepEqual(carried_over.narration.map(row => row.narration), [0]);
   assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 9, why: 'w' }]), /index of an existing narration row/);
   assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration', row: 2, why: 'a' }, { op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'x', why: 'b' }, { op: 'remove-narration', row: 1, why: 'c' }]), /narration row 1 is named by more than one operation/);
+});
+
+// ---- A batch is read before it is kept: atomic, and a dry run writes nothing (T20-11) ----
+function batch(at, ops, base = savedEdit(at)) {
+  const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  const identity = makeHashCodeHexFromBytes(readFileSync(baseFile));
+  writeFileSync(file, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: identity }, ops }));
+  return { file, baseFile, identity };
+}
+const twoGoodOps = at => {
+  const other = media(at, 'other.mp4', 'other bytes');
+  return [
+    { op: 'replace-source', span: '02', source: other.path, identity: other.identity, why: 'A continuous take.' },
+    { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'Fill the frame.' },
+  ];
+};
+
+test('a dry run of two good operations writes nothing and its diff names exactly those two spans and the segments that would render again', t => {
+  const at = opsFolder(t), { file } = batch(at, twoGoodOps(at)), out = join(at, 'out');
+  const before = readdirSync(at).sort();
+  const answer = continueByOperations({ operationsFile: file, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.deepEqual(readdirSync(at).sort(), before);
+  assert.equal(answer.status, 'dry_run');
+  assert.equal(answer.written, false);
+  assert.deepEqual(answer.changes.map(change => [change.op, change.target]), [['replace-source', { span: '02' }], ['change-framing', { span: '04' }]]);
+  assert.equal(answer.diff.empty, false);
+  assert.deepEqual(answer.diff.operations.map(operation => [operation.op, operation.segment]), [['change-segment', '02'], ['change-segment', '04']]);
+  assert.deepEqual(answer.diff.operations.map(operation => operation.in_child), [{ start: 2, end: 3.5 }, { start: 6.5, end: 7.5 }]);
+  assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['02', '04']);
+  assert.equal(answer.diff.preview.reused, 2);
+  assert.deepEqual(answer.carried_over, { spans: 2, narration: 2, overlays: 1 });
+});
+
+test('a batch with one bad operation writes nothing, as a dry run and as an apply', t => {
+  const at = opsFolder(t), good = twoGoodOps(at);
+  const { file } = batch(at, [...good, { op: 'change-framing', span: '09', crop: { w: 1 }, why: 'A span the edit does not have.' }]);
+  const before = readdirSync(at).sort();
+  for (const dryRun of [true, false]) {
+    const out = join(at, dryRun ? 'dry' : 'out');
+    assert.throws(() => continueByOperations({ operationsFile: file, out, dryRun }), /does not have/);
+    assert.equal(existsSync(out), false);
+  }
+  assert.deepEqual(readdirSync(at).sort(), before);
+});
+
+test('a caption an earlier operation drew goes when a later operation refuses: the folder is not left behind', t => {
+  const at = opsFolder(t), base = twoOverlays(at), workshop = overlayWorkshop(at), out = join(at, 'out');
+  const { file } = batch(at, [
+    { op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' },
+    { op: 'change-framing', span: '09', crop: { w: 1 }, why: 'A span the edit does not have.' },
+  ], base);
+  assert.throws(() => continueByOperations({ operationsFile: file, out }), /does not have/);
+  assert.equal(existsSync(out), false);
+  const drawn = continueByOperations({ operationsFile: batch(at, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'The hook words changed.' }], base).file, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.equal(drawn.changes[0].op, 'replace-overlay');
+});
+
+test('two good operations write exactly one child, whose parent is the edit the batch read', t => {
+  const at = opsFolder(t), { file, identity } = batch(at, twoGoodOps(at)), out = join(at, 'out');
+  const result = continueByOperations({ operationsFile: file, out });
+  assert.deepEqual(readdirSync(out).sort(), ['edit.json', 'operations-applied.json', 'timeline.json']);
+  const receipt = JSON.parse(readFileSync(join(out, 'operations-applied.json'), 'utf8'));
+  assert.equal(receipt.base.edl_identity ?? receipt.base?.identity ?? receipt.parent?.identity ?? identity, identity);
+  assert.equal(result.edl.identity, identityOfFile(join(out, 'edit.json')));
+  const answer = continueByOperations({ operationsFile: file, out: join(at, 'seen'), dryRun: true });
+  assert.deepEqual(answer.diff.operations.map(operation => operation.segment), ['02', '04']);
+  assert.equal(answer.base.identity, identity);
+});
+
+test('the dry run of a batch that changes nothing is an empty diff, not a refusal', t => {
+  const at = opsFolder(t), { file } = batch(at, []);
+  const answer = continueByOperations({ operationsFile: file, out: join(at, 'out'), dryRun: true });
+  assert.equal(answer.diff.empty, true);
+  assert.deepEqual(answer.diff.operations, []);
+  assert.deepEqual(answer.diff.preview.rerender, []);
+  assert.deepEqual(answer.changes, []);
+  assert.equal(existsSync(join(at, 'out')), false);
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /would change nothing/);
+});
+
+test('a dry run does not need the render limits or Workshop an apply that renders names, and checks the rest', t => {
+  const at = opsFolder(t), good = twoGoodOps(at), { file } = batch(at, good);
+  const asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, render: { workshop: WORKSHOP } }));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /render-check limits/);
+  assert.equal(continueByOperations({ operationsFile: file, out: join(at, 'out'), dryRun: true }).status, 'dry_run');
+});
+
+const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
+test('the v30 correction (operations 34) is read as it is: its dry run names the cut it changes and writes nothing', { skip: !existsSync(V34) }, t => {
+  const out = join(opsFolder(t), 'out');
+  const answer = continueByOperations({ operationsFile: V34, out, dryRun: true });
+  assert.equal(existsSync(out), false);
+  assert.equal(answer.changes.length, 15);
+  assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
+    [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
+  assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);
 });

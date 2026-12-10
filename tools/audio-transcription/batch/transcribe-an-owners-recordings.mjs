@@ -29,7 +29,7 @@
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program comes from
 //            FILES_PROGRAM, its vault reader from this computer's run-sql settings, held_value_reader), python?, model? }
-//   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
+//   KEEP: { embed_index_ids?: [descriptor ids made after keeping], entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -47,6 +47,12 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SQL_TOOL = 'tool:run-sql-in-my-database';
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const name = (value, what) => { if (!IDENT.test(String(value))) throw new Error(`${what} must be a plain lower-case name, not ${JSON.stringify(value)}.`); return value; };
+
+// The vector indexes of an owner database made after its recordings are kept: the descriptor ids its keep shape names
+// (`embed_index_ids`, DATA), so a run that kept one recording never embeds every other row of every index the database holds
+// (Dec 9 2026: 120,306 transcript-video rows had no vector, and a run that kept one recording tried to embed them all and
+// did not end). Null when the shape names none, which refreshes every index of the database.
+export const embedIndexIds = (keep, database) => { const ids = keep?.[database]?.embed_index_ids; return Array.isArray(ids) && ids.length ? ids : null; };
 
 // The statements that replace one recording's segments in the shape KEEP names (pure, tested).
 // A shape with segment.only_when { fact, in: [...] } keeps its rows only for a recording whose `kind` (the fact's value, read
@@ -414,8 +420,9 @@ export async function transcribeRecordings(input, deps = {}) {
     },
   } : undefined;
   if (!deps.skipEmbed) for (const database of new Set(jobs.map(j => j.owner_db))) {
-    const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
-    embedded.push(await keepVectorsOfRows({ cli, database, computer }, vectorHost).catch(error => ({ database, error: error.message })));
+    const keepVectors = deps.keepVectors ?? (await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs')).keepVectorsOfRows;
+    const index_ids = embedIndexIds(keep, database);
+    embedded.push(await keepVectors({ cli, database, computer, ...(index_ids ? { index_ids } : {}) }, vectorHost).catch(error => ({ database, error: error.message })));
   }
   return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes,
     ...(hardBudget ? { files_bytes_reserved: spent.reserved } : {}), budget_reached: budgetReached(),

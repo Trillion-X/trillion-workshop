@@ -48,6 +48,7 @@ import json
 import math
 import os
 import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -263,6 +264,20 @@ def draw_skeleton_mask(draw, pts, offset, scale, width):
             draw.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=255)
 
 
+def read_bound_pose(source, pose_file):
+    """Refuse stale or unrelated pose evidence before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "do-work"))
+    from estimate_pose import content_digest
+
+    track = json.loads(Path(pose_file).read_text(encoding="utf-8"))
+    video = track.get("video") if isinstance(track, dict) else None
+    if (not isinstance(video, dict) or track.get("schema") != "pose.keypoints.v1"
+            or video.get("content_digest") != content_digest(source)):
+        raise Refusal("pose track is not bound to the exact source video bytes; measure that video again")
+    return track
+
+
 def pick_track(track, track_id):
     persons = track.get("persons") or []
     if not persons:
@@ -293,9 +308,23 @@ def decode(video, folder):
 
 
 def encode(folder, rate, out):
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, str(out)], check=True)
+    """Encode privately, then publish the new local file without replacing an existing path."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # FFmpeg -n alone can exit successfully when a destination already exists.
+    # A same-directory temporary file plus an exclusive hard link makes a late
+    # collision an explicit refusal even on those FFmpeg builds.
+    fd, name = tempfile.mkstemp(prefix=".character-", suffix=".mp4", dir=out.parent)
+    os.close(fd)
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
+        try:
+            os.link(name, out)
+        except FileExistsError:
+            raise Refusal("output already exists; choose a new output path")
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 # ---------- the model ----------
@@ -365,6 +394,10 @@ def run(request):
     for key in ("source_video", "pose_track", "reference_image", "model_dir"):
         if not Path(request[key]).exists():
             raise Refusal(f"{key} not found: {request[key]}")
+    if out.exists() or out.is_symlink():
+        raise Refusal("output already exists; keep the original and derivatives and choose a new output path")
+    track = read_bound_pose(source, request["pose_track"])
+    person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
     frames = decode(source, work / "source-frames")
@@ -374,8 +407,6 @@ def run(request):
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
 
-    track = json.loads(Path(request["pose_track"]).read_text())
-    person = pick_track(track, request.get("track_id"))
     by_index = {f["i"]: f["kp"] for f in person["frames"]}
     min_conf = float(s.get("min_confidence", 0.3))
     boxes = [person_box(by_index[i], min_conf, s["box_margin"]) if i in by_index else None for i in range(n)]

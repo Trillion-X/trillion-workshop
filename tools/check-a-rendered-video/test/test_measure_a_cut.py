@@ -448,6 +448,35 @@ class BarFill(unittest.TestCase):
         self.assertEqual(measure_a_cut.bar_fill({'fill': '#20170f'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 0)
 
 
+class AtStage(unittest.TestCase):
+    """rows.stages (limits.stages of the format's render-check limits row) says, per check id, the stage it runs at; none named runs at both."""
+    CHECKS = [{'id': 'loudness'}, {'id': 'render-width'}, {'id': 'captions-follow-the-speech'}]
+    ROWS = {'stages': {'loudness': 'preview', 'render-width': 'final'}}
+
+    def test_each_stage_takes_its_checks_and_the_ones_naming_none(self):
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'preview')
+        self.assertEqual(([c['id'] for c in shown], later), (['loudness', 'captions-follow-the-speech'], ['render-width']))
+        shown, later = measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'final')
+        self.assertEqual(([c['id'] for c in shown], later), (['render-width', 'captions-follow-the-speech'], ['loudness']))
+
+    def test_no_stage_asked_runs_every_check_and_a_wrong_one_is_refused(self):
+        self.assertEqual(measure_a_cut.at_stage(self.CHECKS, self.ROWS, None), (self.CHECKS, []))
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'stage must be preview or final'):
+            measure_a_cut.at_stage(self.CHECKS, self.ROWS, 'someday')
+        with self.assertRaisesRegex(measure_a_cut.Refused, 'rows.stages must be'):
+            measure_a_cut.at_stage(self.CHECKS, {'stages': {'loudness': 'later'}}, 'final')
+
+    def test_a_run_at_a_stage_measures_only_that_stages_checks_and_names_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            request = {'cut': str(made_cut(folder)), 'rows': {**ROWS, 'stages': {'loudness': 'final', 'true-peak': 'preview'}}, 'stage': 'preview',
+                       'checks': [{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, {'row': 'loudness.tolerance_lu'}]},
+                                  {'id': 'true-peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}}]}
+            result = measure_a_cut.run(request, folder)
+        self.assertEqual([c['id'] for c in result['checks']], ['true-peak'])
+        self.assertEqual((result['stage'], result['left_for_the_other_stage']), ('preview', ['loudness']))
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -604,3 +633,76 @@ class RoomJoin(unittest.TestCase):
         check = {'id': 'room-join', 'measure': 'room_join', 'at_most': 3}
         code, r = run(self.request(check, None), self.folder / 'w4')
         self.assertIn('timeline', json.dumps(r['checks'][0]))
+
+
+class KeptAnswers(unittest.TestCase):
+    """a measured answer is kept by what it was measured from (Kept): the same cut and request reuse it, a changed cut measures again, and
+    a segment check measures only the segments whose recipe (timeline entry, edit spine, overlays and geometry in its window) changed"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+        cls.cut = made_cut(cls.folder)
+        cls.kept = cls.folder / 'kept'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measured(self, name, cut=None, timeline=TIMELINE, edit=None, checks=None):
+        req = self.folder / f'{name}.json'
+        req.write_text(json.dumps({'cut': str(cut or self.cut), 'timeline': timeline, 'spec': SPEC, 'rows': ROWS,
+                                   'checks': checks or [{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 3]},
+                                                        {'id': 'width', 'measure': 'probe', 'field': 'width', 'equals': 1080}],
+                                   'reuse': {'folder': str(self.kept / self._testMethodName)}, **({'edit': edit} if edit else {})}))
+        work = self.folder / f'{name}-work'
+        work.mkdir(exist_ok=True)
+        return run(req, work)
+
+    def test_the_same_cut_reuses_every_check_and_a_changed_cut_measures_again(self):
+        _, first = self.measured('first')
+        self.assertTrue(all('reused_from' not in c for c in first['checks']), first)
+        _, again = self.measured('again')
+        self.assertTrue(all(c.get('reused_from', '').startswith('1f:') for c in again['checks']), again)
+        self.assertEqual([c['value'] for c in again['checks']], [c['value'] for c in first['checks']])
+        other = self.folder / 'other.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(self.cut), '-af', 'volume=-6dB', '-c:v', 'copy', str(other)], check=True)
+        _, changed = self.measured('changed', cut=other)
+        self.assertTrue(all('reused_from' not in c for c in changed['checks']), 'a cut with other bytes is measured again')
+
+    def test_a_changed_limit_measures_that_check_again(self):
+        self.measured('limit-a')
+        _, got = self.measured('limit-b', checks=[{'id': 'loudness', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 3]},
+                                                  {'id': 'width', 'measure': 'probe', 'field': 'width', 'equals': 1920}])
+        self.assertIn('reused_from', got['checks'][0])
+        self.assertNotIn('reused_from', got['checks'][1])
+        self.assertFalse(got['checks'][1]['passed'])
+
+    def test_without_a_folder_or_a_work_place_nothing_is_kept(self):
+        saved = os.environ.pop('WF_WORK_PLACE', None)
+        try:
+            self.assertIsNone(measure_a_cut.Kept({'cut': str(self.cut), 'checks': []}).folder)
+        finally:
+            if saved is not None:
+                os.environ['WF_WORK_PLACE'] = saved
+
+    def test_a_segment_check_measures_only_the_segments_whose_recipe_changed(self):
+        timeline = [dict(TIMELINE[0], span='a'), dict(TIMELINE[1], span='b')]
+        edit = {'encode': {'crf': 18}, 'spine': {'segments': [{'id': 'a', 'source': 'one.mp4', 'in': 0, 'out': 2.5},
+                                                              {'id': 'b', 'source': 'two.mp4', 'in': 0, 'out': 1}]}}
+        check = [{'id': 'picture', 'measure': 'span_picture', 'at_most': 2, 'limits': {'median_L': [0, 100], 'clipped_share_max': 1, 'cast_max': 100}}]
+        _, first = self.measured('seg-first', timeline=timeline, edit=edit, checks=check)
+        self.assertIn('detail', first['checks'][0], first['checks'][0])
+        self.assertTrue(all('reused_from' not in s for s in first['checks'][0]['detail']['spans']), first)
+        changed = json.loads(json.dumps(edit))
+        changed['spine']['segments'][1]['in'] = 0.5
+        other = self.folder / 'seg-other.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(self.cut), '-c', 'copy', '-metadata', 'title=v2', str(other)], check=True)
+        _, second = self.measured('seg-second', cut=other, timeline=timeline, edit=changed, checks=check)
+        c = second['checks'][0]
+        self.assertNotIn('reused_from', c, 'the cut changed, so the whole check is measured again')
+        spans = c['detail']['spans']
+        self.assertIn('reused_from', spans[0], 'segment a\'s recipe is unchanged')
+        self.assertNotIn('reused_from', spans[1], 'segment b\'s spine changed')
+        self.assertEqual(spans[0]['median_L'], first['checks'][0]['detail']['spans'][0]['median_L'])

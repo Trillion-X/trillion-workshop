@@ -242,6 +242,13 @@ def video_window(ident, start, end, out, max_bytes):
         stream = streams[0]
         if abs(float(stream.get('start_time', 'nan'))) > 1e-6 or not math.isfinite(float(stream.get('start_time', 'nan'))):
             raise Refusal("nonzero stream start needs explicit source timeline mapping")
+        # The packet copy is written with a movie timescale of one tick of the source's own clock: the muxer's default of
+        # 1000 rounds the copy's start offset to a millisecond, so every copied time would differ from the index by a
+        # fraction of a millisecond whenever a random-access frame does not fall on one (29.97 and 59.94 frame rates).
+        time_base = Fraction(stream.get('time_base', '0'))
+        if time_base <= 0 or (1 / time_base).denominator != 1:
+            raise Refusal("source picture stream needs a time base of one over a whole number of ticks")
+        timescale = int(1 / time_base)
         packets = data.get('packets') or []
         try:
             pts = [float(p['pts_time']) for p in packets]
@@ -279,6 +286,7 @@ def video_window(ident, start, end, out, max_bytes):
                         '-fflags', '+noparse+nofillin', '-analyzeduration', '0',
                         '-probesize', '32', '-copyts', '-ss', f'{pts[first]:.9f}',
                         '-i', sparse, '-map', '0:v:0', '-c:v', 'copy',
+                        '-movie_timescale', str(timescale),
                         '-frames:v', str(len(selected)), '-an', '-sn', '-dn',
                         '-map_metadata', '-1', '-map_chapters', '-1',
                         '-avoid_negative_ts', 'disabled', packet_movie],

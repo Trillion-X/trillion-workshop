@@ -7,11 +7,14 @@
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
+import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
+import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
+import { dryRunDiff, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
@@ -331,12 +334,6 @@ function pinnedMedia(path, identity, label) {
 }
 /** A file the operation reads must be the exact bytes its identity names. */
 const pinnedFile = pinnedMedia;
-function framesPerSecond(edl) {
-  const value = edl.encode?.fps;
-  if (finite(value) && value > 0) return value;
-  const match = typeof value === 'string' && /^(\d+)\/(\d+)$/.exec(value);
-  return match && Number(match[2]) > 0 ? Number(match[1]) / Number(match[2]) : null;
-}
 function spanAt(segments, id, index) {
   if (typeof id !== 'string' || !SPAN_ID.test(id)) refuse(`ops[${index}].span must name a span id.`);
   const found = segments.flatMap((segment, k) => segment.id === id ? [k] : []);
@@ -375,11 +372,11 @@ function lengthOfSpan(segment, rate) {
 function drawCaptions(edl, captions, index, context, part = null) {
   const label = `ops[${index}].captions`;
   fields(captions, ['workshop', 'request', 'request_identity'], label);
-  if (!context?.out) refuse(`${label} needs an output folder to draw into.`);
+  if (!context?.out && !context?.dryRun) refuse(`${label} needs an output folder to draw into.`);
   const request = pinnedFile(captions.request, captions.request_identity, `${label}.request`);
   const asked = JSON.parse(readFileSync(request.path, 'utf8'));
   if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
-  const width = edl.encode?.width, length = timelineOfEdit(edl).length_s, rate = framesPerSecond(edl) ?? 30;
+  const width = edl.encode?.width, length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
   if (!finite(width) || width <= 0) refuse(`${label}: the edit has no encode.width to measure the centring against.`);
   const lines = asked.spec.events.filter(event => event?.type === 'boxed_words');
   if (!lines.length) refuse(`${label}.request.spec has no boxed_words caption.`);
@@ -396,6 +393,8 @@ function drawCaptions(edl, captions, index, context, part = null) {
   } else if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
   const renderer = join(absoluteFile(captions.workshop, `${label}.workshop`), 'tools', 'render-a-motion-graphics-overlay', 'do-work', 'render_a_motion_graphics_overlay.py');
   if (!existsSync(renderer)) refuse(`${label}: the Workshop named has no overlay renderer: ${renderer}`);
+  // A dry run has checked everything the drawing would be held to; it draws nothing, so the overlay is named by the operation that will draw it.
+  if (context.dryRun) return { overlay: { path: `(drawn by ops[${index}].captions)`, identity: null }, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, drawn: null } };
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
   const sent = { ...asked, out: join(folder, 'drawn') };
@@ -409,6 +408,37 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
+
+const SWING_CONTACT = fileURLToPath(new URL('../../track-and-compare-movement/do-work/swing_contact.py', import.meta.url));
+/** A stack's alignment: the phase (contact), the stretch [from, to] of the clip's source that holds its movement, and the pose reader's settings. */
+function alignOf(align, index) {
+  const label = `ops[${index}].align`;
+  if (!object(align)) refuse(`${label} is needed: two movements stacked are lined up at their measured contact, never by a typed start ({at: "contact", search: [from, to], pose: {python, checkpoint, ...}}).`);
+  fields(align, ['at', 'search', 'pose'], label);
+  if (align.at !== 'contact') refuse(`${label}.at must be "contact" (the phase swing_contact.py reads).`);
+  if (!(Array.isArray(align.search) && align.search.length === 2 && align.search.every(finite) && align.search[0] >= 0 && align.search[1] > align.search[0])) refuse(`${label}.search must be [from, to]: the seconds of the clip's file that hold its movement.`);
+  fields(align.pose, ['python', 'checkpoint', 'shell', 'device', 'height', 'min_speed', 'min_arc'], `${label}.pose`);
+  if (typeof align.pose.python !== 'string' || !align.pose.python || align.pose.checkpoint === undefined) refuse(`${label}.pose needs python (the interpreter with the pose model's libraries) and checkpoint (the pose model, a path or its kept row).`);
+  return align;
+}
+/** The contact of the swing in a stretch of a video, by swing_contact.py: {contact_s, length_s, by}; refuses with the reader's words. */
+function measureContact({ video, from, to, crop, pose }, label) {
+  const argv = [SWING_CONTACT, '--video', video, '--from', String(from), '--to', String(to),
+    '--checkpoint', typeof pose.checkpoint === 'string' ? pose.checkpoint : JSON.stringify(pose.checkpoint)];
+  if (crop) argv.push('--crop', `${crop.w}:${crop.h}:${crop.x}:${crop.y}`);
+  for (const key of ['shell', 'device', 'height', 'min_speed', 'min_arc']) if (pose[key] !== undefined && pose[key] !== null) argv.push(`--${key.replace('_', '-')}`, String(pose[key]));
+  const ran = spawnSync(pose.python, argv, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let answer = null;
+  try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
+  if (ran.status !== 0 || !answer?.result) refuse(`${label}: its contact could not be measured (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', video], { encoding: 'utf8' });
+  const length = Number.parseFloat(probe.stdout);
+  return { contact_s: answer.result.contact_s, fps: answer.result.fps, length_s: Number.isFinite(length) ? length : null,
+    by: { program: SWING_CONTACT, identity: identityOfFile(SWING_CONTACT), engine: answer.result.engine } };
+}
+
+// The edit's fields that change only through their own operations: the picture (spine), the sound (audio_graph) and the overlays.
+const FIELDS_OF_THEIR_OWN_OPERATIONS = ['spine', 'audio_graph', 'video_overlays'];
 
 const EDIT_OPERATIONS = {
   /** Replace a narration row's audio and the words it says. */
@@ -431,35 +461,55 @@ const EDIT_OPERATIONS = {
       return { target: { narration: context?.origin ? context.origin[op.row] : op.row }, before, after };
     },
   },
-  /** Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split. */
+  /**
+   * Stack a clip above or below a span for a range inside it: the span becomes up to three spans, the middle a vertical split.
+   * Two movements shown at once are a comparison, so the stacked clip's start is never typed: `align` names the stretch of the
+   * clip's source that holds its movement, and the contact of each (the frame its hands are fastest, track-and-compare-movement
+   * swing_contact.py, the reading check-a-rendered-video's comparison-sync measures the delivered cut by) is measured in the span's
+   * own range and in that stretch; the clip starts where its contact lands on the span's contact frame (the owner's correction, Dec 9 2026: "the
+   * bottom swing (the good one) is way ahead the contact is way earlier like it doesnt make sense").
+   */
   stack: {
-    fields: ['op', 'why', 'span', 'position', 'clip', 'own', 'from', 'to', 'weights'],
-    apply(edl, op, index) {
+    fields: ['op', 'why', 'span', 'position', 'clip', 'own', 'from', 'to', 'weights', 'align'],
+    apply(edl, op, index, context = {}) {
       const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
       if (span.kind !== 'clip' || typeof span.source !== 'string') refuse(`ops[${index}]: only a clip span can have a clip stacked on it (${op.span} is ${span.kind}).`);
       if (!['above', 'below'].includes(op.position)) refuse(`ops[${index}].position must be above or below.`);
       const cell = ['crop', 'flip', 'fit', 'grade', 'label'];
-      fields(op.clip, ['source', 'identity', 'in', 'out', ...cell], `ops[${index}].clip`);
+      fields(op.clip, ['source', 'identity', 'out', ...cell], `ops[${index}].clip`);
       if (op.own !== undefined) fields(op.own, cell, `ops[${index}].own`);
+      const align = alignOf(op.align, index);
       const media = pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
-      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const rate = declaredFramesPerSecond(edl.encode), spanIn = finite(span.in) ? span.in : 0;
       const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
       const length = counted ? counted / rate : finite(span.out) ? span.out - spanIn : null;
       if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
+      if (!rate) refuse(`ops[${index}]: the edit has no encode.fps, so a contact cannot be placed on an output frame.`);
       const from = op.from ?? 0, to = op.to ?? length;
       if (!finite(from) || !finite(to) || from < 0 || to > length + 1e-9 || to <= from) refuse(`ops[${index}] from/to must be a range inside span ${op.span} (0 to ${length} s).`);
-      if (!finite(op.clip.in) || op.clip.in < 0) refuse(`ops[${index}].clip.in must be the source second the stacked clip starts at.`);
       if (op.weights !== undefined && !(Array.isArray(op.weights) && op.weights.length === 2 && op.weights.every(w => finite(w) && w > 0))) refuse(`ops[${index}].weights must be two positive numbers.`);
       // A span that counts frames is cut on frames, so the cut keeps its length to the frame.
       const frameOf = s => counted ? Math.round(s * rate) : null;
       const timeOf = (f, s) => counted ? f / rate : s;
       const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
       if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
-      if (finite(op.clip.out) && Math.abs(op.clip.out - op.clip.in - duration) > (rate ? 1 / rate : 1e-3)) refuse(`ops[${index}].clip plays ${op.clip.out - op.clip.in} s but the stacked range is ${duration} s.`);
+      const ownSource = isAbsolute(span.source) ? span.source : resolve(process.cwd(), span.source);
+      const measure = context.measureContact ?? measureContact;
+      const ownContact = measure({ video: ownSource, from: spanIn + a, to: spanIn + b, crop: op.own?.crop, pose: align.pose }, `ops[${index}] span ${op.span}`);
+      const clipContact = measure({ video: media.path, from: align.search[0], to: align.search[1], crop: op.clip.crop, pose: align.pose }, `ops[${index}].clip`);
+      // the span's contact frame in the split, and the clip started so its contact lands on that same frame
+      const frame = Math.round((ownContact.contact_s - (spanIn + a)) * rate);
+      // on the clip's own frame grid, so the renderer starts the cell on the very frame planned and the cell keeps every frame
+      const clipFps = clipContact.fps ?? rate;
+      const clipIn = Math.round(Math.round((clipContact.contact_s - frame / rate) * clipFps) / clipFps * 1e6) / 1e6;
+      if (clipIn < 0) refuse(`ops[${index}]: the clip's contact (${clipContact.contact_s} s) is ${frame / rate} s into the split, so the clip would start before its file does; stack a range whose contact comes earlier.`);
+      if (finite(clipContact.length_s) && clipIn + duration > clipContact.length_s + 1e-6) refuse(`ops[${index}]: lined up at contact the clip plays ${clipIn} to ${clipIn + duration} s, past its file's ${clipContact.length_s} s.`);
+      if (finite(op.clip.out) && Math.abs(op.clip.out - clipIn - duration) > 1 / rate) refuse(`ops[${index}].clip.out ${op.clip.out} is not where the lined-up clip ends (${clipIn + duration} s).`);
       const own = { source: span.source, in: spanIn + a, out: spanIn + b, ...(op.own ?? {}) };
-      const inserted = { source: media.path, identity: media.identity, in: op.clip.in, out: op.clip.in + duration };
+      const inserted = { source: media.path, identity: media.identity, in: clipIn, out: Math.round((clipIn + duration) * 1e6) / 1e6 };
       for (const key of cell) if (op.clip[key] !== undefined) inserted[key] = op.clip[key];
-      const split = { id: `${span.id}:stacked`, kind: 'split', layout: 'v', duration, sources: op.position === 'above' ? [inserted, own] : [own, inserted], stacked_on: span.id };
+      const split = { id: `${span.id}:stacked`, kind: 'split', layout: 'v', duration, sources: op.position === 'above' ? [inserted, own] : [own, inserted], stacked_on: span.id,
+        alignment: { at: 'contact', output_frame: frame, span: { contact_s: ownContact.contact_s }, clip: { contact_s: clipContact.contact_s, search: align.search }, by: ownContact.by } };
       if (span.muted === true) split.muted = true;
       if (op.weights) split.weights = op.weights;
       if (counted) split.frames = toF - fromF;
@@ -474,7 +524,7 @@ const EDIT_OPERATIONS = {
       replaced.push(split);
       if (b < length - 1e-9) replaced.push(part('after', toF, counted, to, length));
       segments.splice(at, 1, ...replaced);
-      return { target: { span: span.id }, before: span, after: replaced };
+      return { target: { span: span.id }, before: span, after: replaced, aligned: split.alignment };
     },
   },
   /**
@@ -507,7 +557,7 @@ const EDIT_OPERATIONS = {
       const media = own ? null : pinnedMedia(op.clip.source, op.clip.identity, `ops[${index}].clip.source`);
       seconds(op, ['from', 'to'], index);
       seconds(op.clip, ['in'], index);
-      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const rate = declaredFramesPerSecond(edl.encode), spanIn = finite(span.in) ? span.in : 0;
       const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
       const length = lengthOfSpan(span, rate);
       if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, or in and out).`);
@@ -562,7 +612,7 @@ const EDIT_OPERATIONS = {
       Object.assign(after, { source: media.path, source_identity: media.identity });
       for (const key of ['in', 'out']) if (op[key] !== undefined) after[key] = op[key];
       if (finite(after.in) && finite(after.out) && after.out <= after.in) refuse(`ops[${index}].out must come after in.`);
-      const rate = framesPerSecond(edl);
+      const rate = declaredFramesPerSecond(edl.encode);
       if (Number.isInteger(before.frames) && rate && finite(after.in) && finite(after.out) && Math.round((after.out - after.in) * rate) !== before.frames)
         refuse(`ops[${index}]: span ${op.span} keeps its ${before.frames} frames; the new in and out play ${Math.round((after.out - after.in) * rate)}.`);
       segments[at] = after;
@@ -595,7 +645,7 @@ const EDIT_OPERATIONS = {
     fields: ['op', 'why', 'span', 'from', 'to', 'narration'],
     apply(edl, op, index, context) {
       const segments = edl.spine.segments, at = spanAt(segments, op.span, index), span = segments[at];
-      const rate = framesPerSecond(edl), spanIn = finite(span.in) ? span.in : 0;
+      const rate = declaredFramesPerSecond(edl.encode), spanIn = finite(span.in) ? span.in : 0;
       const counted = Number.isInteger(span.frames) && rate ? span.frames : null;
       const length = lengthOfSpan(span, rate);
       if (!(length > 0)) refuse(`ops[${index}]: span ${op.span} has no length (frames, duration, or in and out).`);
@@ -704,14 +754,33 @@ const EDIT_OPERATIONS = {
       return { target: { overlay: at }, before, after, overlay_identity: { before: op.was_identity ?? null, after: source.identity }, ...(drawn ? { captions: drawn.receipt } : {}) };
     },
   },
+  /**
+   * Set one top-level field of the edit to a value (null removes it): any field the edit's readers take, such as safe_zone, the
+   * rectangle media-composition's safe-zone.mjs holds text and graphics inside. The picture, sound and overlay lists change
+   * only through their own operations. The value is read by the field's own reader when the revision renders (a safe_zone that
+   * is not a rectangle inside its frame refuses there), so this operation holds no copy of any field's shape.
+   */
+  'set-edit-field': {
+    fields: ['op', 'why', 'field', 'value'],
+    apply(edl, op, index) {
+      if (typeof op.field !== 'string' || !/^[a-z][a-z0-9_]*$/.test(op.field)) refuse(`ops[${index}].field must name one top-level field of the edit (lower case words joined by _).`);
+      if (FIELDS_OF_THEIR_OWN_OPERATIONS.includes(op.field)) refuse(`ops[${index}]: the edit's ${op.field} changes only through its own operations (${EDIT_OPERATION_KINDS.filter(kind => kind !== 'set-edit-field').join(', ')}).`);
+      if (op.value === undefined) refuse(`ops[${index}] needs value: the field's new value, or null to remove it.`);
+      const had = Object.hasOwn(edl, op.field), before = had ? clone(edl[op.field]) : null;
+      if (op.value === null ? !had : had && same(edl[op.field], op.value)) refuse(`ops[${index}] changes nothing in the edit's ${op.field}.`);
+      if (op.value === null) delete edl[op.field]; else edl[op.field] = clone(op.value);
+      return { target: { field: op.field }, before, after: op.value };
+    },
+  },
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
-/** Apply operations to a copy of the edit. Pure: returns the new edit, each change, and what was carried over unchanged. */
+/** Apply operations (none, when the revision only lays looped room again) to a copy of the edit. Pure: returns the new edit, each
+ * change, and what was carried over unchanged. */
 export function applyEditOperations(base, ops, context = {}) {
   if (!object(base) || !object(base.spine) || !Array.isArray(base.spine.segments)) refuse('The prior edit must have spine.segments.');
-  if (!Array.isArray(ops) || !ops.length || ops.length > MAX_OPERATIONS) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations.`);
-  const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set();
+  if (!Array.isArray(ops) || ops.length > MAX_OPERATIONS) refuse(`ops must list at most ${MAX_OPERATIONS} operations.`);
+  const edl = clone(base), changes = [], spans = new Set(), rows = new Set(), overlays = new Set(), named = new Set();
   // origin[k] is the prior edit's index of the narration row now at k (a remove takes rows out); shifted rows only moved.
   const origin = (base.audio_graph?.narration ?? []).map((_, k) => k), shifted = new Set();
   let added = 0;
@@ -722,7 +791,8 @@ export function applyEditOperations(base, ops, context = {}) {
     if (typeof op.why !== 'string' || !op.why.trim()) refuse(`ops[${index}] needs why: the correction it carries, in words.`);
     const change = EDIT_OPERATIONS[op.op].apply(edl, op, index, ctx);
     const [seen, key, name] = change.target.span !== undefined ? [spans, change.target.span, 'span']
-      : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay'] : [rows, change.target.narration, 'narration row'];
+      : change.target.overlay !== undefined ? [overlays, change.target.overlay, 'overlay']
+      : change.target.field !== undefined ? [named, change.target.field, 'field'] : [rows, change.target.narration, 'narration row'];
     if (key !== undefined) {
       if (seen.has(key)) refuse(`${name} ${key} is named by more than one operation; give one operation each.`);
       seen.add(key);
@@ -735,11 +805,13 @@ export function applyEditOperations(base, ops, context = {}) {
     if (change.target.added) added += 1;
     changes.push({ index, op: op.op, why: op.why, ...change });
   });
-  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added }) };
+  return { edl, changes, carried_over: carriedOver(base, edl, spans, rows, overlays, { origin, shifted, added, fields: named }) };
 }
 
 /** Measure that every span, narration row and other field no operation names is the same bytes, and the spans keep their order. */
 export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved = {}) {
+  // The top-level fields a set-edit-field operation names (moved.fields); every other field must be the same bytes.
+  const named = moved.fields ?? new Set();
   const now = new Map(edl.spine.segments.map(segment => [segment.id, segment]));
   const kept = base.spine.segments.filter(segment => !spans.has(segment.id)).map(segment => {
     const identity = identityOfEntry(segment);
@@ -771,15 +843,15 @@ export function carriedOver(base, edl, spans, rows, overlays = new Set(), moved 
     if (identityOfEntry(overlaysAfter[index]) !== identity) refuse(`overlay ${index} changed though no operation names it.`);
     return [{ overlay: index, identity }];
   });
-  for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!['spine', 'audio_graph', 'video_overlays'].includes(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);
+  for (const key of new Set([...Object.keys(base), ...Object.keys(edl)])) if (!FIELDS_OF_THEIR_OWN_OPERATIONS.includes(key) && !named.has(key) && !equal(base[key], edl[key])) refuse(`the edit's ${key} changed though no operation names it.`);
   for (const key of new Set([...Object.keys(base.spine), ...Object.keys(edl.spine)])) if (key !== 'segments' && !equal(base.spine[key], edl.spine[key])) refuse(`spine.${key} changed though no operation names it.`);
   for (const key of new Set([...Object.keys(base.audio_graph ?? {}), ...Object.keys(edl.audio_graph ?? {})])) if (key !== 'narration' && !equal(base.audio_graph?.[key], edl.audio_graph?.[key])) refuse(`audio_graph.${key} changed though no operation names it.`);
-  return { spans: kept, narration, overlays: kept_overlays, fields: Object.keys(base).filter(key => !['spine', 'audio_graph', 'video_overlays'].includes(key)) };
+  return { spans: kept, narration, overlays: kept_overlays, fields: Object.keys(base).filter(key => !FIELDS_OF_THEIR_OWN_OPERATIONS.includes(key) && !named.has(key)) };
 }
 
 /** The cut's picture spans and narration placements in cut seconds, read from the edit: the timeline the edit step hands in. */
 export function timelineOfEdit(edl) {
-  const rate = framesPerSecond(edl);
+  const rate = declaredFramesPerSecond(edl.encode);
   let at = 0;
   const segments = edl.spine.segments.filter(segment => segment.hidden !== true).map(segment => {
     const dur = Number.isInteger(segment.frames) && rate ? segment.frames / rate
@@ -820,15 +892,61 @@ function renderEdit({ edl, renderer, out, final }) {
 }
 
 /**
+ * Refuse, before anything is rendered, an edit that shows a viewer something too briefly to see and understand: a freeze, a
+ * held frame, a slowed stretch or a picture laid over the cut shorter than the person's limits' `seen` minimum for its kind
+ * (standing_rule:each-shown-thing-stays-long-enough-to-understand; the person, Dec 9 2026, about a 0.4 s slowed contact and 0.4 s
+ * arrows: "no one can even tell what ... one is trying to demonstrate"). The measure is the render check's own
+ * (check-a-rendered-video `shown`, the reader its dwell check fails with), run from the same Workshop that renders, so what is
+ * refused here and what the check fails are one measure. Answers {limits: {file, identity}, shown}.
+ */
+function refuseBriefShowing({ edlPath, workshop, limits }) {
+  const checker = join(workshop, 'tools', 'check-a-rendered-video', 'do-work', 'check_a_rendered_video.py');
+  if (!existsSync(checker)) refuse(`The Workshop named to render has no render check to measure the edit with: ${checker}`);
+  const ran = spawnSync('python3', ['-I', checker, 'shown', '--edit', edlPath, '--limits', limits], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let answer = null;
+  try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { answer = null; }
+  if (!object(answer) || ![0, 1].includes(ran.status)) refuse(`The render check could not measure what ${edlPath} shows (exit ${ran.status}): ${(answer?.error ?? ran.stderr ?? '').slice(-400)}`);
+  if (ran.status === 1) {
+    const said = answer.result.short.map((t) => `${t.what} for ${t.seconds.toFixed(2)} s at ${t.at.toFixed(2)} s (a ${t.kind} needs ${t.need} s)`).join('; ');
+    refuse(`The edit shows something too briefly to see: ${said}. Hold it at least its kind's minimum (the limits' seen table), or take it out.`);
+  }
+  return { limits: { file: limits, identity: identityOfFile(limits) }, shown: answer.result.shown };
+}
+
+/**
+ * Lay again, by the cutter's one room rule, every narration row an older cutter laid as an ffmpeg aloop of a short room sample: room is
+ * filled from recorded room as long as its span, or from distinct stretches each played once, or left silent, never looped
+ * (assemble-a-plan-into-a-cut room_fill.py, the one owner; Dec 9 2026, a 0.31 s sample looped for 11.87 s read as 'hh hh hh hh' and
+ * every revision carried it on). Each such row is replaced in place by the rows that lay it again; files named relative to the edit
+ * are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when no row loops).
+ */
+function relayLoopedRoom(edl) {
+  const rows = edl.audio_graph?.narration ?? [];
+  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? ''))) return [];
+  const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
+  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify({ rows, root: process.cwd() }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (ran.status !== 0) refuse(`The looped room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-400)}`);
+  const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
+  edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
+  return answer.relaid.map(item => ({ ...item, before: rows[item.row] }));
+}
+
+/**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
- * render?: {workshop}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new edit.
+ * render?: {workshop, limits, final?}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
+ * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first.
+ *
+ * The batch is atomic: every operation is applied to a copy in memory first, and a refusal by any of them leaves nothing in `out`
+ * (a caption an earlier operation drew goes with it). With `dryRun` nothing is written at all and the answer is what the batch
+ * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
+ * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
-  if (existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
+  if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
   fields(operations, ['version', 'piece', 'kind', 'base', 'ops', 'render'], 'operations');
   if (operations.version !== 1) refuse('operations.version must be 1.');
@@ -836,9 +954,13 @@ export function continueByOperations({ operationsFile, out }) {
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
   let renderer = null;
   if (operations.render !== undefined) {
-    fields(operations.render, ['workshop', 'final'], 'operations.render');
+    fields(operations.render, ['workshop', 'limits', 'final'], 'operations.render');
     if (operations.render.final !== undefined && typeof operations.render.final !== 'boolean') refuse('operations.render.final must be true or false.');
-    renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
+    // a dry run renders nothing, so the Workshop and the limits it would render with are checked when the batch is applied for real
+    if (!dryRun) {
+      absoluteFile(operations.render.limits, 'operations.render.limits (the person\'s render-check limits: what is shown is measured against their seen minimums before it is rendered)');
+      renderer = rendererOf(operations.render.workshop, 'operations.render.workshop');
+    }
   }
   fields(operations.base, ['edl', 'edl_identity', 'cut_identity'], 'operations.base');
   absoluteFile(operations.base.edl, 'operations.base.edl');
@@ -846,7 +968,27 @@ export function continueByOperations({ operationsFile, out }) {
   if (operations.base.cut_identity !== undefined && !IDENTITY.test(operations.base.cut_identity)) refuse('operations.base.cut_identity must be a Files identity.');
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
-  const { edl, changes, carried_over } = applyEditOperations(JSON.parse(baseBytes.toString('utf8')), operations.ops, { out });
+  const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
+  let applied, room_relaid;
+  try {
+    applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
+    // after the operations, a row the prior edit looped is laid again (room_relaid names each, its row as the operations left it)
+    room_relaid = relayLoopedRoom(applied.edl);
+  } catch (error) {
+    if (!outExisted) rmSync(out, { recursive: true, force: true });
+    throw error;
+  }
+  const { edl, changes, carried_over } = applied;
+  if (dryRun) {
+    return {
+      protocol: 'cut-edit-operations-dry-run/1', status: 'dry_run', ok: true, written: false, piece: operations.piece, kind: operations.kind,
+      base: { edl: operations.base.edl, identity: baseIdentity },
+      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), room_relaid: room_relaid.map(item => item.row),
+      carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
+      diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
+    };
+  }
+  if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no looped room row in the prior edit to lay again, this revision would change nothing.`);
   mkdirSync(out, { recursive: true });
   const edlPath = join(out, 'edit.json'), edlBytes = Buffer.from(`${JSON.stringify(edl, null, 2)}\n`);
   writeFileSync(edlPath, edlBytes, { flag: 'wx' });
@@ -855,6 +997,7 @@ export function continueByOperations({ operationsFile, out }) {
   // A revision is shown as a preview (540 rows, at most 2 Mbps; grade_rule:previews-are-played-not-exported) and is not kept in Files:
   // its recipe is the edit. The full-size cut is made once, when the person accepts, by render-final (or render.final: true here).
   const final = operations.render?.final === true;
+  const seen = renderer ? refuseBriefShowing({ edlPath, workshop: operations.render.workshop, limits: operations.render.limits }) : null;
   const rendered = renderer ? renderEdit({ edl, renderer, out, final }) : null;
   const made = final && rendered ? [{ file_identity: rendered.identity, kind: operations.kind, piece: operations.piece }] : [];
   const helper = fileURLToPath(import.meta.url);
@@ -863,31 +1006,74 @@ export function continueByOperations({ operationsFile, out }) {
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, timeline, render_workshop: operations.render?.workshop ?? null, rendered, made, approved: false,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
   return { ...receipt, receipt: receiptPath };
 }
 
+const secondsNow = () => Math.round(Date.now()) / 1000;
+
 /**
- * Accept a previewed revision: render its saved edit once at the edit's own size. The input is that revision's
- * operations-applied.json; its edit is checked against the identity the receipt recorded, nothing is applied again. Writes
- * cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity, kind, piece}] for the step that keeps it.
+ * The four facts of an accept, which grade_rule:an-accepted-cut-was-rendered-once-after-accept-from-540p-previews reads and the version
+ * of the piece that was accepted carries in its note: accepted_at_s (when the person accepted), full_render_count (every full-size render
+ * of the piece up to and with this one), first_full_render_at_s (when the first of them began) and largest_review_height (the tallest
+ * picture the person looked at before accepting). They are read from the revisions' receipts, never typed: a revision whose render was
+ * a preview counts its measured height; one rendered full size counts as a full render at its own time.
+ */
+export function acceptFacts({ receipts, acceptedAtS, thisRenderAtS }) {
+  const previews = receipts.filter(receipt => receipt.rendered?.role === 'preview');
+  const full = receipts.filter(receipt => receipt.rendered?.role === 'final').map(receipt => Date.parse(receipt.applied_at) / 1000);
+  return {
+    accepted_at_s: acceptedAtS,
+    full_render_count: full.length + 1,
+    first_full_render_at_s: Math.min(...full, thisRenderAtS),
+    largest_review_height: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+  };
+}
+
+/**
+ * Accept a previewed revision: render its saved edit once at the edit's own size. The job is that revision's operations-applied.json,
+ * or {version: 1, receipt, reviewed?: [every earlier revision's operations-applied.json the person looked at], accepted_at_s?} (when the
+ * person accepted, in seconds; default the moment this render is asked for). The revision's edit is checked against the identity its
+ * receipt recorded, nothing is applied again. Writes cut.mp4 and final-rendered.json (cut-render-final/1) with made [{file_identity,
+ * kind, piece}] for the step that keeps it, and `accept` (acceptFacts) for the note of the accepted version.
  */
 export function renderFinalOfRevision({ receiptFile, out }) {
   absoluteFile(receiptFile, 'the revision receipt');
   absoluteFile(out, 'the output folder');
   const finalPath = join(out, 'final-rendered.json');
   if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const asked = JSON.parse(readFileSync(receiptFile, 'utf8'));
+  let acceptedAtS = null, reviewedFiles = [];
+  if (asked.protocol !== 'cut-edit-operations/1') {
+    fields(asked, ['version', 'receipt', 'reviewed', 'accepted_at_s'], 'the accept job');
+    if (asked.version !== 1) refuse('The accept job version must be 1.');
+    receiptFile = absoluteFile(asked.receipt, 'the accept job receipt');
+    reviewedFiles = (asked.reviewed ?? []).map((file, at) => absoluteFile(file, `the accept job reviewed[${at}]`));
+    if (asked.accepted_at_s !== undefined && !(Number.isFinite(asked.accepted_at_s) && asked.accepted_at_s > 0)) refuse('accepted_at_s must be the seconds the person accepted at.');
+    acceptedAtS = asked.accepted_at_s ?? null;
+  }
   const raw = readFileSync(receiptFile), receipt = JSON.parse(raw.toString('utf8'));
   if (receipt.protocol !== 'cut-edit-operations/1' || !object(receipt.edl) || typeof receipt.render_workshop !== 'string') refuse('The file is not a revision receipt that named a Workshop to render with.');
   const edlBytes = readFileSync(receipt.edl.file), edlIdentity = makeHashCodeHexFromBytes(edlBytes);
   if (edlIdentity !== receipt.edl.identity) refuse(`The revision's edit changed: ${receipt.edl.file} is ${edlIdentity}, not ${receipt.edl.identity}.`);
+  if (!object(receipt.render_limits) || typeof receipt.render_limits.file !== 'string') refuse('The revision receipt names no render_limits: its edit was never measured against the seen minimums, so it is not rendered.');
+  refuseBriefShowing({ edlPath: receipt.edl.file, workshop: receipt.render_workshop, limits: receipt.render_limits.file });
+  const reviewed = [...new Set([receiptFile, ...reviewedFiles])].map(file => {
+    const held = JSON.parse(readFileSync(file, 'utf8'));
+    if (held.protocol !== 'cut-edit-operations/1' || held.piece !== receipt.piece) refuse(`${file} is not a revision receipt of the piece ${receipt.piece}.`);
+    return held;
+  });
+  const thisRenderAtS = secondsNow();
+  if (acceptedAtS !== null && acceptedAtS > thisRenderAtS) refuse('accepted_at_s is later than now: the person cannot have accepted after this render was asked for.');
   mkdirSync(out, { recursive: true });
   const rendered = renderEdit({ edl: JSON.parse(edlBytes.toString('utf8')), renderer: rendererOf(receipt.render_workshop, 'the receipt render_workshop'), out, final: true });
   const result = {
     protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: receipt.piece, kind: receipt.kind,
     revision: { receipt: receiptFile, identity: makeHashCodeHexFromBytes(raw) }, edl: receipt.edl, rendered,
+    accept: acceptFacts({ receipts: reviewed, acceptedAtS: acceptedAtS ?? thisRenderAtS, thisRenderAtS }),
     made: [{ file_identity: rendered.identity, kind: receipt.kind, piece: receipt.piece }], approved: false,
   };
   writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
@@ -897,9 +1083,10 @@ export function renderFinalOfRevision({ receiptFile, out }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
-    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations', 'render-final'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations|render-final]');
+    if (![4, 6].includes(args.length) || args[0] !== '--settings' || args[2] !== '--out' || (args.length === 6 && (args[4] !== '--phase' || !['prepare', 'inspect-companions', 'repair-companions', 'apply-operations', 'dry-run-operations', 'render-final'].includes(args[5])))) refuse('Usage: prepare-revision.mjs --settings OWNER_REVISION_JSON|OPERATIONS_JSON --out NEW_REPORT_FOLDER [--phase prepare|inspect-companions|repair-companions|apply-operations|dry-run-operations|render-final]');
     const options = { settingsFile: resolve(args[1]), out: resolve(args[3]) };
     const result = args[5] === 'apply-operations' ? continueByOperations({ operationsFile: options.settingsFile, out: options.out })
+      : args[5] === 'dry-run-operations' ? continueByOperations({ operationsFile: options.settingsFile, out: options.out, dryRun: true })
       : args[5] === 'render-final' ? renderFinalOfRevision({ receiptFile: options.settingsFile, out: options.out })
       : args.length === 4 || args[5] === 'prepare' ? prepareRevision(options) : revisionCompanions({ ...options, repair: args[5] === 'repair-companions' });
     console.log(JSON.stringify({ result }));

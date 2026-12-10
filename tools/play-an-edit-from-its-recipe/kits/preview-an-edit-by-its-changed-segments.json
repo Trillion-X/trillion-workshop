@@ -1,0 +1,52 @@
+{
+  "drafted_from": "do-work/preview-an-edit-by-its-changed-segments programs, README.md and test/recipe.test.mjs",
+  "start_here": "Say to your AI: \"Make a small preview of film/edit.json in film/cache, and tell me which segments you had to render.\" It runs the preview, reads segments_rendered and gives you the file.",
+  "lists": [],
+  "no_lists_because": "It reads an edit file and writes preview files into a cache folder; it names no list of yours.",
+  "workflows": [],
+  "tools": [
+    "tool:preview-an-edit-by-its-changed-segments",
+    "tool:play-an-edit-from-its-recipe"
+  ],
+  "instructions": [
+    "1. Choose the edit file (edit.json) and one cache folder for the film; give the same cache folder every time.",
+    "2. Run the tool with --edit and --cache, and --parent with the edit this one continues when there is one.",
+    "3. Read segments_rendered and segments_reused: only the changed segments are made, and the answer names them.",
+    "4. Hand over the file named in out, and say it is a 540p preview without the caption and label layers; the full size is made once, when the person accepts.",
+    "5. Before a new version is kept, ask what it would do: run the tool with --dry-run true, --edit the new edit and --parent the head (and --cache, to be exact). Nothing is rendered or written. Read operations (each with its time range and the fields that differ), preview.rerender (the segments that would render again) and empty (true when nothing differs), and tell the person before keeping the version."
+  ],
+  "worked_examples": [
+    {
+      "title": "A second version renders only what changed",
+      "ask": "Make a small preview of film/v2/edit.json from film/v1/edit.json and say what you rendered.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:preview-an-edit-by-its-changed-segments"
+          }
+        }
+      },
+      "given": "A 12-segment edit whose parent has 16 segments: 4 segments were removed, 3 moved and 5 changed.",
+      "hands_back": "segments 12, segments_rendered 5, segments_reused 7, bytes 1084166, mbps 0.25, and a version listing the 4 removed, 3 moved and 5 changed segments."
+    },
+    {
+      "title": "A dry run names the cuts a new version changes, and renders nothing",
+      "ask": "Before you keep film/v3/edit.json, tell me what it changes from film/v2/edit.json.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:preview-an-edit-by-its-changed-segments"
+          }
+        }
+      },
+      "given": "A 10-segment edit whose head has 12: the opening clip and the next one were trimmed, three segments (02:before, 02:cut-away, 02:after) became one (02), and 04b:after became 04c.",
+      "hands_back": "operations: change-segment v23-opening-a:after (3 to 4.4 s became 3 to 5.07 s; in 3 to 1.9, out 4.4 to 3.97, frames 42 to 62), change-segment v23-opening-b (5.07 to 6.8 s; in 0 to 0.67, frames 72 to 52), add-segment 02 (6.8 to 11.83 s) and 04c (16.9 to 17.67 s), remove-segment 02:before, 02:cut-away, 02:after and 04b:after; preview.rerender 4 segments, reused 6; nothing rendered."
+    }
+  ]
+}

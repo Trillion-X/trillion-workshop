@@ -1,0 +1,67 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "edit_keep_records_the_cut_on_the_piece_history",
+  "why": "Each cut keep minted its own thing named by its bytes, so the piece had no one line and edit#prior-cut could read an older cut (v25 reopened v23). edit#keep now keeps the cut as the next version of the piece's project thing, made from the head edit#prior-cut read; a stale head is refused with the head named and nothing written (One History plan V2, Dec 9 2026; keep-a-thing takes version_parent, version_set and version_note since Workshop PR 667).",
+  "steps": [
+    {
+      "inside": "workflow:make-one-piece-edit",
+      "step": "edit#keep",
+      "original_step_sha256": "7f9ac3df7aecad117e4b5fbc3c6b8abf4ac848f64d7d97985042d1314512edea",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "s gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks.",
+          "text_after": "s gone. A cut that cannot be kept fails this step in the keeper's words, so nothing unkept reaches review or the checks. When the run names its piece (input.piece_id), the cut is not a thing of its own: it is kept as the next version of the piece's project thing (project_folder:PIECE_ID, main ref) through workflow:keep-a-thing with facts.version_parent the head edit#prior-cut read (null for a piece with no history yet), facts.version_set the places of content.files it changes (src/rebuild/timeline/edit.json and each recipe file and the cut by identity) and facts.version_note naming the run and step; when main has moved on from that head the keep is refused naming the head, nothing is written, and this step fails so the cut is made again from the head."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "piece_id"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "from": "input",
+              "path": "piece_id"
+            },
+            "omit_if_missing": true
+          }
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "stdin",
+            "transform",
+            "0",
+            "args",
+            "values",
+            "0",
+            "prior"
+          ],
+          "value_after": {
+            "$kind": "binding",
+            "select": {
+              "key": "edit#prior-cut",
+              "from": "steps",
+              "path": "output.prior"
+            },
+            "omit_if_missing": true
+          }
+        }
+      ],
+      "corrected_step_sha256": "f00bd02bbb358453b3a915ff1e20cd747ea992debea6c6b8a28cfe271da58b09"
+    }
+  ]
+}

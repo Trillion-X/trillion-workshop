@@ -34,7 +34,8 @@ when, is the edit's data, not pixels. The face part of it (`face_marks_max` 0) i
 - The clean picture: a video, same size and frame rate as the layers.
 - The layers: each an alpha video (its alpha is the layer, e.g. qtrle or ProRes 4444 with alpha) or a mask video
   (white = layer). A layer whose size differs from the clean picture is refused, never scaled.
-- The platform ids, and the two law rows and the platform_safe_zones rows, read from files (`rows` fetches them from the
+- The platform ids, and the two law rows and the safe_zone rows (things, kind safe_zone: one per platform and placement with its
+  sources; `all-vertical-platforms` is the strictest edge of all of them), read from files (`rows` fetches them from the
   held database; the tool never has a zone or a bar written in its code).
 - Person detection settings (`person`): the segmentation model, the pose model, `person_conf`, `keypoint_conf`,
   `face_pad_ratio`, `imgsz`, `device`.
@@ -83,7 +84,7 @@ taskpolicy -b nice -n 20 python3 tools/measure-graphics-on-the-person/do-work/me
   "layers": {"graphics": "x-graphics.mov", "captions": "x-captions.mov", "pose": "x-pose.mov"},
   "out": "run-folder",
   "platforms": ["instagram-reels", "tiktok", "youtube-shorts"],
-  "zones_file": "DIR/platform_safe_zones.json",
+  "zones_file": "DIR/safe_zones.json",
   "laws_file": "DIR/video_style_laws.json",
   "person": {"person_conf": 0.25, "keypoint_conf": 0.3, "face_pad_ratio": 0.6, "imgsz": 960, "device": "mps",
              "seg_model": "/path/yolo11n-seg.pt", "pose_model": "/path/yolo11x-pose.pt"},
@@ -102,7 +103,7 @@ series in `measured`, the bar and zone rows in `bar`, the run folder in `evidenc
 A renderer analyses its clean picture once (`analyze --clean CLEAN --out DIR ...`), then asks where a graphic may go:
 
 ```
-python3 do-work/measure_graphics_on_the_person.py free-regions --out DIR --zones-file DIR/platform_safe_zones.json \
+python3 do-work/measure_graphics_on_the_person.py free-regions --out DIR --zones-file DIR/safe_zones.json \
     --platform instagram-reels --margin 24 --t 2.0
 python3 do-work/measure_graphics_on_the_person.py free-regions --out DIR ... --span 0:29
 ```
@@ -113,7 +114,7 @@ platform's safe rectangle minus the person and face masks dilated by `--margin` 
 the rectangles and measure the result with `measure` to confirm.
 
 From Python: `from measure_graphics import free`, then `free.free_regions(out_dir, frame, zone_row, margin_px)` or
-`free.free_regions_span(out_dir, first, last, zone_row, margin_px)`; `zone_row` is one `platform_safe_zones` row.
+`free.free_regions_span(out_dir, first, last, zone_row, margin_px)`; `zone_row` is one safe_zone row as `rows` writes it.
 
 ## Tests
 

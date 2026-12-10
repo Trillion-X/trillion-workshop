@@ -1,0 +1,279 @@
+/**
+ * file: tools/play-an-edit-from-its-recipe/do-work/recipe.mjs
+ *
+ * PURPOSE: The one reading of an edit (edit.json, the EDL the compositor renders) that the live player and the segment
+ * cache both use, so they can never disagree about what a segment is. Pure apart from reading file sizes: it renders
+ * nothing and writes nothing.
+ *
+ * - segmentKeys: each spine segment's key, the BLAKE3 identity of its own recipe (the segment, the preview encode, and
+ *   the size and time of every file the segment names). A segment whose recipe did not change keeps its key.
+ * - diffEdits: what changed between a parent edit and its child, named by segment id, as operations.
+ * - mediaOf: the layer files (images, caption layers) an edit names, resolved to one path.
+ * - playPlan: the edit as the player shows it: the segment list and the layers over the picture.
+ */
+import { existsSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
+import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
+
+/** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
+export function searchFolders(editFile, root) {
+  return [...new Set([root, dirname(editFile), dirname(dirname(editFile))].filter(Boolean).map(folder => resolve(folder)))];
+}
+
+const isUrl = text => /^https?:\/\//.test(text);
+
+/**
+ * One resolver for every path an edit names: a name the Files road serves (`remote`: name -> {identity, url}) as its stream
+ * address, an absolute path as it is, a relative one in the first folder that holds it. `identityOf(name)` is the Files
+ * identity of a remote name, so a recipe key follows the bytes and not the address.
+ */
+export function pathResolver(editFile, root, remote = null) {
+  const folders = searchFolders(editFile, root);
+  const resolveName = name => {
+    if (typeof name !== 'string' || !name) return null;
+    if (remote?.get(name)?.url) return remote.get(name).url;
+    if (isAbsolute(name)) return existsSync(name) ? name : null;
+    for (const folder of folders) if (existsSync(join(folder, name))) return join(folder, name);
+    return null;
+  };
+  resolveName.identityOf = name => remote?.get(name)?.identity ?? null;
+  resolveName.remote = remote;
+  return resolveName;
+}
+
+/** The value with every name the Files road serves replaced by its stream address, so a renderer reads the bytes where they are. */
+export function withStreamAddresses(value, resolveFile) {
+  const remote = resolveFile.remote;
+  if (!remote || remote.size === 0) return value;
+  const walk = item => {
+    if (typeof item === 'string') return remote.get(item)?.url ?? item;
+    if (Array.isArray(item)) return item.map(walk);
+    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, inner]) => [key, walk(inner)]));
+    return item;
+  };
+  return walk(value);
+}
+
+/** The file names inside a grade filter text (`lut3d=file=a.cube,...`). */
+function gradeFiles(grade) {
+  return typeof grade === 'string' ? [...grade.matchAll(/file=([^,:\s]+)/g)].map(match => match[1]) : [];
+}
+
+/** Every string in `value` that names a file, in reading order. */
+function namedFiles(value, resolveFile, found = []) {
+  if (typeof value === 'string') {
+    const direct = resolveFile(value);
+    if (direct && (isUrl(direct) || statSync(direct).isFile())) found.push([value, direct]);
+    for (const file of gradeFiles(value)) {
+      const path = resolveFile(file);
+      if (path) found.push([file, path]);
+    }
+  } else if (Array.isArray(value)) value.forEach(item => namedFiles(item, resolveFile, found));
+  else if (value && typeof value === 'object') Object.values(value).forEach(item => namedFiles(item, resolveFile, found));
+  return found;
+}
+
+/** A file as the recipe knows it: its name in the edit and its Files identity, or else its size and its time; never its bytes. */
+function fingerprint([name, path], resolveFile) {
+  const identity = resolveFile.identityOf?.(name);
+  if (identity) return { name, identity };
+  const stat = statSync(path);
+  return { name, bytes: stat.size, modified_ms: Math.round(stat.mtimeMs) };
+}
+
+/** The encode every segment of a preview is rendered with: the edit's own, at the preview size and rate. */
+export function previewEdit(edl, previewEncode) {
+  const own = edl.encode ?? {};
+  const { target_bitrate: _rate, quality: _quality, bit_depth: _depth, ...kept } = own;
+  const encode = previewEncode(own.width ?? 1080, own.height ?? 1920);
+  return { ...edl, encode: { ...kept, ...encode, deterministic: false, video_encoder: 'libx264', preset: 'veryfast' } };
+}
+
+/** The recipe of one segment: what a render of that segment alone depends on. */
+export function segmentRecipe(edl, segment, resolveFile) {
+  return {
+    protocol: 'segment-picture/1',
+    segment,
+    encode: edl.encode,
+    files: namedFiles(segment, resolveFile).map(entry => fingerprint(entry, resolveFile)),
+  };
+}
+
+/** Each spine segment with its key. */
+export function segmentKeys(edl, resolveFile) {
+  return (edl.spine?.segments ?? []).map((segment, index) => ({
+    index,
+    id: segment.id,
+    key: makeHashCodeHexFromJson(segmentRecipe(edl, segment, resolveFile)),
+  }));
+}
+
+/**
+ * The operations that turn the parent edit into the child edit, per segment id and per layer. A segment is moved only when
+ * its place among the segments both edits hold changed; one that only shifted because another segment was added or removed
+ * before it is not moved.
+ */
+export function diffEdits(parent, child, resolveFile) {
+  const before = new Map(segmentKeys(parent, resolveFile).map(item => [item.id, item]));
+  const after = segmentKeys(child, resolveFile);
+  const rankAmongKept = (items, other) => new Map(items.filter(item => other.has(item.id)).map((item, rank) => [item.id, rank]));
+  const rankBefore = rankAmongKept([...before.values()], new Set(after.map(item => item.id)));
+  const rankAfter = rankAmongKept(after, before);
+  const operations = [];
+  const kept = new Set();
+  for (const item of after) {
+    const old = before.get(item.id);
+    if (!old) operations.push({ op: 'add-segment', segment: item.id, at: item.index });
+    else {
+      kept.add(item.id);
+      if (old.key !== item.key) operations.push({ op: 'change-segment', segment: item.id, from_key: old.key, to_key: item.key });
+      else if (rankBefore.get(item.id) !== rankAfter.get(item.id)) operations.push({ op: 'move-segment', segment: item.id, from: old.index, to: item.index });
+    }
+  }
+  for (const [id, old] of before) if (!kept.has(id)) operations.push({ op: 'remove-segment', segment: id, was_at: old.index });
+  for (const layer of ['image_overlays', 'video_overlays', 'audio_graph']) {
+    const same = makeHashCodeHexFromJson(withFiles(parent[layer] ?? null, resolveFile)) === makeHashCodeHexFromJson(withFiles(child[layer] ?? null, resolveFile));
+    if (!same) operations.push({ op: 'change-layer', layer });
+  }
+  return operations;
+}
+
+/** A layer with the size and time of every file it names, so a replaced file shows as a change though its name stayed. */
+function withFiles(layer, resolveFile) {
+  return { layer, files: namedFiles(layer, resolveFile).map(entry => fingerprint(entry, resolveFile)) };
+}
+
+/** The file name a rendered preview segment is kept under in the cache: the one place that names it. */
+export function cacheFileOf(key) {
+  return `${key.replace(':', '-')}.mp4`;
+}
+
+const isScalar = value => value === null || typeof value !== 'object';
+const sameJson = (a, b) => makeHashCodeHexFromJson(a ?? null) === makeHashCodeHexFromJson(b ?? null);
+
+/** Every difference between two values as dotted paths: scalars with both values, objects only named. At most `limit` paths. */
+function changedFields(from, to, path = '', found = [], limit = 12) {
+  if (found.length >= limit) return found;
+  if (isScalar(from) || isScalar(to) || Array.isArray(from) !== Array.isArray(to)) {
+    if (!sameJson(from, to)) found.push({ field: path, from: isScalar(from) ? from ?? null : 'object', to: isScalar(to) ? to ?? null : 'object' });
+    return found;
+  }
+  const names = Array.isArray(from) ? [...Array(Math.max(from.length, to.length)).keys()] : [...new Set([...Object.keys(from), ...Object.keys(to)])];
+  for (const name of names) changedFields(from[name], to[name], path ? `${path}.${name}` : String(name), found, limit);
+  return found;
+}
+
+/** The name an item of a layer goes by, so an edited item is found again: its id or the file it names, else its place. */
+function layerItemName(item, index) {
+  return item?.id ?? item?.image_path ?? item?.source_path ?? item?.artifact ?? `#${index}`;
+}
+
+/** Which items of a layer (a list, or an object of lists such as the audio graph) were added, removed or changed. */
+function layerItems(parentLayer, childLayer) {
+  const groups = layer => (Array.isArray(layer) ? { items: layer } : { ...(layer ?? {}) });
+  const before = groups(parentLayer);
+  const after = groups(childLayer);
+  const changes = [];
+  for (const group of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const old = before[group];
+    const now = after[group];
+    if (!Array.isArray(old) || !Array.isArray(now)) {
+      if (!sameJson(old, now)) changes.push({ item: group, change: 'changed' });
+      continue;
+    }
+    const was = new Map(old.map((item, index) => [layerItemName(item, index), item]));
+    const is = new Map(now.map((item, index) => [layerItemName(item, index), item]));
+    for (const [name, item] of is) {
+      if (!was.has(name)) changes.push({ item: `${group}:${name}`, change: 'added' });
+      else if (!sameJson(was.get(name), item)) changes.push({ item: `${group}:${name}`, change: 'changed', fields: changedFields(was.get(name), item) });
+    }
+    for (const name of was.keys()) if (!is.has(name)) changes.push({ item: `${group}:${name}`, change: 'removed' });
+  }
+  return changes;
+}
+
+const range = cut => ({ start: cut.start, end: cut.end });
+
+/**
+ * What keeping `child` as the next version of `parent` would do, before anything is kept or rendered: the operations
+ * (add, remove, move or change a segment, change a layer), each with the time range it covers on the timeline of the edit
+ * that holds it and, for a change, the fields that differ; and which preview segments would render again. `cached` is the
+ * set of segment keys already in the preview cache; left out, the parent's own keys are taken as cached (its preview was
+ * played). Pure: it renders nothing and writes nothing.
+ */
+export function dryRunDiff(parent, child, resolveFile, previewEncode, cached = null) {
+  const parentPreview = previewEdit(parent, previewEncode);
+  const childPreview = previewEdit(child, previewEncode);
+  const before = cutsOf(parent);
+  const after = cutsOf(child);
+  const parentCuts = new Map(before.cuts.map(cut => [cut.id, cut]));
+  const childCuts = new Map(after.cuts.map(cut => [cut.id, cut]));
+  const parentSegments = new Map((parent.spine?.segments ?? []).map(segment => [segment.id, segment]));
+  const childSegments = new Map((child.spine?.segments ?? []).map(segment => [segment.id, segment]));
+  const operations = diffEdits(parentPreview, childPreview, resolveFile).map(operation => {
+    const was = parentCuts.get(operation.segment);
+    const now = childCuts.get(operation.segment);
+    if (operation.op === 'add-segment') return { ...operation, in_child: range(now), sources: now.sources };
+    if (operation.op === 'remove-segment') return { ...operation, in_parent: range(was), sources: was.sources };
+    if (operation.op === 'move-segment') return { ...operation, in_parent: range(was), in_child: range(now) };
+    if (operation.op === 'change-segment') {
+      return { ...operation, in_parent: range(was), in_child: range(now), fields: changedFields(parentSegments.get(operation.segment), childSegments.get(operation.segment)) };
+    }
+    return { ...operation, items: layerItems(parent[operation.layer], child[operation.layer]) };
+  });
+  const keys = segmentKeys(childPreview, resolveFile);
+  const known = cached ?? new Set(segmentKeys(parentPreview, resolveFile).map(item => item.key));
+  const rerender = keys.filter(item => !known.has(item.key));
+  return {
+    protocol: 'edit-dry-run/1',
+    empty: operations.length === 0,
+    seconds: { parent: before.seconds, child: after.seconds },
+    segments: { parent: before.cuts.length, child: after.cuts.length },
+    operations,
+    preview: {
+      cache: cached ? 'read' : 'assumed to hold the parent edit',
+      rerender: rerender.map(item => ({ id: item.id, key: item.key, ...range(childCuts.get(item.id)) })),
+      reused: keys.length - rerender.length,
+    },
+  };
+}
+
+/** Every layer file the edit names for the player: still images and overlay layers. */
+export function mediaOf(edl, resolveFile) {
+  const names = new Set();
+  for (const image of edl.image_overlays ?? []) if (image.image_path) names.add(image.image_path);
+  for (const overlay of edl.video_overlays ?? []) if (overlay.source_path) names.add(overlay.source_path);
+  return [...names].map(name => ({ name, path: resolveFile(name) }));
+}
+
+/** The size and time of every file a value names, for a key that follows the files as well as the words. */
+export function namedFileFingerprints(value, resolveFile) {
+  return namedFiles(value, resolveFile).map(entry => fingerprint(entry, resolveFile));
+}
+
+/**
+ * The edit as the player shows it: the segment list on one timeline (what each is, where it starts, what changed since
+ * the parent) and the layers drawn over the picture. The picture and the narration are one file, the joined preview, so
+ * they share one clock. `mediaId(name)` gives the address the player fetches a layer file from.
+ */
+export function playPlan(edl, mediaId, diff = []) {
+  const fps = framesPerSecond(edl.encode);
+  const changed = new Map(diff.filter(item => item.segment).map(item => [item.segment, item.op]));
+  let start = 0;
+  const segments = (edl.spine?.segments ?? []).map(segment => {
+    const seconds = secondsOf(segment, fps);
+    const row = { id: segment.id, kind: segment.kind, start, seconds, change: changed.get(segment.id) ?? null };
+    start += seconds;
+    return row;
+  });
+  return {
+    width: edl.encode?.width ?? 1080,
+    height: edl.encode?.height ?? 1920,
+    seconds: start,
+    segments,
+    removed: diff.filter(item => item.op === 'remove-segment').map(item => item.segment),
+    images: (edl.image_overlays ?? []).filter(image => mediaId(image.image_path)).map(image => ({ media: mediaId(image.image_path), x: image.x ?? 0, y: image.y ?? 0, w: image.width ?? null, start: image.start ?? 0, end: image.end ?? start })),
+    overlays: (edl.video_overlays ?? []).filter(row => row.source_path && mediaId(row.source_path)).map(row => ({ media: mediaId(row.source_path), start: row.start ?? 0 })),
+  };
+}

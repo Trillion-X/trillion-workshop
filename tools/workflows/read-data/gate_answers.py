@@ -1,8 +1,8 @@
 """The answers to a checklist and the gate over them.
 
-Answers are rows in an append-only file in the piece (`{ check_id, option_id, answer, evidence, by, at, file_pins, definition_pin, check_pin }`); the newest row for a
-check and item stands. A row pins the canonical BLAKE3 identity of the exact checklist definition and of the files it judged, so a row on changed criteria
-or other bytes is stale. Checks that a checker answers (a measuring tool, a gate) count only on that checker's own rows, and only when the row carries the
+Answers are rows in an append-only file in the piece (`{ check_id, option_id, answer, evidence, by, at, file_pins, definition_pin, check_pin, version }`); the newest row
+for a check and item stands. A row pins the canonical BLAKE3 identity of the exact checklist definition and of the files it judged, and the version of the piece
+it judged when the piece names one (piece.header.version_field), so a row on changed criteria, other bytes or another version is stale. Checks that a checker answers (a measuring tool, a gate) count only on that checker's own rows, and only when the row carries the
 reviewed checker pin that produced it. The gate says which routed required checks of the chosen stages still lack a current passing row.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from gate_library import Library, blake3_of, now, phase_check_id, read_json
-from gate_pieces import config_value, file_pins, header_tags, item_files, parse_header, route_applies, routing
+from gate_pieces import config_value, file_pins, header_tags, item_files, parse_header, piece_version, route_applies, routing
 
 
 
@@ -155,6 +155,9 @@ def record_answer(lib: Library, piece: Path, check_id: str, answer: str, evidenc
     row = {'check_id': check_id, 'option_id': option, 'answer': answer, 'evidence': evidence.strip(), 'by': by.strip(), 'at': now(),
            'definition_pin': definition_pin(check),
            'file_pins': file_pins(lib, piece, item_files(lib, piece, covered))}
+    version = piece_version(lib, piece)
+    if version:
+        row['version'] = version
     if machine:
         row['check_pin'] = check_pin
     with answers_file(lib, piece).open('a', encoding='utf-8') as f:
@@ -175,10 +178,14 @@ def answer_command(lib: Library, piece: Path, check: dict, option: str | None) -
 # --------------------------------------------------------------------------- staleness
 
 def stale_reason(row: dict, covered: list[str], files: dict[str, list[Path]], pins: dict[str, str],
-                 current_definition_pin: str | None = None) -> str | None:
+                 current_definition_pin: str | None = None, current_version: str | None = None) -> str | None:
     """Why a row no longer answers for the files it covers (a per-item row its item, a piece-level row every item it routes to), or None.
     A row carries the BLAKE3 definition pin of the exact check and the file pins it judged: a changed or absent definition pin, or a covered file whose
-    bytes differ, makes it stale. A row written before file pins existed is judged by time: recorded before a covered file last changed."""
+    bytes differ, makes it stale. A row carries the version of the piece it judged when the piece names one; a row of another version (or of none, once the
+    piece names one) is stale, so a check of an older version never passes the piece's current one, even on equal bytes. A row written before file pins
+    existed is judged by time: recorded before a covered file last changed."""
+    if row.get('version') != current_version:
+        return f'answered for version {row.get("version") or "(none named)"}, and the piece is version {current_version or "(none named)"}: re-check this version'
     if current_definition_pin is not None and row.get('definition_pin') != current_definition_pin:
         return ('has no check-definition pin' if row.get('definition_pin') is None else 'has a different check-definition pin') + ': re-review the current criterion'
     judged = row.get('file_pins')
@@ -270,6 +277,7 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
     # Piece-level rows describe the whole offered piece. Even with no explicit option, bind them to all current item bytes.
     files = item_files(lib, piece, options or all_options)
     pins = file_pins(lib, piece, files)
+    version = piece_version(lib, piece)
     every_id = {c['id'] for s in doc['stages'] for c in s['checks']}
     later = {phase_check_id(x, every_id) for x in doc['publish_phase'] + doc['after_phase']}
     answers = read_answers(lib, piece)
@@ -308,7 +316,7 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
                 if c.get('library_application', {}).get('disposition') == 'held':
                     item['held_until'] = c['library_application']['held_until']
                     row = None
-                why_stale = stale_reason(row, [opt] if opt else routed, files, pins, definition_pin(c)) if row is not None else None
+                why_stale = stale_reason(row, [opt] if opt else routed, files, pins, definition_pin(c), version) if row is not None else None
                 if why_stale:
                     item['stale'] = why_stale
                     row = None
@@ -355,7 +363,7 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
     if missing_library_checks:
         problems.append(f'Expected library application checks were not evaluated: {", ".join(missing_library_checks)}; check stage, routes and item scope.')
     must_scope_missing = [c for c in per_option_skipped if any(c == x['id'] and x['must'] for s in doc['stages'] if s['id'] in stages for x in s['checks'])]
-    return {'all_passed': not (problems or unanswered or failed or must_scope_missing), 'per_option_rule_checks_routed': rule_checks_routed, 'piece': str(piece), 'stages': stages, 'options': options,
+    return {'all_passed': not (problems or unanswered or failed or must_scope_missing), 'per_option_rule_checks_routed': rule_checks_routed, 'piece': str(piece), 'version': version, 'stages': stages, 'options': options,
             'at': at, 'tags': sorted(tags), 'flags_unknown': flags_unknown, 'investigation_started': started, 'problems': problems,
             'unanswered_must': unanswered, 'failed_must': failed, 'waits_for_person_picked_design': waits_for_person, 'advisory': advisory,
             'waits_for_a_later_stage': carried,

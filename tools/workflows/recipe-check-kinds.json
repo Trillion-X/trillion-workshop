@@ -813,6 +813,65 @@
       }
     },
     {
+      "kind": "equals-in-order",
+      "meaning": "The values at path are exactly the values listed in values: the same values, in the same order and number (an object or a single value at path is the one value listed). For an answer whose order and count are the point, such as the outcome of each change in a prove step; covers only asks that each listed value appears, so a covers rule whose one value is a whole list never holds for a list of words.",
+      "fields": [
+        {
+          "field": "path",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        },
+        {
+          "field": "values",
+          "shape": "list",
+          "required": true,
+          "refusal": "is required."
+        }
+      ],
+      "wrong": {
+        "$values": "path",
+        "transform": [
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": {
+                "$fill": "values"
+              }
+            }
+          },
+          {
+            "op": "op:core.if",
+            "args": {
+              "then": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": []
+                }
+              },
+              "else": {
+                "$values": "path"
+              }
+            }
+          }
+        ]
+      },
+      "holds": {
+        "$values": "path",
+        "transform": [
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": {
+                "$fill": "values"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "kind": "contains-exactly",
       "meaning": "Every item at path (a step's windows, each carrying the text it was asked for and the window read around it) holds its text exactly inside its window: the same characters, the same case and the same quote marks. An item whose window does not hold its text is a break, with the item's position named. Exact, not lowered: the same operator (op:core.contains, no lower step) that the formula engine's contains_exactly row is.",
       "fields": [

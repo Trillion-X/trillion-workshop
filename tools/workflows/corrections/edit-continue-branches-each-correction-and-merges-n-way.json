@@ -1,0 +1,66 @@
+{
+  "recipe": "workflow:make-one-piece-edit",
+  "source_key": "edit_continue_branches_each_correction_and_merges_n_way",
+  "why": "Brian, Dec 9 2026 4:22 PM CST: 'i litealrly created hte softawer to allow branching so thigns can nall be paralrlized ... who are you to overrule something that directly against the order i had made'. The edit step that changes an existing cut named a render with no limits (main tool:continue-an-existing-cut refuses a render without limits), four of its nine operations, and one operations file on the head, so independent fixes of a piece could only be chained. Now: limits from the person's settings row, every operation, one try/<name> branch per correction applied at once, one N-way merge into main through tool:merge-changes-from-branches, the merged edit previewed at 540p, and edit#keep keeps the cut after the merge. grade_rule:independent-edits-of-a-piece-branch-and-merge-n-way measures it. Made by workflow:make-a-correction-hold-everywhere run 1796857254-66559179261000.",
+  "steps": [
+    {
+      "step": "edit#continue",
+      "original_step_sha256": "341b0bcbd69b7591782d71b1ddf35456458be48b4b2ee0b299f85dc52d55404e",
+      "corrected_step_sha256": "68e07f83c0e1ff5be9c80a5a340e86ce47478751399c52332c71ee91cb3ee5ef",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "render: {workshop: '/Users/brianakhtar/dev/trillion-workshop'}, ops: [...]}.",
+          "text_after": "render: {workshop: WORKSHOP, limits: LIMITS}, ops: [...]}. WORKSHOP is this run's tool tree (wf runs RUN: tool_tree.path). LIMITS is the person's render-check limits: their list:settings row for tool:check-a-rendered-video (record:setting:check-a-rendered-video~<scope_kind>~<scope_id>, the piece's own format first), chosen with the shared reader tools/settings (read-data/settings.py chosen), its limits object written once as limits.json in the run's scratch and named by that absolute path; the receipt records its identity. When no row holds a limits object with a seen table, stop and name the rows read; never write limits of your own."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Each op changes one span (a spine segment id) or one narration row and says why: replace-narration {row, artifact, artifact_identity, text, start?, in?, out?}; stack {span, position: above|below, clip: {source, identity, in}, from?, to?} (a clip stacked over a range of a span); replace-source {span, source, identity, in?, out?}; change-framing {span, framing?, reframe?, crop?}.",
+          "text_after": "Each op changes one span (a spine segment id), one narration row or one overlay, and says why. The operations and their fields are the ones tool:continue-an-existing-cut's README names: replace-narration {row, artifact, artifact_identity, text, start?, in?, out?}; remove-narration {row}; remove {span, from?, to?, narration?}; cut-away {span, from, to, clip}; stack {span, position: above|below, clip, own?, from?, to?, weights?, align} (two movements stacked line up at their measured contact through align, never a typed clip.in); replace-source {span, source, identity, in?, out?}; change-framing {span, framing?, reframe?, crop?}; replace-overlay {overlay, was_identity?, artifact and artifact_identity, or captions, start?}; add-overlay {start, artifact and artifact_identity, or captions}. A looped room row the prior edit holds is laid again by the tool with no op."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "--phase apply-operations --out NEW_FOLDER.",
+          "text_after": "--phase apply-operations --out NEW_FOLDER. Corrections that do not depend on each other are made at once, never chained (lesson L232; Brian, Dec 9 2026 4:22 PM CST: 'i litealrly created hte softawer to allow branching so thigns can nall be paralrlized'). Make one try/<name> ref per correction from prior.head with tool:merge-changes-from-branches (op branch; database: the owner's; thing: project_folder:PIECE_ID; from: prior.head; names). Write each correction as its own operations file on the same base and apply all of them at the same time, each in its own process with its own NEW_FOLDER. Record each applied edit on its ref (op record; ref: try/<name>; parent: prior.head; set: the edit.json and the operations file at src/rebuild/timeline/edit.json and src/rebuild/timeline/plan.json by Files identity, after keep_first.py sends both). Corrections that change the same words or picture go on one branch (captions follow the words and cuts they caption). Then merge every ready branch into main in one op merge (from: each try/<name>; into: main; required: those refs; rules_from: the agency workflows database) by the piece's merge_rule rows. A conflict is parked on conflict/main/<id8>: stop, name the conflict ref and its two sides, and never resolve it by hand. When the merge is done, read the merged edit from main's files by its Files identity into NEW_FOLDER/merged/edit.json and render its 540p preview there with tool:play-an-edit-from-its-recipe (node WORKSHOP/tools/play-an-edit-from-its-recipe/do-work/preview-segments.mjs --edit NEW_FOLDER/merged/edit.json --cache the piece's segment cache --parent the head's edit.json --out NEW_FOLDER/merged/preview.mp4), which renders only the segments whose recipe changed. A single correction needs no branch: apply it on the head. Say the seconds each apply, the merge and the preview took."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Hand in made = the receipt's made;",
+          "text_after": "When this step merged into main, hand in prior = {head: the merge's version} (edit#keep keeps the cut as the next version after it), edit = NEW_FOLDER/merged/edit.json, cuts = [{file: the merged preview's identity, aspect}] and receipt = the merge's answer saved as NEW_FOLDER/merged/merge.json. Otherwise hand in made = the receipt's made;"
+        }
+      ]
+    },
+    {
+      "step": "edit#keep",
+      "original_step_sha256": "f00bd02bbb358453b3a915ff1e20cd747ea992debea6c6b8a28cfe271da58b09",
+      "corrected_step_sha256": "eef9691937e2ab1cb3bab4f7d1ae29b9ac7a9eafe6fc82be95cf65ea6d5a6499",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "with facts.version_parent the head edit#prior-cut read (null for a piece with no history yet)",
+          "text_after": "with facts.version_parent the head the handed answer names in prior (a step that merged its try/<name> branches into main itself), else the head edit#prior-cut read (null for a piece with no history yet)"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,441 @@
+{
+  "recipe": "workflow:make-one-piece-film",
+  "source_key": "make_one_piece_film_names_each_parts_segments_for_the_render_check",
+  "why": "The render check judges each part of a cut (tool:check-a-rendered-video serves-about: whether slowed stretches, freezes and marks serve what the part is about, and whether things shown at once are told apart; grade_rule:every-edit-serves-what-its-part-is-about and grade_rule:every-part-is-demonstrably-clear) only from the spec's clarity parts with their spine segments, and the content pipeline handed it none, so it found an empty set (Dec 9 2026). The edit and film steps now name each part's segments and keep the clarity answer beside the cut; the checks steps put it and the cut's edit into the spec the render check reads.",
+  "steps": [
+    {
+      "step": "film",
+      "original_step_sha256": "6d218888d551fbac57365a33ba71e6930b37c3afdee8ddba841a294591349885",
+      "corrected_step_sha256": "2c244ee06fc7cc317fcce616275850ffdd0624d671b5788d1e8cb622bbd5e1c4",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Answer clarity: one entry per part {part, about, about_from, point, techniques:",
+          "text_after": "Answer clarity: one entry per part {part, about, about_from, point, segments: the ids of the spine segments of the cut's edit that show the part, techniques:"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "no technique is invented outside the rows.",
+          "text_after": "no technique is invented outside the rows. Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the cut file's name without .mp4>.json, so the cut's render check judges each part against it."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity",
+            "items"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked",
+              "segments"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "segments": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The ids of the spine segments of the cut's edit (spine.segments[].id) that show this part"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "film#again",
+      "original_step_sha256": "80178174c19ffa86f808b5184508723b8c74022702000158a95b863c195296d2",
+      "corrected_step_sha256": "be02737f95ad708ee753932cb3ba54a1be02e9356e0e9ed269e94fd23ac5005c",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "Answer clarity: one entry per part {part, about, about_from, point, techniques:",
+          "text_after": "Answer clarity: one entry per part {part, about, about_from, point, segments: the ids of the spine segments of the cut's edit that show the part, techniques:"
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "no technique is invented outside the rows.",
+          "text_after": "no technique is invented outside the rows. Keep the clarity answer beside the cut as the piece folder's cuts/clarity/<the cut file's name without .mp4>.json, so the cut's render check judges each part against it."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "submit",
+            "properties",
+            "clarity",
+            "items"
+          ],
+          "value_before": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "value_after": {
+            "type": "object",
+            "required": [
+              "part",
+              "about",
+              "about_from",
+              "point",
+              "techniques",
+              "instructions_checked",
+              "segments"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string",
+                "minLength": 3
+              },
+              "point": {
+                "type": "string",
+                "minLength": 3
+              },
+              "about_from": {
+                "type": "string",
+                "minLength": 3
+              },
+              "techniques": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "technique",
+                    "serves",
+                    "parameters"
+                  ],
+                  "properties": {
+                    "serves": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "technique": {
+                      "type": "string",
+                      "pattern": "^thing:[a-z0-9_]+:clarity_technique:[a-z0-9-]+$"
+                    },
+                    "parameters": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "instructions_checked": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "instruction",
+                    "by",
+                    "verdict"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "verdict": {
+                      "enum": [
+                        "kept",
+                        "corrected"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 3
+                    },
+                    "corrected_to": {
+                      "type": "string",
+                      "minLength": 3
+                    }
+                  }
+                }
+              },
+              "segments": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The ids of the spine segments of the cut's edit (spine.segments[].id) that show this part"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

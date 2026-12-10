@@ -43,6 +43,8 @@
 //       compositor has checked that every cell still comes out the same length, which
 //       keeps the stack from desyncing. Identity when absent.
 
+import { heldInside } from './safe-zone.mjs';
+
 /**
  * Build the video filter graph for a split.
  * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
@@ -194,7 +196,9 @@ function safeColor(value, fallback) {
   return typeof value === 'string' && /^#?[0-9a-zA-Z]+(@[0-9.]+)?$/.test(value) ? value : fallback;
 }
 
-function drawtextFilter(label, ch) {
+// `zone` (a full-frame text only, safe-zone.mjs): the rectangle the text box is held inside, or null; a split cell's own label is
+// drawn at the cell's size and takes none.
+function drawtextFilter(label, ch, zone = null) {
   const pad = Number.isFinite(label.pad) ? Math.max(0, Math.round(label.pad)) : Math.round(ch * 0.03);
   // Size is bounded to [8, ch]: a caption can never be smaller than legible nor taller
   // than the frame (a NaN/negative/absurd DATA value can't corrupt the graph or explode).
@@ -219,12 +223,14 @@ function drawtextFilter(label, ch) {
   // envelope) that rides the SAME pad->pixel mapping as a static x/y, so the pad math stays in one place.
   const mapX = (e) => `${pad}+(w-text_w-${2 * pad})*(${e})`;
   const mapY = (e) => `${pad}+(h-text_h-${2 * pad})*(${e})`;
-  const x = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
+  const xAsked = typeof label.x_expr === 'string' && label.x_expr ? label.x_expr
     : typeof label.x_norm_expr === 'string' && label.x_norm_expr ? mapX(label.x_norm_expr)
     : mapX(String(fx));
-  const y = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
+  const yAsked = typeof label.y_expr === 'string' && label.y_expr ? label.y_expr
     : typeof label.y_norm_expr === 'string' && label.y_norm_expr ? mapY(label.y_norm_expr)
     : mapY(String(fy));
+  const x = zone ? heldInside(xAsked, zone.x0, zone.x1, 'text_w') : xAsked;
+  const y = zone ? heldInside(yAsked, zone.y0, zone.y1, 'text_h') : yAsked;
   const parts = [
     `textfile='${label.textfile}'`,
     'expansion=none',

@@ -49,7 +49,7 @@ import { openAddress } from '../../../../organize-the-sidebar/show/workspace/ope
 import { yourFiles } from '../../../../browse-and-upload-my-files/web/src/workspace/your-files';
 import { AddPages } from '../../../../organize-the-sidebar/show/workspace/add-pages';
 import { pushWorkspaceAddress } from '../../../../hand-off-jobs-between-agents/src/workspace/addresses.mjs';
-import { ScreenInPlace } from '../../../../screens/web/src/workspace/screen-in-place';
+import { ScreenInPlace } from './screen-in-place';
 import { guideRefresh } from './guide-refresh.mjs';
 import { heldGetStarted } from '../../../../set-up-my-account/show/workspace/get-started-hold.mjs';
 

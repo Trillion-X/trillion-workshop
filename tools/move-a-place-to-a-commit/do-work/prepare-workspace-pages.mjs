@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readFile, realpath, rename } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, realpath, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,18 +11,17 @@ export async function prepareWorkspacePages(place) {
   if (await realpath(tools) !== tools) throw new Error('The pinned place’s tools folder must stay inside the place.');
   const builder = join(tools, 'workspace-pieces/scripts/build-owned-workspace-pages.mjs');
   if (!await lstat(builder).catch(error => { if (error.code !== 'ENOENT') throw error; })) return { skipped: true };
-  const { buildOwnedWorkspacePages, TOOL_CARD } = await import(pathToFileURL(builder).href);
+  const { buildOwnedWorkspacePages } = await import(pathToFileURL(builder).href);
   const stage = await mkdtemp(join(tmpdir(), 'workshop-owned-pages-'));
   const compiled = await buildOwnedWorkspacePages(place, stage);
   const plans = await Promise.all(compiled.owners.map(async owner => {
     const tool = join(tools, owner);
     if (await realpath(tool) !== tool) throw new Error(`${owner} must be a real owning tool folder.`);
-    const card = JSON.parse(await readFile(join(tool, TOOL_CARD), 'utf8'));
-    const declared = card.records.find(({ payload }) => payload?.id === `tool:${owner}` && payload.invoke?.pages)?.payload.invoke.pages
-      ?? card.invoke?.pages;
-    if (declared?.package !== owner || declared.folder !== 'show') {
-      throw new Error(`${owner} must declare its own show folder before its browser files can be placed.`);
-    }
+    // What an owner may declare, and which files it owns, is the page build's own rule (build-owned-workspace-pages.mjs reads each
+    // part.json's workspace_pages and refuses what it does not read); the owners it names are the owners here. This program only
+    // places each owner's built files in the owner's own show folder. It once also required each owner's tool card to declare
+    // its show folder; the page build stopped reading cards, so a tool that lost its card (records-door, admit-attachments-to-a-
+    // message, dec8-d5, Dec 9 2026) stopped every place move with a refusal no declaration could now satisfy.
     return { owner, show: join(tool, 'show'), from: join(stage, owner, 'show') };
   }));
   const rollback = join(stage, 'preceding');

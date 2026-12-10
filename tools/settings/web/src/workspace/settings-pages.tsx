@@ -22,7 +22,7 @@ import { ColourNamesPage } from './colour-names-page';
 import { EmailSettingsPage } from './mail-settings';
 import { KeymapSettings } from './keymap-settings';
 import { dayOf, postsOf } from './settings-posts.mjs';
-import { mountGuideScreen } from '../../../../workspace-screens/web/src/workspace/guide-screens';
+import { mountGuideScreen } from '../../../../screens/web/src/workspace/guide-screens';
 import { hostChannel, tellHost } from '../../../../screens/web/src/workspace/host-channel';
 import { PanelShortcut } from '../../../../read-the-menu-bar-settings/show/workspace/panel-shortcut';
 import { PanelSettings } from '../../../../read-the-menu-bar-settings/show/workspace/panel-settings';
