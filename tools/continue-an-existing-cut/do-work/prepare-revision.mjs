@@ -18,6 +18,8 @@ import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-it
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
+/** The folder this tool's relative paths are read from: the run's recorded work place, the folder wf hands every tool in WF_WORK_PLACE; the start folder only outside a run. */
+export const workPlace = () => resolve(process.env.WF_WORK_PLACE ?? '.');
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
 const NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
@@ -523,7 +525,7 @@ const EDIT_OPERATIONS = {
       const timeOf = (f, s) => counted ? f / rate : s;
       const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
       if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
-      const ownSource = isAbsolute(span.source) ? span.source : resolve(process.cwd(), span.source);
+      const ownSource = isAbsolute(span.source) ? span.source : resolve(workPlace(), span.source);
       const measure = context.measureContact ?? measureContact;
       const ownContact = measure({ video: ownSource, from: spanIn + a, to: spanIn + b, crop: op.own?.crop, pose: align.pose }, `ops[${index}] span ${op.span}`);
       const clipContact = measure({ video: media.path, from: align.search[0], to: align.search[1], crop: op.clip.crop, pose: align.pose }, `ops[${index}].clip`);
@@ -1206,7 +1208,7 @@ export function relayRoom(edl, { wordsFolder } = {}) {
   const rows = edl.audio_graph?.narration ?? [];
   if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.role === 'room' || row.ambient_from)) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
-  const asked = { rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
+  const asked = { rows, root: workPlace(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
   const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
@@ -1302,8 +1304,8 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
     // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
     speech_removed = refuseRemovedSpeechThePersonDidNotName({ wordsFolder: operations.words_folder, base: baseEdl, edl: applied.edl, said: operations.said,
-      ops: operations.ops, lengthOf: fileLengthOfRow(pathResolver(operations.base.edl, process.cwd())) });
-    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, process.cwd()), heldInFiles);
+      ops: operations.ops, lengthOf: fileLengthOfRow(pathResolver(operations.base.edl, workPlace())) });
+    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, workPlace()), heldInFiles);
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
@@ -1315,7 +1317,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
       base: { edl: operations.base.edl, identity: baseIdentity },
       changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, speech_removed, room_relaid: room_relaid.map(item => item.row),
       carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
-      diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
+      diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, workPlace()), previewEncode),
     };
   }
   if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no room row in the prior edit to lay again, this revision would change nothing.`);
