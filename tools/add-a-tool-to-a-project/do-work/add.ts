@@ -355,6 +355,14 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       let needs: string[] = [];
       const localNeeds = new Map<string, string>();
       if (line && (sameFrom(line.from, wanted.from) || (wanted !== root && sameDirectSource(line.from, wanted.from)))) {
+        // A registry entry is a name, not a source location. Identical bytes at a
+        // different repository or path cannot stand in for the old source's provenance:
+        // an existing copy still names the source and commit it was taken from.
+        // Its change of source belongs to the existing synchronization owner.
+        if (line.source && (line.source.repo !== source.repo || line.source.path !== source.path)) {
+          refused.push({ tool: wanted.folder, why: 'other-version-present', said: `${here} names a different source location; changing its source is a sync (tool:offer-changes-between-a-copied-tool-and-its-source).` });
+          continue;
+        }
         // A sync stages missing dependencies in its private checkout before it merges the existing copy.
         // These dependencies keep their receipts and bytes. The requested import targets are checked below.
         const held = reuseHeldDependencies && wanted !== root && line.synced &&
