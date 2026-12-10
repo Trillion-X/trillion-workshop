@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../test-helpers/temp-folder.mjs';
-import { toolRowFindings, programUsesByRow } from '../test-helpers/tool-row-imports.mjs';
+import { toolRowFindings, programUsesByRow, programUsesFromFindings } from '../test-helpers/tool-row-imports.mjs';
 
 function fixture() {
   const repo = tempFolder(join(tmpdir(), 'source-program-uses-'));
@@ -81,6 +81,7 @@ test('source references follow actual entry imports; unused neighbors and type-o
     primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe'],denied:[],missing:[],removed:[],noncontainer:[],
   });
   assert.ok(variants.variants.alternate.refs.some(ref=>ref.source==='tools/user/do-work/alternate.mjs' && ref.name==='alternate-probe'));
+  assert.deepEqual(programUsesFromFindings(results), programUsesByRow({repo}));
   assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
