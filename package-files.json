@@ -10290,12 +10290,8 @@
     "do-work/rendercheck/shown.py",
     "do-work/rendercheck/spans.py",
     "do-work/rendercheck/stamp.py",
-<<<<<<< HEAD
-    "do-work/rendercheck/vision_landmarks.py"
-=======
     "do-work/rendercheck/vision_landmarks.py",
     "do-work/words_against_script.py"
->>>>>>> origin/main
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -14930,19 +14926,6 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/proxies.json",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
   }
  ],
  "tool:cross-techniques-with-a-goal": [],
@@ -28839,19 +28822,6 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "live-namespace",
-   "paths": [
-    "do-work/audio-only.mjs",
-    "do-work/build-the-placed-program.mjs",
-    "do-work/caller-read-budget.mjs",
-    "do-work/files-stream.mjs",
-    "do-work/proxies.json",
-    "do-work/vault-reader.mjs",
-    "on-a-computer/send-files-settings.json"
-   ],
-   "at": "/opt/live-namespace"
   }
  ],
  "tool:keep-public-posts-by-link": [
