@@ -6,7 +6,8 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { FetchedCommit } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
-import { emptyProject, makeRepo, scratch, standInTool } from '../../add-a-tool-to-a-project/test/fixtures.ts';
+import { emptyProject, makeRepo, makeRegistry, originAddress, pinOf, scratch, standInTool } from '../../add-a-tool-to-a-project/test/fixtures.ts';
+import { readRegistry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { plan, apply, type Io } from '../do-work/sync.ts';
 
 const git = (repo: string, ...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
@@ -84,6 +85,48 @@ test('sync checks an already held selected dependency against its exact copied s
   assert.equal(result.tools.root.state, 'refused');
   assert.equal(result.tools.root.why, 'import-target-missing');
   assert.match(result.tools.root.said ?? '', /answer\.js/);
+  await apply({...input, plan:result}, io);
+  assert.equal(git(project,'for-each-ref','refs/heads/sync'), '');
+  assert.equal(git(project, 'rev-parse', 'HEAD'),base);
+  assert.equal(readFileSync(record,'utf8'),before);
+});
+
+test('sync cannot treat a held whole-folder dependency as if its registry relocation already happened', async () => {
+  const helperFiles = standInTool('helper');
+  const movedFiles = Object.fromEntries(Object.entries(helperFiles).map(([path, bytes]) => [path.replace('tools/helper/', 'tools/moved/'), bytes]));
+  const {repo, commit} = makeRepo({...standInTool('root'), ...helperFiles, ...movedFiles});
+  const project = emptyProject();
+  const registry = makeRegistry(repo, commit, ['root', 'helper']);
+  for (const tool of ['helper','root']) {
+    const result = await add({project, tool, from:registry, prepare:false});
+    assert.deepEqual(result.refused, []);
+  }
+  git(project, 'branch', '-M', 'main');
+  const base = commitAll(project);
+  const record = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(record, 'utf8');
+  writeFileSync(join(repo, 'tools/root/do-work/x.mjs'), "import '../../moved/do-work/x.mjs';\nexport const name = 'root';\n");
+  const next = commitAll(repo);
+  const registryFile = join(registry, 'tools-in-this-registry.json');
+  const data = JSON.parse(readFileSync(registryFile, 'utf8'));
+  assert.equal(data.tools.helper.files_blake3, pinOf(repo, next, 'tools/moved'));
+  data.tools.helper.path = 'tools/moved';
+  for (const pointer of Object.values(data.tools) as Array<{repo:string;commit:string;path:string;files_blake3:string}>) {
+    pointer.repo = originAddress(repo);
+    pointer.commit = next;
+    pointer.files_blake3 = pinOf(repo, next, pointer.path);
+  }
+  writeFileSync(registryFile, JSON.stringify(data));
+  const io: Io = {
+    remoteHead: () => next,
+    fetchCommit: (dir, address, at, index) => new FetchedCommit(dir, address, at, index, [repo]),
+    readRegistry: async () => readRegistry(registry),
+  };
+  const input = {state:scratch('relocated-held-sync'), repo:project, branch:'main', only:['root']};
+  const result = await plan(input, io);
+  assert.equal(result.tools.root.state, 'refused');
+  assert.equal(result.tools.root.why, 'import-reaches-no-copy');
+  assert.match(result.tools.root.said ?? '', /moved/);
   await apply({...input, plan:result}, io);
   assert.equal(git(project,'for-each-ref','refs/heads/sync'), '');
   assert.equal(git(project, 'rev-parse', 'HEAD'),base);
