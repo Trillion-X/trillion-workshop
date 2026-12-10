@@ -238,3 +238,26 @@ test('a fresh selected dependency cannot replace its pinned static module with a
   assert.deepEqual(again.added, []);
   assert.equal(readFileSync(record, 'utf8'), before);
 });
+
+test('selected source retains known literal late imports and exact data-file URLs, but does not guess generated files', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('root'),
+    'tools/root/do-work/x.mjs': `export const later = () => import(${q('./helper.js')});\nexport const data = new URL(${q('./data.json')}, import.meta.url);\nexport const generated = new URL(${q('./generated.json')}, import.meta.url);\n`,
+    'tools/root/do-work/helper.js': 'export const answer = 42;\n',
+    'tools/root/do-work/helper.ts': 'export const answer = 7;\n',
+    'tools/root/do-work/data.json': '{"answer":42}\n',
+  });
+  const paths = ['what-this-tool-does-and-how-to-run-it.json','do-work/x.mjs','do-work/helper.ts'];
+  const rejected = emptyProject();
+  const bad = await add({project: rejected, tool:'root', from:{repo,path:'tools/root',commit,paths},prepare:false});
+  assert.deepEqual(bad.added, []);
+  const missing = bad.refused.flatMap(one => one.missing_files ?? []);
+  assert.ok(missing.includes('tools/root/do-work/helper.js'), JSON.stringify(bad.refused));
+  assert.ok(missing.includes('tools/root/do-work/data.json'), JSON.stringify(bad.refused));
+  assert.ok(!missing.includes('tools/root/do-work/generated.json'));
+  assert.equal(existsSync(join(rejected,'where-each-tool-comes-from.json')),false);
+  const accepted = emptyProject();
+  const good = await add({project: accepted, tool:'root', from:{repo,path:'tools/root',commit,paths:[...paths,'do-work/helper.js','do-work/data.json']},prepare:false});
+  assert.deepEqual(good.refused,[]);
+  assert.equal(readFileSync(join(accepted,'root','do-work','data.json'),'utf8'),'{"answer":42}\n');
+});
