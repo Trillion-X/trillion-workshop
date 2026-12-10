@@ -512,7 +512,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "af899983f9aeb0452c0b1f45553ef782884881c8"
+        "commit": "3e0482e42738c897eb26f942270729beba7067d1"
       },
       "synced": true,
       "projection": {
@@ -522,8 +522,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "af899983f9aeb0452c0b1f45553ef782884881c8",
-      "copied_at_files_blake3": "a508c1573be41433c3cfc79009c29ffb2fedf978e0e8e9cf647e02f3e2efe81b",
+      "copied_at_commit": "3e0482e42738c897eb26f942270729beba7067d1",
+      "copied_at_files_blake3": "ac744ee82af4c6b7a38c1500e6890d32e8587e58c6e7c7e8108f8ac1e3ce6f36",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
@@ -543,7 +543,7 @@
         "do-work/mechanisms/postgres-logical-replication.mjs": "21938d2dcb90588984e2a5d165e4f486ef96c3fe7bab8fdac5fd868b802800a6",
         "do-work/mechanisms/postgres-row-comparison.mjs": "1afb9f1a0f765612a2b1a3978cd53b80ea750e632b9dfc979142aebc50cb9fe0",
         "do-work/mechanisms/postgres-scoped-replication.mjs": "14d7f6a2413aca3155e8e7a00f69c0bf07f4d4d93556ba22de6cfc77bf9eacf6",
-        "do-work/mechanisms/repository-main-line.mjs": "fa5c1919f17cbec3152c850b1484722beeb8626c0de18083f20169f37104c31d",
+        "do-work/mechanisms/repository-main-line.mjs": "ecce98f3e54dd09877b3b8f64fef75e9554ade01a9fe1d734c35336464af01dd",
         "do-work/mechanisms/row-changes.mjs": "beb37fdb629144b00fdf600f285653ade3f9e103bc40d45dd5c9cd59a7a2aa85",
         "do-work/mechanisms/service-lists.mjs": "14006aadff44d349b98f3fac7d7d1192e18dd37ada00ff671c0b919dbb997f60",
         "do-work/mechanisms/signed-service-calls.mjs": "356d1d31842234d1f579907357fb04e0f07d51d5b74e2b49842ddaa13c6be89a",
@@ -574,7 +574,8 @@
         "receivers/github-pull-request-review.json": "608675c192b54646a9a7a8c8040d749cd1adb06b546554a6aa9b0252e52f0bf7",
         "receivers/github-push.json": "b45fd64c85b2c71870bc330aa0f0ea632b349fee93fed10e2cdb62952face91c",
         "receivers/sample.json": "d24d3a27192a1be424e5e733303e84f30189f6649a3fa7c9fae123b04d55282e",
-        "tests/README.md": "d67c9a25e2842d92aef38d7e6bebf393df325d5cb752e82192828a06d3c270bb",
+        "tests/README.md": "4cc522c7a89c0bced3532da70de976a536b4bfbd1ef153af1e7f7dc121f23cb5",
+        "tests/a-switch-gives-the-waiters.test.mjs": "20a84a765826c832de783b77daf3c96d06c6af7ca2c015614318aaeda10a32ae",
         "tests/due-time-kept-one-offs.test.mjs": "2ac0e2c330c19e74c1efa9b6eb5b85d891002adf54b46b5dad92976c076eb20f",
         "tests/due-time.test.mjs": "42b4944ed75bd0eba0112f840e7f6347eb683eadfd1367699fa0824082aee2dd",
         "tests/emit-arrival-fact.test.mjs": "87f01615254054ad48357eaa367f437e20a14b67575301aa69c86d95d93e2bc7",
@@ -596,6 +597,7 @@
         "tests/reader-tool-lists.test.mjs": "ecd442d9833b2343dbc58a1fb786dfd9b896ba12b38044f4164b8176f5889667",
         "tests/repository-main-line-emitter.test.mjs": "c3683cc2b9d9defc489599d17b7eed82ea12358981b100cbe0f61e1e0b19497e",
         "tests/repository-main-line-over-git.test.mjs": "3cae164afba3988792d4086f0fd783a19ed8709b10166457a770e08b2eec09c3",
+        "tests/repository-main-line-replay-over-git.test.mjs": "ed0334dae62dee08fb96c1e1ca809942eb861bea19b47d9a9709d77d056cf515",
         "tests/repository-main-line.test.mjs": "807080a6d0754edc1f0ce5918b56b124c6279bd2ea87689e6308131380f8b00c",
         "tests/room-full.test.mjs": "042fcb21effc844118af2d2d2e518a05ff35ebae1de91eb8a2feaa9590014f06",
         "tests/row-changes-credential-boundary.test.mjs": "83006a46554c3b8fc8498a525ead8fed53556b667bb4e32c20c2798ea738c2a5",
@@ -619,7 +621,7 @@
         "tests/whatsapp-linked-device.test.mjs": "fcd8a6ede3382418c2d2507630462955e9332f8698530eeadb65a9b518f5b933",
         "tests/where-is-the-declared-place.test.mjs": "c66f91a0aff223174881a4ef93a5ff85b45518748a1a57b912d4acb5ef0de68f",
         "things-to-store-and-run.json": "e047f06779543f75ef69815d756a1a0d6a00cb020e52a2bd461f8b6837eedf4a",
-        "what-this-tool-does-and-how-to-run-it.json": "a789e6f5dda5b7e13c063c4dbe0a9c690d32131f275a56457630f80e69b46a10",
+        "what-this-tool-does-and-how-to-run-it.json": "c2be85088e2e1203472f118d7d27cd0ab600b7ce537bcf493e21eca4f8dfd662",
         "read-data/workshop-projection.mjs": "b57124d08c81d50c2e7ec38fbc49eb92ef71cecc357aff725e94005001ece6b5"
       },
       "needs_tools": [],
