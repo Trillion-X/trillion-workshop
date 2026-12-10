@@ -3,15 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { FFMPEG, ffmpegBinding, ffmpegOutputs } from '../read-data/ffmpeg.mjs';
 import { madeFromOf, readMadeFrom } from '../read-data/made-from.mjs';
 import { makeHashCodeHexFromBytes } from '../read-data/identity.mjs';
 
+// Temp folders of this test, in the system's temp folder. The tool's tests reach nothing outside the tool but the Workshop's own
+// tools/workflows (tool:add-a-tool-to-a-project copies content-identity with its tests).
+const tempFolder = prefix => mkdtempSync(prefix);
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const ENV = { ...process.env, WF_RUN: 'run-7', WF_ACTOR: 'whoever answers the step', XDG_CACHE_HOME: tempFolder(join(tmpdir(), 'made-from-cache-')) };
 
