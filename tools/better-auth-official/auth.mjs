@@ -6,7 +6,7 @@
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthEndpoint, createAuthMiddleware, sessionMiddleware } from 'better-auth/api';
 import {
-  admin, bearer, deviceAuthorization, emailOTP, jwt, magicLink, multiSession, organization, twoFactor,
+  admin, bearer, deviceAuthorization, emailOTP, getJwtToken, jwt, magicLink, multiSession, organization, twoFactor,
 } from 'better-auth/plugins';
 import { passkey } from '@better-auth/passkey';
 import { apiKey } from '@better-auth/api-key';
@@ -334,6 +334,18 @@ const jwtOptions = {
   jwt: { issuer: settings.issuer, audience: settings.audience, ...(settings.teams ? { definePayload: async ({ user }) => ({ ...user, ...(await teamClaim(settings.teams, teamIds, user.id, teamOwners)) }) } : {}) },
 };
 
+// The pass of the person a session cookie signs in, asked only by this computer's front door (internal-verify.mjs
+// settings.internal.session_pass_path): SERVER_ONLY, so no public address answers it and no pass reaches a browser (/token stays
+// off), and the jwt plugin's getJwtToken signs it exactly as every session pass this sign-in signs (dec8-e2, Dec 9 2026: a signed-in
+// browser opens its own engine's pages at the front door).
+const sessionPass = () => ({
+  id: 'session-pass',
+  endpoints: {
+    sessionPass: createAuthEndpoint('/session-pass', { method: 'GET', use: [sessionMiddleware], metadata: { SERVER_ONLY: true } },
+      async ctx => ctx.json({ pass: await getJwtToken(ctx, jwtOptions) })),
+  },
+});
+
 export const auth = betterAuth({
   baseURL: settings.base_url,
   basePath: settings.base_path,
@@ -402,6 +414,7 @@ export const auth = betterAuth({
       sendMagicLink: async ({ email, token, url }) => { await sendEmail({ kind: 'magic-link', to: email, url, token }); },
     }),
     firstParty(),
+    sessionPass(),
     multiSession(),
     apiKey({
       defaultPrefix: settings.api_key?.prefix, enableMetadata: true, rateLimit: settings.api_key?.rate_limit,

@@ -1,0 +1,16 @@
+	# A page a signed-in person opens in a browser (engine_signed_in_paths: /pages/tool:<id>/<file> and the files it loads) is
+	# answered by the engine, which reads it through the person's own computer (trillion-x src/calls.rs page_routes). The browser
+	# holds only its session cookie, so the sign-in's own loopback listener (signed_in_pass_door, at signed_in_pass_path:
+	# better-auth-official internal-verify.mjs) turns the cookie into the person's pass, which goes on to the engine in
+	# Authorization and never back to the browser; a request with no session is refused there with 401, given to the browser.
+	@engine_signed_in {
+		method GET HEAD
+		path {engine_signed_in_paths}
+	}
+	handle @engine_signed_in {
+		forward_auth {signed_in_pass_door} {
+			uri {signed_in_pass_path}
+			copy_headers Authorization
+		}
+		{engine_proxy}
+	}
