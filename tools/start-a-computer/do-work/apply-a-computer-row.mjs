@@ -605,14 +605,24 @@ export async function keptWorkshopRepository(cache, repository = WORKSHOP_REPOSI
     mkdirSync(folder, { recursive: true });
     await run('git', ['-C', folder, 'init', '--quiet', '--bare']);
     await run('git', ['-C', folder, 'remote', 'add', 'origin', repository]);
+    // Ancestry needs the commits only: the copy takes no file contents (the Workshop's history is 4 GiB of them, and a first
+    // fetch of all of it ran at 0.8 MB/s on Dec 9 2026, over an hour; its commits and trees are 67 thousand small objects).
+    await run('git', ['-C', folder, 'config', 'remote.origin.promisor', 'true']);
+    await run('git', ['-C', folder, 'config', 'remote.origin.partialclonefilter', 'blob:none']);
   }
   return folder;
 }
 
-/** The archive of `commit` as tar bytes from the repository at `folder`, fetched once when the commit is not in it yet. */
-export async function archiveOfCommit(folder, commit) {
+/** The archive of `commit` as tar bytes, from a bare copy under `cache` that holds only the commits asked for, each fetched once
+ *  with its own files and no history (one Workshop commit is 22 thousand files, 230 MB). */
+export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOSITORY) {
+  const folder = join(cache, `workshop-commits-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
   const git = (args, options) => run('git', ['-C', folder, ...args], options);
-  try { await git(['cat-file', '-e', `${commit}^{commit}`]); } catch { await git(['fetch', '--quiet']); }
+  if (!existsSync(folder)) {
+    mkdirSync(folder, { recursive: true });
+    await git(['init', '--quiet', '--bare']);
+  }
+  try { await git(['cat-file', '-e', `${commit}^{commit}`]); } catch { await git(['fetch', '--quiet', '--no-tags', '--depth', '1', repository, commit]); }
   return (await git(['archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
 }
 
@@ -821,7 +831,7 @@ const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = await archiveOfCommit(repository, commit);
+    const tarball = await archiveOfCommit(repositoryCache(), commit);
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));

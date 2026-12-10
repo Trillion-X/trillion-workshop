@@ -23,6 +23,8 @@ test('ancestry and a commit archive come from a kept bare copy, with no checkout
   const folder = mkdtempSync(join(tmpdir(), 'apply-row-kept-'));
   const origin = join(folder, 'origin');
   execFileSync('git', ['init', '--quiet', origin]);
+  git(origin, 'config', 'uploadpack.allowFilter', 'true');
+  git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
   writeFileSync(join(origin, 'one.txt'), 'first\n');
   git(origin, 'add', '.');
   git(origin, 'commit', '--quiet', '-m', 'first');
@@ -40,6 +42,10 @@ test('ancestry and a commit archive come from a kept bare copy, with no checkout
   assert.equal(await isAncestor(second, first), false);
   assert.equal(await isAncestor('f'.repeat(40), second), null);
 
-  const listing = execFileSync('tar', ['-t'], { input: await archiveOfCommit(kept, first), encoding: 'utf8' }).split('\n').filter(Boolean);
-  assert.deepEqual(listing, ['one.txt']);
+  assert.equal(git(kept, 'config', 'remote.origin.partialclonefilter'), 'blob:none', 'ancestry reads commits only, never the Workshop\'s file contents');
+
+  const listing = execFileSync('tar', ['-t'], { input: await archiveOfCommit(cache, first, origin), encoding: 'utf8' }).split('\n').filter(Boolean);
+  assert.deepEqual(listing, ['one.txt'], 'a commit is archived from its own shallow fetch, not from the whole history');
+  const again = execFileSync('tar', ['-t'], { input: await archiveOfCommit(cache, first, origin), encoding: 'utf8' }).split('\n').filter(Boolean);
+  assert.deepEqual(again, ['one.txt']);
 });
