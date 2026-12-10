@@ -398,3 +398,10 @@ misses}` after playing that version in the one player; `edit#keep` (keep_a_hande
 version back and writes no cut; the review gate (trillion-x workflow-host piece_gate, af89998) judges the version id; the
 checks measure its preview from the segment cache (play-an-edit.mjs --serve false). A file is made only by Export. Applies once
 with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`review-takes-the-persons-own-words.json` (workflow:make-one-piece-edit `review`; team-lead 12:10 AM CST Dec 10 2026): the person
+the run acts for is a reviewer who made none of the cut. When another actor carries their review it names `reviewer` = the run's
+person and `said: {transcript, message, words}`; trillion-x workflow-host piece_gate reads those words back from the chat
+transcript (a user line the person typed, never a message carried in) and counts the review as theirs. Why: Brian accepted v32
+("the video is good it can now be exported.", 10:19 PM CST Dec 9) and no gate decision counted it, and every AI of the session
+shares one actor id, so none can review what it made. Applies once with the same corrector.
