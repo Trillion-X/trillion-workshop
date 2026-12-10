@@ -603,39 +603,74 @@ async function headOf(io: Io, database: string, thing: string, name: string): Pr
  * transaction (a statement per name passed run-sql's limit of 200 statements at 200 names); a name another actor made
  * meanwhile is not made here, and the answer counts only the refs this statement made.
  */
-function branchStatement(ask: Ask, names: string[], from: string): { sql: string; params: Json[] } {
-  const detail = { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from };
+function branchStatement(ask: Ask, names: string[], from: string, guards: { checks: Check[]; values: Row }[]): { sql: string; params: Json[]; sqlChecks: Check[] } {
+  const gates = [...new Set(guards.flatMap(guard => guard.checks.map(check => check.check)))];
+  const detail = { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from, ...(gates.length ? { gates } : {}) };
   const mentions = [{ role: 'thing', scheme: 'thing', value: ask.thing }, { role: 'actor', scheme: 'actor', value: ask.by },
     { role: 'version', scheme: 'version', value: from }];
+  const params: Json[] = [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
+    NAMES.meanings.made ?? null, from, JSON.stringify(mentions), ask.thing];
+  const failures: string[] = [];
+  const sqlChecks: Check[] = [];
+  for (const { checks, values } of guards) {
+    for (const check of checks) {
+      if (check.runner !== 'sql') continue;
+      const bound = bindNamed(check.spec, values, params.length);
+      params.push(...bound.params);
+      failures.push(`select ${sqlChecks.length} as check_index, to_jsonb(f) as evidence from (${bound.sql}) f`);
+      sqlChecks.push(check);
+    }
+  }
+  const failedChecks = failures.length ? `failed_checks as materialized (${failures.join(' union all ')}),` : '';
   return {
-    sql: `with made as (
+    sql: `with ${failedChecks} made as (
         insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning)
         select s.src, $3, '${NAMES.place}', 'made', now(), s.ref, null, $4::jsonb, $5::jsonb, $6
         from unnest($1::text[], $2::text[]) as s(src, ref)
         where exists (select 1 from public.versions where id = $7 and thing = $9)
+          ${failures.length ? 'and not exists (select 1 from failed_checks)' : ''}
         on conflict (source, told) do nothing
         returning id),
       mentioned as (
         insert into public.mentions (statement, role, scheme, value)
         select made.id, m.role, m.scheme, m.value from made, jsonb_to_recordset($8::jsonb) as m(role text, scheme text, value text)
         on conflict do nothing returning 1)
-      select (select count(*) from made) as made, (select count(*) from mentioned) as mentions`,
-    params: [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
-      NAMES.meanings.made ?? null, from, JSON.stringify(mentions), ask.thing],
+      select (select count(*) from made) as made, (select count(*) from mentioned) as mentions
+      ${failures.length ? ', (select jsonb_agg(evidence) from failed_checks where check_index = (select min(check_index) from failed_checks)) as failing, (select min(check_index) from failed_checks) as check_index' : ''}`,
+    params,
+    sqlChecks,
   };
 }
 
 async function opBranch(ask: Ask, io: Io): Promise<Answer> {
-  const from = /^1f:[0-9a-f]{64}$/.test(ask.from)
-    ? (await read(io, ask.database, 'select id from public.versions where id = $1 and thing = $2', [ask.from, ask.thing]))[0]?.id
-    : (await readRefs(io, ask.database, ask.thing, [ask.from])).get(ask.from)?.head;
-  if (!from) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
+  const exact = /^1f:[0-9a-f]{64}$/.test(ask.from);
+  const from = exact ? ask.from : (await readRefs(io, ask.database, ask.thing, [ask.from])).get(ask.from)?.head;
+  const version = from && (await read(io, ask.database, 'select kind from public.versions where id = $1 and thing = $2', [from, ask.thing]))[0];
+  if (!version) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
   const names: string[] = ask.names ?? [];
-  const states = await readRefs(io, ask.database, ask.thing, names);
+  const [states, rules] = await Promise.all([
+    readRefs(io, ask.database, ask.thing, names),
+    readRules(io, ask.database, ask.rules_from),
+  ]);
   const taken = names.filter(name => states.get(name)!.sequence > 0);
   if (taken.length > 0) return { status: 'refused', thing: ask.thing, refused: { why: `These refs already exist: ${taken.join(', ')}. Move them instead.` } };
-  const [answer] = await transaction(io, ask.database, [branchStatement(ask, names, from)]);
-  const made = Number(answer.rows[0]?.made ?? 0);
+  const guarded = names.map(ref => ({ ref, checks: checksOf(rules.ref(version.kind, ref)) })).filter(({ checks }) => checks.length);
+  const content = guarded.length ? (await readVersions(io, ask.database, [from])).get(from)?.content : undefined;
+  const guards = guarded.map(({ ref, checks }) => ({
+    checks, values: { merged: from, merged_content: JSON.stringify(content), thing: ask.thing, ref, by: ask.by, run: ask.run ?? null },
+  }));
+  for (const { checks, values } of guards) {
+    const refused = await outsideChecks(io, checks, values);
+    if (refused) return { status: 'refused', thing: ask.thing, refused };
+  }
+  const { sqlChecks, ...statement } = branchStatement(ask, names, from, guards);
+  const [answer] = await transaction(io, ask.database, [statement]);
+  const result = answer.rows[0];
+  if (result?.check_index != null) {
+    const check = sqlChecks[result.check_index];
+    return { status: 'refused', thing: ask.thing, refused: { why: check.why, rule: check.rule, check: check.check, failing: result.failing } };
+  }
+  const made = Number(result?.made ?? 0);
   return {
     status: made === names.length ? 'done' : 'stale', thing: ask.thing, version: from, refs: names, sequence: 1,
     wrote: { versions: 0, statements: made, rows: 0 },

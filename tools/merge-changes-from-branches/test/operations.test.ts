@@ -82,6 +82,52 @@ test('a branch by exact version can only point to a version of its own timeline'
   assert.deepEqual(await plain(OWNER, 'select version from accepted_versions where thing = $1', [thing]), [{ version }]);
 });
 
+test('an owner check can block every ref in a branch before it writes the release seed', async () => {
+  await plain(OWNER, `create table public.test_branch_reviews (
+    id bigint generated always as identity primary key, version text not null, passed boolean not null)`);
+  const thing = 'project_folder:review-guard';
+  const kind = 'review-guarded-timeline';
+  const rule = 'ref_rule:review-guarded-timeline';
+  const check = {
+    check: 'saved-review', runner: 'sql',
+    spec: `select $merged::text as version where (select passed from public.test_branch_reviews
+      where version = $merged::text order by id desc limit 1) is distinct from true`,
+    why: 'The exact version must pass review before release.',
+  };
+  await plain(OWNER, `insert into public.things (id, kind, title, facts, state, made_by)
+    values ($1, 'ref_rule', $1, $2, 'active', 'actor:tester')`,
+  [rule, { for_kind: kind, refs: 'release/accepted/*', checks: [check] }]);
+
+  const first = await op({ op: 'record', thing, kind, content: { title: 'First version' } });
+  const next = await op({ op: 'record', thing, set: { title: 'Current version' } });
+  assert.ok(first.version && next.version);
+  const release = `release/accepted/${next.version.slice(3, 11)}`;
+  const request = { op: 'branch', thing, from: next.version, names: ['variant/for-review', release] };
+  const before = await statementsOf(thing);
+  const verdict = (version: string, passed: boolean) => plain(OWNER,
+    'insert into public.test_branch_reviews (version, passed) values ($1, $2)', [version, passed]);
+  for (const caseName of ['missing', 'other-version', 'latest-failed']) {
+    if (caseName === 'other-version') await verdict(first.version, true);
+    if (caseName === 'latest-failed') {
+      await verdict(next.version, true);
+      await verdict(next.version, false);
+    }
+    const refused = await op(request);
+    assert.equal(refused.status, 'refused', caseName);
+    assert.deepEqual(refused.refused, { why: check.why, rule, check: check.check, failing: [{ version: next.version }] });
+    assert.equal(await statementsOf(thing), before);
+    assert.deepEqual(await plain(OWNER, 'select statement from accepted_versions where thing = $1', [thing]), []);
+  }
+
+  await verdict(next.version, true);
+  assert.equal((await op(request)).status, 'done');
+  assert.equal(await statementsOf(thing), before + 2);
+  assert.deepEqual(await plain(OWNER, 'select ref, version from accepted_versions where thing = $1', [thing]),
+    [{ ref: release, version: next.version }]);
+  assert.equal((await op(request)).status, 'refused', 'the same release cannot make another seed');
+  assert.equal(await statementsOf(thing), before + 2);
+});
+
 test('a review version keeps its exact edit receipt and retries do not move main', async () => {
   const thing = 'project_folder:review';
   const ref = 'review/episode';
