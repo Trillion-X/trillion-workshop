@@ -25,6 +25,7 @@ This Mac's docker: 18 cores, 1.3 TiB free, a warm cargo cache of 2.1 GB, and not
 | `do-work/build-engine-archive.mjs` | the three steps; `decide`, `embeddedCommits` and `embeddedCommitProblem` are pure |
 | `what-this-tool-does-and-how-to-run-it.json` | the card `tool:build-a-linux-engine-archive`: kind `computer`, capability `use-this-computer-as-you` (docker and git run as the person, no held key is handed over), `step` in the input picks plan, build or verify |
 | `engine-archives.sql` | the `engine_archives` table the workflow keeps |
+| `test/the-engine-reads-each-answer.test.mjs` | the card's `result_selector` (`$`) finds the one bare JSON line the program prints, and every field it answers is in the output schema; the known bad is dec8-a12's first engine run, refused for an empty `$.result` |
 | `test/build-engine-archive.test.mjs` | the decisions, the commit check, the names refused when missing, and a plan over a fixture repository, no docker or network |
 
 Run: `node --test tools/build-a-linux-engine-archive/test/build-engine-archive.test.mjs`

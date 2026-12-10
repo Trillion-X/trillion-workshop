@@ -77,7 +77,7 @@
             ]
           }
         },
-        "result_selector": "$.result",
+        "result_selector": "$",
         "needs": { "expected_seconds": 600, "network_egress": true },
         "maker": "maker:build-a-linux-engine-archive",
         "licence_class": "licence:maker-own",
