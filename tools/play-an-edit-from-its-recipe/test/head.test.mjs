@@ -17,7 +17,8 @@ test('readHead finds the head of a ref, its saved edit and its parent\'s saved e
   const asked = [];
   const ask = (database, sql, params) => {
     asked.push({ database, sql, params });
-    return [{ id: hex('b'), generation: '21', parents: [hex('a')], files: { [EDIT_PATH]: identityOf(editB), 'a.mp4': hex('1') }, parent_edit: identityOf(editA) }];
+    if (/jsonb_each_text/.test(sql)) return [{ key: 'a.mp4', value: hex('1') }];
+    return [{ id: hex('b'), generation: '21', parents: [hex('a')], edit_identity: identityOf(editB), parent_edit: identityOf(editA) }];
   };
   const head = await readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
   assert.equal(head.head, hex('b'));
@@ -26,13 +27,17 @@ test('readHead finds the head of a ref, its saved edit and its parent\'s saved e
   assert.equal(head.editIdentity, identityOf(editB));
   assert.equal(head.parentEditIdentity, identityOf(editA));
   assert.deepEqual(asked.map(item => item.params), [['project_folder:forehands', 'main', EDIT_PATH]]);
+  assert.doesNotMatch(asked[0].sql, /content->'files' as files/, 'the whole file map is not read with the head');
+  assert.deepEqual(await head.readFiles(['a.mp4', 'a.mp4', '']), { 'a.mp4': hex('1') });
+  assert.deepEqual(asked[1].params, [hex('b'), 'project_folder:forehands', ['a.mp4']]);
+  assert.deepEqual(await head.readFiles([]), {});
 });
 
 test('readHead takes a version id as the version to compare, and refuses what it cannot read', async () => {
-  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /where v\.id = \$1 and v\.thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], files: { [EDIT_PATH]: identityOf(editA) } }] : []);
+  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /where v\.id = \$1 and v\.thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], edit_identity: identityOf(editA) }] : []);
   assert.equal((await readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId)).head, hex('c'));
   await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
-  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], files: {} }]), /no saved edit/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], edit_identity: null }]), /no saved edit/);
   await assert.rejects(readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
   await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
   await assert.rejects(readHead({ piece: 'p' }, () => []), /Name the database/);
