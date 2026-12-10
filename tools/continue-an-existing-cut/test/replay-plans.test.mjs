@@ -26,14 +26,18 @@ const baseEdit = at => ({
   video_overlays: [{ source_path: join(at, 'overlay.mov'), start: 0 }],
 });
 const zone = { x0: 120, x1: 780, y0: 288, y1: 1130, frame: { width: 1080, height: 1920 } };
+// Each plan is asked for by the person's own words: a row of theirs recording the parts it asks for, cited by every op.
+const PERSON = 'Brian';
+const saidFor = (ref, parts) => ({ person: PERSON, rows: [{ id: `seed:${ref}`, by: PERSON, words: 'Change these parts, please.', parts }] });
+const asked = (ref, ops, parts) => ({ ref, said: saidFor(ref, parts), ops: ops.map(op => ({ ...op, cites: [{ row: `seed:${ref}`, words: 'change these parts' }] })) });
 const framing = { op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [560, 0, 608, 1080] }, why: 'Keep the racket in frame.' };
 
 test('three plans that touch different things replay to the edit each would make, and the same bytes in either order', t => {
   const at = folder(t), base = baseEdit(at), voice = media(at, 'ming.wav', 'ming');
   const plans = [
-    { ref: 'try/ming', ops: [{ op: 'replace-narration', row: 0, artifact: voice.path, artifact_identity: voice.identity, text: 'Do you swing super hard?', why: 'His line.' }] },
-    { ref: 'try/framing', ops: [framing] },
-    { ref: 'try/zone', ops: [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Every vertical platform.' }] },
+    asked('try/ming', [{ op: 'replace-narration', row: 0, artifact: voice.path, artifact_identity: voice.identity, text: 'Do you swing super hard?', why: 'His line.' }], ['narration 0']),
+    asked('try/framing', [framing], ['span 03']),
+    asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Every vertical platform.' }], ['field safe_zone']),
   ];
   assert.deepEqual(plansAgainstEachOther(base, plans), []);
   const one = replayPlans({ base, plans, out: join(at, 'one') });
@@ -51,15 +55,15 @@ test('three plans that touch different things replay to the edit each would make
 test('two plans naming the same span conflict with that reason', t => {
   const at = folder(t), base = baseEdit(at);
   const other = { ...framing, framing: { layout: 'crop-to-fill', source_crop_px: [500, 0, 608, 1080] }, why: 'Another crop.' };
-  const got = replayPlans({ base, plans: [{ ref: 'try/a', ops: [framing] }, { ref: 'try/b', ops: [other] }], out: join(at, 'out') });
+  const got = replayPlans({ base, plans: [asked('try/a', [framing], ['span 03']), asked('try/b', [other], ['span 03'])], out: join(at, 'out') });
   assert.match(got.conflict, /try\/a and try\/b both name span 03/);
 });
 
 test('a plan that takes out a row renumbers the rows after it, so a plan naming one of them conflicts', t => {
   const at = folder(t), base = baseEdit(at), voice = media(at, 'v.wav', 'v');
   const got = replayPlans({ base, plans: [
-    { ref: 'try/drop', ops: [{ op: 'remove-narration', row: 0, why: 'Not needed.' }] },
-    { ref: 'try/line', ops: [{ op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'Part 1.', why: 'New take.' }] },
+    asked('try/drop', [{ op: 'remove-narration', row: 0, why: 'Not needed.' }], ['narration 0']),
+    asked('try/line', [{ op: 'replace-narration', row: 1, artifact: voice.path, artifact_identity: voice.identity, text: 'Part 1.', why: 'New take.' }], ['narration 1']),
   ], out: join(at, 'out') });
   assert.match(got.conflict, /try\/drop takes out or splits narration row 0, which renumbers narration row 1 that try\/line names/);
 });
@@ -67,8 +71,8 @@ test('a plan that takes out a row renumbers the rows after it, so a plan naming 
 test('a plan that changes the cut\'s length before a time another plan places something at conflicts', t => {
   const at = folder(t), base = baseEdit(at), hit = media(at, 'hit.wav', 'whoosh');
   const got = replayPlans({ base, plans: [
-    { ref: 'try/cut', ops: [{ op: 'remove', span: '02', from: 0, to: 0.5, why: 'A dead half second.' }] },
-    { ref: 'try/hit', ops: [{ op: 'add-placement', role: 'effect', artifact: hit.path, artifact_identity: hit.identity, start: 5, why: 'The whoosh.' }] },
+    asked('try/cut', [{ op: 'remove', span: '02', from: 0, to: 0.5, why: 'A dead half second.' }], ['span 02']),
+    asked('try/hit', [{ op: 'add-placement', role: 'effect', artifact: hit.path, artifact_identity: hit.identity, start: 5, why: 'The whoosh.' }], ['narration new']),
   ], out: join(at, 'out') });
   assert.match(got.conflict, /try\/cut changes the cut's time from 2 s, and try\/hit places ops\[0\] add-placement at 5 s/);
 });
@@ -76,7 +80,7 @@ test('a plan that changes the cut\'s length before a time another plan places so
 test('two plans adding to the end of the same list conflict, since the order would decide which comes first', t => {
   const at = folder(t), base = baseEdit(at), a = media(at, 'a.wav', 'a'), b = media(at, 'b.wav', 'b');
   const add = (m, start) => ({ op: 'add-placement', role: 'effect', artifact: m.path, artifact_identity: m.identity, start, why: 'An effect.' });
-  const got = replayPlans({ base, plans: [{ ref: 'try/a', ops: [add(a, 1)] }, { ref: 'try/b', ops: [add(b, 1.2)] }], out: join(at, 'out') });
+  const got = replayPlans({ base, plans: [asked('try/a', [add(a, 1)], ['narration new']), asked('try/b', [add(b, 1.2)], ['narration new'])], out: join(at, 'out') });
   assert.match(got.conflict, /both add to the end of the narration/);
 });
 
@@ -87,8 +91,8 @@ test('the derive call reads the base edit and the plans beside it from Files, re
   const hooks = { readBytes: async id => held.get(id) ?? null, keepBytes: async bytes => { kept.push(bytes); return keep(Buffer.from(bytes).toString('utf8')); } };
   const content = { files: {
     'src/timeline/edit.json': baseId,
-    'src/timeline/plans/try/framing.json': keep({ version: 1, base: { edl_identity: baseId }, ops: [framing] }),
-    'src/timeline/plans/try/zone.json': keep({ version: 1, base: { edl_identity: baseId }, ops: [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }] }),
+    'src/timeline/plans/try/framing.json': keep({ version: 1, base: { edl_identity: baseId }, ...asked('try/framing', [framing], ['span 03']), ref: undefined }),
+    'src/timeline/plans/try/zone.json': keep({ version: 1, base: { edl_identity: baseId }, ...asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }], ['field safe_zone']), ref: undefined }),
     'src/timeline/plans/main.json': keep({ version: 1, base: { edl_identity: '1f:' + 'c'.repeat(64) }, ops: [{ op: 'remove-narration', row: 0, why: 'Long ago.' }] }),
     'src/evidence/source-words/C1.words.json': keep({ source: '1f:' + 'd'.repeat(64), words: [{ text: 'a', start: 1, end: 1.4 }] }),
   } };
@@ -107,4 +111,13 @@ test('the derive call reads the base edit and the plans beside it from Files, re
   assert.throws(() => placeOf('files.*'), /file of a file map/);
   const none = await deriveEdit({ path: 'files["src/timeline/edit.json"]', content: { files: { 'src/timeline/edit.json': baseId } } }, hooks, at);
   assert.match(none.conflict, /No plan names this edit as its base/);
+});
+
+test('a plan whose operation cites a lead\'s brief, not the person\'s words, does not merge (v30 cut-away on the approved span 02)', t => {
+  const at = folder(t), base = baseEdit(at);
+  const brief = { op: 'cut-away', span: '02', from: 0, to: 1, clip: { crop: { w: 1080, h: 960, x: 0, y: 960 }, reframe: { fill_mode: 'blur' } }, why: 'The brief lists federer as a fix.' };
+  const plan = { ref: 'try/federer', said: { person: PERSON, rows: [{ id: 'message:team-lead:v30-brief', by: 'team-lead', words: 'Fixes: federer, captions.' }] },
+    ops: [{ ...brief, cites: [{ row: 'message:team-lead:v30-brief', words: 'federer' }] }] };
+  const got = replayPlans({ base, plans: [plan, asked('try/framing', [framing], ['span 03'])], out: join(at, 'out') });
+  assert.match(got.conflict, /The plan of try\/federer does not apply to the base edit: .*words of team-lead, not of Brian/);
 });
