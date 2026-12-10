@@ -358,8 +358,9 @@ function overlayAt(rows, name, index) {
 
 /**
  * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
- * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds none. Before
- * drawing, every boxed_words caption must be centred on the canvas, say as many words as it times, and end inside the cut.
+ * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds only the edit's
+ * safe_zone, as spec.safe_zone, so every caption box is placed inside it. Before drawing, every boxed_words caption must be centred
+ * on the canvas, say as many words as it times, and end inside the cut.
  */
 /** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
 function lengthOfSpan(segment, rate) {
@@ -391,13 +392,17 @@ function drawCaptions(edl, captions, index, context, part = null) {
   if (part) {
     if (finite(asked.spec.duration_s) && asked.spec.duration_s + part.start > length + 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s from ${part.start} s, past the cut's ${length} s.`);
   } else if (finite(asked.spec.duration_s) && Math.abs(asked.spec.duration_s - length) > 1 / rate) refuse(`${label}: the spec lasts ${asked.spec.duration_s} s, the cut ${length} s.`);
+  // The captions are placed inside the edit's own safe_zone (the rectangle the platforms leave clear of their interface): the renderer
+  // is handed the edit's, so a caption request never carries a second zone of its own.
+  if (asked.spec.safe_zone !== undefined && jsonDigest(asked.spec.safe_zone) !== jsonDigest(edl.safe_zone ?? null)) refuse(`${label}.request.spec.safe_zone differs from the edit's safe_zone; the captions are placed in the edit's (set it with set-edit-field), so leave it out of the request.`);
+  const spec = edl.safe_zone ? { ...asked.spec, safe_zone: edl.safe_zone } : asked.spec;
   const renderer = join(absoluteFile(captions.workshop, `${label}.workshop`), 'tools', 'render-a-motion-graphics-overlay', 'do-work', 'render_a_motion_graphics_overlay.py');
   if (!existsSync(renderer)) refuse(`${label}: the Workshop named has no overlay renderer: ${renderer}`);
   // A dry run has checked everything the drawing would be held to; it draws nothing, so the overlay is named by the operation that will draw it.
   if (context.dryRun) return { overlay: { path: `(drawn by ops[${index}].captions)`, identity: null }, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, drawn: null } };
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
-  const sent = { ...asked, out: join(folder, 'drawn') };
+  const sent = { ...asked, spec, out: join(folder, 'drawn') };
   writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
   const ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
   writeFileSync(join(folder, 'overlay-stdout.txt'), ran.stdout ?? '');

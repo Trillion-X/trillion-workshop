@@ -95,6 +95,12 @@
       const img = make('img', { className: 'image', src: row.media, alt: '' });
       Object.assign(img.style, { left: `${row.x}px`, top: `${row.y}px` });
       if (row.w) img.style.width = `${row.w}px`;
+      // Held inside the edit's safe zone as the render holds it (video-compose: clip(x, x0, x1 - w)), once its size is known.
+      if (plan.zone) img.addEventListener('load', () => {
+        const w = row.w ?? img.naturalWidth, h = w * img.naturalHeight / img.naturalWidth, zone = plan.zone;
+        img.style.left = `${Math.min(Math.max(row.x, zone.x0), zone.x1 - w)}px`;
+        img.style.top = `${Math.min(Math.max(row.y, zone.y0), zone.y1 - h)}px`;
+      }, { once: true });
       stage.append(img);
       return { ...row, img };
     });

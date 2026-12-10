@@ -15,6 +15,7 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
+import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
@@ -255,7 +256,8 @@ export function namedFileFingerprints(value, resolveFile) {
 /**
  * The edit as the player shows it: the segment list on one timeline (what each is, where it starts, what changed since
  * the parent) and the layers drawn over the picture. The picture and the narration are one file, the joined preview, so
- * they share one clock. `mediaId(name)` gives the address the player fetches a layer file from.
+ * they share one clock. `mediaId(name)` gives the address the player fetches a layer file from. `zone` is the edit's safe_zone in
+ * the player's pixels (safe-zone.mjs, the reader the render uses), or null: the player holds each image inside it as the render does.
  */
 export function playPlan(edl, mediaId, diff = []) {
   const fps = framesPerSecond(edl.encode);
@@ -267,9 +269,11 @@ export function playPlan(edl, mediaId, diff = []) {
     start += seconds;
     return row;
   });
+  const width = edl.encode?.width ?? 1080, height = edl.encode?.height ?? 1920;
   return {
-    width: edl.encode?.width ?? 1080,
-    height: edl.encode?.height ?? 1920,
+    width,
+    height,
+    zone: zoneOf(edl, width, height),
     seconds: start,
     segments,
     removed: diff.filter(item => item.op === 'remove-segment').map(item => item.segment),

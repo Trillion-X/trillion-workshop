@@ -71,7 +71,7 @@ def render(spec, stills=None):
     """spec: the spec object. Returns the answer: what was written."""
     events.bind(Build)
     stage.W, stage.H = spec.get('canvas', (stage.W, stage.H))  # a still slide (a carousel's 1080x1350) draws on its own canvas
-    b = Build(spec)
+    b = Build(spec, stills=bool(stills))
     b.build()
     out = look.FOLDERS['out']
     os.makedirs(out, exist_ok=True)

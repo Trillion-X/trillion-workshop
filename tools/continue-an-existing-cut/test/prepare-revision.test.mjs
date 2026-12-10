@@ -693,6 +693,21 @@ test('replace-overlay refuses captions off the canvas centre, words without time
   assert.equal(existsSync(join(at, 'drawn')), false);
 });
 
+test('replace-overlay hands the renderer the edit\'s safe_zone as spec.safe_zone, and refuses a request that carries a different zone', t => {
+  const at = opsFolder(t), workshop = overlayWorkshop(at);
+  const zone = { x0: 120, x1: 780, y0: 288, y1: 1130, frame: { width: 1080, height: 1920 }, rows: ['thing:trillion_x_pursuits:safe_zone:all-vertical-platforms'] };
+  const base = { ...twoOverlays(at), safe_zone: zone };
+  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'drawn') });
+  const sent = JSON.parse(readFileSync(join(at, 'drawn/overlay-0/overlay-request.json'), 'utf8'));
+  assert.deepEqual(sent.spec.safe_zone, zone, 'the captions are placed in the edit\'s own zone');
+  applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone } }) }, why: 'w' }], { out: join(at, 'same') });
+  assert.throws(() => applyEditOperations(base, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at, [captionLine()], { safe_zone: { ...zone, x1: 900 } }) }, why: 'w' }], { out: join(at, 'other') }),
+    /spec.safe_zone differs from the edit's safe_zone/);
+  const plain = twoOverlays(at);
+  applyEditOperations(plain, [{ op: 'replace-overlay', overlay: 0, captions: { workshop, ...captionRequest(at) }, why: 'w' }], { out: join(at, 'none') });
+  assert.equal(JSON.parse(readFileSync(join(at, 'none/overlay-0/overlay-request.json'), 'utf8')).spec.safe_zone, undefined, 'an edit with no zone adds none');
+});
+
 test('replace-overlay refuses an unnamed or unknown overlay, a wrong current file, no change, both or neither source, and an overlay named twice', t => {
   const at = opsFolder(t), base = twoOverlays(at), fresh = media(at, 'fresh.mov', 'fresh');
   const refuses = (ops, pattern, edit = base) => assert.throws(() => applyEditOperations(edit, ops), pattern);

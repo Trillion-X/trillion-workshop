@@ -10,8 +10,14 @@ word's time until the next group's first word or its last word's end plus hold_s
 ends a word ends at the next word's start, and the last group holds until out. With ends, the last group of the cut's last caption stays
 to the end of the picture when the look's `caption_tail` section ({"hold_to_end_s": s}) is given and the picture runs on after that
 group's last word by no more than s seconds, even past the event's `out` (a person's rule; a look without the section holds nothing). The
-render's last-frame check does not count that box: the picture ends with it. A group too wide for the title-safe
-area stops the render by name."""
+render's last-frame check does not count that box: the picture ends with it.
+
+Every box is placed inside the placement area (Build.area: the title-safe area, and the spec's `safe_zone` when it names one, the edit's
+rectangle clear of the platforms' interface). A group wider than the area is broken at its words into boxes shown one after another,
+each from its first word's time, so the box stays one line at the caption's own size; a box asked at center_x and bottom that reaches
+past the area is moved just far enough to sit inside it. A word that cannot fit in a box of its own stops the render by name. A box
+never ends on a comma (up top, the arm tugs, the ball): the pause after a comma is where a box ends, so the comma itself is left off
+the box's last word; a comma inside a box stays."""
 from PIL import Image, ImageDraw
 from overlay import kit, look, stage
 from overlay.events.pill import fading
@@ -29,17 +35,43 @@ def groups_of(words, times, max_words, breaks):
     return out
 
 
+def shown(words):
+    """The words a box shows: its last word without a trailing comma (a box never ends on a comma)."""
+    return words[:-1] + [words[-1].rstrip(',') or words[-1]] if words else words
+
+
+def box_width(words, fnt, e):
+    return int(round(fnt.getlength(' '.join(shown(words))))) + 2 * e.get('pad_x', 32)
+
+
+def fitted(self, group, fnt, e, sid):
+    """A group as boxes that each fit the placement area's width: broken at its words, greedily, in order. A word too wide for a box
+    of its own stops the render by name."""
+    room = self.area[2] - self.area[0]
+    boxes, cur = [], []
+    for item in group:
+        if cur and box_width([w for w, *_ in cur + [item]], fnt, e) > room:
+            boxes.append(cur)
+            cur = []
+        if not cur and box_width([item[0]], fnt, e) > room:
+            raise SystemExit(f"{self.id}: {sid} says \"{item[0]}\", {box_width([item[0]], fnt, e)}px wide in its box at size {e['size']}, wider than the "
+                             f"{room}px the caption may take [{self.area[0]}..{self.area[2]}]; give a smaller size or another word")
+        cur.append(item)
+    return boxes + [cur] if cur else boxes
+
+
 def line_image(group, lit, fnt, e):
     """the box with the group's words, the first lit words in ink and the rest in the upcoming colour"""
-    text = ' '.join(w for w, _ in group)
+    words = shown([w for w, _ in group])
+    text = ' '.join(words)
     pad, h = e.get('pad_x', 32), int(e.get('height', round(e['size'] * 1.86)))
-    w = int(round(fnt.getlength(text))) + 2 * pad
+    w = box_width(words, fnt, e)
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, w - 1, h - 1], radius=e.get('radius', h / 4), fill=(*kit.col(e.get('fill', 'white')), 255))
     left, top, right, bottom = d.textbbox((0, 0), text, font=fnt)
     x, y = pad - left, (h - (bottom - top)) / 2 - top
-    for k, (word, _) in enumerate(group):
+    for k, word in enumerate(words):
         colour = e.get('ink', 'ink') if k < lit else e.get('upcoming', '#969696')
         d.text((x, y), word, font=fnt, fill=(*kit.col(colour), 255))
         x += fnt.getlength(word + ' ')
@@ -71,10 +103,10 @@ def ev_boxed_words(self, e):
         raise SystemExit(f"{self.id}: {e.get('id', 'cap')} gives {len(words)} words and {len(times)} times; give one time per word")
     g = e.get('group', {})
     groups = groups_of(words, list(zip(times, ends or [None] * len(times))), g.get('max_words', 4), g.get('break_after', '.,?!'))
-    groups = [[(w, t[0], t[1]) for w, t in grp] for grp in groups]
     fnt = kit.sf(e.get('font', 'text_semibold'), e['size'])
-    t_end = self.T(e['out'])
     sid = e.get('id', 'cap')
+    groups = [box for grp in groups for box in fitted(self, [(w, t[0], t[1]) for w, t in grp], fnt, e, sid)]
+    t_end = self.T(e['out'])
     for n, group in enumerate(groups):
         t0 = group[0][1]
         nxt = groups[n + 1][0][1] if n + 1 < len(groups) else t_end
@@ -94,8 +126,8 @@ def ev_boxed_words(self, e):
             if b <= a:
                 continue
             im = line_image(group, lit, fnt, e)
-            x, y = e['center_x'] - im.width / 2, e['bottom'] - im.height
             part = f'{sid}-{n}-{lit}'
+            x, y = self.held_inside(im.width, im.height, e['center_x'] - im.width / 2, e['bottom'] - im.height, part)
             self.safe_box(part, x, y, x + im.width, y + im.height, a, b)
             fading(self, part, im, int(round(x)), int(round(y)), a, b, 0, e.get('order', 85))
             if held and lit == len(group):
