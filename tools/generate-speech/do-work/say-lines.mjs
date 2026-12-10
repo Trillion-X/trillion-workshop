@@ -6,6 +6,8 @@
 //     { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, speech_python?, models? }
 //   and { result: { said: [...] } } (or { error }) is printed on the last line. A workflow step on this computer runs it
 //   directly (code on this computer runs directly; no engine call).
+//   With report_refused: true, the result also lists each failed line in refused so the workflow can keep its passing
+//   siblings before retrying or refusing the full script.
 //
 // Non-negotiable invariants
 //   1. It reads and writes no records; the person's voices and places are input rows, as for tool:say-with-a-voice-model.

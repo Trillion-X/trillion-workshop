@@ -311,6 +311,14 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
   return { ask, close: () => { if (!ended) child.stdin.end(); } };
 }
 
+export function usableWordTimes(words) {
+  return Array.isArray(words) && words.length > 0 && words.every((word, index) =>
+    typeof word?.text === 'string' && word.text.trim() &&
+    Number.isFinite(word.start) && Number.isFinite(word.end) &&
+    word.start >= 0 && word.end > word.start &&
+    (index === 0 || word.start >= words[index - 1].start));
+}
+
 /**
  * Times the words of one said line and keeps them beside it (settings.word_times): runs tool:time-words-in-a-recording
  * (audio-transcription wordtime.py) on `out` and writes {source: identity, words: [{text, start, end}]} to the words file. Answers
@@ -329,9 +337,7 @@ export function keepWordsOfLine({ line, out, identity, outFolder }, { settings =
       const timed = JSON.parse(readFileSync(raw, 'utf8'));
       if (!Array.isArray(timed.words)) throw new Error('The word timer gave no words array.');
       const words = timed.words.filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
-      if (!words.length || words.some(({ start, end }, index) =>
-        !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start ||
-        (index > 0 && start < words[index - 1].start))) continue;
+      if (!usableWordTimes(words)) continue;
       const checked = path.join(scratch, 'words.json');
       writeFileSync(checked, `${JSON.stringify({ source: identity, words })}\n`);
       renameSync(checked, wordsFile);
@@ -350,8 +356,9 @@ export function keepWordsOfLine({ line, out, identity, outFolder }, { settings =
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, voice_model, produced_by, speed }] }.
  * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
  * One warm program says the lines in order, loading the model once (two programs would be two copies of an 18 GB model); a line's sound
- * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
- * whole call with its words (the caller keeps the lines and asks again).
+ * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name.
+ * A failed line usually fails the call. The narration workflow asks for report_refused so it can keep the good siblings, then
+ * retry or fail with each refused line still accounted for.
  */
 export async function sayLines(input, { settings = speakSettings(), spawnProgram = null, timeWords = null } = {}) {
   const lines = Array.isArray(input?.lines) ? input.lines : [];
@@ -363,26 +370,43 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
   const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
   const models = input?.models ?? grants(input).map(grant => grant?.models);
   const speaker = warmSpeaker({ settings, python, models, spawnProgram });
-  const said_ = new Array(lines.length);
+  const generated = [];
+  const refused = [];
+  const refuseLine = ({ line, text, verdict_id }, error) => {
+    if (input?.report_refused !== true) throw error;
+    refused.push({ line, text, verdict_id, failed: true, why: String(error?.message ?? error) });
+  };
   try {
-    for (const [at, request] of lines.entries()) {
+    for (const request of lines) {
       // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
       // said line to what it asked for without a second lookup.
       const { line, text, ...asked } = request;
-      const out = path.join(outFolder, `${line}.wav`);
-      const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
-      const hash = makeHashCodeHasher();
-      let bytes = 0;
-      for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
-      const file = hash.identity();
-      // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
-      // name carrying the first 8 hex of the identity so lines said the same day never clash.
-      const day = new Date().toLocaleDateString('en-CA');
-      said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
-        name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
+      try {
+        const out = path.join(outFolder, `${line}.wav`);
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
+        const hash = makeHashCodeHasher();
+        let bytes = 0;
+        for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
+        const file = hash.identity();
+        // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
+        // name carrying the first 8 hex of the identity so lines said the same day never clash.
+        const day = new Date().toLocaleDateString('en-CA');
+        generated.push({ ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+          name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` });
+      } catch (error) {
+        refuseLine(request, error);
+      }
     }
   } finally { speaker.close(); }
   // every line keeps its words when it is made (settings.word_times), timed after the speech model is closed so the two never share memory
-  for (const entry of said_) Object.assign(entry, (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings }));
-  return { said: said_ };
+  const said_ = [];
+  for (const entry of generated) {
+    try {
+      const timing = (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings });
+      said_.push({ ...entry, ...timing });
+    } catch (error) {
+      refuseLine(entry, error);
+    }
+  }
+  return input?.report_refused === true ? { said: said_, refused } : { said: said_ };
 }

@@ -7,5 +7,5 @@
     "speak-aloud": "do-work/speak-aloud.mjs",
     "speak-with-mlx.py": "do-work/speak-with-mlx.py"
   },
-  "public": []
+  "public": ["do-work/check-narration-takes.mjs"]
 }
