@@ -31,11 +31,10 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir, userInfo } from 'node:os';
-import { basename, join } from 'node:path';
-import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { foldersOf } from '../../live-namespace/do-work/build-the-placed-program.mjs';
+import { readFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
+import { isAbsolute, join, normalize } from 'node:path';
+import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 import { fileURLToPath } from 'node:url';
 import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -902,9 +901,12 @@ export async function runOp(ask: Ask, io: Io): Promise<Answer> {
  * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. When this computer's run-sql settings
  * name a local SQL reader (`localReader`), the SQL runs on this computer through it and no engine is asked (code on this computer
  * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND. Kept bytes are read and kept through the person's
- * own Files on this computer (`filesHooks`), so a `lines` unit over `1f:` identities merges instead of conflicting for want of a reader.
+ * own Files on this computer (live-namespace's kept-bytes-on-this-computer.mjs), so a `lines` unit over `1f:` identities merges
+ * instead of conflicting for want of a reader. A tool the engine answers is run on the caller's own computer (`how`, an
+ * on-your-computer tool such as a `derive` unit's) is run here, from this Workshop tree, with its input on stdin
+ * (`runHere`).
  */
-export function engineIo(home: string = userInfo().homedir, files: FilesPrograms = FILES_PROGRAMS): Io {
+export function engineIo(home: string = userInfo().homedir, keptBytes: Pick<Io, 'readBytes' | 'keepBytes'> = keptBytesHere()): Io {
   const given = process.env.TOOL_CALL_COMMAND;
   const command: unknown = given ? JSON.parse(given) : null;
   if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
@@ -916,7 +918,8 @@ export function engineIo(home: string = userInfo().homedir, files: FilesPrograms
     const text = done.stdout.toString('utf8');
     const start = text.indexOf('{');
     if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
-    return JSON.parse(text.slice(start)).result;
+    const answer = JSON.parse(text.slice(start));
+    return answer.result === undefined && answer.how !== undefined ? runHere(tool, answer.how, input) : answer.result;
   };
   const reader = localReader(home);
   // The reader answers one request per line (sql_here.py --lines): {"result"} or {"error", "exit"} on one line.
@@ -933,64 +936,30 @@ export function engineIo(home: string = userInfo().homedir, files: FilesPrograms
   return {
     sql: async request => (reader ? read(request as Json) : call('tool:run-sql-in-my-database', request as Json)),
     callTool: async (tool, input) => call(tool, input) as ToolAnswer,
-    ...filesHooks(program, files),
+    ...keptBytes,
   };
 }
 
-/** The programs that read and keep Files bytes on this computer: live-namespace's whole-file reader and direct sender (the ones
- *  track-and-compare-movement's files_road.py and keep_first.py run), and the Files program they start. */
-export type FilesPrograms = { reader: string; sender: string; program: string };
-export const FILES_PROGRAMS: FilesPrograms = {
-  reader: fileURLToPath(new URL('../../live-namespace/do-work/read-a-whole-file.mjs', import.meta.url)),
-  sender: fileURLToPath(new URL('../../live-namespace/do-work/send-files-from-this-computer.mjs', import.meta.url)),
-  program: join(foldersOf().current, 'live-namespace'),
-};
+/** This Workshop tree: tools/<tool>/do-work/ is two folders below it. */
+export const WORKSHOP_TREE = fileURLToPath(new URL('../../../', import.meta.url));
 
 /**
- * readBytes and keepBytes through the person's own Files: a file is read whole as raw spans (read-a-whole-file.mjs, through the
- * account command `command` names) and trusted only when its BLAKE3 is the identity asked; merged bytes are sent and read back
- * by the direct sender before their identity is answered. A file Files does not hold reads as null (the way then conflicts on
- * it by name); every other failure is an error with the program's own words.
+ * Run here a tool the engine answered with `how` (an on-your-computer tool: the engine holds no code to run it, the caller
+ * does). Its `run` must be `node <a file in this Workshop tree>` with no placeholder: the input goes on stdin, the answer is
+ * the last JSON line on stdout (its `result`, when it has one). Anything else is refused by name, never guessed.
  */
-export function filesHooks(command: string, files: FilesPrograms = FILES_PROGRAMS): Pick<Io, 'readBytes' | 'keepBytes'> {
-  const run = (program: string, args: string[], input?: string) =>
-    spawnSync(process.execPath, [program, ...args], { input, maxBuffer: 1 << 28, encoding: 'utf8' });
-  const cli = (() => { try { return realpathSync(command); } catch { return command; } })();
-  return {
-    readBytes: async (identity: string) => {
-      const at = mkdtempSync(join(tmpdir(), 'merge-read-'));
-      try {
-        const out = join(at, 'file');
-        const done = run(files.reader, [], JSON.stringify({ cli, invoked: basename(command), identity, out }));
-        if (done.status !== 0) {
-          const words = (done.stderr || done.stdout || '').trim();
-          if (/not_found/.test(words)) return null;
-          throw new Error(`Files could not read ${identity}: ${words.slice(-300) || `the reader exited ${done.status}`}`);
-        }
-        const bytes = new Uint8Array(readFileSync(out));
-        if (makeHashCodeHexFromBytes(bytes) !== identity) throw new Error(`Files answered other bytes for ${identity}.`);
-        return bytes;
-      } finally {
-        rmSync(at, { recursive: true, force: true });
-      }
-    },
-    keepBytes: async (bytes: Uint8Array) => {
-      const identity = makeHashCodeHexFromBytes(bytes);
-      const at = mkdtempSync(join(tmpdir(), 'merge-keep-'));
-      try {
-        const path = join(at, `merged-${identity.slice(3, 11)}`), listing = join(at, 'list.jsonl');
-        writeFileSync(path, bytes);
-        writeFileSync(listing, `${JSON.stringify({ path, identity, bytes: bytes.length })}\n`);
-        const done = run(files.sender, ['--program', files.program, '--state', join(at, 'state'), '--list', listing, '--priority', 'interactive']);
-        const answers = (done.stdout || '').split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line) as Row);
-        const kept = answers.find(answer => answer.identity === identity && !answer.refused && (answer.held || answer.read_back));
-        if (!kept) throw new Error(`Files did not keep the merged bytes ${identity}: ${((done.stderr || done.stdout || '').trim().slice(-300)) || `the sender exited ${done.status}`}`);
-        return identity;
-      } finally {
-        rmSync(at, { recursive: true, force: true });
-      }
-    },
-  };
+export function runHere(tool: string, how: Json, input: Json, tree: string = WORKSHOP_TREE): Json {
+  const run = (how as Row)?.run;
+  const words = typeof run === 'string' ? run.trim().split(/\s+/) : [];
+  const file = words.length === 2 && words[0] === 'node' && !/[{}]/.test(words[1]) && !isAbsolute(words[1]) ? normalize(join(tree, words[1])) : null;
+  if (!file || !file.startsWith(normalize(tree))) {
+    throw new Error(`${tool} runs on the caller's computer, but its run (${JSON.stringify(run)}) is not \`node <a file in this Workshop>\` taking its input on stdin.`);
+  }
+  const done = spawnSync(process.execPath, ['--no-warnings', file], { input: JSON.stringify(input), maxBuffer: 1 << 28, encoding: 'utf8' });
+  const line = (done.stdout || '').trim().split('\n').reverse().find(text => text.trim().startsWith('{'));
+  if (done.status !== 0 || line === undefined) throw new Error(`${tool} failed here: ${(done.stderr || done.stdout || '').trim().slice(-400) || `exit ${done.status}`}`);
+  const answer = JSON.parse(line) as Row;
+  return (answer.result ?? answer) as Json;
 }
 
 /** The run-sql tool's computer settings file, in the OS account's own home (its passwd entry), never $HOME: a run the engine

@@ -130,6 +130,21 @@ python3 tools/continue-an-existing-cut/do-work/compare-storyboard-layout.py --st
 
 The new report retains the raw hashes and canonical hashes, every normalized source address, and precise JSON-pointer differences (up to 200 per file, with the total count). Changed choices return `ok: false`, `status: layout_changed`, and a nonzero exit; they require review before storyboard approval can be applied to the final build. Matching layouts return `matches_storyboard`. This result does not claim visual, audio, rights or publication approval. No input is modified and an existing report is never overwritten.
 
+### Merging an edit several branches changed: tool:merge-edits-by-replaying-their-plans
+
+An edit is made by operations, so branches that changed it at once merge by replaying their operations, never by merging the
+edit's text (Dec 9 2026: a line merge of three edits of the Ethos forehand short conflicted where one branch replaced span 02 and
+another span 03, though the changes did not clash). Each branch keeps its operations file at `<folder>/plans/<ref>.json` beside the
+edit at `<folder>/edit.json`; the owner's merge_rule names the edit's unit `{"way": "derive", "tool":
+"tool:merge-edits-by-replaying-their-plans"}`, and merge-changes-from-branches runs `do-work/replay-plans.mjs` here with the derive
+input on stdin. It reads the base edit and each plan whose `base.edl_identity` is that edit from Files (live-namespace's
+kept-bytes-on-this-computer.mjs), checks the plans against each other before applying any (two plans naming one span, narration row,
+overlay or field; a removal or split that renumbers a row another plan names; two plans adding to the end of one list; a change of
+the cut's length before a time another plan places something at, captions being timed to the whole cut), then applies them with
+`applyEditOperations` and `relayLoopedRoom` in ref-name order and in reverse order. Any failed check, refusal or difference between
+the two orders is answered as a conflict with its reason; otherwise the forward edit is kept in Files and its identity answered,
+with `replayed/<base>-*/replay.json` (plans, order, changes) under the current folder. `test/replay-plans.test.mjs` holds each case.
+
 ## Job settings
 
 The required job fields are shown below; the optional `storyboard` and `quality` settings above are the only additional top-level fields:

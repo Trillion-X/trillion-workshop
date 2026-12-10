@@ -39370,6 +39370,7 @@
    "at": "/opt/browse-and-upload-my-files"
   }
  ],
+ "tool:merge-edits-by-replaying-their-plans": [],
  "tool:mix-sound-layers": [
   {
    "package": "media-composition",
