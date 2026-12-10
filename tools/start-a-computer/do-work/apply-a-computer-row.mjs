@@ -53,6 +53,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { engineScopeForEdit, engineScopeSiteFile, prebuiltStore, readEngineScope, repositoryCache, ROW_ENGINE_SCOPE_PROTOCOL, ROW_ENGINE_PREBUILT_PROTOCOL } from './start-a-computer.mjs';
 import { withSlots } from './render-what-a-computer-runs.mjs';
+import { WORKSHOP_REPOSITORY } from './contained-source.mjs';
 import { holdComputerRow } from './hold-a-computer-row.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -591,6 +592,30 @@ export const commitIsInRepository = cache => async (repository, commit) => {
   return held();
 };
 
+/** The folder of the Workshop tree this program runs from: the tool sits at tools/start-a-computer/do-work in it. The tree is a git
+ *  checkout or an installed read-only copy with no .git, so its place is read from this file's own path, never from git. */
+export const workshopRootOf = programFolder => join(programFolder, '..', '..', '..');
+
+/** The bare copy of the Workshop repository this computer keeps under `cache` (beside the commits-only copies of the repositories
+ *  rows name): the one place ancestry and a commit's archive are read from, so no run needs a .git inside the Workshop tree it
+ *  runs from. It is made once with `repository` as its `origin`, and answers the folder. */
+export async function keptWorkshopRepository(cache, repository = WORKSHOP_REPOSITORY) {
+  const folder = join(cache, `workshop-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
+  if (!existsSync(folder)) {
+    mkdirSync(folder, { recursive: true });
+    await run('git', ['-C', folder, 'init', '--quiet', '--bare']);
+    await run('git', ['-C', folder, 'remote', 'add', 'origin', repository]);
+  }
+  return folder;
+}
+
+/** The archive of `commit` as tar bytes from the repository at `folder`, fetched once when the commit is not in it yet. */
+export async function archiveOfCommit(folder, commit) {
+  const git = (args, options) => run('git', ['-C', folder, ...args], options);
+  try { await git(['cat-file', '-e', `${commit}^{commit}`]); } catch { await git(['fetch', '--quiet']); }
+  return (await git(['archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+}
+
 /** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when either is not there, even after
  *  one fetch of its default remote. */
 export const isAncestorIn = workshop => async (older, newer) => {
@@ -789,14 +814,14 @@ const ownSession = (workshop, connection) => async () => {
   return client;
 };
 
-const realDeps = ({ store, targets, workshop, connection }) => ({
+const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   store, targets,
   holdRow: name => holdComputerRow(name, { connect: ownSession(workshop, connection), holder: { by: targets.applied_by ?? userInfo().username, pid: process.pid, host: hostname() } }),
   heldValues: heldValuesBy(targets.held_value_reader),
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = (await run('git', ['-C', workshop, 'archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+    const tarball = await archiveOfCommit(repository, commit);
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));
@@ -835,7 +860,7 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
     }
   },
   addressesOf: host => resolve4(host),
-  isAncestor: isAncestorIn(workshop),
+  isAncestor: isAncestorIn(repository),
   commitIsIn: commitIsInRepository(repositoryCache()),
   programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
   sleep: ms => new Promise(done => setTimeout(done, ms)),
@@ -854,7 +879,7 @@ if (startedAsThisProgram()) {
     const targets = { ...defaults, ...JSON.parse(readFileSync(targetsFile, 'utf8')) };
     if (!Array.isArray(targets.held_value_reader)) throw refused(`${targetsFile} names no held_value_reader (an argv).`);
     if (typeof targets.row_connection_name !== 'string' || !targets.row_connection_name) throw refused(`${targetsFile} names no row_connection_name (the vault name of the connection on descriptor 3).`);
-    const workshop = (await run('git', ['-C', here, 'rev-parse', '--show-toplevel'])).stdout.trim();
+    const workshop = workshopRootOf(here);
     const sql = sqlBy(targets.sql_runner.map(part => placed(part, { workshop })), connection, targets.row_connection_name);
     if (make) {
       // The request the file wants, made from the row as it is now; it is printed, and nothing is written or applied.
@@ -863,7 +888,7 @@ if (startedAsThisProgram()) {
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
       process.exit(0);
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, connection }));
+    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository: await keptWorkshopRepository(repositoryCache()), connection }));
     process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
     process.exitCode = code;
   } catch (error) {
