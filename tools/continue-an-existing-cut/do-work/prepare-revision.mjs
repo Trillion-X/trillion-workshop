@@ -1396,10 +1396,12 @@ function withAddresses(value, resolveFile) {
  * Accept a version of a piece: render its saved edit once at the edit's own size. The version is read the way the player reads it
  * (openVersion: the edit by its Files identity, the recordings it names as Files stream addresses), so nothing is rendered from a
  * receipt or a path, and the same version always renders the same cut. The edit is measured against the person's limits first,
- * as renderFinalOfRevision does. The four accept facts come from the piece's earlier versions' notes (note.full_render_count and
- * note.first_full_render_at_s of the earliest accepted ones) and from the preview height the player plays (previewEncode), not from
- * receipts. Writes cut.mp4 and final-rendered.json (cut-render-final/1, as renderFinalOfRevision writes it, with `version`
- * naming the version rendered) for the step that keeps it.
+ * as renderFinalOfRevision does. The four accept facts come from the piece's earlier final render things (kind render, facts.piece_id
+ * naming the piece: their facts.full_render_count and facts.first_full_render_at_s) and from the preview height the player plays
+ * (previewEncode), not from receipts or version notes. A render thing already made of this version (facts.version_head) is adopted:
+ * its bytes are the render, nothing is rendered again. Writes cut.mp4 (unless adopted) and final-rendered.json (cut-render-final/1,
+ * as renderFinalOfRevision writes it, with `version` naming the version rendered and `facts`, what keep-a-thing writes on the render
+ * thing in the run that keeps the bytes) for the step that keeps it.
  */
 export async function renderFinalOfVersion({ database, piece, ref, cache, out, limits, acceptedAtS = null }, reads) {
   absoluteFile(out, 'the output folder');
@@ -1417,26 +1419,43 @@ export async function renderFinalOfVersion({ database, piece, ref, cache, out, l
     const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
     refuseBriefShowing({ edlPath: opened.editFile, workshop, limits });
     const thing = `project_folder:${piece}`;
-    const earlier = (await asks(database, "with recursive line as (select v.id, v.parents, v.note from versions v where v.thing = $1 and v.id = $2 union select p.id, p.parents, p.note from versions p join line l on p.id = any(l.parents) where p.thing = $1) select max(case when note->>'full_render_count' ~ '^[0-9]+$' then (note->>'full_render_count')::int end) as count, min(case when note->>'first_full_render_at_s' ~ '^[0-9.]+$' then (note->>'first_full_render_at_s')::float8 end) as first from line where id <> $2", [thing, opened.head.head]))[0] ?? {};
+    // The piece's earlier final renders are things of kind render whose facts.piece_id names the piece; the version a render is of
+    // is facts.version_head (the 11 characters 1f: and 8 hex). A render already made of this version is adopted, never made again.
+    const pieceThings = (await asks(database, "select facts from things where kind = 'render' and facts->>'role' = 'final' and facts->>'piece_id' like $1", [`thing:%:piece:${piece}`])).map(row => row.facts ?? {});
+    const versionHead = opened.head.head.slice(0, 11);
+    const adopted = pieceThings.find(facts => facts.version_head === versionHead && IDENTITY.test(facts.file_identity ?? '')) ?? null;
+    const counted = pieceThings.filter(facts => facts.version_head !== versionHead);
+    const counts = counted.map(facts => Number(facts.full_render_count)).filter(Number.isFinite);
+    const firsts = counted.map(facts => Number(facts.first_full_render_at_s)).filter(Number.isFinite);
     const thisRenderAtS = secondsNow();
     if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= thisRenderAtS)) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
-    mkdirSync(join(out, 'render-work'), { recursive: true });
     const resolveFile = pathResolver(opened.editFile, opened.root, opened.remote);
     refuseFilesNamedByLocation(opened.edit, resolveFile, new Set(Object.keys(opened.head.files ?? {})));
-    const edl = withAddresses(opened.edit, resolveFile);
-    const started = Date.now();
-    const rendered = await renderEdlAsync(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
     const editIdentity = opened.head.editIdentity;
+    let render;
+    if (adopted) {
+      render = { identity: adopted.file_identity, role: 'final', edl_identity: editIdentity, adopted: true, seconds: 0, measured: { duration_seconds: adopted.duration_s ?? null, width: adopted.width ?? null, height: adopted.height ?? null } };
+    } else {
+      mkdirSync(join(out, 'render-work'), { recursive: true });
+      const edl = withAddresses(opened.edit, resolveFile);
+      const started = Date.now();
+      const measured = await renderEdlAsync(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
+      render = { file: join(out, 'cut.mp4'), identity: identityOfFile(join(out, 'cut.mp4')), role: 'final', edl_identity: editIdentity, adopted: false, seconds: Math.round((Date.now() - started) / 10) / 100, measured };
+    }
+    mkdirSync(out, { recursive: true });
+    const accept = acceptFactsOf({
+      acceptedAtS: acceptedAtS ?? adopted?.accepted_at_s ?? thisRenderAtS, thisRenderAtS, earlierFullRenders: counts.length ? Math.max(...counts) : 0,
+      firstEarlierFullRenderAtS: firsts.length ? Math.min(...firsts) : null,
+      largestReviewHeight: previewEncode(opened.edit.encode?.width ?? 1080, opened.edit.encode?.height ?? 1920).height,
+    });
     const result = {
       protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: thing, kind: 'Video',
       version: { ref, id: opened.head.head, generation: opened.head.generation },
       edl: { identity: editIdentity },
-      rendered: { file: join(out, 'cut.mp4'), identity: identityOfFile(join(out, 'cut.mp4')), role: 'final', edl_identity: editIdentity, seconds: Math.round((Date.now() - started) / 10) / 100, measured: rendered },
-      accept: acceptFactsOf({
-        acceptedAtS: acceptedAtS ?? thisRenderAtS, thisRenderAtS, earlierFullRenders: Number(earlier.count ?? 0),
-        firstEarlierFullRenderAtS: earlier.first === null || earlier.first === undefined ? null : Number(earlier.first),
-        largestReviewHeight: previewEncode(opened.edit.encode?.width ?? 1080, opened.edit.encode?.height ?? 1920).height,
-      }),
+      rendered: render,
+      accept,
+      // What keep-a-thing writes on the render thing in the same run that keeps the bytes: the four accept facts and the version.
+      facts: { ...accept, version_head: versionHead, file_identity: render.identity, role: 'final' },
       made: [], approved: false,
     };
     result.made = [{ file_identity: result.rendered.identity, kind: result.kind, piece: result.piece }];
