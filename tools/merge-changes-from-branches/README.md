@@ -57,3 +57,13 @@ and writes nothing. `variant/<shape>` (another aspect or length) is a long-lived
 refuses a move of main to a variant's head (a fast-forward) or to a merge whose `note.from` names a variant. `try/<name>` is an
 experiment: merged into main when it wins, otherwise left unmerged. `test/operations.test.ts` proves the two rows' exact facts.
 
+Each accepted version is one row of the view `accepted_versions` (`read-data/accepted-versions.sql`, applied to each owner
+database that keeps statements and loaded by the test fixture): the statement that made its `release/accepted/<8 hex>` ref, the
+thing, ref, version, when, by and run, the thing's own row (kind, title, facts), and the thing's accepted version before it
+(`supersedes_ref`, `supersedes_version`) and after it (`superseded_by_ref`, `superseded_by_version`). That statement is the seed of
+everything after the edit (Brian, Dec 10 2026: one seed "is supposed to go down many branches and leaves ... automatically
+triggered"): the owner's row-change trigger tells it, workflow:route-each-row-change chooses each workflow row whose fires_when
+matches a release/accepted ref made, and each run reads its seed here by the statement id its fact carries (`after.id`). A later
+acceptance supersedes the earlier one, so a leaf that started from the older one and has sent nothing yet stops, and a leaf that
+already sent applies its place's stale_leaf_action. `test/operations.test.ts` reads two acceptances of one thing back.
+

@@ -28,7 +28,10 @@ export async function startThrowaway(databases: string[], { port = 55000 + (proc
     await client.connect();
     try { return (await client.query(sql, params)).rows; } finally { await client.end(); }
   };
-  const ddl = readFileSync(new URL('./owner-database.sql', import.meta.url), 'utf8');
+  // The owner tables, then the views the version layer reads its seeds through (read-data/accepted-versions.sql), as each owner
+  // database holds them.
+  const ddl = readFileSync(new URL('./owner-database.sql', import.meta.url), 'utf8')
+    + readFileSync(new URL('../read-data/accepted-versions.sql', import.meta.url), 'utf8');
   for (const database of databases) {
     await server.createDatabase(database);
     await plain(database, ddl);

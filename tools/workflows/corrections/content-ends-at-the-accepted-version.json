@@ -1,0 +1,663 @@
+{
+  "recipe": "workflow:make-one-piece-of-content-from-audience-to-publish",
+  "source_key": "content_ends_at_the_accepted_version",
+  "why": "Brian, Dec 10 2026 ~12:2x AM CST (relayed by team-lead, after-edit cascade plan): one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually ... no provider named\". The run now ends when the person accepts a version: the new accept step marks it release/accepted/<8 hex> on the piece (the mark publish used to make), then time-target reports the made-checked-kept time. publish and learn left this row: publishing per account, renditions, finish, article and newsletter are Ethos-first leaf workflow rows whose fires_when matches that release/accepted statement, and results are read back by workflow:record-a-published-piece-and-its-verdict when a post is published. grade_rule:no-workflow-posts-after-it-marks-a-version-accepted fails a row that marks and posts.",
+  "steps": [
+    {
+      "step": "accept",
+      "added_step": {
+        "id": "accept",
+        "kind": "ask",
+        "config": {
+          "name": "tool:merge-changes-from-branches",
+          "context": {
+            "step_id": "accept",
+            "title": "Mark the accepted version",
+            "do": "Mark the version person-sees answered as accepted on the piece's one history: tool:merge-changes-from-branches {op: branch, database, thing: project_folder:PIECE_ID, from: that version id, names: [release/accepted/ and the 8 hex after 1f: of that id]}. ref_rule:*:release-accepted-is-frozen lets nobody move it afterwards; an answer refused because the ref already exists means that version was accepted before. This mark is the seed of everything after the edit: its statements row reaches the pursuit's row_changes, its row-change waiter tells it, workflow:route-each-row-change chooses every workflow row whose fires_when matches a release/accepted ref made (publishing per account, renditions, finish, article, newsletter section), and each starts its own run; no person or AI starts them (Brian, Dec 10 2026: one seed \"is supposed to go down many branches and leaves ... automatically triggered ... no one is triggering these things manually ... no provider named\"). A run that names no piece_id has no history to mark and fails here in the tool's words."
+          },
+          "input": {
+            "op": "branch",
+            "database": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "database"
+              }
+            },
+            "thing": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.concat",
+                  "args": {
+                    "values": [
+                      "project_folder:",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "input",
+                          "path": "piece_id"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "from": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "person-sees#answer",
+                "path": "output.version"
+              }
+            },
+            "names": [
+              {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": null
+                },
+                "transform": [
+                  {
+                    "op": "op:core.concat",
+                    "args": {
+                      "values": [
+                        "release/accepted/",
+                        {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "steps",
+                            "key": "person-sees#answer",
+                            "path": "output.version"
+                          },
+                          "transform": [
+                            {
+                              "op": "op:core.text_regex_replace",
+                              "args": {
+                                "pattern": "^1f:",
+                                "replacement": ""
+                              }
+                            },
+                            {
+                              "op": "op:core.left",
+                              "args": {
+                                "count": 8
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "resolve_nested_bindings": true
+              }
+            ],
+            "by": {
+              "$kind": "binding",
+              "select": {
+                "from": "literal",
+                "value": null
+              },
+              "transform": [
+                {
+                  "op": "op:core.concat",
+                  "args": {
+                    "values": [
+                      "workflow:make-one-piece-of-content-from-audience-to-publish run ",
+                      {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "start",
+                          "path": "start_id"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "resolve_nested_bindings": true
+            },
+            "run": {
+              "$kind": "binding",
+              "select": {
+                "from": "start",
+                "path": "start_id"
+              }
+            }
+          }
+        }
+      },
+      "corrected_step_sha256": "ff0953716d2aed7e77e4bb61663ce0db60f96ebc8fc7800d877b594e22ea3eb9"
+    },
+    {
+      "edges_changed": [
+        {
+          "before": {
+            "to": "publish",
+            "from": "person-sees#answer",
+            "kind": "always"
+          },
+          "after": {
+            "to": "accept",
+            "from": "person-sees#answer",
+            "kind": "always"
+          }
+        },
+        {
+          "after": {
+            "from": "accept",
+            "kind": "always",
+            "to": "time-target"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#checks",
+            "from": "publish",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#wrong",
+            "from": "publish#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "publish#refused",
+            "from": "publish#wrong",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#checks",
+            "from": "learn",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#wrong",
+            "from": "learn#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "learn#refused",
+            "from": "learn#wrong",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#answer",
+            "from": "publish#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "time-target",
+            "from": "publish#answer",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#again",
+            "from": "publish#refused",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#again#checks",
+            "from": "publish#again",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#again#wrong",
+            "from": "publish#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "publish#again#refused",
+            "from": "publish#again#wrong",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "publish#answer",
+            "from": "publish#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "learn#answer",
+            "from": "learn#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "learn#again",
+            "from": "learn#refused",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#again#checks",
+            "from": "learn#again",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#again#wrong",
+            "from": "learn#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "learn#again#refused",
+            "from": "learn#again#wrong",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#answer",
+            "from": "learn#again#checks",
+            "kind": "on_result",
+            "config": {
+              "$kind": "binding",
+              "select": {
+                "from": "input",
+                "path": "output.held"
+              },
+              "transform": [
+                {
+                  "op": "op:core.array_contains",
+                  "args": {
+                    "value": false
+                  }
+                },
+                {
+                  "op": "op:core.not"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "before": {
+            "to": "learn#lessons",
+            "from": "learn#answer",
+            "kind": "always"
+          }
+        },
+        {
+          "before": {
+            "to": "learn#lessons-unread",
+            "from": "learn#lessons",
+            "kind": "on_failure"
+          }
+        },
+        {
+          "before": {
+            "to": "learn",
+            "from": "time-target",
+            "kind": "always"
+          }
+        }
+      ]
+    },
+    {
+      "step": "publish",
+      "removed_step": true,
+      "original_step_sha256": "19c0f3e580d3800f0a57002cc4333afa632c1c65a8cbc3ac5f05a002ed0ffd7b"
+    },
+    {
+      "step": "publish#checks",
+      "removed_step": true,
+      "original_step_sha256": "7b319c90ddd72a7f6121dc5919b12faed953a3149bebc2f6a235bb133dba81f9"
+    },
+    {
+      "step": "publish#wrong",
+      "removed_step": true,
+      "original_step_sha256": "4014a8f4777d986a517fd659822382596057afe99eb7cb4bb01a9c5569ee8855"
+    },
+    {
+      "step": "publish#refused",
+      "removed_step": true,
+      "original_step_sha256": "4f4730a81b4dc599eb6020a92408bbfb9b859fb7f2aa65901c210fe435e17cc5"
+    },
+    {
+      "step": "publish#again",
+      "removed_step": true,
+      "original_step_sha256": "d340088855f8559c40883770ab25f052a07f6398d138049e273c2cb872ee2b83"
+    },
+    {
+      "step": "publish#again#checks",
+      "removed_step": true,
+      "original_step_sha256": "e6836ae37ec95f6be92477c8c16732600dd5b1d417514db9de4bd9f9b685f215"
+    },
+    {
+      "step": "publish#again#wrong",
+      "removed_step": true,
+      "original_step_sha256": "278140092f31a373353910df400b6dcd514e04563e38170b7d8bcf015a32b37b"
+    },
+    {
+      "step": "publish#again#refused",
+      "removed_step": true,
+      "original_step_sha256": "e1e7b155cb9d82878b1396f38d5bcdcb88fad88a900ef9e46b2eee431249ff4d"
+    },
+    {
+      "step": "publish#answer",
+      "removed_step": true,
+      "original_step_sha256": "df614dd4de005a51e2ca6709e2dfec01f385cf7d2302e2438452ca7c33ff7fb5"
+    },
+    {
+      "step": "learn",
+      "removed_step": true,
+      "original_step_sha256": "3fc3942e1fa235c99f5565c9fd22633aee9ae7a85bf530e933ebeea1311fb5cd"
+    },
+    {
+      "step": "learn#checks",
+      "removed_step": true,
+      "original_step_sha256": "e914a91459cef6b6de9afd3bfa3aeba051cf487a9e193bd4e4f17769e16c7034"
+    },
+    {
+      "step": "learn#wrong",
+      "removed_step": true,
+      "original_step_sha256": "f93b2eb4ea803677e1cc07ddbd1c0eaf77fcc14b8e3998648c287f5c6b12ff3b"
+    },
+    {
+      "step": "learn#refused",
+      "removed_step": true,
+      "original_step_sha256": "9118434500e9fdd6d78920c26b6073da2c19e64722b6d9ccccbe835ec614a4c6"
+    },
+    {
+      "step": "learn#again",
+      "removed_step": true,
+      "original_step_sha256": "07fbb3d760a006a51a26c4633cbf4b4667bde8601d79f01f2d42b9044d99600e"
+    },
+    {
+      "step": "learn#again#checks",
+      "removed_step": true,
+      "original_step_sha256": "f00af3cc4747725601b63e95a031f3b3b1dcd4a4eb5254e938dc3da97f1a0a0d"
+    },
+    {
+      "step": "learn#again#wrong",
+      "removed_step": true,
+      "original_step_sha256": "96695098b73c7cdfd526ed3e3ac3400844d382dfe57319a207013e1c9814f022"
+    },
+    {
+      "step": "learn#again#refused",
+      "removed_step": true,
+      "original_step_sha256": "5f4da36f97bdf93884819e38782d42f820e47b65c3f1178ab954169114233df5"
+    },
+    {
+      "step": "learn#answer",
+      "removed_step": true,
+      "original_step_sha256": "3e9a51c9220668f3f4f8873589d2b26c0e6fc03818c0ac489b6f67d2c8c7eace"
+    },
+    {
+      "step": "learn#lessons",
+      "removed_step": true,
+      "original_step_sha256": "542f74665ef4e1a951a648d56668b40c3c73ab28b1ef19723c9ee6f92988dbae"
+    },
+    {
+      "step": "learn#lessons-unread",
+      "removed_step": true,
+      "original_step_sha256": "d607231bb126900e209f86cff443fdf6c02121d9458390bf7d3aeb8e9b2ebb10"
+    },
+    {
+      "step": "person-sees",
+      "original_step_sha256": "f4e07833dc0135610be5c88b27895abcc614fb5e701d5dbc10f70e10bbbfdf2b",
+      "corrected_step_sha256": "cce4945748dc005d53431aa6a9636f3e8ed56faedd584ea92acd1f6ea0a5b44a",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "(required_at) before publish reads the decision.",
+          "text_after": "(required_at) before the accept step reads the decision."
+        },
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "no stand is kept; publish reads the decision.",
+          "text_after": "no stand is kept; the accept step reads the decision."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "(required_at) before publish reads the decision.",
+          "text_after": "(required_at) before the accept step reads the decision."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "no stand is kept; publish reads the decision.",
+          "text_after": "no stand is kept; the accept step reads the decision."
+        }
+      ]
+    },
+    {
+      "step": "person-sees#again",
+      "original_step_sha256": "8435d0cf67b79a1ef707ab1d1e41e75c63c6c9a9f2282a12716da5bdf46eff33",
+      "corrected_step_sha256": "7365869969d0eaaabf38bde219b84799eaf0021b4e56e568c6b6021a549c9406",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "no stand is kept; publish reads the decision.",
+          "text_after": "no stand is kept; the accept step reads the decision."
+        },
+        {
+          "path": [
+            "config",
+            "context",
+            "do"
+          ],
+          "text_before": "no stand is kept; publish reads the decision.",
+          "text_after": "no stand is kept; the accept step reads the decision."
+        }
+      ]
+    },
+    {
+      "step": "rules#read",
+      "original_step_sha256": "16eddcee5797b0a183eda35fc17ff152dc32ebc6b2fe320a4f0afd0481a0e2e7",
+      "corrected_step_sha256": "ef64c5e406910e71ce93d526bfed596b56ed44aa0a564e9a8ae108b4e7b2cb03",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "params",
+            "0"
+          ],
+          "value_before": [
+            "audience",
+            "idea",
+            "filmed-points",
+            "format",
+            "titles-and-hooks",
+            "pretest",
+            "script",
+            "check-words",
+            "shoot-sheet",
+            "edit",
+            "checks",
+            "person-sees",
+            "publish",
+            "learn"
+          ],
+          "value_after": [
+            "audience",
+            "idea",
+            "filmed-points",
+            "format",
+            "titles-and-hooks",
+            "pretest",
+            "script",
+            "check-words",
+            "shoot-sheet",
+            "edit",
+            "checks",
+            "person-sees"
+          ]
+        }
+      ]
+    }
+  ]
+}
