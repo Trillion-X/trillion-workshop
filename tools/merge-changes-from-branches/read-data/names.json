@@ -25,5 +25,6 @@
   },
   "base_window": 16,
   "lost_race_attempts": 400,
-  "reader_pool": 4
+  "reader_pool": 4,
+  "optional_inputs": ["set", "ref", "run", "expected", "note", "rules_from", "why", "message", "required", "from", "dry_run"]
 }
