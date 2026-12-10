@@ -9,6 +9,7 @@
 // and account-placement tests stay with the product repo's Mac app and src/account-speech.mjs.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -265,6 +266,71 @@ test('tool:voices makes the voice from a recording on this computer and returns 
 
 // Many lines in one run: each warm program is started once in its `lines` road and answers every line it is handed, so
 // the model loads once a program; the sounds land in out_folder with their identities, and every program is closed.
+test('the word timer falls back from empty or invalid timings and keeps prior evidence on refusal', () => {
+  const outFolder = path.join(folder, 'word-time-fallback');
+  mkdirSync(outFolder);
+  const out = path.join(outFolder, '1.wav');
+  const identity = makeHashCodeHexFromBytes(Buffer.from('audio'));
+  const line = { line: 1, out, outFolder, identity };
+  const words = [{ text: 'Keep', start: 0.1, end: 0.4 }, { text: 'talking.', start: 0.42, end: 0.8 }];
+  const used = [];
+  const timer = results => (_python, _argv, options) => {
+    const request = JSON.parse(options.input);
+    used.push(request.model);
+    writeFileSync(request.out, JSON.stringify({ words: results[request.model] }));
+  };
+  const [fallback] = settings.word_times.fallback_models;
+  for (const poor of [[], [{ text: 'Keep', start: 0.4, end: 0.1 }]]) {
+    used.length = 0;
+    const checked = keepWordsOfLine(line, { settings, run: timer({ auto: poor, [fallback]: words }) });
+    assert.equal(checked.words, 2);
+    assert.deepEqual(used, ['auto', fallback]);
+    assert.deepEqual(JSON.parse(readFileSync(checked.words_file, 'utf8')), { source: identity, words });
+  }
+  used.length = 0;
+  const original = keepWordsOfLine(line, { settings, run: timer({ auto: words, [fallback]: [] }) });
+  assert.deepEqual(used, ['auto']);
+  const saved = readFileSync(original.words_file);
+  assert.throws(() => keepWordsOfLine(line, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.deepEqual(readFileSync(original.words_file), saved);
+  assert.throws(() => keepWordsOfLine({ ...line, line: 2 }, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.equal(existsSync(path.join(outFolder, '2.words.json')), false);
+});
+
+test('an exhausted sibling cannot hide a passing take with matching timed words', () => {
+  const out = path.join(folder, 'checkpoint.wav');
+  const contents = Buffer.from('RIFF fixture');
+  const file = makeHashCodeHexFromBytes(contents);
+  writeFileSync(out, contents);
+  const words = [{ text: 'Keep', start: 0.1, end: 0.3 }, { text: 'talking.', start: 0.31, end: 0.6 }];
+  const valid = { source: file, words };
+  const writeTiming = (line, timing) => {
+    const wordsFile = path.join(folder, `checkpoint-${line}.json`);
+    writeFileSync(wordsFile, JSON.stringify(timing));
+    return wordsFile;
+  };
+  const take = { line: 1, text: 'Keep talking.', out, file, bytes: contents.length,
+    words_file: writeTiming(1, valid), read_back: { ok: true }, pace_ok: true };
+  const takes = [
+    take,
+    { line: 2, failed: true },
+    { ...take, line: 3, pace_ok: false },
+    { ...take, line: 4, words_file: writeTiming(4, { source: file, words: [] }) },
+    { ...take, line: 5, words_file: writeTiming(5, { source: '1f:' + 'a'.repeat(64), words }) },
+    { ...take, line: 6, text: 'Keep moving.' },
+    { ...take, line: 7, bytes: take.bytes + 1 },
+  ];
+  const checker = path.resolve(import.meta.dirname, '..', '..', 'compare-voice-and-music-models', 'do-work', 'read_back_check.py');
+  const selector = path.resolve(import.meta.dirname, '..', 'do-work', 'check-narration-takes.mjs');
+  const result = spawnSync(process.execPath, [selector, checker], { input: JSON.stringify({ takes }), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const answer = JSON.parse(result.stdout);
+  assert.equal(answer.has_items, true);
+  assert.deepEqual(answer.items, [{ ...take, timing: valid }]);
+  assert.deepEqual(answer.refused.map(item => item.line), [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(readFileSync(out), contents);
+});
+
 test('sayLines starts each warm program once and says every line with it', async () => {
   const started = [];
   const spawnProgram = (command, args) => {
@@ -272,8 +338,14 @@ test('sayLines starts each warm program once and says every line with it', async
     const child = new EventEmitter();
     child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {};
     let closed = false;
-    child.stdin = { write: text => { const request = JSON.parse(text); writeFileSync(request.say.out, `RIFF${request.say.text}`);
-      setImmediate(() => child.stdout.emit('data', `${JSON.stringify({ ok: true, out: request.say.out, seconds: 1.5, sample_rate: 24000, took_seconds: 0.2 })}\n`)); },
+    child.stdin = { write: text => {
+      const request = JSON.parse(text);
+      const result = request.say.text === 'Refused.'
+        ? { ok: false, error: 'Speech model refused the line.' }
+        : { ok: true, out: request.say.out, seconds: 1.5, sample_rate: 24000, took_seconds: 0.2 };
+      if (result.ok) writeFileSync(request.say.out, `RIFF${request.say.text}`);
+      setImmediate(() => child.stdout.emit('data', `${JSON.stringify(result)}\n`));
+    },
       end: () => { closed = true; setImmediate(() => child.emit('exit', 0)); } };
     started.push({ command, args, closed: () => closed });
     return child;
@@ -309,4 +381,75 @@ test('sayLines starts each warm program once and says every line with it', async
   // a line whose words cannot be timed is not made
   await assert.rejects(sayLines({ lines: [lines[0]], voice: 'own-1', voices: [ownRow], out_folder: path.join(folder, 'untimed') },
     { settings, spawnProgram, timeWords: (line, options) => keepWordsOfLine(line, { ...options, run: () => { throw new Error('no hearing road'); } }) }), /The words of line 1 .* could not be timed .*no hearing road/);
+
+  const mixed = await sayLines({
+    lines: [{ line: 1, text: 'Refused.', verdict_id: 9 }, ...lines.slice(1)],
+    voice: 'own-1', voices: [ownRow], out_folder: path.join(folder, 'mixed'), report_refused: true,
+  }, { settings, spawnProgram, timeWords(line, options) {
+    if (line.line === 2) throw new Error('Word timer refused the line.');
+    return timeWords(line, options);
+  } });
+  assert.deepEqual(mixed.said.map(take => take.line), [3]);
+  assert.deepEqual(mixed.refused.map(take => [take.line, take.text, take.failed, take.verdict_id]),
+    [[1, 'Refused.', true, 9], [2, 'Two.', true, undefined]]);
+  assert.match(mixed.refused[0].why, /Speech model refused the line/);
+  assert.match(mixed.refused[1].why, /Word timer refused the line/);
+
+  const identity = value => makeHashCodeHexFromBytes(Buffer.from(value));
+  const voiceModel = cloneEngine(settings).model;
+  const scope = {
+    owner: 'voice_owner',
+    models: { [voiceModel]: identity('frozen model') },
+    runtime: identity('speech runtime'),
+    checks: identity('readback and pace checks'),
+  };
+  const request = {
+    lines: [{ line: 1, text: 'One.' }, { line: 2, text: 'Refused.' }],
+    voice: 'own-1', voices: [ownRow], report_refused: true, take_key_scope: scope,
+    out_folder: path.join(folder, 'first-checkpoint'),
+  };
+  const first = await sayLines(request, { settings, spawnProgram, timeWords });
+  assert.deepEqual(first.refused.map(take => take.line), [2]);
+  const [kept] = first.said;
+  assert.match(kept.take_key, /^1f:[a-f0-9]{64}$/);
+  const receipt = {
+    ...kept, owner: scope.owner, read_back: { ok: true }, pace_ok: true,
+    audio: readFileSync(kept.out), timing: JSON.parse(readFileSync(kept.words_file, 'utf8')),
+  };
+  const beforeRetry = timed.length;
+  const lookups = [];
+  const readKeptTake = async wanted => {
+    lookups.push(wanted);
+    return wanted.key === kept.take_key ? receipt : null;
+  };
+  const retry = await sayLines({
+    ...request, lines: [{ line: 7, text: 'One.', verdict_id: 88 }, { line: 2, text: 'Edited.' }],
+    out_folder: path.join(folder, 'retry-checkpoint'),
+  }, { settings, spawnProgram, timeWords, readKeptTake });
+  assert.deepEqual(retry.refused, []);
+  assert.equal(lookups[0].key, kept.take_key);
+  assert.notEqual(lookups[1].key, kept.take_key);
+  assert.equal(retry.said[0].reused, true);
+  assert.equal(retry.said[0].file, kept.file);
+  assert.equal(retry.said[0].verdict_id, 88);
+  assert.deepEqual(timed.slice(beforeRetry).map(item => path.basename(item.source)), ['2.wav']);
+
+  for (const [name, changed] of Object.entries({
+    owner: { owner: 'different_owner' },
+    model: { models: { [voiceModel]: identity('other model revision') } },
+    runtime: { runtime: identity('other runtime') },
+    checks: { checks: identity('new pace rule') },
+  })) {
+    const result = await sayLines({
+      ...request, lines: [lines[0]], take_key_scope: { ...scope, ...changed },
+      out_folder: path.join(folder, `new-${name}`),
+    }, { settings, spawnProgram, timeWords, readKeptTake });
+    assert.notEqual(result.said[0].take_key, kept.take_key);
+    assert.equal(result.said[0].reused, undefined);
+  }
+  const rebuilt = await sayLines({
+    ...request, lines: [lines[0]], out_folder: path.join(folder, 'damaged-receipt'),
+  }, { settings, spawnProgram, timeWords, readKeptTake: async () => ({ ...receipt, audio: Buffer.alloc(kept.bytes) }) });
+  assert.equal(rebuilt.said[0].reused, undefined);
+  assert.equal(rebuilt.said[0].file, kept.file);
 });

@@ -155,7 +155,10 @@ overlay or field; a removal or split that renumbers a row another plan names; tw
 the cut's length before a time another plan places something at, captions being timed to the whole cut), then applies them with
 `applyEditOperations` and `relayRoom` in ref-name order and in reverse order. Any failed check, refusal or difference between
 the two orders is answered as a conflict with its reason; otherwise the forward edit is kept in Files and its identity answered,
-with `replayed/<base>-*/replay.json` (plans, order, changes) under the current folder. `test/replay-plans.test.mjs` holds each case.
+with `replayed/<base>-*/replay.json` (plans, order, changes) under the current folder. A rule can also name one operations receipt
+under the same `plans/` folder as a `together` path. The tool then keeps a receipt naming the base, exact branch plan identities,
+replay order and resulting edit identity, and returns both identities keyed by the declared paths. The kept receipt contains
+no scratch paths. `test/replay-plans.test.mjs` holds each case.
 
 ## Job settings
 

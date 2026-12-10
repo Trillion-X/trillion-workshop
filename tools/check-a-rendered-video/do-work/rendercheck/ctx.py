@@ -101,6 +101,7 @@ class Context:
         script = script or self.spec.get('script')      # the accepted script's lines: --script, else the spec's script (a path)
         self.script = read_script(script) if script else None
         self.recipe = recipe
+        self.requested_composition = composition
         self.composition = self._load_composition(composition)
         self._cache = {}
 

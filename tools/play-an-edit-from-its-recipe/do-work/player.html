@@ -232,7 +232,7 @@
         const now = await (await fetch(`/export.json?run=${encodeURIComponent(started.run)}`)).json();
         if (now.error) throw new Error(now.error);
         if (now.link) { say('Exported and shared:', now.link); break; }
-        if (['failed', 'cancelled', 'expired'].includes(now.status)) { say(`The export ${now.status}: ${now.failed.join('; ') || 'see the run ' + started.run}`); break; }
+        if (['failed', 'cancelled', 'expired', 'held-for-review', 'held-stale', 'engine-error'].includes(now.status)) { say(`The export ${now.status}: ${now.failed.join('; ') || 'see the run ' + started.run}`); break; }
         if (now.status === 'completed') { say('The export finished; its run is ' + started.run + '.'); break; }
         say(`Exporting version ${plan.generation}: ${now.status}${now.waiting.length ? ', at ' + now.waiting.join(', ') : ''}`);
         await new Promise(done => setTimeout(done, 3000));

@@ -160,13 +160,23 @@ export function placeOf(path) {
   return [found[1], JSON.parse(found[2])];
 }
 
-/** The derive call: read the base edit and its plans from Files, replay them, keep the edit, answer its identity. */
-export async function deriveEdit({ path, content }, { readBytes, keepBytes } = keptBytesHere(), here = workPlace()) {
+/** Replay the plans and keep the edit. A rule that names a receipt path derives both identities together. */
+export async function deriveEdit({ path, content, together = [] }, { readBytes, keepBytes } = keptBytesHere(), here = workPlace()) {
   const [field, file] = placeOf(path);
   const files = content?.[field];
   const baseIdentity = files?.[file];
   if (typeof baseIdentity !== 'string' || !baseIdentity.startsWith('1f:')) return { conflict: `${path} holds no kept edit to replay plans onto.` };
   const folder = `${dirname(file)}/plans/`;
+  const receiptPaths = together.filter(place => place !== path);
+  if (receiptPaths.length > 1) return { conflict: 'The edit derives at most one operations receipt alongside the edit.' };
+  const [receiptPath] = receiptPaths;
+  if (receiptPath !== undefined) {
+    const [receiptField, name] = placeOf(receiptPath);
+    if (receiptField !== field || !name.startsWith(folder) || !name.endsWith('.json') ||
+        name.slice(folder.length, -'.json'.length).split('/').some(part => !part || part === '.' || part === '..')) {
+      return { conflict: `The operations receipt must be a JSON file under ${folder} in the edit's file map.` };
+    }
+  }
   const read = async identity => {
     const bytes = await readBytes(identity);
     if (bytes === null) throw new Error(`Files holds no ${identity}.`);
@@ -190,13 +200,19 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
   const replayed = replayPlans({ base, plans, out, wordsFolder });
   if (replayed.conflict) return { conflict: replayed.conflict };
   const bytes = Buffer.from(`${JSON.stringify(replayed.edl, null, 2)}\n`);
+  const receipt = {
+    protocol: 'replayed-plans/1', base: baseIdentity, plans: plans.map(({ ref, identity }) => ({ ref, identity })),
+    order: replayed.refs, reverse_order_same: true, edl: { identity: makeHashCodeHexFromBytes(bytes) },
+  };
   writeFileSync(join(out, 'edit.json'), bytes, { flag: 'wx' });
   writeFileSync(join(out, 'replay.json'), `${JSON.stringify({
-    protocol: 'replayed-plans/1', base: baseIdentity, plans: plans.map(({ ref, identity }) => ({ ref, identity })), order: replayed.refs,
-    reverse_order_same: true, edl: { file: join(out, 'edit.json'), identity: makeHashCodeHexFromBytes(bytes) }, changes: replayed.changes,
+    ...receipt, edl: { file: join(out, 'edit.json'), ...receipt.edl }, changes: replayed.changes,
     room_relaid: replayed.room_relaid,
   }, null, 2)}\n`, { flag: 'wx' });
-  return { value: await keepBytes(new Uint8Array(bytes)) };
+  const value = await keepBytes(new Uint8Array(bytes));
+  if (receiptPath === undefined) return { value };
+  const receiptIdentity = await keepBytes(Buffer.from(`${JSON.stringify(receipt)}\n`));
+  return { values: { [path]: value, [receiptPath]: receiptIdentity } };
 }
 
 const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };

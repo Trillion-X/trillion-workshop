@@ -540,7 +540,8 @@ const READERS = {
   // Every shown element the selectors name, measured as drawn, with how it sits beside the rest of the page. One reading
   // per element; a rule compares the values it needs (see ELEMENT_VALUES below for each value's meaning).
   // reads: { selectors: [selectors], skip_inside?: [selectors], column?: { within: [selectors], parts: selector },
-  //          inside?: selector, controls?: [selectors], reach?: px, most? }
+  //          inside?: selector, controls?: [selectors], reach?: px, most?,
+  //          bottom_border?: true, control_sizes?: { within_row?: selector, within_list?: selector } }
   async elements(page, reads) {
     const read = await evaluate(page, inPage(String.raw`
       const skip = (args.skip_inside ?? []).join(', ');
@@ -584,6 +585,45 @@ const READERS = {
       const sizesByTag = new Map();
       for (const element of all) { const size = drawnSize(element); if (!size) continue; const tag = element.tagName; sizesByTag.set(tag, [...(sizesByTag.get(tag) ?? []), size]); }
       const controls = args.controls ? allShown(args.controls) : all;
+      const controlName = element => (element.getAttribute('aria-label') || words(element)).trim();
+      const controlSizes = new Map();
+      const rowsOfControls = new Map();
+      const listsOfControls = new Map();
+      const addIn = (groups, scope, member) => {
+        if (!scope) return;
+        if (!groups.has(scope)) groups.set(scope, []);
+        groups.get(scope).push(member);
+      };
+      if (args.control_sizes) for (const element of controls) {
+        const box = element.getBoundingClientRect();
+        const row = args.control_sizes.within_row ? element.closest(args.control_sizes.within_row) : null;
+        const list = args.control_sizes.within_list ? element.closest(args.control_sizes.within_list) : null;
+        const name = controlName(element);
+        const member = { box, row, list, name, role: element.getAttribute('role') || element.tagName };
+        controlSizes.set(element, member);
+        addIn(rowsOfControls, row, member);
+        addIn(listsOfControls, list, member);
+      }
+      const sizeDeltas = element => {
+        const member = controlSizes.get(element);
+        if (!member) return {};
+        const { box, row, list, name, role } = member;
+        const beside = (rowsOfControls.get(row) ?? []).filter(({ box: peer }) =>
+          (peer.left >= box.right - 0.5 || peer.right <= box.left + 0.5)
+          && Math.min(peer.bottom, box.bottom) - Math.max(peer.top, box.top) >= Math.min(peer.height, box.height) / 2);
+        const repeated = name ? (listsOfControls.get(list) ?? []).filter(peer => peer.name === name && peer.role === role) : [];
+        const delta = (peers, dimension) => round(Math.max(0, ...peers.map(peer => Math.abs(box[dimension] - peer.box[dimension]))));
+        return {
+          row_height_delta: delta(beside, 'height'),
+          repeated_height_delta: delta(repeated, 'height'),
+          repeated_width_delta: delta(repeated, 'width'),
+        };
+      };
+      const bottomBorder = element => {
+        const style = getComputedStyle(element);
+        if (style.borderBottomStyle === 'none' || style.borderBottomStyle === 'hidden' || paint(style.borderBottomColor).a === 0) return 0;
+        return parseFloat(style.borderBottomWidth);
+      };
       const control = 'a[href], button, [role=button], input, select, textarea';
       // What is drawn under a box: the nearest words or picture (never another control) that starts at or below its bottom, across it, within reach.
       // Read only for a rule that names reach (the page's drawn words and pictures are measured once, then searched per element).
@@ -629,6 +669,8 @@ const READERS = {
           after_h1: afterH1.get(element) ?? 0,
           inside: args.inside ? Boolean(element.closest(args.inside)) : null,
           default_marker: summary ? getComputedStyle(summary).display === 'list-item' : false,
+          ...(args.bottom_border ? { bottom_border: bottomBorder(element) } : {}),
+          ...(args.control_sizes ? sizeDeltas(element) : {}),
         });
       }
       return out;`, reads));
@@ -647,6 +689,9 @@ const READERS = {
 //   by " | "); h1_size (px of the page's h1 words); level_spread (px between the largest and smallest drawn size of the
 //   elements of its tag); after_h1 (1 for the first block of words after the h1, 2 the next, 0 otherwise); inside (whether
 //   it sits inside reads.inside); default_marker (a details or summary drawn with the browser's own disclosure triangle).
+//   With bottom_border, bottom_border is the width in px of a painted bottom border or 0. With control_sizes, the
+//   row_height_delta compares side-by-side controls in the nearest row and repeated_width_delta and repeated_height_delta
+//   compare controls with the same name and role in the nearest list. Each delta is the largest difference in px or 0.
 
 // The page is opened once per width and read only after the browser says it has loaded, then left to settle. A width
 // with color_scheme is read with the browser saying that scheme is preferred (prefers-color-scheme), so a page is judged

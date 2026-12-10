@@ -92,6 +92,16 @@ const refund = (amount, seconds = 3600, type = 'charge.refunded') => mapped(even
   id: 'ch_nochargefixture001', amount_refunded: amount, amount, payment_intent: payer, currency: 'usd',
 }, type, paidAt + seconds));
 
+test('a non-cart cancellation without buyer email retains its subscription owner lookup key', () => {
+  const event = eventOf({ id: subscriptionId, currency: 'usd', metadata: {} }, 'customer.subscription.deleted');
+  const ended = mapped(event);
+  assert.equal(ended.event_kind, 'subscription.ended');
+  assert.equal(ended.attributes.subscription_id, subscriptionId);
+  assert.equal(ended.attributes.provider_object_ref, subscriptionId);
+  assert.equal(ended.attributes.customer_email, undefined);
+  assert.deepEqual(mapped(event), ended);
+});
+
 test('a cart of one item sends exactly the body and key the single checkout sends', async () => {
   const cases = [
     { offerId: 'offer:backhand', priceOptionId: 'price:backhand:monthly' },

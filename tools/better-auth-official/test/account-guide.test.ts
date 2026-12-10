@@ -50,6 +50,9 @@ test('no passkey is an empty part with Add a passkey as its strong action; a pas
   const row = some?.rows?.[0];
   assert.equal(row?.title, 'iCloud Keychain');
   assert.equal(row?.detail, 'Added Nov 1, 2026');
+  assert.equal(row?.actions?.[0].icon, 'Trash2');
+  assert.equal(row?.actions?.[0].icon_only, true);
+  assert.equal(row?.actions?.[0].tone, 'danger-hover');
   assert.equal(row?.actions?.[0].send?.path, ACCOUNT_ACTIONS.removePasskey);
   assert.ok(row?.actions?.[0].send?.confirm);
   assert.equal(some?.actions?.[0].tone, 'quiet');

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import {argumentsFromCmdline,checkedSnapshot,readProcessTableSnapshot,readProcessSnapshotSync} from '../read-data/process-snapshot.mjs';
 
 test('argv preserves spaces and empty arguments and refuses prefixes and invalid encoding',()=>{
@@ -49,6 +50,44 @@ test('snapshot claims require every row and never turn a clipped list into absen
   assert.equal(got.list_complete,true);assert.equal(seen[0][0],'/usr/bin/osascript');assert.equal(seen[0][1].at(-2),'snapshot');
   assert.equal(readProcessSnapshotSync({readers:[reader],has:()=>true,exec:()=>({status:1,stdout:''})}).list_complete,false);
   assert.equal(readProcessSnapshotSync({readers:[reader],has:()=>true,exec:()=>({status:0,stdout:'{"list_complete":true,"programs":[]}'})}).list_complete,false);
+});
+
+test('a timed-out Mac helper cannot supply process evidence', () => {
+  const reader = { reads: 'libproc-through-osascript', at: '/pretend/osascript' };
+  const result = readProcessSnapshotSync({
+    readers: [reader],
+    has: () => true,
+    exec: (_path, _args, options) => {
+      assert.equal(options.timeout, 60_000);
+      assert.equal(options.killSignal, 'SIGKILL');
+      return {
+        status: null,
+        signal: 'SIGKILL',
+        error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }),
+        stdout: JSON.stringify({ list_complete: true, programs: [{
+          pid: process.pid, name: 'node', executable: process.execPath, argv: ['node'], command_complete: true,
+        }] }),
+      };
+    },
+  });
+  assert.deepEqual(result, { list_complete: false, programs: [], reason: 'process_reader_failed' });
+});
+
+test('a helper that ignores SIGTERM exits at the process reader deadline', { skip: process.platform === 'win32' }, () => {
+  const reader = { reads: 'libproc-through-osascript', at: '/pretend/osascript' };
+  const result = readProcessSnapshotSync({
+    readers: [reader],
+    has: () => true,
+    exec: (_path, _args, options) => {
+      const child = spawnSync('/bin/sh', ['-c', "trap '' TERM; while :; do :; done"], {
+        ...options, timeout: 500,
+      });
+      assert.equal(child.signal, 'SIGKILL');
+      assert.equal(child.error?.code, 'ETIMEDOUT');
+      return child;
+    },
+  });
+  assert.equal(result.reason, 'process_reader_failed');
 });
 
 test('a saturated Mac PID buffer is retried and never reported as a complete list',()=>{

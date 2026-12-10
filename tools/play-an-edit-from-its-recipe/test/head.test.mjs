@@ -387,20 +387,27 @@ test('the player opens one Files stream and names the recordings of each later h
 test('the Export route starts the accept workflow for the piece and the version asked, and reads the run back; it renders nothing', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-export-'));
   const started = [];
+  const runId = '1796000000-1-workflow_accept-a-version-and-render-its-final';
   const reads = {
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     exporter: {
-      start: async input => { started.push(input); return { run: '1796000000-1-workflow_accept-a-version-and-render-its-final' }; },
-      status: async run => ({ run, status: 'paused', waiting: ['render'], failed: [], link: null }),
+      start: async input => { started.push(input); return { run: runId }; },
+      status: async run => {
+        if (run !== runId) throw new Error('This player did not start that export.');
+        return { run, status: 'paused', waiting: ['render'], failed: [], link: null };
+      },
     },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
     const run = await (await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' })).json();
     assert.deepEqual(started, [{ database: 'd', piece: 'p', ref: hex('a') }]);
+    const refused = await fetch(`${url}export.json?run=1796000000-2-workflow_make-one-piece-edit`);
+    assert.equal(refused.status, 500);
+    assert.deepEqual(await refused.json(), { error: 'This player did not start that export.' });
     const now = await (await fetch(`${url}export.json?run=${run.run}`)).json();
     assert.deepEqual({ status: now.status, waiting: now.waiting }, { status: 'paused', waiting: ['render'] });
     assert.equal((await fetch(`${url}export.json?run=${encodeURIComponent('../etc')}`)).status, 400, 'a run id is the id of a run, never a path');
@@ -409,9 +416,30 @@ test('the Export route starts the accept workflow for the piece and the version 
 });
 
 test('an export run is read for the page: its step, its failures and the share link it made', async () => {
-  const { exportStatus, linkOf } = await import('../do-work/exporter.mjs');
+  const { exportStatus, workflowExporter, EXPORT_WORKFLOW } = await import('../do-work/exporter.mjs');
   assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'paused', waiting: [{ step: 'render' }], failed: [] }), { run: '1-2-w', status: 'paused', waiting: ['render'], failed: [], link: null });
   assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'failed', failed: [{ step: 'keep', error: 'refused' }] }).failed, ['keep: refused']);
-  assert.equal(linkOf('{"share":{"link":"https://example.test/s/abc?k=1"}}'), 'https://example.test/s/abc?k=1');
-  assert.equal(linkOf('{"nothing":"https://example.test/x"}'), null, 'only an answer that names a share has a share link');
+  const run = '/x/runs/1-2-workflow_accept-a-version-and-render-its-final';
+  const input = { database: 'd', piece: 'p', ref: hex('a') };
+  const url = 'https://example.test/share/abcd/key';
+  const share = { result: { structuredContent: { url } } };
+  let status = 'paused';
+  const calls = [];
+  const exporter = workflowExporter({ database: 'd', piece: 'p', call: async (_program, args) => {
+    calls.push(args);
+    if (args[0] === 'start') return `run ${run}\n`;
+    if (args[0] === 'runs') return JSON.stringify({ run, workflow: EXPORT_WORKFLOW, status, waiting: [], failed: [], answered: { share: '2026-12-10T12:00:00Z' } });
+    return JSON.stringify({ workflow: EXPORT_WORKFLOW, input, answers: { selected: { share: { answer: share } } } });
+  } });
+  await assert.rejects(exporter.start({ ref: 'main' }), /exact version/);
+  await assert.rejects(exporter.status('1-2-other'), /did not start/);
+  const started = await exporter.start({ ref: input.ref });
+  assert.equal((await exporter.status(started.run)).link, null);
+  assert.deepEqual(calls.map(args => args[0]), ['start', 'runs'], 'a running export needs only status');
+  status = 'completed';
+  assert.equal((await exporter.status(started.run)).link, url);
+  assert.deepEqual(JSON.parse(calls.at(-1)[2]), { sections: ['input'], limit: 1, answers: ['share'] });
+  input.ref = hex('b');
+  await assert.rejects(exporter.status(started.run), /different version/);
+  assert.equal(exportStatus({ status: 'completed' }, { url: 'https://example.test/help' }).link, null);
 });
