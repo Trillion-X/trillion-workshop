@@ -626,14 +626,21 @@ export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOS
   return (await git(['archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
 }
 
-/** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when either is not there, even after
- *  one fetch of its default remote. */
+/** Whether commit `older` is `newer` or before it in the Workshop repository at `workshop`: null when a named commit is absent.
+ *  Parallel computer plans share this object store. Fetch missing commits without updating shared refs or FETCH_HEAD. */
 export const isAncestorIn = workshop => async (older, newer) => {
-  const git = args => run('git', ['-C', workshop, ...args]);
-  const known = async () => (await Promise.all([older, newer].map(commit => git(['cat-file', '-e', `${commit}^{commit}`]).then(() => true, () => false)))).every(Boolean);
-  if (!(await known())) {
-    await git(['fetch', '--quiet']);
-    if (!(await known())) return null;
+  const git = args => run('git', ['-C', workshop, ...args], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } });
+  const commits = [...new Set([older, newer])];
+  const missing = async () => (await Promise.all(commits.map(commit =>
+    git(['cat-file', '-e', `${commit}^{commit}`]).then(() => null, () => commit)))).filter(Boolean);
+  const needed = await missing();
+  if (needed.length) {
+    try {
+      await git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', '--', 'origin', ...needed]);
+    } catch (error) {
+      if (!/not our ref|couldn't find remote ref/i.test(error.stderr ?? '')) throw error;
+    }
+    if ((await missing()).length) return null;
   }
   return git(['merge-base', '--is-ancestor', older, newer]).then(() => true, error => { if (error.code === 1) return false; throw error; });
 };
