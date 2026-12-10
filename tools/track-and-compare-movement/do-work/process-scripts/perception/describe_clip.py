@@ -620,6 +620,19 @@ def _describe_windows(person, wins, fps, sk, sm, clip_t0, clip_t1, salience_cfg,
         })
     return out_wins
 
+def keep_the_joined_player(kp_path, kp, cfg):
+    """Add the player read across track breaks to the pose track as one more person (`joined_from` names its tracks), so
+    every later reader of the track (the matcher, the renderer, swing_landmarks, swing_contact) finds the same player as
+    its largest person without a setting of its own. Dec 9 2026: describe joined five tracks of one player, but the matcher
+    re-read the track, kept the longest track alone, and refused every window outside it as query_descriptor_unavailable.
+    Nothing is added when one track is the player, so a second run leaves the file as it is."""
+    person=main_track(kp, cfg)
+    if not person or len(person.get("track_ids") or [])<2: return
+    raw=json.loads(kp_path.read_text())
+    ids=[p.get("track_id") for p in raw.get("persons",[]) if isinstance(p.get("track_id"),int)]
+    raw.setdefault("persons",[]).append({"track_id":max(ids,default=0)+1,"joined_from":person["track_ids"],"frames":person["frames"]})
+    tmp=kp_path.with_suffix(kp_path.suffix+".joining"); tmp.write_text(json.dumps(raw)); tmp.replace(kp_path)
+
 def main()->int:
     ap=argparse.ArgumentParser()
     ap.add_argument("--kp",required=True); ap.add_argument("--source",required=True); ap.add_argument("--out",required=True)
@@ -635,6 +648,7 @@ def main()->int:
         ap.error("streamed descriptor source identity does not match its pose track")
     desc=describe(kp,a.source,scfg,media_url=a.media_url,source_identity=a.source_identity)
     if not desc: log("no athlete track"); return 1
+    keep_the_joined_player(Path(a.kp), kp, scfg)
     desc["salience_fp"]=salience_fingerprint(a.salience_config)   # iter124/F3: self-describe the effector so a cache can detect an effector change (None→"default", byte-identical tennis)
     Path(a.out).parent.mkdir(parents=True,exist_ok=True)
     # #198.1 (Codex #8/#4): the descriptor is a DERIVED summary — a non-finite field is a real producer bug,
