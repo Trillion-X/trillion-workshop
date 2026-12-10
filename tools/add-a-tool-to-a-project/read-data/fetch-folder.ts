@@ -131,7 +131,14 @@ export class FetchedCommit {
     return this.sourceImports = imports;
   }
 
-  private read(path: string, paths?: string[]): Fetched {
+  /** Exact regular source paths, without fetching any file blobs. Reused selected copies
+   *  can be checked against their original tree without reacquiring their contents. */
+  sourcePaths(path: string): string[] {
+    const { regular, inside } = this.treeOf(path);
+    return regular.map(entry => inside(entry.name));
+  }
+
+  private treeOf(path: string) {
     // A loose file of the tools folder (`tools/json-expansion.mjs`: a name with an extension, which a tool folder never has) is the
     // one file at the path, named as the file inside its copy's folder.
     const root = path === '.';
@@ -141,6 +148,11 @@ export class FetchedCommit {
     const regular = listed.filter(entry => entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755'));
     if (regular.length === 0) throw new NotAtCommit(`${path} holds no files at ${this.commit}.`);
     const inside = (name: string) => root ? name : loose ? basename(name) : name.slice(path.length + 1);
+    return { regular, inside };
+  }
+
+  private read(path: string, paths?: string[]): Fetched {
+    const { regular, inside } = this.treeOf(path);
     const wanted = paths ? new Set(paths) : null;
     const chosen = wanted ? regular.filter(entry => wanted.has(inside(entry.name))) : regular;
     if (wanted && chosen.length !== wanted.size) {
