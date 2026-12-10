@@ -1,12 +1,22 @@
 {
   "steps": [
     {
+      "id": "prepare-declared-replay-python",
+      "run": [
+        "node",
+        "test-helpers/python-environment.mjs",
+        "setup",
+        "historical-equity-replay"
+      ],
+      "seconds": 240
+    },
+    {
       "id": "test-pinned-replay",
       "run": [
-        "python3",
-        "-I",
-        "-B",
-        "{checkout}/tools/replay-historical-equity-orders/test_guarded_backtest.py"
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { spawnSync } from 'node:child_process'; import { pythonForTests } from './test-helpers/python-environment.mjs'; const result = spawnSync(pythonForTests('historical-equity-replay'), ['-I', '-B', 'tools/replay-historical-equity-orders/test_guarded_backtest.py'], {stdio:'inherit'}); if (result.error) throw result.error; process.exit(result.status ?? 1);"
       ],
       "seconds": 90
     }
