@@ -32,7 +32,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { readSmall, startStream } from './files-road.mjs';
+import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { previewSegments } from './preview-segments.mjs';
@@ -98,10 +98,10 @@ function allStrings(value, found = new Set()) {
 const IDENTITY = /^1f:[0-9a-f]{64}$/;
 
 /** A saved file written once under the identity it is named by. */
-function keepOnce(file, identity, readBytes) {
+async function keepOnce(file, identity, readBytes) {
   if (existsSync(file)) return;
   mkdirSync(dirname(file), { recursive: true });
-  const bytes = readBytes(identity);
+  const bytes = await readBytes(identity);
   if (makeHashCodeHexFromBytes(bytes) !== identity) refuse(`The bytes read for ${identity} are not that file.`);
   writeFileSync(file, bytes);
 }
@@ -111,15 +111,18 @@ function keepOnce(file, identity, readBytes) {
  * addresses, the preview made from the segment cache, the dry-run diff against the parent, and the plan. `reads` are the
  * readers (the defaults are the real ones; a test hands in its own).
  */
-export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, startStream, previewSegments }) {
+export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
   // A small file is read from Files once, by its identity, and kept: every head that holds it (an edit changes a field, a grade
   // table not at all) reads it from the cache, so a new head costs only the files that are new.
-  const readSmall = identity => {
+  // The stream opens once for every file the version holds, and the small ones are read through it as well as the sources.
+  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files ?? {})].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  const stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  const readSmall = async identity => {
     const kept = join(cache, 'small', identity.replace(':', '-'));
     if (existsSync(kept)) return readFileSync(kept);
-    const bytes = reads.readSmall(identity);
+    const bytes = stream && reads.readSmallFromStream ? await reads.readSmallFromStream(identity, stream) : await reads.readSmall(identity);
     if (makeHashCodeHexFromBytes(bytes) !== identity) refuse(`The bytes read for ${identity} are not that file.`);
     mkdirSync(dirname(kept), { recursive: true });
     writeFileSync(kept, bytes);
@@ -127,25 +130,25 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   };
   const dir = join(cache, 'heads', hexOf(head.head));
   const editFile = join(dir, 'edit.json');
-  keepOnce(editFile, head.editIdentity, readSmall);
+  await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   let parentFile = null;
   if (head.parentEditIdentity) {
     parentFile = join(dir, 'parent-edit.json');
-    keepOnce(parentFile, head.parentEditIdentity, readSmall);
+    await keepOnce(parentFile, head.parentEditIdentity, readSmall);
   }
   const root = join(dir, 'root');
   mkdirSync(root, { recursive: true });
   for (const name of tableNames(edit)) {
-    const held = head.files[name];
-    if (typeof held !== 'string') continue;
+    const text = head.files[name];
+    if (typeof text !== 'string') continue;
     const file = join(root, name);
     if (!existsSync(file)) {
       mkdirSync(dirname(file), { recursive: true });
-      if (IDENTITY.test(held)) {
+      if (IDENTITY.test(text)) {
         // A table is read from Files once by its identity and shared by every head that holds it.
-        writeFileSync(file, readSmall(held));
-      } else writeFileSync(file, held);
+        writeFileSync(file, await readSmall(text));
+      } else writeFileSync(file, text);
     }
   }
   const tables = tableNames(edit);
@@ -155,7 +158,6 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     const held = head.files[name];
     if (typeof held === 'string' && IDENTITY.test(held) && !tables.has(name) && name !== EDIT_PATH) { wanted.push([name, held]); }
   }
-  const stream = wanted.length ? await reads.startStream([...new Set(wanted.map(([, identity]) => identity))], readLabel(piece)) : null;
   for (const [name, identity] of wanted) remote.set(name, { identity, url: stream.address(identity) });
   // A grade table is written under this head's own folder, so its path and time differ for every head; its recipe key follows its identity.
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
