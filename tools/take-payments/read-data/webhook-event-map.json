@@ -886,6 +886,13 @@
         "subscription_status": {
           "literal": "canceled"
         },
+        "subscription_id": {
+          "path": [
+            "data",
+            "object",
+            "id"
+          ]
+        },
         "offer_id": {
           "path": [
             "data",
