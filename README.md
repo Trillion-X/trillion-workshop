@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1234 tools in 426 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1233 tools in 426 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -206,7 +206,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `keep-an-ai-loop-from-spinning` | `tool:check-a-model-loops-calls` |
 | `keep-an-elestio-firewall` | `tool:keep-an-elestio-firewall` |
 | `keep-an-elestio-update-schedule` | `tool:keep-an-elestio-update-schedule` |
-| `keep-and-wake-ai-sessions-on-this-computer` | `tool:cancel-a-codex-run-on-this-computer`, `tool:connect-an-ai-app-on-this-computer-to-my-account`, `tool:find-stopped-ai-chats-on-this-computer`, `tool:manage-claude-cloud-sessions`, `tool:manage-harness`, `tool:read-a-codex-run-on-this-computer`, `tool:set-up-account-hooks-in-an-ai-app-on-this-computer`, `tool:start-a-codex-run-on-this-computer`, `tool:take-given-tasks-on-this-computer` |
+| `keep-and-wake-ai-sessions-on-this-computer` | `tool:cancel-a-codex-run-on-this-computer`, `tool:connect-an-ai-app-on-this-computer-to-my-account`, `tool:find-stopped-ai-chats-on-this-computer`, `tool:manage-claude-cloud-sessions`, `tool:manage-harness`, `tool:read-a-codex-run-on-this-computer`, `tool:set-up-account-hooks-in-an-ai-app-on-this-computer`, `tool:start-a-codex-run-on-this-computer` |
 | `keep-goals-and-focus` | `tool:order-my-goals-under-the-goals-they-serve` |
 | `keep-journey-steps-from-kept-rows` | `tool:keep-journey-steps-from-kept-rows` |
 | `keep-links-i-saved-elsewhere-such` | `tool:edit-saved-page`, `tool:find-link-provider`, `tool:read-saved-page`, `tool:refresh-saved-pages`, `tool:save-page` |

@@ -34,6 +34,15 @@
         "tools/keep-and-wake-ai-sessions-on-this-computer/test/take-open-work-explicit-deadline.test.mjs"
       ],
       "seconds": 180
+    },
+    {
+      "id": "verify-generated-tool-catalogue",
+      "run": [
+        "node",
+        "--test",
+        "test/tool-catalogue-is-current.test.mjs"
+      ],
+      "seconds": 120
     }
   ]
 }
