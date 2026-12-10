@@ -622,7 +622,22 @@ export async function archiveOfCommit(cache, commit, repository = WORKSHOP_REPOS
     mkdirSync(folder, { recursive: true });
     await git(['init', '--quiet', '--bare']);
   }
-  try { await git(['cat-file', '-e', `${commit}^{commit}`]); } catch { await git(['fetch', '--quiet', '--no-tags', '--depth', '1', repository, commit]); }
+  const held = () => git(['cat-file', '-e', `${commit}^{commit}`]).then(() => true, () => false);
+  const shallowLock = join(folder, 'shallow.lock');
+  const until = performance.now() + 60_000;
+  let collision;
+  while (!(await held())) {
+    if (collision && performance.now() >= until) throw collision;
+    try {
+      await git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth', '1', repository, commit]);
+      break;
+    } catch (error) {
+      if (!/shallow\.lock['"]?: File exists/i.test(error.stderr ?? '')) throw error;
+      collision = error;
+      // Git owns the metadata lock. Wait for its writer, then check whether it already fetched this exact commit.
+      while (existsSync(shallowLock) && performance.now() < until) await delay(250);
+    }
+  }
   return (await git(['archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
 }
 
