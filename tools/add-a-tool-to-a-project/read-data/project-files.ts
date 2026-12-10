@@ -184,7 +184,7 @@ export type MissingTarget = { file: string; request: string; target: string };
  *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
  *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
  *  (that is a missing tool, not a missing file). */
-export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>): MissingTarget[] {
+export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>, targetSourcePaths?: (folder: string) => ReadonlySet<string> | undefined): MissingTarget[] {
   const missing: MissingTarget[] = [];
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
@@ -207,6 +207,21 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       if (kind !== 'tool' && !(kind === 'own' && request.how === 'manifest-path')) continue;
       const inside = held(folder);
       if (inside === null) continue;
+      // A different copied folder can also be a selected pointer. If its exact
+      // pinned tree is already known, do not substitute a similarly named file
+      // for the static target that actually exists in that tree.
+      const originalPaths = kind === 'tool' && !isLooseFile(folder) ? targetSourcePaths?.(folder) : undefined;
+      if (originalPaths && ['static', 'effect'].includes(request.how)) {
+        const from = posix.join(source, file);
+        const original = resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+          const rel = withinSource(folder, candidate);
+          return rel !== null && originalPaths.has(rel);
+        });
+        if (original !== null && !inside.has(withinSource(folder, original)!)) {
+          missing.push({ file, request: request.specifier, target: original });
+          continue;
+        }
+      }
       const exists = (candidate: string) => {
         const rel = withinSource(folder, candidate);
         return rel !== null && inside.has(rel);
