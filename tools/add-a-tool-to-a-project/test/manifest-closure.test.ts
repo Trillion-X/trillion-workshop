@@ -144,3 +144,30 @@ test('workspace member tokens preserve exact spans and do not infer wildcard or 
   assert.deepEqual(refs.map(r=>r.specifier),['crates/helper','crates/helper']);
   for(const r of refs) assert.equal(JSON.parse(src.slice(r.start,r.end)),r.specifier);
 });
+
+test('a selected workspace cannot silently shrink a pinned glob membership', async () => {
+  const {repo,commit}=makeRepo({
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[workspace]\nresolver="2"\nmembers=["crates/*"]\n',
+    'tools/root/crates/a/Cargo.toml':crate('a'),
+    'tools/root/crates/a/src/lib.rs':'pub fn value()->u32 { 1 }\n',
+    'tools/root/crates/b/Cargo.toml':crate('b'),
+    'tools/root/crates/b/src/lib.rs':'pub fn value()->u32 { 2 }\n',
+    'tools/root/unrelated.txt':'not a workspace member',
+  });
+  const project=emptyProject();
+  const selected=['Cargo.toml','crates/a/Cargo.toml','crates/a/src/lib.rs'];
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false};
+  const refused=await add(input);
+  assert.ok(refused.refused.some(x=>x.why==='import-target-missing' && x.missing_files?.includes('tools/root/crates/b/Cargo.toml')));
+  assert.equal(existsSync(join(project,'root')),false);
+  const complete={...input,from:{...input.from,paths:[...selected,'crates/b/Cargo.toml','crates/b/src/lib.rs']}};
+  const result=await add(complete);
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['a','b']);
+  const again=await add(complete);
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+});
