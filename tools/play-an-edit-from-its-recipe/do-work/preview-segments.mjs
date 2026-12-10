@@ -83,11 +83,16 @@ async function inParallel(jobs, limit) {
  * (levels, room-tone bridges, fades and the mastered loudness are the final's own). Kept in the cache under the key of the audio
  * graph, its master settings, the cut's length and the size and time of the files it names.
  */
-async function soundOf(edit, edl, seconds, resolveFile, cache, root) {
+// The sound is made for the picture's length rounded up to the next step, and the join cuts it to the picture (`-t`). A change
+// of a segment by a few frames then keeps the same sound, which is the slowest part of a head (measured Dec 9 2026: 41.9 of 49.8 s
+// for a one-segment change); the narration is placed by its own start times, so trailing silence changes nothing before it.
+export const SOUND_STEP_SECONDS = 5;
+async function soundOf(edit, edl, pictureSeconds, resolveFile, cache, root) {
   const graph = edit.audio_graph;
   if (!graph || !(graph.narration ?? []).length) return { file: null, key: null, made: false };
+  const seconds = Math.ceil(pictureSeconds / SOUND_STEP_SECONDS) * SOUND_STEP_SECONDS;
   const master = Object.fromEntries(Object.entries(edit).filter(([name]) => name.startsWith('master_')));
-  const key = makeHashCodeHexFromJson({ protocol: 'sound/1', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
+  const key = makeHashCodeHexFromJson({ protocol: 'sound/2', audio_graph: graph, master, seconds, files: namedFileFingerprints(graph, resolveFile) });
   const file = join(cache, `sound-${key.replace(':', '-')}.m4a`);
   try { if (existsSync(file) && probe(file) > 0) return { file, key, made: false }; } catch { /* made again below */ }
   const work = `${file}.work`;
