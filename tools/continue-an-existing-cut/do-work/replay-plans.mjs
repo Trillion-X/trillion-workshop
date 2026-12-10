@@ -38,7 +38,8 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { applyEditOperations, identityOfFile, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { applyEditOperations, fileLengthOfRow, identityOfFile, refuseRemovedSpeechThePersonDidNotName, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const EPS = 1e-6;
 const byBytes = (a, b) => (Buffer.compare(Buffer.from(a), Buffer.from(b)));
@@ -50,6 +51,8 @@ export function factsOfPlan(base, plan) {
   const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true });
   // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
   refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
+  // and every word the person said that the plan takes out is named by their own cited words
+  refuseRemovedSpeechThePersonDidNotName({ wordsFolder: plan.words_folder, base, edl, said: plan.said, ops: plan.ops, lengthOf: fileLengthOfRow(pathResolver(join(process.cwd(), 'edit.json'), process.cwd())) });
   const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
   const name = (what, key) => facts.names.set(`${what} ${key}`, what);
   const starts = new Map(timelineOfEdit(base).segments.map(row => [row.span, row.start]));
@@ -166,7 +169,7 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
   const plans = [];
   for (const name of Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes)) {
     const plan = await read(files[name]);
-    if (plan?.base?.edl_identity === baseIdentity) plans.push({ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: plan.said, ops: plan.ops });
+    if (plan?.base?.edl_identity === baseIdentity) plans.push({ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: plan.said, words_folder: plan.words_folder, ops: plan.ops });
   }
   const base = await read(baseIdentity);
   mkdirSync(join(here, 'replayed'), { recursive: true });
