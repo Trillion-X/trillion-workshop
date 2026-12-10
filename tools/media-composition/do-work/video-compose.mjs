@@ -2358,6 +2358,23 @@ const renderedSegs = [];
 // is rendered, so a level or loudness refusal comes in about a minute instead of after the picture; the final master starts from
 // the gain and ceiling found here. Its file is only measured, never delivered.
 let preflight = null;
+// `sound_only: true` (with `sound_seconds`): only the narration mix, from this same chain (narrationFiles, the stretches' levels,
+// narrationGraph), unmastered, in the length asked, written lossless to --out; no picture is rendered. A placement of the player's
+// preview sound is made this way once and kept by its own key, then the player sums them (play-an-edit-from-its-recipe).
+if (edl.sound_only === true) {
+  const nar = audio.narration;
+  if (!Array.isArray(nar) || nar.length === 0 || Object.keys(audio).some((name) => name !== 'narration') || !(Number(edl.sound_seconds) > 0)) {
+    throw new Error('[video.compose] sound_only needs sound_seconds and an audio_graph of narration placements only');
+  }
+  const files = narrationFiles(nar);
+  await measureStretchesAtOnce(nar, files);
+  const base = join(T, 'sound-only-base.wav');
+  ff(['-f', 'lavfi', '-t', String(round3(Number(edl.sound_seconds))), '-i', 'anullsrc=r=48000:cl=stereo', base], 'sound-only silence');
+  const { narInputs, filter } = narrationGraph(nar, files);
+  ff(['-i', base, ...narInputs, '-filter_complex', filter, '-map', '[a]', '-c:a', 'flac', '-ar', '48000', '-ac', '2', OUT], 'sound-only mix');
+  console.log(JSON.stringify({ result: { sound_only: true, seconds: Number(edl.sound_seconds), placements: nar.length } }));
+  process.exit(0);
+}
 if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'number' && Array.isArray(audio.narration) && audio.narration.length > 0
   && !audio.music_bed && !audio.replace_audio && audio.narration.every((n) => n.artifact)
   && edl.spine.segments.every((sg) => sg.kind === 'clip' && (sg.muted === true || sg.still) && splitEditOffset(sg) === null)) {
