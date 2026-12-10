@@ -16,7 +16,8 @@ import { join } from 'node:path';
 export const EXPORT_WORKFLOW = 'workflow:accept-a-version-and-render-its-final';
 const WF = process.env.WF_PROGRAM ?? join(homedir(), '.trillion', 'otfh', 'bin', 'wf');
 const RUN_ID = /runs\/([0-9]+-[0-9]+-[A-Za-z0-9_.-]+)\s*$/m;
-const LINK = /https?:\/\/[^\s"\\]+/;
+const VERSION_ID = /^1f:[0-9a-f]{64}$/;
+const SHARE_STEP = 'share';
 
 const run = (program, args, timeout = 110000) => new Promise((done, fail) => {
   execFile(program, args, { encoding: 'utf8', timeout, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -25,29 +26,51 @@ const run = (program, args, timeout = 110000) => new Promise((done, fail) => {
   });
 });
 
-/** The share link a run made, when its answers hold one (a share_file answer names its link). */
-export function linkOf(text) {
-  return /share/i.test(text) ? (LINK.exec(text.slice(text.search(/share/i)))?.[0] ?? null) : null;
+/** The share URL returned by Files for the completed export. */
+function shareUrl(answer) {
+  const share = answer?.result?.structuredContent ?? answer?.structuredContent ?? answer;
+  if (typeof share?.url !== 'string') return null;
+  try {
+    const url = new URL(share.url);
+    return url.protocol === 'https:' && /^\/share\/[^/]+\/[^/]+\/?$/.test(url.pathname) ? share.url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What the page shows of a run: where it is, what failed, and the link. `said` is `wf runs RUN`'s JSON. */
-export function exportStatus(said) {
+export function exportStatus(said, share) {
   const waiting = (said.waiting ?? []).map(item => item.step).filter(Boolean);
   const failed = (said.failed ?? []).map(item => `${item.step ? `${item.step}: ` : ''}${String(item.error ?? item).slice(0, 300)}`);
-  return { run: String(said.run ?? '').split('/').pop(), status: said.status ?? 'unknown', waiting, failed, link: linkOf(JSON.stringify(said.answered ?? said.tool_receipts ?? '')) };
+  return { run: String(said.run ?? '').split('/').pop(), status: said.status ?? 'unknown', waiting, failed,
+    link: said.status === 'completed' ? shareUrl(share) : null };
 }
 
-/** The exporter a player uses unless a test hands in its own: {start({database, piece, ref}) -> {run}, status(run) -> {status, waiting, failed, link}}. */
-export function workflowExporter(program = WF) {
+/** The exporter reads only the one share answer, and only for this player's own piece. */
+export function workflowExporter({ database, piece, program = WF, call = run }) {
+  const started = new Map();
   return {
-    async start({ database, piece, ref }) {
-      const out = await run(program, ['start', EXPORT_WORKFLOW, JSON.stringify({ database, piece, ref })]);
+    async start({ ref }) {
+      if (!VERSION_ID.test(ref ?? '')) throw new Error('Export needs the exact version shown in the player.');
+      const out = await call(program, ['start', EXPORT_WORKFLOW, JSON.stringify({ database, piece, ref })]);
       const found = RUN_ID.exec(out);
       if (!found) throw new Error(`The export did not start: ${out.trim().split('\n').slice(-2).join(' ').slice(0, 300)}`);
+      started.set(found[1], ref);
       return { run: found[1] };
     },
     async status(runId) {
-      return exportStatus(JSON.parse(await run(program, ['runs', runId])));
+      if (!started.has(runId)) throw new Error('This player did not start that export.');
+      const said = JSON.parse(await call(program, ['runs', runId]));
+      if (said.workflow !== EXPORT_WORKFLOW) throw new Error('This run is not an export.');
+      if (said.status !== 'completed') return exportStatus(said);
+      const context = JSON.parse(await call(program, ['context', said.run, JSON.stringify({
+        sections: ['input'], limit: 1, answers: [SHARE_STEP],
+      })]));
+      if (context.workflow !== EXPORT_WORKFLOW || context.input?.database !== database ||
+          context.input?.piece !== piece || context.input?.ref !== started.get(runId)) {
+        throw new Error('This export belongs to a different version.');
+      }
+      return exportStatus(said, context.answers?.selected?.[SHARE_STEP]?.answer);
     },
   };
 }

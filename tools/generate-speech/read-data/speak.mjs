@@ -31,10 +31,10 @@
 //      tag ([Laughter]) or a request with delivery controls are said only by an engine with a delivery contract; any
 //      other engine passes the voice over with why, so a tag is never read out as words.
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
+import { makeHashCodeHasher, makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(new URL(import.meta.url)));
@@ -197,7 +197,7 @@ export async function sayHere({ text, voice = null, place = null, out, clone_mod
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
         most_chars: engine.most_chars ?? null, sentences_per_call: engine.sentences_per_call ?? null, pause_seconds: engine.pause_seconds ?? 0,
         ...(contract ? { delivery_contract: contract, delivery: delivery ?? {} } : {}),
-      } }, { settings });
+      } }, { settings, voice: row.id });
       if (!answer?.ok) throw new Error(answer?.error ?? 'the speech model made no sound');
       return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, voice_model: model, produced_by: engine.produced_by, passed_over: passed, speed: person.speed, ...(answer.delivery ? { delivery: answer.delivery } : {}) };
     } catch (error) {
@@ -311,6 +311,44 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
   return { ask, close: () => { if (!ended) child.stdin.end(); } };
 }
 
+export function usableWordTimes(words) {
+  return Array.isArray(words) && words.length > 0 && words.every((word, index) =>
+    typeof word?.text === 'string' && word.text.trim() &&
+    Number.isFinite(word.start) && Number.isFinite(word.end) &&
+    word.start >= 0 && word.end > word.start &&
+    (index === 0 || word.start >= words[index - 1].start));
+}
+
+const isIdentity = value => typeof value === 'string' && /^1f:[a-f0-9]{64}$/.test(value);
+
+/**
+ * Key the take by what the speech program and its checks receive. The local
+ * output and reference paths have no effect on the sound. The reference bytes,
+ * pinned model, runtime and check identities do. No key means no safe reuse.
+ */
+function checkedTakeKey({ say, reference, model, runtime, checks, owner, voice, speed, context = null }) {
+  if (!say.text || typeof owner !== 'string' || !owner.trim() ||
+      typeof voice !== 'string' || !voice.trim() || !Number.isFinite(speed) || speed <= 0 ||
+      ![model, runtime, checks].every(isIdentity) || (say.reference && !isIdentity(reference)) ||
+      (context !== null && !isIdentity(context))) return null;
+  const { out: _out, reference: _path, ...request } = say;
+  return makeHashCodeHexFromJson({
+    kind: 'checked-narration-take', request, reference: say.reference ? reference : null,
+    model, runtime, checks, owner, voice, speed, context,
+  });
+}
+
+function matchingKeptTake(candidate, { key, owner, model }) {
+  if (candidate?.take_key !== key || candidate.owner !== owner || candidate.voice_model !== model ||
+      candidate.read_back?.ok !== true || candidate.pace_ok !== true ||
+      !Number.isFinite(candidate.seconds) || candidate.seconds <= 0 ||
+      !(candidate.audio instanceof Uint8Array) || !candidate.audio.length || candidate.audio.length !== candidate.bytes ||
+      candidate.timing?.source !== candidate.file || !usableWordTimes(candidate.timing?.words)) return false;
+  const hash = makeHashCodeHasher();
+  hash.update(candidate.audio);
+  return hash.identity() === candidate.file;
+}
+
 /**
  * Times the words of one said line and keeps them beside it (settings.word_times): runs tool:time-words-in-a-recording
  * (audio-transcription wordtime.py) on `out` and writes {source: identity, words: [{text, start, end}]} to the words file. Answers
@@ -318,17 +356,28 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
  */
 export function keepWordsOfLine({ line, out, identity, outFolder }, { settings = speakSettings(), run = execFileSync } = {}) {
   const times = settings.word_times, timer = path.resolve(HERE, times.timer), python = expand(times.environment);
-  const wordsFile = path.join(outFolder, fill(times.file, { line })), raw = `${wordsFile}.timer.json`;
+  const wordsFile = path.join(outFolder, fill(times.file, { line }));
+  const scratch = mkdtempSync(path.join(path.dirname(wordsFile), '.word-times-'));
+  const raw = path.join(scratch, 'heard.json');
   try {
-    run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model: times.model }), encoding: 'utf8', maxBuffer: 1 << 26 });
-    const timed = JSON.parse(readFileSync(raw, 'utf8'));
-    const words = (timed.words ?? []).filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
-    writeFileSync(wordsFile, `${JSON.stringify({ source: identity, words })}\n`);
-    return { words_file: wordsFile, words: words.length };
+    const models = [...new Set([times.model, ...(times.fallback_models ?? [])])];
+    for (const model of models) {
+      rmSync(raw, { force: true });
+      run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model }), encoding: 'utf8', maxBuffer: 1 << 26 });
+      const timed = JSON.parse(readFileSync(raw, 'utf8'));
+      if (!Array.isArray(timed.words)) throw new Error('The word timer gave no words array.');
+      const words = timed.words.filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
+      if (!usableWordTimes(words)) continue;
+      const checked = path.join(scratch, 'words.json');
+      writeFileSync(checked, `${JSON.stringify({ source: identity, words })}\n`);
+      renameSync(checked, wordsFile);
+      return { words_file: wordsFile, words: words.length };
+    }
+    throw new Error('The word timer returned no usable word times.');
   } catch (error) {
     throw said(`The words of line {line} (${out}) could not be timed by ${timer}: {why}`, { line, why: String(error?.stderr || error?.message || error).trim().slice(-400) }, 500);
   } finally {
-    rmSync(raw, { force: true });
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
@@ -337,10 +386,11 @@ export function keepWordsOfLine({ line, out, identity, outFolder }, { settings =
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, voice_model, produced_by, speed }] }.
  * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
  * One warm program says the lines in order, loading the model once (two programs would be two copies of an 18 GB model); a line's sound
- * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
- * whole call with its words (the caller keeps the lines and asks again).
+ * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name.
+ * A failed line usually fails the call. The narration workflow asks for report_refused so it can keep the good siblings, then
+ * retry or fail with each refused line still accounted for.
  */
-export async function sayLines(input, { settings = speakSettings(), spawnProgram = null, timeWords = null } = {}) {
+export async function sayLines(input, { settings = speakSettings(), spawnProgram = null, timeWords = null, readKeptTake = null } = {}) {
   const lines = Array.isArray(input?.lines) ? input.lines : [];
   if (!lines.length) throw said(settings.words.needs_text, {}, 400);
   if (!input?.out_folder) throw said(settings.words.needs_out_folder, {}, 400);
@@ -349,27 +399,82 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
   const person = personFromRows({ voices: input?.voices, places: input?.places }, settings, { place: input?.place ?? null });
   const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
   const models = input?.models ?? grants(input).map(grant => grant?.models);
-  const speaker = warmSpeaker({ settings, python, models, spawnProgram });
-  const said_ = new Array(lines.length);
+  let speaker;
+  const generated = [];
+  const refused = [];
+  const references = new Map();
+  const keyScope = input?.take_key_scope;
+  const refuseLine = ({ line, text, verdict_id }, error) => {
+    if (input?.report_refused !== true) throw error;
+    refused.push({ line, text, verdict_id, failed: true, why: String(error?.message ?? error) });
+  };
   try {
-    for (const [at, request] of lines.entries()) {
+    for (const request of lines) {
       // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
       // said line to what it asked for without a second lookup.
-      const { line, text, ...asked } = request;
-      const out = path.join(outFolder, `${line}.wav`);
-      const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
-      const hash = makeHashCodeHasher();
-      let bytes = 0;
-      for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
-      const file = hash.identity();
-      // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
-      // name carrying the first 8 hex of the identity so lines said the same day never clash.
-      const day = new Date().toLocaleDateString('en-CA');
-      said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
-        name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
+      const { line, text, take_key: _suppliedKey, ...asked } = request;
+      try {
+        const out = path.join(outFolder, `${line}.wav`);
+        let takeKey;
+        let reused;
+        const ask = async (modelRequest, { voice }) => {
+          reused = undefined;
+          if (keyScope) {
+            const { say } = modelRequest;
+            if (say.reference && !references.has(say.reference)) {
+              const hash = makeHashCodeHasher();
+              for await (const piece of createReadStream(say.reference)) hash.update(piece);
+              references.set(say.reference, hash.identity());
+            }
+            takeKey = checkedTakeKey({
+              say, reference: references.get(say.reference), model: keyScope.models?.[say.model],
+              runtime: keyScope.runtime, checks: keyScope.checks, owner: keyScope.owner,
+              voice, speed: person.speed, context: request.context_identity,
+            });
+          }
+          if (takeKey && readKeptTake) {
+            const candidate = await readKeptTake({ key: takeKey, owner: keyScope.owner });
+            if (matchingKeptTake(candidate, { key: takeKey, owner: keyScope.owner, model: modelRequest.say.model })) {
+              writeFileSync(out, candidate.audio, { flag: 'wx' });
+              reused = candidate;
+              return { ok: true, seconds: candidate.seconds, sample_rate: candidate.sample_rate };
+            }
+          }
+          speaker ??= warmSpeaker({ settings, python, models, spawnProgram });
+          return speaker.ask(modelRequest);
+        };
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null, backend: input?.backend ?? null, delivery: input?.delivery ?? null }, { settings, ask, person, allowFallback: input?.allow_fallback === true });
+        const hash = makeHashCodeHasher();
+        let bytes = 0;
+        for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
+        const file = hash.identity();
+        // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
+        // name carrying the first 8 hex of the identity so lines said the same day never clash.
+        const day = reused?.made_on ?? new Date().toLocaleDateString('en-CA');
+        const name = reused?.name ?? `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}`;
+        generated.push({ ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+          ...(takeKey ? { take_key: takeKey } : {}), name, reused: reused?.timing });
+      } catch (error) {
+        refuseLine(request, error);
+      }
     }
-  } finally { speaker.close(); }
+  } finally { speaker?.close(); }
   // every line keeps its words when it is made (settings.word_times), timed after the speech model is closed so the two never share memory
-  for (const entry of said_) Object.assign(entry, (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings }));
-  return { said: said_ };
+  const said_ = [];
+  for (const { reused, ...entry } of generated) {
+    try {
+      let timing;
+      if (reused) {
+        const wordsFile = path.join(outFolder, fill(settings.word_times.file, { line: entry.line }));
+        writeFileSync(wordsFile, `${JSON.stringify(reused)}\n`, { flag: 'wx' });
+        timing = { words_file: wordsFile, words: reused.words.length, reused: true };
+      } else {
+        timing = (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings });
+      }
+      said_.push({ ...entry, ...timing });
+    } catch (error) {
+      refuseLine(entry, error);
+    }
+  }
+  return input?.report_refused === true ? { said: said_, refused } : { said: said_ };
 }

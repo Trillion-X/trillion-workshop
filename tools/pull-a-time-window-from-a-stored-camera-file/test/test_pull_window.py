@@ -232,6 +232,34 @@ class PullWindow(unittest.TestCase):
 
 
 class Pure(unittest.TestCase):
+    def test_success_marker_cannot_reuse_an_earlier_range_or_failed_attempt(self):
+        req = {'store': 'made-up', 'account': 'acct', 'identity': '12:made-up',
+               'reader': {'argv': ['reader', '{out}', '{offset}', '{length}'],
+                          'retries': 2, 'retry_seconds': 0}}
+        for failed_attempt_writes in (False, True):
+            with self.subTest(failed_attempt_writes=failed_attempt_writes), tempfile.TemporaryDirectory() as tmp:
+                reader = pw.Reader(req)
+                calls = []
+
+                def fake_run(argv, **kwargs):
+                    target = Path(argv[1])
+                    self.assertFalse(target.exists(), 'each attempt starts without stale bytes')
+                    calls.append(argv)
+                    if len(calls) == 1:
+                        target.write_bytes(b'old!')
+                    elif len(calls) == 2 and failed_attempt_writes:
+                        target.write_bytes(b'bad!')
+                        return subprocess.CompletedProcess(argv, 1, '', 'retry')
+                    return subprocess.CompletedProcess(argv, 0, 'ok-range', '')
+
+                with mock.patch.object(pw.subprocess, 'run', side_effect=fake_run):
+                    self.assertEqual(reader.read('12:made-up', 0, 4, tmp), b'old!')
+                    with self.assertRaisesRegex(pw.Refusal, 'without writing a fresh range'):
+                        reader.read('12:made-up', 4, 4, tmp)
+                self.assertEqual(reader.reads, 1)
+                self.assertEqual(reader.bytes_fetched, 4)
+                self.assertEqual(reader.bytes_requested, 12 if failed_attempt_writes else 8)
+
     def test_join_ranges_joins_only_within_the_gap(self):
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10), (1000, 10)], 10), [[100, 25], [1000, 10]])
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10)], 0), [[100, 10], [115, 10]])

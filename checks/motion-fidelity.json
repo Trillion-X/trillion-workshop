@@ -70,6 +70,15 @@
       "seconds": 300
     },
     {
+      "id": "camera-canonical-files",
+      "run": [
+        "node",
+        "--test",
+        "tools/pull-a-time-window-from-a-stored-camera-file/test/read-files-range.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "provenance-canonical",
       "run": [
         "node",

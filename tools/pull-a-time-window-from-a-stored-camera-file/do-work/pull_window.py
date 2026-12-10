@@ -99,8 +99,12 @@ class Reader:
             if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
                 raise Refusal('read budget would be exceeded before fetching another range')
             self.bytes_requested += length
+            # A successful marker must refer to this attempt, never an earlier range.
+            pathlib.Path(out).unlink(missing_ok=True)
             run = subprocess.run([word.format(**fill) for word in self.spec['argv']], cwd=self.cwd, env=self.env, capture_output=True, text=True)
             if run.returncode == 0 and self.marker in run.stdout:
+                if not pathlib.Path(out).is_file():
+                    raise Refusal('storage reader reported success without writing a fresh range')
                 data = pathlib.Path(out).read_bytes()
                 if self.max_bytes is not None and len(data) != length:
                     raise Refusal('storage reader returned a short or oversized range')
@@ -109,6 +113,38 @@ class Reader:
                 return data
             time.sleep(self.retry_seconds)
         raise SystemExit(f'range read failed at {offset}+{length}: {run.stdout.strip()} {run.stderr.strip()}')
+
+
+class CanonicalFilesReader:
+    """Use only a Files door handed to the process by its trusted runner.
+
+    The descriptor is never part of request JSON or storage settings. A denied
+    read ends the operation; it cannot fall back to an older storage account.
+    """
+    def __init__(self, identity, descriptor):
+        self.identity, self.descriptor = identity, descriptor
+        self.bytes_fetched = self.reads = self.bytes_requested = 0
+        self.max_bytes = None
+
+    def read(self, ident, offset, length, tmp):
+        if ident != self.identity or offset < 0 or length <= 0:
+            raise Refusal('invalid canonical Files range')
+        if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
+            raise Refusal('read budget would be exceeded before fetching another range')
+        self.bytes_requested += length
+        try:
+            proc = subprocess.run(
+                ['node', str(pathlib.Path(__file__).with_name('read-files-range.mjs'))],
+                input=json.dumps({'descriptor': self.descriptor, 'identity': ident,
+                                  'offset': offset, 'length': length}).encode(),
+                capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            raise Refusal('canonical Files range reader unavailable') from None
+        if proc.returncode != 0 or len(proc.stdout) != length:
+            raise Refusal('canonical Files range refused or unverified')
+        self.bytes_fetched += length
+        self.reads += 1
+        return proc.stdout
 
 
 def read_range(ident, offset, length, tmp):
@@ -381,7 +417,7 @@ def configured(request):
     return {**request, **{key: request[key] if key in request else settings[key] for key in CONFIG_KEYS}}
 
 
-def run(request, base=None):
+def run(request, base=None, files_descriptor=None):
     """One request: check it, configure the reader and the gap, and run the window or the frame."""
     global READER, GAP
     request = configured(request)
@@ -391,7 +427,9 @@ def run(request, base=None):
         raise Refusal('out is required: where to write the audio (window) or the picture (frame)')
     if base and not pathlib.Path(out).is_absolute():
         out = str(pathlib.Path(base) / out)
-    READER, GAP = Reader(request), int(request['gap'])
+    READER = (CanonicalFilesReader(request['identity'], files_descriptor)
+              if files_descriptor is not None else Reader(request))
+    GAP = int(request['gap'])
     if mode == 'frame':
         if not isinstance(request.get('at'), (int, float)):
             raise Refusal('at is required in frame mode: the second to take the frame at')
@@ -426,12 +464,24 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--request', help='a JSON file holding the request (default: the request on standard input)')
     parser.add_argument('--base', help='the folder a relative out path is written in')
+    parser.add_argument('--files-door-fd', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         request = json.loads(pathlib.Path(args.request).read_text() if args.request else (sys.stdin.read() or '{}'))
         if not isinstance(request, dict):
             raise Refusal('the request must be a JSON object')
-        answer = run(request, args.base)
+        descriptor = None
+        if args.files_door_fd is not None:
+            # This argument belongs to the trusted invocation, not the request.
+            # Fail closed on a missing or malformed inherited descriptor.
+            try:
+                with os.fdopen(args.files_door_fd, 'rb') as door:
+                    descriptor = json.loads(door.readline(65537))
+                if not isinstance(descriptor, dict):
+                    raise ValueError('invalid descriptor')
+            except (OSError, ValueError):
+                raise Refusal('canonical Files door unavailable') from None
+        answer = run(request, args.base, descriptor)
     except (Refusal, SystemExit) as problem:
         print(json.dumps({'error': str(problem.code if isinstance(problem, SystemExit) else problem)}))
         return 1

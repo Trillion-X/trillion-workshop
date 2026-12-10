@@ -112,6 +112,7 @@
     "timer": "../../audio-transcription/do-work/wordtime.py",
     "environment": "~/.local/share/tool-environments/audio-transcription/bin/python",
     "model": "auto",
+    "fallback_models": ["large-v3-turbo"],
     "file": "{line}.words.json",
     "_what": "Every line sayLines says keeps its words when it is made: tool:time-words-in-a-recording (audio-transcription wordtime.py, run by its own environment's python when this computer has it, else python3) times the line's sound, and out_folder/<line>.words.json is written beside its .wav as {source: the sound's Files identity, words: [{text, start, end}]}, the cutter's <clip>.words.json, so a cut placing the line can hold every boundary between its words (tool:continue-an-existing-cut words_folder). A line whose words cannot be timed fails the call. Why (Dec 10 2026): eleven Ming voice lines of the forehand short had no saved words, so the continuation could not tell where their words start and end."
   },

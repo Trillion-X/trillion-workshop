@@ -114,6 +114,32 @@ test('the derive call reads the base edit and the plans beside it from Files, re
   assert.throws(() => placeOf('files.*'), /file of a file map/);
   const none = await deriveEdit({ path: 'files["src/timeline/edit.json"]', content: { files: { 'src/timeline/edit.json': baseId } } }, hooks, at);
   assert.match(none.conflict, /No plan names this edit as its base/);
+
+  const path = 'files["src/timeline/edit.json"]';
+  const receiptPath = 'files["src/timeline/plans/main.json"]';
+  const request = { path, content, together: [path, receiptPath] };
+  const withReceipt = await deriveEdit(request, hooks, at);
+  assert.equal(withReceipt.values[path], answer.value);
+  const receiptIdentity = withReceipt.values[receiptPath];
+  const keptReceipt = JSON.parse(held.get(receiptIdentity).toString('utf8'));
+  assert.deepEqual(keptReceipt, {
+    protocol: receipt.protocol,
+    base: baseId,
+    plans: receipt.plans,
+    order: ['try/framing', 'try/zone'],
+    reverse_order_same: true,
+    edl: { identity: answer.value },
+  });
+  const inheritedReceipt = { files: { ...content.files, 'src/timeline/plans/main.json': receiptIdentity } };
+  assert.deepEqual(await deriveEdit({ ...request, content: inheritedReceipt }, hooks, at), withReceipt);
+  const branchReceiptPath = 'files["src/timeline/plans/try/framing.json"]';
+  const intoBranch = await deriveEdit({ ...request, together: [path, branchReceiptPath] }, hooks, at);
+  assert.deepEqual(intoBranch.values, { [path]: answer.value, [branchReceiptPath]: receiptIdentity });
+
+  const beforeRefusal = kept.length;
+  const invalid = await deriveEdit({ ...request, together: [path, 'files["unrelated.json"]'] }, hooks, at);
+  assert.match(invalid.conflict, /receipt must be a JSON file under src\/timeline\/plans/);
+  assert.equal(kept.length, beforeRefusal);
 });
 
 test('a plan whose operation cites a lead\'s brief, not the person\'s words, does not merge (v30 cut-away on the approved span 02)', t => {

@@ -63,7 +63,10 @@ export function pageOf(url) {
   const title = policy ? policy.title : route.title;
   const description = policy ? policy.description : route.description;
   const sections = policy ? policySections(policy) : route.sections.map(name => readFileSync(new URL(`sections/${name}.html`, pages), 'utf8')).join('');
-  return Buffer.from(drawn(shell.replace('{{title}}', () => escaped(title)).replace('{{description}}', () => escaped(description)).replace('{{sections}}', () => sections)));
+  const pageShell = pathname === '/account'
+    ? shell.replace('</head>', `<link rel="stylesheet" href="${table.assets_path}account-buttons.css"/></head>`)
+    : shell;
+  return Buffer.from(drawn(pageShell.replace('{{title}}', () => escaped(title)).replace('{{description}}', () => escaped(description)).replace('{{sections}}', () => sections)));
 }
 
 /** Where a GET of `url` sends a person with no session (routes.json `signed_in`): /sign-in with the address as `next`, or null for a route anyone may open. */
@@ -78,7 +81,7 @@ export function assetOf(url) {
   const { pathname } = new URL(url, 'http://page');
   if (!pathname.startsWith(table.assets_path)) return null;
   const name = pathname.slice(table.assets_path.length);
-  if (!/^[a-z0-9-]+\.(js|svg|png|json)$/.test(name)) return null;
+  if (!/^[a-z0-9-]+\.(css|js|svg|png|json)$/.test(name)) return null;
   // The site's own pictures come from its block, never from this tool's files.
   if (name === 'mark.svg') return site.mark_svg ? Buffer.from(site.mark_svg) : null;
   if (name === 'wordmark.png') return site.wordmark_png ? Buffer.from(site.wordmark_png, 'base64') : null;
@@ -89,7 +92,7 @@ export function assetOf(url) {
   try { return readFileSync(new URL(`${table.assets}/${name}`, pages)); } catch { return null; }
 }
 
-const assetType = path => (path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.png') ? 'image/png'
+const assetType = path => (path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.png') ? 'image/png'
   : path.endsWith('.json') ? 'application/json' : 'text/javascript; charset=utf-8');
 
 /** The answer for a GET or HEAD of `url` that is a page or an asset: { status, headers, body }, or null. */

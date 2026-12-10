@@ -10,11 +10,12 @@ import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { applyARow, applyEdits, checkApplyProtocol, heldNamesOf, hostsOf, isAncestorIn, parsePath, refuseDerivedActs, requestFromRow, runFolder, setLinks, sqlRowStore, startApplyProbe } from '../do-work/apply-a-computer-row.mjs';
+import { applyARow, applyEdits, archiveOfCommit, checkApplyProtocol, heldNamesOf, hostsOf, isAncestorIn, parsePath, refuseDerivedActs, requestFromRow, runFolder, setLinks, sqlRowStore, startApplyProbe } from '../do-work/apply-a-computer-row.mjs';
 import { ROW_APPLY_RESULT_PROTOCOL, SLOT_SWITCH_UNCONFIRMED_EXIT } from '../do-work/start-a-computer.mjs';
 
 const OLD = '1'.repeat(40), NEW = '2'.repeat(40), TREE = '3'.repeat(40);
@@ -345,6 +346,36 @@ test('ancestry is read from the Workshop repository, fetching once a commit it d
   assert.equal(await isAncestor(second, first), false);
   assert.equal(await isAncestor(first, third), true);
   assert.equal(await isAncestor('f'.repeat(40), third), null);
+});
+
+test('archive reads wait when another Git fetch holds the shared shallow metadata lock', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'apply-row-archive-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const origin = join(root, 'source');
+  const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=Example', '-c', 'user.email=example', ...args], { encoding: 'utf8' }).trim();
+  execFileSync('git', ['init', '--quiet', origin]);
+  const commit = text => {
+    writeFileSync(join(origin, 'content'), text);
+    git(origin, 'add', 'content');
+    git(origin, 'commit', '--quiet', '-m', text);
+    return git(origin, 'rev-parse', 'HEAD');
+  };
+  const first = commit('first'), second = commit('second');
+  const repository = `file://${origin}`;
+  const cache = join(root, 'cache');
+  const bare = join(cache, `workshop-commits-${createHash('sha256').update(repository).digest('hex').slice(0, 24)}`);
+  mkdirSync(bare, { recursive: true });
+  git(bare, 'init', '--quiet', '--bare');
+  const lock = join(bare, 'shallow.lock');
+  writeFileSync(lock, '');
+  const release = setTimeout(() => rmSync(lock), 600);
+  t.after(() => clearTimeout(release));
+
+  const results = await Promise.all([archiveOfCommit(cache, first, repository), archiveOfCommit(cache, second, repository)]);
+  for (const [index, id] of [first, second].entries()) {
+    assert.deepEqual(results[index], execFileSync('git', ['-C', origin, 'archive', id]));
+  }
+  await assert.rejects(archiveOfCommit(cache, 'f'.repeat(40), repository), /not our ref|couldn.t find remote ref/i);
 });
 
 test('links are set before the apply reads them and put back when it fails', async () => {
