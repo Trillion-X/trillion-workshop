@@ -702,7 +702,10 @@ def option_words(store: Store, piece: Path, lane: Path, option: str) -> tuple[Pa
         return None, [], '', []
     spec = read_json(spec_path)
     cfg = fq_config.load(str(render_check_limits(store)))
-    strings = [' '.join(x.split()) for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec=spec)) if x.strip()]
+    # Each event's words together, in the spec's event order: what the render check reads from it (every string under a
+    # `text` key, and its type's text.fields), then what the gate's own content_gate_fields or text keys add for a type the
+    # render check's limits do not list.
+    strings = []
     known = set(cfg['text']['fields'])
     keys = set(cfg_gate['content_gate_text_keys'])
 
@@ -718,6 +721,7 @@ def option_words(store: Store, piece: Path, lane: Path, option: str) -> tuple[Pa
     unresolved = []
     for ev in spec.get('events', []):
         t = ev.get('type')
+        strings += [' '.join(x.split()) for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec={'events': [ev]})) if x.strip()]
         if t in known:
             got = [x for _, x in fq_text.strings(types.SimpleNamespace(cfg=cfg, spec={'events': [ev]})) if x.strip()]
             wanted = bool(cfg['text']['fields'][t])
