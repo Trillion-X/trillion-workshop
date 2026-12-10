@@ -45,7 +45,7 @@ import { closeSync, createReadStream, existsSync, mkdirSync, mkdtempSync, openSy
 import { isIP } from 'node:net';
 import { createRequire } from 'node:module';
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -789,14 +789,14 @@ const ownSession = (workshop, connection) => async () => {
   return client;
 };
 
-const realDeps = ({ store, targets, workshop, connection }) => ({
+const realDeps = ({ store, targets, workshop, repository, connection }) => ({
   store, targets,
   holdRow: name => holdComputerRow(name, { connect: ownSession(workshop, connection), holder: { by: targets.applied_by ?? userInfo().username, pid: process.pid, host: hostname() } }),
   heldValues: heldValuesBy(targets.held_value_reader),
   runFolder,
   async archive(commit, folder) {
     mkdirSync(folder, { recursive: true });
-    const tarball = (await run('git', ['-C', workshop, 'archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
+    const tarball = (await run('git', ['-C', repository, 'archive', commit], { encoding: 'buffer', maxBuffer: 1 << 30 })).stdout;
     await new Promise((done, fail) => {
       const tar = spawn('tar', ['-x', '-C', folder], { stdio: ['pipe', 'ignore', 'inherit'] });
       tar.on('error', fail).on('exit', code => (code === 0 ? done() : fail(new Error(`tar exited ${code}`))));
@@ -835,7 +835,7 @@ const realDeps = ({ store, targets, workshop, connection }) => ({
     }
   },
   addressesOf: host => resolve4(host),
-  isAncestor: isAncestorIn(workshop),
+  isAncestor: isAncestorIn(repository),
   commitIsIn: commitIsInRepository(repositoryCache()),
   programBytes: async blake3 => { try { return readFileSync(join(prebuiltStore(), blake3)); } catch { return null; } },
   sleep: ms => new Promise(done => setTimeout(done, ms)),
@@ -854,7 +854,11 @@ if (startedAsThisProgram()) {
     const targets = { ...defaults, ...JSON.parse(readFileSync(targetsFile, 'utf8')) };
     if (!Array.isArray(targets.held_value_reader)) throw refused(`${targetsFile} names no held_value_reader (an argv).`);
     if (typeof targets.row_connection_name !== 'string' || !targets.row_connection_name) throw refused(`${targetsFile} names no row_connection_name (the vault name of the connection on descriptor 3).`);
-    const workshop = (await run('git', ['-C', here, 'rev-parse', '--show-toplevel'])).stdout.trim();
+    // The tree this program is part of (a checkout or an installed tree with no git folder) and the Workshop repository whose
+    // history the apply reads (`workshop_repository`, the tree itself by default). Rows 6399-6403 of place_moves (5:10 to 5:27 PM
+    // CST Dec 9 2026) were refused by `git rev-parse --show-toplevel` run in an installed tree.
+    const workshop = resolve(here, '../../..');
+    const repository = placed(targets.workshop_repository, { workshop });
     const sql = sqlBy(targets.sql_runner.map(part => placed(part, { workshop })), connection, targets.row_connection_name);
     if (make) {
       // The request the file wants, made from the row as it is now; it is printed, and nothing is written or applied.
@@ -863,7 +867,7 @@ if (startedAsThisProgram()) {
       process.stdout.write(`${JSON.stringify(requestFromRow(computer, wanted), null, 1)}\n`);
       process.exit(0);
     }
-    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, connection }));
+    const { code, summary } = await applyARow(JSON.parse(readFileSync(file, 'utf8')), { dryRun, plan, stagePrebuilt }, realDeps({ store: sqlRowStore(sql), targets, workshop, repository, connection }));
     process.stdout.write(`${JSON.stringify(summary, null, 1)}\n`);
     process.exitCode = code;
   } catch (error) {
