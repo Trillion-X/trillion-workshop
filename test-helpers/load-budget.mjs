@@ -7,7 +7,8 @@
 //     at `danger_from_load_per_core`, and 1 at or above it. Never 0.
 //   takeTheTurn(budget, folder): one suite at a time on this computer. A run that finds another holding the lock waits and
 //     starts when the holder's process is gone (also when it died without letting go). Returns { release }.
-//   note(budget, event, folder): one JSON line of what the run chose and the load then, for reading back.
+//   note(budget, event, folder): one JSON line of what the run chose and the load then, for reading back
+//     (suite-runs.jsonl in the budget's folder of the system temp folder).
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { availableParallelism, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
