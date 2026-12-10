@@ -39,7 +39,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 import { identityCacheHere, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
-import { applyEditOperations, workPlace, fileLengthOfRow, identityOfFile, refuseRemovedSpeechThePersonDidNotName, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { applyEditOperations, workPlace, fileLengthOfRow, identityOfFile, refuseRemovedSpeechThePersonDidNotName, refuseWhatThePersonDidNotAsk, relayRoom, savedWords, timelineOfEdit } from './prepare-revision.mjs';
 import { pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const EPS = 1e-6;
@@ -49,7 +49,9 @@ const PLACES_AT = { 'replace-narration': 'start', 'add-placement': 'start', 'add
 
 /** What one plan does to the base, measured by applying it alone (a dry run: nothing drawn, nothing written). */
 export function factsOfPlan(base, plan) {
-  const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true });
+  // narration boundaries are held to the saved words of the plan's words_folder, as an apply holds them
+  const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true, words: savedWords(plan.words_folder),
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
   refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
   // and every word the person said that the plan takes out is named by their own cited words
@@ -124,7 +126,8 @@ function firstDifference(a, b, path = '') {
 function applyInOrder(base, plans, out, wordsFolder, drawings) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
-  const { edl, changes } = applyEditOperations(base, ops, { out, drawings });
+  const { edl, changes } = applyEditOperations(base, ops, { out, drawings, words: savedWords(wordsFolder),
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   const room_relaid = relayRoom(edl, { wordsFolder });
   return { edl, changes, room_relaid };
 }
