@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { emptyProject, makeRepo, standInTool } from './fixtures.ts';
+import { emptyProject, makeRepo, makeRegistry, pinOf, standInTool } from './fixtures.ts';
 
 function land(repo: string, files: Record<string, string>): string {
   for (const [path, text] of Object.entries(files)) {
@@ -56,5 +56,28 @@ test('an edited existing dependency refuses the new tool without changing either
   assert.equal(result.refused[0].why, 'edited-copy');
   assert.equal(readFileSync(recordFile, 'utf8'), before);
   assert.equal(readFileSync(file, 'utf8'), edit);
+  assert.equal(existsSync(join(project, 'greet')), false);
+});
+
+test('a registry pointer moved to another source path cannot reuse identical bytes under the old provenance', async () => {
+  const original = standInTool('helper');
+  const moved = Object.fromEntries(Object.entries(original).map(([path, bytes]) => [path.replace('tools/helper/', 'tools/moved/'), bytes]));
+  const { repo, commit } = makeRepo({ ...original, ...moved, ...standInTool('greet', {}, ['moved']) });
+  const project = emptyProject();
+  const registry = makeRegistry(repo, commit, ['helper', 'greet']);
+  const first = await add({ project, tool: 'helper', from: registry, prepare: false });
+  assert.deepEqual(first.refused, []);
+  const recordFile = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(recordFile, 'utf8');
+  const registryFile = join(registry, 'tools-in-this-registry.json');
+  const data = JSON.parse(readFileSync(registryFile, 'utf8'));
+  assert.equal(data.tools.helper.files_blake3, pinOf(repo, commit, 'tools/moved'));
+  data.tools.helper.path = 'tools/moved';
+  writeFileSync(registryFile, JSON.stringify(data));
+  const result = await add({ project, tool: 'greet', from: registry, prepare: false });
+  assert.equal(result.refused.length, 1);
+  assert.equal(result.refused[0].why, 'other-version-present');
+  assert.match(result.refused[0].said, /different source location/);
+  assert.equal(readFileSync(recordFile, 'utf8'), before);
   assert.equal(existsSync(join(project, 'greet')), false);
 });
