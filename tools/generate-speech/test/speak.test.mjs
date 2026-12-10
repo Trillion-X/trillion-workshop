@@ -265,6 +265,37 @@ test('tool:voices makes the voice from a recording on this computer and returns 
 
 // Many lines in one run: each warm program is started once in its `lines` road and answers every line it is handed, so
 // the model loads once a program; the sounds land in out_folder with their identities, and every program is closed.
+test('the word timer falls back from empty or invalid timings and keeps prior evidence on refusal', () => {
+  const outFolder = path.join(folder, 'word-time-fallback');
+  mkdirSync(outFolder);
+  const out = path.join(outFolder, '1.wav');
+  const identity = makeHashCodeHexFromBytes(Buffer.from('audio'));
+  const line = { line: 1, out, outFolder, identity };
+  const words = [{ text: 'Keep', start: 0.1, end: 0.4 }, { text: 'talking.', start: 0.42, end: 0.8 }];
+  const used = [];
+  const timer = results => (_python, _argv, options) => {
+    const request = JSON.parse(options.input);
+    used.push(request.model);
+    writeFileSync(request.out, JSON.stringify({ words: results[request.model] }));
+  };
+  const [fallback] = settings.word_times.fallback_models;
+  for (const poor of [[], [{ text: 'Keep', start: 0.4, end: 0.1 }]]) {
+    used.length = 0;
+    const checked = keepWordsOfLine(line, { settings, run: timer({ auto: poor, [fallback]: words }) });
+    assert.equal(checked.words, 2);
+    assert.deepEqual(used, ['auto', fallback]);
+    assert.deepEqual(JSON.parse(readFileSync(checked.words_file, 'utf8')), { source: identity, words });
+  }
+  used.length = 0;
+  const original = keepWordsOfLine(line, { settings, run: timer({ auto: words, [fallback]: [] }) });
+  assert.deepEqual(used, ['auto']);
+  const saved = readFileSync(original.words_file);
+  assert.throws(() => keepWordsOfLine(line, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.deepEqual(readFileSync(original.words_file), saved);
+  assert.throws(() => keepWordsOfLine({ ...line, line: 2 }, { settings, run: timer({ auto: [], [fallback]: [] }) }), /no usable word times/);
+  assert.equal(existsSync(path.join(outFolder, '2.words.json')), false);
+});
+
 test('sayLines starts each warm program once and says every line with it', async () => {
   const started = [];
   const spawnProgram = (command, args) => {

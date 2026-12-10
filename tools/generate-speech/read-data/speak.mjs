@@ -31,7 +31,7 @@
 //      tag ([Laughter]) or a request with delivery controls are said only by an engine with a delivery contract; any
 //      other engine passes the voice over with why, so a tag is never read out as words.
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
@@ -318,17 +318,30 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
  */
 export function keepWordsOfLine({ line, out, identity, outFolder }, { settings = speakSettings(), run = execFileSync } = {}) {
   const times = settings.word_times, timer = path.resolve(HERE, times.timer), python = expand(times.environment);
-  const wordsFile = path.join(outFolder, fill(times.file, { line })), raw = `${wordsFile}.timer.json`;
+  const wordsFile = path.join(outFolder, fill(times.file, { line }));
+  const scratch = mkdtempSync(path.join(path.dirname(wordsFile), '.word-times-'));
+  const raw = path.join(scratch, 'heard.json');
   try {
-    run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model: times.model }), encoding: 'utf8', maxBuffer: 1 << 26 });
-    const timed = JSON.parse(readFileSync(raw, 'utf8'));
-    const words = (timed.words ?? []).filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
-    writeFileSync(wordsFile, `${JSON.stringify({ source: identity, words })}\n`);
-    return { words_file: wordsFile, words: words.length };
+    const models = [...new Set([times.model, ...(times.fallback_models ?? [])])];
+    for (const model of models) {
+      rmSync(raw, { force: true });
+      run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model }), encoding: 'utf8', maxBuffer: 1 << 26 });
+      const timed = JSON.parse(readFileSync(raw, 'utf8'));
+      if (!Array.isArray(timed.words)) throw new Error('The word timer gave no words array.');
+      const words = timed.words.filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
+      if (!words.length || words.some(({ start, end }, index) =>
+        !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start ||
+        (index > 0 && start < words[index - 1].start))) continue;
+      const checked = path.join(scratch, 'words.json');
+      writeFileSync(checked, `${JSON.stringify({ source: identity, words })}\n`);
+      renameSync(checked, wordsFile);
+      return { words_file: wordsFile, words: words.length };
+    }
+    throw new Error('The word timer returned no usable word times.');
   } catch (error) {
     throw said(`The words of line {line} (${out}) could not be timed by ${timer}: {why}`, { line, why: String(error?.stderr || error?.message || error).trim().slice(-400) }, 500);
   } finally {
-    rmSync(raw, { force: true });
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
