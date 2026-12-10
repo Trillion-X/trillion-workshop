@@ -26,7 +26,7 @@
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped.
  */
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,7 @@ import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/ident
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
+import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
@@ -216,13 +217,38 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     files,
     recipe: { edit, root, resolveFile },
     preview: prepared.out,
+    // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
+    // they are touched as played, and kept while a page holds the head.
+    used: [...(prepared.files_used ?? []), ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
     stop: () => stream?.stop(),
   };
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0 }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null }, reads) {
   mkdirSync(cache, { recursive: true });
+  // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
+  // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
+  rmSync(join(cache, 'heads'), { recursive: true, force: true });
+  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, reads);
+  let loading = 0;
+  const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
+  /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
+  async function loadTracked(request, readers) {
+    loading += 1;
+    try {
+      const state = await loadHead(request, readers);
+      touchPlayed(state.used);
+      return state;
+    } finally {
+      loading -= 1;
+      if (loading === 0 && budgetBytes !== null) {
+        const kept = lineFiles();
+        const result = evictToBudget({ folder: cache, budgetBytes, protect: kept });
+        if (result.evicted.length) process.stderr.write(`cache ${(result.before / 1e6).toFixed(1)} MB over ${(budgetBytes / 1e6).toFixed(0)} MB: removed ${result.evicted.length} least recently played files, now ${(result.after / 1e6).toFixed(1)} MB\n`);
+      }
+    }
+  }
   const page = readFileSync(join(HERE, 'player.html'));
   // One line for each ref the pages ask for: its state, the pages watching it, and the move being made (one at a time; a move
   // asked for while one runs is made after it).
@@ -239,7 +265,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   async function stateOf(name) {
     const line = lineOf(name);
     if (!line.state) {
-      line.loading ??= loadHead({ database, piece, ref: name, cache }, reads).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
+      line.loading ??= loadOne(name).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
       await line.loading;
     }
     return line.state;
@@ -252,7 +278,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     if (line.working) { line.again = version ?? null; return line.working; }
     line.working = (async () => {
       try {
-        const next = await loadHead({ database, piece, ref: version ?? name, cache }, reads);
+        const next = await loadOne(name, version);
         if (next.head === line.state.head) { next.stop(); return { moved: false, ref: name, head: line.state.head }; }
         const old = line.state;
         line.state = next;
@@ -329,7 +355,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify(done));
       } else if (url.pathname === '/preview.mp4') {
-        sendFile(request, response, (await stateOf(refOf(url))).preview);
+        const shown = await stateOf(refOf(url));
+        touchPlayed([shown.preview]);
+        sendFile(request, response, shown.preview);
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
         sendFile(request, response, fileFor(url.pathname.slice(3)));
       } else {
@@ -349,8 +377,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N]');
-    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0) });
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N]');
+    const budget = args.get('budget-mb');
+    if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
+    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });
     process.stdout.write(`${JSON.stringify({ result: { url, piece: state.plan.piece, ref: state.plan.ref, head: state.head, generation: state.plan.generation, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, local_only: state.plan.local_only, caption_proxies_made: state.captionProxiesMade, timing_ms: state.plan.timing_ms } })}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);

@@ -241,3 +241,39 @@ test('parity reads the last SSIM summary of a span, and a span it cannot read is
   assert.equal(SSIM_THRESHOLD, 0.97);
   await assert.rejects(checkParity({ head: hex('a'), preview: 'p.mp4', plan: { segments: [] }, recipe: { edit: JSON.parse(editA), root: '.', resolveFile: () => null } }, { cache: mkdtempSync(join(tmpdir(), 'parity-')), swap: ['nope', 'one'] }), /has no segment nope/);
 });
+
+test('the cache is kept inside its budget by removing the least recently played files, never one a page plays', async () => {
+  const { evictToBudget, touchPlayed, cacheFiles } = await import('../do-work/cache-budget.mjs');
+  const { linkSync, utimesSync, existsSync } = await import('node:fs');
+  const folder = mkdtempSync(join(tmpdir(), 'cache-budget-'));
+  const make = (name, bytes, ageSeconds) => { const path = join(folder, name); writeFileSync(path, Buffer.alloc(bytes, 1)); const when = new Date(Date.now() - ageSeconds * 1000); utimesSync(path, when, when); return path; };
+  const oldest = make('oldest.mp4', 400, 500);
+  const middle = make('middle.mp4', 400, 300);
+  const playing = make('playing.mp4', 400, 900);
+  const newest = make('newest.mp4', 400, 10);
+  const table = make('table.cube', 300, 1000);
+  linkSync(table, join(folder, 'table-link.cube'));
+  assert.equal(cacheFiles(folder).reduce((sum, file) => sum + file.bytes, 0), 400 * 4 + 300, 'a hard link is counted once');
+
+  const result = evictToBudget({ folder, budgetBytes: 1100, protect: new Set([playing]) });
+  assert.equal(result.met, true);
+  assert.deepEqual(result.evicted.map(item => item.path), [oldest, middle].slice(0, result.evicted.length), 'the oldest played go first');
+  assert.equal(existsSync(playing), true, 'a file a page plays is kept however old');
+  assert.equal(existsSync(table), true, 'a file with another name is not a candidate');
+  assert.equal(existsSync(newest), true);
+
+  // Playing a file makes it the most recent, so it outlives a file that was written after it.
+  const first = make('first.mp4', 400, 200);
+  const second = make('second.mp4', 400, 100);
+  touchPlayed([first]);
+  const again = evictToBudget({ folder, budgetBytes: 1500, protect: new Set([playing]) });
+  assert.equal(existsSync(first), true, 'the file just played outlives an older one');
+  assert.equal(existsSync(second), false, 'the one played longer ago went instead');
+  assert.equal(again.met, true);
+
+  // When the protected files alone are over the budget, it is reported as not met and nothing protected is removed.
+  const stuck = evictToBudget({ folder, budgetBytes: 10, protect: new Set([playing, first]) });
+  assert.equal(stuck.met, false);
+  assert.equal(existsSync(playing) && existsSync(first), true);
+  assert.throws(() => evictToBudget({ folder, budgetBytes: -1 }), /budget is a number of bytes/);
+});

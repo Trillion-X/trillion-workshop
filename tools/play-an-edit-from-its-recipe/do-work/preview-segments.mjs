@@ -198,6 +198,7 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   }
   return {
     out: target,
+    files_used: [...state.map(item => item.file), ...(sound.file ? [sound.file] : []), target],
     flat_key: flat,
     sound_made: sound.made,
     flat_reused: flatReused,
