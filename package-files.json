@@ -2639,8 +2639,7 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data",
-    "web/src/card-sections.mjs"
+    "read-data"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -2666,6 +2665,13 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "what-is-waiting-on-me",
+   "paths": [
+    "web/src/card-sections.mjs"
+   ],
+   "at": "/opt/what-is-waiting-on-me"
   }
  ],
  "tool:answer-the-pursuits-page": [
@@ -3680,6 +3686,7 @@
     "do-work/recording-colour.mjs",
     "do-work/resolve-render-dimensions.mjs",
     "do-work/retime-to-fit.mjs",
+    "do-work/safe-zone.mjs",
     "do-work/segment-person-matte.py",
     "do-work/segment_a_still_picture.py",
     "do-work/stage-reuse.mjs",
@@ -5370,7 +5377,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -5537,7 +5545,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -7964,8 +7973,7 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data",
-    "web/src/card-sections.mjs"
+    "read-data"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -7991,6 +7999,13 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "what-is-waiting-on-me",
+   "paths": [
+    "web/src/card-sections.mjs"
+   ],
+   "at": "/opt/what-is-waiting-on-me"
   }
  ],
  "tool:check-a-booking-is-ready": [
@@ -10212,19 +10227,25 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/cut_timeline.py",
+    "do-work/drawn_spec.py",
     "do-work/rendercheck/__init__.py",
     "do-work/rendercheck/checks/__init__.py",
     "do-work/rendercheck/checks/backing.py",
     "do-work/rendercheck/checks/bridge.py",
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
+    "do-work/rendercheck/checks/caption_tail.py",
+    "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
+    "do-work/rendercheck/checks/cut_placement.py",
     "do-work/rendercheck/checks/cutout_bottom.py",
     "do-work/rendercheck/checks/devices.py",
     "do-work/rendercheck/checks/dwell.py",
     "do-work/rendercheck/checks/exits.py",
     "do-work/rendercheck/checks/face.py",
     "do-work/rendercheck/checks/filler_words.py",
+    "do-work/rendercheck/checks/final_words.py",
     "do-work/rendercheck/checks/held_face.py",
     "do-work/rendercheck/checks/in_frame.py",
     "do-work/rendercheck/checks/info_added.py",
@@ -10233,10 +10254,13 @@
     "do-work/rendercheck/checks/joins.py",
     "do-work/rendercheck/checks/label_time.py",
     "do-work/rendercheck/checks/math_shown.py",
+    "do-work/rendercheck/checks/mix_repeats.py",
     "do-work/rendercheck/checks/motion_blur.py",
     "do-work/rendercheck/checks/movement.py",
     "do-work/rendercheck/checks/placement.py",
     "do-work/rendercheck/checks/reused_footage.py",
+    "do-work/rendercheck/checks/safe_zone.py",
+    "do-work/rendercheck/checks/serves_about.py",
     "do-work/rendercheck/checks/settle.py",
     "do-work/rendercheck/checks/sound_balance.py",
     "do-work/rendercheck/checks/sound_harsh.py",
@@ -10252,6 +10276,7 @@
     "do-work/rendercheck/cli.py",
     "do-work/rendercheck/config.py",
     "do-work/rendercheck/ctx.py",
+    "do-work/rendercheck/delivered_effects.py",
     "do-work/rendercheck/inspect_eyes.py",
     "do-work/rendercheck/inspect_placement.py",
     "do-work/rendercheck/inspect_settle.py",
@@ -10262,8 +10287,11 @@
     "do-work/rendercheck/report.py",
     "do-work/rendercheck/review_pack.py",
     "do-work/rendercheck/sfx.py",
+    "do-work/rendercheck/shown.py",
     "do-work/rendercheck/spans.py",
-    "do-work/rendercheck/vision_landmarks.py"
+    "do-work/rendercheck/stamp.py",
+    "do-work/rendercheck/vision_landmarks.py",
+    "do-work/words_against_script.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -14875,6 +14903,19 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/run-sql.mjs",
@@ -17693,7 +17734,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -19798,7 +19840,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -28762,6 +28805,19 @@
    "at": "/opt/headless-browser"
   },
   {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -35461,7 +35517,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -35967,7 +36024,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36168,7 +36226,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36369,7 +36428,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36570,7 +36630,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -37848,7 +37909,8 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
-    "do-work/measure_a_cut.py"
+    "do-work/measure_a_cut.py",
+    "do-work/drawn_spec.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -37888,9 +37950,11 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/cut_timeline.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
-    "do-work/same_recording.py"
+    "do-work/same_recording.py",
+    "do-work/words_against_script.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -39334,6 +39398,14 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/build-the-placed-program.mjs",
+    "do-work/kept-bytes-on-this-computer.mjs"
+   ],
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:merge-edits-by-replaying-their-plans": [],
@@ -45305,6 +45377,7 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:play-an-edit-from-its-recipe": [],
  "tool:point-editor-projects-at-new-places": [
   {
    "package": "media-composition",
@@ -45732,6 +45805,7 @@
    "at": "/opt/publish-content-for-discovery"
   }
  ],
+ "tool:preview-an-edit-by-its-changed-segments": [],
  "tool:price-a-sale": [
   {
    "package": "take-payments",
@@ -56139,6 +56213,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "choose-and-publish-screen-looks",
+   "paths": [
+    "src/workspace/looks.json"
+   ],
+   "at": "/opt/choose-and-publish-screen-looks"
+  },
+  {
    "package": "browse-and-upload-my-files",
    "paths": [
     "read-data/capability-edges.mjs",
@@ -56158,13 +56239,6 @@
     "read-data/find-the-running-app-and-send-requests-to-it.mjs"
    ],
    "at": "/opt/send-requests-to-an-engine"
-  },
-  {
-   "package": "choose-and-publish-screen-looks",
-   "paths": [
-    "src/workspace/looks.json"
-   ],
-   "at": "/opt/choose-and-publish-screen-looks"
   }
  ],
  "tool:read-this-computers-load": [
@@ -57905,7 +57979,8 @@
    "package": "keep-and-wake-ai-sessions-on-this-computer",
    "paths": [
     "src/input-alias-refusal.mjs",
-    "src/workshop-settings.json"
+    "src/workshop-settings.json",
+    "src/workspace/offered-screens.mjs"
    ],
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
@@ -65073,8 +65148,7 @@
   {
    "package": "what-is-waiting-on-me",
    "paths": [
-    "read-data",
-    "web/src/card-sections.mjs"
+    "read-data"
    ],
    "at": "/opt/what-is-waiting-on-me"
   },
@@ -65100,6 +65174,13 @@
     "task-moves.mjs"
    ],
    "at": "/opt/plan-tasks-and-todo-lists"
+  },
+  {
+   "package": "what-is-waiting-on-me",
+   "paths": [
+    "web/src/card-sections.mjs"
+   ],
+   "at": "/opt/what-is-waiting-on-me"
   }
  ],
  "tool:see-what-is-left-to-set-up": [
@@ -76067,7 +76148,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },

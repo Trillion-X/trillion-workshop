@@ -257,6 +257,12 @@ class Render(unittest.TestCase):
             self.assertIn('whoosh', [s['kind'] for s in timeline['sounds']])
             self.assertTrue(all(s['file'] == os.path.join(EXAMPLE, 'tick.wav') for s in timeline['sound_events']), 'sound files are read from assets')
             self.assertTrue(os.path.getsize(got['sound']) > 1000)
+            # what drew each file is recorded beside it by the renderer itself: no actor declares it
+            sent = json.dumps(request(out, [STRIP, {'type': 'exit', 'at': 1.2}])).encode()
+            for made in (got['overlay'], got['sound']):
+                record = json.load(open(made + '.made-from.json'))
+                self.assertEqual((record['tool'], record['bytes']), ('tool:render-a-motion-graphics-overlay', os.path.getsize(made)))
+                self.assertEqual(record['recipe'], '1f:' + subprocess.run(['b3sum', '--no-names'], input=sent, capture_output=True).stdout.decode().split()[0])
 
     def test_the_spec_can_choose_the_overlay_codec_and_keeps_its_alpha(self):
         qtrle = ['-c:v', 'qtrle', '-pix_fmt', 'argb']

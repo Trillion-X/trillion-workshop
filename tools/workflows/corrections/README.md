@@ -251,6 +251,13 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   `fix-once-names-each-derived-source.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`): each step answers `derived`, every
   source of its edit that is not an original in Files with `made_from` {tool, recipe, from}. The keeper records it in the version
   (its bytes never go to Files) and refuses by name a source that is neither, so a version is remade on any computer.
+- `nobody-declares-what-made-a-file-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, `edit#continue`) and
+  `nobody-declares-what-made-a-file-in-fix-once.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`) take that `derived`
+  answer and its sentence out again (Brian, Dec 9 2026, 8:44 PM CST: "the aiagen tor a human or a racon shoudlnt avhe tomaualy
+  declare whtat htey did that is the abusrd part"). The tool that makes a file writes its `<file>.made-from.json` record
+  (content-identity made-from.mjs / made_from.py) and the keeper reads it; continue-an-existing-cut's apply refuses, by name, a
+  source with neither a record nor an original identity in Files. The audience-to-publish recipe's inline copy of the edit steps
+  carried the same sentence; it read back without it after these were applied (10:15 PM CST Dec 9).
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
 
 The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
