@@ -1,5 +1,5 @@
 {
- "_what": "What the vendor tables returned before they became data rows (the old code tables: src/fixed-oauth-clients.json clients, computer/hear-a-link.json fetchers, computer/speak.json programs and engines, computer/local-models.json chat, jobs, classify and offer, records/post-place-records.json payloads, records/cloud-files-origins.json and cloud-files-origin-settings.json records), frozen on 2026-10-08 from Trillion origin/main 985ff157e. test/vendor-table-rows.test.mjs holds the new reader to these values, so a change to a vendor table is a deliberate edit of this file too. Edited 2026-10-14: the link readers' list command and today's label, and the site-articles job. Edited 2026-11-13: the link readers' list command moved to tools/run-on-a-persons-computer/list-a-channel.json (its own fetchers), so hear_fetchers no longer carry it; speech_programs run speak-with-mlx.py from generate-speech/do-work with its once command and speech_engines no longer carry their _measured notes; local_jobs gained the dictation-polish and meeting-notes jobs the tools that use them added. Edited 2026-12-09 (dec8-g10 part C): speech_engines to the one Ming-3.0-TTS Tiny engine (a90216448), and local_chat, local_jobs, local_classify and local_offer to the tables models-on-this-computer ships now (jobs that choose an answerer, kind ai, name no models list; the embedding and write-ideas changes of Dec 3 to Dec 7).",
+ "_what": "What the vendor tables returned before they became data rows (the old code tables: src/fixed-oauth-clients.json clients, computer/hear-a-link.json fetchers, computer/speak.json programs and engines, computer/local-models.json chat, jobs, classify and offer, records/post-place-records.json payloads, records/cloud-files-origins.json and cloud-files-origin-settings.json records), frozen on 2026-10-08 from Trillion origin/main 985ff157e. test/vendor-table-rows.test.mjs holds the new reader to these values, so a change to a vendor table is a deliberate edit of this file too. Edited 2026-10-14: the link readers' list command and today's label, and the site-articles job. Edited 2026-11-13: the link readers' list command moved to tools/run-on-a-persons-computer/list-a-channel.json (its own fetchers), so hear_fetchers no longer carry it; speech_programs run speak-with-mlx.py from generate-speech/do-work with its once command and speech_engines no longer carry their _measured notes; local_jobs gained the dictation-polish and meeting-notes jobs the tools that use them added. Edited 2026-12-09 (dec8-g10 part C): speech_engines to the one Ming-3.0-TTS Tiny engine (a90216448), and local_chat, local_jobs, local_classify and local_offer to the tables models-on-this-computer ships now (jobs that choose an answerer, kind ai, name no models list; the embedding and write-ideas changes of Dec 3 to Dec 7). Edited 2026-12-10 (dec8-g10 round C): channel_fetchers holds the channel lister's link readers, the hear_fetchers rows with the list command each carries since it moved to list-a-channel.json, so test/vendor-channel-table.test.mjs holds that whole row, list command included, to a frozen value again.",
  "oauth_clients": [
   {
    "clientId": "muse",
@@ -45,6 +45,81 @@
     "--skip-download",
     "--dump-single-json",
     "--no-playlist",
+    "{url}"
+   ],
+   "captions": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--skip-download",
+    "--no-playlist",
+    "--write-subs",
+    "--write-auto-subs",
+    "--sub-format",
+    "vtt/best",
+    "--convert-subs",
+    "vtt",
+    "--sub-langs",
+    "{languages}",
+    "-o",
+    "{folder}/captions.%(ext)s",
+    "{url}"
+   ],
+   "sound": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--no-playlist",
+    "-f",
+    "bestaudio/best",
+    "-x",
+    "-o",
+    "{folder}/sound.%(ext)s",
+    "{url}"
+   ],
+   "update_hint": "python3 -m pip install -U yt-dlp"
+  }
+ ],
+ "channel_fetchers": [
+  {
+   "id": "yt-dlp",
+   "label": "yt-dlp on this computer",
+   "search_path": [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/opt/homebrew/anaconda3/bin",
+    "~/anaconda3/bin",
+    "~/miniconda3/bin",
+    "~/miniforge3/bin",
+    "~/.local/bin"
+   ],
+   "check": [
+    "yt-dlp",
+    "--version"
+   ],
+   "info": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--skip-download",
+    "--dump-single-json",
+    "--no-playlist",
+    "{url}"
+   ],
+   "list": [
+    "yt-dlp",
+    "--no-update",
+    "--no-warnings",
+    "--js-runtimes",
+    "node:{node}",
+    "--flat-playlist",
+    "--dump-single-json",
     "{url}"
    ],
    "captions": [
