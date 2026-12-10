@@ -180,6 +180,50 @@ export function localSourceFoldersReached(files: Fetched['files'], source: strin
 /** A request of another tool whose file that tool's copy does not hold: the file, the request, and the path it names. */
 export type MissingTarget = { file: string; request: string; target: string };
 
+/** A whole-folder copy retains its internal Cargo glob layout. A selected copy must
+ *  not silently shrink a workspace merely because Cargo expands a pattern against
+ *  what happens to be present after copying. Compare against the exact pinned
+ *  tree names already supplied by the source owner. A single whole-component
+ *  star has an unambiguous directory interpretation. Other glob forms are left
+ *  to Cargo on complete trees; when manifest names have been omitted we cannot
+ *  prove their membership and refuse instead of inventing a relocation.
+ */
+function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
+  original: ReadonlySet<string>, selected: ReadonlySet<string>): MissingTarget[] {
+  const missing: MissingTarget[] = [];
+  const originalManifests = [...original].filter(name => isManifest(name));
+  const omitted = originalManifests.filter(name => !selected.has(name));
+  for (const request of manifestRequestsIn(file, bytes.toString('utf8'), {workspacePatterns:true})) {
+    if (request.how !== 'manifest-member-pattern') continue;
+    const specifier = request.specifier;
+    const parts = specifier.split('/');
+    const pattern = posix.normalize(posix.join(posix.dirname(file),specifier));
+    // A pattern outside the acquired source needs an actual cross-root
+    // workspace placement; do not claim a whole-folder copy satisfies it.
+    if (posix.isAbsolute(specifier) || /^[A-Za-z]:/u.test(specifier) ||
+        specifier.includes('\\') || parts.includes('..') && parts.some((part,index)=>part==='..' && parts.slice(0,index).some(p=>/[*?\[\]]/u.test(p))) ||
+        pattern === '..' || pattern.startsWith('../')) {
+      missing.push({file,request:specifier,target:posix.join(source,pattern)});
+      continue;
+    }
+    const components = pattern.split('/');
+    const simple = components.filter(part=>part==='*').length===1 &&
+      components.every(part=>part==='*'||! /[*?\[\]]/u.test(part));
+    if (!simple) {
+      if (omitted.length) missing.push({file,request:specifier,target:posix.join(source,pattern)});
+      continue;
+    }
+    for (const name of omitted) {
+      const directory = posix.dirname(name).split('/');
+      if (directory.length===components.length &&
+          components.every((part,index)=>part==='*'||part===directory[index])) {
+        missing.push({file,request:specifier,target:posix.join(source,name)});
+      }
+    }
+  }
+  return missing;
+}
+
 /** Every request in `files` (a tool at `source`) of another tool's file that the copy of that tool will not hold, found the
  *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
  *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
@@ -188,6 +232,8 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
   const missing: MissingTarget[] = [];
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
+    const selected = held(source);
+    if (isManifest(file) && sourcePaths && selected) missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
     for (const { request, path, folder, target, kind } of requests) {
       // A selected pointer may omit a file that its own literal module import or exact data-file URL
       // resolves to in the pinned source. Use tree names, not extra source bytes;
