@@ -121,3 +121,12 @@ test('a plan whose operation cites a lead\'s brief, not the person\'s words, doe
   const got = replayPlans({ base, plans: [plan, asked('try/framing', [framing], ['span 03'])], out: join(at, 'out') });
   assert.match(got.conflict, /The plan of try\/federer does not apply to the base edit: .*words of team-lead, not of Brian/);
 });
+
+test('a plan that takes out a word the person said, which their cited words do not name, does not merge (v31 removed his So)', t => {
+  const at = folder(t), base = baseEdit(at), rec = '1f:' + '7'.repeat(64);
+  base.audio_graph.narration[1] = { artifact: join(at, 'c2979.wav'), start: 3, in: 0, out: 3, name: 'so then', recording: { identity: rec, in: 10 } };
+  writeFileSync(join(at, 'C2979.words.json'), JSON.stringify({ source: rec, words: [{ text: 'so', start: 11, end: 11.3 }] }));
+  const plan = { ...asked('try/so', [{ op: 'remove-narration-range', row: 1, from: 3.95, to: 4.35, why: 'A reviewer found it unneeded.' }], ['narration 1']), words_folder: at };
+  const got = replayPlans({ base, plans: [plan], out: join(at, 'out') });
+  assert.match(got.conflict, /The plan of try\/so does not apply to the base edit: The batch removes words the person said .*"so" at 11 s/);
+});

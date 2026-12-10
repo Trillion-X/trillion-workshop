@@ -131,6 +131,7 @@
             "repo"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-git-in-a-folder"],"properties":{"use-git-in-a-folder":{"type":"object","description":"Run the system's git in one project folder you choose: see, stage and commit its changes, with your git settings.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "op": {
               "enum": [
                 "plan",
@@ -932,6 +933,7 @@
             "land"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-this-computer-as-you"],"properties":{"use-this-computer-as-you":{"type":"object","description":"Run a program the way it runs when you start it yourself: it reads, changes, starts and reaches what you can, with your home folder and your programs. Because it can reach anything you can, it is never handed one of your held keys.","required":[],"properties":{}}}},
             "landed": {
               "type": "object",
               "additionalProperties": false,

@@ -61,8 +61,8 @@ function gradeFiles(grade) {
   return typeof grade === 'string' ? [...grade.matchAll(/file=([^,:\s]+)/g)].map(match => match[1]) : [];
 }
 
-/** Every string in `value` that names a file, in reading order. */
-function namedFiles(value, resolveFile, found = []) {
+/** Every string in `value` that names a file, in reading order: [name, resolved path or stream address]. */
+export function namedFiles(value, resolveFile, found = []) {
   if (typeof value === 'string') {
     const direct = resolveFile(value);
     if (direct && (isUrl(direct) || statSync(direct).isFile())) found.push([value, direct]);

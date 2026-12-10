@@ -251,6 +251,13 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   `fix-once-names-each-derived-source.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`): each step answers `derived`, every
   source of its edit that is not an original in Files with `made_from` {tool, recipe, from}. The keeper records it in the version
   (its bytes never go to Files) and refuses by name a source that is neither, so a version is remade on any computer.
+- `nobody-declares-what-made-a-file-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, `edit#continue`) and
+  `nobody-declares-what-made-a-file-in-fix-once.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`) take that `derived`
+  answer and its sentence out again (Brian, Dec 9 2026, 8:44 PM CST: "the aiagen tor a human or a racon shoudlnt avhe tomaualy
+  declare whtat htey did that is the abusrd part"). The tool that makes a file writes its `<file>.made-from.json` record
+  (content-identity made-from.mjs / made_from.py) and the keeper reads it; continue-an-existing-cut's apply refuses, by name, a
+  source with neither a record nor an original identity in Files. The audience-to-publish recipe's inline copy of the edit steps
+  carried the same sentence; it read back without it after these were applied (10:15 PM CST Dec 9).
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
 
 The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
@@ -353,6 +360,16 @@ adds `work_place` to its closed schema: `wf` hands the request's work place in e
 names none, so the schema had refused every start. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
 
+`final-words-are-computed-make-one-piece-edit.json`, `final-words-are-computed-make-one-piece-checks.json` and
+`final-words-are-computed-make-one-piece-checks-fix-once.json` (2026-12-09, `changes` form): `edit#continue` runs the render
+check's `final-words-match-the-outline` on each made cut with `--script` (the piece's accepted script lines) and `--words`
+(tool:time-words-in-a-recording on the final mix), and a review reads that diff, never judging words by ear; `checks`,
+`checks#again` and `checks#recheck` take that check's verdict from the measure, every differing word counting, and answer a
+mishearing by timing the words again. Why: Brian, 9:12 PM CST, the v30 forehand cut said "drag" for "the racket tip drags" and
+passed a review that read the word timer's output ("how do we have a part of the system already that made this shit
+impossible"); grade_rule:final-words-match-the-outline-is-computed. Applied to trillion_x_pursuits_for_who_runs_it at 10:29 PM
+CST with read_back true.
+
 `edit-continue-cites-the-persons-words-for-each-part` (workflow:make-one-piece-edit `edit#continue`, Dec 9 2026): the
 operations file carries `said` {person, rows [{id, by, at, words, parts}]}, the person's own correction and review rows read
 from their store, and every op carries `cites` [{row, words}] quoting a row of `said` that records the op's part;
@@ -362,4 +379,12 @@ record its part (grade_rule:an-approved-part-changes-only-when-the-persons-words
 "the structure that locks shit in, that locks it so that y'all don't go fucking something up that was fine"): v30 of the Ethos
 forehand short cut away from span 02, the approved Federer comparison, because a lead's brief listed "federer"; the op named
 span 02, so the unnamed-part lock let it through. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`edit-keeps-every-word-the-person-said` (workflow:make-one-piece-edit `edit#continue` and `review`, Dec 9 2026): edit#continue
+hands in `words_folder` and keeps every word or sound the person said unless their own cited words name it; review writes a miss
+about the person's own speech, or about a part they did not ask to change, as a question for them, never as something to change.
+tool:continue-an-existing-cut refuses a batch that stops playing a word the person said that no cited row of theirs names
+(grade_rule:speech-the-person-said-stays-unless-they-name-it). Why (Brian: "why did you remove the so,... ITS A HUMAN FUCKING
+THIGN"): v31 of the Ethos forehand short removed the So before "then" on a reviewer's finding. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.

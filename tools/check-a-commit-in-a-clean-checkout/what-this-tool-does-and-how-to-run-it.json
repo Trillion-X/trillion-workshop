@@ -19,6 +19,7 @@
             "steps_file"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-this-computer-as-you"],"properties":{"use-this-computer-as-you":{"type":"object","description":"Run a program the way it runs when you start it yourself: it reads, changes, starts and reaches what you can, with your home folder and your programs. Because it can reach anything you can, it is never handed one of your held keys.","required":[],"properties":{}}}},
             "repo": {
               "type": "string",
               "description": "A GitHub https repository address ending in .git, fetched with your own git login, or an absolute existing local Git repository. This card's declared HTTP egress covers GitHub/npm plus the original Docker Hub image pull endpoints, crates.io index/artifacts, and Debian package repositories required by committed Linux Rust build steps. The exact hosts are the invoke.may_reach list; no caller-supplied host or private-target expansion is accepted."

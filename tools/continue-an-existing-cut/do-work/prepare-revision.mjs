@@ -14,7 +14,9 @@ import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { dryRunDiff, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
+import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
+import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
+import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
@@ -411,6 +413,7 @@ function drawCaptions(edl, captions, index, context, part = null) {
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
 
@@ -902,6 +905,84 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   });
 }
 
+// ---- Every word the person said stays unless the person names it (grade_rule:speech-the-person-said-stays-unless-they-name-it) --
+// Brian, Dec 9 2026: "why did you remove the so,... i NEVETR said that ... ITS A HUMAN FUCKING THIGN". Known bad: v31 of the Ethos
+// forehand short removed the "So" he says before "then" (15.55-15.82 s of the cut), on a reviewer's finding. A narration row cut from a
+// recording ({recording: {identity, in}}, its in/out seconds into its own file) plays the recording's seconds [rec.in + in, rec.in +
+// out]; the words heard are the recording's saved words (operations.words_folder) whose middle falls there. A word played before the
+// batch and not after it is removed speech, and is refused unless a row of the person's that an operation cites names that word in
+// its parts as `word <text> at <seconds> s of <recording identity>`. Silence, breaths and room between words are never words, so
+// closing a gap the person asked to close passes.
+
+/** {recording identity: [{text, start, end}]} in the recording's own seconds, from each <clip>.words.json of the folder that names
+ * its recording (`source`): the cutter's saved words, the format assemble-a-plan-into-a-cut read-data/spans.py reads and room_fill.py
+ * judges room against. A words file that names no recording (a made voice's) is no recording's words. */
+function savedWordsOfFolder(folder) {
+  const out = new Map();
+  if (typeof folder !== 'string' || !isAbsolute(folder) || !existsSync(folder) || !lstatSync(folder).isDirectory()) return out;
+  for (const name of readdirSync(folder).filter(name => name.endsWith('.words.json')).sort()) {
+    const saved = JSON.parse(readFileSync(join(folder, name), 'utf8'));
+    if (typeof saved?.source !== 'string' || !Array.isArray(saved.words)) continue;
+    const list = out.get(saved.source) ?? [];
+    for (const word of saved.words) if (typeof word.text === 'string' && finite(word.start) && finite(word.end)) list.push({ text: word.text.trim(), start: word.start, end: word.end });
+    out.set(saved.source, list);
+  }
+  return out;
+}
+
+/** Each heard word, by recording and start, that a narration row of `edl` plays. lengthOf(row) answers a row's file length. */
+function wordsPlayed(edl, heard, lengthOf) {
+  const played = new Map();
+  (edl.audio_graph?.narration ?? []).forEach((row, index) => {
+    const recording = row.recording;
+    if (!object(recording) || typeof recording.identity !== 'string') return;
+    const words = heard.get(recording.identity);
+    if (!words) refuse(`narration row ${index} plays recording ${recording.identity}, and operations.words_folder holds no <clip>.words.json naming it as its source, so the words it plays are not known.`);
+    const from = (finite(recording.in) ? recording.in : 0) + (finite(row.in) ? row.in : 0);
+    const to = (finite(recording.in) ? recording.in : 0) + (finite(row.out) ? row.out : lengthOf(row, index));
+    for (const word of words) {
+      const middle = (word.start + word.end) / 2;
+      if (middle >= from && middle <= to) played.set(`${recording.identity} ${word.start}`, { ...word, recording: recording.identity, row: index });
+    }
+  });
+  return played;
+}
+
+/** A narration row's file length in seconds, read by ffprobe from the file the renderer would read (`resolveName`, the edit's
+ * path resolver), for a row that names no out. */
+export const fileLengthOfRow = resolveName => (row, index) => {
+  const file = resolveName(row.artifact);
+  if (!file) refuse(`narration row ${index} names no out and its file ${row.artifact} is not found, so the words it plays are not known.`);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+  const length = Number.parseFloat(probe.stdout);
+  if (!Number.isFinite(length)) refuse(`narration row ${index}: ffprobe could not read the length of ${file}.`);
+  return length;
+};
+
+export const wordPart = word => `word ${word.text.toLowerCase().replace(/[^\p{L}\p{N}'-]/gu, '')} at ${word.start} s of ${word.recording}`;
+
+/**
+ * Refuse a batch that removes a word the person said that their own cited words do not name. `wordsFolder` is operations.words_folder,
+ * the folder of <clip>.words.json holding the saved words of each recording a narration row plays (the same folder the room is judged
+ * against). Answers [{word, at, recording, row}] of the words removed (each named by the person), [] when none is.
+ */
+export function refuseRemovedSpeechThePersonDidNotName({ wordsFolder, base, edl, said, ops, lengthOf }) {
+  const plays = rows => rows.some(row => object(row.recording));
+  if (!plays(base.audio_graph?.narration ?? []) && !plays(edl.audio_graph?.narration ?? [])) return [];
+  if (typeof wordsFolder !== 'string' || !isAbsolute(wordsFolder) || !existsSync(wordsFolder)) refuse('operations.words_folder must be the absolute folder of <clip>.words.json for the recordings the narration plays, so the words the person said are kept.');
+  const byRecording = savedWordsOfFolder(wordsFolder);
+  const before = wordsPlayed(base, byRecording, lengthOf), after = wordsPlayed(edl, byRecording, lengthOf);
+  const removed = [...before.entries()].filter(([key]) => !after.has(key)).map(([, word]) => word);
+  if (!removed.length) return [];
+  const rows = new Map((said?.rows ?? []).filter(row => row.by === said.person).map(row => [row.id, row]));
+  const named = new Set(ops.flatMap(op => (op.cites ?? []).flatMap(cite => rows.get(cite.row)?.parts ?? [])));
+  const unnamed = removed.filter(word => !named.has(wordPart(word)));
+  if (unnamed.length) {
+    refuse(`The batch removes words the person said that their own words do not name: ${unnamed.map(word => `"${word.text}" at ${word.start} s of ${word.recording} (narration row ${word.row})`).join('; ')}. Every word or sound the person said stays unless they name it (grade_rule:speech-the-person-said-stays-unless-they-name-it); take out only what the edit made, or cite their row whose parts name ${unnamed.map(wordPart).map(part => `"${part}"`).join(', ')}.`);
+  }
+  return removed.map(word => ({ word: word.text, at: word.start, recording: word.recording, row: word.row }));
+}
+
 /** Apply operations (none, when the revision only lays room again) to a copy of the edit. Pure: returns the new edit, each
  * change, and what was carried over unchanged. */
 export function applyEditOperations(base, ops, context = {}) {
@@ -1065,6 +1146,44 @@ export function relayRoom(edl, { wordsFolder } = {}) {
 }
 
 /**
+ * Whether the person's Files holds these bytes, asked through their account command on this computer (tool:your-files find_file):
+ * true or false; a Files that cannot be asked refuses, naming the identity, so a source is never let in on a guess.
+ */
+export function filesHoldsHere(identity, command = accountCommandHere()) {
+  const asked = JSON.stringify({ tool: 'tool:your-files', call: { name: 'find_file', arguments: { name_or_identity: identity } } });
+  const ran = spawnSync(command, ['run-an-engine-operation', 'tools:run', asked], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 120_000 });
+  const said = ran.stdout ?? '';
+  let answer = null;
+  try { answer = JSON.parse(said.slice(said.indexOf('{'))); } catch { /* refused below */ }
+  const found = answer?.result?.structuredContent;
+  if (Array.isArray(found?.names) && found.identity === identity) return true;
+  if (found?.code === 'namespace_not_found') return false;
+  refuse(`Files could not be asked whether it holds ${identity}: ${(ran.stderr || said).trim().slice(-300) || `exit ${ran.status}`}`);
+}
+
+/**
+ * Every file the revised edit names that the prior edit did not is either made by a tool (its made-from record, written beside it
+ * when it was made, is valid for its bytes) or an original Files holds; any other is refused here, by name, when it is brought in,
+ * not later when the version is kept (Brian, Dec 9 2026: nobody declares what made a file). Returns the files brought in.
+ */
+export function refuseUnrecordedSources(baseEdl, edl, resolveFile, held = filesHoldsHere) {
+  const local = entries => entries.filter(([, path]) => path && !/^https?:\/\//.test(path));
+  const before = new Set(local(namedFiles(baseEdl, resolveFile)).map(([, path]) => resolve(path)));
+  const brought = new Map();
+  for (const [name, path] of local(namedFiles(edl, resolveFile))) {
+    if (!before.has(resolve(path)) && !brought.has(resolve(path))) brought.set(resolve(path), name);
+  }
+  const loose = [];
+  for (const [path, name] of brought) {
+    const identity = identityOfFile(path);
+    if (readMadeFrom(path, identity)) continue;
+    if (!held(identity)) loose.push(`${name} (${identity})`);
+  }
+  if (loose.length) refuse(`${loose.join(', ')}: neither made by a tool (no valid made-from record beside it) nor an original in Files. Make it with the tool that does that job, or keep it in Files as an original; nothing was applied.`);
+  return [...brought.keys()];
+}
+
+/**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
  * render?: {workshop, limits, final?}, words_folder?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
@@ -1076,7 +1195,7 @@ export function relayRoom(edl, { wordsFolder } = {}) {
  * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
  * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false, heldInFiles = filesHoldsHere }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
@@ -1106,12 +1225,16 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
-  let applied, room_relaid, asked;
+  let applied, room_relaid, asked, speech_removed;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
+    // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
+    speech_removed = refuseRemovedSpeechThePersonDidNotName({ wordsFolder: operations.words_folder, base: baseEdl, edl: applied.edl, said: operations.said,
+      ops: operations.ops, lengthOf: fileLengthOfRow(pathResolver(operations.base.edl, process.cwd())) });
+    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, process.cwd()), heldInFiles);
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
@@ -1121,7 +1244,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     return {
       protocol: 'cut-edit-operations-dry-run/1', status: 'dry_run', ok: true, written: false, piece: operations.piece, kind: operations.kind,
       base: { edl: operations.base.edl, identity: baseIdentity },
-      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, room_relaid: room_relaid.map(item => item.row),
+      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, speech_removed, room_relaid: room_relaid.map(item => item.row),
       carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
       diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
     };
@@ -1144,7 +1267,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, speech_removed, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
     render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { missingFromComputerInput } from '../../../test-helpers/computer-input.mjs';
 
 // The engine's list lives in the engine's own repository, and a push gate runs in a temporary checkout, so the list is found
 // by ENGINE_CAPABILITIES_FILE, else in whichever checkout under this Mac's dev folder holds it. Where none does (a clone of this
@@ -31,4 +32,21 @@ test('every capability a tool row declares is one the engine reports', { skip: L
     }
   }
   assert.deepEqual(refused, [], `No computer offers these capabilities, so these tools cannot run:\n${refused.join('\n')}`);
+});
+
+// The engine grants a computer tool only when the person's own run names every capability its card declares under
+// input.computer.<capability>, with what each takes (that list's _what). A card whose input_schema does not say so leaves a
+// caller guessing: Dec 9 2026, 9:26 PM CST, the ethos session named only drive-the-screen for tool:click-on-this-macs-screen,
+// which declares four, and was refused with no way to learn which. test-helpers/write-computer-inputs.mjs writes the property.
+test('every computer tool card says, in its input_schema, the capabilities a run must name and what each takes', { skip: LIST ? false : "the engine's computer-capabilities.json is not here; set ENGINE_CAPABILITIES_FILE to it" }, () => {
+  const list = JSON.parse(readFileSync(LIST, 'utf8'));
+  const unsaid = [];
+  for (const folder of readdirSync(TOOLS, { withFileTypes: true }).filter(entry => entry.isDirectory())) {
+    const file = new URL(`${folder.name}/what-this-tool-does-and-how-to-run-it.json`, TOOLS);
+    if (!existsSync(file)) continue;
+    for (const { payload } of JSON.parse(readFileSync(file, 'utf8')).records ?? []) {
+      if (payload?.invoke?.kind === 'computer') unsaid.push(...missingFromComputerInput(payload, list));
+    }
+  }
+  assert.deepEqual(unsaid, [], `These computer tool cards leave out what a run must name (node test-helpers/write-computer-inputs.mjs writes it):\n${unsaid.join('\n')}`);
 });
