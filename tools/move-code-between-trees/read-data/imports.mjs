@@ -201,10 +201,41 @@ function bindingNames(pattern, names) {
 /** Each directly recognized external-process request, by its source position. Literal executable names
  *  are separate from deferred expressions and shell strings. A shadowed import is conservatively
  *  deferred in the entire file rather than misidentifying a local function as an executable request. */
-export function programRequestsIn(text) {
+export function programRequestsIn(text, { commonJS = false } = {}) {
   const { program } = parseSource(text);
   const imports = new Map();
   const namespaces = new Set();
+  // Only an explicitly CommonJS entry can rely on the module wrapper's require.
+  // An ESM createRequire, a caller-provided require, or a computed module is not proof.
+  const requireCall = node => commonJS && program.sourceType === 'script'
+    && node?.type === 'CallExpression' && node.callee?.type === 'Identifier'
+    && node.callee.name === 'require' && node.arguments.length === 1
+    && CHILD_MODULES.has(literalText(node.arguments[0]));
+  const commonBindings = new Map();
+  const commonDeclarations = new Set();
+  if (commonJS && program.sourceType === 'script') {
+    for (const statement of program.body) {
+      if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') continue;
+      for (const declaration of statement.declarations) {
+        const { id, init } = declaration;
+        if (id.type === 'ObjectPattern' && requireCall(init)) {
+          // Reject rest/default/nested bindings: only an exact named property proves the request.
+          if (id.properties.some(prop => prop.type !== 'ObjectProperty' || prop.computed || prop.value.type !== 'Identifier')) continue;
+          for (const prop of id.properties) {
+            const api = prop.key.name ?? prop.key.value;
+            if (CHILD_APIS.has(api)) commonBindings.set(prop.value.name, api);
+          }
+          commonDeclarations.add(declaration);
+        } else if (id.type === 'Identifier' && init?.type === 'MemberExpression' && requireCall(init.object)) {
+          const api = init.computed ? literalText(init.property) : init.property?.name;
+          if (CHILD_APIS.has(api)) {
+            commonBindings.set(id.name, api);
+            commonDeclarations.add(declaration);
+          }
+        }
+      }
+    }
+  }
   for (const node of program.body) {
     if (node.type !== 'ImportDeclaration' || node.importKind === 'type' || !CHILD_MODULES.has(node.source.value)) continue;
     for (const specifier of node.specifiers) {
@@ -219,7 +250,16 @@ export function programRequestsIn(text) {
   }
   const shadowed = new Set();
   walkNodes(program, node => {
-    if (node.type === 'VariableDeclarator') bindingNames(node.id, shadowed);
+    if (node.type === 'VariableDeclarator' && !commonDeclarations.has(node)) bindingNames(node.id, shadowed);
+    // A declaration we recognize may bind a different name too (including require).
+    // Count those as ordinary bindings, and never assume an assignment leaves require unchanged.
+    if (commonDeclarations.has(node)) {
+      const names = new Set();
+      bindingNames(node.id, names);
+      for (const name of names) if (!commonBindings.has(name) || name === 'require') shadowed.add(name);
+    }
+    if (node.type === 'AssignmentExpression') bindingNames(node.left, shadowed);
+    if (node.type === 'UpdateExpression') bindingNames(node.argument, shadowed);
     if (node.type === 'CatchClause') bindingNames(node.param, shadowed);
     if (/Function|Method/.test(node.type)) {
       bindingNames(node.id, shadowed);
@@ -227,6 +267,7 @@ export function programRequestsIn(text) {
     }
     if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') bindingNames(node.id, shadowed);
   });
+  if (!shadowed.has('require')) for (const [binding, api] of commonBindings) imports.set(binding, api);
   const found = [];
   walkNodes(program, (node, conditional) => {
     if (node.type !== 'CallExpression' && node.type !== 'OptionalCallExpression') return;
@@ -237,6 +278,11 @@ export function programRequestsIn(text) {
     } else if ((callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression') &&
       callee.object?.type === 'Identifier' && namespaces.has(callee.object.name)) {
       binding = callee.object.name;
+      api = callee.computed ? literalText(callee.property) : callee.property?.name;
+    }
+    else if ((callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression') &&
+      !shadowed.has('require') && requireCall(callee.object)) {
+      binding = 'require';
       api = callee.computed ? literalText(callee.property) : callee.property?.name;
     }
     if (!CHILD_APIS.has(api)) return;
