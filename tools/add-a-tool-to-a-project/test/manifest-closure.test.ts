@@ -117,3 +117,30 @@ test('a manifest follows the pinned source project record to the exact nested co
   assert.deepEqual(again.added,[]);
   assert.equal(readFileSync(recordFile,'utf8'),before);
 });
+
+test('selected workspace cannot silently omit its explicitly named member manifest', async () => {
+  const {repo,commit}=makeRepo({
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[workspace]\nresolver="2"\nmembers=["crates/helper"]\ndefault-members=["crates/helper"]\n',
+    'tools/root/crates/helper/Cargo.toml':crate('helper'),
+    'tools/root/crates/helper/src/lib.rs':'pub fn value()->u32 { 42 }\n',
+  });
+  const project=emptyProject();
+  const refused=await add({project,tool:'root',from:{repo,path:'tools/root',commit,paths:['Cargo.toml']},prepare:false});
+  assert.ok(refused.refused.some(x=>x.why==='import-target-missing'));
+  assert.equal(existsSync(join(project,'root')),false);
+  const result=await add({project,tool:'root',from:{repo,path:'tools/root',commit},prepare:false});
+  assert.deepEqual(result.refused,[]);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name),['helper']);
+  const again=await add({project,tool:'root',from:{repo,path:'tools/root',commit},prepare:false});
+  assert.deepEqual(again.refused,[]);
+  assert.deepEqual(again.added,[]);
+});
+
+test('workspace member tokens preserve exact spans and do not infer wildcard or exclude source edges', () => {
+  const src='[workspace]\nmembers=["crates/helper", "other/*"]\ndefault-members=["crates/helper"]\nexclude=["unrelated"]\n';
+  const refs=manifestRequestsIn('Cargo.toml',src);
+  assert.deepEqual(refs.map(r=>r.specifier),['crates/helper','crates/helper']);
+  for(const r of refs) assert.equal(JSON.parse(src.slice(r.start,r.end)),r.specifier);
+});
