@@ -717,6 +717,26 @@
      ],
      "additionalProperties": false,
      "properties": {
+      "computer": {
+       "type": "object",
+       "description": "An optional explicit request to use an owner-authorized folder grant; omit only when this tool already has the appropriate kept grant. The engine validates the grant before starting the program.",
+       "additionalProperties": false,
+       "required": ["read-a-folder"],
+       "properties": {
+        "read-a-folder": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["folder"],
+         "properties": {
+          "folder": {
+           "type": "string",
+           "minLength": 1,
+           "description": "The exact folder the owner authorizes this tool to read. The engine resolves and validates the folder; the script receives only the granted real path."
+          }
+         }
+        }
+       }
+      },
       "source_ref": {
        "type": "string",
        "minLength": 1,
