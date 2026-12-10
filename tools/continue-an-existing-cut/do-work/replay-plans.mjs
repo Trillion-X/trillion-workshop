@@ -38,7 +38,9 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { applyEditOperations, identityOfFile, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
+import { identityCacheHere, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
+import { applyEditOperations, workPlace, fileLengthOfRow, identityOfFile, refuseRemovedSpeechThePersonDidNotName, refuseWhatThePersonDidNotAsk, relayRoom, savedWords, timelineOfEdit } from './prepare-revision.mjs';
+import { pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
 const EPS = 1e-6;
 const byBytes = (a, b) => (Buffer.compare(Buffer.from(a), Buffer.from(b)));
@@ -47,9 +49,13 @@ const PLACES_AT = { 'replace-narration': 'start', 'add-placement': 'start', 'add
 
 /** What one plan does to the base, measured by applying it alone (a dry run: nothing drawn, nothing written). */
 export function factsOfPlan(base, plan) {
-  const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true });
+  // narration boundaries are held to the saved words of the plan's words_folder, as an apply holds them
+  const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true, words: savedWords(plan.words_folder),
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
   refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
+  // and every word the person said that the plan takes out is named by their own cited words
+  refuseRemovedSpeechThePersonDidNotName({ wordsFolder: plan.words_folder, base, edl, said: plan.said, ops: plan.ops, lengthOf: fileLengthOfRow(pathResolver(join(workPlace(), 'edit.json'), workPlace())) });
   const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
   const name = (what, key) => facts.names.set(`${what} ${key}`, what);
   const starts = new Map(timelineOfEdit(base).segments.map(row => [row.span, row.start]));
@@ -116,11 +122,12 @@ function firstDifference(a, b, path = '') {
 }
 
 /** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom), judged against the
- * saved words in `wordsFolder`. */
-function applyInOrder(base, plans, out, wordsFolder) {
+ * saved words in `wordsFolder`. `drawings` holds the captions already drawn for the other order (prepare-revision.mjs). */
+function applyInOrder(base, plans, out, wordsFolder, drawings) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
-  const { edl, changes } = applyEditOperations(base, ops, { out });
+  const { edl, changes } = applyEditOperations(base, ops, { out, drawings, words: savedWords(wordsFolder),
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   const room_relaid = relayRoom(edl, { wordsFolder });
   return { edl, changes, room_relaid };
 }
@@ -132,9 +139,11 @@ export function replayPlans({ base, plans, out, wordsFolder }) {
   const reasons = plansAgainstEachOther(base, ordered);
   if (reasons.length) return { conflict: reasons.join(' ') };
   let forward, reverse;
+  // The reverse order asks for the captions the forward order drew: a request drawn once is not drawn again (prepare-revision.mjs).
+  const drawings = new Map();
   try {
-    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder);
-    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder);
+    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder, drawings);
+    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder, drawings);
   } catch (error) {
     return { conflict: `continue-an-existing-cut refused the replay: ${error.message}` };
   }
@@ -152,7 +161,7 @@ export function placeOf(path) {
 }
 
 /** The derive call: read the base edit and its plans from Files, replay them, keep the edit, answer its identity. */
-export async function deriveEdit({ path, content }, { readBytes, keepBytes } = keptBytesHere(), here = process.cwd()) {
+export async function deriveEdit({ path, content }, { readBytes, keepBytes } = keptBytesHere(), here = workPlace()) {
   const [field, file] = placeOf(path);
   const files = content?.[field];
   const baseIdentity = files?.[file];
@@ -163,12 +172,11 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
     if (bytes === null) throw new Error(`Files holds no ${identity}.`);
     return JSON.parse(Buffer.from(bytes).toString('utf8'));
   };
-  const plans = [];
-  for (const name of Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes)) {
-    const plan = await read(files[name]);
-    if (plan?.base?.edl_identity === baseIdentity) plans.push({ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: plan.said, ops: plan.ops });
-  }
-  const base = await read(baseIdentity);
+  // Every plan and the base edit are read at the same time: none is needed to know which others to read.
+  const names = Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes);
+  const [base, ...found] = await Promise.all([read(baseIdentity), ...names.map(name => read(files[name]))]);
+  const plans = names.flatMap((name, at) => found[at]?.base?.edl_identity === baseIdentity
+    ? [{ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: found[at].said, words_folder: found[at].words_folder, ops: found[at].ops }] : []);
   mkdirSync(join(here, 'replayed'), { recursive: true });
   const out = realpathSync(mkdtempSync(join(here, 'replayed', `${baseIdentity.slice(3, 11)}-`)));
   // the project's saved words (every <clip>.words.json its file map holds), so the replay judges room against them as an apply does
@@ -196,7 +204,8 @@ if (isProgram()) {
   let text = '';
   process.stdin.on('data', chunk => { text += chunk; }).on('end', async () => {
     try {
-      process.stdout.write(`${JSON.stringify({ result: await deriveEdit(JSON.parse(text)) })}\n`);
+      const cache = openIdentityCache(identityCacheHere());
+      process.stdout.write(`${JSON.stringify({ result: await deriveEdit(JSON.parse(text), keptBytesHere(null, undefined, cache)) })}\n`);
     } catch (error) {
       process.stderr.write(`replay-plans: ${error.message}\n`);
       process.exit(1);

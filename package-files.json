@@ -3325,6 +3325,7 @@
    "package": "keep-an-engine-on-a-computer",
    "paths": [
     "caddy-route-engine-at-names.caddy",
+    "caddy-route-engine-signed-in-pages.caddy",
     "caddy-route-engine.caddy",
     "serve-computer-key-sealed.service",
     "serve-computer.service"
@@ -10859,6 +10860,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -11444,6 +11452,13 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
   },
   {
    "package": "run-sql-in-my-database",
@@ -28675,17 +28690,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs",
-    "read-data/manifest.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "workflows",
-   "paths": [
-    "do-work/pin-a-commit-by-its-files.mjs"
-   ],
-   "at": "/opt/workflows"
   },
   {
    "packages": [
@@ -34591,6 +34598,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -34660,6 +34674,13 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
   },
   {
    "package": "run-sql-in-my-database",
@@ -39403,9 +39424,18 @@
    "package": "live-namespace",
    "paths": [
     "do-work/build-the-placed-program.mjs",
-    "do-work/kept-bytes-on-this-computer.mjs"
+    "do-work/kept-bytes-on-this-computer.mjs",
+    "do-work/local-identity-cache.mjs"
    ],
    "at": "/opt/live-namespace"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs",
+    "read-data/sql-here.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:merge-edits-by-replaying-their-plans": [],
@@ -44143,6 +44173,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "do-work/through-the-run-proxy.mjs"
@@ -44212,6 +44249,13 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
   },
   {
    "package": "run-sql-in-my-database",
@@ -53299,12 +53343,26 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-my-treg-balance": [],
@@ -68979,6 +69037,108 @@
     "blake3"
    ],
    "at": "/opt/conversations/read-data"
+  }
+ ],
+ "tool:show-my-trading-center": [
+  {
+   "package": "trading",
+   "paths": [
+    "read-data/show-my-trading-center.mjs",
+    "read-data/account-board.ts"
+   ],
+   "at": "/opt/trading"
+  },
+  {
+   "package": "permission-lease",
+   "paths": [
+    "read-data/hold-reason.ts"
+   ],
+   "at": "/opt/permission-lease"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
   }
  ],
  "tool:show-one-purchase-plan-card-and-receipts": [

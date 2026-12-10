@@ -155,6 +155,32 @@ test('a lock npm cannot install alone refuses the install by name and leaves no 
   assert.deepEqual(readdirSync(c.store).filter(name => name !== 'records'), [], 'no tree is left');
 });
 
+test('a lock is installed with the npm settings kept beside it, and those settings are part of the install identity', t => {
+  const c = computer(t);
+  // A packed package that names a peer no lock holds, as vitest's test packages name React: npm installs it only when the
+  // folder's own .npmrc says legacy-peer-deps (tools/see-what-is-being-worked-on).
+  const leans = join(c.base, 'leans');
+  mkdirSync(leans, { recursive: true });
+  writeFileSync(join(leans, 'package.json'), JSON.stringify({ name: 'leans', version: '1.0.0', type: 'module', main: 'index.js', peerDependencies: { 'a-peer-nobody-packed': '1.0.0' } }));
+  writeFileSync(join(leans, 'index.js'), 'export const leaning = true;\n');
+  const packed = join(c.base, execFileSync('npm', ['pack', '--silent', '--pack-destination', c.base], { cwd: leans, encoding: 'utf8' }).trim());
+  const tool = join(c.repo, 'tools/leaning-tool');
+  mkdirSync(tool, { recursive: true });
+  writeFileSync(join(tool, 'package.json'), JSON.stringify({ name: 'leaning-tool', private: true, type: 'module', devDependencies: { leans: `file:${packed}` } }));
+  writeFileSync(join(tool, '.npmrc'), 'legacy-peer-deps=true\n');
+  execFileSync('npm', ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund', '--silent'], { cwd: tool });
+  c.git('add', '-A');
+  c.git('commit', '-q', '-m', 'a tool that pins its own test packages');
+  const tree = installTree({ repo: c.repo, commit: c.git('rev-parse', 'HEAD'), store: c.store, modules: c.modules });
+  assert.equal(readFileSync(join(tree.folder, 'tools/leaning-tool/node_modules/leans/index.js'), 'utf8'), 'export const leaning = true;\n');
+  const modulesNow = readdirSync(c.modules).filter(name => !name.startsWith('.'));
+  // The same locks with other npm settings are another install.
+  writeFileSync(join(tool, '.npmrc'), 'legacy-peer-deps=true\nfund=false\n');
+  c.git('commit', '-q', '-am', 'other npm settings');
+  installTree({ repo: c.repo, commit: c.git('rev-parse', 'HEAD'), store: c.store, modules: c.modules });
+  assert.equal(readdirSync(c.modules).filter(name => !name.startsWith('.')).length, modulesNow.length + 1);
+});
+
 test('the arguments for this way are three absolute folders and nothing of the other ways', () => {
   const c = ['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40)];
   assert.deepEqual(readArguments([...c, '--repo', '/r', '--store', '/s', '--modules', '/m']).store, '/s');

@@ -557,6 +557,7 @@
             "command"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "library": {
               "type": "string",
               "description": "The folder the schema's files are relative to, put where {library} is in the command."
@@ -753,6 +754,7 @@
             "command"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "library": {
               "type": "string",
               "description": "The library folder inside the folder you grant for this run."
@@ -1823,6 +1825,7 @@
             "items"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder","use-git-in-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}},"use-git-in-a-folder":{"type":"object","description":"Run the system's git in one project folder you choose: see, stage and commit its changes, with your git settings.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "resolver": {
               "type": "string",
               "description": "The resolver row to use; code-line for code citations"

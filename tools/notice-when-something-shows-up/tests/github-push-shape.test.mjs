@@ -26,7 +26,7 @@ test('a push is read into the seven fact fields', () => {
   const read = changesOf({ shape: config.shape, where: config.where, body: push() });
   assert.equal(read.changes.length, 1);
   assert.deepEqual(read.changes[0].detail, {
-    where: github:tool-registry, place: refs/heads/main, change: changed,
+    where: 'github:tool-registry', place: 'refs/heads/main', change: 'changed',
     at: '2026-11-28T07:10:00.000Z', key: HEAD,
     before: '1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d',
     after: 'example-owner/my-registry-of-tools',

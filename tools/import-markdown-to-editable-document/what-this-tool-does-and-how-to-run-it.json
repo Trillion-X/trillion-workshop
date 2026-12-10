@@ -80,6 +80,7 @@
           "required": ["source_path", "output_path"],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "source_path": { "type": "string", "minLength": 1, "description": "Markdown file path relative to the folder granted for reading and writing" },
             "output_path": { "type": "string", "minLength": 1, "description": "New JSON artifact path relative to the same granted folder" },
             "document_id": { "type": "string", "description": "Optional stable page identity" }

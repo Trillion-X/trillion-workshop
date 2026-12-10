@@ -212,6 +212,21 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "start-a-program"
+              ],
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "description": "Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
             "file": {
               "type": "string",
               "minLength": 1,
@@ -546,6 +561,21 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "start-a-program"
+              ],
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "description": "Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
             "url": {
               "type": "string",
               "minLength": 1,

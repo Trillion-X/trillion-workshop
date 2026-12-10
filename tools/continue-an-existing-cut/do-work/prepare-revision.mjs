@@ -7,7 +7,7 @@
 // owner tools/content-identity). A pin an owner committed before Dec 8 2026 may still name `sha256`; it is checked as written.
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants as fsConstants, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
@@ -18,6 +18,8 @@ import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-it
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
+/** The folder this tool's relative paths are read from: the run's recorded work place, the folder wf hands every tool in WF_WORK_PLACE; the start folder only outside a run. */
+export const workPlace = () => resolve(process.env.WF_WORK_PLACE ?? '.');
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
 const NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
@@ -405,14 +407,28 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
   const sent = { ...asked, spec, out: join(folder, 'drawn') };
-  writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
-  const ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
+  // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
+  // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
+  const drawingKey = jsonDigest({ request: { ...sent, out: null }, renderer: identityOfFile(renderer) });
+  const earlier = context.drawings?.get(drawingKey);
+  const moved = text => text.replaceAll(earlier.folder, folder);
+  let ran;
+  if (earlier) {
+    cpSync(earlier.folder, folder, { recursive: true, mode: fsConstants.COPYFILE_FICLONE });
+    ran = { status: 0, stdout: moved(earlier.stdout), stderr: earlier.stderr };
+    writeFileSync(join(folder, 'overlay-request.json'), moved(readFileSync(join(folder, 'overlay-request.json'), 'utf8')));
+  } else {
+    writeFileSync(join(folder, 'overlay-request.json'), `${JSON.stringify(sent, null, 2)}\n`);
+    ran = spawnSync('python3', [renderer], { input: JSON.stringify(sent), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: asked.root ?? asked.assets });
+  }
   writeFileSync(join(folder, 'overlay-stdout.txt'), ran.stdout ?? '');
   writeFileSync(join(folder, 'overlay-stderr.txt'), ran.stderr ?? '');
   let answer = null;
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  if (!earlier) context.drawings?.set(drawingKey, { folder, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' });
   if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
@@ -493,7 +509,7 @@ function wordsOfRow(row, words) {
 
 /** Refuse a boundary (a second of the row's file) that falls inside a saved word, naming the word. */
 function refuseInsideAWord(said, fileSecond, label, index) {
-  if (!said) refuse(`ops[${index}].${label}: the row's words are not saved, so where its words start and end is not known; give operations.words_folder with the <clip>.words.json of the recording it plays.`);
+  if (!said) refuse(`ops[${index}].${label}: operations.words_folder holds no <clip>.words.json naming it (the recording the row plays) as its source, so where its words start and end is not known; save its words there.`);
   const at = fileSecond + said.offset, word = said.list.find(w => w.start + WORD_EDGE_S < at && at < w.end - WORD_EDGE_S);
   if (word) refuse(`ops[${index}].${label} cuts the word "${String(word.text).trim()}" (${word.start}-${word.end} s of its recording, the cut at ${Math.round(at * 1000) / 1000} s): a cut lands between words. Address the words ({first, last, text}) or move ${label} into a pause.`);
 }
@@ -501,7 +517,7 @@ function refuseInsideAWord(said, fileSecond, label, index) {
 /** The file seconds that hold the row's words first..last (indexes into the words it plays from fileIn to fileOut), cut in the pauses
  * around them: the middle of the pause before first (the row's own in for its first word) and after last (its own out for its last). */
 function wordsBoundaries(said, address, fileIn, fileOut, index) {
-  if (!said) refuse(`ops[${index}].words: the row's words are not saved; give operations.words_folder with the <clip>.words.json of the recording it plays.`);
+  if (!said) refuse(`ops[${index}].words: operations.words_folder holds no <clip>.words.json naming it (the recording the row plays) as its source; save its words there.`);
   fields(address, ['first', 'last', 'text'], `ops[${index}].words`);
   const a = fileIn + said.offset, b = (finite(fileOut) ? fileOut : Infinity) + said.offset;
   const played = said.list.filter(w => w.start >= a - WORD_EDGE_S && w.end <= b + WORD_EDGE_S);
@@ -599,7 +615,7 @@ const EDIT_OPERATIONS = {
       const timeOf = (f, s) => counted ? f / rate : s;
       const fromF = frameOf(from), toF = frameOf(to), a = timeOf(fromF, from), b = timeOf(toF, to), duration = b - a;
       if (!(duration > 0)) refuse(`ops[${index}] from/to cover no frame of span ${op.span}.`);
-      const ownSource = isAbsolute(span.source) ? span.source : resolve(process.cwd(), span.source);
+      const ownSource = isAbsolute(span.source) ? span.source : resolve(workPlace(), span.source);
       const measure = context.measureContact ?? measureContact;
       const ownContact = measure({ video: ownSource, from: spanIn + a, to: spanIn + b, crop: op.own?.crop, pose: align.pose }, `ops[${index}] span ${op.span}`);
       const clipContact = measure({ video: media.path, from: align.search[0], to: align.search[1], crop: op.clip.crop, pose: align.pose }, `ops[${index}].clip`);
@@ -938,6 +954,55 @@ const EDIT_OPERATIONS = {
       return { target: { field: op.field }, before, after: op.value };
     },
   },
+  /**
+   * Put a part back as an earlier approved version of the cut holds it: `from` pins that version's edit ({edl, edl_identity,
+   * version}); `rows` are narration row indices in it, laid again unchanged except their start, carried from the span each started in
+   * there to the same span here (a row whose span this edit no longer has, or that started after that cut's end and so was never
+   * heard, is refused); or `span` is a span id both edits hold with the same frames, laid again as that version holds it. A restore
+   * only undoes a change the person never asked for (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it:
+   * a part not asked to change keeps its last approved picture and sound), so it needs no cite of the person's words. Why (Dec 10
+   * 2026, 1:14 AM CST): v32 dropped the room over 26.08-27.12 s unasked, and the cite lock refused putting it back.
+   */
+  restore: {
+    fields: ['op', 'why', 'from', 'rows', 'span'],
+    apply(edl, op, index, context) {
+      fields(op.from, ['edl', 'edl_identity', 'version'], `ops[${index}].from`);
+      if (!IDENTITY.test(op.from.version ?? '')) refuse(`ops[${index}].from.version must be the id of the approved version the part is put back from.`);
+      const approved = pinnedMedia(op.from.edl, op.from.edl_identity, `ops[${index}].from.edl`);
+      const was = JSON.parse(readFileSync(approved.path, 'utf8'));
+      if ((op.rows === undefined) === (op.span === undefined)) refuse(`ops[${index}] restores either rows (narration rows of the approved edit) or span, one of them.`);
+      if (op.span !== undefined) {
+        const at = spanAt(edl.spine.segments, op.span, index), now = edl.spine.segments[at];
+        const then = (was.spine?.segments ?? []).filter(segment => segment.id === op.span);
+        if (then.length !== 1) refuse(`ops[${index}]: the approved edit ${op.from.version} has no single span ${op.span} to put back.`);
+        if (then[0].frames !== now.frames) refuse(`ops[${index}]: span ${op.span} is ${now.frames} frames here and ${then[0].frames} in ${op.from.version}; laying it back would move every later part.`);
+        if (same(then[0], now)) refuse(`ops[${index}]: span ${op.span} is already as ${op.from.version} holds it.`);
+        edl.spine.segments[at] = clone(then[0]);
+        return { target: { span: op.span }, before: now, after: then[0], restored_from: { version: op.from.version, edl_identity: approved.identity } };
+      }
+      const rows = was.audio_graph?.narration ?? [];
+      if (!Array.isArray(op.rows) || !op.rows.length || op.rows.some(row => !Number.isSafeInteger(row) || row < 0 || row >= rows.length) || new Set(op.rows).size !== op.rows.length) {
+        refuse(`ops[${index}].rows must list distinct narration rows of ${op.from.version} (0 to ${rows.length - 1}).`);
+      }
+      const thenLine = timelineOfEdit(was), nowLine = timelineOfEdit(edl);
+      if (!edl.audio_graph) edl.audio_graph = {};
+      if (!Array.isArray(edl.audio_graph.narration)) edl.audio_graph.narration = [];
+      const laid = op.rows.map(k => {
+        const row = rows[k], start = finite(row.start) ? row.start : 0;
+        if (start >= thenLine.length_s) refuse(`ops[${index}]: row ${k} of ${op.from.version} starts at ${start} s, after that cut's ${thenLine.length_s} s end, so it was never heard; there is nothing to put back.`);
+        const span = thenLine.segments.find(segment => start >= segment.start - 1e-9 && start < segment.start + segment.dur);
+        const here = nowLine.segments.find(segment => segment.span === span.span);
+        if (!here) refuse(`ops[${index}]: row ${k} of ${op.from.version} starts in span ${span.span}, which this edit no longer has, so where it belongs is not known.`);
+        const after = { ...clone(row), start: Math.round((here.start + start - span.start) * 1e6) / 1e6 };
+        if ((edl.audio_graph.narration).some(existing => same(existing, after))) refuse(`ops[${index}]: row ${k} of ${op.from.version} is already in this edit.`);
+        edl.audio_graph.narration.push(after);
+        context.origin.push(null);
+        return { row: k, span: span.span, start: { then: start, now: after.start } };
+      });
+      return { target: { narration_added: edl.audio_graph.narration.length - 1, added_rows: laid.length }, before: null, after: laid,
+        restored_from: { version: op.from.version, edl_identity: approved.identity } };
+    },
+  },
 };
 export const EDIT_OPERATION_KINDS = Object.keys(EDIT_OPERATIONS);
 
@@ -973,6 +1038,10 @@ const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").repl
  */
 export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   if (!changes.length) return [];
+  // a batch of restores only cites no one, so it needs no said
+  if (changes.every(change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length)) {
+    return changes.map(change => ({ index: change.index, part: partOfChange(change), rows: [], restores: change.restored_from }));
+  }
   if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
     refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
   }
@@ -987,6 +1056,8 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
   return changes.map(change => {
     const { index } = change, op = ops[index], part = partOfChange(change);
     const label = `ops[${index}] (${op.op} on ${part})`;
+    // a restore lays a part back exactly as an approved version holds it: it undoes an unasked change, so no words need ask for it
+    if (op.op === 'restore' && !op.cites?.length) return { index, part, rows: [], restores: change.restored_from };
     if (!Array.isArray(op.cites) || !op.cites.length) refuse(`${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`);
     const asking = op.cites.map((cite, at) => {
       fields(cite, ['row', 'words'], `ops[${index}].cites[${at}]`);
@@ -1002,6 +1073,77 @@ export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
     }
     return { index, part, rows: asking.map(row => row.id) };
   });
+}
+
+// ---- Every word the person said stays unless the person names it (grade_rule:speech-the-person-said-stays-unless-they-name-it) --
+// Brian, Dec 9 2026: "why did you remove the so,... i NEVETR said that ... ITS A HUMAN FUCKING THIGN". Known bad: v31 of the Ethos
+// forehand short removed the "So" he says before "then" (15.55-15.82 s of the cut), on a reviewer's finding. A narration row cut from a
+// recording ({recording: {identity, in}}, its in/out seconds into its own file) plays the recording's seconds [rec.in + in, rec.in +
+// out]; the words heard are the recording's saved words (operations.words_folder) whose middle falls there. A word played before the
+// batch and not after it is removed speech, and is refused unless a row of the person's that an operation cites names that word in
+// its parts as `word <text> at <seconds> s of <recording identity>`. Silence, breaths and room between words are never words, so
+// closing a gap the person asked to close passes.
+
+/** {recording identity: [{text, start, end}]} in the recording's own seconds, read by the cutter's one reader (savedWords:
+ * assemble-a-plan-into-a-cut read-data/spans.py recording_words), as a Map. A words file that names no recording (a made voice's) is
+ * no recording's words. */
+function savedWordsOfFolder(folder) {
+  if (typeof folder !== 'string' || !isAbsolute(folder) || !existsSync(folder) || !lstatSync(folder).isDirectory()) return new Map();
+  return new Map(Object.entries(savedWords(folder)).map(([identity, words]) => [identity, words.map(word => ({ ...word, text: String(word.text).trim() }))]));
+}
+
+/** Each heard word, by recording and start, that a narration row of `edl` plays. lengthOf(row) answers a row's file length. A row's
+ * recording.in is the recording second its own in plays (assemble-a-plan-into-a-cut converted_original.recording). */
+function wordsPlayed(edl, heard, lengthOf) {
+  const played = new Map();
+  (edl.audio_graph?.narration ?? []).forEach((row, index) => {
+    const recording = row.recording;
+    if (!object(recording) || typeof recording.identity !== 'string') return;
+    const words = heard.get(recording.identity);
+    if (!words) refuse(`narration row ${index} plays recording ${recording.identity}, and operations.words_folder holds no <clip>.words.json naming it as its source, so the words it plays are not known.`);
+    const rowIn = finite(row.in) ? row.in : 0, from = finite(recording.in) ? recording.in : 0;
+    const to = from + (finite(row.out) ? row.out : lengthOf(row, index)) - rowIn;
+    for (const word of words) {
+      const middle = (word.start + word.end) / 2;
+      if (middle >= from && middle <= to) played.set(`${recording.identity} ${word.start}`, { ...word, recording: recording.identity, row: index });
+    }
+  });
+  return played;
+}
+
+/** A narration row's file length in seconds, read by ffprobe from the file the renderer would read (`resolveName`, the edit's
+ * path resolver), for a row that names no out. */
+export const fileLengthOfRow = resolveName => (row, index) => {
+  const file = resolveName(row.artifact);
+  if (!file) refuse(`narration row ${index} names no out and its file ${row.artifact} is not found, so the words it plays are not known.`);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+  const length = Number.parseFloat(probe.stdout);
+  if (!Number.isFinite(length)) refuse(`narration row ${index}: ffprobe could not read the length of ${file}.`);
+  return length;
+};
+
+export const wordPart = word => `word ${word.text.toLowerCase().replace(/[^\p{L}\p{N}'-]/gu, '')} at ${word.start} s of ${word.recording}`;
+
+/**
+ * Refuse a batch that removes a word the person said that their own cited words do not name. `wordsFolder` is operations.words_folder,
+ * the folder of <clip>.words.json holding the saved words of each recording a narration row plays (the same folder the room is judged
+ * against). Answers [{word, at, recording, row}] of the words removed (each named by the person), [] when none is.
+ */
+export function refuseRemovedSpeechThePersonDidNotName({ wordsFolder, base, edl, said, ops, lengthOf }) {
+  const plays = rows => rows.some(row => object(row.recording));
+  if (!plays(base.audio_graph?.narration ?? []) && !plays(edl.audio_graph?.narration ?? [])) return [];
+  if (typeof wordsFolder !== 'string' || !isAbsolute(wordsFolder) || !existsSync(wordsFolder)) refuse('operations.words_folder must be the absolute folder of <clip>.words.json for the recordings the narration plays, so the words the person said are kept.');
+  const byRecording = savedWordsOfFolder(wordsFolder);
+  const before = wordsPlayed(base, byRecording, lengthOf), after = wordsPlayed(edl, byRecording, lengthOf);
+  const removed = [...before.entries()].filter(([key]) => !after.has(key)).map(([, word]) => word);
+  if (!removed.length) return [];
+  const rows = new Map((said?.rows ?? []).filter(row => row.by === said.person).map(row => [row.id, row]));
+  const named = new Set(ops.flatMap(op => (op.cites ?? []).flatMap(cite => rows.get(cite.row)?.parts ?? [])));
+  const unnamed = removed.filter(word => !named.has(wordPart(word)));
+  if (unnamed.length) {
+    refuse(`The batch removes words the person said that their own words do not name: ${unnamed.map(word => `"${word.text}" at ${word.start} s of ${word.recording} (narration row ${word.row})`).join('; ')}. Every word or sound the person said stays unless they name it (grade_rule:speech-the-person-said-stays-unless-they-name-it); take out only what the edit made, or cite their row whose parts name ${unnamed.map(wordPart).map(part => `"${part}"`).join(', ')}.`);
+  }
+  return removed.map(word => ({ word: word.text, at: word.start, recording: word.recording, row: word.row }));
 }
 
 /** Apply operations (none, when the revision only lays room again) to a copy of the edit. Pure: returns the new edit, each
@@ -1180,7 +1322,7 @@ export function relayRoom(edl, { wordsFolder } = {}) {
   const rows = edl.audio_graph?.narration ?? [];
   if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.role === 'room' || row.ambient_from)) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
-  const asked = { rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
+  const asked = { rows, root: workPlace(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
   const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
@@ -1272,13 +1414,16 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseBytes = readFileSync(operations.base.edl), baseIdentity = makeHashCodeHexFromBytes(baseBytes);
   if (baseIdentity !== operations.base.edl_identity) refuse(`The prior edit changed: ${operations.base.edl} is ${baseIdentity}, not ${operations.base.edl_identity}.`);
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
-  let applied, room_relaid, asked;
+  let applied, room_relaid, asked, speech_removed;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
-    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, process.cwd()), heldInFiles);
+    // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
+    speech_removed = refuseRemovedSpeechThePersonDidNotName({ wordsFolder: operations.words_folder, base: baseEdl, edl: applied.edl, said: operations.said,
+      ops: operations.ops, lengthOf: fileLengthOfRow(pathResolver(operations.base.edl, workPlace())) });
+    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, workPlace()), heldInFiles);
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
@@ -1288,9 +1433,9 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     return {
       protocol: 'cut-edit-operations-dry-run/1', status: 'dry_run', ok: true, written: false, piece: operations.piece, kind: operations.kind,
       base: { edl: operations.base.edl, identity: baseIdentity },
-      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, room_relaid: room_relaid.map(item => item.row),
+      changes: changes.map(({ index, op, why, target }) => ({ index, op, why, target })), asked, speech_removed, room_relaid: room_relaid.map(item => item.row),
       carried_over: { spans: carried_over.spans.length, narration: carried_over.narration.length, overlays: carried_over.overlays.length },
-      diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, process.cwd()), previewEncode),
+      diff: dryRunDiff(baseEdl, edl, pathResolver(operations.base.edl, workPlace()), previewEncode),
     };
   }
   if (!changes.length && !room_relaid.length) refuse(`ops must list 1 to ${MAX_OPERATIONS} operations: with none, and no room row in the prior edit to lay again, this revision would change nothing.`);
@@ -1312,7 +1457,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     piece: operations.piece, kind: operations.kind, operations: { file: operationsFile, identity: makeHashCodeHexFromBytes(raw) },
     base: { edl: operations.base.edl, edl_identity: baseIdentity, cut_identity: operations.base.cut_identity ?? null },
     edl: { file: edlPath, identity: makeHashCodeHexFromBytes(edlBytes) }, timeline_file: join(out, 'timeline.json'),
-    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
+    helper: { file: helper, identity: identityOfFile(helper) }, changes, asked, speech_removed, carried_over, room_relaid, timeline, render_workshop: operations.render?.workshop ?? null,
     render_limits: seen?.limits ?? null, shown: seen?.shown ?? null, rendered, final_words, made, approved: false,
   };
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
@@ -1331,11 +1476,19 @@ const secondsNow = () => Math.round(Date.now()) / 1000;
 export function acceptFacts({ receipts, acceptedAtS, thisRenderAtS }) {
   const previews = receipts.filter(receipt => receipt.rendered?.role === 'preview');
   const full = receipts.filter(receipt => receipt.rendered?.role === 'final').map(receipt => Date.parse(receipt.applied_at) / 1000);
+  return acceptFactsOf({
+    acceptedAtS, thisRenderAtS, earlierFullRenders: full.length, firstEarlierFullRenderAtS: full.length ? Math.min(...full) : null,
+    largestReviewHeight: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+  });
+}
+
+/** The four facts from their counts: the one place they are named, for a revision (receipts) and for a version (its earlier versions' notes). */
+export function acceptFactsOf({ acceptedAtS, thisRenderAtS, earlierFullRenders, firstEarlierFullRenderAtS, largestReviewHeight }) {
   return {
     accepted_at_s: acceptedAtS,
-    full_render_count: full.length + 1,
-    first_full_render_at_s: Math.min(...full, thisRenderAtS),
-    largest_review_height: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+    full_render_count: earlierFullRenders + 1,
+    first_full_render_at_s: Math.min(firstEarlierFullRenderAtS ?? thisRenderAtS, thisRenderAtS),
+    largest_review_height: largestReviewHeight,
   };
 }
 
@@ -1384,6 +1537,121 @@ export function renderFinalOfRevision({ receiptFile, out }) {
   };
   writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
   return { ...result, receipt: finalPath };
+}
+
+/**
+ * Refuse an edit that names a file by where it lives. Every file a version's edit uses (a source, a layer, a voice take, a look,
+ * words, a geometry table) is named by what its version's file map holds for it, a Files identity or the saved text itself, so
+ * the version renders the same from any folder on any computer. A name that is a file only on the computer that made the edit is
+ * refused with the field it is in.
+ */
+export function refuseFilesNamedByLocation(edit, resolveFile, heldNames) {
+  const bare = filesNamedByLocation(edit, resolveFile, heldNames);
+  if (bare.length) refuse(`The version names ${bare.length} file${bare.length === 1 ? '' : 's'} by where it lives, not by its Files identity in the version's file map, so it would not render the same elsewhere: ${[...new Set(bare)].slice(0, 8).join('; ')}. Keep each file in Files and name it by identity in the edit's version.`);
+}
+
+/** Each file the edit names by where it lives, as "field: name"; [] when every file is named by what the version's file map holds. */
+export function filesNamedByLocation(edit, resolveFile, heldNames) {
+  const bare = [];
+  const walk = (value, field) => {
+    if (typeof value === 'string') {
+      for (const [name] of namedFiles(value, resolveFile)) if (!resolveFile.identityOf(name) && !heldNames.has(name)) bare.push(`${field || 'edit'}: ${name}`);
+    } else if (Array.isArray(value)) value.forEach((item, at) => walk(item, `${field}[${at}]`));
+    else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) walk(inner, field ? `${field}.${key}` : key);
+  };
+  walk(edit, '');
+  return [...new Set(bare)];
+}
+
+/** The names an edit holds replaced by where each is read: a stream address for a recording Files holds, a path for a saved table. */
+function withAddresses(value, resolveFile) {
+  const walk = item => {
+    if (typeof item === 'string') return resolveFile(item) ?? item;
+    if (Array.isArray(item)) return item.map(walk);
+    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, inner]) => [key, walk(inner)]));
+    return item;
+  };
+  return walk(value);
+}
+
+/**
+ * Accept a version of a piece: render its saved edit once at the edit's own size. The version is read the way the player reads it
+ * (openVersion: the edit by its Files identity, the recordings it names as Files stream addresses), so nothing is rendered from a
+ * receipt or a path, and the same version always renders the same cut. The edit is measured against the person's limits first,
+ * as renderFinalOfRevision does. The four accept facts come from the piece's earlier final render things (kind render, facts.piece_id
+ * naming the piece: their facts.full_render_count and facts.first_full_render_at_s) and from the preview height the player plays
+ * (previewEncode), not from receipts or version notes. A render thing already made of this version (facts.version_head) is adopted:
+ * its bytes are the render, nothing is rendered again. Writes cut.mp4 (unless adopted) and final-rendered.json (cut-render-final/1,
+ * as renderFinalOfRevision writes it, with `version` naming the version rendered and `facts`, what keep-a-thing writes on the render
+ * thing in the run that keeps the bytes) for the step that keeps it.
+ */
+export async function renderFinalOfVersion({ database, piece, ref, cache, out, limits, acceptedAtS = null, renderedAtS = null }, reads) {
+  absoluteFile(out, 'the output folder');
+  absoluteFile(limits, 'the render limits file');
+  absoluteFile(cache, 'the cache folder');
+  const finalPath = join(out, 'final-rendered.json');
+  if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const { askDatabase } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
+  const { openVersion } = await import('../../play-an-edit-from-its-recipe/do-work/play-an-edit.mjs');
+  const { renderEdlAsync } = await import('../../media-composition/do-work/render-an-edit.mjs');
+  const { stopReading } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
+  const asks = reads?.ask ?? askDatabase;
+  const opened = await openVersion({ database, piece, ref, cache }, reads);
+  try {
+    const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    refuseBriefShowing({ edlPath: opened.editFile, workshop, limits });
+    const thing = `project_folder:${piece}`;
+    // The piece's earlier final renders are things of kind render whose facts.piece_id names the piece; the version a render is of
+    // is facts.version_head (the 11 characters 1f: and 8 hex). A render already made of this version is adopted, never made again.
+    const pieceThings = (await asks(database, "select facts from things where kind = 'render' and facts->>'role' = 'final' and facts->>'piece_id' like $1", [`thing:%:piece:${piece}`])).map(row => row.facts ?? {});
+    const versionHead = opened.head.head.slice(0, 11);
+    const adopted = pieceThings.find(facts => facts.version_head === versionHead && IDENTITY.test(facts.file_identity ?? '')) ?? null;
+    const counted = pieceThings.filter(facts => facts.version_head !== versionHead);
+    const counts = counted.map(facts => Number(facts.full_render_count)).filter(Number.isFinite);
+    const firsts = counted.map(facts => Number(facts.first_full_render_at_s)).filter(Number.isFinite);
+    // An adopted render was made earlier: renderedAtS (seconds, from the receipt that made it) is when, else now.
+    const thisRenderAtS = adopted && Number.isFinite(renderedAtS) && renderedAtS > 0 && renderedAtS <= secondsNow() ? renderedAtS : secondsNow();
+    if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= secondsNow())) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
+    const resolveFile = pathResolver(opened.editFile, opened.root, opened.remote);
+    // An adopted render already exists, so what the edit names by location cannot stop it; it is reported so the version can be fixed.
+    const heldNames = new Set(Object.keys(opened.head.files ?? {}));
+    if (!adopted) refuseFilesNamedByLocation(opened.edit, resolveFile, heldNames);
+    const byLocation = adopted ? filesNamedByLocation(opened.edit, resolveFile, heldNames) : [];
+    const editIdentity = opened.head.editIdentity;
+    let render;
+    if (adopted) {
+      render = { identity: adopted.file_identity, role: 'final', edl_identity: editIdentity, adopted: true, seconds: 0, measured: { duration_seconds: adopted.duration_s ?? null, width: adopted.width ?? null, height: adopted.height ?? null } };
+    } else {
+      mkdirSync(join(out, 'render-work'), { recursive: true });
+      const edl = withAddresses(opened.edit, resolveFile);
+      const started = Date.now();
+      const measured = await renderEdlAsync(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
+      render = { file: join(out, 'cut.mp4'), identity: identityOfFile(join(out, 'cut.mp4')), role: 'final', edl_identity: editIdentity, adopted: false, seconds: Math.round((Date.now() - started) / 10) / 100, measured };
+    }
+    mkdirSync(out, { recursive: true });
+    const accept = acceptFactsOf({
+      acceptedAtS: acceptedAtS ?? adopted?.accepted_at_s ?? thisRenderAtS, thisRenderAtS, earlierFullRenders: counts.length ? Math.max(...counts) : 0,
+      firstEarlierFullRenderAtS: firsts.length ? Math.min(...firsts) : null,
+      largestReviewHeight: previewEncode(opened.edit.encode?.width ?? 1080, opened.edit.encode?.height ?? 1920).height,
+    });
+    const result = {
+      protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: thing, kind: 'Video',
+      version: { ref, id: opened.head.head, generation: opened.head.generation },
+      edl: { identity: editIdentity },
+      rendered: render,
+      names_by_location: byLocation,
+      accept,
+      // What keep-a-thing writes on the render thing in the same run that keeps the bytes: the four accept facts and the version.
+      facts: { ...accept, version_head: versionHead, file_identity: render.identity, role: 'final' },
+      made: [], approved: false,
+    };
+    result.made = [{ file_identity: result.rendered.identity, kind: result.kind, piece: result.piece }];
+    writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+    return { ...result, receipt: finalPath };
+  } finally {
+    opened.stream?.stop();
+    if (!reads?.ask) stopReading();
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

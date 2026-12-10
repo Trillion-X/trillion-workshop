@@ -274,6 +274,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-connected-drives","read-a-folder"],"properties":{"see-connected-drives":{"type":"object","description":"See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.","required":[],"properties":{}},"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "path": {
               "type": "string",
               "description": "The file's full path on this computer"

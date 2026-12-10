@@ -20,6 +20,8 @@
 //     sqlReader(home?) -> argv | null
 //     askTheReader(argv, request) -> { exit_code: 0, result } | { exit_code: 1, error }
 //     keptReader(argv) -> request => the same answer, from one reader process kept for the run
+//     pooledReaders(argv, size) -> request => the same answer, from the least busy of up to `size` kept readers; .warm(request)
+//         opens the other readers' connections ahead
 //     throughTheReader(run, home?) -> run, with every call of tool:run-sql-in-my-database answered by the reader
 //     refuseAProgramInTheInput(input) -> throws when the input names a program
 import { spawn } from 'node:child_process';
@@ -131,6 +133,26 @@ export function keptReader([program, ...rest]) {
     hold(true);
     child.stdin.write(`${JSON.stringify(request)}\n`);
   });
+}
+
+/**
+ * Several kept readers for a caller that asks many things at once: each request goes to the reader with the fewest requests
+ * waiting (the first of them on a tie), so requests asked together are answered at the same time, each reader opening its one
+ * connection once. `size` is the most readers started (each holds one connection to the server); a reader starts at its first
+ * request, so a caller that asks one thing at a time starts one.
+ */
+export function pooledReaders(argv, size) {
+  if (!Number.isInteger(size) || size < 1) throw new Error('A pool of readers needs a size of one or more.');
+  const lanes = Array.from({ length: size }, () => ({ ask: keptReader(argv), waiting: 0 }));
+  const ask = async request => {
+    const lane = lanes.reduce((best, next) => (next.waiting < best.waiting ? next : best));
+    lane.waiting += 1;
+    try { return await lane.ask(request); } finally { lane.waiting -= 1; }
+  };
+  /** Starts every reader but the first and opens its connection (the request is one cheap read) while the caller's first request
+   *  is being answered, so the requests asked together later do not each wait for a connection (about 2.5 s each, Dec 9 2026). */
+  ask.warm = request => { for (const lane of lanes.slice(1)) lane.ask(request).catch(() => {}); };
+  return ask;
 }
 
 /** `run(args, { tool, input })` with every call of the SQL tool answered by this computer's reader; unchanged without one. */

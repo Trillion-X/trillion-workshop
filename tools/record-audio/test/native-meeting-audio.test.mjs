@@ -8,7 +8,7 @@ import { importSource } from '../../../test-helpers/import-source-for-tests.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const captureSources = JSON.parse(read('../read-data/capture-sources.json'));
-const recordingChoices = JSON.parse(read('../../workspace-screens/web/src/workspace/recording.json')).sources;
+const recordingChoices = JSON.parse(read('../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.json')).sources;
 const recorder = read('../show/record-in-the-browser.ts');
 
 test('meeting audio is a Mac-only DATA source and appears in Record choices', () => {

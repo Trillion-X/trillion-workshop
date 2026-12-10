@@ -380,3 +380,28 @@ record its part (grade_rule:an-approved-part-changes-only-when-the-persons-words
 forehand short cut away from span 02, the approved Federer comparison, because a lead's brief listed "federer"; the op named
 span 02, so the unnamed-part lock let it through. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`edit-keeps-every-word-the-person-said` (workflow:make-one-piece-edit `edit#continue` and `review`, Dec 9 2026): edit#continue
+hands in `words_folder` and keeps every word or sound the person said unless their own cited words name it; review writes a miss
+about the person's own speech, or about a part they did not ask to change, as a question for them, never as something to change.
+tool:continue-an-existing-cut refuses a batch that stops playing a word the person said that no cited row of theirs names
+(grade_rule:speech-the-person-said-stays-unless-they-name-it). Why (Brian: "why did you remove the so,... ITS A HUMAN FUCKING
+THIGN"): v31 of the Ethos forehand short removed the So before "then" on a reviewer's finding. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+A cut is a version, not an exported file (Brian, 9:32 PM CST Dec 9 2026: "like premiere pro, for every edit I ... am not seeing
+a million different exported shit"). `a-cut-is-a-version-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`,
+`edit#again`, `edit#continue`, `review`, `edit#keep`): every edit step hands in its cut as `cuts: [{version, ref, aspect}]` and
+`made: [{piece, kind, version, ref}]`, the version of the piece's timeline it kept (a correction on its own try/<name> ref merged
+into main; a fresh build recorded with tool:merge-changes-from-branches op record); `review` answers `{version, reviewer, passed,
+misses}` after playing that version in the one player; `edit#keep` (keep_a_handed_cut.py keep_handed_version) reads the
+version back and writes no cut; the review gate (trillion-x workflow-host piece_gate, af89998) judges the version id; the
+checks measure its preview from the segment cache (play-an-edit.mjs --serve false). A file is made only by Export. Applies once
+with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`review-takes-the-persons-own-words.json` (workflow:make-one-piece-edit `review`; team-lead 12:10 AM CST Dec 10 2026): the person
+the run acts for is a reviewer who made none of the cut. When another actor carries their review it names `reviewer` = the run's
+person and `said: {transcript, message, words}`; trillion-x workflow-host piece_gate reads those words back from the chat
+transcript (a user line the person typed, never a message carried in) and counts the review as theirs. Why: Brian accepted v32
+("the video is good it can now be exported.", 10:19 PM CST Dec 9) and no gate decision counted it, and every AI of the session
+shares one actor id, so none can review what it made. Applies once with the same corrector.

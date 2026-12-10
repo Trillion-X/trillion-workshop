@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readSetup, setupRequest } from '../do-work/read-setup.mjs';
+import { readSetup, readSetupForTheCaller, setupRequest } from '../do-work/read-setup.mjs';
 import { seeWhatIsLeftToSetUp } from '../do-work/see-what-is-left-to-set-up.mjs';
 import { pendingSetup, provenSetup } from './setup-fixtures.mjs';
 import { answerOf, rowOf } from '../../../test-helpers/run-a-row.mjs';
@@ -95,11 +95,17 @@ test('a source that could not be read is unknown, never empty, so the screen doe
   assert.equal(all.ready, true);
 });
 
+// The account a run reads is its signed-in caller's (the task's context.account_id), never one the input names
+// (decision dec8-d6-screen-reads-20261210).
+const CALLER = { task: { context: { account_id: 'acct-a', admission: 'account' } } };
+const { account_id: _caller, ...askedWithoutAccount } = asked({});
+const askedByCaller = (facts, more = {}) => ({ ...askedWithoutAccount, setup_facts: facts, ...more });
+
 test('the row runs its function with its two settings handed in, and reaches no door', async () => {
   assert.equal(ROW.invoke.records, undefined, 'the row opens no records door');
   assert.equal(ROW.stored, undefined, 'the row declares no stored rights');
-  assert.deepEqual(ROW.invoke.run.slice(1), ['/opt/workflows/do-work/run-a-function.mjs', '/opt/set-up-my-account/do-work/read-setup.mjs', 'readSetup']);
-  const run = await answerOf(ROW, asked(answered(pendingSetup()), { user_agent: 'Mozilla/5.0 (Macintosh)' }));
+  assert.deepEqual(ROW.invoke.run.slice(1), ['/opt/workflows/do-work/run-a-function.mjs', '/opt/set-up-my-account/do-work/read-setup.mjs', 'readSetupForTheCaller']);
+  const run = await answerOf(ROW, askedByCaller(answered(pendingSetup()), { user_agent: 'Mozilla/5.0 (Macintosh)' }), CALLER);
   assert.equal(run.status, 0, run.error);
   const { refresh_at: at, ...drawn } = run.result;
   const { refresh_at: goldenAt, ...golden } = GOLDEN.find(item => item.facts === 'pending').description;
@@ -107,9 +113,21 @@ test('the row runs its function with its two settings handed in, and reaches no 
   assert.deepEqual(drawn, golden);
   // The page gets the drawn screen, never an answer around it (on 2026-11-14 a nested run's whole answer left Get started blank).
   for (const around of ['exit_code', 'replayed', 'tool']) assert.equal(Object.hasOwn(run.result, around), false, around);
-  const refused = await answerOf(ROW, { account_id: 'acct-a', stored: OWN });
+  const refused = await answerOf(ROW, { stored: OWN }, CALLER);
   assert.notEqual(refused.status, 0);
   assert.match(refused.error, /origin/);
+  // With no signed-in caller there is no account to read, and the run says so.
+  const nobody = await answerOf(ROW, askedByCaller(answered(pendingSetup())));
+  assert.notEqual(nobody.status, 0);
+  assert.match(nobody.error, /account_id/);
+});
+
+test('read-setup reads its signed-in caller\'s own account, and refuses an account the input names', async () => {
+  const screen = await readSetupForTheCaller({ input: askedByCaller(answered(pendingSetup())), account_id: 'acct-a' });
+  assert.equal(screen.title, 'Connect your AI to start');
+  await assert.rejects(readSetupForTheCaller({ input: asked(answered(pendingSetup())), account_id: 'acct-a' }), /leave it out of the input/);
+  await assert.rejects(readSetupForTheCaller({ input: [], account_id: 'acct-a' }), /one JSON object/);
+  await assert.rejects(readSetupForTheCaller({ input: askedByCaller(answered(pendingSetup())) }), /account_id names the account/);
 });
 
 // setup_facts carries the names the account's sign-ins were made under (`signed_in.names`) and no `system`;
@@ -181,7 +199,7 @@ test('a runtime the setup facts already carry is used as it is', async () => {
 });
 
 test('run as its row, with no runtime in the setup facts, the setup run is read from its input', async () => {
-  const run = await answerOf(ROW, asked(NO_FACTS));
+  const run = await answerOf(ROW, askedByCaller(NO_FACTS), CALLER);
   assert.equal(run.status, 0, run.error);
   assert.doesNotMatch(JSON.stringify(run.result), /runtime-source-unreadable/);
 });

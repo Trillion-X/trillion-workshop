@@ -149,7 +149,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -339,7 +338,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -587,7 +585,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -755,7 +752,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -959,7 +955,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -1150,7 +1145,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -1583,7 +1577,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -2031,7 +2024,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -2474,7 +2466,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -2917,7 +2908,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",
@@ -3370,7 +3360,6 @@
       ],
       "payload": {
         "uses_tools": [
-          "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/content-identity",
           "trillion-workshop/formula-engine",
           "trillion-workshop/hand-off-jobs-between-agents",

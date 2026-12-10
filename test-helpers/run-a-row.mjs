@@ -291,7 +291,10 @@ export async function runRow(row, sampleInput, sample = {}) {
     for (const [name, script] of Object.entries(standIns)) writeFileSync(join(standInFolder, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
     let argv, stdin, rights;
     try {
-      argv = fill(invoke.run, { input, task }).map(word => placed(word, specs, there));
+      // A declared output (invoke.outputs, its path or folder) is written inside the run's own root, as the engine's container
+      // writes it: a word naming it is placed under the folder that stands for `/`, like a laid file.
+      const outputsAt = (invoke.outputs ?? []).map(output => ({ at: output.path ?? output.folder }));
+      argv = fill(invoke.run, { input, task }).map(word => placed(word, [...specs, ...outputsAt], there));
       // `stdin` hands the program a standard input verbatim instead of the row's own fill: only for a test that proves
       // the program refuses what the engine's fill would never build.
       stdin = 'stdin' in sample ? placedGrants(sample.stdin) : invoke.stdin === undefined ? undefined : fill(invoke.stdin, { input, task });

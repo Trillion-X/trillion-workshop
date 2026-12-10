@@ -313,17 +313,23 @@ function act(request) {
     panel.ignoresMouseEvents = true;
     panel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorFullScreenAuxiliary | $.NSWindowCollectionBehaviorStationary;
     const content = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, width, height));
-    content.wantsLayer = true;
-    const ring = $.NSView.alloc.initWithFrame($.NSMakeRect(0, (height - dot) / 2, dot, dot));
-    ring.wantsLayer = true;
-    ring.layer.cornerRadius = dot / 2;
-    ring.layer.backgroundColor = $.NSColor.systemBlueColor.colorWithAlphaComponent(0.85).CGColor;
+    // Each shape is an NSBox filled with an NSColor. A layer's backgroundColor takes a CGColorRef, which JavaScript for
+    // Automation hands on as a pointer that fails pointer authentication on Apple silicon: osascript was killed
+    // (EXC_ARM_PAC_FAIL in -[CALayer setBackgroundColor:], Dec 10 2026) and every caption ended with no answer.
+    const filled = (frame, color, radius) => {
+      const box = $.NSBox.alloc.initWithFrame(frame);
+      box.boxType = $.NSBoxCustom;
+      box.borderWidth = 0;
+      box.titlePosition = $.NSNoTitle;
+      box.contentViewMargins = $.NSMakeSize(0, 0);
+      box.cornerRadius = radius;
+      box.fillColor = color;
+      return box;
+    };
+    const ring = filled($.NSMakeRect(0, (height - dot) / 2, dot, dot), $.NSColor.systemBlueColor.colorWithAlphaComponent(0.85), dot / 2);
     content.addSubview(ring);
     if (caption !== '') {
-      const pill = $.NSView.alloc.initWithFrame($.NSMakeRect(dot + 8, 0, width - dot - 8, height));
-      pill.wantsLayer = true;
-      pill.layer.cornerRadius = height / 2;
-      pill.layer.backgroundColor = $.NSColor.blackColor.colorWithAlphaComponent(0.78).CGColor;
+      const pill = filled($.NSMakeRect(dot + 8, 0, width - dot - 8, height), $.NSColor.blackColor.colorWithAlphaComponent(0.78), height / 2);
       label.setFrameOrigin($.NSMakePoint(8, (height - labelHeight) / 2));
       pill.addSubview(label);
       content.addSubview(pill);

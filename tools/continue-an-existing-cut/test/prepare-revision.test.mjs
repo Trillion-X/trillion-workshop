@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, refuseWhatThePersonDidNotAsk, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -561,7 +561,7 @@ test('a narration boundary inside a saved word is refused, naming the word: the 
   // a range taken out of the row that starts inside "racket" is refused the same way
   assert.throws(() => applyEditOperations(base, [{ op: 'remove-narration-range', row: 1, from: 14.77, to: 15, why: 'w' }], { words }), /from cuts the word "racket"/);
   // a row whose recording's words are not saved takes no boundary at all
-  assert.throws(() => applyEditOperations(base, [v30]), /the row's words are not saved/);
+  assert.throws(() => applyEditOperations(base, [v30]), /ops\[0\]\.in: operations.words_folder holds no <clip>.words.json naming it/);
 });
 
 test('narration addressed by its words is cut in the pauses between them: the whole line through "drags," and the repeated "the arm," taken out', t => {
@@ -1137,11 +1137,56 @@ test('an operation that cites nothing is refused, as are a row not handed in, a 
   assert.equal(existsSync(out), false);
 });
 
+// ---- Every word the person said stays unless the person names it (Brian, Dec 9 2026: "why did you remove the so") ----
+// Known bad: v31 removed the So Brian says before "then", on a reviewer's finding. Here narration row 1 plays a recording's seconds
+// 10 to 14 at cut second 3; its saved words put "so" at 11.0-11.3 s of the recording (cut 4.0-4.3 s).
+const REC = '1f:' + '7'.repeat(64);
+function spoken(at, ops, rows = [], { words = [['drags', 10.2, 10.6], ['so', 11, 11.3], ['then', 12, 12.3]] } = {}) {
+  const base = savedEdit(at);
+  base.audio_graph.narration[1] = { artifact: join(at, 'c2979.wav'), start: 3, in: 0, out: 4, name: 'drags so then', recording: { identity: REC, in: 10 } };
+  const folder = join(at, 'words');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'C2979.words.json'), JSON.stringify({ source: REC, words: words.map(([text, start, end]) => ({ text, start, end })) }));
+  const baseFile = join(at, 'prior-edit.json'), file = join(at, 'ops.json');
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  const asks = { id: 'seed:test:close-the-gap', by: 'Jibran', words: 'close the gap after so, keep it moving', parts: ['narration 1'] };
+  writeFileSync(file, JSON.stringify({ version: 1, piece: 'p', kind: 'Video', base: { edl: baseFile, edl_identity: identityOfFile(baseFile) }, words_folder: folder,
+    said: { person: 'Jibran', rows: [asks, ...rows] }, ops: ops.map(op => ({ ...op, cites: op.cites ?? [{ row: asks.id, words: 'close the gap' }] })) }));
+  return file;
+}
+
+test('an operation that removes a word the person said is refused unless their own words name it; closing silence passes', t => {
+  const at = opsFolder(t), out = join(at, 'out');
+  const removesSo = { op: 'remove-narration-range', row: 1, from: 3.95, to: 4.35, why: 'A reviewer found the So unneeded.' };
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [removesSo]), out }),
+    /removes words the person said that their own words do not name: "so" at 11 s of 1f:7{64} \(narration row 1\).*"word so at 11 s of 1f:7{64}"/);
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [removesSo]), out, dryRun: true }), /removes words the person said/);
+  assert.equal(existsSync(out), false);
+  const silence = continueByOperations({ operationsFile: spoken(at, [{ op: 'remove-narration-range', row: 1, from: 4.4, to: 4.9, why: 'The pause after so he asked to close.' }]), out });
+  assert.deepEqual(silence.speech_removed, []);
+  const named = { id: 'seed:test:cut-the-so', by: 'Jibran', words: 'cut the so before then', parts: ['narration 1', `word so at 11 s of ${REC}`] };
+  const cut = continueByOperations({ operationsFile: spoken(at, [{ ...removesSo, cites: [{ row: named.id, words: 'cut the so' }] }], [named]), out: join(at, 'named') });
+  assert.deepEqual(cut.speech_removed, [{ word: 'so', at: 11, recording: REC, row: 1 }]);
+  const byLead = { id: 'message:team-lead:review', by: 'team-lead', words: 'cut the so', parts: ['narration 1', `word so at 11 s of ${REC}`] };
+  assert.throws(() => continueByOperations({ operationsFile: spoken(at, [{ ...removesSo, cites: [{ row: byLead.id, words: 'cut the so' }] }], [byLead]), out: join(at, 'lead') }), /not of Jibran/);
+});
+
+test('a revision of an edit that plays a recording names the folder of its saved words, and a recording with no words file is refused', t => {
+  const at = opsFolder(t), file = spoken(at, [{ op: 'remove-narration-range', row: 1, from: 4.4, to: 4.9, why: 'w' }]);
+  const asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, words_folder: undefined }));
+  // with no words folder the range's own boundaries are refused first: where the row's words are is not known
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /operations.words_folder must be the absolute folder|ops\[0\]\.from: operations.words_folder holds no <clip>.words.json naming it/);
+  rmSync(join(at, 'words', 'C2979.words.json'));
+  writeFileSync(file, JSON.stringify(asked));
+  assert.throws(() => continueByOperations({ operationsFile: file, out: join(at, 'out') }), /holds no <clip>.words.json naming it/);
+});
+
 // The real v30 correction (operations 34 on v25's edit), written before operations cited the person's words.
 const V34 = '/Users/brianakhtar/dev/ai-command-center/.git/scratch/v25-edit-1796769923/v25-operations-34.json';
 test('the v30 correction (operations 34) as it was written is refused: it cites nothing, and with Brian\'s words cited its row 4 still cuts "drags,"; its splice removals dry-run', { skip: !existsSync(V34) }, t => {
   const at = opsFolder(t), out = join(at, 'out');
-  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: V34, out, dryRun: true }), /operations.said must be|cites nothing|the row's words are not saved/);
+  assert.throws(() => continueByOperations({ heldInFiles: heldByFiles, operationsFile: V34, out, dryRun: true }), /operations.said must be|cites nothing|holds no <clip>.words.json naming it/);
   const written = JSON.parse(readFileSync(V34, 'utf8')), file = join(at, 'ops.json');
   // the three removals cite Brian's 2:27 PM splice words; the voice, breath, room and caption operations cite a stand-in row of his
   // for his 1:22 PM and 1:47 PM words, recording the narration rows and overlay they ask for
@@ -1169,4 +1214,115 @@ test('the v30 correction (operations 34) as it was written is refused: it cites 
   assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
     [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
   assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);
+});
+
+/** A version of the fixture: its edit saved under its identity, every file it names (absolute here) held in the version's file map by an identity and served from where it is. */
+function versionReads(result, { held = true, asked = [], things = [{ role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:bbbbbbbb', full_render_count: 2, first_full_render_at_s: 1796870000.5, file_identity: `1f:${'b'.repeat(64)}` }, { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:cccccccc', full_render_count: 1, first_full_render_at_s: 1796880000, file_identity: `1f:${'c'.repeat(64)}` }] } = {}) {
+  const bytes = readFileSync(result.edl.file);
+  const version = `1f:${'a'.repeat(64)}`;
+  const served = new Map();
+  return {
+    version,
+    reads: {
+      readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: makeHashCodeHexFromBytes(bytes), readFiles: async names => Object.fromEntries(names.filter(name => held && typeof name === 'string' && isAbsolute(name) && existsSync(name) && lstatSync(name).isFile()).map(name => { const identity = makeHashCodeHexFromBytes(Buffer.from(name)); served.set(identity, name); return [name, identity]; })) }),
+      readSmall: async () => bytes,
+      startStream: async () => ({ address: identity => served.get(identity), stop() {} }),
+      ask: async (database, sql, params) => { asked.push({ sql, params }); return things.map(facts => ({ facts })); },
+    },
+  };
+}
+
+test('a version is accepted by its own saved edit: rendered once at its size from an empty folder, the four facts from its earlier versions and the preview height the player plays', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const asked = [];
+  const { version, reads } = versionReads(result, { asked });
+  const out = join(at, 'version-accepted');
+  const empty = mkdtempSync(join(tmpdir(), 'render-from-nowhere-'));
+  const was = process.cwd();
+  process.chdir(empty);
+  let ticks = 0;
+  const clock = setInterval(() => { ticks += 1; }, 20);
+  let done;
+  try {
+    done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at), acceptedAtS: 1796871000 }, reads);
+  } finally { clearInterval(clock); process.chdir(was); }
+  assert.ok(ticks > 3, 'the event loop stayed free while the render ran, so a child that is read through it (the Files stream) is never starved: ' + ticks);
+  assert.equal(done.protocol, 'cut-render-final/1');
+  assert.deepEqual(done.version, { ref: 'main', id: version, generation: 7 });
+  assert.equal(done.rendered.role, 'final');
+  assert.equal(done.rendered.measured.width, 180);
+  assert.equal(done.rendered.measured.height, 320);
+  assert.deepEqual(done.made, [{ file_identity: done.rendered.identity, kind: 'Video', piece: 'project_folder:fixture-piece' }]);
+  assert.equal(done.accept.accepted_at_s, 1796871000);
+  assert.equal(done.accept.full_render_count, 3, 'two earlier full renders on the version\'s line, and this one');
+  assert.equal(done.accept.first_full_render_at_s, 1796870000.5);
+  assert.equal(done.accept.largest_review_height, 320, 'a 180 by 320 edit is its own preview size');
+  assert.deepEqual(asked[0].params, ['thing:%:piece:fixture-piece']);
+  assert.deepEqual(done.facts, { ...done.accept, version_head: '1f:aaaaaaaa', file_identity: done.rendered.identity, role: 'final' }, 'what keep-a-thing writes on the render thing');
+  await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /already holds a final render receipt/);
+});
+
+test('a render already made of this version is adopted by its identity: nothing renders, and its facts count only the other versions', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const mine = { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:aaaaaaaa', file_identity: `1f:${'d'.repeat(64)}`, duration_s: 31.233, width: 1080, height: 1920, accepted_at_s: 1796871000 };
+  const earlier = { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:bbbbbbbb', full_render_count: 1, first_full_render_at_s: 1796860000, file_identity: `1f:${'b'.repeat(64)}` };
+  const { reads } = versionReads(result, { things: [mine, earlier] });
+  const out = join(at, 'adopted-version');
+  const done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads);
+  assert.equal(done.rendered.adopted, true);
+  assert.equal(done.rendered.identity, mine.file_identity);
+  assert.equal(existsSync(join(out, 'cut.mp4')), false, 'no second render of a version that has one');
+  assert.deepEqual(done.accept, { accepted_at_s: 1796871000, full_render_count: 2, first_full_render_at_s: 1796860000, largest_review_height: 320 });
+  assert.deepEqual(done.made, [{ file_identity: mine.file_identity, kind: 'Video', piece: 'project_folder:fixture-piece' }]);
+});
+
+test('an edit that names a file by where it lives, not by an identity in its version, is refused with the field, and renders nothing', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const { reads } = versionReads(result, { held: false });
+  const out = join(at, 'refused-version');
+  await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /by where it lives, not by its Files identity.*spine\.segments\[\d+\]\.source: /);
+  assert.equal(existsSync(join(out, 'cut.mp4')), false);
+});
+
+// ---- A part not asked to change is put back as its last approved version holds it (Dec 10 2026, 1:14 AM CST) ----
+// v32 of the Ethos forehand short (main 1f:081c1d64) dropped the room v30 (1f:991c90f6) laid after "drags" in spans 06 to 07b,
+// leaving 0.9 s of digital silence before "Follow"; nobody asked. The fixtures are the two versions' edits as Files keeps them.
+const RESTORE = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'restore');
+const V30 = { edl: join(RESTORE, 'v30-edit.json'), version: '1f:991c90f6443130c8342d4c839f9b74601cca6447fea2396f4858677a6e579fe5' };
+const fromV30 = () => ({ ...V30, edl_identity: identityOfFile(V30.edl) });
+
+test('restoring v30\'s room rows onto v32 needs no cite, lays them unchanged at the same place in their span, and refuses rows never heard', () => {
+  const v32 = JSON.parse(readFileSync(join(RESTORE, 'v32-edit.json'), 'utf8')), v30 = JSON.parse(readFileSync(V30.edl, 'utf8'));
+  const heard = [53, 54, 55, 56, 57, 58, 59, 60, 61, 62];
+  const ops = [{ op: 'restore', from: fromV30(), rows: heard, why: 'v32 dropped this room unasked; it keeps its last approved sound.' }];
+  const { edl, changes, carried_over } = applyEditOperations(v32, ops);
+  const laid = edl.audio_graph.narration.slice(v32.audio_graph.narration.length);
+  assert.equal(laid.length, heard.length);
+  for (const [k, row] of laid.entries()) {
+    const was = v30.audio_graph.narration[heard[k]];
+    assert.equal(JSON.stringify({ ...row, start: 0 }), JSON.stringify({ ...was, start: 0 }), 'the row is the approved row, only its start carried');
+  }
+  // row 53 started 5.065 s into span 06 in v30 (06 at 23.8667 s); 06 starts at 21.6333 s in v32, 2.2333 s earlier
+  assert.ok(Math.abs(laid[0].start - 26.6983) < 0.001, `row 53 lands at ${laid[0].start}`);
+  assert.deepEqual(changes[0].after.slice(0, 2).map(item => item.span), ['06', '07']);
+  assert.equal(carried_over.narration.length, v32.audio_graph.narration.length, 'every row v32 has is the same bytes');
+  assert.equal(JSON.stringify(edl.spine), JSON.stringify(v32.spine));
+  assert.deepEqual(refuseWhatThePersonDidNotAsk(undefined, ops, changes), [{ index: 0, part: 'narration new', rows: [], restores: { version: V30.version, edl_identity: fromV30().edl_identity } }]);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], rows: [53, 63] }]), /row 63 of 1f:991c90f6\S* starts at 33\.89\d* s, after that cut's 33\.5 s end, so it was never heard/);
+  assert.throws(() => applyEditOperations(edl, ops), /row 53 of \S+ is already in this edit/);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], from: { ...fromV30(), edl_identity: '1f:' + 'a'.repeat(64) } }]), /not the file its identity names/);
+  assert.throws(() => applyEditOperations(v32, [{ ...ops[0], rows: [8] }]), /starts in span 05:after, which this edit no longer has/);
+});
+
+test('restoring a span puts back the approved segment of the same length; a cited op beside it still needs the person\'s words', t => {
+  const at = opsFolder(t), approved = savedEdit(at), file = join(at, 'approved-edit.json');
+  writeFileSync(file, JSON.stringify(approved));
+  const from = { edl: file, edl_identity: identityOfFile(file), version: '1f:' + 'b'.repeat(64) };
+  const changed = applyEditOperations(approved, [{ op: 'change-framing', span: '03', framing: { layout: 'crop-to-fill', source_crop_px: [100, 0, 608, 1080] }, why: 'unasked' }]).edl;
+  const back = applyEditOperations(changed, [{ op: 'restore', from, span: '03', why: 'Span 03 keeps its last approved framing.' }]);
+  assert.equal(JSON.stringify(back.edl.spine.segments[2]), JSON.stringify(approved.spine.segments[2]));
+  assert.throws(() => applyEditOperations(approved, [{ op: 'restore', from, span: '03', why: 'w' }]), /already as/);
+  assert.throws(() => applyEditOperations(changed, [{ op: 'restore', from, why: 'w' }]), /either rows .* or span/);
+  const mixed = [{ op: 'restore', from, span: '03', why: 'back' }, { op: 'change-framing', span: '04', reframe: { aspect_w: 1080, aspect_h: 1920 }, why: 'unasked too' }];
+  assert.throws(() => refuseWhatThePersonDidNotAsk(undefined, mixed, applyEditOperations(changed, mixed).changes), /operations.said must be/);
 });

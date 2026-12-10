@@ -7,7 +7,8 @@ const failures = new URL('../../../say-why-a-call-failed/show/workspace/failure-
 export async function resolve(specifier, context, nextResolve) {
   if (!context.parentURL?.endsWith('/workspace/upload.ts')) return nextResolve(specifier, context);
   if (specifier === './documents-words.json') return { url: words, shortCircuit: true };
-  if (specifier === './failure-words.json') return { url: failures, importAttributes: { type: 'json' }, shortCircuit: true };
-  if (specifier === './files-door.mjs') return nextResolve(specifier, context);
+  if (specifier.endsWith('/failure-words.json')) return { url: failures, importAttributes: { type: 'json' }, shortCircuit: true };
+  // files-door.mjs is the real module wherever upload.ts names it from (it stayed in workspace-screens, ad385ea6b).
+  if (specifier.endsWith('/files-door.mjs')) return nextResolve(specifier, context);
   return { url: stand, shortCircuit: true };
 }

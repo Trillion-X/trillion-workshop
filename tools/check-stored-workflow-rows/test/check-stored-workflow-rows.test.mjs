@@ -475,12 +475,14 @@ test('two roads to one database of one server are one place, read by the quickes
     roads: { 'mac/db-connection': 'one/db', 'server/db-connection': 'one/db', 'mac/other-connection': 'one/db' },
     addresses: { 'mac/db-connection': '203.0.113.7/32', 'server/db-connection': '10.0.0.1/32', 'mac/other-connection': '198.51.100.9/32' },
     no_server: ['mac/other-connection'],
-    // Later than this computer's process-start jitter under load (one fake op start measured up to about 3 s on Dec 9 2026).
-    slow: { 'mac/db-connection': 4000 },
+    // The Mac's road answers after the server's has, more than twice as late: a fixed 4 s delay lost to process-start jitter at a
+    // load of 40 (Dec 10 2026).
+    answers_after: { 'mac/db-connection': 'server/db-connection' },
     databases: { 'one/db': { rows: [{ recipe: 'workflow:fixed', text: JSON.stringify(V17) }] } },
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
+  process.env.FAKE_OP_SINCE = String(Date.now());
   const { places, unread } = await listPlaces({ command: OP, computers: [{ pin: 'mac' }, { pin: 'server' }] });
   assert.deepEqual(unread, []);
   const one = places.filter(place => place.place.endsWith('/db') && place.roads.length === 2);
