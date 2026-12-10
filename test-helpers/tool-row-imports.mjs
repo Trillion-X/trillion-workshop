@@ -886,7 +886,13 @@ export const refusedModules = (args) => toolRowFindings(args).results.flatMap(ro
 // Derived runtime names only: the source's shared pins remain the one place that chooses a provider,
 // version and checksum. This is written by the existing pin publisher, never by an AI per tool.
 export function programUsesByRow(args) {
-  return Object.fromEntries(toolRowFindings({ ...args, discoverPrograms: true }).results
+  return programUsesFromFindings(toolRowFindings({ ...args, discoverPrograms: true }).results);
+}
+
+// Reuse the very same source walk when its provenance is needed as well as its pin names.
+// Do not fetch or scan the committed tree a second time just to discard its provenance.
+export function programUsesFromFindings(results) {
+  return Object.fromEntries(results
     .flatMap(row => {
       const refs = row.programReferences;
       if (!refs) return [];
