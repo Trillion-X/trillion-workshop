@@ -388,3 +388,13 @@ tool:continue-an-existing-cut refuses a batch that stops playing a word the pers
 (grade_rule:speech-the-person-said-stays-unless-they-name-it). Why (Brian: "why did you remove the so,... ITS A HUMAN FUCKING
 THIGN"): v31 of the Ethos forehand short removed the So before "then" on a reviewer's finding. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+A cut is a version, not an exported file (Brian, 9:32 PM CST Dec 9 2026: "like premiere pro, for every edit I ... am not seeing
+a million different exported shit"). `a-cut-is-a-version-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`,
+`edit#again`, `edit#continue`, `review`, `edit#keep`): every edit step hands in its cut as `cuts: [{version, ref, aspect}]` and
+`made: [{piece, kind, version, ref}]`, the version of the piece's timeline it kept (a correction on its own try/<name> ref merged
+into main; a fresh build recorded with tool:merge-changes-from-branches op record); `review` answers `{version, reviewer, passed,
+misses}` after playing that version in the one player; `edit#keep` (keep_a_handed_cut.py keep_handed_version) reads the
+version back and writes no cut; the review gate (trillion-x workflow-host piece_gate, af89998) judges the version id; the
+checks measure its preview from the segment cache (play-an-edit.mjs --serve false). A file is made only by Export. Applies once
+with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.

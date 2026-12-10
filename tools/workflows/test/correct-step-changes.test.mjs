@@ -47,7 +47,8 @@ test('the landed records each name a recipe, a reason and steps with both hashes
   for (const name of ['checks-name-the-owner-database-and-carry-checks-the-person-answers', 'checks-fix-once-names-the-owner-database-and-carries-checks',
     'person-sees-asks-the-carried-checks', 'speech-says-record-their-model-and-check-it', 'film-checks-the-spoken-output-rules',
     'explainer-2d-checks-the-spoken-output-rules', 'explainer-stickman-checks-the-spoken-output-rules', 'explainer-map-checks-the-spoken-output-rules',
-    'explainer-personalised-checks-the-spoken-output-rules', 'content-checks-the-spoken-output-rules', 'tell-and-bring-back-settles-a-task-someone-took', 'tell-and-bring-back-settles-from-its-findings-state']) {
+    'explainer-personalised-checks-the-spoken-output-rules', 'content-checks-the-spoken-output-rules', 'tell-and-bring-back-settles-a-task-someone-took', 'tell-and-bring-back-settles-from-its-findings-state',
+    'a-cut-is-a-version-in-the-edit-steps']) {
     const rule = correction(name);
     assert.match(rule.recipe, /^workflow:/);
     assert.ok(rule.why.length > 80 && rule.source_key);

@@ -181,6 +181,16 @@ computer's own listener, `internal` (`127.0.0.1:8793`, which Caddy never routes 
 for a body with no key. `api_key.rate_limit` is `{"enabled": false}`: the plugin's default (10 checks a key a day) would
 make a key invalid after the engine's tenth request.
 
+## A signed-in page at the front door
+
+A browser that opens a page of the person's own engine at the front door (`https://<door>/pages/tool:<id>/<file>`) holds only
+its session cookie: no pass leaves the server (`/token` stays off). The front door (keep-an-engine-on-a-computer
+`caddy-route-engine-signed-in-pages.caddy`, Caddy's `forward_auth`) asks the same `internal` listener
+`GET /session/pass` (`internal.session_pass_path`) with the browser's own headers. With a session it answers 200 and the
+person's session pass in `Authorization` (the jwt plugin's `getJwtToken`, from the SERVER_ONLY endpoint `sessionPass`, so no
+public address answers it), which the front door puts on the request it passes on to the engine and never sends back to the
+browser; with none it answers 401, which the front door gives the browser.
+
 ## A key that reaches only what is allowed
 
 An internet-facing receiver needs a key that reaches one door method and nothing else (`wake:arrive`). Only the server may
