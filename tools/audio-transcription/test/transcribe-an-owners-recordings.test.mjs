@@ -79,6 +79,50 @@ test('kept sound is read, no sound is skipped, done is not redone', async () => 
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
+test('confirmed missing sound settles the requested recording for the automatic picker', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'transcribe-no-sound-'));
+  try {
+    const jobs = [1, 2, 3, 4].map(n => ({ identity: ID(n), name: 'C' + n + '.MP4', owner_db: 'a_db' }));
+    const input = { cli: 'x', state_root: root, find_next: { owner_db: 'a_db' }, owner_keep_shape: ROWS };
+    const select = () => requestOneRecording(input, { sql: async (_database, [statement]) => {
+      const picked = statement.sql.startsWith('select t.identity')
+        ? jobs.find(job => !statement.params.at(-2).includes(job.identity.slice(3, 19)))
+        : null;
+      return { rows: [{ rows: picked ? [picked] : [] }] };
+    } });
+    const recorded = [];
+    const read = async () => assert.fail('no range read expected');
+    read.call = async (op, args) => {
+      if (op === 'read_file_results') return { results: args.identity === ID(1) ? [{ value: { present: false } }] : [] };
+      assert.equal(op, 'record_file_results');
+      if (args.results[0].identity === ID(3)) return { recorded: 0, unchanged: 0, refused: [{ reason: 'store_unavailable' }] };
+      recorded.push(args.results[0]);
+      return { recorded: 1, unchanged: 0, refused: [] };
+    };
+    const deps = { skipEmbed: true, read, sql: async () => ({ rows: [{ rows: [] }, { rows: [] }] }),
+      makeSound: async () => { throw new Error('The video has no sound track.'); },
+      hear: async () => assert.fail('missing audio cannot reach hearing') };
+
+    for (const job of jobs.slice(0, 2)) {
+      const { request } = await select();
+      const batch = JSON.parse(readFileSync(request, 'utf8'));
+      assert.deepEqual(batch.jobs, [job]);
+      const { skipped, done } = await transcribeRecordings(batch, deps);
+      assert.deepEqual({ skipped, done }, { skipped: 1, done: 0 });
+      const receipt = JSON.parse(readFileSync(join(batch.state, 'done.jsonl'), 'utf8'));
+      assert.deepEqual([receipt.identity, receipt.outcome], [job.identity, 'no_sound_track']);
+      assert.equal((await transcribeRecordings(batch, deps)).before, 1);
+    }
+    assert.deepEqual(recorded.map(result => [result.identity, result.value.present]), [[ID(2), false]]);
+    const failed = JSON.parse(readFileSync((await select()).request, 'utf8'));
+    assert.deepEqual(failed.jobs, [jobs[2]]);
+    assert.equal((await transcribeRecordings(failed, deps)).failed, 1);
+    assert.throws(() => readFileSync(join(failed.state, 'done.jsonl')), { code: 'ENOENT' });
+    assert.match(readFileSync(join(failed.state, 'failed.jsonl'), 'utf8'), /refused the sound-track result: store_unavailable/);
+    assert.deepEqual(JSON.parse(readFileSync((await select()).request, 'utf8')).jobs, [jobs[3]]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a run with nothing left to do opens no reader', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
@@ -368,7 +412,8 @@ test('find_next chooses the owner\'s next footage with no timed segments, leavin
     assert.deepEqual(settledKeys(root, 86_400_000).sort(), [heard, failedNow].sort(), 'heard and lately failed are settled; an old failure is tried again');
     assert.deepEqual(settledKeys(join(root, 'missing'), 1), []);
     const query = untimedFootageQuery({ ...ROWS, segment: { ...ROWS.segment, words: 'word_timings' } }, 7, [heard]);
-    assert.match(query.sql, /from public\.things t where t\.kind = 'footage'/);
+    assert.match(query.sql, /from public\.things t\s+where t\.kind = 'footage'/);
+    assert.match(query.sql, /not exists \(\s+select 1 from public\.things damaged where damaged\.identity = t\.identity/);
     assert.match(query.sql, /substr\(t\.identity, 4, 16\) <> all\(\$3::text\[\]\)/);
     assert.match(query.sql, /t\.identity not in \(select media from lines where media is not null and line_kind = \$2 and word_timings is not null and word_timings not in \('', '\[\]'\)\)/);
     assert.deepEqual(query.params, [query.params[0], 'own recording', [heard], 7]);
