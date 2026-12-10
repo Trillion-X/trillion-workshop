@@ -39404,9 +39404,18 @@
    "package": "live-namespace",
    "paths": [
     "do-work/build-the-placed-program.mjs",
-    "do-work/kept-bytes-on-this-computer.mjs"
+    "do-work/kept-bytes-on-this-computer.mjs",
+    "do-work/local-identity-cache.mjs"
    ],
    "at": "/opt/live-namespace"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs",
+    "read-data/sql-here.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:merge-edits-by-replaying-their-plans": [],

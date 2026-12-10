@@ -3,12 +3,15 @@
 // reason, never a silent reorder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { applyEditOperations } from '../do-work/prepare-revision.mjs';
 import { deriveEdit, placeOf, plansAgainstEachOther, replayPlans } from '../do-work/replay-plans.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+
+const CONTENT_IDENTITY = fileURLToPath(new URL('../../content-identity/read-data', import.meta.url));
 
 function folder(t) {
   const at = mkdtempSync(join(tmpdir(), 'replay-plans-'));
@@ -129,4 +132,35 @@ test('a plan that takes out a word the person said, which their cited words do n
   const plan = { ...asked('try/so', [{ op: 'remove-narration-range', row: 1, from: 3.95, to: 4.35, why: 'A reviewer found it unneeded.' }], ['narration 1']), words_folder: at };
   const got = replayPlans({ base, plans: [plan], out: join(at, 'out') });
   assert.match(got.conflict, /The plan of try\/so does not apply to the base edit: The batch removes words the person said .*"so" at 11 s/);
+});
+
+// Measured Dec 9 2026: the replay drew the captions in both orders, 43 s and 45 s of an 88 s replay. A request drawn once is
+// copied for the other order, not drawn again, and the edit is the same either way.
+test('a captions request drawn by the forward order is not drawn again for the reverse order, and each order holds its own drawn files', t => {
+  const at = folder(t), base = baseEdit(at), draws = join(at, 'draws.log');
+  const entry = join(at, 'workshop/tools/render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py');
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(entry, `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(CONTENT_IDENTITY)})\nfrom made_from import identity_of_bytes, record_made_from\ntext = sys.stdin.read()\nreq = json.loads(text)\nopen(${JSON.stringify(draws)}, "a").write("x")\nos.makedirs(req["out"], exist_ok=True)\n` +
+    'open(os.path.join(req["out"], "overlay.mov"), "w").write("drawn " + str(len(req["spec"]["events"])))\n' +
+    'record_made_from(os.path.join(req["out"], "overlay.mov"), tool="tool:render-a-motion-graphics-overlay", recipe=identity_of_bytes(text.encode()))\n' +
+    'print(json.dumps({"result": {"id": req["spec"]["id"], "overlay": os.path.join(req["out"], "overlay.mov")}}))\n');
+  const request = join(at, 'overlay-request.json');
+  const line = { id: 'cap', type: 'boxed_words', text: 'Do you swing hard', center_x: 540, times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2 };
+  writeFileSync(request, JSON.stringify({ assets: at, root: at, settings: {}, spec: { id: 'v25', duration_s: 7.5, events: [line] } }));
+  const captions = { workshop: join(at, 'workshop'), request, request_identity: makeHashCodeHexFromBytes(readFileSync(request)) };
+  const plans = [
+    asked('try/captions', [{ op: 'replace-overlay', overlay: 0, captions, why: 'The hook words changed.' }], ['overlay 0']),
+    asked('try/framing', [framing], ['span 03']),
+  ];
+  const got = replayPlans({ base, plans, out: join(at, 'out') });
+  assert.equal(got.conflict, undefined, got.conflict);
+  assert.equal(readFileSync(draws, 'utf8'), 'x', 'the renderer ran once for the two orders');
+  assert.equal(got.edl.video_overlays[0].source_path, join(at, 'out/forward/overlay-0/drawn/overlay.mov'));
+  assert.equal(readFileSync(join(at, 'out/reverse/overlay-1/drawn/overlay.mov'), 'utf8'), 'drawn 1');
+  assert.match(readFileSync(join(at, 'out/reverse/overlay-1/overlay-stdout.txt'), 'utf8'), /out\/reverse\/overlay-1\/drawn\/overlay\.mov/);
+  // The captions are drawn inside the edit's safe zone, so a request is the same only when the zone is: with a zone plan the
+  // forward order (captions before the zone) draws without it and the reverse order (zone first) draws within it, two requests.
+  const other = replayPlans({ base, plans: [asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }], ['field safe_zone']), ...plans], out: join(at, 'second') });
+  assert.equal(other.conflict, undefined, other.conflict);
+  assert.equal(readFileSync(draws, 'utf8'), 'xxx', 'two requests that differ are two draws, each drawn once');
 });
