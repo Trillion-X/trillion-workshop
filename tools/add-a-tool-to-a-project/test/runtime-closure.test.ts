@@ -215,6 +215,16 @@ test('a fresh selected dependency cannot replace its pinned static module with a
   assert.deepEqual(bad.added, []);
   assert.ok(bad.refused.some(one => one.why === 'import-target-missing' && one.missing_files?.includes('tools/helper/do-work/answer.js')), JSON.stringify(bad.refused));
   assert.equal(existsSync(join(rejected, 'where-each-tool-comes-from.json')), false);
+  const held = emptyProject();
+  const first = await add({project: held, tool: 'helper', from: registry, prepare: false});
+  assert.deepEqual(first.refused, []);
+  const heldRecord = join(held, 'where-each-tool-comes-from.json');
+  const heldBefore = readFileSync(heldRecord, 'utf8');
+  const heldBad = await add({project: held, tool: 'root', from: registry, prepare: false});
+  assert.deepEqual(heldBad.added, []);
+  assert.ok(heldBad.refused.some(one => one.why === 'import-target-missing' && one.missing_files?.includes('tools/helper/do-work/answer.js')), JSON.stringify(heldBad.refused));
+  assert.equal(readFileSync(heldRecord, 'utf8'), heldBefore);
+  assert.equal(existsSync(join(held, 'root')), false);
   select([...paths, 'do-work/answer.js']);
   const accepted = emptyProject();
   const input = {project: accepted, tool: 'root', from: registry, prepare: false};
