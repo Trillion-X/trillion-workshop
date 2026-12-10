@@ -313,8 +313,28 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   const ask = hearing.ask ?? askDatabase;
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
+  // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
+  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is
+  // kept by its head. Nothing is read again per page view.
+  let linesRead = null;
+  const versionsOfHead = new Map();
+  const VERSION_CHOICES = 80;
+  const readLines = () => (linesRead ??= ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [`project_folder:${piece}`]).catch(error => { linesRead = null; throw error; }));
+  const readLineVersions = head => {
+    if (!versionsOfHead.has(head)) {
+      versionsOfHead.set(head, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${piece}`, head]).catch(error => { versionsOfHead.delete(head); throw error; }));
+      if (versionsOfHead.size > 64) versionsOfHead.delete(versionsOfHead.keys().next().value);
+    }
+    return versionsOfHead.get(head);
+  };
+  /** A ref of the piece moved or was made: the lines are read again on the next ask, and every open page is told. */
+  const linesChanged = () => {
+    linesRead = null;
+    for (const line of lines.values()) tell(line, 'choices', { at: new Date().toISOString() });
+  };
   /** Every open line is read once: what moved while nothing was listening is found now. */
   const catchUp = async () => {
+    linesChanged();
     const top = Number((await hearing.ask(database, 'select coalesce(max(position), 0) as top from row_changes', []))[0]?.top ?? 0);
     heard = Math.max(heard, top);
     await Promise.all([...lines.keys()].map(name => follow(name, null)));
@@ -326,6 +346,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       "select position, after->>'key' as ref from row_changes where position > $1 and table_name = 'statements' and after->>'place' = 'refs' and after->>'source' like $2 order by position",
       [Math.max(0, Math.min(heard, position) - OUT_OF_ORDER_WINDOW), `ref:project_folder:${piece}#%`]);
     heard = Math.max(heard, position, ...rows.map(row => Number(row.position)));
+    if (rows.length > 0) linesChanged();
     await Promise.all([...new Set(rows.map(row => row.ref))].filter(name => lines.has(name)).map(name => follow(name, null)));
   };
   const listener = hearing.listen
@@ -343,12 +364,14 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(JSON.stringify(state.plan));
       } else if (url.pathname === '/versions.json') {
-        // What a person can choose to play: every line (ref) of the piece and its saved versions, newest first.
-        const thing = `project_folder:${piece}`;
-        const refs = await ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [thing]);
-        const versions = await ask(database, "select id, generation, note->>'editorial_version' as label, made_by, made_at from versions where thing = $1 order by made_at desc limit 80", [thing]);
+        // What a person can choose to play: every line (ref) of the piece, and the versions of the line the page is on
+        // (a ref name, or a version id whose own history is listed), newest first.
+        const refs = await readLines();
+        const shown = refOf(url);
+        const head = /^1f:[0-9a-f]{64}$/.test(shown) ? shown : refs.find(line => line.ref === shown)?.head ?? null;
+        const versions = head === null ? [] : await readLineVersions(head);
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify({ refs, versions }));
+        response.end(JSON.stringify({ refs, line: shown, versions }));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));

@@ -175,20 +175,41 @@
     await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
     if (playing) main.play().catch(() => {});
     describe();
+    showChoices();
     window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
   });
 
-  // Choose what to play: a line (a ref, which follows its head) or one saved version. Choosing opens the page on it.
-  const choices = await (await fetch('/versions.json')).json();
+  // Choose what to play: a line (a ref, which follows its head) or one saved version of the line being played. Choosing opens
+  // the page on it. The lists are filled without holding up the player, a failed read says so and is tried again, and the
+  // server says when a ref moves (event "choices") so the lists are read again then.
   const refsSelect = $('refs'), versionsSelect = $('versions');
-  const current = refName || 'main';
   const open = value => { location.search = value === 'main' ? '' : `?ref=${encodeURIComponent(value)}`; };
   const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  for (const item of choices.refs) refsSelect.append(make('option', { value: item.ref, selected: item.ref === current, textContent: `${item.ref}${item.label ? ` (${item.label})` : ''}` }));
-  versionsSelect.append(make('option', { value: '', textContent: 'Pick a version', disabled: true, selected: !choices.versions.some(item => item.id === current) }));
-  for (const item of choices.versions) versionsSelect.append(make('option', { value: item.id, selected: item.id === current, textContent: `${item.label ?? `version ${item.generation}`} · ${when(item.made_at)}` }));
+  let choicesAsked = 0, choicesRetry = null;
+  async function showChoices() {
+    const asked = ++choicesAsked;
+    clearTimeout(choicesRetry);
+    try {
+      const response = await fetch(at('/versions.json'));
+      if (!response.ok) throw new Error(`the server answered ${response.status}`);
+      const choices = await response.json();
+      if (asked !== choicesAsked) return;
+      const onLine = choices.refs.some(item => item.ref === (refName || 'main'));
+      refsSelect.replaceChildren(...(onLine ? [] : [make('option', { value: '', textContent: 'One saved version', disabled: true, selected: true })]),
+        ...choices.refs.map(item => make('option', { value: item.ref, selected: item.ref === (refName || 'main'), textContent: `${item.ref}${item.label ? ` (${item.label})` : ''}` })));
+      versionsSelect.replaceChildren(...choices.versions.map(item => make('option', { value: item.id, selected: item.id === plan.head, textContent: `${item.label ?? `version ${item.generation}`} \u00b7 ${when(item.made_at)}` })));
+    } catch (error) {
+      if (asked !== choicesAsked) return;
+      const failed = text => make('option', { value: '', textContent: text, disabled: true, selected: true });
+      refsSelect.replaceChildren(failed('Could not read the lines, trying again'));
+      versionsSelect.replaceChildren(failed('Could not read the versions, trying again'));
+      choicesRetry = setTimeout(showChoices, 2000);
+    }
+  }
   refsSelect.addEventListener('change', () => open(refsSelect.value));
   versionsSelect.addEventListener('change', () => open(versionsSelect.value));
+  events.addEventListener('choices', showChoices);
+  showChoices();
 
   playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });

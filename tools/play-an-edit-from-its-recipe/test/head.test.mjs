@@ -186,25 +186,51 @@ test('the row listener listens again after the connection is lost, and says when
   assert.throws(() => listenForRows({ database: 'a b' }, start), /Name the database/);
 });
 
-test('the page can list every line and saved version of the piece, and a version id opens as its own line', async () => {
+test('the page lists every line of the piece and the versions of the line it is on, kept until a ref moves, and a version id opens as its own line', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-pick-'));
+  const asked = [];
+  let lines = [{ ref: 'main', head: hex('a'), generation: 21, label: 'v30' }, { ref: 'try/v31-federer', head: hex('b'), generation: 22, label: null }];
+  let notify = null;
   const reads = {
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: ref.startsWith('1f:') ? ref : hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
     ask: async (database, sql, params) => {
-      assert.deepEqual(params, ['project_folder:p']);
-      return /from ref_heads/.test(sql)
-        ? [{ ref: 'main', head: hex('a'), generation: 21, label: 'v30' }, { ref: 'try/ming-opening', head: hex('b'), generation: 5, label: null }]
-        : [{ id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T22:00:00Z' }, { id: hex('c'), generation: 20, label: 'v28', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }];
+      if (/max\(position\)/.test(sql)) return [{ top: 5 }];
+      if (/from row_changes/.test(sql)) return [{ position: 6, ref: 'try/v31-gap' }];
+      asked.push({ sql, params });
+      if (/from ref_heads/.test(sql)) return lines;
+      assert.deepEqual(params, ['project_folder:p', params[1]]);
+      return params[1] === hex('b')
+        ? [{ id: hex('b'), generation: 22, label: null, made_by: 'x', made_at: '2026-12-09T22:00:00Z' }, { id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }]
+        : [{ id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }];
     },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  const choicesAt = async query => (await (await fetch(`${url}versions.json${query}`)).json());
   try {
-    const choices = await (await fetch(`${url}versions.json`)).json();
-    assert.deepEqual(choices.refs.map(item => item.ref), ['main', 'try/ming-opening']);
-    assert.deepEqual(choices.versions.map(item => item.label), ['v30', 'v28']);
+    const main = await choicesAt('');
+    assert.deepEqual(main.refs.map(item => item.ref), ['main', 'try/v31-federer']);
+    assert.deepEqual(main.versions.map(item => item.label), ['v30']);
+    const federer = await choicesAt(`?ref=${encodeURIComponent('try/v31-federer')}`);
+    assert.deepEqual(federer.versions.map(item => item.id), [hex('b'), hex('a')]);
+    assert.equal((await choicesAt(`?ref=${encodeURIComponent(hex('b'))}`)).versions.length, 2);
+    assert.deepEqual((await choicesAt('?ref=no/such/line')).versions, []);
+    await choicesAt('');
+    assert.equal(asked.filter(item => /from ref_heads/.test(item.sql)).length, 1, 'the lines are read once until a ref moves');
+    assert.equal(asked.filter(item => /recursive/.test(item.sql)).length, 2, 'each head\'s versions are read once');
+    // A ref of the piece moves: every open page is told, and the lines are read again.
+    const events = await fetch(`${url}events`);
+    const reader = events.body.getReader();
+    await reader.read();
+    lines = [...lines, { ref: 'try/v31-gap', head: hex('c'), generation: 23, label: null }];
+    await notify(6);
+    const heard = new TextDecoder().decode((await reader.read()).value);
+    assert.match(heard, /event: choices/);
+    assert.deepEqual((await choicesAt('')).refs.map(item => item.ref), ['main', 'try/v31-federer', 'try/v31-gap']);
+    await reader.cancel();
     assert.equal((await (await fetch(`${url}plan.json?ref=${encodeURIComponent(hex('c'))}`)).json()).head, hex('c'));
   } finally { server.closeAllConnections(); server.close(); }
 });
