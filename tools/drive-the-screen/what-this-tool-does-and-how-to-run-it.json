@@ -743,7 +743,7 @@
         "listed_on": "2026-10-19T00:00:00Z",
         "label": "Click on this Mac's screen",
         "job": "Do one thing in a named app on the person's Mac: bring it to the front, click a thing found by its accessibility label or role (or a point from a fresh look), type text or press a key, with a screen capture identity before and after. Never in System Settings' Privacy & Security, a password field, a payment confirmation or the Mac's authentication sheets.",
-        "description": "Runs on the person's own Mac under the app that runs tools there, with that app's own Accessibility and Screen Recording permissions (a run whose parent is not the app is refused). `action` is open (bring the named running app to the front), click (needs `target`), type (`text`, after clicking `target` when given) or press_key (`keys` such as cmd+s or return). `target` is a label, { match: { label | role | title | description | value | identifier | text } }, or { at: { x, y } } in global points from a fresh look, which resolves to the smallest element under the point. Each run observes the app, finds the target, judges it against a hard deny list, acts, observes again and says what changed; `captures` holds the BLAKE3 identity of a screen capture before and after. The deny list has no switch: a click, key or text in System Settings' Privacy & Security panes, into a password, passcode or passkey field, on a payment confirmation, or into the Mac's authentication sheets (SecurityAgent, coreautha) is refused before anything is done, a rehearsal (dry_run) too, and the refusal names its rule in `refused_by_rule`. Without the Mac permission it answers the permission it needs (`permission`: ax_trusted or screen_capture) and does nothing.",
+        "description": "Runs on the person's own Mac under the app that runs tools there, with that app's own Accessibility and Screen Recording permissions (a run whose parent is not the app is refused). `action` is open (bring the named running app to the front; with `url`, an http or https address, open it in that app first), click (needs `target`), type (`text`, after clicking `target` when given) or press_key (`keys` such as cmd+s or return). `target` is a label, { match: { label | role | title | description | value | identifier | text } }, or { at: { x, y } } in global points from a fresh look, which resolves to the smallest element under the point. Each run observes the app, finds the target, judges it against a hard deny list, acts, observes again and says what changed; `captures` holds the BLAKE3 identity of a screen capture before and after. The deny list has no switch: a click, key or text in System Settings' Privacy & Security panes, into a password, passcode or passkey field, on a payment confirmation, or into the Mac's authentication sheets (SecurityAgent, coreautha) is refused before anything is done, a rehearsal (dry_run) too, and the refusal names its rule in `refused_by_rule`. Without the Mac permission it answers the permission it needs (`permission`: ax_trusted or screen_capture) and does nothing.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -752,7 +752,7 @@
             "app"
           ],
           "properties": {
-            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder","open-links-in-their-apps"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}},"open-links-in-their-apps":{"type":"object","description":"Open a web or meeting link in the app this Mac opens that kind of link with.","required":[],"properties":{}}}},
             "action": {
               "type": "string",
               "enum": [
@@ -785,6 +785,10 @@
             "dry_run": {
               "type": "boolean",
               "description": "Find and judge the target, do nothing"
+            },
+            "url": {
+              "type": "string",
+              "description": "With action open: an http or https address to open in the app first, as the Mac's own open -a does. A rehearsal opens nothing."
             },
             "settings_folder": {
               "type": "string",
@@ -840,7 +844,8 @@
             "see-the-screen",
             "read-the-screen-text",
             "drive-the-screen",
-            "change-a-folder"
+            "change-a-folder",
+            "open-links-in-their-apps"
           ],
           "max_run_ms": 120000,
           "workdir": "/opt/drive-the-screen",
