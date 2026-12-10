@@ -793,7 +793,10 @@ def match(job):
       {"name": "footwork", "channels": ["approach", ...]} the scorecard channels named, closest first (each channel's
                                                          rank among the admitted partners, summed: no units to weigh)
     When a clip carries a playing hand or a forehand side, its swing must read as the movement (its measured
-    stroke_side.py reading), and so must each partner's. Each pair says its choice and which orderings it tops."""
+    stroke_side.py reading), and so must each partner's; a person's stroke mark inside a target's swing is its stroke.
+    Each pair says its choice and which orderings it tops."""
+    sys.path.insert(0, HERE)
+    import stroke_side
     t_index, r_index = (os.path.join(job["work"], f"{s}-index") for s in ("targets", "references"))
     refs_by_src = {os.path.realpath(c["path"]): c for c in job["references"]}
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
@@ -833,6 +836,8 @@ def match(job):
             except RuntimeError as unmeasured:   # its recording could not be read in measure: that swing waits for
                 refused.append({"target": k, "window": w, "reason": str(unmeasured)})  # the next run, the batch goes on
                 continue
+            # a person's word of the stroke (a stroke-mark row) is the stroke of the swing it falls in, over both readings
+            side_check = stroke_side.marked(side_check, window, (job.get("stroke_marks") or {}).get(clip.get("identity")))
             if side_check["stroke"] != job.get("movement"):
                 refused.append({"target": k, "window": w, "reason": f"the swing reads as {side_check['stroke'] or 'unclear'}",
                                 "stroke_side": side_check, "class_check": got.get("class_check")})
@@ -1950,6 +1955,7 @@ def prepare(spec):
         return out
     settings = {k: v for k, v in spec.items() if k not in ("models", "targets", "references", "target_people", "reference_people")}
     job = {**settings, "work": work, "models": models, "call": call, "contact_marks": measured_facts.marks_of(rows),
+           "stroke_marks": measured_facts.stroke_marks_of(rows),
            "model_identities": {m["name"]: m["identity"] for m in spec["models"]},
            "targets": clips(spec["targets"], spec.get("target_people") or [], "target"),
            "references": clips(spec["references"], spec.get("reference_people") or [], "reference")}
