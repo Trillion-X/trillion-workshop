@@ -34,7 +34,7 @@ import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
 import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
-import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
+import { createStageHashSession, markStage, reusable, stageBinding, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { placementZone } from './safe-zone.mjs';
@@ -274,7 +274,7 @@ function ff(ffArgs0, stage) {
   }
   // Invalidate the sidecar first, so a run that fails midway cannot leave a sidecar vouching for a clobbered output.
   if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
   try {
     execFileSync('ffmpeg', fullArgs, { encoding: 'utf8' });
@@ -283,7 +283,7 @@ function ff(ffArgs0, stage) {
   } finally {
     stepTook(stage, startedMs);
   }
-  if (sidecarOk) markStage(out, identity);
+  if (sidecarOk) markStage(out, binding);
   if (kept) toSegmentStore(out, fullArgs);
 }
 
@@ -336,12 +336,12 @@ async function ffAsync(ffArgs0, stage) {
     }
   }
   if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
   const made = await spawned('ffmpeg', fullArgs);
   stepTook(stage, startedMs);
   if (made.code !== 0) throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${made.said.slice(-400)}`);
-  if (sidecarOk) markStage(out, identity);
+  if (sidecarOk) markStage(out, binding);
   if (kept) toSegmentStore(out, fullArgs);
 }
 /** The held renders, SEGMENTS_AT_ONCE at a time; every one is run, then the first failure (in spine order) is thrown. */

@@ -5377,7 +5377,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -5544,7 +5545,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -10243,6 +10245,7 @@
     "do-work/rendercheck/checks/exits.py",
     "do-work/rendercheck/checks/face.py",
     "do-work/rendercheck/checks/filler_words.py",
+    "do-work/rendercheck/checks/final_words.py",
     "do-work/rendercheck/checks/held_face.py",
     "do-work/rendercheck/checks/in_frame.py",
     "do-work/rendercheck/checks/info_added.py",
@@ -10287,7 +10290,12 @@
     "do-work/rendercheck/shown.py",
     "do-work/rendercheck/spans.py",
     "do-work/rendercheck/stamp.py",
+<<<<<<< HEAD
     "do-work/rendercheck/vision_landmarks.py"
+=======
+    "do-work/rendercheck/vision_landmarks.py",
+    "do-work/words_against_script.py"
+>>>>>>> origin/main
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -17730,7 +17738,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -19835,7 +19844,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -35511,7 +35521,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36017,7 +36028,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36218,7 +36230,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36419,7 +36432,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -36620,7 +36634,8 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs"
+    "read-data/identity.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -37942,7 +37957,8 @@
     "do-work/cut_timeline.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
-    "do-work/same_recording.py"
+    "do-work/same_recording.py",
+    "do-work/words_against_script.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -76136,7 +76152,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/made-from.mjs"
    ],
    "at": "/opt/content-identity"
   },

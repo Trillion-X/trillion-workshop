@@ -14,7 +14,9 @@ import { jsonDigest, prepare, Refused } from './continue-cut.mjs';
 import { makeHashCodeHexFromBytes, makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
 import { declaredFramesPerSecond } from '../../media-composition/do-work/edit-cuts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
-import { dryRunDiff, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
+import { dryRunDiff, namedFiles, pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
+import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
+import { accountCommandHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
 
 const HASH = /^[a-f0-9]{64}$/;
 const IDENTITY = /^1f:[a-f0-9]{64}$/;
@@ -411,6 +413,7 @@ function drawCaptions(edl, captions, index, context, part = null) {
   try { answer = JSON.parse((ran.stdout ?? '').trim().split('\n').pop()); } catch { /* refused below */ }
   if (ran.status !== 0 || !answer?.result?.overlay) refuse(`${label}: the overlay render failed (exit ${ran.status}): ${answer?.error ?? (ran.stderr ?? '').slice(-300)}`);
   const overlay = pinnedFile(answer.result.overlay, identityOfFile(answer.result.overlay), `${label} result`);
+  if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
 }
 
@@ -1065,6 +1068,44 @@ export function relayRoom(edl, { wordsFolder } = {}) {
 }
 
 /**
+ * Whether the person's Files holds these bytes, asked through their account command on this computer (tool:your-files find_file):
+ * true or false; a Files that cannot be asked refuses, naming the identity, so a source is never let in on a guess.
+ */
+export function filesHoldsHere(identity, command = accountCommandHere()) {
+  const asked = JSON.stringify({ tool: 'tool:your-files', call: { name: 'find_file', arguments: { name_or_identity: identity } } });
+  const ran = spawnSync(command, ['run-an-engine-operation', 'tools:run', asked], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 120_000 });
+  const said = ran.stdout ?? '';
+  let answer = null;
+  try { answer = JSON.parse(said.slice(said.indexOf('{'))); } catch { /* refused below */ }
+  const found = answer?.result?.structuredContent;
+  if (Array.isArray(found?.names) && found.identity === identity) return true;
+  if (found?.code === 'namespace_not_found') return false;
+  refuse(`Files could not be asked whether it holds ${identity}: ${(ran.stderr || said).trim().slice(-300) || `exit ${ran.status}`}`);
+}
+
+/**
+ * Every file the revised edit names that the prior edit did not is either made by a tool (its made-from record, written beside it
+ * when it was made, is valid for its bytes) or an original Files holds; any other is refused here, by name, when it is brought in,
+ * not later when the version is kept (Brian, Dec 9 2026: nobody declares what made a file). Returns the files brought in.
+ */
+export function refuseUnrecordedSources(baseEdl, edl, resolveFile, held = filesHoldsHere) {
+  const local = entries => entries.filter(([, path]) => path && !/^https?:\/\//.test(path));
+  const before = new Set(local(namedFiles(baseEdl, resolveFile)).map(([, path]) => resolve(path)));
+  const brought = new Map();
+  for (const [name, path] of local(namedFiles(edl, resolveFile))) {
+    if (!before.has(resolve(path)) && !brought.has(resolve(path))) brought.set(resolve(path), name);
+  }
+  const loose = [];
+  for (const [path, name] of brought) {
+    const identity = identityOfFile(path);
+    if (readMadeFrom(path, identity)) continue;
+    if (!held(identity)) loose.push(`${name} (${identity})`);
+  }
+  if (loose.length) refuse(`${loose.join(', ')}: neither made by a tool (no valid made-from record beside it) nor an original in Files. Make it with the tool that does that job, or keep it in Files as an original; nothing was applied.`);
+  return [...brought.keys()];
+}
+
+/**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
  * render?: {workshop, limits, final?}, words_folder?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
@@ -1076,7 +1117,7 @@ export function relayRoom(edl, { wordsFolder } = {}) {
  * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
  * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false, heldInFiles = filesHoldsHere }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
@@ -1112,6 +1153,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
+    if (!dryRun) refuseUnrecordedSources(baseEdl, applied.edl, pathResolver(operations.base.edl, process.cwd()), heldInFiles);
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;
