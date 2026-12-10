@@ -1,6 +1,17 @@
 {
   "steps": [
     {
+      "id": "locked-node-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
       "id": "recognizer-package-dependency-regression",
       "run": [
         "node",
@@ -10,6 +21,16 @@
         "tools/know-who-is-in-this/test/know-who-is-in-this.test.mjs"
       ],
       "seconds": 60
+    },
+    {
+      "id": "declared-python-test-environment",
+      "run": [
+        "node",
+        "test-helpers/python-environment.mjs",
+        "setup",
+        "default"
+      ],
+      "seconds": 180
     },
     {
       "id": "recognizer-suite",
