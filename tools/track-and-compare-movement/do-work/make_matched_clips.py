@@ -1100,7 +1100,8 @@ def render(job):
     for pair in pairs:
         base = os.path.join(folder, clip_name(job, pair)[:-4])
         formats = [f["id"] for f in variants["formats"]]
-        if all(os.path.exists(f"{base}.{fid}.mp4") and made_as_graded(job, base, fid) for fid in formats):
+        if all(os.path.exists(f"{base}.{fid}.mp4") and made_as_graded(job, base, fid) and made_with_the_marks(job, pair, base, fid)
+               for fid in formats):
             made += [already_made(pair, base, fmt) for fmt in variants["formats"]]
             continue
         steps = {}
@@ -1180,6 +1181,26 @@ def made_as_graded(job, base, fid):
         return True
     kept = f"{base}.{fid}.made.json"
     return os.path.exists(kept) and bool(((read(kept).get("steps") or {}).get("grade") or {}).get("graded"))
+
+
+def made_with_the_marks(job, pair, base, fid):
+    """A clip made before is reused only when each side's contact it was made with is the person's mark now inside that
+    side's swing, if one is (Dec 9 2026: a contact mark kept after a clip was refused on contact-in-sync never reached it;
+    the next run reused the clip made from the sound). A clip with no made record, or sides with no mark, keeps reuse."""
+    kept = f"{base}.{fid}.made.json"
+    if not os.path.exists(kept):
+        return True
+    made = (read(kept).get("steps") or {}).get("contact") or {}
+    sides = (("target", "targets", pair.get("target_t")), ("reference", "references", pair.get("reference_t")))
+    for name, side, span in sides:
+        clip = by_key(job, side).get(pair[name])
+        if not clip or not span:
+            continue
+        marks = [float(m) for m in (job.get("contact_marks") or {}).get(clip.get("identity"), []) if span[0] <= float(m) <= span[1]]
+        used = made.get(name) or {}
+        if marks and not (used.get("source") == "mark" and any(abs(float(used.get("time", -1)) - m) < 1e-6 for m in marks)):
+            return False
+    return True
 
 
 def already_made(pair, base, fmt):
