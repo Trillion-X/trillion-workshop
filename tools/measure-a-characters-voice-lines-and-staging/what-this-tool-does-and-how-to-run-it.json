@@ -18,6 +18,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -392,6 +393,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -492,6 +494,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "ids": {
               "type": "array",
               "items": {
@@ -602,6 +605,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -715,6 +719,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -844,6 +849,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -963,6 +969,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."

@@ -25,7 +25,9 @@
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-the-print-system"],"properties":{"use-the-print-system":{"type":"object","description":"See this Mac's printers and send them print jobs.","required":[],"properties":{}}}}
+          }
         },
         "output_schema": {
           "type": "object",
@@ -130,6 +132,7 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-the-print-system"],"properties":{"use-the-print-system":{"type":"object","description":"See this Mac's printers and send them print jobs.","required":[],"properties":{}}}},
             "file": {
               "type": "string",
               "minLength": 1

@@ -39,6 +39,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","change-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "app": {
               "type": "string",
               "description": "The running app to read (its name or bundle id); the app in front when left out."
@@ -204,6 +205,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","change-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "target": {
               "description": "What to find on the screen: a label string, or { match: { label|role|title|description|value|identifier|text: a string or { equals | contains | starts_with | regex } }, source?: ax or ocr, nth? }. Never coordinates.",
               "oneOf": [
@@ -388,6 +390,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "action": {
               "type": "string",
               "description": "An action id from tool:screen-actions."
@@ -749,6 +752,7 @@
             "app"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["see-the-screen","read-the-screen-text","drive-the-screen","change-a-folder"],"properties":{"see-the-screen":{"type":"object","description":"Take a picture of what this Mac's screens show.","required":[],"properties":{}},"read-the-screen-text":{"type":"object","description":"Read the words the apps on this Mac's screens show and where each one is, without taking a picture.","required":[],"properties":{}},"drive-the-screen":{"type":"object","description":"Move the pointer, click, scroll and press keys on this Mac's screens, in any app.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "action": {
               "type": "string",
               "enum": [

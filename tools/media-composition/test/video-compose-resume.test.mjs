@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { markStage, reusable, stageIdentity } from '../do-work/stage-reuse.mjs';
+import { markStage, reusable, stageBinding, stageIdentity } from '../do-work/stage-reuse.mjs';
 
 const scratch = tmpdir();
 
@@ -15,7 +15,7 @@ test('a resumed stage is reused only when its sidecar matches the exact args and
   writeFileSync(input, 'alpha');
   writeFileSync(out, 'OUTPUT BYTES');
   const argsA = ['-i', input, '-c', 'copy', out];
-  markStage(out, stageIdentity(argsA));
+  markStage(out, stageBinding(argsA));
 
   // (a) same args, same inputs: reusable.
   assert.equal(reusable(out, argsA), true);
@@ -40,7 +40,7 @@ test('a concat stage binds the bytes it names, so a rebuilt clip invalidates dow
   writeFileSync(clip, 'AAAA'); writeFileSync(out, 'old spine');
   writeFileSync(list, "file 'changed clip.mp4'\n");
   const args = ['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out];
-  markStage(out, stageIdentity(args)); assert.equal(reusable(out, args), true);
+  markStage(out, stageBinding(args)); assert.equal(reusable(out, args), true);
   writeFileSync(clip, 'BBBB');
   assert.equal(reusable(out, args), false, 'the unchanged list cannot qualify a rebuilt source clip');
   writeFileSync(list, "file 'unclosed\n");

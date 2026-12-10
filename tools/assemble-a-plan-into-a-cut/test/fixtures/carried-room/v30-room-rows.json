@@ -1,0 +1,822 @@
+{
+"length_s": 33.5,
+"rows": [
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 23.7917,
+"in": 10.51,
+"out": 11.21,
+"name": "room bridge at 30.692 s, from C2979, piece 1 of 11",
+"audio_filters": "volume=30.231dB,afade=t=in:d=0.15:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 10.51,
+"out": 11.21
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 24.4117,
+"in": 56.88,
+"out": 57.55,
+"name": "room bridge at 30.692 s, from C2979, piece 2 of 11",
+"audio_filters": "volume=28.971dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 56.88,
+"out": 57.55
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 25.0017,
+"in": 188.19,
+"out": 188.85,
+"name": "room bridge at 30.692 s, from C2979, piece 3 of 11",
+"audio_filters": "volume=27.661dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 188.19,
+"out": 188.85
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 25.5817,
+"in": 0,
+"out": 0.59,
+"name": "room bridge at 30.692 s, from C2979, piece 4 of 11",
+"audio_filters": "volume=27.411dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 0,
+"out": 0.59
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 26.0917,
+"in": 76.76,
+"out": 77.31,
+"name": "room bridge at 30.692 s, from C2979, piece 5 of 11",
+"audio_filters": "volume=28.591dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 76.76,
+"out": 77.31
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 26.5617,
+"in": 33.71,
+"out": 34.24,
+"name": "room bridge at 30.692 s, from C2979, piece 6 of 11",
+"audio_filters": "volume=29.921dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 33.71,
+"out": 34.24
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 27.0117,
+"in": 70.11,
+"out": 70.64,
+"name": "room bridge at 30.692 s, from C2979, piece 7 of 11",
+"audio_filters": "volume=29.691dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 70.11,
+"out": 70.64
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 27.4617,
+"in": 72.6,
+"out": 73.12,
+"name": "room bridge at 30.692 s, from C2979, piece 8 of 11",
+"audio_filters": "volume=28.981dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 72.6,
+"out": 73.12
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 27.9017,
+"in": 47.05,
+"out": 47.57,
+"name": "room bridge at 30.692 s, from C2979, piece 9 of 11",
+"audio_filters": "volume=28.071dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 47.05,
+"out": 47.57
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 28.3417,
+"in": 184.87,
+"out": 185.36,
+"name": "room bridge at 30.692 s, from C2979, piece 10 of 11",
+"audio_filters": "volume=25.221dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 184.87,
+"out": 185.36
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 28.7517,
+"in": 7.31,
+"out": 7.55,
+"name": "room bridge at 30.692 s, from C2979, piece 11 of 11",
+"audio_filters": "volume=29.501dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.18:d=0.06:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 7.31,
+"out": 7.55
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 0,
+"in": 10.51,
+"out": 11.21,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 1 of 31",
+"audio_filters": "volume=28.544dB,afade=t=in:d=0.04:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 10.51,
+"out": 11.21
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 0.62,
+"in": 56.88,
+"out": 57.55,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 2 of 31",
+"audio_filters": "volume=27.284dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 56.88,
+"out": 57.55
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 1.21,
+"in": 188.19,
+"out": 188.85,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 3 of 31",
+"audio_filters": "volume=25.974dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 188.19,
+"out": 188.85
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 1.79,
+"in": 0,
+"out": 0.59,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 4 of 31",
+"audio_filters": "volume=25.724dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 0,
+"out": 0.59
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 2.3,
+"in": 76.76,
+"out": 77.31,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 5 of 31",
+"audio_filters": "volume=26.904dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 76.76,
+"out": 77.31
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 2.77,
+"in": 33.71,
+"out": 34.24,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 6 of 31",
+"audio_filters": "volume=28.234dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 33.71,
+"out": 34.24
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 3.22,
+"in": 70.11,
+"out": 70.64,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 7 of 31",
+"audio_filters": "volume=28.004dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 70.11,
+"out": 70.64
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 3.67,
+"in": 72.6,
+"out": 73.12,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 8 of 31",
+"audio_filters": "volume=27.294dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 72.6,
+"out": 73.12
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 4.11,
+"in": 47.05,
+"out": 47.57,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 9 of 31",
+"audio_filters": "volume=26.384dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 47.05,
+"out": 47.57
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 4.55,
+"in": 184.87,
+"out": 185.36,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 10 of 31",
+"audio_filters": "volume=23.534dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 184.87,
+"out": 185.36
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 4.96,
+"in": 7.31,
+"out": 7.8,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 11 of 31",
+"audio_filters": "volume=27.814dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 7.31,
+"out": 7.8
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 5.37,
+"in": 60.19,
+"out": 60.67,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 12 of 31",
+"audio_filters": "volume=27.894dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 60.19,
+"out": 60.67
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 5.77,
+"in": 43.71,
+"out": 44.19,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 13 of 31",
+"audio_filters": "volume=28.524dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 43.71,
+"out": 44.19
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 6.17,
+"in": 63.52,
+"out": 63.99,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 14 of 31",
+"audio_filters": "volume=25.394dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.39:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 63.52,
+"out": 63.99
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 6.56,
+"in": 109.87,
+"out": 110.33,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 15 of 31",
+"audio_filters": "volume=27.334dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.38:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 109.87,
+"out": 110.33
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 6.94,
+"in": 37.13,
+"out": 37.58,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 16 of 31",
+"audio_filters": "volume=28.654dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.37:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 37.13,
+"out": 37.58
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 7.31,
+"in": 186.77,
+"out": 187.21,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 17 of 31",
+"audio_filters": "volume=26.974dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.36:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 186.77,
+"out": 187.21
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 7.67,
+"in": 0.74,
+"out": 1.16,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 18 of 31",
+"audio_filters": "volume=26.554dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.34:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 0.74,
+"out": 1.16
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 8.01,
+"in": 9.63,
+"out": 10.02,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 19 of 31",
+"audio_filters": "volume=24.694dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 9.63,
+"out": 10.02
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 8.32,
+"in": 144.8,
+"out": 145.19,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 20 of 31",
+"audio_filters": "volume=26.884dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 144.8,
+"out": 145.19
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 8.63,
+"in": 159.68,
+"out": 160.07,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 21 of 31",
+"audio_filters": "volume=25.084dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.31:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 159.68,
+"out": 160.07
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 8.94,
+"in": 20.46,
+"out": 20.84,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 22 of 31",
+"audio_filters": "volume=28.704dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 20.46,
+"out": 20.84
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 9.24,
+"in": 73.45,
+"out": 73.83,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 23 of 31",
+"audio_filters": "volume=27.314dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 73.45,
+"out": 73.83
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 9.54,
+"in": 96.75,
+"out": 97.13,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 24 of 31",
+"audio_filters": "volume=25.924dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.3:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 96.75,
+"out": 97.13
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 9.84,
+"in": 27.69,
+"out": 28.06,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 25 of 31",
+"audio_filters": "volume=28.274dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 27.69,
+"out": 28.06
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 10.13,
+"in": 80.26,
+"out": 80.63,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 26 of 31",
+"audio_filters": "volume=24.654dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 80.26,
+"out": 80.63
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 10.42,
+"in": 136.36,
+"out": 136.73,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 27 of 31",
+"audio_filters": "volume=25.474dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.29:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 136.36,
+"out": 136.73
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 10.71,
+"in": 185.98,
+"out": 186.34,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 28 of 31",
+"audio_filters": "volume=25.664dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.28:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 185.98,
+"out": 186.34
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 10.99,
+"in": 108.3,
+"out": 108.66,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 29 of 31",
+"audio_filters": "volume=24.384dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.28:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 108.3,
+"out": 108.66
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 11.27,
+"in": 11.45,
+"out": 11.8,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 30 of 31",
+"audio_filters": "volume=24.584dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.27:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 11.45,
+"out": 11.8
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 11.54,
+"in": 83.56,
+"out": 83.893,
+"name": "room bridge at 0.000 s, from C2979_12.20_16.65, piece 31 of 31",
+"audio_filters": "volume=25.084dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.293:d=0.04:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 83.56,
+"out": 83.893
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 16.6083,
+"in": 0,
+"out": 0.284,
+"name": "room bridge at 18.818 s, from C2979_12.20_16.65, piece 4 of 4",
+"audio_filters": "volume=25.724dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.244:d=0.04:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 0,
+"out": 0.284
+}
+},
+{
+"artifact": "assets/imported/continued-original/audio/C2979_19.45_26.95.wav",
+"start": 23.6167,
+"in": 1.16,
+"out": 1.335,
+"name": "room bridge at 30.517 s, from C2979_19.45_26.95",
+"level": {
+"lufs": -16,
+"gain_db": [
+-12,
+14
+],
+"tolerance_lu": 1,
+"like": {
+"in": 0,
+"out": 7.8
+}
+},
+"audio_filters": "afade=t=in:d=0.0875:curve=qsin,afade=t=out:st=0.15:d=0.025:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 20.46,
+"out": 20.635
+}
+},
+{
+"artifact": "assets/imported/continued-original/audio/C2979_28.15_33.05.wav",
+"start": 23.7667,
+"in": 2.53,
+"out": 2.705,
+"name": "room bridge at 30.667 s, from C2979_28.15_33.05",
+"level": {
+"lufs": -16,
+"gain_db": [
+-12,
+14
+],
+"tolerance_lu": 1,
+"like": {
+"in": 0,
+"out": 5.2
+}
+},
+"audio_filters": "afade=t=in:d=0.025:curve=qsin,afade=t=out:st=0.0875:d=0.0875:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 30.53,
+"out": 30.705
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 28.9317,
+"in": 10.51,
+"out": 11.21,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 1 of 16",
+"audio_filters": "volume=18.138dB,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=0.62:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 10.51,
+"out": 11.21
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 29.5517,
+"in": 56.88,
+"out": 57.55,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 2 of 16",
+"audio_filters": "volume=16.878dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.59:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 56.88,
+"out": 57.55
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 30.1417,
+"in": 188.19,
+"out": 188.85,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 3 of 16",
+"audio_filters": "volume=15.568dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.58:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 188.19,
+"out": 188.85
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 30.7217,
+"in": 0,
+"out": 0.59,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 4 of 16",
+"audio_filters": "volume=15.318dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.51:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 0,
+"out": 0.59
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 31.2317,
+"in": 76.76,
+"out": 77.31,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 5 of 16",
+"audio_filters": "volume=16.498dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.47:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 76.76,
+"out": 77.31
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 31.7017,
+"in": 33.71,
+"out": 34.24,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 6 of 16",
+"audio_filters": "volume=17.828dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 33.71,
+"out": 34.24
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 32.1517,
+"in": 70.11,
+"out": 70.64,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 7 of 16",
+"audio_filters": "volume=17.598dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.45:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 70.11,
+"out": 70.64
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 32.6017,
+"in": 72.6,
+"out": 73.12,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 8 of 16",
+"audio_filters": "volume=16.888dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 72.6,
+"out": 73.12
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 33.0417,
+"in": 47.05,
+"out": 47.57,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 9 of 16",
+"audio_filters": "volume=15.978dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.44:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 47.05,
+"out": 47.57
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 33.4817,
+"in": 184.87,
+"out": 185.36,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 10 of 16",
+"audio_filters": "volume=13.128dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 184.87,
+"out": 185.36
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 33.8917,
+"in": 7.31,
+"out": 7.8,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 11 of 16",
+"audio_filters": "volume=17.408dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.41:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 7.31,
+"out": 7.8
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 34.3017,
+"in": 60.19,
+"out": 60.67,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 12 of 16",
+"audio_filters": "volume=17.488dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 60.19,
+"out": 60.67
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 34.7017,
+"in": 43.71,
+"out": 44.19,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 13 of 16",
+"audio_filters": "volume=18.118dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.4:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 43.71,
+"out": 44.19
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 35.1017,
+"in": 63.52,
+"out": 63.99,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 14 of 16",
+"audio_filters": "volume=14.988dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.39:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 63.52,
+"out": 63.99
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 35.4917,
+"in": 109.87,
+"out": 110.33,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 15 of 16",
+"audio_filters": "volume=16.928dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.38:d=0.08:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 109.87,
+"out": 110.33
+}
+},
+{
+"artifact": "assets/imported/continued-original/C2979-audio.mp4",
+"start": 35.8717,
+"in": 37.13,
+"out": 37.558,
+"name": "room bridge at 35.832 s, from C2979_28.15_33.05, piece 16 of 16",
+"audio_filters": "volume=18.248dB,afade=t=in:d=0.08:curve=qsin,afade=t=out:st=0.368:d=0.06:curve=qsin",
+"ambient_from": {
+"identity": "1f:98f9fb61b05948cd7a466ad14960df4e52b186f5ebf058dc2d630ff0c7ef58f2",
+"in": 37.13,
+"out": 37.558
+}
+}
+]
+}

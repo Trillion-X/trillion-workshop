@@ -20,6 +20,7 @@
           "required": ["file", "find", "replace"],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "file": { "type": "string", "minLength": 1, "description": "Path relative to the granted folder" },
             "find": { "type": "string", "minLength": 1, "description": "The exact text to find; it must occur exactly once in the file" },
             "replace": { "type": "string", "description": "The text to put in its place; may be empty" }
@@ -85,6 +86,7 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "edits": {
               "type": "array",
               "minItems": 1,

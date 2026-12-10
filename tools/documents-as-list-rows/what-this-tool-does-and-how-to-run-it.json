@@ -25,6 +25,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "folder": {"type": "string", "description": "A folder inside the granted folder, written /a/b; the granted folder itself when left out."},
             "match": {"type": "string", "description": "A glob the document's path under `folder` must fit, as */SKILL.md."},
             "after": {"type": ["string", "null"], "description": "The `next` of the page before; left out for the first page."},
@@ -187,6 +188,7 @@
           "anyOf": [{"required": ["rows"]}, {"required": ["remove"]}],
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "folder": {"type": "string", "description": "A folder inside the granted folder the ids are under; the granted folder itself when left out."},
             "require_atomic": {"type": "boolean", "description": "Require an actual atomic confined publication owner; unsupported adapters refuse before any filesystem effect."},
             "match": {"type": "string", "description": "The same source path glob used by the read."},
