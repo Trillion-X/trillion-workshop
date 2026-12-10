@@ -1,10 +1,10 @@
 {
   "recipe": "workflow:make-one-piece-edit",
   "source_key": "edit_accept_uses_the_kept_timeline",
-  "why": "The edit keeper resolves the timeline from the piece row and returns the timeline it actually checked. Piece identifiers and timeline identifiers are independent. Use that same kept timeline for the accepted version, including when a piece has a fully qualified identifier.",
+  "why": "Branch the timeline returned by the edit keeper, even when the piece has a fully qualified identifier. The workflow host must save the passing review of the exact requested version before dispatching the branch. The owner's release rule checks the saved review inside the branch write, including for runs started by the engine.",
   "step": "review#accept",
   "original_step_sha256": "2bd7024f4e71f40c5789522e91a29c9fca4ff8aef5ae2dfa7046a840b6ad67ce",
-  "corrected_step_sha256": "2d2583559f973ebb24d970b0fde8ceb5f9e36db32b0b59ac546ff049e7a2fac9",
+  "corrected_step_sha256": "690d86c228389de3158fe2971460b0f9a47444f075b0b923e35b29fbbfbe9975",
   "changes": [
     {
       "path": [
@@ -54,6 +54,14 @@
       ],
       "text_before": "thing: project_folder:PIECE_ID",
       "text_after": "thing: the exact timeline returned in edit#keep.output.piece"
+    },
+    {
+      "path": [
+        "config",
+        "context",
+        "piece_review_input"
+      ],
+      "value_after": "from"
     }
   ]
 }
