@@ -27,7 +27,7 @@ function fixture() {
   ]});
   put('package.json',{name:'fixture-workshop'});
   put('tools/user/do-work/entry.mjs', "import 'fixture-workshop/tools/helper/read-data/own.mjs';\nimport { go } from '../../helper/read-data/helper.mjs';\nimport type { T } from './types.ts';\nif (flag) await import('./lazy.mjs');\nif (flag) await import('../../helper/read-data/helper.mjs');\ngo();\nif (flag) await import(new URL(chosenModule, import.meta.url).href);");
-  put('tools/helper/read-data/helper.mjs', "import {execFileSync} from 'node:child_process';\nexport const go = () => { execFileSync('probe', []); execFileSync('unknown', []); execFileSync(chosen, []); if (flag) execFileSync('optional', []); };");
+  put('tools/helper/read-data/helper.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('probe', []); execFileSync('unknown', []); execFileSync(chosen, []); if (flag) execFileSync('optional', []); export const go = () => execFileSync('function-probe', []); export function unused() { execFileSync('unused-export', []); }");
   put('tools/helper/read-data/own.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('own-probe', []);");
   put('tools/user/do-work/lazy.mjs', "import './lazy-child.mjs';\nimport {execFileSync} from 'node:child_process';\nexecFileSync('lazy', []);");
   put('tools/user/do-work/lazy-child.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('lazy-child', []);");
@@ -35,7 +35,7 @@ function fixture() {
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned},packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -52,6 +52,8 @@ test('source references follow actual entry imports; unused neighbors and type-o
     {source:'tools/helper/read-data/helper.mjs',name:'unknown',deferred:'no-shared-program-pin'},
     {source:'tools/helper/read-data/helper.mjs',name:null,deferred:'computed-executable'},
     {source:'tools/helper/read-data/helper.mjs',name:'optional',deferred:'conditional-executable'},
+    {source:'tools/helper/read-data/helper.mjs',name:'function-probe',deferred:'conditional-executable'},
+    {source:'tools/helper/read-data/helper.mjs',name:'unused-export',deferred:'conditional-executable'},
     {source:'tools/helper/read-data/own.mjs',name:'own-probe',deferred:null},
     {source:'tools/user/do-work/lazy.mjs',name:'lazy',deferred:'conditional-module'},
     {source:'tools/user/do-work/lazy-child.mjs',name:'lazy-child',deferred:'conditional-module'},
