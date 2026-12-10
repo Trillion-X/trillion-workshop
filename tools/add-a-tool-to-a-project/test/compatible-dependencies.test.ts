@@ -81,3 +81,31 @@ test('a registry pointer moved to another source path cannot reuse identical byt
   assert.equal(readFileSync(recordFile, 'utf8'), before);
   assert.equal(existsSync(join(project, 'greet')), false);
 });
+
+test('an unrelated held copy keeps its recorded source location when a later add checks test-only imports', async () => {
+  const original = standInTool('helper');
+  const moved = Object.fromEntries(Object.entries(original).map(([path, bytes]) => [path.replace('tools/helper/', 'tools/moved/'), bytes]));
+  const { repo, commit } = makeRepo({ ...original, ...moved, ...standInTool('greet'),
+    'tools/greet/test/original.test.mjs': "import '../../helper/do-work/x.mjs';\n",
+    'tools/greet/test/moved.test.mjs': "import '../../moved/do-work/x.mjs';\n",
+  });
+  const project = emptyProject();
+  const registry = makeRegistry(repo, commit, ['helper', 'greet']);
+  const first = await add({ project, tool: 'helper', from: registry, prepare: false });
+  assert.deepEqual(first.refused, []);
+  const recordFile = join(project, 'where-each-tool-comes-from.json');
+  const held = JSON.parse(readFileSync(recordFile, 'utf8')).tools.helper;
+  const registryFile = join(registry, 'tools-in-this-registry.json');
+  const data = JSON.parse(readFileSync(registryFile, 'utf8'));
+  assert.equal(data.tools.helper.files_blake3, pinOf(repo, commit, 'tools/moved'));
+  data.tools.helper.path = 'tools/moved';
+  writeFileSync(registryFile, JSON.stringify(data));
+  const result = await add({ project, tool: 'greet', from: registry, prepare: false });
+  assert.deepEqual(result.refused, []);
+  assert.deepEqual(result.added.map(one => one.tool), ['greet']);
+  assert.deepEqual(result.tests_left_out, [{ tool: 'greet', file: 'test/moved.test.mjs', import: '../../moved/do-work/x.mjs' }]);
+  assert.ok(existsSync(join(project, 'greet/test/original.test.mjs')));
+  assert.equal(existsSync(join(project, 'greet/test/moved.test.mjs')), false);
+  const after = JSON.parse(readFileSync(recordFile, 'utf8'));
+  assert.deepEqual(after.tools.helper, held);
+});
