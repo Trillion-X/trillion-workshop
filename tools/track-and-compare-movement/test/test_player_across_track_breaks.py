@@ -88,6 +88,32 @@ class PlayerAcrossTrackBreaks(unittest.TestCase):
                     dc.salience_config_from_dict({"join_track_breaks_s": bad})
             self.assertNotEqual(dc.salience_fingerprint('{"join_track_breaks_s": 1.0}'), dc.salience_fingerprint("{}"))
 
+    def test_the_joined_player_is_kept_in_the_pose_track_for_every_later_reader(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        dc = COPIES["perception"]
+        cfg = dc.salience_config_from_dict({"join_track_breaks_s": 1.0})
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "t.kp.json"
+            path.write_text(json.dumps({"persons": [track(3, 12.9, 37.0), track(7, 37.0, 70.0), track(9, 0.0, 1.0, x=2000.0)]}))
+            dc.keep_the_joined_player(path, json.loads(path.read_text()), cfg)
+            persons = json.loads(path.read_text())["persons"]
+            self.assertEqual([(p["track_id"], p.get("joined_from")) for p in persons], [(3, None), (7, None), (9, None), (10, [7, 3])])
+            # a reader with no setting (the matcher, the renderer) now picks the joined player
+            for copy in COPIES.values():
+                chosen = copy.main_track(json.loads(path.read_text()))
+                self.assertEqual((chosen["track_id"], chosen["frames"][0]["t"], chosen["frames"][-1]["t"]), (10, 12.9, 70.0))
+            # a second describe adds nothing
+            dc.keep_the_joined_player(path, json.loads(path.read_text()), cfg)
+            self.assertEqual(len(json.loads(path.read_text())["persons"]), 4)
+            # one track as the player: the file is not touched
+            single = Path(work) / "one.kp.json"
+            single.write_text(json.dumps({"persons": [track(1, 0, 5)]}))
+            before = single.read_text()
+            dc.keep_the_joined_player(single, json.loads(before), cfg)
+            self.assertEqual(single.read_text(), before)
+
 
 if __name__ == "__main__":
     unittest.main()
