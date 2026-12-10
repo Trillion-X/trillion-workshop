@@ -228,3 +228,16 @@ test('small files are read through the open Files stream, one local read each, a
     await assert.rejects(readSmallFromStream('nope', stream), /A Files identity is 1f:/);
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('parity reads the last SSIM summary of a span, and a span it cannot read is a failure, never a skip', async () => {
+  const { parseSsim, spanSimilarity, checkParity, SSIM_THRESHOLD } = await import('../do-work/parity-check.mjs');
+  assert.equal(parseSsim('x\n[Parsed_ssim_3 @ 0x1] SSIM Y:0.9 U:0.9 V:0.9 All:0.912345 (10.5)\n'), 0.912345);
+  assert.equal(parseSsim('[Parsed_ssim_3] SSIM All:0.5 (3)\n[Parsed_ssim_3] SSIM All:0.987654 (19)\n'), 0.987654);
+  assert.equal(parseSsim('no summary here'), null);
+  const asked = [];
+  const run = (program, args) => { asked.push(args.join(' ')); return { stderr: 'SSIM Y:1 U:1 V:1 All:0.99 (20)' }; };
+  assert.equal(spanSimilarity('a.mp4', 'b.mp4', 3, 2, run), 0.99);
+  assert.match(asked[0], /trim=start=3:end=5/);
+  assert.equal(SSIM_THRESHOLD, 0.97);
+  await assert.rejects(checkParity({ head: hex('a'), preview: 'p.mp4', plan: { segments: [] }, recipe: { edit: JSON.parse(editA), root: '.', resolveFile: () => null } }, { cache: mkdtempSync(join(tmpdir(), 'parity-')), swap: ['nope', 'one'] }), /has no segment nope/);
+});
