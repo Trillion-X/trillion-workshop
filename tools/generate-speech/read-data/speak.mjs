@@ -30,8 +30,8 @@
 //      recording is said with it, whatever engine its row recorded when it was made (engineFor). Words holding a sound
 //      tag ([Laughter]) or a request with delivery controls are said only by an engine with a delivery contract; any
 //      other engine passes the voice over with why, so a tag is never read out as words.
-import { execFile, spawn } from 'node:child_process';
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeHashCodeHasher } from '../../content-identity/read-data/identity.mjs';
@@ -312,6 +312,27 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
 }
 
 /**
+ * Times the words of one said line and keeps them beside it (settings.word_times): runs tool:time-words-in-a-recording
+ * (audio-transcription wordtime.py) on `out` and writes {source: identity, words: [{text, start, end}]} to the words file. Answers
+ * {words_file, words}; a line whose words cannot be timed refuses, naming the line.
+ */
+export function keepWordsOfLine({ line, out, identity, outFolder }, { settings = speakSettings(), run = execFileSync } = {}) {
+  const times = settings.word_times, timer = path.resolve(HERE, times.timer), python = expand(times.environment);
+  const wordsFile = path.join(outFolder, fill(times.file, { line })), raw = `${wordsFile}.timer.json`;
+  try {
+    run(existsSync(python) ? python : 'python3', ['-I', timer], { input: JSON.stringify({ source: out, out: raw, model: times.model }), encoding: 'utf8', maxBuffer: 1 << 26 });
+    const timed = JSON.parse(readFileSync(raw, 'utf8'));
+    const words = (timed.words ?? []).filter(word => String(word.text ?? '').trim()).map(word => ({ text: String(word.text).trim(), start: word.start, end: word.end }));
+    writeFileSync(wordsFile, `${JSON.stringify({ source: identity, words })}\n`);
+    return { words_file: wordsFile, words: words.length };
+  } catch (error) {
+    throw said(`The words of line {line} (${out}) could not be timed by ${timer}: {why}`, { line, why: String(error?.stderr || error?.message || error).trim().slice(-400) }, 500);
+  } finally {
+    rmSync(raw, { force: true });
+  }
+}
+
+/**
  * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder,
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, voice_model, produced_by, speed }] }.
  * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
@@ -319,7 +340,7 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
  * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
  * whole call with its words (the caller keeps the lines and asks again).
  */
-export async function sayLines(input, { settings = speakSettings(), spawnProgram = null } = {}) {
+export async function sayLines(input, { settings = speakSettings(), spawnProgram = null, timeWords = null } = {}) {
   const lines = Array.isArray(input?.lines) ? input.lines : [];
   if (!lines.length) throw said(settings.words.needs_text, {}, 400);
   if (!input?.out_folder) throw said(settings.words.needs_out_folder, {}, 400);
@@ -348,5 +369,7 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
         name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
     }
   } finally { speaker.close(); }
+  // every line keeps its words when it is made (settings.word_times), timed after the speech model is closed so the two never share memory
+  for (const entry of said_) Object.assign(entry, (timeWords ?? keepWordsOfLine)({ line: entry.line, out: entry.out, identity: entry.file, outFolder }, { settings }));
   return { said: said_ };
 }

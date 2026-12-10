@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { cloneEngine, say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
+import { cloneEngine, keepWordsOfLine, say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
 import * as awaitedEvents from 'node:events';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import toolRows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
@@ -280,7 +280,21 @@ test('sayLines starts each warm program once and says every line with it', async
   };
   const out = path.join(folder, 'many');
   const lines = [{ line: 1, text: 'One.', verdict_id: 7 }, { line: 2, text: 'Two.' }, { line: 3, text: 'Three.' }];
-  const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram });
+  // every line keeps its words when it is made: the word timer is the real tool's program, here a stand-in that answers its request shape
+  const timed = [];
+  const run = (python, argv, options) => {
+    const asked = JSON.parse(options.input);
+    timed.push({ python, timer: argv[1], ...asked });
+    writeFileSync(asked.out, JSON.stringify({ source: asked.source, timing: 'word', words: [{ text: ' One.', start: 0.1, end: 0.5 }, { text: '', start: 0.5, end: 0.6 }] }));
+  };
+  const timeWords = (line, options) => keepWordsOfLine(line, { ...options, run });
+  const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram, timeWords });
+  assert.deepEqual(timed.map(t => [path.basename(t.timer), t.source, t.model]), lines.map(l => ['wordtime.py', path.join(out, `${l.line}.wav`), settings.word_times.model]));
+  for (const item of answer.said) {
+    assert.equal(item.words_file, path.join(out, `${item.line}.words.json`));
+    assert.deepEqual(JSON.parse(readFileSync(item.words_file, 'utf8')), { source: item.file, words: [{ text: 'One.', start: 0.1, end: 0.5 }] }, 'the cutter\'s <clip>.words.json: source is the sound\'s Files identity');
+    assert.equal(existsSync(`${item.words_file}.timer.json`), false);
+  }
   assert.equal(started.length, 1, "three lines are said through one program, even when a caller still asks for lanes");
   assert.ok(started.every(program => program.args.at(-1) === settings.warm.road && program.closed()));
   assert.deepEqual(answer.said.map(item => item.line), [1, 2, 3]);
@@ -292,4 +306,7 @@ test('sayLines starts each warm program once and says every line with it', async
   }
   await assert.rejects(sayLines({ lines: [], out_folder: out }, { settings, spawnProgram }));
   await assert.rejects(sayLines({ lines, voice: 'own-1', voices: [ownRow] }, { settings, spawnProgram }));
+  // a line whose words cannot be timed is not made
+  await assert.rejects(sayLines({ lines: [lines[0]], voice: 'own-1', voices: [ownRow], out_folder: path.join(folder, 'untimed') },
+    { settings, spawnProgram, timeWords: (line, options) => keepWordsOfLine(line, { ...options, run: () => { throw new Error('no hearing road'); } }) }), /The words of line 1 .* could not be timed .*no hearing road/);
 });
