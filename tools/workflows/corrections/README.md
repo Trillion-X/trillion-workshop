@@ -344,3 +344,11 @@ judged the whole transcript, not the clip's words, and its passed:false answer r
 the person's rules was handed on. choose-the-clip now answers clip_text (the transcript words between from and to),
 check-the-style judges it, and a failed check stops the run at check-the-style#back-to-choose-the-clip with the findings
 (the way buyer-words#back-to-research stops a run). Applies once.
+
+A record may change the recipe's `input_schema` column, the contract `wf` checks a start's input against (Dec 9 2026,
+dec8-e1b): its `input_schema` part holds the reviewed `original_sha256`, `corrected_sha256` and `changes` (the same path
+changes as a step's). The corrector compares the column as it was read in its one write and reads it back; a record with no
+`input_schema` part never writes the column. `change-a-computer-row-takes-its-work-place` (workflow:change-a-computer-row)
+adds `work_place` to its closed schema: `wf` hands the request's work place in every start's input and refuses a run that
+names none, so the schema had refused every start. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.

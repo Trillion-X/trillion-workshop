@@ -1,7 +1,8 @@
 /** Correct only the named steps of one recipe, one reviewed correction record at a time: the unexecuted checks gather program and
  * its input bindings, the input keys a tool step carries that its tool's input schema refuses, moved to its context
  * (`input_keys_moved_to_context`), or reviewed changes at named paths of a step (`changes`: a text replaced once, a value set or
- * removed), a reviewed step added (`added_step`) or reviewed edges moved, removed or added (`edges_changed`). A record in
+ * removed), a reviewed step added (`added_step`), reviewed edges moved, removed or added (`edges_changed`), or reviewed
+ * changes to the recipe's input_schema column (`input_schema`, its original and corrected hashes and its changes). A record in
  * ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes, and each
  * edge it changes exactly as it was. The recipe's declared Files allowance, every edge and step a record does not name,
  * permissions, approval rules and measurement limits remain the original owner's values.
@@ -126,6 +127,28 @@ function changeEdges(edges,part) {
   return true;
 }
 
+/** A record that changes only the recipe's input_schema names no step, edge or added step of its own. */
+const schemaOnly=rule=>rule.input_schema!==undefined&&!['step','edges_changed','added_step'].some(key=>Object.hasOwn(rule,key));
+
+/** The recipe's input_schema (the workflow_recipes column wf checks a start's input against) with a record's reviewed
+ * `input_schema` part applied: {original_sha256, corrected_sha256, changes}, each change as changeAtPath takes it. A schema
+ * already corrected is left alone; one that is neither the reviewed original nor the corrected schema is refused. A record
+ * with no `input_schema` part leaves the column as it is.
+ * Dec 9 2026 (dec8-e1b): workflow:change-a-computer-row could not start, since wf hands a start's work_place in its input
+ * and the schema's additionalProperties false refused it, while wf refuses a run that names no work place. */
+export function correctedInputSchema(before,rule) {
+  const part=rule.input_schema;
+  if(part===undefined)return {changed:false,input_schema:before};
+  if(!part||typeof part!=='object'||!Array.isArray(part.changes)||!part.changes.length)throw new Error('input_schema_changes_required');
+  if(!before||typeof before!=='object'||Array.isArray(before))throw new Error('input_schema_shape_changed');
+  if(hash(before)===part.corrected_sha256)return {changed:false,input_schema:before};
+  if(hash(before)!==part.original_sha256)throw new Error('input_schema_changed');
+  const schema=structuredClone(before);
+  part.changes.forEach(change=>changeAtPath(schema,change));
+  if(hash(schema)!==part.corrected_sha256)throw new Error('corrected_input_schema_differs');
+  return {changed:true,input_schema:schema};
+}
+
 /** The definition with each step a record names corrected: a record names one step (its fields at the top) or several of one
  * recipe (`steps`, each with its own hashes). A step already corrected is left alone; a step that is neither the reviewed
  * original nor the corrected step is refused, and nothing is written. A part may instead add a reviewed step (`added_step`)
@@ -134,7 +157,7 @@ export function correctedDefinition(before,rule) {
   const definition=structuredClone(before);
   if(!Array.isArray(definition.steps)||!Array.isArray(definition.edges))throw new Error('definition_shape_changed');
   let changed=false;
-  for(const part of rule.steps??[rule]) {
+  for(const part of rule.steps??(schemaOnly(rule)?[]:[rule])) {
     // `inside` names a workflow the recipe carries in its `uses` (a step of that inline workflow); without it the step is the recipe's own.
     const holders=part.inside===undefined?[definition]:(definition.uses??[]).filter(used=>used?.id===part.inside);
     if(holders.length!==1||!Array.isArray(holders[0].steps))throw new Error('inside_workflow_missing_or_duplicated');
@@ -167,19 +190,24 @@ export async function applyCorrection({database,by,rule},{sqlRows}={}) {
   if(typeof rule?.name!=='string'||typeof rule.source_key!=='string'||!rule.source_key)throw new Error('correction_record_required');
   sqlRows??=(await import('../read-data/workflow-rows.mjs')).sqlRows;
   const rows=(sql,params)=>sqlRows(sql,params,{setting:{database,command:'trillion',tries:4}});
-  const found=rows('select recipe,definition,source,source is null as source_is_sql_null from public.workflow_recipes where recipe=$1',[rule.recipe]);
+  const found=rows('select recipe,definition,input_schema,source,source is null as source_is_sql_null from public.workflow_recipes where recipe=$1',[rule.recipe]);
   if(found.length!==1)throw new Error('original_recipe_missing');
-  const before=found[0],fixed=correctedDefinition(before.definition,rule);
-  if(!fixed.changed)return {recipe:rule.recipe,correction:rule.name,changed:false,definition_sha256:hash(fixed.definition)};
+  const before=found[0],fixed=correctedDefinition(before.definition,rule),schema=correctedInputSchema(before.input_schema,rule);
+  const shas={definition_sha256:hash(fixed.definition),...(rule.input_schema===undefined?{}:{input_schema_sha256:hash(schema.input_schema)})};
+  if(!fixed.changed&&!schema.changed)return {recipe:rule.recipe,correction:rule.name,changed:false,...shas};
   const source={...(before.source??{}),[rule.source_key]:{by,
     source_path:`tools/workflows/corrections/${rule.name}.json`,
-    why:rule.why,original_definition_sha256:hash(before.definition)}};
-  const wrote=rows('update public.workflow_recipes set definition=$1::jsonb,source=$2::jsonb where recipe=$3 and definition=$4::jsonb and source is not distinct from $5::jsonb returning recipe',
-    [JSON.stringify(fixed.definition),JSON.stringify(source),rule.recipe,JSON.stringify(before.definition),sourceCompareParam(before)]);
+    why:rule.why,original_definition_sha256:hash(before.definition),
+    ...(schema.changed?{original_input_schema_sha256:hash(before.input_schema)}:{})}};
+  // input_schema is written only when the record changes it ($6 null keeps the column), and compared as it was read either way.
+  const wrote=rows('update public.workflow_recipes set definition=$1::jsonb,input_schema=coalesce($6::jsonb,input_schema),source=$2::jsonb where recipe=$3 and definition=$4::jsonb and input_schema is not distinct from $7::jsonb and source is not distinct from $5::jsonb returning recipe',
+    [JSON.stringify(fixed.definition),JSON.stringify(source),rule.recipe,JSON.stringify(before.definition),sourceCompareParam(before),
+      schema.changed?JSON.stringify(schema.input_schema):null,before.input_schema==null?null:JSON.stringify(before.input_schema)]);
   if(wrote.length!==1)throw new Error('original_recipe_changed');
-  const read=rows('select recipe,definition,source from public.workflow_recipes where recipe=$1',[rule.recipe]);
-  if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].source,source))throw new Error('recipe_readback_differs');
-  return {recipe:rule.recipe,correction:rule.name,changed:true,definition_sha256:hash(fixed.definition),read_back:true};
+  const read=rows('select recipe,definition,input_schema,source from public.workflow_recipes where recipe=$1',[rule.recipe]);
+  if(read.length!==1||!same(read[0].definition,fixed.definition)||!same(read[0].input_schema,schema.input_schema)||!same(read[0].source,source))
+    throw new Error('recipe_readback_differs');
+  return {recipe:rule.recipe,correction:rule.name,changed:true,...shas,read_back:true};
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
