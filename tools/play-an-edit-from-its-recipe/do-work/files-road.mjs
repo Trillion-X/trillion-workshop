@@ -71,7 +71,7 @@ export async function readSmallFromStream(identity, stream) {
 
 /**
  * The stream server for `identities`: its program is started with the names and kept open on its standard input, which is how
- * it is told to stop. Answers {address(identity), stop()}.
+ * it is told to stop. Answers {address(identity), stop(), admit(identities), alive()}.
  */
 export async function startStream(identities, caller) {
   for (const identity of identities) if (!IDENTITY.test(identity)) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
@@ -96,5 +96,7 @@ export async function startStream(identities, caller) {
       ? `The Files read label ${caller} has not been released. A lead releases it once, with a byte allowance: caller-read-budget.mjs release '{"label":"${caller}","cap_bytes":N,"lane":"...","lead":"..."}'.`
       : `Files refused the read for ${caller}: ${refusal}.`);
   }
-  return { address, stop };
+  // The stream stays open for later versions: more recordings are named to it on its standard input.
+  const admit = more => { if (more.length) child.stdin.write(`${JSON.stringify({ admit: more })}\n`); };
+  return { address, stop, admit, alive: () => child.exitCode === null };
 }
