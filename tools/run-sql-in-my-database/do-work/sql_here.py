@@ -38,7 +38,10 @@ Settings are this computer's, never a caller's input (a program named in an inpu
 command, Dec 3 2026): SETTINGS_FILE holds `held_value_reader` (the vault's one reader, a JSON list: the program and its
 leading words; it answers `names` and `read NAME`), `engine_operation_command` (the words that run an engine operation,
 used only to ask a holder), `local_reader` (what other tools run to reach this entry, ending in --lines; read by
-sql_reader.py and sql-reader.mjs) and `direct_connections` (the defaults of read-data/sql-here.json, overridden key by key).
+sql_reader.py and sql-reader.mjs), `identity_cache` ({dir, budget_mb}: the folder and byte budget in megabytes of this computer's
+cache of what is read by an identity, read by live-namespace local-identity-cache.mjs for merge-changes-from-branches; rendered
+from the work place's declared `caches` row, so no caller passes them) and `direct_connections` (the defaults of
+read-data/sql-here.json, overridden key by key).
 The person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys. The file's path is
 read-data/sql-here.json `settings_file`.
 
@@ -156,7 +159,7 @@ def keep_settings(given):
         raise HeldDatabaseError("--keep-settings takes an object of settings")
     with open(DEFAULTS, encoding="utf-8") as handle:
         known = json.load(handle)["direct_connections"]
-    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "local_reader", "direct_connections"})
+    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "local_reader", "identity_cache", "direct_connections"})
     unknown += sorted(f"direct_connections.{key}" for key in (given.get("direct_connections") or {}).keys() - known.keys())
     if unknown:
         raise HeldDatabaseError(f"not a setting of this tool: {', '.join(unknown)}")
@@ -164,6 +167,11 @@ def keep_settings(given):
         words = given.get(key, ["kept"])
         if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
             raise HeldDatabaseError(f"{key} is a JSON list: the program and its leading words")
+    cache = given.get("identity_cache")
+    if "identity_cache" in given and not (
+            isinstance(cache, dict) and set(cache) == {"dir", "budget_mb"} and isinstance(cache["dir"], str) and os.path.isabs(cache["dir"])
+            and isinstance(cache["budget_mb"], (int, float)) and not isinstance(cache["budget_mb"], bool) and cache["budget_mb"] > 0):
+        raise HeldDatabaseError("identity_cache is {dir: an absolute folder, budget_mb: megabytes above zero}")
     if not isinstance(given.get("direct_connections", {}), dict):
         raise HeldDatabaseError("direct_connections is an object")
     path = in_account_home(SETTINGS_FILE)

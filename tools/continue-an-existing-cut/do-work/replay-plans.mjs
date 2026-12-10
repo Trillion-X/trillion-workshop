@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { keptBytesHere } from '../../live-namespace/do-work/kept-bytes-on-this-computer.mjs';
-import { cacheFromArguments, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
+import { identityCacheHere, openIdentityCache } from '../../live-namespace/do-work/local-identity-cache.mjs';
 import { applyEditOperations, fileLengthOfRow, identityOfFile, refuseRemovedSpeechThePersonDidNotName, refuseWhatThePersonDidNotAsk, relayRoom, timelineOfEdit } from './prepare-revision.mjs';
 import { pathResolver } from '../../play-an-edit-from-its-recipe/do-work/recipe.mjs';
 
@@ -201,7 +201,7 @@ if (isProgram()) {
   let text = '';
   process.stdin.on('data', chunk => { text += chunk; }).on('end', async () => {
     try {
-      const cache = openIdentityCache(cacheFromArguments(process.argv.slice(2)));
+      const cache = openIdentityCache(identityCacheHere());
       process.stdout.write(`${JSON.stringify({ result: await deriveEdit(JSON.parse(text), keptBytesHere(null, undefined, cache)) })}\n`);
     } catch (error) {
       process.stderr.write(`replay-plans: ${error.message}\n`);
