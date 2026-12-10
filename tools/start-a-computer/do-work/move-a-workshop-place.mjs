@@ -220,13 +220,23 @@ function whole(folder, commit) {
   if (changes.length) throw refused(`${folder} has changes and is not one commit's tree: ${changes[0]}`);
 }
 
-/** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, in path order. */
+/**
+ * What npm reads to install one lock's folder: its package.json and package-lock.json, and its npm settings (.npmrc) when the
+ * folder keeps one (see-what-is-being-worked-on's says legacy-peer-deps, so npm installs no second React from its test
+ * packages' peers; an install without it refuses that lock as missing React).
+ */
+const installInputs = (folder, lock) => ['package.json', 'package-lock.json', '.npmrc'].filter(name => name !== '.npmrc' || existsSync(join(folder, lock, name)));
+
+/** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, and of the npm settings
+ *  beside it when there are any, in path order. */
 function lockIdentity(folder, locks = lockFolders(folder)) {
   const chunks = [];
   for (const lock of locks) {
-    const path = lock ? `${lock}/package-lock.json` : 'package-lock.json';
-    const bytes = readFileSync(join(folder, path));
-    chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
+    for (const name of installInputs(folder, lock).filter(name => name !== 'package.json')) {
+      const path = lock ? `${lock}/${name}` : name;
+      const bytes = readFileSync(join(folder, path));
+      chunks.push(new TextEncoder().encode(`${path}\0${bytes.length}\0`), bytes);
+    }
   }
   // The content-identity owner's BLAKE3, without its `1f:` prefix: the install folders keep the names they had.
   return makeHashCodeHexFromChunks(chunks).slice('1f:'.length);
@@ -234,7 +244,7 @@ function lockIdentity(folder, locks = lockFolders(folder)) {
 
 /**
  * The packages for `folder`'s locks, installed once per lockfile identity under `modules`: each lock's folder gets the tree's
- * package.json and lock, then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
+ * package.json, lock and npm settings (installInputs), then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
  */
 function installed(folder, modules, locks = lockFolders(folder)) {
   const identity = lockIdentity(folder, locks);
@@ -246,7 +256,7 @@ function installed(folder, modules, locks = lockFolders(folder)) {
     for (const lock of locks) {
       const into = join(making, lock);
       mkdirSync(into, { recursive: true });
-      for (const name of ['package.json', 'package-lock.json']) {
+      for (const name of installInputs(folder, lock)) {
         if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
         copyFileSync(join(folder, lock, name), join(into, name));
       }
