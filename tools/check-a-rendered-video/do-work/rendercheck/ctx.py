@@ -21,6 +21,31 @@ sys.path.insert(0, str(AUDIO_TRANSCRIPTION))
 from tool_python import ENVIRONMENT, road_model, tool_python  # noqa: E402  (the hearing road's own Python)
 
 
+def timed_words(data):
+    """A word list as {w, s, e}: read from {w,s,e} (whisper, this tool's cache) or {text,start,end} (the word timer
+    tool:time-words-in-a-recording, Parakeet, with blank tokens for gaps), bare or under `words`."""
+    data = data['words'] if isinstance(data, dict) else data
+    return [{'w': (x.get('w') or x.get('text')).strip(), 's': x.get('s', x.get('start')), 'e': x.get('e', x.get('end')),
+             **({'type': x['type']} if x.get('type') else {})}
+            for x in data if (x.get('w') or x.get('text') or '').strip()]
+
+
+def read_script(value):
+    """The script the video must say, as its lines in order. value: the lines themselves, or a path: a JSON file of them, or a text file of
+    one line per line. Lines are texts or beats ({text, spoken?}: a beat with "spoken": false is left out, never a plan's on-screen words),
+    bare or under `lines`."""
+    if isinstance(value, str) and not value.endswith('.json'):
+        with open(value) as f:
+            data = f.read().splitlines()
+    else:
+        data = jsonio.read(value) if isinstance(value, str) else value
+        data = data['lines'] if isinstance(data, dict) else data
+    if not isinstance(data, list):
+        raise ValueError(f'the script is not a list of lines: {type(data).__name__}')
+    lines = [x if isinstance(x, str) else x.get('text') for x in data if isinstance(x, str) or x.get('spoken', True)]
+    return [x.strip() for x in lines if x and x.strip()]
+
+
 def dotted(d, path):
     """Values at a dotted path; 'rows.text' walks a list and yields every item's text."""
     cur = [d]
@@ -57,7 +82,8 @@ def _nested_at(value):
 
 
 class Context:
-    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None, cut_timeline=None, composition=None):
+    def __init__(self, preview, spec, cfg, overlay=None, timeline=None, words=None, source_words=None, recipe=None, cache_dir=None, cut_timeline=None, composition=None,
+                 script=None):
         self.preview = os.path.abspath(preview)
         self.spec = spec or {}
         self.cfg = cfg
@@ -72,6 +98,8 @@ class Context:
         self.cache_dir = cache_dir or os.path.join(tempfile.gettempdir(), 'check-a-rendered-video-cache')
         self.words_path = words
         self.source_words = self._load_source_words(source_words)
+        script = script or self.spec.get('script')      # the accepted script's lines: --script, else the spec's script (a path)
+        self.script = read_script(script) if script else None
         self.recipe = recipe
         self.composition = self._load_composition(composition)
         self._cache = {}
@@ -107,10 +135,7 @@ class Context:
         path = path or self.spec.get('source_words')
         if not path:
             return None
-        data = jsonio.read(path)
-        data = data['words'] if isinstance(data, dict) else data
-        # the source footage's word lists come as {w,s,e} (whisper) or {text,start,end} (Parakeet, with blank tokens for gaps)
-        return [{'w': (x.get('w') or x.get('text')).strip(), 's': x.get('s', x.get('start')), 'e': x.get('e', x.get('end'))} for x in data if (x.get('w') or x.get('text') or '').strip()]
+        return timed_words(jsonio.read(path))
 
     # ---- time maps
     @property
@@ -282,7 +307,7 @@ class Context:
         if 'words' in self._cache:
             return self._cache['words']
         if self.words_path:
-            data = jsonio.read(self.words_path)
+            data = timed_words(jsonio.read(self.words_path))
         else:
             path = self._words_cache_path()
             if os.path.exists(path):

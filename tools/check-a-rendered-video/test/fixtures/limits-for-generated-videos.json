@@ -99,6 +99,13 @@
     "covers_a_roll_key": "covers_a_roll",
     "cover_exit_tail_s": 0.3
   },
+  "final_words": {
+    "max_differences": 0,
+    "spoken_forms": {
+      "going to": "gonna",
+      "that is": "that's"
+    }
+  },
   "word_clip": {
     "whisper_model": "mlx-community/whisper-large-v3-turbo",
     "tolerance_s": 0.04,
