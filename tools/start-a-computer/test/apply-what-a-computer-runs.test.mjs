@@ -1467,6 +1467,29 @@ test('an engine_build that names no folder, an argument without its value or a v
   }
 });
 
+// Dec 9 2026, 5:32:58 PM CST: an out-of-memory kill restarted Elestio's engine container in place, and its carrier, which joined the
+// engine's own network namespace, was left in the dead one. The row now names a holder of the namespace both join.
+const holder = {
+  network: { set: { image: 'registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a', restart: 'unless-stopped', ports: ['172.17.0.1:7198:7199'] } },
+  engine: { set: { network_mode: 'service:network' }, reset: ['ports', 'extra_hosts'] },
+  carrier: { set: { network_mode: 'service:network', depends_on: { network: { condition: 'service_started', restart: true } } } },
+};
+
+test('the row\'s engine_build services lay its own settings over the checkout\'s compose services, the build service keeping its pins', () => {
+  const file = renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, services: holder } }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.match(file.text, /services:\n {2}engine:\n {4}build:\n {6}dockerfile: Dockerfile\.from-the-row\n {6}args:\n(?: {8}[A-Z_0-9]+: "[^"]+"\n)+ {4}network_mode: "service:network"\n {4}ports: !reset null\n {4}extra_hosts: !reset null\n {2}network:\n {4}image: "registry\.k8s\.io\/pause:3\.10@sha256:ee6521f2[0-9a-f]+"\n {4}restart: "unless-stopped"\n {4}ports: \["172\.17\.0\.1:7198:7199"\]\n {2}carrier:\n {4}network_mode: "service:network"\n {4}depends_on: \{"network":\{"condition":"service_started","restart":true\}\}\n$/);
+  // Without services the file is the build alone, as before.
+  const plain = renderWhatItRuns({ ...runs, engine_build: engineBuild }).find(({ path }) => path.endsWith('docker-compose.override.yml'));
+  assert.match(plain.text, /args:\n(?: {8}[A-Z_0-9]+: "[^"]+"\n)+$/);
+});
+
+test('engine_build services that are not service names and compose keys, set and reset one key, or give the build service a build are refused', () => {
+  for (const services of [[], { 'bad name': {} }, { network: { set: { 'Bad-Key': 1 } } }, { network: { set: { ports: [] }, reset: ['ports'] } },
+    { engine: { set: { build: '.' } } }, { network: { set: [] } }, { network: { reset: 'ports' } }, { network: { image: 'x' } }]) {
+    assert.throws(() => renderWhatItRuns({ ...runs, engine_build: { ...engineBuild, services } }), /engine_build\.services/);
+  }
+});
+
 test('an apply writes the override once, builds and recreates the container, reads the check back, and a second apply does nothing', async () => {
   const row = { ...runs, engine_build: engineBuild };
   const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
