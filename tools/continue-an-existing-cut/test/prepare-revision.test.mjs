@@ -1130,7 +1130,7 @@ test('the v30 correction (operations 34) as it was written cites nothing and is 
 });
 
 /** A version of the fixture: its edit saved under its identity, every file it names (absolute here) held in the version's file map by an identity and served from where it is. */
-function versionReads(result, { held = true, asked = [] } = {}) {
+function versionReads(result, { held = true, asked = [], things = [{ role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:bbbbbbbb', full_render_count: 2, first_full_render_at_s: 1796870000.5, file_identity: `1f:${'b'.repeat(64)}` }, { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:cccccccc', full_render_count: 1, first_full_render_at_s: 1796880000, file_identity: `1f:${'c'.repeat(64)}` }] } = {}) {
   const bytes = readFileSync(result.edl.file);
   const version = `1f:${'a'.repeat(64)}`;
   const served = new Map();
@@ -1140,7 +1140,7 @@ function versionReads(result, { held = true, asked = [] } = {}) {
       readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: makeHashCodeHexFromBytes(bytes), readFiles: async names => Object.fromEntries(names.filter(name => held && typeof name === 'string' && isAbsolute(name) && existsSync(name) && lstatSync(name).isFile()).map(name => { const identity = makeHashCodeHexFromBytes(Buffer.from(name)); served.set(identity, name); return [name, identity]; })) }),
       readSmall: async () => bytes,
       startStream: async () => ({ address: identity => served.get(identity), stop() {} }),
-      ask: async (database, sql, params) => { asked.push({ sql, params }); return [{ count: 2, first: 1796870000.5 }]; },
+      ask: async (database, sql, params) => { asked.push({ sql, params }); return things.map(facts => ({ facts })); },
     },
   };
 }
@@ -1170,8 +1170,23 @@ test('a version is accepted by its own saved edit: rendered once at its size fro
   assert.equal(done.accept.full_render_count, 3, 'two earlier full renders on the version\'s line, and this one');
   assert.equal(done.accept.first_full_render_at_s, 1796870000.5);
   assert.equal(done.accept.largest_review_height, 320, 'a 180 by 320 edit is its own preview size');
-  assert.deepEqual(asked[0].params, ['project_folder:fixture-piece', version]);
+  assert.deepEqual(asked[0].params, ['thing:%:piece:fixture-piece']);
+  assert.deepEqual(done.facts, { ...done.accept, version_head: '1f:aaaaaaaa', file_identity: done.rendered.identity, role: 'final' }, 'what keep-a-thing writes on the render thing');
   await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /already holds a final render receipt/);
+});
+
+test('a render already made of this version is adopted by its identity: nothing renders, and its facts count only the other versions', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const mine = { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:aaaaaaaa', file_identity: `1f:${'d'.repeat(64)}`, duration_s: 31.233, width: 1080, height: 1920, accepted_at_s: 1796871000 };
+  const earlier = { role: 'final', piece_id: 'thing:x:piece:fixture-piece', version_head: '1f:bbbbbbbb', full_render_count: 1, first_full_render_at_s: 1796860000, file_identity: `1f:${'b'.repeat(64)}` };
+  const { reads } = versionReads(result, { things: [mine, earlier] });
+  const out = join(at, 'adopted-version');
+  const done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads);
+  assert.equal(done.rendered.adopted, true);
+  assert.equal(done.rendered.identity, mine.file_identity);
+  assert.equal(existsSync(join(out, 'cut.mp4')), false, 'no second render of a version that has one');
+  assert.deepEqual(done.accept, { accepted_at_s: 1796871000, full_render_count: 2, first_full_render_at_s: 1796860000, largest_review_height: 320 });
+  assert.deepEqual(done.made, [{ file_identity: mine.file_identity, kind: 'Video', piece: 'project_folder:fixture-piece' }]);
 });
 
 test('an edit that names a file by where it lives, not by an identity in its version, is refused with the field, and renders nothing', { timeout: 240000 }, async t => {
