@@ -227,8 +227,10 @@ const DET_FILTER_ARGS = DETERMINISTIC ? ['-filter_threads', '1'] : [];
 // A web address input (a Namespace read link) is read in ranges: ffmpeg must reopen it where a response ends, or the
 // stream stops early ("Stream ends prematurely"). These flags make it reconnect at that point.
 const RECONNECT_ARGS = ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'];
+// The local Files stream (127.0.0.1) answers whole bodies with their length, so a read that reaches the end of a file has ended. -reconnect_at_eof there reconnected at the end of any input read to its end (a sound shorter than the picture) until ffmpeg failed with "Input/output error", which failed every lay preview (space-and-editing T11, Dec 9 2026): a local address is read without it.
+const LOCAL_RECONNECT_ARGS = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"];
 function withReconnect(ffArgs) {
-  return ffArgs.flatMap((arg, at) => (arg === '-i' && /^https?:\/\//.test(ffArgs[at + 1] ?? '') ? [...RECONNECT_ARGS, arg] : [arg]));
+  return ffArgs.flatMap((arg, at) => (arg === "-i" && /^https?:[/][/]/.test(ffArgs[at + 1] ?? "") ? [...(/^http:[/][/]127[.]0[.]0[.]1[:/]/.test(ffArgs[at + 1]) ? LOCAL_RECONNECT_ARGS : RECONNECT_ARGS), arg] : [arg]));
 }
 
 // Pieces made once ever (edl.segment_store: {argv}, a command the caller gives): before a piece that reads a Files stream is
