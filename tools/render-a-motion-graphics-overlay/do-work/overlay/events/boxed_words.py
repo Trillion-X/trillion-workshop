@@ -15,9 +15,9 @@ render's last-frame check does not count that box: the picture ends with it.
 Every box is placed inside the placement area (Build.area: the title-safe area, and the spec's `safe_zone` when it names one, the edit's
 rectangle clear of the platforms' interface). A group wider than the area is broken at its words into boxes shown one after another,
 each from its first word's time, so the box stays one line at the caption's own size; a box asked at center_x and bottom that reaches
-past the area is moved just far enough to sit inside it. A word that cannot fit in a box of its own stops the render by name. A box
-never ends on a comma (up top, the arm tugs, the ball): the pause after a comma is where a box ends, so the comma itself is left off
-the box's last word; a comma inside a box stays."""
+past the area is moved just far enough to sit inside it. A word that cannot fit in a box of its own stops the render by name.
+`drop_ending_comma` (optional, false when not given): true leaves the comma off a box's last word, so a box broken at a comma's pause
+reads "up top", not "up top,"; a comma inside a box stays. A caption's words are shown as given unless the request asks for this."""
 from PIL import Image, ImageDraw
 from overlay import kit, look, stage
 from overlay.events.pill import fading
@@ -35,13 +35,15 @@ def groups_of(words, times, max_words, breaks):
     return out
 
 
-def shown(words):
-    """The words a box shows: its last word without a trailing comma (a box never ends on a comma)."""
-    return words[:-1] + [words[-1].rstrip(',') or words[-1]] if words else words
+def shown(words, e):
+    """The words a box shows: as given, or with its last word's trailing comma left off when the event asks (drop_ending_comma)."""
+    if not (words and e.get('drop_ending_comma') is True):
+        return words
+    return words[:-1] + [words[-1].rstrip(',') or words[-1]]
 
 
 def box_width(words, fnt, e):
-    return int(round(fnt.getlength(' '.join(shown(words))))) + 2 * e.get('pad_x', 32)
+    return int(round(fnt.getlength(' '.join(shown(words, e))))) + 2 * e.get('pad_x', 32)
 
 
 def fitted(self, group, fnt, e, sid):
@@ -62,7 +64,7 @@ def fitted(self, group, fnt, e, sid):
 
 def line_image(group, lit, fnt, e):
     """the box with the group's words, the first lit words in ink and the rest in the upcoming colour"""
-    words = shown([w for w, _ in group])
+    words = shown([w for w, _ in group], e)
     text = ' '.join(words)
     pad, h = e.get('pad_x', 32), int(e.get('height', round(e['size'] * 1.86)))
     w = box_width(words, fnt, e)

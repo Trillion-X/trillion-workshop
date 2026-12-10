@@ -140,7 +140,7 @@ CAP = {'type': 'boxed_words', 'id': 'cap', 'size': 56, 'fill': 'white', 'ink': '
 class CaptionsInsideTheSafeZone(unittest.TestCase):
     """Every caption box and graphic over a vertical video stays inside the spec's safe_zone (the edit's): a wide group is broken
     into boxes shown one after another, a box asked past the zone is moved inside it, a word that cannot fit stops the render by name,
-    and a box never ends on a comma."""
+    and the comma ending a box is left off when the caption asks (drop_ending_comma)."""
 
     def video(self, out, events, zone=ZONE, duration_s=2.0, canvas=(1080, 1920)):
         extra = {'subtitles': False, 'encode': ['-c:v', 'qtrle', '-pix_fmt', 'argb']}
@@ -196,20 +196,22 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
             self.assertIn('"the"', answer['error'])
             self.assertIn('[500..580]', answer['error'])
 
-    def test_a_box_never_ends_on_a_comma(self):
-        def width(out, text):
+    def test_the_comma_ending_a_box_is_left_off_only_when_the_caption_asks(self):
+        def width(out, text, **ask):
             words = text.split()  # breaking only after a full stop, so 'up, top' is one box with its comma inside
             code, answer, p = self.video(out, [{**CAP, 'text': text, 'times': [0.2 + 0.2 * k for k in range(len(words))], 'out': 1.5,
-                                                'group': {'max_words': 4, 'break_after': '.', 'hold_s': 0.25}}])
+                                                'group': {'max_words': 4, 'break_after': '.', 'hold_s': 0.25}, **ask}])
             self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
             box = next(b['box'] for b in self.boxes(answer) if b['id'] == 'cap-0-1')
             return box[2] - box[0]
         with tempfile.TemporaryDirectory() as out:
-            ending = width(os.path.join(out, 'a'), 'up top,')
+            ending = width(os.path.join(out, 'a'), 'up top,', drop_ending_comma=True)
             plain = width(os.path.join(out, 'b'), 'up top')
-            inside = width(os.path.join(out, 'c'), 'up, top')
-        self.assertEqual(ending, plain, 'the comma that ends a box is left off it')
+            inside = width(os.path.join(out, 'c'), 'up, top', drop_ending_comma=True)
+            kept = width(os.path.join(out, 'd'), 'up top,')
+        self.assertEqual(ending, plain, 'asked, the comma that ends a box is left off it')
         self.assertGreater(inside, plain, 'a comma inside a box stays')
+        self.assertGreater(kept, plain, 'not asked, the words are shown as given')
 
     def test_a_graphic_outside_the_zone_stops_the_render_by_name(self):
         chip = {'type': 'pill', 'id': 'chip', 'text': 'made-up', 'size': 40, 'fill': '#008000', 'ink': 'white', 'height': 70, 'pad_x': 20,

@@ -4,16 +4,19 @@ and sides of a short, so "graphics text etc" under it are hard to see; "it doesn
 
 The zone is the limits' safe_zone.zone {covered: [{name, x0, y0, x1, y1, from}], x0, x1, y0, y1, frame: {width, height}, rows}: what
 the platforms draw over, copied from a safe_zone row (things, kind safe_zone; all-vertical-platforms holds every platform's covered
-rectangles), in the pixels of its frame and scaled to the video. A box fails when it reaches into any covered rectangle (a label high on
-the right is clear of a buttons column that starts lower down); x0..y1 is the one rectangle clear of all of them, where a maker places.
+rectangles), in the pixels of its frame and scaled to the video. x0..y1 is the one rectangle clear of all of them, where text, labels and
+graphics stay (the row's own rule: "Text, labels and graphics stay inside safe.rect_px"). A box fails when it leaves that rectangle; the
+finding names the covered rectangles it reaches into, if any (Dec 9 2026: a caption at x 229..850, y 406..510 reached into none of them
+and passed, while it sat past x 780 under the platforms' buttons on a phone of another shape).
 What is measured:
   - the drawn overlay (overlay.mov, its alpha over alpha_threshold): opaque content outside the zone on at least min_px analysis pixels
     for at least min_run_s. A connected shape covering bleed_area_frac of the frame or more is a full-frame sheet or picture laid
     over the cut on purpose, not a label, and is left out.
   - the edit the cut was rendered from (media-composition's edit.json, --edit or beside the video): each image overlay is found in
     the cut's own frame at the middle of its window by matching the image (its alpha as the mask; squared difference per pixel at
-    most match_rms_max), and its opaque box there is the box measured. An image not found in the frame is judged at the box the edit
-    asks for, said so. Text overlays cannot be found without a clean picture: they are judged by the edit's own safe_zone (the
+    most match_rms_max), and its opaque box there is the box measured. An image not found in the frame (a preview drawn without its
+    image layers) is judged where the renderer puts it: the box the edit asks for, held inside the edit's own safe_zone as video-compose
+    holds it (clip(x, x0, x1 - w)), said so. Text overlays cannot be found without a clean picture: they are judged by the edit's own safe_zone (the
     renderer holds them inside it), and named not measured when it has none.
 Why (Dec 9 2026): a short's cross mark was laid top-left at x 40, y 40 of 1080x1920, under the platforms' top interface, and no
 check looked at where a graphic sits against what the platforms cover."""
@@ -53,6 +56,23 @@ def covered_in(zone, width, height):
     return [dict(c, x0=c['x0'] * width / fw, x1=c['x1'] * width / fw, y0=c['y0'] * height / fh, y1=c['y1'] * height / fh) for c in zone['covered']]
 
 
+def rect_in(zone, width, height):
+    """The rectangle text, labels and graphics stay inside, in a picture of width x height."""
+    fw, fh = zone['frame']['width'], zone['frame']['height']
+    return zone['x0'] * width / fw, zone['y0'] * height / fh, zone['x1'] * width / fw, zone['y1'] * height / fh
+
+
+def leaves(box, rect):
+    """True when a box (x0, y0, x1, y1) reaches past the rectangle (x0, y0, x1, y1)."""
+    return box[0] < rect[0] or box[1] < rect[1] or box[2] > rect[2] or box[3] > rect[3]
+
+
+def held(x, y, w, h, zone, width, height):
+    """The top-left of a w x h box asked at (x, y), held inside the edit's own safe_zone as video-compose holds an image (clip(x, x0, x1 - w))."""
+    x0, y0, x1, y1 = rect_in(zone, width, height)
+    return min(max(x, math.ceil(x0)), math.floor(x1) - w), min(max(y, math.ceil(y0)), math.floor(y1) - h)
+
+
 def reached(box, covered):
     """The covered rectangles a box (x0, y0, x1, y1) reaches into, by name and the rows they come from."""
     x0, y0, x1, y1 = box
@@ -61,7 +81,7 @@ def reached(box, covered):
 
 def _zone_words(zone):
     rows = ', '.join(r.rsplit(':', 1)[-1] for r in zone.get('rows') or []) or 'none named'
-    return f"rows {rows}; the rectangle clear of every covered area is x {zone['x0']:g}..{zone['x1']:g}, y {zone['y0']:g}..{zone['y1']:g} of {zone['frame']['width']}x{zone['frame']['height']}"
+    return f"rows {rows}; the safe rectangle, clear of every covered area, is x {zone['x0']:g}..{zone['x1']:g}, y {zone['y0']:g}..{zone['y1']:g} of {zone['frame']['width']}x{zone['frame']['height']}"
 
 
 def _in_frame(box, scale):
@@ -111,6 +131,8 @@ def image_findings(ctx, c, zone):
     vw, vh = ctx.info['width'], ctx.info['height']
     scale = vw / (enc.get('width') or vw)      # a preview of the cut is the same picture smaller
     covered = covered_in(zone, vw, vh)
+    rect = rect_in(zone, vw, vh)
+    own = comp.get('safe_zone') if isinstance(comp.get('safe_zone'), dict) and all(k in comp['safe_zone'] for k in ('x0', 'x1', 'y0', 'y1')) else None
     out = []
     for i, o in images:
         start = float(o.get('start') or 0.0)
@@ -138,24 +160,27 @@ def image_findings(ctx, c, zone):
                 out.append(Finding(NAME, 'WARN', f'{name}: not found in the frame and placed by an expression, so where it sits is not measured',
                                    start, end, {'not_measured': True}))
                 continue
-            box = _opaque_box(alpha, round(o['x'] * scale), round(o['y'] * scale), c['alpha_threshold'])
+            x, y = round(o['x'] * scale), round(o['y'] * scale)
+            if own:
+                x, y = held(x, y, tpl.shape[1], tpl.shape[0], {**own, 'frame': own.get('frame') or {'width': vw / scale, 'height': vh / scale}}, vw, vh)
+                how = "asked for in the edit, held inside the edit's own safe_zone as the renderer holds it"
+            box = _opaque_box(alpha, x, y, c['alpha_threshold'])
         under = reached(box, covered)
         where = f'{name} at {_in_frame(box, vw / zone["frame"]["width"])} ({how})'
         data = {'item': name, 'box_frame_px': _in_frame(box, vw / zone['frame']['width']), 'under': under, 'how': how}
-        if under:
-            out.append(Finding(NAME, 'FAIL', f"{where} reaches under {'; '.join(under)}: the platforms' interface covers it there ({_zone_words(zone)})", start, end, data))
+        if leaves(box, rect):
+            reach = f", reaching under {'; '.join(under)}" if under else ''
+            out.append(Finding(NAME, 'FAIL', f"{where} leaves the safe rectangle{reach}: text, labels and graphics stay inside it ({_zone_words(zone)})", start, end, data))
         else:
-            out.append(Finding(NAME, 'INFO', f'{where} is clear of every covered area ({_zone_words(zone)})', start, end, data))
+            out.append(Finding(NAME, 'INFO', f'{where} is inside the safe rectangle ({_zone_words(zone)})', start, end, data))
     if texts:
-        own = comp.get('safe_zone')
         frame = (own or {}).get('frame') or zone['frame']
-        held = own and all(k in own for k in ('x0', 'x1', 'y0', 'y1')) and not reached(
-            (own['x0'], own['y0'], own['x1'], own['y1']), covered_in(zone, frame['width'], frame['height']))
+        inside = own and not leaves((own['x0'], own['y0'], own['x1'], own['y1']), rect_in(zone, frame['width'], frame['height']))
         names = ', '.join(f'text_overlays[{i}]' for i, _ in texts)
-        if held:
-            out.append(Finding(NAME, 'INFO', f"{names}: held by the renderer inside the edit's own safe_zone, which is clear of every covered area ({_zone_words(zone)})"))
+        if inside:
+            out.append(Finding(NAME, 'INFO', f"{names}: held by the renderer inside the edit's own safe_zone, which is inside the safe rectangle ({_zone_words(zone)})"))
         else:
-            out.append(Finding(NAME, 'WARN', f"{names}: text cannot be found in the frame without a clean picture and the edit names no safe_zone clear of every covered area ({_zone_words(zone)}), so where it sits is not measured",
+            out.append(Finding(NAME, 'WARN', f"{names}: text cannot be found in the frame without a clean picture and the edit names no safe_zone inside the safe rectangle ({_zone_words(zone)}), so where it sits is not measured",
                                data={'not_measured': True}))
     return out
 
@@ -184,9 +209,9 @@ def overlay_findings(ctx, c, zone):
     a = ctx.overlay_alpha()
     n, h, w = a.shape
     covered = covered_in(zone, w, h)
-    under = np.zeros((h, w), bool)
-    for r in covered:
-        under[math.floor(r['y0']):math.ceil(r['y1']), math.floor(r['x0']):math.ceil(r['x1'])] = True
+    x0, y0, x1, y1 = rect_in(zone, w, h)
+    under = np.ones((h, w), bool)      # every pixel outside the safe rectangle
+    under[math.ceil(y0):math.floor(y1), math.ceil(x0):math.floor(x1)] = False
     ofps = ctx.overlay_fps()
     counts = np.zeros(n, int)
     boxes = [None] * n
@@ -197,19 +222,20 @@ def overlay_findings(ctx, c, zone):
             ys, xs = np.nonzero(outside)
             boxes[i] = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
     out = []
-    to_frame = zone['frame']['width'] / w
+    to_x, to_y = zone['frame']['width'] / w, zone['frame']['height'] / h      # the analysis size need not keep the frame's shape (480x270 for a 1080x1920 overlay)
     for i, j in _runs(counts >= c['min_px']):
         if (j - i) / ofps < c['min_run_s']:
             continue
         got = [b for b in boxes[i:j] if b]
         box = (min(b[0] for b in got), min(b[1] for b in got), max(b[2] for b in got), max(b[3] for b in got))
-        frame_box = [round(v * to_frame) for v in box]
+        frame_box = [round(box[0] * to_x), round(box[1] * to_y), round(box[2] * to_x), round(box[3] * to_y)]
         names = reached(box, covered)
-        out.append(Finding(NAME, 'FAIL', f"drawn overlay content at {frame_box} (frame px) reaches under {'; '.join(names)} for {(j - i) / ofps:.1f}s: "
-                                         f"the platforms' interface covers it there ({_zone_words(zone)})",
+        reach = f", reaching under {'; '.join(names)}" if names else ''
+        out.append(Finding(NAME, 'FAIL', f"drawn overlay content at {frame_box} (frame px) leaves the safe rectangle for {(j - i) / ofps:.1f}s{reach}: "
+                                         f"text, labels and graphics stay inside it ({_zone_words(zone)})",
                            ctx.overlay_t0 + i / ofps, ctx.overlay_t0 + j / ofps, {'box_frame_px': frame_box, 'under': names, 'max_px': int(counts[i:j].max())}))
     if not out:
-        out.append(Finding(NAME, 'INFO', f'every drawn overlay element is clear of every covered area ({_zone_words(zone)})'))
+        out.append(Finding(NAME, 'INFO', f'every drawn overlay element is inside the safe rectangle ({_zone_words(zone)})'))
     return out
 
 
