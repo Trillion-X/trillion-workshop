@@ -338,3 +338,9 @@ handed tool:check-against-a-persons-rules-and-verdicts only {stage, units}, so t
 list), and its words named a word_checks table that exists in no database. A new step voice-rules reads the person's
 voice_law_patterns rows whose channel is video (as workflow:publish-an-article-from-a-customer-question reads the website's)
 from the run's own store, and check-the-style is handed them as rules. Applies once.
+
+`check-the-style-judges-the-clip-words-and-refuses` (workflow:make-short-videos-from-footage; t11, Dec 9 2026): check-the-style
+judged the whole transcript, not the clip's words, and its passed:false answer reached no edge, so a clip whose words broke
+the person's rules was handed on. choose-the-clip now answers clip_text (the transcript words between from and to),
+check-the-style judges it, and a failed check stops the run at check-the-style#back-to-choose-the-clip with the findings
+(the way buyer-words#back-to-research stops a run). Applies once.
