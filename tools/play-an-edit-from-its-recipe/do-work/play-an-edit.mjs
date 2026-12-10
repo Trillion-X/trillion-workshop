@@ -115,11 +115,12 @@ async function keepOnce(file, identity, readBytes) {
 export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
+  const headRead = Date.now();
   // A small file is read from Files once, by its identity, and kept: every head that holds it (an edit changes a field, a grade
   // table not at all) reads it from the cache, so a new head costs only the files that are new.
-  // The stream opens once for every file the version holds, and the small ones are read through it as well as the sources.
-  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files ?? {})].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
-  const stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  // The edit is read first (from the cache, or by itself from Files), then only the file-map entries it names are read from the
+  // database, and the stream opens once for those and the two edits: the small ones are read through it as well as the sources.
+  let stream = null;
   const readSmall = async identity => {
     const kept = join(cache, 'small', identity.replace(':', '-'));
     if (existsSync(kept)) return readFileSync(kept);
@@ -133,6 +134,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   const editFile = join(dir, 'edit.json');
   await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
+  head.files = head.readFiles ? await head.readFiles([...allStrings(edit), ...tableNames(edit)]) : head.files ?? {};
+  const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
+  stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  const streamOpened = Date.now();
   let parentFile = null;
   if (head.parentEditIdentity) {
     parentFile = join(dir, 'parent-edit.json');
@@ -166,8 +171,10 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const read = Date.now();
 
+  const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
   const resolveFile = pathResolver(editFile, root, remote);
+  const preparedAt = Date.now();
   let operations = [];
   let dry = null;
   if (parentFile) {
@@ -177,6 +184,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     operations = dry.operations;
   }
 
+  const diffed = Date.now();
   // The layer files the page draws over the picture: a remote one is read from the stream, a local one is served by id.
   const files = new Map();
   const localOnly = [];
@@ -212,7 +220,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
       dry_run: dry ? { empty: dry.empty, rerender: dry.preview.rerender, reused: dry.preview.reused } : null,
       local_only: localOnly,
       prepared: { segments: prepared.segments, rendered: prepared.rendered.map(item => item.id), reused: prepared.segments_reused, flat_reused: prepared.flat_reused, bytes: prepared.bytes, mbps: prepared.mbps, rendered_seconds: prepared.rendered.map(item => [item.id, item.seconds]), steps_ms: prepared.timing_ms ?? null },
-      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started },
+      timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
     recipe: { edit, root, resolveFile },
@@ -221,7 +229,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     // they are touched as played, and kept while a page holds the head.
     used: [...(prepared.files_used ?? []), ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
-    stop: () => stream?.stop(),
+    stop: () => { if (!stream?.shared) stream?.stop(); },
   };
 }
 
@@ -230,7 +238,18 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
   rmSync(join(cache, 'heads'), { recursive: true, force: true });
-  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, reads);
+  // One Files stream for the player: the first head opens it, every later head names its new recordings to it, so a head no longer
+  // pays to start a stream (2 to 9 s) and the recordings the pages already read stay served.
+  let streaming = Promise.resolve(null);
+  const streamOf = (identities, label) => {
+    streaming = streaming.catch(() => null).then(async have => {
+      if (have && (have.alive?.() ?? true)) { have.admit?.(identities); return have; }
+      return (reads?.startStream ?? startStream)(identities, label);
+    });
+    return streaming.then(open => ({ address: open.address, stop() {}, shared: true }));
+  };
+  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
+  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, readers);
   let loading = 0;
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
@@ -403,7 +422,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       response.end(JSON.stringify({ error: error.message }));
     }
   });
-  server.on('close', () => listener?.stop());
+  server.on('close', () => { listener?.stop(); streaming.then(open => open?.stop(), () => {}); });
   return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
 }
 

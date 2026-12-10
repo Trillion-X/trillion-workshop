@@ -177,6 +177,7 @@ from tool_python import tool_python  # noqa: E402  (the hearing road's own Pytho
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 from drawn_spec import NotASpec, drawn_spec, follows_speech  # noqa: E402  (the spec a cut's overlay was drawn with: one reader, the render check's too)
 import cut_timeline  # noqa: E402  (the cutter's timeline and its joins: one reader, the render check's too)
+from words_against_script import norm_words, word_diff  # noqa: E402  (what was said against what was meant: one comparison, the render check's too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -479,120 +480,6 @@ class Cut:
         self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}
         end = self.probe()['duration_s'] - 0.05
         return [w for w in timed['words'] if w['start'] < end]
-
-
-ONES = ('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen '
-        'eighteen nineteen').split()
-TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split()
-SCALES = {'thousand': 10 ** 3, 'million': 10 ** 6, 'billion': 10 ** 9}
-ORDINALS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4, 'fifth': 5, 'sixth': 6, 'seventh': 7, 'eighth': 8, 'ninth': 9, 'tenth': 10,
-            'eleventh': 11, 'twelfth': 12, 'thirteenth': 13, 'fourteenth': 14, 'fifteenth': 15, 'sixteenth': 16, 'seventeenth': 17,
-            'eighteenth': 18, 'nineteenth': 19, 'twentieth': 20, 'thirtieth': 30, 'fortieth': 40, 'fiftieth': 50, 'sixtieth': 60,
-            'seventieth': 70, 'eightieth': 80, 'ninetieth': 90, 'hundredth': 100, 'thousandth': 1000}
-NUMBER = {**{w: n for n, w in enumerate(ONES)}, **{w: 20 + 10 * n for n, w in enumerate(TENS)}, **ORDINALS}
-
-
-def digits_written(t):
-    """written numbers in t as plain digit words: 1,000 1000; 3.5 3 point 5; 50% 50 percent; $20 20 dollars; 1st 1"""
-    t = re.sub(r'(?<=\d),(?=\d{3}\b)', '', t)
-    t = re.sub(r'(\d)\.(\d+)', lambda m: m.group(1) + ' point ' + ' '.join(m.group(2)), t)
-    t = re.sub(r'(?<![a-z0-9])(\d+)(st|nd|rd|th)(?![a-z0-9])', r'\1', t)
-    t = re.sub(r'(\d)\s*%', r'\1 percent', t)
-    return re.sub(r'\$\s*(\d+)', r'\1 dollars', t)
-
-
-def one_number(words, i):
-    """(value, next index) of the number said from words[i] (two thousand twenty six, three hundred and five), as far as it
-    reads as one number, or (None, i)"""
-    total, cur, last, j = 0, 0, None, i
-    while j < len(words):
-        w = words[j]
-        if w == 'and' and last in ('hundred', 'scale') and j + 1 < len(words) and words[j + 1] in NUMBER:
-            j += 1
-            continue
-        if w in NUMBER:
-            n = NUMBER[w]
-            kind = 'unit' if n < 10 else 'teen' if n < 20 else 'tens' if n < 100 else 'scale'
-            if n >= 100:  # hundredth, thousandth
-                cur, last, j = (cur or 1) * n, 'scale', j + 1
-                break
-            if (kind == 'unit' and last not in (None, 'tens', 'hundred', 'scale')) or (kind in ('teen', 'tens') and last not in (None, 'hundred', 'scale')):
-                break
-            cur, last = cur + n, kind
-        elif w == 'hundred' and last in ('unit', 'teen', 'tens') and cur < 100:
-            cur, last = cur * 100, 'hundred'
-        elif w in SCALES and last is not None and last != 'scale':
-            total, cur, last = total + (cur or 1) * SCALES[w], 0, 'scale'
-        else:
-            break
-        j += 1
-        if words[j - 1] in ORDINALS:
-            break
-    return (None, i) if last is None else (total + cur, j)
-
-
-def digits_said(words):
-    """the words with every number said in words made its digits (part one: part 1; twenty twenty six and two thousand twenty six:
-    2026; nineteen oh five: 1905), so a script and the words heard compare numbers by one rule whichever way either writes them"""
-    out, i = [], 0
-    while i < len(words):
-        v, j = one_number(words, i)
-        if v is None:
-            out.append(words[i])
-            i += 1
-            continue
-        # a year said in two halves: twenty twenty six, nineteen ninety nine, twenty twenty, nineteen oh five
-        if 10 <= v <= 99 and j - i <= 2:
-            if j + 1 < len(words) and words[j] == 'oh' and words[j + 1] in ONES[1:10]:
-                out.append(str(v * 100 + NUMBER[words[j + 1]]))
-                i = j + 2
-                continue
-            w, k = one_number(words, j)
-            if w is not None and 10 <= w <= 99 and k - j <= 2:
-                out.append(str(v * 100 + w))
-                i = k
-                continue
-        out.append(str(v))
-        i = j
-    return out
-
-
-def norm_words(text, spoken):
-    t = ' ' + ' '.join(text.lower().replace('’', "'").split()) + ' '
-    for written, said in sorted(spoken.items(), key=lambda x: -len(x[0])):
-        t = re.sub(rf'(?<![a-z0-9]){re.escape(" ".join(written.lower().split()))}(?![a-z0-9])', said.lower(), t)
-    return digits_said(re.sub(r"[^a-z0-9' ]+", ' ', digits_written(t).replace('-', ' ')).split())
-
-
-def word_diff(want, heard, spots=None):
-    """(edit distance, words missing, words extra) by a word-level Levenshtein alignment; spots, a list, gets the heard index each
-    difference is at (a missing word: the heard word it falls before)"""
-    n, m = len(want), len(heard)
-    d = [[0] * (m + 1) for _ in range(n + 1)]
-    for i in range(n + 1):
-        d[i][0] = i
-    for j in range(m + 1):
-        d[0][j] = j
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (want[i - 1] != heard[j - 1]))
-    missing, extra, i, j = [], [], n, m
-    while i or j:
-        if i and j and d[i][j] == d[i - 1][j - 1] + (want[i - 1] != heard[j - 1]):
-            if want[i - 1] != heard[j - 1]:
-                missing.append(want[i - 1])
-                extra.append(heard[j - 1])
-                spots is not None and spots.append(j - 1)
-            i, j = i - 1, j - 1
-        elif i and d[i][j] == d[i - 1][j] + 1:
-            missing.append(want[i - 1])
-            spots is not None and spots.append(min(j, m - 1))
-            i -= 1
-        else:
-            extra.append(heard[j - 1])
-            spots is not None and spots.append(j - 1)
-            j -= 1
-    return d[n][m], missing[::-1], extra[::-1]
 
 
 def segment_words(timeline, words):

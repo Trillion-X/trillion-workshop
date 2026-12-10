@@ -10,6 +10,8 @@ sample and played it with ffmpeg aloop for 11.87 s under speech, so the room's o
   stretches(levels, step, spoken, ...)   [(from, to, room dB)]: the runs clear of the spoken words (each widened by clear_s) and of
                                          digital silence whose every 10 ms level is under the room line (room_and_quiet.room_line: the
                                          room tone plus 6 dB)
+  words_of_folder(folder)                {recording identity: [(start, end)]}: the saved words of each <clip>.words.json in a folder,
+                                         read by the cutter's own reader (spans.clip_words, spans.source_for)
   fill(stretches, seconds, join_s)       [(at, from, to, room dB)]: the quietest stretch at least `seconds` long, cut to `seconds`; else
                                          distinct stretches, longest first, each placed once and overlapping the next by join_s (at least),
                                          until they add up to `seconds`; [] when they cannot (the stretch stays silent)
@@ -20,15 +22,20 @@ sample and played it with ffmpeg aloop for 11.87 s under speech, so the room's o
                                          heard twice in a cut, across all its room rows (Dec 9 2026: a carried edit laid three room
                                          rows each from the same ranked stretches, so the same order of room repeated at 0.00, 23.79
                                          and 28.93 s)
-  relay_cut(rows, root, rules, length_s) the cut's narration rows with its room laid again by this rule: a room row (an ffmpeg aloop, or
-                                         a row laid from a recording's room, ambient_from) that loops, plays room an earlier room row
+  relay_cut(rows, root, rules, length_s, words)
+                                         the cut's narration rows with its room laid again by this rule: a room row (an ffmpeg aloop,
+                                         role "room", or a row laid from a recording's room, ambient_from) that loops, plays room an earlier room row
                                          already plays, or runs past the cut's end is laid again from the room the cut has not
                                          played (its own file, else the whole recording it was cut from), at most to the cut's end; a
                                          row wholly past the end is dropped. Refused (Short) naming the row and the seconds missing
-                                         when the room left cannot fill it: room is never played twice and never silently dropped
+                                         when the room left cannot fill it: room is never played twice and never silently dropped.
+                                         A recording whose saved words are in `words` has its room tone measured outside them (as
+                                         the cutter's span room); one with none known, at the 10th percentile of its levels
+
+Every room row placements lays carries role "room" and, cut from a named recording, ambient_from (which recording, which seconds).
 
 Command: python3 room_fill.py relay  (standard input {"rows": [narration rows], "root": the folder relative files are read from,
-"length_s": the cut's length after its operations}) prints {"rows": [null for a row left as it is, else the rows that replace it],
+"length_s": the cut's length after its operations, "words_folder": optional, the folder of <clip>.words.json}) prints {"rows": [null for a row left as it is, else the rows that replace it],
 "relaid": [{row, why, seconds, pieces}]}; exit 1 with {"error"} when the room left is short.
 """
 from __future__ import annotations
@@ -48,6 +55,7 @@ sys.path.insert(0, str(HERE.parents[1] / 'audio-transcription' / 'do-work'))
 sys.path[:0] = [str(HERE), str(HERE.parent / 'read-data')]  # as assemble.py: run as a program under -I its own folder is not on the path
 import media  # noqa: E402  (the cutter's loudness reader)
 import room_and_quiet  # noqa: E402  (what counts as quiet: the measure step's breath check calls the same functions)
+import spans  # noqa: E402  (the cutter's reader of a recording's saved words)
 import wordtime  # noqa: E402  (the level meter the measure step reads)
 
 STEP_S = 0.01  # the 10 ms levels the measure step reads room on
@@ -104,10 +112,27 @@ def stretches(levels: list[float], step: float, spoken: list[tuple[float, float]
         for a, b in _outside(max(start, lo), min(start + seconds, hi), guards):
             if b - a < min_s - 1e-9:
                 continue
-            frames = sorted(db for i, db in enumerate(levels) if a <= offset + (i + 0.5) * step < b)
+            frames = sorted(levels[i] for i in range(max(0, math.floor((a - offset) / step)), min(len(levels), math.ceil((b - offset) / step)))
+                            if a <= offset + (i + 0.5) * step < b)
             if frames:
                 out.append((round(a, 3), round(b, 3), round(frames[len(frames) // 2], 2)))
     return out
+
+
+def words_of_folder(folder: str | None) -> dict[str, list[tuple[float, float]]]:
+    """{recording identity: [(start, end)] of its saved words, in its own seconds} for each <clip>.words.json in `folder` that names
+    its recording (source), read by the cutter's own reader; {} for no folder"""
+    if not folder:
+        return {}
+    out: dict[str, list[tuple[float, float]]] = {}
+    for path in sorted(Path(folder).glob('*.words.json')):
+        clip = path.name[:-len('.words.json')]
+        try:
+            source = spans.source_for(clip, {}, folder)
+        except KeyError:
+            continue  # a words file that names no recording (a made voice's) holds no recording's room
+        out.setdefault(source, []).extend((float(w['start']), float(w['end'])) for w in spans.clip_words(clip, folder))
+    return {identity: sorted(said) for identity, said in out.items()}
 
 
 def fill(found: list[tuple[float, float, float]], seconds: float, join_s: float) -> list[tuple[float, float, float, float]]:
@@ -187,7 +212,7 @@ def placements(artifact, pieces: list[tuple[float, float, float, float]], start:
             filters.append(f'afade=t=in:d={fade_in}:curve={curve if before is None else "qsin"}')
         if fade_out > 0:
             filters.append(f'afade=t=out:st={round(length - fade_out, 4)}:d={fade_out}:curve={curve if after is None else "qsin"}')
-        row = {'artifact': artifact(a, b) if callable(artifact) else artifact, 'start': round(start + at, 4), 'in': a, 'out': b, 'name': name if n == 1 else f'{name}, piece {k + 1} of {n}',
+        row = {'artifact': artifact(a, b) if callable(artifact) else artifact, 'start': round(start + at, 4), 'in': a, 'out': b, 'name': name if n == 1 else f'{name}, piece {k + 1} of {n}', 'role': 'room',
                **({'level': level} if level is not None else {}), 'audio_filters': ','.join(filters)}
         if ambient:
             row['ambient_from'] = {'identity': ambient[0], 'in': round(a + ambient[1], 3), 'out': round(b + ambient[1], 3)}
@@ -244,9 +269,20 @@ def _levels(path: str) -> tuple[float, ...]:
     return tuple(levels_of_file(path))
 
 
-def _room(path: str, spec: dict) -> list[tuple[float, float, float]]:
-    """a whole file's room; words are not known here, so its room tone is the 10th percentile of its levels"""
+def _room(path: str, spec: dict, said: list[tuple[float, float]] | None, offset: float = 0.0) -> list[tuple[float, float, float]]:
+    """a whole file's room on its own clock. When its recording's saved words are known (`said`, in the recording's seconds, the file
+    placed `offset` into it), the room is judged as the cutter judges a span's room: the room tone is the median of the levels outside
+    the words, and the room is what is under it plus 6 dB, clear of every word by clear_s. Not everything outside the words is room
+    (Dec 9 2026, C2979: outside the words held raw-ASR word tails and 20 ms hits at -28 dBFS on a -76 dB room, which a +28 dB room gain
+    would play at about 0 dBFS). With no words known, the room tone is the 10th percentile of the file's levels."""
+    if said is not None:
+        return stretches(list(_levels(path)), STEP_S, [(a - offset, b - offset) for a, b in said], min_s=spec['min_gap_s'], clear_s=spec['clear_s'])
     return stretches(list(_levels(path)), STEP_S, [], min_s=spec['min_gap_s'], clear_s=0.0, percentile_without_words=10)
+
+
+def room_row(row: dict) -> bool:
+    """a narration row that plays room: marked role "room", laid from a recording's room (ambient_from), or a looped sample"""
+    return row.get('role') == 'room' or bool(row.get('ambient_from')) or looped(row)
 
 
 def _source(row: dict, root: str) -> tuple[str, float]:
@@ -276,13 +312,15 @@ def clipped(row: dict, seconds: float, tail_s: float) -> dict:
     return out
 
 
-def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, seconds: float, tail_s: float | None = None) -> list[dict]:
+def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, seconds: float, tail_s: float | None = None,
+          words: dict | None = None) -> list[dict]:
     """The rows that lay a room row again by this rule, for its first `seconds`, from the room of the cut `pool` has not played: from
     its own file, at the level it had (its level, or its own gain moved by what each piece's room differs from the row's own sample);
     when its own file holds too little, from the whole recording it was cut from (`recordings`, by its ambient_from identity), each
     piece dialled to the room the row was heard at. Each piece's gain matches a level already heard, so it is not held to a speech
-    gain's bounds. The last piece fades out over tail_s when given (the cut's end), else over the row's own fade-out. Short when
-    neither holds room enough."""
+    gain's bounds. The last piece fades out over tail_s when given (the cut's end), else over the row's own fade-out. A recording
+    whose saved words are in `words` (by identity) gives its room outside them. Short when neither holds room enough."""
+    words = words or {}
     filters = row['audio_filters'] or ''
     spec = rules['audio']['room_bed']
     own = _file(root, row['artifact'])
@@ -294,7 +332,7 @@ def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, secon
     gain = GAIN.search(filters)
     ambient = row.get('ambient_from')
     source, offset = _source(row, root)
-    found = _room(own, spec)
+    found = _room(own, spec, words.get(source), offset)
     pieces = pool.fill(source, found, seconds, spec['join_s'], offset)
     if pieces:
         return placements(row['artifact'], pieces, start, head, tail, name, curve=curve, level=row.get('level'),
@@ -307,7 +345,7 @@ def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, secon
         if heard is None:
             raise Short(f"room row '{name}' at {start} s: its own file holds {left[row['artifact']]} s of room this cut has not played, "
                         f"short of {round(seconds, 3)} s, and its level holds a floor_db, so room from {recording} cannot be dialled to it")
-        whole = _room(_file(root, recording), spec)
+        whole = _room(_file(root, recording), spec, words.get(ambient['identity']))
         pieces = pool.fill(ambient['identity'], whole, seconds, spec['join_s'])
         if pieces:
             return placements(recording, pieces, start, head, tail, name, curve=curve, target_db=sample[len(sample) // 2] + heard,
@@ -319,15 +357,16 @@ def relay(row: dict, root: str, rules: dict, recordings: dict, pool: Pool, secon
                 f"leaving the row silent")
 
 
-def relay_cut(rows: list[dict], root: str, rules: dict, length_s: float) -> tuple[list, list[dict]]:
+def relay_cut(rows: list[dict], root: str, rules: dict, length_s: float, words: dict | None = None) -> tuple[list, list[dict]]:
     """([null for a row left as it is, else the rows that replace it], [{row, why, seconds, pieces}]): the cut's room rows laid so no
     recorded second of room plays twice and none plays past length_s. Room rows are taken in the order they start; the first to play
     a stretch of room keeps it, so a later row that plays it again, or that loops a sample, is laid again from what the cut has not
-    played (relay). A row starting at or past the cut's end is dropped; one running past it is cut to it, fading out over the edge."""
+    played (relay). A row starting at or past the cut's end is dropped; one running past it is cut to it, fading out over the edge.
+    `words` ({recording identity: [(start, end)]}, words_of_folder) is what each recording's room is judged against when known."""
     tail_s = rules['audio']['edge_fade_s']['tail']
     recordings, pool = recordings_of(rows), Pool()
     out, relaid, again = [None] * len(rows), [], []
-    room = sorted((k for k, row in enumerate(rows) if looped(row) or row.get('ambient_from')), key=lambda k: (float(rows[k]['start']), k))
+    room = sorted((k for k, row in enumerate(rows) if room_row(row)), key=lambda k: (float(rows[k]['start']), k))
     for k in room:
         row = rows[k]
         start = float(row['start'])
@@ -350,7 +389,7 @@ def relay_cut(rows: list[dict], root: str, rules: dict, length_s: float) -> tupl
             relaid.append({'row': k, 'why': 'runs past the cut end', 'seconds': seconds, 'pieces': 1})
     for k, why, seconds in again:
         row = rows[k]
-        laid = relay(row, root, rules, recordings, pool, seconds, tail_s if seconds < _seconds(row) - 1e-6 else None)
+        laid = relay(row, root, rules, recordings, pool, seconds, tail_s if seconds < _seconds(row) - 1e-6 else None, words)
         out[k] = laid
         relaid.append({'row': k, 'why': why, 'seconds': seconds, 'pieces': len(laid)})
     return out, sorted(relaid, key=lambda item: item['row'])
@@ -365,7 +404,8 @@ def main(argv: list[str]) -> int:
         print('room_fill.py relay needs length_s, the cut\'s length in seconds after its operations', file=sys.stderr)
         return 2
     try:
-        rows, relaid = relay_cut(asked['rows'], asked.get('root') or '.', json.loads(RULES.read_text()), float(asked['length_s']))
+        rows, relaid = relay_cut(asked['rows'], asked.get('root') or '.', json.loads(RULES.read_text()), float(asked['length_s']),
+                                 words_of_folder(asked.get('words_folder')))
     except Short as short:
         print(str(short), file=sys.stderr)
         print(json.dumps({'error': str(short)}))

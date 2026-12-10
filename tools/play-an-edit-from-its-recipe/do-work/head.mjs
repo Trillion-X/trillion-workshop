@@ -58,8 +58,9 @@ export async function readHead({ database, piece, ref = 'main' }, ask = askDatab
   if (!DATABASE.test(database ?? '')) throw new Error('Name the database that keeps the piece (--database), a held database name such as ethos_for_who_runs_it.');
   if (!PIECE.test(piece ?? '')) throw new Error('Name the piece (--piece PIECE_ID, the part after project_folder:).');
   const thing = `project_folder:${piece}`;
-  // One statement reads the version, its files and its parent's saved edit: every round trip to the database is paid once.
-  const columns = "v.id, v.generation, v.parents, v.content->'files' as files, p.content->'files'->>$3 as parent_edit";
+  // One statement reads the version, its saved edit and its parent's saved edit. The version's file map is large (432 KB for a
+  // piece with 80 versions), so it is not read here: readFiles(names) reads only the entries the edit names, once the edit is known.
+  const columns = "v.id, v.generation, v.parents, v.content->'files'->>$3 as edit_identity, p.content->'files'->>$3 as parent_edit";
   let rows;
   if (VERSION_ID.test(ref)) {
     rows = await ask(database, `select ${columns} from versions v left join versions p on p.id = v.parents[1] where v.id = $1 and v.thing = $2`, [ref, thing, EDIT_PATH]);
@@ -68,9 +69,16 @@ export async function readHead({ database, piece, ref = 'main' }, ask = askDatab
   } else throw new Error(`${ref} is neither a ref name nor a version id (1f: and 64 hex digits).`);
   if (rows.length === 0) throw new Error(`${thing} has no version at ${ref}.`);
   const row = rows[0];
-  const editIdentity = row.files?.[EDIT_PATH];
+  const editIdentity = row.edit_identity;
   if (!VERSION_ID.test(editIdentity ?? '')) throw new Error(`The version ${row.id} of ${thing} holds no saved edit at ${EDIT_PATH}.`);
   const parent = row.parents?.[0] ?? null;
   const parentEditIdentity = VERSION_ID.test(row.parent_edit ?? '') ? row.parent_edit : null;
-  return { thing, ref, head: row.id, generation: Number(row.generation), parent, files: row.files, editIdentity, parentEditIdentity };
+  /** The entries of this version's file map under these names (a name the version does not hold is absent). */
+  const readFiles = async names => {
+    const wanted = [...new Set(names)].filter(name => typeof name === 'string' && name);
+    if (wanted.length === 0) return {};
+    const entries = await ask(database, 'select f.key, f.value from versions v, jsonb_each_text(v.content->\'files\') f where v.id = $1 and v.thing = $2 and f.key = any($3)', [row.id, thing, wanted]);
+    return Object.fromEntries(entries.map(entry => [entry.key, entry.value]));
+  };
+  return { thing, ref, head: row.id, generation: Number(row.generation), parent, readFiles, editIdentity, parentEditIdentity };
 }

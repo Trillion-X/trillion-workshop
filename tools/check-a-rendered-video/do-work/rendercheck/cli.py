@@ -64,7 +64,7 @@ def check_one(video, spec_path, args, cfg, selected, spec_required=False, cut_ti
     try:
         ctx = Context(video, spec, cfg, overlay=args.overlay, timeline=args.timeline, words=args.words,
                       source_words=args.source_words, recipe=args.recipe, cache_dir=args.cache_dir, cut_timeline=cut_timeline,
-                      composition=getattr(args, 'edit', None))
+                      composition=getattr(args, 'edit', None), script=getattr(args, 'script', None))
     except NotATimeline as exc:
         return None, {}, {name: f'the cut timeline is not read: {exc}' for name in _checks(selected)}
     results, skipped = {}, {}
@@ -220,6 +220,7 @@ def main(argv=None):
         p.add_argument('--cache-dir', dest='cache_dir', help='where transcriptions are kept between runs (default: a folder under the system temp folder)')
         p.add_argument('--json', dest='json_out', help='write findings as json')
         if name == 'check':
+            p.add_argument('--script', help="the accepted script the video must say (JSON list of lines or beats, or a text file of one line per line; default the spec's script)")
             p.add_argument('--edit', help='the edit the video was rendered from (edit.json: image and text overlays, safe_zone; default <video name>.edit.json, else edit.json, beside the video)')
         if name == 'batch':
             p.add_argument('--ids', help='comma list of video ids (file names without .mp4): measure only these')
