@@ -394,4 +394,62 @@ test('sayLines starts each warm program once and says every line with it', async
     [[1, 'Refused.', true, 9], [2, 'Two.', true, undefined]]);
   assert.match(mixed.refused[0].why, /Speech model refused the line/);
   assert.match(mixed.refused[1].why, /Word timer refused the line/);
+
+  const identity = value => makeHashCodeHexFromBytes(Buffer.from(value));
+  const voiceModel = cloneEngine(settings).model;
+  const scope = {
+    owner: 'voice_owner',
+    models: { [voiceModel]: identity('frozen model') },
+    runtime: identity('speech runtime'),
+    checks: identity('readback and pace checks'),
+  };
+  const request = {
+    lines: [{ line: 1, text: 'One.' }, { line: 2, text: 'Refused.' }],
+    voice: 'own-1', voices: [ownRow], report_refused: true, take_key_scope: scope,
+    out_folder: path.join(folder, 'first-checkpoint'),
+  };
+  const first = await sayLines(request, { settings, spawnProgram, timeWords });
+  assert.deepEqual(first.refused.map(take => take.line), [2]);
+  const [kept] = first.said;
+  assert.match(kept.take_key, /^1f:[a-f0-9]{64}$/);
+  const receipt = {
+    ...kept, owner: scope.owner, read_back: { ok: true }, pace_ok: true,
+    audio: readFileSync(kept.out), timing: JSON.parse(readFileSync(kept.words_file, 'utf8')),
+  };
+  const beforeRetry = timed.length;
+  const lookups = [];
+  const readKeptTake = async wanted => {
+    lookups.push(wanted);
+    return wanted.key === kept.take_key ? receipt : null;
+  };
+  const retry = await sayLines({
+    ...request, lines: [{ line: 7, text: 'One.', verdict_id: 88 }, { line: 2, text: 'Edited.' }],
+    out_folder: path.join(folder, 'retry-checkpoint'),
+  }, { settings, spawnProgram, timeWords, readKeptTake });
+  assert.deepEqual(retry.refused, []);
+  assert.equal(lookups[0].key, kept.take_key);
+  assert.notEqual(lookups[1].key, kept.take_key);
+  assert.equal(retry.said[0].reused, true);
+  assert.equal(retry.said[0].file, kept.file);
+  assert.equal(retry.said[0].verdict_id, 88);
+  assert.deepEqual(timed.slice(beforeRetry).map(item => path.basename(item.source)), ['2.wav']);
+
+  for (const [name, changed] of Object.entries({
+    owner: { owner: 'different_owner' },
+    model: { models: { [voiceModel]: identity('other model revision') } },
+    runtime: { runtime: identity('other runtime') },
+    checks: { checks: identity('new pace rule') },
+  })) {
+    const result = await sayLines({
+      ...request, lines: [lines[0]], take_key_scope: { ...scope, ...changed },
+      out_folder: path.join(folder, `new-${name}`),
+    }, { settings, spawnProgram, timeWords, readKeptTake });
+    assert.notEqual(result.said[0].take_key, kept.take_key);
+    assert.equal(result.said[0].reused, undefined);
+  }
+  const rebuilt = await sayLines({
+    ...request, lines: [lines[0]], out_folder: path.join(folder, 'damaged-receipt'),
+  }, { settings, spawnProgram, timeWords, readKeptTake: async () => ({ ...receipt, audio: Buffer.alloc(kept.bytes) }) });
+  assert.equal(rebuilt.said[0].reused, undefined);
+  assert.equal(rebuilt.said[0].file, kept.file);
 });
