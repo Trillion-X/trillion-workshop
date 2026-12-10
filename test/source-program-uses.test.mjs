@@ -35,6 +35,8 @@ function fixture() {
         {package:'user',paths:['do-work/absolute.mjs'],at:'/opt/user'},
         {package:'helper',paths:['read-data/absolute.mjs'],at:'/opt/helper'},
       ]}}}}}),
+    row('tool:commonjs',{run:['node','do-work/common.cjs']}),
+    row('tool:ambiguous-js',{run:['node','do-work/common.js']}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
     row('tool:variant-real',{by_input:{input:'operation',variants:{
@@ -57,6 +59,7 @@ function fixture() {
   put('tools/user/do-work/absolute.mjs', "import '/opt/helper/read-data/absolute.mjs'; import '/opt/hidden/do-work/hidden.mjs';");
   put('tools/helper/read-data/absolute.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('absolute-probe', []);");
   put('tools/hidden/do-work/hidden.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
+  for (const ext of ['cjs','js']) put('tools/user/do-work/common.'+ext, "const {spawnSync}=require('node:child_process'); spawnSync('common-probe', []); if (flag) spawnSync('optional', []);");
   put('tools/user/do-work/alternate.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('alternate-probe', []);");
   put('tools/records-door/do-work/run-an-export.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
   put('tools/workflows/do-work/run-a-function.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
@@ -66,7 +69,7 @@ function fixture() {
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'absolute-probe':pinned,'hidden-probe':pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,'common-probe':pinned,'absolute-probe':pinned,'hidden-probe':pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -125,6 +128,11 @@ test('source references follow actual entry imports; unused neighbors and type-o
   const workflow = results.find(row=>row.id==='tool:function-entry').programReferences;
   assert.deepEqual(workflow.uses,['export-load']);
   assert.ok(workflow.refs.some(ref=>ref.name==='export-call' && ref.deferred==='conditional-executable'));
-  assert.deepEqual(programUsesByRow({repo}),{'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  const common = results.find(row=>row.id==='tool:commonjs').programReferences;
+  assert.deepEqual(common.uses,['common-probe']);
+  assert.ok(common.refs.some(ref=>ref.source==='tools/user/do-work/common.cjs' && ref.name==='common-probe' && !ref.deferred && Number.isInteger(ref.start)));
+  assert.ok(common.refs.some(ref=>ref.name==='optional' && ref.deferred==='conditional-executable'));
+  assert.deepEqual(results.find(row=>row.id==='tool:ambiguous-js').programReferences.uses,[]);
+  assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
