@@ -1,0 +1,57 @@
+// Acquisition and synchronization must agree on the actual selected source closure.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { add } from '../../add-a-tool-to-a-project/do-work/add.ts';
+import { FetchedCommit } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
+import { emptyProject, makeRepo, scratch, standInTool } from '../../add-a-tool-to-a-project/test/fixtures.ts';
+import { plan, apply, type Io } from '../do-work/sync.ts';
+
+const git = (repo: string, ...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+const commitAll = (repo: string) => {
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-qm', 'fixture');
+  return git(repo, 'rev-parse', 'HEAD');
+};
+const selection = ['what-this-tool-does-and-how-to-run-it.json', 'do-work/x.mjs', 'do-work/helper.ts'];
+for (const selected of [true, false]) {
+  test(selected ? 'sync refuses a selected source missing its original module target without publishing a branch' :
+    'sync accepts a new module in an incoming whole-folder source, even though the old copy lacks it', async () => {
+    const {repo, commit} = makeRepo({
+      ...standInTool('root'),
+      'tools/root/do-work/helper.ts': 'export const answer = 7;\n',
+    });
+    const project = emptyProject();
+    const copied = await add({project, tool:'root', from:{repo,path:'tools/root',commit,
+      ...(selected ? {paths:selection} : {})},prepare:false});
+    assert.deepEqual(copied.refused, []);
+    git(project, 'branch', '-M', 'main');
+    const base = commitAll(project);
+    const record = join(project, 'where-each-tool-comes-from.json');
+    const before = readFileSync(record, 'utf8');
+    writeFileSync(join(repo,'tools/root/do-work/helper.js'), 'export const answer = 42;\n');
+    writeFileSync(join(repo,'tools/root/do-work/x.mjs'), "import { answer } from './helper.js';\nexport { answer };\n");
+    const next = commitAll(repo);
+    const io: Io = {
+      remoteHead: () => next,
+      fetchCommit: (dir, address, at, index) => new FetchedCommit(dir, address, at, index, [repo]),
+      readRegistry: async () => { throw new Error('direct source must not read a registry'); },
+    };
+    const input = {state:scratch('selected-sync'), repo:project, branch:'main', only:['root']};
+    const result = await plan(input, io);
+    if (selected) {
+      assert.equal(result.tools.root.state, 'refused');
+      assert.equal(result.tools.root.why, 'import-target-missing');
+      assert.match(result.tools.root.said ?? '', /helper\.js/);
+      await apply({...input, plan:result}, io);
+      assert.equal(git(project,'for-each-ref','refs/heads/sync'), '');
+    } else {
+      assert.equal(result.tools.root.state, 'upstream-only');
+      assert.equal(result.tools.root.files['do-work/helper.js'], 'upstream-only');
+    }
+    assert.equal(git(project, 'rev-parse', 'HEAD'),base);
+    assert.equal(readFileSync(record,'utf8'),before);
+  });
+}
