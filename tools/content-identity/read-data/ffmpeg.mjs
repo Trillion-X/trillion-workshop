@@ -156,7 +156,9 @@ export function runningTool(pid = process.ppid) {
     const line = spawnSync('ps', ['-o', 'ppid=,command=', '-p', String(at)], { encoding: 'utf8' }).stdout?.trim() ?? '';
     const [, parent, command] = line.match(/^(\d+)\s+(.*)$/) ?? [];
     if (!command) break;
-    const found = command.match(/(?:^|[\s/])tools\/([a-z0-9][a-z0-9-]*\/[^\s'"]+)/) ?? command.match(/\/opt\/([a-z0-9][a-z0-9-]*\/(?:do-work|read-data)\/[^\s'"]+)/);
+    // the runner's own path (a parent that only starts it, such as `time`) names no tool
+    const named = command.replaceAll(FFMPEG, ' ');
+    const found = named.match(/(?:^|[\s/])tools\/([a-z0-9][a-z0-9-]*\/[^\s'"]+)/) ?? named.match(/\/opt\/([a-z0-9][a-z0-9-]*\/(?:do-work|read-data)\/[^\s'"]+)/);
     if (found) return `tools/${found[1]}`;
     at = Number(parent);
   }
@@ -164,9 +166,10 @@ export function runningTool(pid = process.ppid) {
 }
 
 /** Record each file the run wrote; a stale record of an output is taken away before ffmpeg runs, so a failed run leaves none. */
-export function recordOutputs(args, { tool = runningTool(), handed = process.env.MADE_FROM_BINDING } = {}) {
+export function recordOutputs(args, { tool = null, handed = process.env.MADE_FROM_BINDING } = {}) {
   const outputs = ffmpegOutputs(args).flatMap(filesOf);
   if (!outputs.length) return [];
+  tool ??= runningTool();
   const read = identityReader();
   let binding = null;
   if (handed) {
