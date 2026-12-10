@@ -380,7 +380,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "The unit's together paths, as the merge hands them"
+              "description": "The unit's together paths. Give the edit path and optionally one operations receipt JSON path under the same plans folder in the edit's file map."
             },
             "content": {
               "type": "object",
@@ -390,7 +390,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "result {value: the merged edit's Files identity} or {conflict: the reason}. Work and replay.json (the plans, order, both-order check and changes) are written under replayed/ in the current folder."
+          "description": "result {value: the merged edit's Files identity}, {values: the edit and receipt Files identities keyed by their paths} when the rule names a receipt, or {conflict: the reason}. Work and replay.json (the plans, order, both-order check and changes) are written under replayed/ in the current folder."
         },
         "invoke": {
           "kind": "on-your-computer",
