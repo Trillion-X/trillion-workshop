@@ -125,7 +125,17 @@ export async function setupRequest(input = {}) {
   };
 }
 
-/** tool:read-setup: its input (see setupRequest) → the Get started screen. */
+/** The Get started screen for its input (see setupRequest). */
 export async function readSetup(input) {
   return seeWhatIsLeftToSetUp(await setupRequest(input));
+}
+
+/** tool:read-setup: { input, account_id } → the Get started screen. The row fills `account_id` from the run's own
+ *  signed-in caller (the task's context.account_id), never from the input, so a page reads only its own account's setup
+ *  (decision dec8-d6-screen-reads-20261210: a screen is read through tools:run as the signed-in owner). An account id in
+ *  the input is refused, since the caller cannot choose whose setup it reads. */
+export async function readSetupForTheCaller({ input = {}, account_id: accountId } = {}) {
+  if (!object(input)) throw new Error('Send one JSON object: { origin, user_agent? }.');
+  if (Object.hasOwn(input, 'account_id')) throw new Error('account_id is the signed-in caller\'s own account; leave it out of the input.');
+  return readSetup({ ...input, account_id: accountId });
 }

@@ -495,19 +495,14 @@
         "label": "Read my setup",
         "status": "active",
         "job": "Gather what my account's setup is made of and draw the Get started screen from it",
-        "description": "The one read of the Get started screen (tool:get-started). It is handed this account's setup facts as setup_facts (sign-ins and their app grants, notification devices, the AI connection, computers, the setup runtime, device releases, the last setup snapshot: what the caller can read of them, since no one owner answers them now), is handed the account's own show rules (show-rules) and setup context (setup-context) as the caller read them from the person's own store, in stored.workspace, and draws the screen with tool:see-what-is-left-to-set-up's own function from them and the page's account id, in the same run. The setup run is handed in as setup_run (the status tool:run-workflow-definition answered and the answers so far), since no tool keeps a run. A source it could not read is left unknown, so the screen is not ready rather than opened on a guess. It writes nothing.",
+        "description": "The one read of the Get started screen (tool:get-started). It is handed this account's setup facts as setup_facts (sign-ins and their app grants, notification devices, the AI connection, computers, the setup runtime, device releases, the last setup snapshot: what the caller can read of them, since no one owner answers them now), is handed the account's own show rules (show-rules) and setup context (setup-context) as the caller read them from the person's own store, in stored.workspace, and draws the screen with tool:see-what-is-left-to-set-up's own function from them and the signed-in caller's own account id (filled from the run's task, context.account_id, never from the input), in the same run. The setup run is handed in as setup_run (the status tool:run-workflow-definition answered and the answers so far), since no tool keeps a run. A source it could not read is left unknown, so the screen is not ready rather than opened on a guess. It writes nothing.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "account_id",
             "origin"
           ],
           "properties": {
-            "account_id": {
-              "type": "string",
-              "description": "The page's own account"
-            },
             "user_agent": {
               "type": "string",
               "description": "The asking browser's user agent"
@@ -700,12 +695,11 @@
             "node",
             "/opt/workflows/do-work/run-a-function.mjs",
             "/opt/set-up-my-account/do-work/read-setup.mjs",
-            "readSetup"
+            "readSetupForTheCaller"
           ],
           "stdin": {
-            "fill": {
-              "from": "input"
-            }
+            "input": { "fill": { "from": "input" } },
+            "account_id": { "fill": { "from": "task", "field": "context.account_id" } }
           }
         },
         "needs": {
@@ -725,11 +719,11 @@
           {
             "kind": "sample-run",
             "input": {
-              "account_id": "acct-sample",
               "user_agent": "Sample browser",
               "origin": "https://app.example.test",
               "now": "2026-01-01T00:00:00.000Z"
             },
+            "task": { "context": { "account_id": "acct-sample", "admission": "account" } },
             "output_selector": "$.result.title",
             "contains": "Connect your AI"
           }
