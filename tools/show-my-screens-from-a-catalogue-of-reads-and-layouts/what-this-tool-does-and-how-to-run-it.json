@@ -152,7 +152,8 @@
               "tool:read-business",
               "tool:read-link-page",
               "tool:read-progress",
-              "tool:read-setup"
+              "tool:read-setup",
+              "tool:see-my-decisions"
             ]
           }
         },

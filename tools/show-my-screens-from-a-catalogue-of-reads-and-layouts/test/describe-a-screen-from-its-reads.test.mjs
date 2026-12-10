@@ -55,6 +55,24 @@ test('get-started is drawn whole from read-setup, its input bound from the askin
   assert.deepEqual(drawn, { title: 'Made-up setup', ready: false, requirements: [] });
 });
 
+test('progress hands the screen tool:see-my-decisions answered to tool:read-progress as that owner\'s own input', async () => {
+  const decisions = { free: false, summaries: [], pursuits: [], space_pursuits: [] };
+  const progress = { kind: 'progress', free: false, decisions: 0 };
+  const asked = [];
+  const drawn = await describe(readsScreenOf('progress'), { query: {}, browser: {}, account_id: 'acct-a' },
+    async (tool, input) => { asked.push({ tool, input }); return tool === 'tool:see-my-decisions' ? decisions : progress; });
+  assert.deepEqual(asked, [{ tool: 'tool:see-my-decisions', input: {} }, { tool: 'tool:read-progress', input: { screen: decisions } }]);
+  assert.deepEqual(drawn, progress);
+});
+
+test('business is drawn from read-business, and a service not read yet offers the connections page by its address', async () => {
+  const business = { connected: [{ label: 'A made-up service', state: 'unread' }], operator: null, service_names: ['A made-up service'], since_words: 'December 1' };
+  const drawn = await describe(readsScreenOf('business'), { query: {}, browser: {}, account_id: 'acct-a' }, async () => business);
+  assert.equal(drawn.title, 'Business');
+  const opens = JSON.stringify(drawn).match(/"open":"[^"]*"/g) ?? [];
+  assert.ok(opens.every(open => open === '"open":"/connections"'), opens.join(', '));
+});
+
 test('a screen not in the catalogue, or not given, is refused in words naming what to send', async () => {
   await assert.rejects(describeAScreenFromItsReads({ input: { screen: 'no-such-screen' }, account_id: 'acct-a' }, { run: async () => ({}) }), error => error.code === 'not_found' && /no-such-screen/.test(error.message));
   await assert.rejects(describeAScreenFromItsReads({ input: {}, account_id: 'acct-a' }), error => error.code === 'bad_input');

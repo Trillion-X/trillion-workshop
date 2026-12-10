@@ -10,7 +10,8 @@
     "tool:read-business",
     "tool:read-link-page",
     "tool:read-progress",
-    "tool:read-setup"
+    "tool:read-setup",
+    "tool:see-my-decisions"
   ],
   "instructions": [
     "1. Say to your AI: \"Answer one of my screens, by its name, as the description a page draws: run the reads its catalogue row names for my own account and draw its layout from what they answered\", and give it screen (The screen's name, its guide row's surface_input.screen (ai-apps, get-started), or its tool id).",

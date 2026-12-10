@@ -6,7 +6,8 @@
 //   the signed-in person, never a page route), and this answers the screen's description. The screen is the catalogue row
 //   `tool:<name>` of the catalogue file whose screen is { kind: "reads", reads: [{ id, tool, input }],
 //   shown_when?, layout }: each read runs as a nested tools:run of its own owner's tool (the row declares them in
-//   invoke.records.runs), its input drawn from the page's query, browser and the caller's account; the layout is drawn from
+//   invoke.records.runs), its input drawn from the page's query, browser, the caller's account and the earlier reads'
+//   answers; the layout is drawn from
 //   what the reads answered and narrowed to what the query asks for (show_section, show_row).
 //
 //   Ported one to one from the older version's screen host (describe), layout walker (drawLayout) and narrowed screen
@@ -24,8 +25,9 @@
 //   2. Every computed value is a formula-engine binding evaluated by the one compiled evaluator; the
 //      walker only adds the four structural nodes each, choose, join and apply.
 //   3. A field whose value is null is left out of a description; a list leaves out its null items.
-//   4. A read's input comes only from the page's query, its browser facts and the caller's account; a read that fails
-//      fails the screen with that read's own words.
+//   4. A read's input comes only from the page's query, its browser facts, the caller's account and what the reads
+//      listed before it answered (`reads`), so one owner's answer is handed to the next owner as that owner's own
+//      input; a read that fails fails the screen with that read's own words.
 
 import { readFileSync } from 'node:fs';
 import { initSync, evaluate as evaluateRequest } from '../../formula-engine/built-stored-bytes/formula-engine/formula_engine.js';
@@ -144,7 +146,7 @@ export const readTools = (rows = catalogue.tools) => [...new Set(rows.flatMap(ro
 export async function describe(screen, { query = {}, browser = {}, account_id: accountId = '' }, read, evaluate = evaluateBinding) {
   const context = { query, browser, account_id: accountId };
   const answered = {};
-  for (const one of screen.reads ?? []) answered[one.id] = await read(one.tool, drawLayout(one.input ?? {}, context, evaluate));
+  for (const one of screen.reads ?? []) answered[one.id] = await read(one.tool, drawLayout(one.input ?? {}, { ...context, reads: answered }, evaluate));
   const drawnFrom = { ...context, reads: answered };
   if (screen.shown_when !== undefined && screen.shown_when !== null && drawLayout(screen.shown_when, drawnFrom, evaluate) !== true) throw refused('not_found', settings.not_shown);
   return narrowedTo(drawLayout(screen.layout, drawnFrom, evaluate), query);
