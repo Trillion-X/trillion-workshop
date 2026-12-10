@@ -383,3 +383,35 @@ test('the player opens one Files stream and names the recordings of each later h
   await new Promise(done => setTimeout(done, 50));
   assert.equal(stopped, 1, 'the stream stops with the player');
 });
+
+test('the Export route starts the accept workflow for the piece and the version asked, and reads the run back; it renders nothing', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-export-'));
+  const started = [];
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    exporter: {
+      start: async input => { started.push(input); return { run: '1796000000-1-workflow_accept-a-version-and-render-its-final' }; },
+      status: async run => ({ run, status: 'paused', waiting: ['render'], failed: [], link: null }),
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const run = await (await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' })).json();
+    assert.deepEqual(started, [{ database: 'd', piece: 'p', ref: hex('a') }]);
+    const now = await (await fetch(`${url}export.json?run=${run.run}`)).json();
+    assert.deepEqual({ status: now.status, waiting: now.waiting }, { status: 'paused', waiting: ['render'] });
+    assert.equal((await fetch(`${url}export.json?run=${encodeURIComponent('../etc')}`)).status, 400, 'a run id is the id of a run, never a path');
+    assert.equal((await fetch(`${url}export`)).status, 404, 'a GET starts nothing');
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('an export run is read for the page: its step, its failures and the share link it made', async () => {
+  const { exportStatus, linkOf } = await import('../do-work/exporter.mjs');
+  assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'paused', waiting: [{ step: 'render' }], failed: [] }), { run: '1-2-w', status: 'paused', waiting: ['render'], failed: [], link: null });
+  assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'failed', failed: [{ step: 'keep', error: 'refused' }] }).failed, ['keep: refused']);
+  assert.equal(linkOf('{"share":{"link":"https://example.test/s/abc?k=1"}}'), 'https://example.test/s/abc?k=1');
+  assert.equal(linkOf('{"nothing":"https://example.test/x"}'), null, 'only an answer that names a share has a share link');
+});

@@ -140,6 +140,19 @@ async function composeSound({ edl, graph, master, seconds, resolveFile, root, ca
   renameSync(`${out}.part${extname(out)}`, out);
 }
 
+/** One placement's unmastered sound, lossless, `seconds` long: video-compose's own narration chain with no picture (sound_only). */
+async function composeStem({ edl, graph, seconds, resolveFile, root, work, out }) {
+  mkdirSync(join(work, 'pieces'), { recursive: true });
+  const one = { encode: { width: 64, height: 112, fps: edl.encode.fps ?? framesPerSecond(edl.encode) }, sound_only: true, sound_seconds: seconds, spine: { segments: [] }, audio_graph: withStreamAddresses(graph, resolveFile) };
+  await new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(one), '--out', `${out}.part.flac`, '--workdir', join(work, 'pieces')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+    child.on('close', code => (code === 0 ? done() : fail(new Error(`The sound could not be made: ${said.trim().split('\n').slice(-2).join(' ')}`))));
+  });
+  renameSync(`${out}.part.flac`, out);
+}
+
 /**
  * Narration placements that do not duck are independent: each is its own chain (trim, level, filters, fades, delay, volume) and the
  * mix is their plain sum (amix with normalize=0). So each placement is made once, unmastered, under the key of its own row and
@@ -155,13 +168,19 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
     return { row, key, file: join(cache, `stem-${key.replace(':', '-')}.flac`) };
   });
   let made = 0;
+  const began = Date.now();
+  // Which stems are already kept: probed together and remembered (42 one-by-one ffprobe calls were 24 s of a head).
+  const present = stems.filter(stem => existsSync(stem.file));
+  const checked = await probeAll(present.map(stem => stem.file));
+  const valid = new Set(present.filter((stem, at) => checked[at]).map(stem => stem.file));
   await inParallel(stems.map((stem, at) => async () => {
-    try { if (existsSync(stem.file) && probe(stem.file) > 0) return; } catch { /* made again below */ }
+    if (valid.has(stem.file)) return;
     const folder = join(work, `stem-${at}`);
     mkdirSync(folder, { recursive: true });
-    await composeSound({ edl, graph: { narration: [stem.row] }, master: {}, seconds, resolveFile, root, cache, work: folder, out: stem.file, audioArguments: ['-c:a', 'flac'] });
+    await composeStem({ edl, graph: { narration: [stem.row] }, seconds, resolveFile, root, work: folder, out: stem.file });
     made += 1;
   }), SEGMENTS_AT_ONCE);
+  const stemmed = Date.now();
   const summed = join(work, 'sum.flac');
   execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...stems.flatMap(stem => ['-i', stem.file]), '-filter_complex', `amix=inputs=${stems.length}:duration=first:normalize=0`, '-c:a', 'flac', summed]);
   // The preview's master is one gain to the edit's loudness (measured once on the sum with ebur128) and a limiter at its true-peak
@@ -178,6 +197,7 @@ async function soundFromStems({ edl, graph, master, seconds, resolveFile, root, 
   }
   execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', summed, '-af', filter, '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '96k', `${out}.part.m4a`]);
   renameSync(`${out}.part.m4a`, out);
+  process.stderr.write(`sound from stems: ${made} of ${stems.length} made in ${stemmed - began} ms, sum and master ${Date.now() - stemmed} ms\n`);
   return made;
 }
 

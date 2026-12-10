@@ -52,7 +52,9 @@
       <button id="play" type="button">Play</button>
       <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the edit">
       <span id="clock" aria-live="off">0.0 / 0.0 s</span>
+      <button id="export" type="button" title="Render this version at full size once, keep it and share it">Export</button>
     </div>
+    <p class="quiet" id="exported" aria-live="polite"></p>
     <ol id="list" aria-label="Segments of the edit"></ol>
     <div class="notes" id="notes"></div>
   </aside>
@@ -216,6 +218,28 @@
   versionsSelect.addEventListener('change', () => open(versionsSelect.value));
   events.addEventListener('choices', showChoices);
   showChoices();
+
+  // Export: the version on the screen goes to the accept workflow (full size once, kept, shared). The page shows the run as it goes
+  // and the link when there is one; nothing is rendered here.
+  const exportButton = $('export'), exported = $('exported');
+  const say = (words, link) => { exported.replaceChildren(words); if (link) exported.append(' ', make('a', { href: link, textContent: link, target: '_blank', rel: 'noreferrer' })); };
+  exportButton.addEventListener('click', async () => {
+    exportButton.disabled = true;
+    try {
+      const started = await (await fetch(`/export?ref=${encodeURIComponent(plan.head)}`, { method: 'POST' })).json();
+      if (!started.run) throw new Error(started.error ?? 'the export did not start');
+      for (;;) {
+        const now = await (await fetch(`/export.json?run=${encodeURIComponent(started.run)}`)).json();
+        if (now.error) throw new Error(now.error);
+        if (now.link) { say('Exported and shared:', now.link); break; }
+        if (['failed', 'cancelled', 'expired'].includes(now.status)) { say(`The export ${now.status}: ${now.failed.join('; ') || 'see the run ' + started.run}`); break; }
+        if (now.status === 'completed') { say('The export finished; its run is ' + started.run + '.'); break; }
+        say(`Exporting version ${plan.generation}: ${now.status}${now.waiting.length ? ', at ' + now.waiting.join(', ') : ''}`);
+        await new Promise(done => setTimeout(done, 3000));
+      }
+    } catch (error) { say(`The export could not run: ${error.message}`); }
+    exportButton.disabled = false;
+  });
 
   playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });

@@ -43,7 +43,8 @@ export async function askDatabase(database, sql, params) {
   const { child, waiting } = reading();
   const answer = await new Promise((resolve, reject) => {
     waiting.push({ resolve, reject });
-    child.stdin.write(`${JSON.stringify({ database, sql, params })}\n`);
+    // The player only reads: read_only runs the statement in a read-only session without a transaction around it (one round trip).
+    child.stdin.write(`${JSON.stringify({ database, sql, params, read_only: true })}\n`);
   });
   if (answer.error !== undefined) throw new Error(`The version layer could not be read from ${database}: ${answer.error}`);
   const rows = answer.result?.rows ?? answer.result;

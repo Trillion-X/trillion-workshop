@@ -38,6 +38,7 @@ import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
+import { workflowExporter } from './exporter.mjs';
 import { previewSegments } from './preview-segments.mjs';
 import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
@@ -366,6 +367,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
   const ask = hearing.ask ?? askDatabase;
+  const exporter = reads?.exporter ?? workflowExporter();
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
@@ -427,6 +429,17 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         const versions = head === null ? [] : await readLineVersions(head);
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(JSON.stringify({ refs, line: shown, versions }));
+      } else if (url.pathname === '/export' && request.method === 'POST') {
+        // Export is the accept workflow, started for this piece and the version the page shows; this server renders nothing.
+        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) { response.writeHead(403); response.end(); return; }
+        const started = await exporter.start({ database, piece, ref: refOf(url) });
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        response.end(JSON.stringify(started));
+      } else if (url.pathname === '/export.json') {
+        const run = url.searchParams.get('run') ?? '';
+        if (!/^[0-9]+-[0-9]+-[A-Za-z0-9_.-]+$/.test(run)) { response.writeHead(400, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ error: 'run is the id of an export run' })); return; }
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        response.end(JSON.stringify(await exporter.status(run)));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));
