@@ -1286,11 +1286,19 @@ const secondsNow = () => Math.round(Date.now()) / 1000;
 export function acceptFacts({ receipts, acceptedAtS, thisRenderAtS }) {
   const previews = receipts.filter(receipt => receipt.rendered?.role === 'preview');
   const full = receipts.filter(receipt => receipt.rendered?.role === 'final').map(receipt => Date.parse(receipt.applied_at) / 1000);
+  return acceptFactsOf({
+    acceptedAtS, thisRenderAtS, earlierFullRenders: full.length, firstEarlierFullRenderAtS: full.length ? Math.min(...full) : null,
+    largestReviewHeight: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+  });
+}
+
+/** The four facts from their counts: the one place they are named, for a revision (receipts) and for a version (its earlier versions' notes). */
+export function acceptFactsOf({ acceptedAtS, thisRenderAtS, earlierFullRenders, firstEarlierFullRenderAtS, largestReviewHeight }) {
   return {
     accepted_at_s: acceptedAtS,
-    full_render_count: full.length + 1,
-    first_full_render_at_s: Math.min(...full, thisRenderAtS),
-    largest_review_height: Math.max(0, ...previews.map(receipt => receipt.rendered.measured?.height ?? 0)),
+    full_render_count: earlierFullRenders + 1,
+    first_full_render_at_s: Math.min(firstEarlierFullRenderAtS ?? thisRenderAtS, thisRenderAtS),
+    largest_review_height: largestReviewHeight,
   };
 }
 
@@ -1339,6 +1347,68 @@ export function renderFinalOfRevision({ receiptFile, out }) {
   };
   writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
   return { ...result, receipt: finalPath };
+}
+
+/** The names an edit holds replaced by where each is read: a stream address for a recording Files holds, a path for a saved table. */
+function withAddresses(value, resolveFile) {
+  const walk = item => {
+    if (typeof item === 'string') return resolveFile(item) ?? item;
+    if (Array.isArray(item)) return item.map(walk);
+    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, inner]) => [key, walk(inner)]));
+    return item;
+  };
+  return walk(value);
+}
+
+/**
+ * Accept a version of a piece: render its saved edit once at the edit's own size. The version is read the way the player reads it
+ * (openVersion: the edit by its Files identity, the recordings it names as Files stream addresses), so nothing is rendered from a
+ * receipt or a path, and the same version always renders the same cut. The edit is measured against the person's limits first,
+ * as renderFinalOfRevision does. The four accept facts come from the piece's earlier versions' notes (note.full_render_count and
+ * note.first_full_render_at_s of the earliest accepted ones) and from the preview height the player plays (previewEncode), not from
+ * receipts. Writes cut.mp4 and final-rendered.json (cut-render-final/1, as renderFinalOfRevision writes it, with `version`
+ * naming the version rendered) for the step that keeps it.
+ */
+export async function renderFinalOfVersion({ database, piece, ref, cache, out, limits, acceptedAtS = null }, reads) {
+  absoluteFile(out, 'the output folder');
+  absoluteFile(limits, 'the render limits file');
+  absoluteFile(cache, 'the cache folder');
+  const finalPath = join(out, 'final-rendered.json');
+  if (existsSync(finalPath)) refuse('This folder already holds a final render receipt; give a new folder.');
+  const { askDatabase } = await import('../../play-an-edit-from-its-recipe/do-work/head.mjs');
+  const { openVersion } = await import('../../play-an-edit-from-its-recipe/do-work/play-an-edit.mjs');
+  const { renderEdl } = await import('../../media-composition/do-work/render-an-edit.mjs');
+  const asks = reads?.ask ?? askDatabase;
+  const opened = await openVersion({ database, piece, ref, cache }, reads);
+  try {
+    const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    refuseBriefShowing({ edlPath: opened.editFile, workshop, limits });
+    const thing = `project_folder:${piece}`;
+    const earlier = (await asks(database, "with recursive line as (select v.id, v.parents, v.note from versions v where v.thing = $1 and v.id = $2 union select p.id, p.parents, p.note from versions p join line l on p.id = any(l.parents) where p.thing = $1) select max(case when note->>'full_render_count' ~ '^[0-9]+$' then (note->>'full_render_count')::int end) as count, min(case when note->>'first_full_render_at_s' ~ '^[0-9.]+$' then (note->>'first_full_render_at_s')::float8 end) as first from line where id <> $2", [thing, opened.head.head]))[0] ?? {};
+    const thisRenderAtS = secondsNow();
+    if (acceptedAtS !== null && !(Number.isFinite(acceptedAtS) && acceptedAtS > 0 && acceptedAtS <= thisRenderAtS)) refuse('accepted_at_s must be the seconds the person accepted at, not later than now.');
+    mkdirSync(join(out, 'render-work'), { recursive: true });
+    const resolveFile = pathResolver(opened.editFile, opened.root, opened.remote);
+    const edl = withAddresses(opened.edit, resolveFile);
+    const started = Date.now();
+    const rendered = renderEdl(edl, join(out, 'cut.mp4'), { workdir: join(out, 'render-work'), cwd: opened.root });
+    const editIdentity = opened.head.editIdentity;
+    const result = {
+      protocol: 'cut-render-final/1', status: 'rendered', ok: true, rendered_at: new Date().toISOString(), piece: thing, kind: 'Video',
+      version: { ref, id: opened.head.head, generation: opened.head.generation },
+      edl: { identity: editIdentity },
+      rendered: { file: join(out, 'cut.mp4'), identity: identityOfFile(join(out, 'cut.mp4')), role: 'final', edl_identity: editIdentity, seconds: Math.round((Date.now() - started) / 10) / 100, measured: rendered },
+      accept: acceptFactsOf({
+        acceptedAtS: acceptedAtS ?? thisRenderAtS, thisRenderAtS, earlierFullRenders: Number(earlier.count ?? 0),
+        firstEarlierFullRenderAtS: earlier.first === null || earlier.first === undefined ? null : Number(earlier.first),
+        largestReviewHeight: previewEncode(opened.edit.encode?.width ?? 1080, opened.edit.encode?.height ?? 1920).height,
+      }),
+      made: [], approved: false,
+    };
+    result.made = [{ file_identity: result.rendered.identity, kind: result.kind, piece: result.piece }];
+    writeFileSync(finalPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' });
+    return { ...result, receipt: finalPath };
+  } finally { opened.stream?.stop(); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

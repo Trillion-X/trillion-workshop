@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
+import { applyEditOperations, carriedOver, continueByOperations, deriveRevision, identityOfEntry, identityOfFile, planCompanions, prepareRevision, renderFinalOfRevision, renderFinalOfVersion, revisionCompanions, timelineOfEdit } from '../do-work/prepare-revision.mjs';
 import { jsonDigest, prepare } from '../do-work/continue-cut.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
@@ -1127,4 +1127,32 @@ test('the v30 correction (operations 34) as it was written cites nothing and is 
   assert.deepEqual(answer.diff.operations.filter(operation => operation.op.endsWith('-segment')).map(operation => [operation.op, operation.segment]).sort(),
     [['add-segment', '03:before'], ['add-segment', '05:after'], ['remove-segment', '03'], ['remove-segment', '04c'], ['remove-segment', '05']]);
   assert.deepEqual(answer.diff.preview.rerender.map(item => item.id), ['03:before', '05:after']);
+});
+
+test('a version is accepted by its own saved edit: rendered once at its size, the four facts from its earlier versions and the preview height the player plays', { timeout: 240000 }, async t => {
+  const { at, result } = renderFixture(t, { size: [180, 320], render: { workshop: WORKSHOP } });
+  const bytes = readFileSync(result.edl.file);
+  const identity = makeHashCodeHexFromBytes(bytes);
+  const version = `1f:${'a'.repeat(64)}`;
+  const asked = [];
+  const reads = {
+    readHead: async () => ({ thing: 'project_folder:fixture-piece', ref: 'main', head: version, generation: 7, parent: null, parentEditIdentity: null, editIdentity: identity, readFiles: async () => ({}) }),
+    readSmall: async () => bytes,
+    startStream: async () => ({ address: name => name, stop() {} }),
+    ask: async (database, sql, params) => { asked.push({ sql, params }); return [{ count: 2, first: 1796870000.5 }]; },
+  };
+  const out = join(at, 'version-accepted');
+  const done = await renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at), acceptedAtS: 1796871000 }, reads);
+  assert.equal(done.protocol, 'cut-render-final/1');
+  assert.deepEqual(done.version, { ref: 'main', id: version, generation: 7 });
+  assert.equal(done.rendered.role, 'final');
+  assert.equal(done.rendered.measured.width, 180);
+  assert.equal(done.rendered.measured.height, 320);
+  assert.deepEqual(done.made, [{ file_identity: done.rendered.identity, kind: 'Video', piece: 'project_folder:fixture-piece' }]);
+  assert.equal(done.accept.accepted_at_s, 1796871000);
+  assert.equal(done.accept.full_render_count, 3, 'two earlier full renders on the version\'s line, and this one');
+  assert.equal(done.accept.first_full_render_at_s, 1796870000.5);
+  assert.equal(done.accept.largest_review_height, 320, 'a 180 by 320 edit is its own preview size');
+  assert.deepEqual(asked[0].params, ['project_folder:fixture-piece', version]);
+  await assert.rejects(renderFinalOfVersion({ database: 'd', piece: 'fixture-piece', ref: 'main', cache: join(at, 'cache'), out, limits: seenLimits(at) }, reads), /already holds a final render receipt/);
 });
