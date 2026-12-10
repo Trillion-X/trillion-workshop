@@ -471,6 +471,37 @@ function programSource(ws) {
   return result;
 }
 
+// The catalog installs the generated base package_files before resolving by_input.
+// Mirror only the existing RFC 7396 patch contract for this read-only projection;
+// arrays replace, null deletes, objects merge. Never create a selector or a mount.
+const jsonObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+function mergeInvocation(base, patch) {
+  if (!jsonObject(patch)) return patch;
+  const fields = new Map(Object.entries(jsonObject(base) ? base : {}));
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) fields.delete(key);
+    else fields.set(key, mergeInvocation(fields.get(key), value));
+  }
+  return Object.fromEntries(fields);
+}
+
+function programReferencesForRow(desc, laid) {
+  const { by_input: selector, ...base } = desc.invoke;
+  if (!Object.hasOwn(desc.invoke, 'by_input')) return programReferencesOf(desc, coverageOf(laid).covers);
+  const result = { refs: [], uses: [], variants: {} };
+  if (!jsonObject(selector) || typeof selector.input !== 'string' || !selector.input
+      || !jsonObject(selector.variants) || !Object.values(selector.variants).every(jsonObject)) return result;
+  const publishedBase = { ...base };
+  if (base.files === undefined || jsonObject(base.files)) publishedBase.files = { ...base.files, package_files: laid };
+  result.variants = Object.fromEntries(Object.entries(selector.variants).map(([name, patch]) => {
+    const invoke = mergeInvocation(publishedBase, patch);
+    const pf = invoke.files?.package_files;
+    const files = Array.isArray(pf) ? pf : jsonObject(pf) ? [pf] : [];
+    return [name, programReferencesOf({ ...desc, invoke }, coverageOf(files).covers)];
+  }));
+  return result;
+}
+
 function programReferencesOf(desc, covers) {
   const refs = [], uses = new Set();
   const invoke = desc.invoke;
@@ -482,7 +513,7 @@ function programReferencesOf(desc, covers) {
   if (first < 0) return { refs, uses: [] };
   const installed = path.posix.resolve(invoke.workdir ?? '/', argv[first]);
   const entry = toWorkshop(installed, covers);
-  if (!entry || !fileSet.has(entry.ws)) return { refs, uses: [] };
+  if (!entry?.declared || !fileSet.has(entry.ws)) return { refs, uses: [] };
   // Visit every statically reachable module before any runtime-selected module. A module
   // reached both ways keeps its static provenance, but a lazy-only subtree must not
   // promote its programs into eager pins. This also conservatively defers require calls.
@@ -493,7 +524,7 @@ function programReferencesOf(desc, covers) {
     if (seen.has(place)) continue;
     seen.add(place);
     const source = toWorkshop(place, covers);
-    if (!source || !fileSet.has(source.ws)) continue;
+    if (!source?.declared || !fileSet.has(source.ws)) continue;
     const parsed = programSource(source.ws);
     if (!parsed) continue;
     if (parsed.refused) refs.push({ source: source.ws, name: null, deferred: 'source-parse-refused', detail: parsed.refused });
@@ -522,7 +553,7 @@ function programReferencesOf(desc, covers) {
       for (const suffix of ['', '.mjs', '.js', '.ts', '.cjs', '/index.mjs', '/index.js', '/index.ts']) {
         const candidate = target + suffix;
         const mapped = toWorkshop(candidate, covers);
-        if (mapped && fileSet.has(mapped.ws) && isCode(mapped.ws)) {
+        if (mapped?.declared && fileSet.has(mapped.ws) && isCode(mapped.ws)) {
           (deferredModule || request.how === 'dynamic' || request.how === 'require' ? deferredModules : pending).push(candidate);
           break;
         }
@@ -820,7 +851,7 @@ function checkRow(rowFile, desc) {
   const laid = layOnce(items);
   // Derive executable references from the same completed layout the publisher uses.
   // Generated sibling mounts and whole-folder roots may differ from authored roots.
-  return { findings, items: laid, ...(discoverPrograms ? { programReferences: programReferencesOf(desc, coverageOf(laid).covers) } : {}) };
+  return { findings, items: laid, ...(discoverPrograms ? { programReferences: programReferencesForRow(desc, laid) } : {}) };
 }
 
 const results = [];
@@ -856,6 +887,15 @@ export const refusedModules = (args) => toolRowFindings(args).results.flatMap(ro
 // version and checksum. This is written by the existing pin publisher, never by an AI per tool.
 export function programUsesByRow(args) {
   return Object.fromEntries(toolRowFindings({ ...args, discoverPrograms: true }).results
-    .filter(row => row.programReferences?.uses.length)
-    .map(row => [row.id, row.programReferences.uses]).sort(([a], [b]) => a.localeCompare(b)));
+    .flatMap(row => {
+      const refs = row.programReferences;
+      if (!refs) return [];
+      if (refs.variants) {
+        const selected = Object.fromEntries(Object.entries(refs.variants)
+          .filter(([, variant]) => variant.uses.length)
+          .map(([name, variant]) => [name, variant.uses]));
+        return Object.keys(selected).length ? [[row.id, selected]] : [];
+      }
+      return refs.uses.length ? [[row.id, refs.uses]] : [];
+    }).sort(([a], [b]) => a.localeCompare(b)));
 }
