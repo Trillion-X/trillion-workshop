@@ -19,7 +19,7 @@ Thank you for making a tool. Workshop is an optional source of tools. A merged t
 
 This repository runs no hosted checks: it has no GitHub Actions workflows, and the Git hooks on a maintainer's computer are not versioned here. The checks are the ones you run locally:
 
-- `npm test` runs every tool's tests, `test/every-tool-row.test.mjs` (which reads the rows the way Trillion does) and the other root tests. A tool's tests are `node:test` files unless its own `package.json` has a `test` script; then that script is how its tests run, with the dev packages it pins in its own `package-lock.json` (`test-helpers/run-each-tools-tests.mjs`).
+- `npm test` runs every tool's tests, `test/every-tool-row.test.mjs` (which reads the rows the way Trillion does) and the other root tests. A tool's tests are `node:test` files unless its own `package.json` has a `test` script; then that script is how its tests run, with the dev packages it pins in its own `package-lock.json` (`test-helpers/run-each-tools-tests.mjs`). Every part runs at once; `npm test -- --shard=1/4` (through `4/4`) splits the suite into shares that together run it once.
 - `npm run check-kits` runs the kit gate alone.
 - `npm run catalogue` rewrites the tool catalogue in `README.md` from the rows; `test/tool-catalogue-is-current.test.mjs` (part of `npm test`) fails when it is stale.
 
