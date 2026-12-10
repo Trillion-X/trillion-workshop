@@ -28676,17 +28676,9 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
-    "read-data/identity.mjs",
-    "read-data/manifest.mjs"
+    "read-data/identity.mjs"
    ],
    "at": "/opt/content-identity"
-  },
-  {
-   "package": "workflows",
-   "paths": [
-    "do-work/pin-a-commit-by-its-files.mjs"
-   ],
-   "at": "/opt/workflows"
   },
   {
    "packages": [
