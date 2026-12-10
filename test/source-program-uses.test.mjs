@@ -21,6 +21,11 @@ function fixture() {
   const row = (id, changes={}) => ({payload:{kind:'ai-tool-descriptor',id,status:'live',invoke:{...invoke,...changes}}});
   put('tools/user/what-this-tool-does-and-how-to-run-it.json',{records:[
     row('tool:user'), row('tool:explicit',{programs:{probe:pinned}}),
+    row('tool:export-entry',{run:['node','/opt/records-door/do-work/run-an-export.mjs','do-work/exported.mjs','go'],
+      files:{package_files:[{package:'records-door',paths:['do-work/run-an-export.mjs'],at:'/opt/records-door'},
+        {package:'user',paths:['do-work'],at:'/opt/user'}]},
+      by_input:{input:'operation',variants:{normal:{},unmounted:{files:{package_files:[{package:'records-door',paths:['do-work/run-an-export.mjs'],at:'/opt/records-door'}]}}}}}),
+    row('tool:fake-export-runner',{run:['node','do-work/run-an-export.mjs','do-work/exported.mjs','go']}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
     row('tool:variant-real',{by_input:{input:'operation',variants:{
@@ -41,11 +46,14 @@ function fixture() {
   put('tools/user/do-work/lazy.mjs', "import './lazy-child.mjs';\nimport {execFileSync} from 'node:child_process';\nexecFileSync('lazy', []);");
   put('tools/user/do-work/lazy-child.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('lazy-child', []);");
   put('tools/user/do-work/alternate.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('alternate-probe', []);");
+  put('tools/records-door/do-work/run-an-export.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
+  put('tools/user/do-work/run-an-export.mjs', "export const unrelated = true;");
+  put('tools/user/do-work/exported.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('export-load', []); export function go() { execFileSync('export-call', []); } export function unused() { execFileSync('unused-export', []); }");
   put('tools/user/do-work/unrelated.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('unrelated', []);");
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned},packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -82,6 +90,14 @@ test('source references follow actual entry imports; unused neighbors and type-o
   });
   assert.ok(variants.variants.alternate.refs.some(ref=>ref.source==='tools/user/do-work/alternate.mjs' && ref.name==='alternate-probe'));
   assert.deepEqual(programUsesFromFindings(results), programUsesByRow({repo}));
-  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  const exported = results.find(row=>row.id==='tool:export-entry').programReferences.variants;
+  assert.deepEqual(exported.normal.uses,['export-load']);
+  assert.deepEqual(exported.unmounted.uses,[]);
+  assert.ok(exported.normal.refs.some(ref=>ref.source==='tools/user/do-work/exported.mjs' && ref.name==='export-load' && !ref.deferred));
+  assert.ok(exported.normal.refs.some(ref=>ref.name==='export-call' && ref.deferred==='conditional-executable'));
+  assert.ok(exported.normal.refs.some(ref=>ref.name==='unused-export' && ref.deferred==='conditional-executable'));
+  assert.ok(!exported.unmounted.refs.some(ref=>ref.source==='tools/user/do-work/exported.mjs'));
+  assert.deepEqual(results.find(row=>row.id==='tool:fake-export-runner').programReferences.uses,[]);
+  assert.deepEqual(programUsesByRow({repo}),{'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
