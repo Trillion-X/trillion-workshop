@@ -189,15 +189,17 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
     for (const { request, path, folder, target, kind } of requests) {
-      // A selected pointer may omit a file that its own static module import
+      // A selected pointer may omit a file that its own literal module import or exact data-file URL
       // resolves to in the pinned source. Use tree names, not extra source bytes;
       // generated outputs absent from the source tree are not guessed here.
-      if (kind === 'own' && sourcePaths && ['static', 'effect'].includes(request.how)) {
+      if (kind === 'own' && sourcePaths && request.how !== 'manifest-path') {
         const from = posix.join(source, file);
-        const original = resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
-          const rel = withinSource(source, candidate);
-          return rel !== null && sourcePaths.has(rel);
-        });
+        const original = request.how === 'url'
+          ? (sourcePaths.has(withinSource(source, target)!) ? target : null)
+          : resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+            const rel = withinSource(source, candidate);
+            return rel !== null && sourcePaths.has(rel);
+          });
         const selected = held(folder);
         if (original !== null && selected !== null && !selected.has(withinSource(source, original)!)) {
           missing.push({ file, request: request.specifier, target: original });
@@ -209,14 +211,16 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       if (inside === null) continue;
       // A different copied folder can also be a selected pointer. If its exact
       // pinned tree is already known, do not substitute a similarly named file
-      // for the static target that actually exists in that tree.
+      // for the literal target that actually exists in that tree.
       const originalPaths = kind === 'tool' && !isLooseFile(folder) ? targetSourcePaths?.(folder) : undefined;
-      if (originalPaths && ['static', 'effect'].includes(request.how)) {
+      if (originalPaths && request.how !== 'manifest-path') {
         const from = posix.join(source, file);
-        const original = resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
-          const rel = withinSource(folder, candidate);
-          return rel !== null && originalPaths.has(rel);
-        });
+        const original = request.how === 'url'
+          ? (originalPaths.has(withinSource(folder, target)!) ? target : null)
+          : resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+            const rel = withinSource(folder, candidate);
+            return rel !== null && originalPaths.has(rel);
+          });
         if (original !== null && !inside.has(withinSource(folder, original)!)) {
           missing.push({ file, request: request.specifier, target: original });
           continue;
