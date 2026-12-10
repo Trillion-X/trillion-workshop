@@ -23,6 +23,15 @@ function fixture() {
     row('tool:user'), row('tool:explicit',{programs:{probe:pinned}}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
+    row('tool:variant-real',{by_input:{input:'operation',variants:{
+      primary:{},
+      alternate:{run:['node','do-work/alternate.mjs']},
+      explicit:{programs:{probe:pinned}},
+      denied:{programs_named_by_input:true},
+      missing:{files:{package_files:[{package:'user',paths:['do-work/entry.mjs'],at:'/opt/user'}]}},
+      removed:{files:null},
+      noncontainer:{kind:'on-your-computer'},
+    }}}),
     row('tool:relocated',{workdir:'/opt/parts/user',files:{package_files:[{package:'user',paths:['.'],at:'/opt/parts/user'}, {package:'helper',paths:['read-data'],at:'/opt/parts/helper'}]}}),
   ]});
   put('package.json',{name:'fixture-workshop'});
@@ -31,11 +40,12 @@ function fixture() {
   put('tools/helper/read-data/own.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('own-probe', []);");
   put('tools/user/do-work/lazy.mjs', "import './lazy-child.mjs';\nimport {execFileSync} from 'node:child_process';\nexecFileSync('lazy', []);");
   put('tools/user/do-work/lazy-child.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('lazy-child', []);");
+  put('tools/user/do-work/alternate.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('alternate-probe', []);");
   put('tools/user/do-work/unrelated.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('unrelated', []);");
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned},packages:{}});
+  put('pinned-files.json',{programs:{probe:pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -65,6 +75,12 @@ test('source references follow actual entry imports; unused neighbors and type-o
   const relocated = results.find(row=>row.id==='tool:relocated');
   assert.deepEqual(relocated.programReferences.uses,['own-probe','probe']);
   assert.deepEqual(relocated.programReferences.refs,row.programReferences.refs);
-  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe']});
+  const variants = results.find(row=>row.id==='tool:variant-real').programReferences;
+  assert.deepEqual(variants.uses,[]);
+  assert.deepEqual(Object.fromEntries(Object.entries(variants.variants).map(([name, result])=>[name,result.uses])),{
+    primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe'],denied:[],missing:[],removed:[],noncontainer:[],
+  });
+  assert.ok(variants.variants.alternate.refs.some(ref=>ref.source==='tools/user/do-work/alternate.mjs' && ref.name==='alternate-probe'));
+  assert.deepEqual(programUsesByRow({repo}),{'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
