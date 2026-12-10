@@ -438,8 +438,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       } else if (url.pathname === '/export.json') {
         const run = url.searchParams.get('run') ?? '';
         if (!/^[0-9]+-[0-9]+-[A-Za-z0-9_.-]+$/.test(run)) { response.writeHead(400, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ error: 'run is the id of an export run' })); return; }
+        const status = await exporter.status(run);
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(await exporter.status(run)));
+        response.end(JSON.stringify(status));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));
@@ -467,7 +468,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.end();
       }
     } catch (error) {
-      response.writeHead(500, { 'Content-Type': 'application/json' });
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify({ error: error.message }));
     }
   });

@@ -387,20 +387,27 @@ test('the player opens one Files stream and names the recordings of each later h
 test('the Export route starts the accept workflow for the piece and the version asked, and reads the run back; it renders nothing', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-export-'));
   const started = [];
+  const runId = '1796000000-1-workflow_accept-a-version-and-render-its-final';
   const reads = {
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
     exporter: {
-      start: async input => { started.push(input); return { run: '1796000000-1-workflow_accept-a-version-and-render-its-final' }; },
-      status: async run => ({ run, status: 'paused', waiting: ['render'], failed: [], link: null }),
+      start: async input => { started.push(input); return { run: runId }; },
+      status: async run => {
+        if (run !== runId) throw new Error('This player did not start that export.');
+        return { run, status: 'paused', waiting: ['render'], failed: [], link: null };
+      },
     },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
     const run = await (await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' })).json();
     assert.deepEqual(started, [{ database: 'd', piece: 'p', ref: hex('a') }]);
+    const refused = await fetch(`${url}export.json?run=1796000000-2-workflow_make-one-piece-edit`);
+    assert.equal(refused.status, 500);
+    assert.deepEqual(await refused.json(), { error: 'This player did not start that export.' });
     const now = await (await fetch(`${url}export.json?run=${run.run}`)).json();
     assert.deepEqual({ status: now.status, waiting: now.waiting }, { status: 'paused', waiting: ['render'] });
     assert.equal((await fetch(`${url}export.json?run=${encodeURIComponent('../etc')}`)).status, 400, 'a run id is the id of a run, never a path');
