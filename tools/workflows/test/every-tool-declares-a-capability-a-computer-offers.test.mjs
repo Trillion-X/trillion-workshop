@@ -50,3 +50,15 @@ test('every computer tool card says, in its input_schema, the capabilities a run
   }
   assert.deepEqual(unsaid, [], `These computer tool cards leave out what a run must name (node test-helpers/write-computer-inputs.mjs writes it):\n${unsaid.join('\n')}`);
 });
+
+test('a card whose run names only the capabilities it uses (capabilities_named_by_input) may leave the others optional, never undeclared', () => {
+  const list = { capabilities: [{ id: 'start-a-program', parameters: {} }, { id: 'read-a-folder', parameters: { folder: 'folder' } }] };
+  const folder = { type: 'object', required: ['folder'], properties: { folder: { type: 'string' } } };
+  const card = computer => ({ id: 'tool:made-up', invoke: { kind: 'computer', capabilities: ['start-a-program', 'read-a-folder'], capabilities_named_by_input: true }, input_schema: { properties: { computer } } });
+  assert.deepEqual(missingFromComputerInput(card({ required: ['start-a-program'], properties: { 'start-a-program': { type: 'object' }, 'read-a-folder': folder } }), list), []);
+  assert.deepEqual(missingFromComputerInput(card({ required: ['start-a-program'], properties: { 'start-a-program': { type: 'object' } } }), list),
+    ['tool:made-up: input_schema.properties.computer does not require read-a-folder']);
+  const everyOne = card({ required: ['start-a-program'], properties: { 'start-a-program': { type: 'object' }, 'read-a-folder': folder } });
+  delete everyOne.invoke.capabilities_named_by_input;
+  assert.deepEqual(missingFromComputerInput(everyOne, list), ['tool:made-up: input_schema.properties.computer does not require read-a-folder']);
+});

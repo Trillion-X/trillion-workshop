@@ -65,11 +65,15 @@ export function missingFromComputerInput(card, list) {
   const computer = card.input_schema?.properties?.computer;
   const missing = [];
   if (!computer) return declared.length ? [`${card.id} declares ${declared.join(', ')} and its input_schema has no \`computer\` property`] : [];
+  // A card whose invoke says capabilities_named_by_input lets its run name only the capabilities it uses (the declared list is
+  // the ceiling, tools/audio-transcription's transcribe-file): each needs a property, and only those it requires are required.
+  const chosenByInput = card.invoke?.capabilities_named_by_input === true;
   for (const id of declared) {
-    if (!(computer.required ?? []).includes(id) || !computer.properties?.[id]) {
+    if (!computer.properties?.[id] || (!chosenByInput && !(computer.required ?? []).includes(id))) {
       missing.push(`${card.id}: input_schema.properties.computer does not require ${id}`);
       continue;
     }
+    if (!(computer.required ?? []).includes(id)) continue;
     for (const name of Object.keys(capabilityOf(list, id)?.parameters ?? {})) {
       if (!(computer.properties[id].required ?? []).includes(name) || !computer.properties[id].properties?.[name]) {
         missing.push(`${card.id}: computer.${id} does not require its ${name}`);
