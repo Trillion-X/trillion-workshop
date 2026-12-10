@@ -1,8 +1,9 @@
 # tools/content-identity/
 
 The one owner of internal content identities: BLAKE3-256 of exact bytes, written `1f:<64 hex digits>`. Byte inputs and
-ordered chunk inputs give the same identity, and a JSON value has one identity whatever order its keys were written in. It reads no file and makes no network or account call; the code that has
-the bytes hands them in, whole or in bounded chunks. A library: it offers no tool of its own, and every row whose code
+ordered chunk inputs give the same identity, and a JSON value has one identity whatever order its keys were written in. The identity API reads no file and makes no network or account call; the code that has
+the bytes hands them in, whole or in bounded chunks. The one file-touching part is the made-from record (below): what a made file was
+made from, written beside it by the tool that made it. A library: it offers no tool of its own, and every row whose code
 imports it packs `read-data` beside its own files (with the `@noble/hashes` module, licence included).
 
 The compressor is the existing allocation-aware implementation in `read-data/blake3.mjs`, copied byte for byte
@@ -23,9 +24,12 @@ the `read-data` folder already include both. The compressor is internal to this 
 | `read-data/identity.mjs` | `makeHashCodeHexFromBytes(bytes)`, `makeHashCodeHexFromChunks(chunks)`, `makeHashCodeHexFromJson(value)` and `canonicalJson(value)`. |
 | `read-data/manifest.mjs` | The identity of a folder of files: `manifestIdentity(files)` (the engine's `manifest_identity`, bare 64 hex), `identityOfDigests({path: hex})`, `fileDigest(bytes)` and `tarFiles(archive)` (the regular files of a `git archive` tar). Moved from `tools/workflows/do-work/pin-a-commit-by-its-files.mjs`; the pin of a commit, a registry pointer's `files_blake3` and a project record's `copied_at_files_blake3` all come from here. Public beside `identity.mjs` (part.json). |
 | `test/manifest.test.mjs` | The golden pins of two Workshop folders at 01c2cc3a2, `identityOfDigests` equal to `manifestIdentity`, and the pin module keeping no copy. |
+| `read-data/made-from.mjs` | The made-from record, one format: `recordMadeFrom(path, {tool, recipe, inputs, output?, ...extra})` writes `<file>.made-from.json` {recipe, inputs: [{identity, path?, owner?}], tool, run, made_by, bytes, output} at the moment a tool makes the file; `run` and `made_by` come from WF_RUN and WF_ACTOR, never from a caller; `readMadeFrom(path, identity?)` is the valid record or null (its tool, recipe, every input's identity, size and output identity must hold); `forgetMadeFrom(path)` takes it away before a remake. Nobody declares what made a file (Brian, Dec 9 2026): media-composition's stages, render-a-motion-graphics-overlay and assemble-a-plan-into-a-cut write it; continue-an-existing-cut's apply and the cut keeper (ai-command-center `.claude/hooks/lib/made_from.py`) read it. |
+| `read-data/made_from.py` | The same writer and reader for tools written in Python (`record_made_from`, `read_made_from`, `forget_made_from`); `test/made-from.test.mjs` proves both write one format. |
+| `test/made-from.test.mjs` | A stage gets its record with no declaration (tool, recipe, inputs, run and actor from the environment, bytes); a replaced file's record proves nothing; a record without tool, recipe or input identities is refused; Node and Python write the same record. |
 | `read-data/blake3.mjs` | The exact licensed compressor source, imported and re-exported by the identity API. |
 | `do-work/identity-from-stdin.mjs` | Internal bridge: reads exact bytes from stdin and prints their identity for callers that cannot import ESM directly. It reads no file. |
-| `part.json` | `read-data/identity.mjs` is public. |
+| `part.json` | `read-data/identity.mjs`, `read-data/made-from.mjs` and `read-data/made_from.py` are public. |
 | `test/identity.test.mjs` | The published BLAKE3 vectors, chunked input equal to whole input at every split, and one JSON identity for any key order. |
 | `ports/identity-in-place.json` | The API's genuine pre-policy source baseline and preserved later APIs. |
 | `ports/blake3-compressor.json` | The original compressor range, intermediate source pin and raw-module copy checkpoint. |

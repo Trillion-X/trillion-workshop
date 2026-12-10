@@ -19,11 +19,15 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fill import Refused, fill
+
+sys.path.insert(1, str(Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import record_made_from  # noqa: E402  the one made-from writer (content-identity)
 
 VIDEO = {'.mp4', '.mov', '.m4v', '.mkv', '.webm'}
 
@@ -184,8 +188,10 @@ class Keeper:
         if fact['inputs'] and self.run.get('recipe'):
             owner = owner_of(self.req)
             for p in intermediates:
-                record_made_from(p, self.run['recipe'], [{'identity': i, **({'owner': owner} if owner else {})} for i in fact['inputs']],
-                                 fact['tool'], self.run.get('run', ''))
+                record_made_from(p, tool=fact['tool'], recipe=self.run['recipe'],
+                                 inputs=[{'identity': i, **({'owner': owner} if owner else {})} for i in fact['inputs']],
+                                 environment={'WF_RUN': self.run.get('run') or os.environ.get('WF_RUN', ''),
+                                              'WF_ACTOR': os.environ.get('WF_ACTOR', '')})
         return fact
 
     def finish(self, work, final, facts=None, inputs=()):
@@ -208,14 +214,6 @@ class Keeper:
             raise Refused('; '.join(f'{self.slug}: keeping {path} ({role}) failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-400:]}'
                                     for path, role, r in failed))
         return [{'path': str(path), 'role': role, 'kept': r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''} for path, role, r in done]
-
-
-def record_made_from(path, recipe, inputs, tool, run):
-    """Write `<name>.made-from.json` beside a video made from recordings Files holds: {recipe, inputs: [{identity, owner?}], tool, run,
-    bytes}. The scratch road reads it (ai-command-center .claude/hooks/lib/made_from.py) and drains the file without an upload when
-    every input is held; `bytes` ties the record to this file's size, so a replaced file proves nothing."""
-    Path(f'{path}.made-from.json').write_text(json.dumps({'recipe': recipe, 'inputs': inputs, 'tool': tool, 'run': run,
-                                                           'bytes': Path(path).stat().st_size}, indent=1) + '\n')
 
 
 def keep_videos(req, slug, work, final):

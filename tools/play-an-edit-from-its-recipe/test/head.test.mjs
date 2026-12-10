@@ -335,3 +335,30 @@ test('narration placements are made as stems only when none ducks and nothing bu
   assert.equal(independentPlacements({ narration: [row, { ...row, duck: true }] }), false, 'a ducked placement is keyed by the others');
   assert.equal(independentPlacements({ narration: [row, row], music_bed: { artifact: 'm.wav' } }), false);
 });
+
+test('the player opens one Files stream and names the recordings of each later head to it', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-stream-'));
+  const at = { main: hex('a'), 'try/x': hex('b') };
+  const edits = new Map([[hex('a'), editA], [hex('b'), editB]]);
+  const started = [], admitted = [];
+  let stopped = 0;
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref.startsWith('1f:') ? ref : at[ref];
+      return { thing: 'project_folder:p', ref, head, generation: head === hex('a') ? 1 : 2, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(edits.get(head)) };
+    },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async identities => { started.push(identities); return { address: identity => identity, admit: more => admitted.push(more), alive: () => true, stop() { stopped += 1; } }; },
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    await fetch(`${url}plan.json?ref=try%2Fx`);
+    await fetch(`${url}head`, { method: 'POST', body: JSON.stringify({ ref: 'try/x', head: hex('b') }) });
+    assert.equal(started.length, 1, 'one stream for every head');
+    assert.deepEqual(admitted.at(-1), [identityOf(editB)]);
+    assert.equal(stopped, 0, 'a head that is replaced does not stop the stream');
+  } finally { server.closeAllConnections(); server.close(); }
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(stopped, 1, 'the stream stops with the player');
+});
