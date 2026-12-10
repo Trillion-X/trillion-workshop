@@ -95,8 +95,9 @@ test('confirmed missing sound settles the requested recording for the automatic 
     read.call = async (op, args) => {
       if (op === 'read_file_results') return { results: args.identity === ID(1) ? [{ value: { present: false } }] : [] };
       assert.equal(op, 'record_file_results');
-      if (args.results[0].identity === ID(3)) throw new Error('Files refused the result write');
+      if (args.results[0].identity === ID(3)) return { recorded: 0, unchanged: 0, refused: [{ reason: 'store_unavailable' }] };
       recorded.push(args.results[0]);
+      return { recorded: 1, unchanged: 0, refused: [] };
     };
     const deps = { skipEmbed: true, read, sql: async () => ({ rows: [{ rows: [] }, { rows: [] }] }),
       makeSound: async () => { throw new Error('The video has no sound track.'); },
@@ -117,7 +118,7 @@ test('confirmed missing sound settles the requested recording for the automatic 
     assert.deepEqual(failed.jobs, [jobs[2]]);
     assert.equal((await transcribeRecordings(failed, deps)).failed, 1);
     assert.throws(() => readFileSync(join(failed.state, 'done.jsonl')), { code: 'ENOENT' });
-    assert.match(readFileSync(join(failed.state, 'failed.jsonl'), 'utf8'), /refused the result write/);
+    assert.match(readFileSync(join(failed.state, 'failed.jsonl'), 'utf8'), /refused the sound-track result: store_unavailable/);
     assert.deepEqual(JSON.parse(readFileSync((await select()).request, 'utf8')).jobs, [jobs[3]]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

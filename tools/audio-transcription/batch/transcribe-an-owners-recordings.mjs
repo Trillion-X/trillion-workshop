@@ -330,7 +330,10 @@ export async function transcribeRecordings(input, deps = {}) {
           }
           catch (error) {
             if (!spent.refusals.has(job.identity) && /no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              const result = await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] });
+              if (result?.recorded !== 1 && result?.unchanged !== 1) {
+                throw new Error('Files refused the sound-track result: ' + (result?.refused?.[0]?.reason ?? 'no result confirmation'));
+              }
               settleWithoutSound(job);
               continue;
             }
