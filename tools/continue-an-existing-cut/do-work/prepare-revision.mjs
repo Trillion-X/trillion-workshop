@@ -979,19 +979,21 @@ function refuseBriefShowing({ edlPath, workshop, limits }) {
 
 /**
  * Lay the edit's room again, after its operations, by the cutter's one room rule (assemble-a-plan-into-a-cut room_fill.py relay, the
- * one owner): across all the edit's room rows (an ffmpeg aloop of a short room sample, or a row laid from a recording's room,
- * ambient_from) no recorded second of room plays twice and none plays past the cut's end. A row that loops, or plays room an earlier
+ * one owner): across all the edit's room rows (an ffmpeg aloop of a short room sample, a row marked role "room", or a row laid from a
+ * recording's room, ambient_from) no recorded second of room plays twice and none plays past the cut's end. `wordsFolder` (a folder of
+ * <clip>.words.json, as the cutter's clips.words_folder) gives each recording's saved words, so its room is judged against them. A row that loops, or plays room an earlier
  * row already plays, is laid again from the room the cut has not played; a row past the end is cut to it or dropped; the edit is
  * refused, naming the shortfall, when the room left cannot fill a row. Why (Dec 9 2026): a 0.31 s sample looped for 11.87 s read as
  * 'hh hh hh hh'; then three relaid rows each drew on the same ranked stretches, so the same room order repeated at 0.00, 23.79 and
  * 28.93 s, and ran to 36.3 s of a 33.5 s cut. Each changed row is replaced in place by the rows that lay it; files named relative to
  * the edit are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when nothing changed).
  */
-export function relayRoom(edl) {
+export function relayRoom(edl, { wordsFolder } = {}) {
   const rows = edl.audio_graph?.narration ?? [];
-  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.ambient_from)) return [];
+  if (!rows.some(row => /aloop=/.test(row.audio_filters ?? '') || row.role === 'room' || row.ambient_from)) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');
-  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify({ rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const asked = { rows, root: process.cwd(), length_s: timelineOfEdit(edl).length_s, ...(wordsFolder ? { words_folder: wordsFolder } : {}) };
+  const ran = spawnSync('python3', ['-I', program, 'relay'], { input: JSON.stringify(asked), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (ran.status !== 0) refuse(`The room rows could not be laid again by ${program}: ${(ran.stderr || ran.stdout || '').trim().slice(-600)}`);
   const answer = JSON.parse(ran.stdout.trim().split('\n').pop());
   edl.audio_graph.narration = rows.flatMap((row, k) => answer.rows[k] ?? [row]);
@@ -1001,8 +1003,9 @@ export function relayRoom(edl) {
 /**
  * Apply an operations file into a new folder: the new edit, its timeline, the render when asked, and a receipt naming
  * every identity. The file: {version: 1, piece, kind, base: {edl, edl_identity, cut_identity?}, ops: [...],
- * render?: {workshop, limits, final?}}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
- * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first.
+ * render?: {workshop, limits, final?}, words_folder?}; render names the Workshop whose media-composition render-an-edit.mjs renders the new
+ * edit, and the person's render-check limits (a file, or their list:settings row) whose seen minimums the edit must meet first;
+ * words_folder is the folder of <clip>.words.json the edit's room is judged against (relayRoom).
  *
  * The batch is atomic: every operation is applied to a copy in memory first, and a refusal by any of them leaves nothing in `out`
  * (a caption an earlier operation drew goes with it). With `dryRun` nothing is written at all and the answer is what the batch
@@ -1015,8 +1018,11 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const receiptPath = join(out, 'operations-applied.json');
   if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
-  fields(operations, ['version', 'piece', 'kind', 'base', 'ops', 'render'], 'operations');
+  fields(operations, ['version', 'piece', 'kind', 'base', 'ops', 'render', 'words_folder'], 'operations');
   if (operations.version !== 1) refuse('operations.version must be 1.');
+  if (operations.words_folder !== undefined && !lstatSync(absoluteFile(operations.words_folder, 'operations.words_folder (the folder of <clip>.words.json its room is judged against)'), { throwIfNoEntry: false })?.isDirectory()) {
+    refuse(`operations.words_folder ${operations.words_folder} is not a folder.`);
+  }
   if (typeof operations.piece !== 'string' || !PIECE.test(operations.piece)) refuse('operations.piece must be the stable id of the piece across its versions.');
   if (typeof operations.kind !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(operations.kind)) refuse('operations.kind must be the kind of piece the cut is (for example Video).');
   let renderer = null;
@@ -1040,7 +1046,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, ...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
-    room_relaid = relayRoom(applied.edl);
+    room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
   } catch (error) {
     if (!outExisted) rmSync(out, { recursive: true, force: true });
     throw error;

@@ -334,6 +334,30 @@ test('a carried room row the room left cannot fill is refused naming the shortfa
   assert.equal(existsSync(join(at, 'out')), false, 'a refused revision writes nothing');
 });
 
+test('a carried room row is judged against the saved words of its recording named by operations.words_folder (Dec 9 2026)', t => {
+  const at = opsFolder(t), base = savedEdit(at), baseFile = join(at, 'prior-edit.json'), ops = join(at, 'ops.json'), words = join(at, 'words');
+  // 6 s: room, a loud stretch the words file says is speech (1.0-4.0), room: only 1 s and 2 s of room, around the words
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=1:a=0.0005:s=7', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=3:sample_rate=48000',
+    '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=2:a=0.0005:s=8', '-filter_complex', '[1:a]volume=0.3[s];[0:a][s][2:a]concat=n=3:v=0:a=1', join(at, 'rec.wav')]);
+  mkdirSync(words);
+  writeFileSync(join(words, 'C1.words.json'), JSON.stringify({ source: '1f:rec', words: [{ text: 'said', start: 1.0, end: 4.0 }] }));
+  base.audio_graph.narration.push({ artifact: join(at, 'rec.wav'), start: 1, in: 0.2, out: 0.5, name: 'room bridge at 1 s', role: 'room',
+    audio_filters: 'aloop=loop=-1:size=14400,atrim=0:1.5,asetpts=PTS-STARTPTS,afade=t=in:d=0.06:curve=qsin,afade=t=out:st=1.46:d=0.04:curve=qsin',
+    ambient_from: { identity: '1f:rec', in: 0.2, out: 0.5 } });
+  writeFileSync(baseFile, JSON.stringify(base, null, 2));
+  const write = extra => writeFileSync(ops, JSON.stringify({ version: 1, piece: 'ep1', kind: 'Video', base: { edl: baseFile, edl_identity: makeHashCodeHexFromBytes(readFileSync(baseFile)) }, ops: [], ...extra }));
+  write({ words_folder: join(at, 'rec.wav') });
+  assert.throws(() => continueByOperations({ operationsFile: ops, out: join(at, 'not-a-folder') }), /words_folder .* is not a folder/);
+  write({ words_folder: words });
+  const result = continueByOperations({ operationsFile: ops, out: join(at, 'out') });
+  const laid = JSON.parse(readFileSync(result.edl.file, 'utf8')).audio_graph.narration.slice(2);
+  assert.ok(laid.length >= 1);
+  for (const row of laid) {
+    assert.equal(row.role, 'room');
+    assert.ok(row.ambient_from.out <= 1.0 - 0.05 + 1e-6 || row.ambient_from.in >= 4.0 + 0.05 - 1e-6, `${row.ambient_from.in}-${row.ambient_from.out} is clear of the saved words`);
+  }
+});
+
 test('each operation kind changes only its own span or row, recorded before and after', t => {
   const at = opsFolder(t), base = savedEdit(at);
   const voice = media(at, 'new-hook.wav', 'new hook bytes'), clip = media(at, 'hard-swing.mp4', 'hard swing bytes'), other = media(at, 'other.mp4', 'other bytes');

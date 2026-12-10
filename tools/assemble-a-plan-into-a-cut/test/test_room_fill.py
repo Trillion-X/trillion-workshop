@@ -92,7 +92,7 @@ class Placements(unittest.TestCase):
     def test_a_level_like_its_span_and_a_file_per_piece(self):
         rows = room_fill.placements(lambda a, b: f'served {a}-{b}', [(0.0, 1.0, 2.0, -60.0)], 3.0, 0.04, 0.06, 'room under voiced line 1',
                                     curve='tri', level={'lufs': -16, 'like': {'in': 0, 'out': 4}})
-        self.assertEqual(rows, [{'artifact': 'served 1.0-2.0', 'start': 3.0, 'in': 1.0, 'out': 2.0, 'name': 'room under voiced line 1',
+        self.assertEqual(rows, [{'artifact': 'served 1.0-2.0', 'start': 3.0, 'in': 1.0, 'out': 2.0, 'name': 'room under voiced line 1', 'role': 'room',
                                  'level': {'lufs': -16, 'like': {'in': 0, 'out': 4}},
                                  'audio_filters': 'afade=t=in:d=0.04:curve=tri,afade=t=out:st=0.94:d=0.06:curve=tri'}])
 
@@ -301,10 +301,88 @@ class RelayCut(unittest.TestCase):
         self.assertEqual([(item['row'], item['why']) for item in relaid],
                          [(0, 'runs past the cut end'), (1, 'starts at or past the cut end'), (2, 'starts at or past the cut end')])
 
+    def test_a_row_marked_role_room_with_no_recording_is_room_too(self):
+        row = {'artifact': 'rec.wav', 'start': 32.8, 'in': 0.5, 'out': 1.7, 'name': 'room under voiced line 2', 'role': 'room',
+               'audio_filters': 'afade=t=in:d=0.04:curve=tri,afade=t=out:st=1.14:d=0.06:curve=tri'}
+        laid, relaid = self.laid([row], 33.5)
+        self.assertEqual((laid[0]['out'], relaid[0]['why']), (1.2, 'runs past the cut end'))
+
+    def test_a_recording_whose_words_are_known_gives_room_clear_of_them_and_of_what_is_loud(self):
+        # 6 s: room at -76 dB, words at 1.0-2.0 and 3.0-4.0 (-30 dB, their tails 0.1 s past the saved end), a 20 ms hit at 5.0 s
+        levels = [-76.0] * 600
+        for a, b in ((1.0, 2.1), (3.0, 4.1), (5.0, 5.02)):
+            levels[round(a / 0.01):round(b / 0.01)] = [-30.0] * round((b - a) / 0.01)
+        said = {'1f:rec': [(1.0, 2.0), (3.0, 4.0)]}
+        row = self.looped(0.0, 1.5, (0.1, 0.4))
+        with patch.object(room_fill, '_levels', lambda path: tuple(levels)):
+            replaced, _ = room_fill.relay_cut([row], '.', RULES, 33.5, said)
+            with_words = room_fill._room('rec.wav', RULES['audio']['room_bed'], said['1f:rec'])
+        loud = [(1.0, 2.1), (3.0, 4.1), (5.0, 5.02)]
+        for a, b, _ in with_words:
+            self.assertFalse(any(lo < b - 1e-6 and a < hi - 1e-6 for lo, hi in loud), f'{a}-{b} holds a word, its tail or the hit')
+        self.assertTrue(replaced[0], 'the row is laid from room clear of the words')
+        for r in replaced[0]:
+            self.assertTrue(any(a - 1e-6 <= r['in'] and r['out'] <= b + 1e-6 for a, b, _ in with_words), 'each piece is that room')
+
     def test_rows_that_are_not_room_are_left_as_they_are(self):
         speech = {'artifact': 'line.wav', 'start': 0.0, 'in': 0.0, 'out': 40.0, 'name': 'a spoken line', 'audio_filters': 'alimiter=limit=0.79'}
         replaced, relaid = room_fill.relay_cut([speech], '.', RULES, 33.5)
         self.assertEqual((replaced, relaid), ([None], []))
+
+
+CARRIED = HERE / 'fixtures' / 'carried-room'
+
+
+class CarriedRoom(unittest.TestCase):
+    """Two carried edits of one short, measured (Dec 9 2026): their room rows, the 10 ms levels (0.1 dB) of the files the relay reads, and
+    the saved word times (no words' text) of the recording they were cut from. v30 held three relaid rows drawing on the same ranked
+    stretches of C2979, repeating at 0.00, 23.79 and 28.93 s and running to 36.3 s of a 33.5 s cut; v31 was built on it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.levels = {path: tuple(x / 10 for x in held) for path, held in json.loads((CARRIED / 'levels.json').read_text()).items()}
+        cls.words = {identity: [tuple(w) for w in said] for identity, said in json.loads((CARRIED / 'saved-words.json').read_text()).items()}
+
+    def relaid(self, name, words):
+        cut = json.loads((CARRIED / f'{name}-room-rows.json').read_text())
+        with patch.object(room_fill, '_levels', lambda path: self.levels[path]):
+            replaced, relaid = room_fill.relay_cut(cut['rows'], '.', RULES, cut['length_s'], words)
+        return cut, [r for row, new in zip(cut['rows'], replaced) for r in (new if new is not None else [row])], relaid
+
+    def assert_room_once_inside_and_clear_of_words(self, cut, rows):
+        played = sorted((r['ambient_from']['identity'], r['ambient_from']['in'], r['ambient_from']['out']) for r in rows)
+        for a, b in zip(played, played[1:]):
+            self.assertFalse(a[0] == b[0] and a[2] > b[1] + 1e-6, f'room {a[1]}-{a[2]} and {b[1]}-{b[2]} of {a[0][:12]} are both played')
+        for r in rows:
+            self.assertLessEqual(r['start'] + r['out'] - r['in'], cut['length_s'] + 1e-6, f'{r["name"]} runs past the cut end')
+        laid = [r for r in rows if r.get('role') == 'room']
+        clear = RULES['audio']['room_bed']['clear_s']
+        for r in laid:
+            said = self.words[r['ambient_from']['identity']]
+            self.assertFalse(any(a < r['ambient_from']['out'] + clear - 1e-6 and b > r['ambient_from']['in'] - clear + 1e-6 for a, b in said),
+                             f'{r["name"]} plays a saved word')
+
+    def test_v30_fills_with_no_room_twice_nothing_past_its_end_and_no_word(self):
+        cut, rows, relaid = self.relaid('v30', self.words)
+        self.assert_room_once_inside_and_clear_of_words(cut, rows)
+        self.assertTrue(any(item['why'] == 'plays room the cut already plays' for item in relaid))
+
+    def test_v31_whose_room_rows_carry_no_role_fills_too(self):
+        cut, rows, _ = self.relaid('v31', self.words)
+        self.assertFalse(any(r.get('role') for r in cut['rows']), 'the case: rows laid before the role mark')
+        self.assert_room_once_inside_and_clear_of_words(cut, rows)
+
+    def test_without_the_saved_words_v30_is_refused_naming_the_shortfall(self):
+        with self.assertRaises(room_fill.Short) as refused:
+            self.relaid('v30', {})
+        self.assertIn('needs', str(refused.exception))
+
+    def test_words_of_folder_reads_each_recordings_saved_words_with_the_cutters_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'C1.words.json').write_text(json.dumps({'source': '1f:one', 'words': [{'text': 'a', 'start': 2.0, 'end': 2.5}, {'text': 'b', 'start': 1.0, 'end': 1.4}]}))
+            (Path(tmp) / 'voice.words.json').write_text(json.dumps({'words': [{'text': 'made', 'start': 0.0, 'end': 0.3}]}))
+            self.assertEqual(room_fill.words_of_folder(tmp), {'1f:one': [(1.0, 1.4), (2.0, 2.5)]}, 'a words file naming no recording is skipped')
+        self.assertEqual(room_fill.words_of_folder(None), {})
 
 
 if __name__ == '__main__':

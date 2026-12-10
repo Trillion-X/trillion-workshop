@@ -30,8 +30,8 @@
  * Standard output: one JSON line {result: {value} | {conflict}}. Work (drawn captions, the receipt) goes in replayed/ under the
  * current folder, the folder the edit's relative files are read from.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -112,25 +112,26 @@ function firstDifference(a, b, path = '') {
   return path || '(the whole edit)';
 }
 
-/** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom). */
-function applyInOrder(base, plans, out) {
+/** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom), judged against the
+ * saved words in `wordsFolder`. */
+function applyInOrder(base, plans, out, wordsFolder) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
   const { edl, changes } = applyEditOperations(base, ops, { out });
-  const room_relaid = relayRoom(edl);
+  const room_relaid = relayRoom(edl, { wordsFolder });
   return { edl, changes, room_relaid };
 }
 
 /** The replay (invariants 1 to 3) of plans [{ref, ops}] onto the base edit: {edl, changes} or {conflict}. */
-export function replayPlans({ base, plans, out }) {
+export function replayPlans({ base, plans, out, wordsFolder }) {
   if (plans.length === 0) return { conflict: 'No plan names this edit as its base, so there is nothing to replay.' };
   const ordered = [...plans].sort((x, y) => byBytes(x.ref, y.ref));
   const reasons = plansAgainstEachOther(base, ordered);
   if (reasons.length) return { conflict: reasons.join(' ') };
   let forward, reverse;
   try {
-    forward = applyInOrder(base, ordered, join(out, 'forward'));
-    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'));
+    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder);
+    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder);
   } catch (error) {
     return { conflict: `continue-an-existing-cut refused the replay: ${error.message}` };
   }
@@ -167,7 +168,15 @@ export async function deriveEdit({ path, content }, { readBytes, keepBytes } = k
   const base = await read(baseIdentity);
   mkdirSync(join(here, 'replayed'), { recursive: true });
   const out = realpathSync(mkdtempSync(join(here, 'replayed', `${baseIdentity.slice(3, 11)}-`)));
-  const replayed = replayPlans({ base, plans, out });
+  // the project's saved words (every <clip>.words.json its file map holds), so the replay judges room against them as an apply does
+  const wordsFolder = join(out, 'words');
+  mkdirSync(wordsFolder);
+  for (const name of Object.keys(files).filter(key => key.endsWith('.words.json')).sort(byBytes)) {
+    const bytes = await readBytes(files[name]);
+    if (bytes === null) throw new Error(`Files holds no ${files[name]} (${name}).`);
+    if (!existsSync(join(wordsFolder, basename(name)))) writeFileSync(join(wordsFolder, basename(name)), Buffer.from(bytes), { flag: 'wx' });
+  }
+  const replayed = replayPlans({ base, plans, out, wordsFolder });
   if (replayed.conflict) return { conflict: replayed.conflict };
   const bytes = Buffer.from(`${JSON.stringify(replayed.edl, null, 2)}\n`);
   writeFileSync(join(out, 'edit.json'), bytes, { flag: 'wx' });
