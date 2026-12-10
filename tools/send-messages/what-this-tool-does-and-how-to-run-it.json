@@ -596,6 +596,7 @@
           "additionalProperties": false,
           "required": ["text"],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["automate-an-app"],"properties":{"automate-an-app":{"type":"object","description":"Control one app you choose by sending it commands.","required":["app"],"properties":{"app":{"type":"string","description":"An app's bundle identifier"}}}}},
             "recipients": { "type": "array", "minItems": 1, "items": { "type": "string" } },
             "to": { "type": "string" },
             "text": { "type": "string" }
@@ -2757,7 +2758,9 @@
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["automate-an-app"],"properties":{"automate-an-app":{"type":"object","description":"Control one app you choose by sending it commands.","required":["app"],"properties":{"app":{"type":"string","description":"An app's bundle identifier"}}}}}
+          }
         },
         "output_schema": {
           "type": "object",

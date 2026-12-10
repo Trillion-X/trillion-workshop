@@ -1,858 +1,1023 @@
 {
- "records": [
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 20,
-     "network_egress": false
-    },
-    "id": "tool:media-file-places",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Where else a file is",
-    "job": "Find every other place one file on this person's computer also is (a duplicate): on their other connected drives and in their Trillion space",
-    "description": "Runs on the person's computer. path is the file on a connected drive.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "path": {
-       "type": "string",
-       "description": "A full path on a connected drive, like /Volumes/Drive/DCIM"
-      },
-      "stored": {
-        "type": "object",
-        "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and given here: files: {name: text, {base64}, {text} or {identity}} under /, as this row's `stored` lists; a name is a place of the file when its bytes (or the identity given) are the file's BLAKE3 identity. When no files are given the answer says files_not_given and complete is false."
+  "records": [
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 20,
+          "network_egress": false
+        },
+        "id": "tool:media-file-places",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Where else a file is",
+        "job": "Find every other place one file on this person's computer also is (a duplicate): on their other connected drives and in their Trillion space",
+        "description": "Runs on the person's computer. path is the file on a connected drive.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "A full path on a connected drive, like /Volumes/Drive/DCIM"
+            },
+            "stored": {
+              "type": "object",
+              "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and given here: files: {name: text, {base64}, {text} or {identity}} under /, as this row's `stored` lists; a name is a place of the file when its bytes (or the identity given) are the file's BLAKE3 identity. When no files are given the answer says files_not_given and complete is false."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/file-places.mjs",
+            "findEveryPlaceAFileIs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS with a drive attached and mounted under /Volumes (the program lists /Volumes and calls /sbin/mount, /usr/sbin/diskutil and /usr/sbin/lsof by absolute path, so no stand-in program or granted folder can supply one); exits 1 when the file is not on a connected drive",
+            "proved_on": null
+          }
+        ],
+        "stored": [
+          {
+            "files": "/"
+          }
+        ]
       }
-     },
-     "required": [
-      "path"
-     ]
     },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-     "kind": "computer",
-     "capabilities": [
-      "see-connected-drives"
-     ],
-     "workdir": "/opt/work-on-connected-drives",
-     "stdout": "json",
-     "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/file-places.mjs",
-      "findEveryPlaceAFileIs"
-     ],
-     "stdin": {
-      "fill": {
-       "from": "input"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false
+        },
+        "id": "tool:media-work",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Drive work in progress",
+        "job": "List the long file jobs running on this person's computer drives (copies and moves): how far each has got, and whether it can be paused, resumed or stopped now",
+        "description": "Runs on the person's computer. Returns work: each job with its id, what it is doing and the controls it takes now.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/drives.mjs",
+            "listDriveWork"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {}
+          }
+        ]
       }
-     },
-     "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
     },
-    "result_selector": "$.result",
-    "verify": [{"kind": "needs-a-machine", "requires": "macOS with a drive attached and mounted under /Volumes (the program lists /Volumes and calls /sbin/mount, /usr/sbin/diskutil and /usr/sbin/lsof by absolute path, so no stand-in program or granted folder can supply one); exits 1 when the file is not on a connected drive", "proved_on": null}],
-    "stored": [
-      {
-        "files": "/"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false
+        },
+        "id": "tool:media-work-control",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Pause, resume or stop drive work",
+        "job": "Pause, resume or stop one long file job on this person's computer drives (a copy or a move), optionally resuming it at a chosen time",
+        "description": "Runs on the person's computer. id is the job from tool:media-work; action is one of the controls it lists; check true only says whether that control is ready.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
+            "id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "description": "A control tool:media-work lists for this job, like pause, resume or stop"
+            },
+            "resume_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When to resume, as an ISO time"
+            },
+            "check": {
+              "type": "boolean",
+              "description": "true only looks: says what would happen and changes nothing"
+            }
+          },
+          "required": [
+            "id",
+            "action"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/drives.mjs",
+            "controlDriveWork"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "id": "copy-sample-1",
+              "action": "pause",
+              "check": true
+            }
+          }
+        ]
       }
-    ]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 5,
-     "network_egress": false
     },
-    "id": "tool:media-work",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Drive work in progress",
-    "job": "List the long file jobs running on this person's computer drives (copies and moves): how far each has got, and whether it can be paused, resumed or stopped now",
-    "description": "Runs on the person's computer. Returns work: each job with its id, what it is doing and the controls it takes now.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {}
-    },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-      "kind": "computer",
-      "capabilities": [
-      "see-connected-drives"
-     ],
-      "workdir": "/opt/work-on-connected-drives",
-      "stdout": "json",
-      "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/drives.mjs",
-      "listDriveWork"
-     ],
-      "stdin": {
-      "fill": {
-       "from": "input"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 10,
+          "network_egress": false
+        },
+        "id": "tool:media-transfer",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Copy or move files between drives",
+        "job": "Copy or move files and folders to one or more folders on drives connected to this person's computer, as a long job that can be paused and stopped",
+        "description": "Runs on the person's computer. sources are full paths; destinations are folders on connected drives; mode is copy or move. check true previews what would be copied and changes nothing.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives",
+                "change-a-folder"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                },
+                "change-a-folder": {
+                  "type": "object",
+                  "description": "Read, add, change and remove the files in one folder you choose.",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "An existing folder, by its full path"
+                    }
+                  }
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "destinations": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "mode": {
+              "type": "string",
+              "description": "copy or move"
+            },
+            "check": {
+              "type": "boolean",
+              "description": "true only looks: says what would happen and changes nothing"
+            }
+          },
+          "required": [
+            "sources",
+            "destinations"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives",
+            "change-a-folder"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/drives.mjs",
+            "copyOrMoveBetweenDrives"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS with a drive attached and mounted under /Volumes (the program lists /Volumes and calls /sbin/mount, /usr/sbin/diskutil and /usr/sbin/lsof by absolute path, so no stand-in program or granted folder can supply one); a copy or move exits 1 unless its sources and destinations are on connected drives",
+            "proved_on": null
+          }
+        ]
       }
-     },
-      "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
     },
-    "result_selector": "$.result",
-    "verify": [{"kind": "sample-run", "input": {}}]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 5,
-     "network_egress": false
-    },
-    "id": "tool:media-work-control",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Pause, resume or stop drive work",
-    "job": "Pause, resume or stop one long file job on this person's computer drives (a copy or a move), optionally resuming it at a chosen time",
-    "description": "Runs on the person's computer. id is the job from tool:media-work; action is one of the controls it lists; check true only says whether that control is ready.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "id": {
-       "type": "string"
-      },
-      "action": {
-       "type": "string",
-       "description": "A control tool:media-work lists for this job, like pause, resume or stop"
-      },
-      "resume_at": {
-       "type": [
-        "string",
-        "null"
-       ],
-       "description": "When to resume, as an ISO time"
-      },
-      "check": {
-       "type": "boolean",
-       "description": "true only looks: says what would happen and changes nothing"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 15,
+          "network_egress": false
+        },
+        "id": "tool:media-eject",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Eject a drive",
+        "job": "Eject one drive connected to this person's computer safely, so it can be unplugged",
+        "description": "Runs on the person's computer. check true only names anything still using the drive and ejects nothing.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
+            "mount": {
+              "type": "string",
+              "description": "Where the drive is mounted on the computer, as tool:list-connected-drives lists it, like /Volumes/Drive"
+            },
+            "check": {
+              "type": "boolean",
+              "description": "true only looks: says what would happen and changes nothing"
+            }
+          },
+          "required": [
+            "mount"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/drives.mjs",
+            "ejectADrive"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "mount": "/Volumes/Example Drive"
+            }
+          }
+        ]
       }
-     },
-     "required": [
-      "id",
-      "action"
-     ]
     },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-      "kind": "computer",
-      "capabilities": [
-      "see-connected-drives"
-     ],
-      "workdir": "/opt/work-on-connected-drives",
-      "stdout": "json",
-      "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/drives.mjs",
-      "controlDriveWork"
-     ],
-      "stdin": {
-      "fill": {
-       "from": "input"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 300,
+          "network_egress": false
+        },
+        "id": "tool:identify-a-file-on-a-card",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Read a file on a card and say which bytes it holds",
+        "job": "Say the BLAKE3 identity, size, modified time and inode of one file on a connected card, reading the file and changing nothing, so Files can be asked whether it holds the same bytes",
+        "description": "Runs on the person's computer and reads only. card is the card's mount, path is one file on it. Returns identity (1f: and 64 hex digits), size, mtime_ns and ino, the file as it was while it was read; it refuses a file that changed during the read.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "see-connected-drives"
+              ],
+              "properties": {
+                "see-connected-drives": {
+                  "type": "object",
+                  "description": "See the drives connected to this Mac, what is in their folders, their icons, and which programs are using them.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
+            "card": {
+              "type": "string",
+              "description": "The card's mount, like /Volumes/CARD"
+            },
+            "path": {
+              "type": "string",
+              "description": "One file on that card"
+            }
+          },
+          "required": [
+            "card",
+            "path"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "see-connected-drives"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/file-transfer.mjs",
+            "identifyAFileOnACard"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS with a card mounted under /Volumes",
+            "proved_on": null
+          }
+        ]
       }
-     },
-      "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
     },
-    "result_selector": "$.result",
-    "verify": [{"kind": "sample-run", "input": {"id": "copy-sample-1", "action": "pause", "check": true}}]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 10,
-     "network_egress": false
-    },
-    "id": "tool:media-transfer",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Copy or move files between drives",
-    "job": "Copy or move files and folders to one or more folders on drives connected to this person's computer, as a long job that can be paused and stopped",
-    "description": "Runs on the person's computer. sources are full paths; destinations are folders on connected drives; mode is copy or move. check true previews what would be copied and changes nothing.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "sources": {
-       "type": "array",
-       "minItems": 1,
-       "items": {
-        "type": "string"
-       }
-      },
-      "destinations": {
-       "type": "array",
-       "minItems": 1,
-       "items": {
-        "type": "string"
-       }
-      },
-      "mode": {
-       "type": "string",
-       "description": "copy or move"
-      },
-      "check": {
-       "type": "boolean",
-       "description": "true only looks: says what would happen and changes nothing"
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/connected-drives",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:work-on-connected-drives",
+        "needs": {
+          "expected_seconds": 5,
+          "network_egress": false
+        },
+        "id": "tool:remove-a-file-files-holds-from-a-card",
+        "listed_on": "2026-09-30T23:55:41Z",
+        "label": "Take a file off a granted card once Files holds the same bytes",
+        "job": "Remove one file from a connected card only when the card holds the person's grant, Files holds the same bytes at the same size, and the file is the one that was read",
+        "description": "Runs on the person's computer. card is the card's mount; path, identity, size, mtime_ns and ino are what tool:identify-a-file-on-a-card answered for it; held is what Files answered for that identity (identity and byte_length); granted_cards lists the cards the person granted (volume_identity, granted_by, reason, granted_at); computer.change-a-folder.folder is the card's mount, which the engine gives this run as its one writable folder. It removes that one file and answers what it removed with the card's identity and the grant's words; it refuses, changing nothing, when the card has no grant by its own identity, when Files does not hold these bytes at this size, or when the file is not the one that was read.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "card": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "identity": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer"
+            },
+            "mtime_ns": {
+              "type": "string"
+            },
+            "ino": {
+              "type": "string"
+            },
+            "held": {
+              "type": "object",
+              "description": "Files' answer for the identity: its identity and byte_length"
+            },
+            "granted_cards": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "change-a-folder"
+              ],
+              "properties": {
+                "change-a-folder": {
+                  "type": "object",
+                  "description": "Read, add, change and remove the files in one folder you choose.",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "An existing folder, by its full path"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "card",
+            "path",
+            "identity",
+            "size",
+            "mtime_ns",
+            "ino",
+            "held",
+            "granted_cards",
+            "computer"
+          ]
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "change-a-folder"
+          ],
+          "workdir": "/opt/work-on-connected-drives",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/work-on-connected-drives/read-data/file-transfer.mjs",
+            "removeAFileFilesHolds"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "work-on-connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/work-on-connected-drives"
+              },
+              {
+                "package": "connected-drives",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/connected-drives"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "macOS with a granted card mounted under /Volumes",
+            "proved_on": null
+          }
+        ]
       }
-     },
-     "required": [
-      "sources",
-      "destinations"
-     ]
-    },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-      "kind": "computer",
-      "capabilities": [
-      "see-connected-drives",
-      "change-a-folder"
-     ],
-      "workdir": "/opt/work-on-connected-drives",
-      "stdout": "json",
-      "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/drives.mjs",
-      "copyOrMoveBetweenDrives"
-     ],
-      "stdin": {
-      "fill": {
-       "from": "input"
-      }
-     },
-      "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
-    },
-    "result_selector": "$.result",
-    "verify": [{"kind": "needs-a-machine", "requires": "macOS with a drive attached and mounted under /Volumes (the program lists /Volumes and calls /sbin/mount, /usr/sbin/diskutil and /usr/sbin/lsof by absolute path, so no stand-in program or granted folder can supply one); a copy or move exits 1 unless its sources and destinations are on connected drives", "proved_on": null}]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 15,
-     "network_egress": false
-    },
-    "id": "tool:media-eject",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Eject a drive",
-    "job": "Eject one drive connected to this person's computer safely, so it can be unplugged",
-    "description": "Runs on the person's computer. check true only names anything still using the drive and ejects nothing.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "mount": {
-       "type": "string",
-       "description": "Where the drive is mounted on the computer, as tool:list-connected-drives lists it, like /Volumes/Drive"
-      },
-      "check": {
-       "type": "boolean",
-       "description": "true only looks: says what would happen and changes nothing"
-      }
-     },
-     "required": [
-      "mount"
-     ]
-    },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-      "kind": "computer",
-      "capabilities": [
-      "see-connected-drives"
-     ],
-      "workdir": "/opt/work-on-connected-drives",
-      "stdout": "json",
-      "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/drives.mjs",
-      "ejectADrive"
-     ],
-      "stdin": {
-      "fill": {
-       "from": "input"
-      }
-     },
-      "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": ["node_modules/@noble/hashes"],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
-    },
-    "result_selector": "$.result",
-    "verify": [{"kind": "sample-run", "input": {"mount": "/Volumes/Example Drive"}}]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 300,
-     "network_egress": false
-    },
-    "id": "tool:identify-a-file-on-a-card",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Read a file on a card and say which bytes it holds",
-    "job": "Say the BLAKE3 identity, size, modified time and inode of one file on a connected card, reading the file and changing nothing, so Files can be asked whether it holds the same bytes",
-    "description": "Runs on the person's computer and reads only. card is the card's mount, path is one file on it. Returns identity (1f: and 64 hex digits), size, mtime_ns and ino, the file as it was while it was read; it refuses a file that changed during the read.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "card": {
-       "type": "string",
-       "description": "The card's mount, like /Volumes/CARD"
-      },
-      "path": {
-       "type": "string",
-       "description": "One file on that card"
-      }
-     },
-     "required": [
-      "card",
-      "path"
-     ]
-    },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-     "kind": "computer",
-     "capabilities": [
-      "see-connected-drives"
-     ],
-     "workdir": "/opt/work-on-connected-drives",
-     "stdout": "json",
-     "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/file-transfer.mjs",
-      "identifyAFileOnACard"
-     ],
-     "stdin": {
-      "fill": {
-       "from": "input"
-      }
-     },
-     "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": [
-         "node_modules/@noble/hashes"
-        ],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
-    },
-    "result_selector": "$.result",
-    "verify": [
-     {
-      "kind": "needs-a-machine",
-      "requires": "macOS with a card mounted under /Volumes",
-      "proved_on": null
-     }
-    ]
-   }
-  },
-  {
-   "payload": {
-    "uses_tools": [
-      "trillion-workshop/connected-drives",
-      "trillion-workshop/content-identity",
-      "trillion-workshop/workflows"
-    ],
-    "kind": "ai-tool-descriptor",
-    "status": "active",
-    "licence_class": "licence:maker-own",
-    "placements": [
-     "placement:your-computer"
-    ],
-    "maker": "maker:work-on-connected-drives",
-    "needs": {
-     "expected_seconds": 5,
-     "network_egress": false
-    },
-    "id": "tool:remove-a-file-files-holds-from-a-card",
-    "listed_on": "2026-09-30T23:55:41Z",
-    "label": "Take a file off a granted card once Files holds the same bytes",
-    "job": "Remove one file from a connected card only when the card holds the person's grant, Files holds the same bytes at the same size, and the file is the one that was read",
-    "description": "Runs on the person's computer. card is the card's mount; path, identity, size, mtime_ns and ino are what tool:identify-a-file-on-a-card answered for it; held is what Files answered for that identity (identity and byte_length); granted_cards lists the cards the person granted (volume_identity, granted_by, reason, granted_at); computer.change-a-folder.folder is the card's mount, which the engine gives this run as its one writable folder. It removes that one file and answers what it removed with the card's identity and the grant's words; it refuses, changing nothing, when the card has no grant by its own identity, when Files does not hold these bytes at this size, or when the file is not the one that was read.",
-    "input_schema": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "card": {
-       "type": "string"
-      },
-      "path": {
-       "type": "string"
-      },
-      "identity": {
-       "type": "string"
-      },
-      "size": {
-       "type": "integer"
-      },
-      "mtime_ns": {
-       "type": "string"
-      },
-      "ino": {
-       "type": "string"
-      },
-      "held": {
-       "type": "object",
-       "description": "Files' answer for the identity: its identity and byte_length"
-      },
-      "granted_cards": {
-       "type": "array",
-       "items": {
-        "type": "object"
-       }
-      },
-      "computer": {
-       "type": "object",
-       "description": "The capability the run holds: {\"change-a-folder\": {\"folder\": the card's mount}}"
-      }
-     },
-     "required": [
-      "card",
-      "path",
-      "identity",
-      "size",
-      "mtime_ns",
-      "ino",
-      "held",
-      "granted_cards",
-      "computer"
-     ]
-    },
-    "output_schema": {
-     "type": "object"
-    },
-    "invoke": {
-     "kind": "computer",
-     "capabilities": [
-      "change-a-folder"
-     ],
-     "workdir": "/opt/work-on-connected-drives",
-     "stdout": "json",
-     "run": [
-      "node",
-      "/opt/workflows/do-work/run-a-function.mjs",
-      "/opt/work-on-connected-drives/read-data/file-transfer.mjs",
-      "removeAFileFilesHolds"
-     ],
-     "stdin": {
-      "fill": {
-       "from": "input"
-      }
-     },
-     "files": {
-      "package_files": [
-       {
-        "package": "work-on-connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/work-on-connected-drives"
-       },
-       {
-        "package": "connected-drives",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/connected-drives"
-       },
-       {
-        "package": "workflows",
-        "paths": [
-         "do-work/run-a-function.mjs"
-        ],
-        "at": "/opt/workflows"
-       },
-       {
-        "package": "content-identity",
-        "paths": [
-         "read-data"
-        ],
-        "at": "/opt/content-identity"
-       },
-       {
-        "packages": [
-         "node_modules/@noble/hashes"
-        ],
-        "paths": [
-         "LICENSE",
-         "package.json",
-         "blake3.js",
-         "blake2.js",
-         "_blake.js",
-         "_md.js",
-         "_u64.js",
-         "utils.js"
-        ],
-        "at": "/opt/node_modules/@noble/hashes"
-       }
-      ]
-     }
-    },
-    "result_selector": "$.result",
-    "verify": [
-     {
-      "kind": "needs-a-machine",
-      "requires": "macOS with a granted card mounted under /Volumes",
-      "proved_on": null
-     }
-    ]
-   }
-  }
- ]
+    }
+  ]
 }
-

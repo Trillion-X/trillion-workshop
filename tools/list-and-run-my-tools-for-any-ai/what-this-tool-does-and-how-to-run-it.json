@@ -1259,6 +1259,7 @@
             "bytes_base64"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "tool_id": {
               "type": "string",
               "pattern": "^tool:[a-z0-9][a-z0-9-]*$"

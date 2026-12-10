@@ -27,6 +27,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["watch-the-keyboard-and-pointer"],"properties":{"watch-the-keyboard-and-pointer":{"type":"object","description":"Watch which keys are pressed and where the pointer moves and clicks, in every app, while the tool runs.","required":[],"properties":{}}}},
             "seconds": {
               "type": "integer",
               "minimum": 1,

@@ -10290,8 +10290,12 @@
     "do-work/rendercheck/shown.py",
     "do-work/rendercheck/spans.py",
     "do-work/rendercheck/stamp.py",
+<<<<<<< HEAD
+    "do-work/rendercheck/vision_landmarks.py"
+=======
     "do-work/rendercheck/vision_landmarks.py",
     "do-work/words_against_script.py"
+>>>>>>> origin/main
    ],
    "at": "/opt/check-a-rendered-video"
   },

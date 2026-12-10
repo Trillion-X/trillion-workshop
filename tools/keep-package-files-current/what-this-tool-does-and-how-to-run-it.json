@@ -28,7 +28,9 @@
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-git-in-a-folder"],"properties":{"use-git-in-a-folder":{"type":"object","description":"Run the system's git in one project folder you choose: see, stage and commit its changes, with your git settings.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}}
+          }
         },
         "output_schema": {
           "type": "object",

@@ -212,6 +212,21 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "start-a-program"
+              ],
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "description": "Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
             "file": {
               "type": "string",
               "minLength": 1,
@@ -546,6 +561,21 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "computer": {
+              "type": "object",
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
+              "required": [
+                "start-a-program"
+              ],
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "description": "Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.",
+                  "required": [],
+                  "properties": {}
+                }
+              }
+            },
             "url": {
               "type": "string",
               "minLength": 1,
@@ -1044,59 +1074,30 @@
             },
             "computer": {
               "type": "object",
-              "description": "The grant the person gave this run (computer.start-a-program), with exactly these keys",
-              "additionalProperties": false,
+              "description": "The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.",
               "required": [
-                "start-a-program"
+                "start-a-program",
+                "read-a-folder"
               ],
               "properties": {
                 "start-a-program": {
                   "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "program_kind",
-                    "program",
-                    "environment",
-                    "models"
-                  ],
-                  "properties": {
-                    "program_kind": {
-                      "type": "string",
-                      "const": "voice-model"
-                    },
-                    "program": {
-                      "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 400
-                    },
-                    "environment": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 400
-                    },
-                    "models": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 400,
-                      "description": "The existing model root granted read-only to this run: the hearing models folder (containing sherpa/ and whisper/) or the Hugging Face cache root (containing hub/) for MLX. Cache and transcript writes stay in the run folder."
-                    }
-                  }
+                  "description": "Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.",
+                  "required": [],
+                  "properties": {}
                 },
                 "read-a-folder": {
                   "type": "object",
-                  "description": "Optional read-only access to the chosen Python runtime folder when its shared library and standard library are outside the granted environment. Omit when the existing voice-model grant already covers that runtime.",
-                  "properties": {
-                    "folder": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 400
-                    }
-                  },
+                  "description": "Read the files in one folder you choose, and the folders inside it.",
                   "required": [
                     "folder"
                   ],
-                  "additionalProperties": false
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "An existing folder, by its full path"
+                    }
+                  }
                 }
               }
             },
