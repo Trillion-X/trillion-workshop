@@ -169,3 +169,24 @@ test('a repository root keeps its directory layout and relative imports inside t
   assert.equal(testReach('check.mjs', outside, '.', original, original, noCopies), '../outside.mjs');
   assert.deepEqual(foldersReached([['check.mjs', outside, false]], '.'), []);
 });
+
+
+test('a selected pointer cannot omit its own pinned static module target or silently substitute another file', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('root'),
+    'tools/root/do-work/x.mjs': `import { answer } from ${q('./helper.js')};\nexport { answer };\n`,
+    'tools/root/do-work/helper.js': 'export const answer = 42;\n',
+    'tools/root/do-work/helper.ts': 'export const answer = 7;\n',
+  });
+  const paths = ['what-this-tool-does-and-how-to-run-it.json','do-work/x.mjs','do-work/helper.ts'];
+  const rejected = emptyProject();
+  const result = await add({project: rejected, tool:'root', from:{repo,path:'tools/root',commit,paths},prepare:false});
+  assert.deepEqual(result.added, []);
+  assert.ok(result.refused.some(one => one.why === 'import-target-missing' && one.missing_files?.includes('tools/root/do-work/helper.js')));
+  assert.equal(existsSync(join(rejected,'where-each-tool-comes-from.json')),false);
+  assert.equal(existsSync(join(rejected,'root')),false);
+  const accepted = emptyProject();
+  const good = await add({project: accepted, tool:'root', from:{repo,path:'tools/root',commit,paths:[...paths,'do-work/helper.js']},prepare:false});
+  assert.deepEqual(good.refused,[]);
+  assert.equal(readFileSync(join(accepted,'root','do-work','helper.js'),'utf8'),'export const answer = 42;\n');
+});
