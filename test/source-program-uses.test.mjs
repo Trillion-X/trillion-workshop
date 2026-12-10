@@ -30,6 +30,11 @@ function fixture() {
         {package:'user',paths:['do-work'],at:'/opt/user'}]}}),
     row('tool:fake-export-runner',{run:['node','do-work/run-an-export.mjs','do-work/exported.mjs','go']}),
     row('tool:absolute-import',{run:['node','do-work/absolute.mjs']}),
+    row('tool:absolute-import-variant',{run:['node','do-work/absolute.mjs'],
+      by_input:{input:'operation',variants:{normal:{},restricted:{files:{package_files:[
+        {package:'user',paths:['do-work/absolute.mjs'],at:'/opt/user'},
+        {package:'helper',paths:['read-data/absolute.mjs'],at:'/opt/helper'},
+      ]}}}}}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
     row('tool:variant-real',{by_input:{input:'operation',variants:{
@@ -106,13 +111,20 @@ test('source references follow actual entry imports; unused neighbors and type-o
   assert.ok(exported.normal.refs.some(ref=>ref.name==='unused-export' && ref.deferred==='conditional-executable'));
   assert.ok(!exported.unmounted.refs.some(ref=>ref.source==='tools/user/do-work/exported.mjs'));
   assert.deepEqual(results.find(row=>row.id==='tool:fake-export-runner').programReferences.uses,[]);
-  const absolute = results.find(row=>row.id==='tool:absolute-import').programReferences;
-  assert.deepEqual(absolute.uses,['absolute-probe']);
+  const absoluteRow = results.find(row=>row.id==='tool:absolute-import');
+  const absolute = absoluteRow.programReferences;
+  // The existing package-files owner automatically includes exact source imports in the base layout.
+  // Test that layout, rather than treating an absent authored mount as an absent published mount.
+  assert.ok(absoluteRow.items.some(item=>item.package==='hidden' && item.at==='/opt/hidden'));
+  assert.deepEqual(absolute.uses,['absolute-probe','hidden-probe']);
   assert.ok(absolute.refs.some(ref=>ref.source==='tools/helper/read-data/absolute.mjs' && ref.name==='absolute-probe' && !ref.deferred));
-  assert.ok(!absolute.refs.some(ref=>ref.source==='tools/hidden/do-work/hidden.mjs'), 'an unmounted absolute module adds no executable');
+  const absoluteVariants = results.find(row=>row.id==='tool:absolute-import-variant').programReferences.variants;
+  assert.deepEqual(absoluteVariants.normal.uses,['absolute-probe','hidden-probe']);
+  assert.deepEqual(absoluteVariants.restricted.uses,['absolute-probe']);
+  assert.ok(!absoluteVariants.restricted.refs.some(ref=>ref.source==='tools/hidden/do-work/hidden.mjs'), 'an unmounted absolute module adds no executable');
   const workflow = results.find(row=>row.id==='tool:function-entry').programReferences;
   assert.deepEqual(workflow.uses,['export-load']);
   assert.ok(workflow.refs.some(ref=>ref.name==='export-call' && ref.deferred==='conditional-executable'));
-  assert.deepEqual(programUsesByRow({repo}),{'tool:absolute-import':['absolute-probe'],'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  assert.deepEqual(programUsesByRow({repo}),{'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
