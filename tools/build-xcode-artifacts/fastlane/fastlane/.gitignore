@@ -1,0 +1,6 @@
+# fastlane writes these on every run (fastlane docs, Source Control); they are outputs, never source.
+report.xml
+README.md
+Preview.html
+screenshots/
+test_output/
