@@ -59,6 +59,15 @@ test('previewEdl changes the encode and moves the layers drawn over the picture 
   assert.equal(edl.video_overlays[0].scale, undefined);
 });
 
+test('a preview drops the final\'s encoder and rate: a VideoToolbox edit at a target bitrate is previewed at the crf, the edit unchanged', () => {
+  const edl = { encode: { width: 1080, height: 1920, fps: '30/1', audio_bitrate: '192k', video_encoder: 'h264_videotoolbox', deterministic: false, target_bitrate: '40M', bit_depth: 10 }, spine: { segments: [clip] } };
+  const shown = previewEdl(edl);
+  assert.deepEqual(shown.encode, { width: 304, height: 540, fps: '30/1', crf: 28, audio_bitrate: '96k', deterministic: false });
+  assert.deepEqual(previewEdl(edl, 34).encode.crf, 34);
+  assert.equal(edl.encode.video_encoder, 'h264_videotoolbox');
+  assert.equal(edl.encode.target_bitrate, '40M');
+});
+
 test('previewEdl moves the labels, source-cell labels and card lines of the spine; a spine that draws none is the same object', () => {
   const card = { kind: 'card', id: 'c', duration: 2, lines: [{ text: 'a', size: 100, border_px: 8, gap: 0.5 }, { text: 'b' }] };
   const split = { kind: 'split', id: 's', sources: [{ source: 'x.mp4', label: { text: 'before', size: 80, pad: 40, x: 0.1 } }, { source: 'y.mp4' }] };
