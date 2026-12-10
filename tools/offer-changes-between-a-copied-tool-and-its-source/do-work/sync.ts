@@ -362,9 +362,14 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     }
     prepared.push({ name, line, upstream, fetched, commitDir });
   }
-  const copiesFor = (upstream: Upstream): CopyPlace[] => Object.entries(record.tools).flatMap(([other, otherLine]) => {
+  const copiesFor = (upstream: Upstream, name: string): CopyPlace[] => Object.entries(record.tools).flatMap(([other, otherLine]) => {
       if (typeof otherLine.at !== 'string' || otherLine.from === 'made-here') return [];
-      const position = 'repo' in otherLine.from ? otherLine.from : readNow.get(otherLine.from.registry)?.tools[otherLine.from.tool];
+      // Only the copy being synchronized, or a prepared member of an atomic group,
+      // can claim its incoming location. A held dependency still belongs to its
+      // recorded source even when the registry has moved its pointer elsewhere.
+      const incoming = together ? prepared.find(one => one.name === other)?.upstream : undefined;
+      const position = other === name ? upstream : incoming ?? otherLine.source ??
+        ('repo' in otherLine.from ? otherLine.from : readNow.get(otherLine.from.registry)?.tools[otherLine.from.tool]);
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
   const heldFor = (upstream: Upstream, copies: CopyPlace[]) => {
@@ -387,7 +392,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
       changed = false;
       for (const one of prepared) {
         if (one.line.projection) continue;
-        const holds = heldFor(one.upstream, copiesFor(one.upstream));
+        const holds = heldFor(one.upstream, copiesFor(one.upstream, one.name));
         const retained = reachableTests(one.fetched, one.upstream.path, folder => holds.get(folder) ?? null);
         if (retained.files.length !== one.fetched.files.length) changed = true;
         one.fetched = retained;
@@ -399,7 +404,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     let { fetched } = ready;
     const plain = { name, line, files: {}, upstream_commit: null, project: new Map(), merged: new Map(), diffs: new Map() };
     const refused = (why: Why, said: string): Computed => ({ ...plain, state: 'refused', why, said });
-    const copies = copiesFor(upstream);
+    const copies = copiesFor(upstream, name);
     const own = { at: line.at, source: upstream.path, root, module_requests: moduleRequests };
     const holds = heldFor(upstream, copies);
     // A test file comes in only when everything it imports is in the project, as tool:add-a-tool-to-a-project brings one
