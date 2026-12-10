@@ -11,7 +11,7 @@ each a FAIL unless the cut's edit marks the clip "flash": true:
 The minimums are the person's one table of how long a thing must be on screen to be seen (limits section `seen`: shot, insert); this
 check's own numbers are in its section `cut_placement`.
 
-The edit: media-composition spine.segments, found beside the video by cut_placement.edit_globs. A clip's recording is its
+The edit: media-composition spine.segments from --edit, or found beside the video by cut_placement.edit_globs. A clip's recording is its
 framing.recording identity, else its source. Two trims of the same media file are compared on that file's clock. Across files,
 the recording second is framing.source_in (else its in, or its still's at). No edit found:
 cases 1 to 4 by the edit are not measured, and say so; the pixel measures of 1 and 2 still run.
@@ -38,15 +38,19 @@ def needs(ctx):
     return None
 
 
-def edit_path(ctx, c):
-    """The cut's edit: the first match of edit_globs (relative to the video's folder, {id} the video's file name without .mp4)."""
+def read_edit(ctx, c):
+    """Read the exact edit when named, otherwise use the first match of edit_globs beside the video."""
+    if ctx.requested_composition:
+        if os.path.isfile(ctx.requested_composition):
+            return ctx.requested_composition, ctx.composition
+        return None, {}
     base = os.path.dirname(ctx.preview)
     vid = os.path.splitext(os.path.basename(ctx.preview))[0]
     for pattern in c['edit_globs']:
         hits = [h for h in sorted(glob.glob(os.path.join(base, pattern.format(id=glob.escape(vid))))) if os.path.isfile(h)]
         if hits:
-            return hits[0]
-    return None
+            return hits[0], jsonio.read(hits[0])
+    return None, {}
 
 
 def edit_clips(edit, fps):
@@ -252,12 +256,12 @@ def run(ctx):
     c = ctx.cfg['cut_placement']
     seen = ctx.cfg['seen']
     out = []
-    path = edit_path(ctx, c)
-    edit = jsonio.read(path) if path else {}
+    path, edit = read_edit(ctx, c)
     fps = edit_rate(edit) or ctx.fps
     clips = edit_clips(edit, fps) if path else []
     if path is None:
-        out.append(Finding(NAME, 'WARN', f'the cut\'s edit was not found (cut_placement.edit_globs: {", ".join(c["edit_globs"])}): its clip list is not read, '
+        expected = ctx.requested_composition or f'cut_placement.edit_globs: {", ".join(c["edit_globs"])}'
+        out.append(Finding(NAME, 'WARN', f'the cut\'s edit was not found ({expected}): its clip list is not read, '
                            'so a brief clip, a replay and a cut mid-movement the pixels cannot tell apart are not measured', data={'not_measured': True}))
     out += by_edit(clips, seen, fps, path)
     w, h = media.detect_size(ctx.info, c['sample_long_px'], c['sample_long_px'])
