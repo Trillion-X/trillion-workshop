@@ -193,9 +193,10 @@ export function renderPreview(edl, output, options = {}) {
 }
 
 /** Render `edl` to `output` with video-compose (its pieces made in `workdir` when given) and return the measured result. */
-export function renderEdl(edl, output, { workdir } = {}) {
+export function renderEdl(edl, output, { workdir, cwd } = {}) {
   try {
-    execFileSync(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    // `cwd`: the folder an edit's relative names (a grade table inside a filter) are read from, as the player renders a segment.
+    execFileSync(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { ...(cwd ? { cwd } : {}), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     // Node's stack trace and version line close every crash, so the words kept are the lines that say what failed.
     const said = String(error.stderr || error.message).split('\n').filter(line => line.trim() && !/^\s+at |^Node\.js v|^\s*\^+\s*$/.test(line));

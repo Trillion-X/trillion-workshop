@@ -108,11 +108,11 @@ async function keepOnce(file, identity, readBytes) {
 }
 
 /**
- * Everything the page needs for one version of the piece: the edit and its tables read from the version, the sources' stream
- * addresses, the preview made from the segment cache, the dry-run diff against the parent, and the plan. `reads` are the
- * readers (the defaults are the real ones; a test hands in its own).
+ * One version of the piece opened for reading: its edit and the file-map entries the edit names read from the version, its saved
+ * tables written under the version's own folder, and the stream addresses of the recordings it names. The player's preview and
+ * the export's full-size render both start from this, so a version is read one way.
  */
-export async function loadHead({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+export async function openVersion({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
   const headRead = Date.now();
@@ -170,6 +170,17 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
   // A grade table is written under this head's own folder, so its path and time differ for every head; its recipe key follows its identity.
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
   const read = Date.now();
+  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote };
+}
+
+/**
+ * Everything the page needs for one version of the piece: the version opened (openVersion), the preview made from the segment
+ * cache, the dry-run diff against the parent, and the plan. `reads` are the readers (the defaults are the real ones; a test hands
+ * in its own).
+ */
+export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+  const { cache } = request;
+  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote } = await openVersion(request, reads);
 
   const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
