@@ -242,6 +242,39 @@ class CharacterTransformTests(unittest.TestCase):
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
 
+    def test_source_pose_grid_refuses_missing_duplicate_and_retimed_frames(self):
+        from copy import deepcopy
+        sys.path.insert(0, str(Path(a.__file__).resolve().parent.parent.parent /
+                               "track-and-compare-movement" / "read-data"))
+        from pose_schema import COCO
+
+        grid = {"frames": 5, "fps": 24000 / 1001, "width": 64, "height": 48}
+        track = {"schema": "pose.keypoints.v1", "keypoint_names": COCO,
+                 "video": {"frames": 5, "fps": 23.976, "width": 64, "height": 48},
+                 "persons": [{"track_id": 1, "frames": [
+                     {"i": i, "t": round(i / grid["fps"], 4), "kp": [[1, 2, 1]] * 17}
+                     for i in range(5)]}]}
+        self.assertEqual(a.checked_pose_frames(track, track["persons"][0], grid),
+                         track["persons"][0]["frames"])
+        for defect in ("missing", "duplicate", "shifted", "wrong_size", "wrong_names", "duplicate_subject"):
+            with self.subTest(defect=defect):
+                bad = deepcopy(track)
+                frames = bad["persons"][0]["frames"]
+                if defect == "missing":
+                    frames.pop(2)
+                elif defect == "duplicate":
+                    frames[2]["i"] = 1
+                elif defect == "shifted":
+                    frames[2]["t"] += .01
+                elif defect == "wrong_size":
+                    bad["video"]["width"] = 65
+                elif defect == "wrong_names":
+                    bad["keypoint_names"] = list(reversed(COCO))
+                elif defect == "duplicate_subject":
+                    bad["persons"].append(deepcopy(bad["persons"][0]))
+                with self.assertRaisesRegex(a.Refusal, "source pose grid is invalid"):
+                    a.checked_pose_frames(bad, bad["persons"][0], grid)
+
     def test_failed_private_candidate_check_never_retains_output(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
