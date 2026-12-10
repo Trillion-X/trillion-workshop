@@ -12,7 +12,8 @@ The minimums are the person's one table of how long a thing must be on screen to
 check's own numbers are in its section `cut_placement`.
 
 The edit: media-composition spine.segments, found beside the video by cut_placement.edit_globs. A clip's recording is its
-framing.recording identity, else its source; its recording second is framing.source_in (else its in, or its still's at). No edit found:
+framing.recording identity, else its source. Two trims of the same media file are compared on that file's clock. Across files,
+the recording second is framing.source_in (else its in, or its still's at). No edit found:
 cases 1 to 4 by the edit are not measured, and say so; the pixel measures of 1 and 2 still run.
 
 The pixels: the video is sampled at sample_long_px on its long side and cut into panels (shares of the frame: the whole frame and each
@@ -67,10 +68,23 @@ def edit_clips(edit, fps):
         still = s.get('still') if isinstance(s.get('still'), dict) else {}
         start = framing.get('source_in', s.get('in', still.get('at')))
         out.append({'id': str(s.get('id')), 'start': at, 'secs': secs, 'flash': s.get('flash') is True,
+                    'source': s.get('source'), 'source_identity': s.get('source_identity'), 'file_in': s.get('in'),
                     'recording': framing.get('recording') or s.get('source'), 'from': start if isinstance(start, (int, float)) else None,
                     'moves': not still, 'between': s.get('shows_between') if isinstance(s.get('shows_between'), str) and s.get('shows_between').strip() else None})
         at += secs
     return out
+
+
+def same_recording_starts(before, after):
+    """Two trims of one file use its actual in-points, even when they inherited the same framing anchor."""
+    before_id, after_id = before['source_identity'], after['source_identity']
+    if before_id and after_id:
+        same_file = before_id == after_id
+    else:
+        same_file = bool(before['source']) and before['source'] == after['source']
+    if same_file and all(isinstance(clip['file_in'], (int, float)) for clip in (before, after)):
+        return before['file_in'], after['file_in']
+    return before['from'], after['from']
 
 
 def hidden_by_overlay(ctx, c, n, w, h):
@@ -141,12 +155,15 @@ def by_edit(clips, seen, fps, path):
                                    f'between {before["id"]} and {after["id"]} of one recording, under seen.insert {seen["insert"]} s',
                                    x['start'], x['start'] + x['secs'], {**where, 'case': 'insert too short to read'}))
         # a replay is moving picture shown twice: a held still shows one frame, so the span it holds a frame of is no replay of it
-        if (k and clips[k - 1]['recording'] == x['recording'] and clips[k - 1]['moves'] and x['moves']
-                and None not in (clips[k - 1]['from'], x['from'])):
+        if k and x['recording'] and clips[k - 1]['recording'] == x['recording'] and clips[k - 1]['moves'] and x['moves']:
             p = clips[k - 1]
-            shown = (p['from'], p['from'] + p['secs'])
-            if x['from'] < shown[1] - 0.5 / fps and x['from'] + x['secs'] > shown[0] + 0.5 / fps and abs(x['from'] - shown[1]) > 0.5 / fps:
-                out.append(Finding(NAME, 'FAIL', f'edit clip {x["id"]} shows again {x["from"]:.3f}-{min(shown[1], x["from"] + x["secs"]):.3f} s of its recording, '
+            before, after = same_recording_starts(p, x)
+            if before is None or after is None:
+                continue
+            repeated_from = max(before, after)
+            repeated_to = min(before + p['secs'], after + x['secs'])
+            if repeated_to - repeated_from > 0.5 / fps:
+                out.append(Finding(NAME, 'FAIL', f'edit clip {x["id"]} shows again {repeated_from:.3f}-{repeated_to:.3f} s of the same footage, '
                                    f'which {p["id"]} showed just before it', x['start'], x['start'] + x['secs'], {**where, 'case': 'a replay'}))
     return out
 
@@ -168,17 +185,17 @@ def mid_movement(clips, whole, c, fps, n):
         if x['flash'] or x['between'] or not (p['recording'] and p['moves'] and x['moves']):
             continue
         same = p['recording'] == x['recording']
-        if same and None not in (p['from'], x['from']) and abs(x['from'] - (p['from'] + p['secs'])) <= 1.5 / fps:
-            continue      # the next frame of the recording: a match on action
-        if same and None in (p['from'], x['from']):
-            continue      # one recording with no recording seconds: whether the join is the next frame is unknown
+        if same:
+            before, after = same_recording_starts(p, x)
+            if before is None or after is None or abs(after - (before + p['secs'])) <= 1.5 / fps:
+                continue
         a, b = frames_of(p['start'], p['secs'], fps)
         if b - a < 2 * c['rest_frames'] or b > n:
             continue
         ending = float(top[b - 1 - c['rest_frames']:b - 1].mean())
         usual = max(usual_of.get(p['recording'], 0.0), c['still_floor'])
         if ending >= c['moving_ratio'] * usual:
-            where = (f'jumps within one recording ({p["from"] + p["secs"]:.3f} s to {x["from"]:.3f} s)' if same
+            where = (f'jumps within one recording ({before + p["secs"]:.3f} s to {after:.3f} s)' if same
                      else 'joins another recording')
             out.append(Finding(NAME, 'FAIL', f'the cut from {p["id"]} to {x["id"]} at {b / fps:.3f} s (frame {b}) {where} while the picture is still '
                                f'moving, {ending / usual:.1f} times its recording\'s usual movement: a movement cut part-way or spliced into another. '
