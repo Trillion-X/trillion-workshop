@@ -31,9 +31,11 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
+import { basename, join } from 'node:path';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { foldersOf } from '../../live-namespace/do-work/build-the-placed-program.mjs';
 import { fileURLToPath } from 'node:url';
 import { openRecordsDoor } from '../../records-door/read-data/records-door.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -86,7 +88,14 @@ async function read(io: Io, database: string, sql: string, params: Json[] = []):
 /** One transaction (invariant 1); answers each statement's rows. A committed batch the database refuses is rolled back and the
  *  sql tool fails the call with the database's words, so a refusal reaches the caller as the call's error. */
 async function transaction(io: Io, database: string, statements: { sql: string; params?: Json[] }[]): Promise<Row[]> {
-  return (await io.sql({ database, statements, then: 'commit' })).rows;
+  // The engine's run of the SQL tool answers each statement under `rows`; the local reader (sql_here.py --lines) under
+  // `statements`, its own documented shape. Reading only `rows` made every write that went through the local reader answer
+  // "refused" after it had committed (Dec 9 2026: a record, a branch and a merge each wrote and then answered
+  // "(intermediate value) is not iterable" or "Cannot read properties of undefined (reading 'length')").
+  const answer = await io.sql({ database, statements, then: 'commit' }) as SqlAnswer & { statements?: Row[] };
+  const each = answer.rows ?? answer.statements;
+  if (!Array.isArray(each)) throw new Error('The SQL tool answered the transaction with neither rows nor statements.');
+  return each;
 }
 
 /** Replaces `$name` placeholders in DATA SQL (a check's spec) with numbered parameters after `offset`. */
@@ -892,9 +901,10 @@ export async function runOp(ask: Ask, io: Io): Promise<Answer> {
  * own: TOOL_CALL_COMMAND holds it as a JSON list (the program and its first words, before the tool id), the tool's input
  * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. When this computer's run-sql settings
  * name a local SQL reader (`localReader`), the SQL runs on this computer through it and no engine is asked (code on this computer
- * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND.
+ * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND. Kept bytes are read and kept through the person's
+ * own Files on this computer (`filesHooks`), so a `lines` unit over `1f:` identities merges instead of conflicting for want of a reader.
  */
-export function engineIo(home: string = userInfo().homedir): Io {
+export function engineIo(home: string = userInfo().homedir, files: FilesPrograms = FILES_PROGRAMS): Io {
   const given = process.env.TOOL_CALL_COMMAND;
   const command: unknown = given ? JSON.parse(given) : null;
   if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
@@ -923,6 +933,63 @@ export function engineIo(home: string = userInfo().homedir): Io {
   return {
     sql: async request => (reader ? read(request as Json) : call('tool:run-sql-in-my-database', request as Json)),
     callTool: async (tool, input) => call(tool, input) as ToolAnswer,
+    ...filesHooks(program, files),
+  };
+}
+
+/** The programs that read and keep Files bytes on this computer: live-namespace's whole-file reader and direct sender (the ones
+ *  track-and-compare-movement's files_road.py and keep_first.py run), and the Files program they start. */
+export type FilesPrograms = { reader: string; sender: string; program: string };
+export const FILES_PROGRAMS: FilesPrograms = {
+  reader: fileURLToPath(new URL('../../live-namespace/do-work/read-a-whole-file.mjs', import.meta.url)),
+  sender: fileURLToPath(new URL('../../live-namespace/do-work/send-files-from-this-computer.mjs', import.meta.url)),
+  program: join(foldersOf().current, 'live-namespace'),
+};
+
+/**
+ * readBytes and keepBytes through the person's own Files: a file is read whole as raw spans (read-a-whole-file.mjs, through the
+ * account command `command` names) and trusted only when its BLAKE3 is the identity asked; merged bytes are sent and read back
+ * by the direct sender before their identity is answered. A file Files does not hold reads as null (the way then conflicts on
+ * it by name); every other failure is an error with the program's own words.
+ */
+export function filesHooks(command: string, files: FilesPrograms = FILES_PROGRAMS): Pick<Io, 'readBytes' | 'keepBytes'> {
+  const run = (program: string, args: string[], input?: string) =>
+    spawnSync(process.execPath, [program, ...args], { input, maxBuffer: 1 << 28, encoding: 'utf8' });
+  const cli = (() => { try { return realpathSync(command); } catch { return command; } })();
+  return {
+    readBytes: async (identity: string) => {
+      const at = mkdtempSync(join(tmpdir(), 'merge-read-'));
+      try {
+        const out = join(at, 'file');
+        const done = run(files.reader, [], JSON.stringify({ cli, invoked: basename(command), identity, out }));
+        if (done.status !== 0) {
+          const words = (done.stderr || done.stdout || '').trim();
+          if (/not_found/.test(words)) return null;
+          throw new Error(`Files could not read ${identity}: ${words.slice(-300) || `the reader exited ${done.status}`}`);
+        }
+        const bytes = new Uint8Array(readFileSync(out));
+        if (makeHashCodeHexFromBytes(bytes) !== identity) throw new Error(`Files answered other bytes for ${identity}.`);
+        return bytes;
+      } finally {
+        rmSync(at, { recursive: true, force: true });
+      }
+    },
+    keepBytes: async (bytes: Uint8Array) => {
+      const identity = makeHashCodeHexFromBytes(bytes);
+      const at = mkdtempSync(join(tmpdir(), 'merge-keep-'));
+      try {
+        const path = join(at, `merged-${identity.slice(3, 11)}`), listing = join(at, 'list.jsonl');
+        writeFileSync(path, bytes);
+        writeFileSync(listing, `${JSON.stringify({ path, identity, bytes: bytes.length })}\n`);
+        const done = run(files.sender, ['--program', files.program, '--state', join(at, 'state'), '--list', listing, '--priority', 'interactive']);
+        const answers = (done.stdout || '').split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line) as Row);
+        const kept = answers.find(answer => answer.identity === identity && !answer.refused && (answer.held || answer.read_back));
+        if (!kept) throw new Error(`Files did not keep the merged bytes ${identity}: ${((done.stderr || done.stdout || '').trim().slice(-300)) || `the sender exited ${done.status}`}`);
+        return identity;
+      } finally {
+        rmSync(at, { recursive: true, force: true });
+      }
+    },
   };
 }
 
