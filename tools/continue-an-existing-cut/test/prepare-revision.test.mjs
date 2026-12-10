@@ -408,6 +408,31 @@ test('cut-away shows another framing or file for a range inside a span and keeps
   refuses([{ op: 'cut-away', span: '02', from: 0, to: 1, clip: { identity: other.identity, crop: panel.crop }, why: 'w' }], /goes with clip.source/);
 });
 
+test('set-edit-field sets, changes or removes one top-level field and leaves every span, row, overlay and other field the same bytes', t => {
+  const at = opsFolder(t), base = { ...savedEdit(at), title: 'the cut' };
+  const zone = { x0: 60, x1: 1020, y0: 220, y1: 1500, frame: { width: 1080, height: 1920 }, rows: ['all-vertical-platforms'] };
+  const set = applyEditOperations(base, [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Text and graphics sit clear of every vertical platform.' }]);
+  assert.deepEqual(set.edl.safe_zone, zone);
+  assert.deepEqual(set.changes.map(c => [c.op, c.target.field, c.before]), [['set-edit-field', 'safe_zone', null]]);
+  assert.deepEqual(set.edl.spine, base.spine);
+  assert.deepEqual(set.edl.audio_graph, base.audio_graph);
+  assert.ok(!set.carried_over.fields.includes('safe_zone') && set.carried_over.fields.includes('title'));
+  const changed = applyEditOperations(set.edl, [{ op: 'set-edit-field', field: 'safe_zone', value: { ...zone, y1: 1400 }, why: 'Lower edge moved up.' }]);
+  assert.equal(changed.edl.safe_zone.y1, 1400);
+  assert.deepEqual(changed.changes[0].before, zone);
+  const removed = applyEditOperations(set.edl, [{ op: 'set-edit-field', field: 'safe_zone', value: null, why: 'The piece lays no text.' }]);
+  assert.ok(!Object.hasOwn(removed.edl, 'safe_zone'));
+  const refuses = (edl, ops, pattern) => assert.throws(() => applyEditOperations(edl, ops), pattern);
+  refuses(base, [{ op: 'set-edit-field', field: 'spine', value: {}, why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'audio_graph', value: {}, why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'video_overlays', value: [], why: 'w' }], /changes only through its own operations/);
+  refuses(base, [{ op: 'set-edit-field', field: 'Safe Zone', value: zone, why: 'w' }], /must name one top-level field/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', why: 'w' }], /needs value/);
+  refuses(base, [{ op: 'set-edit-field', field: 'title', value: 'the cut', why: 'w' }], /changes nothing/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', value: null, why: 'w' }], /changes nothing/);
+  refuses(base, [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'a' }, { op: 'set-edit-field', field: 'safe_zone', value: { ...zone, y1: 1400 }, why: 'b' }], /more than one operation/);
+});
+
 test('a wrong identity, unknown span or field, missing why, a span named twice or a changed prior edit refuse before anything is written', t => {
   const at = opsFolder(t), base = savedEdit(at), clip = media(at, 'x.mp4', 'x');
   const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
