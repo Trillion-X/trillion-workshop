@@ -307,3 +307,13 @@ make-a-personalised-explainer-video: draw-the-scenes, draw-the-scenes#again, che
 that shows several things at once, its span and cells in the rendered video and the marks laid over them (optional fields of
 each clarity part), and the check step after the render runs tool:check-a-rendered-video serves-about on that answer; a
 told-apart FAIL is a failed law. Each changes its recipe once and nothing on a second apply.
+
+The proof step of `workflow:proof-checks-failure-goes-back-to-edit` judges the cuts it made (t11, Dec 9 2026). Its rule check on
+the checks step was a sentence an answerer read, so a run answered it with one passed loudness result and completed with no
+grade_rule read. `proof-checks-judge-the-cuts-and-send-failures-to-edit` adds `checks#judge` (and `checks#recheck#judge`): the
+engine runs page-critic's judge (`rules_of_kind: "media-file"`, every measured grade_rule that reads a media file, such as
+grade_rule:previews-are-played-not-exported) over exactly the cuts `edit#answer` (or `edit#fix`) names, each probed in Files by
+its identity and the role its answer gives (a new required `role` on each cut of edit, edit#again and edit#fix). A finding makes
+`checks#failed` true, so the run goes back to `edit#fix` (handed what the judge found as `judged`) and then to `checks#recheck`,
+judged the same way; a judge that gives no report refuses the step (`checks#unjudged`). Applies once and changes nothing on a
+second apply.
