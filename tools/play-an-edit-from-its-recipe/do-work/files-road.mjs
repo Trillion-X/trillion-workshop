@@ -56,6 +56,20 @@ export function readSmall(identity, call = engineCall) {
 }
 
 /**
+ * A small file whole, by identity, through a stream already open (`stream.address(identity)`): one local HTTP read, where the
+ * engine road above costs a command start and two round trips for each file (measured Dec 9 2026: 13 s of a 19 s head).
+ * Answers a promise of the bytes; a file larger than SMALL_BYTES is refused.
+ */
+export async function readSmallFromStream(identity, stream) {
+  if (!IDENTITY.test(identity ?? '')) throw new Error(`A Files identity is 1f: and 64 hex digits (got ${JSON.stringify(String(identity).slice(0, 80))}).`);
+  const response = await fetch(stream.address(identity));
+  if (!response.ok) throw new Error(`The Files stream refused ${identity}: ${response.status} ${response.headers.get('x-files-refusal') ?? ''}`.trim());
+  const length = Number(response.headers.get('content-length') ?? 0);
+  if (length > SMALL_BYTES) { await response.body?.cancel(); throw new Error(`${identity} is ${length} bytes; a recording is streamed, not read whole.`); }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+/**
  * The stream server for `identities`: its program is started with the names and kept open on its standard input, which is how
  * it is told to stop. Answers {address(identity), stop()}.
  */

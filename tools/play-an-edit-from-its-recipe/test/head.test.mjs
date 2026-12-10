@@ -208,3 +208,23 @@ test('the page can list every line and saved version of the piece, and a version
     assert.equal((await (await fetch(`${url}plan.json?ref=${encodeURIComponent(hex('c'))}`)).json()).head, hex('c'));
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('small files are read through the open Files stream, one local read each, and a large one is refused', async () => {
+  const { readSmallFromStream, SMALL_BYTES } = await import('../do-work/files-road.mjs');
+  const { createServer } = await import('node:http');
+  const body = Buffer.from('{"spine":{}}');
+  const server = createServer((request, response) => {
+    if (request.url.endsWith(hex('9'))) { response.writeHead(403, { 'x-files-refusal': 'caller_not_released' }); response.end(); return; }
+    if (request.url.endsWith(hex('8'))) { response.writeHead(200, { 'content-length': String(SMALL_BYTES + 1) }); response.end(); return; }
+    response.writeHead(200, { 'content-length': String(body.length) });
+    response.end(body);
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const stream = { address: identity => `http://127.0.0.1:${server.address().port}/x/${identity}` };
+  try {
+    assert.deepEqual(await readSmallFromStream(hex('1'), stream), body);
+    await assert.rejects(readSmallFromStream(hex('9'), stream), /refused .* 403 caller_not_released/);
+    await assert.rejects(readSmallFromStream(hex('8'), stream), /is streamed, not read whole/);
+    await assert.rejects(readSmallFromStream('nope', stream), /A Files identity is 1f:/);
+  } finally { server.closeAllConnections(); server.close(); }
+});
