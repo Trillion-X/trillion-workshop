@@ -10,6 +10,9 @@
 //    (an input that does not ask for inputs is refused); a database
 //    addresses: {"PIN/NAME": address} the address a road reaches its server by (default the server's name); no_server: ["PIN/NAME" whose
 //    login may not read the server's identifier]; slow: {"PIN/NAME": ms} a road that answers that much later;
+//    answers_after: {"PIN/NAME": "PIN/NAME"} a road that answers only once the other named road has answered, and then at least twice as
+//    long after FAKE_OP_SINCE (the time the test began asking, epoch ms) as that road took, plus half a second: so the caller measures
+//    it more than twice as slow whatever the machine's load (the answered road writes {answered: "PIN/NAME", at} to the log);
 //    reply_limit: the most bytes one statement's rows may take as JSON (a statement over it is answered {error: 'reply_too_large'})
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
@@ -43,6 +46,14 @@ if (method === 'wake:list') {
     const [server, db] = where.split('/');
     const slow = (world.slow ?? {})[`${pin}/${name}`];
     if (slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, slow);
+    const waitsFor = (world.answers_after ?? {})[`${pin}/${name}`];
+    const answered = () => readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line)).find(line => line.answered === waitsFor);
+    for (const until = Date.now() + 60000; waitsFor && !answered() && Date.now() < until;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    if (waitsFor && answered()) {
+      const since = Number(process.env.FAKE_OP_SINCE), at = answered().at;
+      const rest = 2 * at - since + 500 - Date.now();
+      if (rest > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, rest);
+    }
     const rows = input.input.statements.map(({ sql, params }) => {
       if (sql.startsWith('select inet_server_addr()')) return { rows: [{ address: (world.addresses ?? {})[`${pin}/${name}`] ?? server, port: 5432, database: db }] };
       if (sql.startsWith('select system_identifier')) return (world.no_server ?? []).includes(`${pin}/${name}`) ? { error: 'permission denied for function pg_control_system' } : { rows: [{ server: `id-${server}` }] };
@@ -87,5 +98,6 @@ if (method === 'wake:list') {
       return { error: `the stand-in does not know ${sql}` };
     });
     say({ exit_code: 0, result: { rows } });
+    if (Object.values(world.answers_after ?? {}).includes(`${pin}/${name}`)) appendFileSync(process.env.FAKE_OP_LOG, `${JSON.stringify({ answered: `${pin}/${name}`, at: Date.now() })}\n`);
   }
 }
