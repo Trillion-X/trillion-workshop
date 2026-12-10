@@ -118,6 +118,10 @@ function childMain(vm) {
   global.call = (toolId, input) => ask('call_tool', { tool_id: toolId, input: input ?? {} });
   for (const [name, source] of Object.entries(libraries)) global[name] = (0, eval)(source);
 })`;
+  // vm's own stop at wall_ms is the same limit as the parent's clock, so it ends with the same words (`timeout`), never as a thrown error.
+  const ended = error => error && error.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT'
+    ? { type: 'done', timeout: true }
+    : { type: 'done', error: String((error && error.message) || error) };
   const run = ({ code, input, wall_ms, libraries }) => {
     try {
       const context = Object.create(null);
@@ -126,10 +130,10 @@ function childMain(vm) {
       const body = vm.runInContext(`(async function () { 'use strict';\n${code}\n})()`, context, { timeout: wall_ms });
       body.then(
         value => send({ type: 'done', value: JSON.stringify(value === undefined ? null : value) }),
-        error => send({ type: 'done', error: String((error && error.message) || error) }),
+        error => send(ended(error)),
       );
     } catch (error) {
-      send({ type: 'done', error: String((error && error.message) || error) });
+      send(ended(error));
     }
   };
   let buffer = '';
@@ -195,6 +199,7 @@ export async function runScript({ code, input = null, settings = sandboxSettings
       const message = JSON.parse(line);
       if (message.type === 'call') return answer(message);
       if (message.type !== 'done') return;
+      if (message.timeout) return finish({ error: fill(settings.words.timeout, { ms: wall_ms }) });
       if (message.error) return finish({ error: fill(settings.words.threw, { error: message.error }) });
       return message.value.length > settings.limits.result_chars
         ? finish({ error: fill(settings.words.result_big, { chars: settings.limits.result_chars }) })

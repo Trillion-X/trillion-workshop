@@ -27,7 +27,7 @@ test('a script gets pm and nothing else: no process, no require, no host realm t
 test('a script that does not stop is stopped at its wall clock, and a thrown error comes back as words', async () => {
   const started = Date.now();
   const stopped = await runScript({ code: 'while (true) {}', wall_ms: 300 });
-  assert.match(stopped.error, /timed out|ran longer/);
+  assert.equal(stopped.error, 'The script ran longer than 300 ms and was stopped.', 'vm\'s own stop and the parent\'s clock end with the one timeout words');
   assert.ok(Date.now() - started < 5000);
   const hung = await runScript({ code: 'await new Promise(() => {})', wall_ms: 300 });
   assert.match(hung.error, /ran longer than 300 ms/);
