@@ -1,0 +1,19 @@
+{
+  "what_this_is": "How many parts of the Workshop's whole suite (test-helpers/run-each-tools-tests.mjs) may run at once, read from this computer's 1-minute load and its core count. Load is counted per core, so the same row holds on 18 cores or on 4.",
+  "why": "Dec 10 2026, 1:02 AM CST: the load on the 18-core Mac reached 106 to 121 while landing gates ran the suite, each at a fixed concurrency, beside other lanes' suites. The measured rule: back off as the load nears 90 to 115 on 18 cores.",
+  "most_at_once_per_core": 0.34,
+  "most_at_once_per_core_why": "6 parts at once on 18 cores, the fixed number the gate used.",
+  "target_load_per_core": 2.5,
+  "target_load_per_core_why": "45 on 18 cores. At or below it the most parts run at once.",
+  "danger_from_load_per_core": 5,
+  "danger_to_load_per_core": 6.4,
+  "danger_why": "90 to 115 on 18 cores, the band measured on Oct 9 2026. Between the target and danger_from the number falls in a straight line to 1; at or above danger_from one part runs at a time (never 0: a gate that waits for ever delivers nothing). danger_to names the top of the band so the log can say how deep the load is.",
+  "look_again_every_ms": 2000,
+  "look_again_why": "A part is started only when fewer parts than the number the load gives now are running, so the number is read again before every start, between test files.",
+  "one_run_at_a_time": {
+    "folder_name_in_the_system_temp_folder": "workshop-suite-turn",
+    "file": "suite.lock",
+    "log": "suite-runs.jsonl",
+    "why": "Two suites at once (two lanes' gates) stack: each is inside its budget, together they are twice it. A second run waits for the first to end and starts when its holder's process is gone."
+  }
+}

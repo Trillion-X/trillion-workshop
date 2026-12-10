@@ -48,6 +48,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -262,7 +264,7 @@ def landmark_sheet(rows: list[dict[str, Any]], out: str, settings: dict[str, Any
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg is needed for the landmark sheet")
     cell_w, cell_h = int(s["sheet_cell"][0]), int(s["sheet_cell"][1])
-    args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    args = [FFMPEG, "-hide_banner", "-loglevel", "error", "-y"]
     inputs: dict[tuple[str, float], list[tuple[int, int]]] = {}
     chains, labels = [], []
     index = 0

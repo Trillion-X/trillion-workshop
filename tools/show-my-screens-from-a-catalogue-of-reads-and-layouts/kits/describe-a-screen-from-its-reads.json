@@ -1,0 +1,46 @@
+{
+  "drafted_from": "tool:describe-a-screen-from-its-reads's own row (its words, input schema, sample runs and steps) and what its sample runs answered here; read it before relying on it",
+  "start_here": "Say to your AI: \"Answer one of my screens, by its name, as the description a page draws: run the reads its catalogue row names for my own account and draw its layout from what they answered\", with {\"screen\":\"get-started\",\"browser\":{\"origin\":\"https://app.example.test\",\"user_agent\":\"Sample browser\"}}. It runs tool:describe-a-screen-from-its-reads and answers {\"ready\":false,\"requirements\":[],\"title\":\"Connect your AI to start\"}",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps no row.",
+  "workflows": [],
+  "tools": [
+    "tool:describe-a-screen-from-its-reads",
+    "tool:read-ai-apps",
+    "tool:read-business",
+    "tool:read-link-page",
+    "tool:read-progress",
+    "tool:read-setup",
+    "tool:see-my-decisions"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Answer one of my screens, by its name, as the description a page draws: run the reads its catalogue row names for my own account and draw its layout from what they answered\", and give it screen (The screen's name, its guide row's surface_input.screen (ai-apps, get-started), or its tool id).",
+    "2. The AI calls do_one_thing_in_my_account at @tools with method tools:run, tool tool:describe-a-screen-from-its-reads and its input (the worked example shows one).",
+    "3. Read what comes back: The one generic screen host (decision dec8-d6-screen-reads-20261210: a page reads its screen through tools:run as the signed-in person)."
+  ],
+  "worked_examples": [
+    {
+      "title": "Describe one of my screens from its reads on its own sample",
+      "ask": "Answer one of my screens, by its name, as the description a page draws: run the reads its catalogue row names for my own account and draw its layout from what they answered",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:describe-a-screen-from-its-reads",
+            "input": {
+              "screen": "get-started",
+              "browser": {
+                "origin": "https://app.example.test",
+                "user_agent": "Sample browser"
+              }
+            }
+          }
+        }
+      },
+      "given": "The input {\"screen\":\"get-started\",\"browser\":{\"origin\":\"https://app.example.test\",\"user_agent\":\"Sample browser\"}}.",
+      "hands_back": "It answered {\"ready\":false,\"requirements\":[],\"title\":\"Connect your AI to start\"}."
+    }
+  ]
+}

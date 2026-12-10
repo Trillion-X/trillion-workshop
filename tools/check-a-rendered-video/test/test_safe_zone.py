@@ -70,7 +70,7 @@ class SafeZone(Base):
     def test_an_image_inside_the_zone_passes(self):
         fs = safe_zone.run(self.cut_with_image(40, 60))
         self.assertEqual(verdict(fs), 'PASS')
-        self.assertTrue(any('is clear of every covered area' in f.message for f in fs))
+        self.assertTrue(any('is inside the safe rectangle' in f.message for f in fs))
 
     def test_a_picture_that_fills_the_frame_is_never_judged(self):
         n = int(FPS * self.seconds)
@@ -97,6 +97,41 @@ class SafeZone(Base):
             self.assertEqual(verdict(fs), want, name)
             if want == 'FAIL':
                 self.assertIn('bottom_band', [f for f in fs if f.status == 'FAIL'][0].data['under'][0])
+
+    def test_a_drawn_caption_past_the_safe_rectangle_fails_by_its_pixels_even_where_no_covered_area_reaches(self):
+        # v30, Dec 9 2026: a caption box at x 229..850, y 406..510 of 1080x1920 reached into no covered rectangle (the right band starts at
+        # x 885, the action column at y 840) and passed, while it sat past the rectangle's x 780
+        n = int(FPS * self.seconds)
+        write_video(self.path('p.mp4'), portrait(n))
+        fr = np.zeros((H, W, 4), np.uint8)
+        fr[41:51, 23:85] = (255, 255, 255, 255)
+        write_overlay(self.path('wide.mov'), [fr] * n)
+        fs = safe_zone.run(ctx_for(self.tmp, self.path('p.mp4'), {}, overlay=self.path('wide.mov')))
+        self.assertEqual(verdict(fs), 'FAIL')
+        bad = [f for f in fs if f.status == 'FAIL'][0]
+        self.assertIn('leaves the safe rectangle', bad.message)
+        self.assertEqual(bad.data['under'], [], 'it reaches into no covered rectangle and still fails')
+        fr[41:51, 23:85] = 0
+        fr[41:51, 23:78] = (255, 255, 255, 255)      # the same caption held inside x 120..780
+        write_overlay(self.path('held.mov'), [fr] * n)
+        self.assertEqual(verdict(safe_zone.run(ctx_for(self.tmp, self.path('p.mp4'), {}, overlay=self.path('held.mov')))), 'PASS')
+
+    def test_a_mark_not_in_the_frame_is_judged_where_the_renderer_holds_it_inside_the_edits_zone(self):
+        # a preview drawn without its image layers: the cross asked at x 60 of 1080 is laid by video-compose at x 120, the zone's left edge
+        n = int(FPS * self.seconds)
+        png = mark(self.path('cross.png'))
+        write_video(self.path('cut.mp4'), portrait(n))
+        edit = {'encode': {'width': W, 'height': H}, 'image_overlays': [{'image_path': png, 'x': 6, 'y': 30, 'start': 0, 'end': self.seconds}]}
+        with open(self.path('edit.json'), 'w') as f:
+            json.dump(edit, f)
+        fs = safe_zone.run(ctx_for(self.tmp, self.path('cut.mp4'), {}))
+        self.assertEqual(verdict(fs), 'FAIL', 'with no zone of its own the edit is judged at the box it asks for')
+        edit['safe_zone'] = {'x0': 120, 'x1': 780, 'y0': 288, 'y1': 1130, 'frame': {'width': 1080, 'height': 1920}}
+        with open(self.path('edit.json'), 'w') as f:
+            json.dump(edit, f)
+        fs = safe_zone.run(ctx_for(self.tmp, self.path('cut.mp4'), {}))
+        self.assertEqual(verdict(fs), 'PASS')
+        self.assertIn("held inside the edit's own safe_zone", fs[0].data['how'])
 
     def test_a_landscape_cut_is_not_a_vertical_platform_piece(self):
         n = int(FPS * self.seconds)

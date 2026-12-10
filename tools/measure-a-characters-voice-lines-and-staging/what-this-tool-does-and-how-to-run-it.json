@@ -18,6 +18,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -81,7 +82,9 @@
                   "read-data"
                 ],
                 "at": "/opt/settings"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -392,6 +395,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -436,7 +440,9 @@
                   "read-data"
                 ],
                 "at": "/opt/measure-a-characters-voice-lines-and-staging"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -492,6 +498,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "ids": {
               "type": "array",
               "items": {
@@ -543,7 +550,9 @@
                   "read-data"
                 ],
                 "at": "/opt/measure-a-characters-voice-lines-and-staging"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -602,6 +611,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -655,7 +665,9 @@
                   "read-data"
                 ],
                 "at": "/opt/settings"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -715,6 +727,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -780,7 +793,9 @@
                   "do-work"
                 ],
                 "at": "/opt/judge-words"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -844,6 +859,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -909,7 +925,9 @@
                   "do-work"
                 ],
                 "at": "/opt/judge-words"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },
@@ -963,6 +981,7 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "data_folder": {
               "type": "string",
               "description": "The show's folder: catalog.tsv, voice/ (seeds.npz, <id>.emb.npz, <id>.turns.json) and the tables the scripts write."
@@ -1023,7 +1042,9 @@
                   "do-work"
                 ],
                 "at": "/opt/judge-words"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },

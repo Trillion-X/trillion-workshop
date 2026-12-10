@@ -6,13 +6,7 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/better-auth-official",
-          "trillion-workshop/connect-a-service-and-seal-its-key",
-          "trillion-workshop/content-identity",
           "trillion-workshop/plan-tasks-and-todo-lists",
-          "trillion-workshop/reach-a-computer-with-no-open-incoming-port",
-          "trillion-workshop/see-what-is-being-worked-on",
-          "trillion-workshop/start-a-computer",
           "trillion-workshop/use-your-tools-from-a-shell"
         ],
         "kind": "ai-tool-descriptor",
@@ -39,8 +33,7 @@
           "required": [
             "login",
             "database",
-            "host",
-            "computer"
+            "host"
           ],
           "properties": {
             "login": {
@@ -57,7 +50,7 @@
             },
             "computer": {
               "type": "string",
-              "description": "This computer's short name, carried in the role name: <login>_<computer>."
+              "description": "This computer's short name, carried in the role name <login>_<computer>. Needed when make_role is true; with make_role false the role is the login itself."
             },
             "operator": {
               "type": "string",
@@ -122,55 +115,17 @@
           }
         },
         "invoke": {
-          "kind": "computer",
-          "may_reach": [],
-          "workdir": "/opt/make-a-login-on-every-computer",
-          "stdout": "json",
-          "run": [
-            "node",
-            "--no-warnings",
-            "/opt/make-a-login-on-every-computer/do-work/make-a-login.mjs"
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
           ],
-          "records": {
-            "fd": 3,
-            "from_listed_row": true
-          },
-          "stdin": {
-            "fill": {
-              "from": "input"
-            }
-          },
-          "files": {
-            "package_files": [
-              {
-                "package": "make-a-login-on-every-computer",
-                "paths": [
-                  "do-work/make-a-login.mjs"
-                ],
-                "at": "/opt/make-a-login-on-every-computer"
-              },
-              {
-                "package": "use-your-tools-from-a-shell",
-                "paths": [
-                  "do-work/ag-ui-agent.mjs",
-                  "do-work/ag-ui-wire.mjs",
-                  "do-work/command.json",
-                  "do-work/command.mjs",
-                  "do-work/keep-result.mjs",
-                  "do-work/keep-the-connection.mjs",
-                  "do-work/local-door.mjs",
-                  "do-work/packs/read-data/blake3.mjs",
-                  "do-work/packs/read-data/identity.mjs",
-                  "do-work/packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs",
-                  "do-work/packs/tools/plan-tasks-and-todo-lists/task-moves.json",
-                  "do-work/replay-recorded-writes.json",
-                  "do-work/replay-recorded-writes.mjs",
-                  "do-work/settled-write.mjs"
-                ],
-                "at": "/opt/use-your-tools-from-a-shell"
-              }
-            ]
-          }
+          "run": "node tools/make-a-login-on-every-computer/do-work/make-a-login.mjs < {input}",
+          "stdin": "the input JSON",
+          "needs": [
+            "node 22 or later",
+            "the person's own sign-in on this computer (the shell command's sign-in, or the Mac app's key)"
+          ],
+          "say": "This runs on the computer whose vault holds the login, from the root of the Workshop checkout, as the person: it puts the generated connection through that computer's own door (secrets:put), which a contained run cannot reach. Report the answer; it carries no password."
         },
         "provenance": {
           "source": "New: the person's own door operation secrets:put (src/secrets.rs SECRETS_PUT), replacing the store-file write of `secrets put`.",

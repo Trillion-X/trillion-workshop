@@ -34,7 +34,8 @@ import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
 import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
-import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
+import { createStageHashSession, reusable, stageBinding, stageInputChunks } from './stage-reuse.mjs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { placementZone } from './safe-zone.mjs';
@@ -227,8 +228,10 @@ const DET_FILTER_ARGS = DETERMINISTIC ? ['-filter_threads', '1'] : [];
 // A web address input (a Namespace read link) is read in ranges: ffmpeg must reopen it where a response ends, or the
 // stream stops early ("Stream ends prematurely"). These flags make it reconnect at that point.
 const RECONNECT_ARGS = ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'];
+// The local Files stream (127.0.0.1) answers whole bodies with their length, so a read that reaches the end of a file has ended. -reconnect_at_eof there reconnected at the end of any input read to its end (a sound shorter than the picture) until ffmpeg failed with "Input/output error", which failed every lay preview (space-and-editing T11, Dec 9 2026): a local address is read without it.
+const LOCAL_RECONNECT_ARGS = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"];
 function withReconnect(ffArgs) {
-  return ffArgs.flatMap((arg, at) => (arg === '-i' && /^https?:\/\//.test(ffArgs[at + 1] ?? '') ? [...RECONNECT_ARGS, arg] : [arg]));
+  return ffArgs.flatMap((arg, at) => (arg === "-i" && /^https?:[/][/]/.test(ffArgs[at + 1] ?? "") ? [...(/^http:[/][/]127[.]0[.]0[.]1[:/]/.test(ffArgs[at + 1]) ? LOCAL_RECONNECT_ARGS : RECONNECT_ARGS), arg] : [arg]));
 }
 
 // Pieces made once ever (edl.segment_store: {argv}, a command the caller gives): before a piece that reads a Files stream is
@@ -271,17 +274,16 @@ function ff(ffArgs0, stage) {
     }
   }
   // Invalidate the sidecar first, so a run that fails midway cannot leave a sidecar vouching for a clobbered output.
-  if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
   try {
-    execFileSync('ffmpeg', fullArgs, { encoding: 'utf8' });
+    // the runner records what this stage was made from, with the binding taken here through the render's digest cache
+    execFileSync(FFMPEG, fullArgs, { encoding: 'utf8', env: { ...process.env, MADE_FROM_BINDING: JSON.stringify(binding) } });
   } catch (error) {
     throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${error.stderr?.toString().slice(-400) ?? error.message}`);
   } finally {
     stepTook(stage, startedMs);
   }
-  if (sidecarOk) markStage(out, identity);
   if (kept) toSegmentStore(out, fullArgs);
 }
 
@@ -297,9 +299,9 @@ function ffLater(ffArgs, stage) {
   if (heldRenders) heldRenders.push({ ffArgs, stage });
   else ff(ffArgs, stage);
 }
-function spawned(command, args, input = null, whole = false) {
+function spawned(command, args, input = null, whole = false, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'] });
+    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     let out = '';
     child.stderr.on('data', (d) => { said = whole ? said + d : (said + d).slice(-4000); });
@@ -333,13 +335,11 @@ async function ffAsync(ffArgs0, stage) {
       return;
     }
   }
-  if (sidecarOk) markStage(out, null);
-  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const binding = stageBinding(fullArgs, STAGE_HASHES);
   const startedMs = Date.now();
-  const made = await spawned('ffmpeg', fullArgs);
+  const made = await spawned(FFMPEG, fullArgs, null, false, { MADE_FROM_BINDING: JSON.stringify(binding) });
   stepTook(stage, startedMs);
   if (made.code !== 0) throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${made.said.slice(-400)}`);
-  if (sidecarOk) markStage(out, identity);
   if (kept) toSegmentStore(out, fullArgs);
 }
 /** The held renders, SEGMENTS_AT_ONCE at a time; every one is run, then the first failure (in spine order) is thrown. */
@@ -584,7 +584,7 @@ async function measureStretchesAtOnce(nar, files) {
     while (next < jobs.length) {
       const [key, { what, file, from, seconds }] = jobs[next++];
       const startedMs = Date.now();
-      const heard = await spawned('ffmpeg', (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
+      const heard = await spawned(FFMPEG, (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
       stepTook(`measure ${what} at once`, startedMs);
       if (heard.code !== 0) continue; // left for the one-at-a-time road, which says why
       if (what === 'lufs') measures.set(key, readLoudnessSummary(heard.said).integrated_lufs);
@@ -2356,6 +2356,23 @@ const renderedSegs = [];
 // is rendered, so a level or loudness refusal comes in about a minute instead of after the picture; the final master starts from
 // the gain and ceiling found here. Its file is only measured, never delivered.
 let preflight = null;
+// `sound_only: true` (with `sound_seconds`): only the narration mix, from this same chain (narrationFiles, the stretches' levels,
+// narrationGraph), unmastered, in the length asked, written lossless to --out; no picture is rendered. A placement of the player's
+// preview sound is made this way once and kept by its own key, then the player sums them (play-an-edit-from-its-recipe).
+if (edl.sound_only === true) {
+  const nar = audio.narration;
+  if (!Array.isArray(nar) || nar.length === 0 || Object.keys(audio).some((name) => name !== 'narration') || !(Number(edl.sound_seconds) > 0)) {
+    throw new Error('[video.compose] sound_only needs sound_seconds and an audio_graph of narration placements only');
+  }
+  const files = narrationFiles(nar);
+  await measureStretchesAtOnce(nar, files);
+  const base = join(T, 'sound-only-base.wav');
+  ff(['-f', 'lavfi', '-t', String(round3(Number(edl.sound_seconds))), '-i', 'anullsrc=r=48000:cl=stereo', base], 'sound-only silence');
+  const { narInputs, filter } = narrationGraph(nar, files);
+  ff(['-i', base, ...narInputs, '-filter_complex', filter, '-map', '[a]', '-c:a', 'flac', '-ar', '48000', '-ac', '2', OUT], 'sound-only mix');
+  console.log(JSON.stringify({ result: { sound_only: true, seconds: Number(edl.sound_seconds), placements: nar.length } }));
+  process.exit(0);
+}
 if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'number' && Array.isArray(audio.narration) && audio.narration.length > 0
   && !audio.music_bed && !audio.replace_audio && audio.narration.every((n) => n.artifact)
   && edl.spine.segments.every((sg) => sg.kind === 'clip' && (sg.muted === true || sg.still) && splitEditOffset(sg) === null)) {
@@ -2795,7 +2812,7 @@ if (videoOverlays.length > 0) {
       const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum, 1 / fpsNum);
       const argv = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...withReconnect([...ins, '-filter_complex', ch.join(';'), '-map', '[vov]',
         '-frames:v', String(frames), '-an', ...V, part])];
-      const child = spawn('ffmpeg', argv, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(FFMPEG, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       child.stderr.on('data', (d) => { err += d; });
       child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`[video.compose] ffmpeg failed at video overlays slice ${k}: ${err.slice(-400)}`))));
@@ -2933,7 +2950,7 @@ if (adjustmentLayers.length > 0) {
 // The integrated loudness (LUFS) and true peak (dBTP) of a file's sound as ebur128 measures them on the decoded, encoded audio.
 function loudnessOf(file) {
   const startedMs = Date.now();
-  const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const said = run.stderr ?? '';
   const summary = said.slice(said.lastIndexOf('Summary:'));
   const value = label => { const m = summary.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`)); return m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : NaN; };

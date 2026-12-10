@@ -1,4 +1,5 @@
 {
+  "invoke": {"pages": {"package": "sign-in-with-a-passkey", "folder": "show"}},
   "records": [
     {
       "payload": {

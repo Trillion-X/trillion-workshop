@@ -22,6 +22,8 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 from frames_at_times import Refusal, colour, frames_at_times, need
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def from_argv():
@@ -135,7 +137,7 @@ def frames_at_a_rate(req):
     if req.get('jpeg_qscale'):
         args += ['-q:v', str(int(req['jpeg_qscale']))]
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    r = subprocess.run(['ffmpeg', *args, out], capture_output=True, text=True)
+    r = subprocess.run([FFMPEG, *args, out], capture_output=True, text=True)
     if r.returncode:
         raise Refusal(f'ffmpeg refused: {r.stderr.strip()[-400:]}')
     if '%' in out:

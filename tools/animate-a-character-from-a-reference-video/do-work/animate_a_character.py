@@ -52,6 +52,8 @@ import tempfile
 import sys
 import time
 from pathlib import Path
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 DEFAULTS = {
     "steps": 30,
@@ -298,16 +300,52 @@ def probe(video):
     return int(s["width"]), int(s["height"]), s["r_frame_rate"], int(s["nb_read_frames"])
 
 
+# One tenth of a millisecond allows container timestamp rounding but not a retimed frame.
+FRAME_GRID_TOLERANCE_S = 0.0001
+
+
+def checked_frame_grid(video, metadata):
+    """Reuse the independent decoded-timestamp owner; refuse unsupported VFR."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "read-a-videos-shape" / "do-work"))
+    from read_videos_shape import Refusal as GridRefusal, probe_frame_grid
+
+    try:
+        grid = probe_frame_grid(str(video), FRAME_GRID_TOLERANCE_S)
+    except GridRefusal as error:
+        raise Refusal(f"cannot preserve source frame timing: {error}") from error
+    width, height, rate, count = metadata
+    num, den = map(int, rate.split("/"))
+    if ((grid["width"], grid["height"], grid["frames"]) != (width, height, count)
+            or den <= 0 or num <= 0
+            or not math.isclose(grid["fps"], num / den, rel_tol=1e-9)):
+        raise Refusal("decoded frame grid disagrees with the encoding rate, size or count")
+    return grid
+
+
+def check_encoded_grid(video, source_grid, expected_metadata):
+    """Check the private candidate before it can become the output file."""
+    metadata = probe(video)
+    if metadata != expected_metadata:
+        raise Refusal(f"output metadata {metadata} differs from expected {expected_metadata}")
+    grid = checked_frame_grid(video, metadata)
+    error = max(abs(a - b) for a, b in zip(
+        source_grid["timestamps_s"], grid["timestamps_s"]))
+    if error > FRAME_GRID_TOLERANCE_S:
+        raise Refusal(f"output frame timing differs from source by {error:.6f} s")
+    return metadata, error
+
+
 def decode(video, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
         old.unlink()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(video), "-fps_mode", "passthrough",
                     str(folder / "%05d.png")], check=True)
     return sorted(folder.glob("[0-9]*.png"))
 
 
-def encode(folder, rate, out):
+def encode(folder, rate, out, *, verify=None):
     """Encode privately, then publish the new local file without replacing an existing path."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -317,12 +355,14 @@ def encode(folder, rate, out):
     fd, name = tempfile.mkstemp(prefix=".character-", suffix=".mp4", dir=out.parent)
     os.close(fd)
     try:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
+        evidence = verify(Path(name)) if verify is not None else None
         try:
             os.link(name, out)
         except FileExistsError:
             raise Refusal("output already exists; choose a new output path")
+        return evidence
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -400,6 +440,7 @@ def run(request):
     person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
+    source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
     frames = decode(source, work / "source-frames")
     if len(frames) != nframes:
         raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
@@ -510,12 +551,13 @@ def run(request):
         alpha = masks[i].resize((cw, ch), Image.BILINEAR).filter(ImageFilter.GaussianBlur(s["feather"]))
         frame.paste(patch, (windows[i][0], windows[i][1]), alpha)
         frame.save(outdir / f"{i + 1:05d}.png")
-    encode(outdir, rate, out)
-    ow, oh, orate, oframes = probe(out)
-    if oframes != n or orate != rate or (ow, oh) != (fw, fh):
-        raise Refusal(f"output is {oframes} frames {ow}x{oh} @ {orate}; source is {n} frames {fw}x{fh} @ {rate}")
+    (ow, oh, orate, oframes), max_frame_time_error_s = encode(
+        outdir, rate, out, verify=lambda candidate: check_encoded_grid(
+            candidate, source_grid, (fw, fh, rate, n)))
     return {"out": str(out), "frames": oframes, "source_frames": nframes, "size": [ow, oh], "rate": orate,
             "model": Path(request["model_dir"]).name, "device": s["device"], "model_grid": [gw, gh],
+            "max_frame_time_error_s": max_frame_time_error_s,
+            "frame_grid_tolerance_s": FRAME_GRID_TOLERANCE_S,
             "crop": {"mode": s["crop"], "size": [cw, ch], "first": list(windows[0][:2]), "last": list(windows[-1][:2])}, "segments": segments, "load_seconds": round(load_s, 1),
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",

@@ -1,3 +1,572 @@
 {
-  "public": []
+  "public": [],
+  "offers": [
+    {
+      "id": "tool:show-my-trading-center",
+      "label": "Trading Center",
+      "description": "Shows each trading agent's last run: its account value, today's change and goal, its figures, why it held, the signals it weighed and what it holds, from the trading pursuit's own database.",
+      "screen": {
+        "kind": "parts",
+        "icon": "Activity",
+        "surface": {
+          "route_paths": [
+            "/trading-center"
+          ],
+          "surface_input": {
+            "credential_name": "trading_for_who_runs_it-connection"
+          }
+        },
+        "requests": {
+          "load": {
+            "run": {
+              "input_schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "credential_name"
+                ],
+                "properties": {
+                  "credential_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The held name of the trading database connection string, such as trading_for_who_runs_it-connection."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "spec": {
+          "root": "page",
+          "state": {},
+          "reads": {
+            "/agents": {
+              "request": "load",
+              "pick": "/agents"
+            },
+            "/signals": {
+              "request": "load",
+              "pick": "/signals"
+            },
+            "/positions": {
+              "request": "load",
+              "pick": "/positions"
+            },
+            "/agent_count": {
+              "request": "load",
+              "pick": "/agent_count"
+            },
+            "/signal_count": {
+              "request": "load",
+              "pick": "/signal_count"
+            },
+            "/position_count": {
+              "request": "load",
+              "pick": "/position_count"
+            }
+          },
+          "elements": {
+            "page": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "lg"
+              },
+              "children": [
+                "header",
+                "no-agents",
+                "agents",
+                "signals-section",
+                "holdings-section"
+              ]
+            },
+            "header": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "title",
+                "note"
+              ]
+            },
+            "title": {
+              "type": "Text",
+              "props": {
+                "text": "Trading Center",
+                "variant": "heading-lg"
+              }
+            },
+            "note": {
+              "type": "Text",
+              "props": {
+                "text": "What each of your trading agents saw and did on its last run, read from your trading database.",
+                "variant": "body",
+                "color": "muted"
+              }
+            },
+            "no-agents": {
+              "type": "Text",
+              "props": {
+                "text": "No trading agent has kept a run yet. When one runs, its account, the signals it weighed and what it holds show here.",
+                "variant": "body",
+                "color": "muted"
+              },
+              "visible": {
+                "$state": "/agent_count",
+                "eq": 0
+              }
+            },
+            "agents": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "md"
+              },
+              "children": [
+                "agent-card"
+              ],
+              "repeat": {
+                "statePath": "/agents",
+                "key": "agent"
+              }
+            },
+            "agent-card": {
+              "type": "Card",
+              "props": {
+                "variant": "surface",
+                "padding": "lg",
+                "layout": "stack"
+              },
+              "children": [
+                "agent-head",
+                "agent-value-row",
+                "agent-goal",
+                "agent-figures",
+                "agent-held"
+              ]
+            },
+            "agent-head": {
+              "type": "Container",
+              "props": {
+                "layout": "horizontal",
+                "gap": "sm",
+                "justifyContent": "between",
+                "alignItems": "center"
+              },
+              "children": [
+                "agent-name",
+                "agent-kept"
+              ]
+            },
+            "agent-name": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "agent"
+                },
+                "variant": "heading"
+              }
+            },
+            "agent-kept": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "kept_at"
+                },
+                "variant": "caption",
+                "color": "muted"
+              }
+            },
+            "agent-value-row": {
+              "type": "Container",
+              "props": {
+                "layout": "horizontal",
+                "gap": "sm",
+                "alignItems": "center",
+                "wrap": true
+              },
+              "children": [
+                "agent-value",
+                "agent-change"
+              ]
+            },
+            "agent-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "value"
+                },
+                "variant": "heading-xl",
+                "weight": "semibold"
+              }
+            },
+            "agent-change": {
+              "type": "Badge",
+              "props": {
+                "text": {
+                  "$item": "change"
+                },
+                "variant": {
+                  "$item": "change_variant"
+                }
+              }
+            },
+            "agent-goal": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "goal"
+                },
+                "variant": "body",
+                "color": "muted"
+              }
+            },
+            "agent-figures": {
+              "type": "Container",
+              "props": {
+                "layout": "grid",
+                "gridCols": "auto-fill-sm",
+                "gap": "md"
+              },
+              "children": [
+                "figure-buying_power",
+                "figure-positions",
+                "figure-open_orders",
+                "figure-placed",
+                "figure-momentum_gate"
+              ]
+            },
+            "figure-buying_power": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "figure-buying_power-label",
+                "figure-buying_power-value"
+              ]
+            },
+            "figure-buying_power-label": {
+              "type": "Text",
+              "props": {
+                "text": "Buying power",
+                "variant": "label",
+                "color": "muted"
+              }
+            },
+            "figure-buying_power-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "buying_power"
+                },
+                "variant": "title"
+              }
+            },
+            "figure-positions": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "figure-positions-label",
+                "figure-positions-value"
+              ]
+            },
+            "figure-positions-label": {
+              "type": "Text",
+              "props": {
+                "text": "Positions",
+                "variant": "label",
+                "color": "muted"
+              }
+            },
+            "figure-positions-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "positions"
+                },
+                "variant": "title"
+              }
+            },
+            "figure-open_orders": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "figure-open_orders-label",
+                "figure-open_orders-value"
+              ]
+            },
+            "figure-open_orders-label": {
+              "type": "Text",
+              "props": {
+                "text": "Open orders",
+                "variant": "label",
+                "color": "muted"
+              }
+            },
+            "figure-open_orders-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "open_orders"
+                },
+                "variant": "title"
+              }
+            },
+            "figure-placed": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "figure-placed-label",
+                "figure-placed-value"
+              ]
+            },
+            "figure-placed-label": {
+              "type": "Text",
+              "props": {
+                "text": "Orders placed this run",
+                "variant": "label",
+                "color": "muted"
+              }
+            },
+            "figure-placed-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "placed"
+                },
+                "variant": "title"
+              }
+            },
+            "figure-momentum_gate": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "figure-momentum_gate-label",
+                "figure-momentum_gate-value"
+              ]
+            },
+            "figure-momentum_gate-label": {
+              "type": "Text",
+              "props": {
+                "text": "Momentum gate",
+                "variant": "label",
+                "color": "muted"
+              }
+            },
+            "figure-momentum_gate-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "momentum_gate"
+                },
+                "variant": "title"
+              }
+            },
+            "agent-held": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "held_because"
+                },
+                "variant": "body"
+              }
+            },
+            "signals-section": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "sm"
+              },
+              "children": [
+                "signals-title",
+                "no-signals",
+                "signals"
+              ]
+            },
+            "signals-title": {
+              "type": "Text",
+              "props": {
+                "text": "Signals",
+                "variant": "heading"
+              }
+            },
+            "no-signals": {
+              "type": "Text",
+              "props": {
+                "text": "No signals were weighed on the last run.",
+                "variant": "body",
+                "color": "muted"
+              },
+              "visible": {
+                "$state": "/signal_count",
+                "eq": 0
+              }
+            },
+            "signals": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "signal-row"
+              ],
+              "repeat": {
+                "statePath": "/signals",
+                "key": "symbol"
+              }
+            },
+            "signal-row": {
+              "type": "Card",
+              "props": {
+                "variant": "outline",
+                "padding": "sm",
+                "layout": "row"
+              },
+              "children": [
+                "signal-symbol",
+                "signal-momentum",
+                "signal-badge"
+              ]
+            },
+            "signal-symbol": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "symbol"
+                },
+                "variant": "title",
+                "truncate": true
+              }
+            },
+            "signal-momentum": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "momentum"
+                },
+                "variant": "body",
+                "align": "right"
+              }
+            },
+            "signal-badge": {
+              "type": "Badge",
+              "props": {
+                "text": {
+                  "$item": "signal"
+                },
+                "variant": {
+                  "$item": "signal_variant"
+                }
+              }
+            },
+            "holdings-section": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "sm"
+              },
+              "children": [
+                "holdings-title",
+                "no-holdings",
+                "holdings"
+              ]
+            },
+            "holdings-title": {
+              "type": "Text",
+              "props": {
+                "text": "Holdings",
+                "variant": "heading"
+              }
+            },
+            "no-holdings": {
+              "type": "Text",
+              "props": {
+                "text": "Nothing is held right now.",
+                "variant": "body",
+                "color": "muted"
+              },
+              "visible": {
+                "$state": "/position_count",
+                "eq": 0
+              }
+            },
+            "holdings": {
+              "type": "Container",
+              "props": {
+                "layout": "vertical",
+                "gap": "xs"
+              },
+              "children": [
+                "holding-row"
+              ],
+              "repeat": {
+                "statePath": "/positions",
+                "key": "holding"
+              }
+            },
+            "holding-row": {
+              "type": "Card",
+              "props": {
+                "variant": "outline",
+                "padding": "sm",
+                "layout": "row"
+              },
+              "children": [
+                "holding-name",
+                "holding-quantity",
+                "holding-value"
+              ]
+            },
+            "holding-name": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "holding"
+                },
+                "variant": "title",
+                "truncate": true
+              }
+            },
+            "holding-quantity": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "quantity"
+                },
+                "variant": "body",
+                "align": "right"
+              }
+            },
+            "holding-value": {
+              "type": "Text",
+              "props": {
+                "text": {
+                  "$item": "value"
+                },
+                "variant": "body",
+                "align": "right"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

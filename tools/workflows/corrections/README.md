@@ -251,6 +251,13 @@ Each is applied with `do-work/correct-checks-read-bindings.mjs --correction NAME
   `fix-once-names-each-derived-source.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`): each step answers `derived`, every
   source of its edit that is not an original in Files with `made_from` {tool, recipe, from}. The keeper records it in the version
   (its bytes never go to Files) and refuses by name a source that is neither, so a version is remade on any computer.
+- `nobody-declares-what-made-a-file-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, `edit#continue`) and
+  `nobody-declares-what-made-a-file-in-fix-once.json` (workflow:make-one-piece-checks-fix-once: `edit#fix`) take that `derived`
+  answer and its sentence out again (Brian, Dec 9 2026, 8:44 PM CST: "the aiagen tor a human or a racon shoudlnt avhe tomaualy
+  declare whtat htey did that is the abusrd part"). The tool that makes a file writes its `<file>.made-from.json` record
+  (content-identity made-from.mjs / made_from.py) and the keeper reads it; continue-an-existing-cut's apply refuses, by name, a
+  source with neither a record nor an original identity in Files. The audience-to-publish recipe's inline copy of the edit steps
+  carried the same sentence; it read back without it after these were applied (10:15 PM CST Dec 9).
 The checklist gate stamps the version it judged (`piece.header.version_field`, see ../README.md, "The checklist gate").
 
 The question that a cut never joins two moments into one action (Dec 9 2026, Brian ~2:27 PM CST: "they did two different swings merged
@@ -275,3 +282,150 @@ rule at index i of step S and of its correction round S#again: the rule in `conf
 `S#checks` `config.value.held.i` and its `wrong` binding in `S#wrong` `config.value.problems.i.wrong`, both made by checkBindings; the
 bindings each row held were recomputed from the old rule and matched before any record was written. Proved on the engine: the
 calendar workflow's corrected prove checks pass the expected outcomes and refuse the same outcomes with two swapped.
+
+The render check judges each part of a cut the content pipeline makes (Dec 9 2026). tool:check-a-rendered-video serves-about
+judges a cut's parts only from the spec's `clarity` parts with their spine `segments`, and the pipeline handed it none, so it found
+an empty set. Four records: `make-one-piece-edit-names-each-parts-segments-for-the-render-check` (edit, edit#again, edit#continue)
+and `make-one-piece-film-names-each-parts-segments-for-the-render-check` (film, film#again) add `segments` (the ids of the spine
+segments that show the part) to each clarity part, required, and keep the answer beside the cut as cuts/clarity/<cut>.json;
+`make-one-piece-checks-hands-the-clarity-parts-to-the-render-check` (checks, checks#again) and
+`make-one-piece-checks-fix-once-hands-the-clarity-parts-to-the-render-check` (checks#recheck) put that answer and the cut's edit
+into the spec the render check reads, so a serves or told-apart FAIL is a failed check. Each changes its recipe once and nothing on a
+second apply.
+
+The edit step that changes an existing cut (Dec 9 2026, workflow:make-one-piece-edit; applied by
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database trillion_x_pursuits_for_who_runs_it --by ACTOR`, read back,
+the embedded copy in workflow:make-one-piece-of-content-from-audience-to-publish following by its trigger):
+- `edit-continue-branches-each-correction-and-merges-n-way` (edit#continue, edit#keep): the render names the person's render-check
+  limits (their check-a-rendered-video settings row, read with tools/settings), every operation tool:continue-an-existing-cut
+  names, one try/<name> branch per independent correction from the head applied at once, one N-way merge into main through
+  tool:merge-changes-from-branches (a conflict parks on conflict/main/<id8>), the merged edit previewed at 540p, and edit#keep
+  keeping the cut after the merge (lesson L232; Brian, Dec 9 2026 4:22 PM CST). Measured by
+  grade_rule:independent-edits-of-a-piece-branch-and-merge-n-way.
+- `edit-continue-lays-audio-by-role` (edit#continue): every audio placement carries its role (voice, music, effect, room) and music
+  and effects are placements of their own; the step names each placement lacking a role, since continue-an-existing-cut writes none yet.
+- `edit-prior-cut-reads-the-timeline-the-piece-names` (edit#prior-cut): the head is read from the thing the piece row names in
+  facts.timeline, never from an id built from the piece id. Measured by grade_rule:a-piece-names-its-timeline-as-a-fact.
+
+Animated explainers are judged part by part too (Dec 9 2026). Their kits render with no composition edit, so serves-about could
+not place their parts. Four records, `<workflow>-judges-each-part-by-its-span` (make-a-2d-explainer-video: build, check;
+make-a-stickman-explainer-video: build, check; make-a-map-explainer-short: beats, check, check#again;
+make-a-personalised-explainer-video: draw-the-scenes, draw-the-scenes#again, check-it): the planning step gives, for a part
+that shows several things at once, its span and cells in the rendered video and the marks laid over them (optional fields of
+each clarity part), and the check step after the render runs tool:check-a-rendered-video serves-about on that answer; a
+told-apart FAIL is a failed law. Each changes its recipe once and nothing on a second apply.
+
+The proof step of `workflow:proof-checks-failure-goes-back-to-edit` judges the cuts it made (t11, Dec 9 2026). Its rule check on
+the checks step was a sentence an answerer read, so a run answered it with one passed loudness result and completed with no
+grade_rule read. `proof-checks-judge-the-cuts-and-send-failures-to-edit` adds `checks#judge` (and `checks#recheck#judge`): the
+engine runs page-critic's judge (`rules_of_kind: "media-file"`, every measured grade_rule that reads a media file, such as
+grade_rule:previews-are-played-not-exported) over exactly the cuts `edit#answer` (or `edit#fix`) names, each probed in Files by
+its identity and the role its answer gives (a new required `role` on each cut of edit, edit#again and edit#fix). A finding makes
+`checks#failed` true, so the run goes back to `edit#fix` (handed what the judge found as `judged`) and then to `checks#recheck`,
+judged the same way; a judge that gives no report refuses the step (`checks#unjudged`). Applies once and changes nothing on a
+second apply.
+
+`hear-the-recording-answers-the-words` (workflow:make-short-videos-from-footage, hear-the-recording; t11, Dec 9 2026):
+tool:hear-a-recording keeps the transcript in Files and answers only its count unless keep_transcript is false, so the
+cut-and-caption and suggest-cuts steps, which read output.segments as the timed words, received 446 (a number): a 28 s preview
+had 0 captions and suggest-cuts answered NO_TRANSCRIPT. The step now asks for the words themselves. Applies once.
+
+`tell-and-bring-back-settles-a-task-someone-took` (workflow:tell-and-bring-back-a-computer-that-stops-running-its-work; t18-14,
+Dec 9 2026): the settled step updated a bring-back task only while its status was To do or Waiting, so a task an AI had taken
+(In progress) stayed open after its finding closed, and `recovered` runs once per finding, so nothing tried again. The status
+list now includes In progress. Applies once; the one who applies it keeps a copy of the original row first.
+
+`tell-and-bring-back-settles-from-its-findings-state` (same workflow, applied after the record above; t18-14, Dec 9 2026): the
+settled step still ran only for a finding that recovered in that same run, so a task skipped once was never looked at again. It
+now settles every open task of this workflow whose finding (`details.finding`) is Done, in whichever run sees it, so the outcome
+follows the state and not a one-time event. `recovered` still records each outage and the running-again notice once.
+
+`check-the-style-reads-the-voice-rules` (workflow:make-short-videos-from-footage, check-the-style; t11, Dec 9 2026): the step
+handed tool:check-against-a-persons-rules-and-verdicts only {stage, units}, so the tool refused every run (rules is a non-empty
+list), and its words named a word_checks table that exists in no database. A new step voice-rules reads the person's
+voice_law_patterns rows whose channel is video (as workflow:publish-an-article-from-a-customer-question reads the website's)
+from the run's own store, and check-the-style is handed them as rules. Applies once.
+
+`check-the-style-judges-the-clip-words-and-refuses` (workflow:make-short-videos-from-footage; t11, Dec 9 2026): check-the-style
+judged the whole transcript, not the clip's words, and its passed:false answer reached no edge, so a clip whose words broke
+the person's rules was handed on. choose-the-clip now answers clip_text (the transcript words between from and to),
+check-the-style judges it, and a failed check stops the run at check-the-style#back-to-choose-the-clip with the findings
+(the way buyer-words#back-to-research stops a run). Applies once.
+
+A record may change the recipe's `input_schema` column, the contract `wf` checks a start's input against (Dec 9 2026,
+dec8-e1b): its `input_schema` part holds the reviewed `original_sha256`, `corrected_sha256` and `changes` (the same path
+changes as a step's). The corrector compares the column as it was read in its one write and reads it back; a record with no
+`input_schema` part never writes the column. `change-a-computer-row-takes-its-work-place` (workflow:change-a-computer-row)
+adds `work_place` to its closed schema: `wf` hands the request's work place in every start's input and refuses a run that
+names none, so the schema had refused every start. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`final-words-are-computed-make-one-piece-edit.json`, `final-words-are-computed-make-one-piece-checks.json` and
+`final-words-are-computed-make-one-piece-checks-fix-once.json` (2026-12-09, `changes` form): `edit#continue` runs the render
+check's `final-words-match-the-outline` on each made cut with `--script` (the piece's accepted script lines) and `--words`
+(tool:time-words-in-a-recording on the final mix), and a review reads that diff, never judging words by ear; `checks`,
+`checks#again` and `checks#recheck` take that check's verdict from the measure, every differing word counting, and answer a
+mishearing by timing the words again. Why: Brian, 9:12 PM CST, the v30 forehand cut said "drag" for "the racket tip drags" and
+passed a review that read the word timer's output ("how do we have a part of the system already that made this shit
+impossible"); grade_rule:final-words-match-the-outline-is-computed. Applied to trillion_x_pursuits_for_who_runs_it at 10:29 PM
+CST with read_back true.
+
+`edit-continue-cites-the-persons-words-for-each-part` (workflow:make-one-piece-edit `edit#continue`, Dec 9 2026): the
+operations file carries `said` {person, rows [{id, by, at, words, parts}]}, the person's own correction and review rows read
+from their store, and every op carries `cites` [{row, words}] quoting a row of `said` that records the op's part;
+`edits[].cites` names those rows. A builder's brief, a lead's message or a plan is never cited. tool:continue-an-existing-cut
+refuses an op that cites nothing, cites anyone but the person, quotes words its row does not hold, or whose cited rows do not
+record its part (grade_rule:an-approved-part-changes-only-when-the-persons-words-ask-for-it). Why (Brian, 9:10 PM CST:
+"the structure that locks shit in, that locks it so that y'all don't go fucking something up that was fine"): v30 of the Ethos
+forehand short cut away from span 02, the approved Federer comparison, because a lead's brief listed "federer"; the op named
+span 02, so the unnamed-part lock let it through. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`edit-keeps-every-word-the-person-said` (workflow:make-one-piece-edit `edit#continue` and `review`, Dec 9 2026): edit#continue
+hands in `words_folder` and keeps every word or sound the person said unless their own cited words name it; review writes a miss
+about the person's own speech, or about a part they did not ask to change, as a question for them, never as something to change.
+tool:continue-an-existing-cut refuses a batch that stops playing a word the person said that no cited row of theirs names
+(grade_rule:speech-the-person-said-stays-unless-they-name-it). Why (Brian: "why did you remove the so,... ITS A HUMAN FUCKING
+THIGN"): v31 of the Ethos forehand short removed the So before "then" on a reviewer's finding. Applies once with the same
+`do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+A cut is a version, not an exported file (Brian, 9:32 PM CST Dec 9 2026: "like premiere pro, for every edit I ... am not seeing
+a million different exported shit"). `a-cut-is-a-version-in-the-edit-steps.json` (workflow:make-one-piece-edit: `edit`,
+`edit#again`, `edit#continue`, `review`, `edit#keep`): every edit step hands in its cut as `cuts: [{version, ref, aspect}]` and
+`made: [{piece, kind, version, ref}]`, the version of the piece's timeline it kept (a correction on its own try/<name> ref merged
+into main; a fresh build recorded with tool:merge-changes-from-branches op record); `review` answers `{version, reviewer, passed,
+misses}` after playing that version in the one player; `edit#keep` (keep_a_handed_cut.py keep_handed_version) reads the
+version back and writes no cut; the review gate (trillion-x workflow-host piece_gate, af89998) judges the version id; the
+checks measure its preview from the segment cache (play-an-edit.mjs --serve false). A file is made only by Export. Applies once
+with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+
+`review-takes-the-persons-own-words.json` (workflow:make-one-piece-edit `review`; team-lead 12:10 AM CST Dec 10 2026): the person
+the run acts for is a reviewer who made none of the cut. When another actor carries their review it names `reviewer` = the run's
+person and `said: {transcript, message, words}`; trillion-x workflow-host piece_gate reads those words back from the chat
+transcript (a user line the person typed, never a message carried in) and counts the review as theirs. Why: Brian accepted v32
+("the video is good it can now be exported.", 10:19 PM CST Dec 9) and no gate decision counted it, and every AI of the session
+shares one actor id, so none can review what it made. Applies once with the same corrector.
+
+Everything after the edit starts from the accepted version (Dec 10 2026, wave1-cascade-builder). Brian (relayed by team-lead,
+after-edit cascade plan): one seed "is supposed to go down many branches and leaves ... automatically triggered ... no one is
+triggering these things manually ... no provider named". The corrector gains a third step form, `removed_step` (a part whose
+`step` names the step, `removed_step: true` and its reviewed `original_step_sha256`): the step is removed once, a step of that id
+that is not exactly the reviewed one is refused, a recipe that no longer holds it changes nothing, and a result whose edges still
+name a removed step is refused (`edge_names_a_removed_step`), so the same record removes its edges with `edges_changed`.
+- `content-ends-at-the-accepted-version.json` (workflow:make-one-piece-of-content-from-audience-to-publish): person-sees#answer
+  goes to the new `accept` step (tool:merge-changes-from-branches op branch, `release/accepted/<8 hex>` of the version person-sees
+  answered, the mark publish used to make), then `time-target`, and the run ends. The publish and learn groups (20 steps, 22
+  edges) leave the row; person-sees says the accept step reads the decision; `rules#read` no longer reads rules for publish and
+  learn. The steps 287 to 268, edges 349 to 328; `wf check` walks the corrected definition. What publish and learn did is done by
+  leaf workflow rows of each pursuit whose fires_when matches a `release/accepted/` ref made in its own statements (where the
+  pursuit's database, place statements, change added, after.place refs, after.change made, after.key starts with
+  release/accepted/), each reading its seed from the version layer's `accepted_versions` view
+  (tools/merge-changes-from-branches/read-data/accepted-versions.sql), and by workflow:record-a-published-piece-and-its-verdict
+  when a post's numbers are kept. `grade_rule:no-workflow-posts-after-it-marks-a-version-accepted` fails a row that marks and posts.
+- `edit-review-by-the-person-marks-the-version-accepted.json` (workflow:make-one-piece-edit): a piece made by standalone edit
+  runs is accepted at review, where the person's own words (said, read back by the review gate) count as their review, and
+  nothing marked it. `review#accept` marks the version the person passed with the same `release/accepted/<8 hex>` mark, on an
+  `on_result` edge from review that holds only when a passing review carries said.
+- `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
+  reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
+

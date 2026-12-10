@@ -40,6 +40,8 @@ import librosa
 import numpy as np
 import soundfile as sf
 from mlx_audio.tts.utils import load_model
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -90,7 +92,7 @@ def stretched(x, sr, seconds, tmp):
     """Return x stretched to `seconds` at 48 kHz, and the ratio natural/target."""
     ratio = (len(x) / sr) / seconds
     sf.write(tmp + ".in.wav", x, sr, subtype="PCM_24")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp + ".in.wav", "-af", f"atempo={ratio:.5f}",
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", tmp + ".in.wav", "-af", f"atempo={ratio:.5f}",
                     "-ar", str(SR), "-ac", "1", "-c:a", "pcm_f32le", tmp + ".out.wav"], check=True)
     y, _ = sf.read(tmp + ".out.wav", dtype="float32")
     return y, ratio
@@ -119,7 +121,7 @@ def clone_phrase(model, words, args, tries, tmp, t):
 def finished(x, tmp, out, t):
     """x (48 kHz) finished like a cloned span: loudnorm to the settings' remaster target, mono, 24-bit, written to `out`"""
     sf.write(tmp + ".mix.wav", x, SR, subtype="PCM_24")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp + ".mix.wav", "-af",
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", tmp + ".mix.wav", "-af",
                     f"loudnorm=I={t['remaster_target_lufs']}:TP={t['remaster_true_peak_db']}:LRA={t['remaster_loudness_range']}",
                     "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s24le", out], check=True)
 
@@ -245,7 +247,7 @@ if __name__ == "__main__":
             continue
         out = os.path.join(out_dir, f"{sid}.wav")
         sf.write(tmp + ".mix.wav", canvas, SR, subtype="PCM_24")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp + ".mix.wav", "-af",
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", tmp + ".mix.wav", "-af",
                         f"loudnorm=I={t['remaster_target_lufs']}:TP={t['remaster_true_peak_db']}:LRA={t['remaster_loudness_range']}",
                         "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s24le", out], check=True)
         heard = reading.read(out, t, tmp + ".read16.wav")

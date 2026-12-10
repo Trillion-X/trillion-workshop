@@ -17,11 +17,12 @@ test('the packed sales-page descriptor renders synthetic landing data', async ()
     ],
   };
   const result = await runRow(descriptor, input);
+  // The row prints its answer as one JSON line on standard output (stdout json, no result_selector): that line is the result.
   assert.equal(result.code, 0, result.stderr);
-  assert.equal(result.last?.result?.title, input.title);
-  assert.ok(result.last?.result?.bytes > 0);
-  assert.match(result.last?.result?.identity ?? '', /^1f:[a-f0-9]{64}$/);
-  assert.match(result.last?.result?.words ?? '', /A sample promise/);
-  assert.match(result.last?.result?.words ?? '', /Exact approved quote\./);
-  assert.match(result.last?.result?.words ?? '', /Basic/);
+  assert.equal(result.last?.title, input.title);
+  assert.ok(result.last?.bytes > 0);
+  assert.match(result.last?.identity ?? '', /^1f:[a-f0-9]{64}$/);
+  assert.match(result.last?.words ?? '', /A sample promise/);
+  assert.match(result.last?.words ?? '', /Exact approved quote\./);
+  assert.match(result.last?.words ?? '', /Basic/);
 });

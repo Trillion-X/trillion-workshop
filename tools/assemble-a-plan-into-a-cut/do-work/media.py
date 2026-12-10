@@ -12,13 +12,16 @@ import urllib.request
 from pathlib import Path
 
 from fill import Refused
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 FILTER_SPECIAL = set(":,;[]=\\")
 COMPOSITION = Path(__file__).resolve().parents[2] / 'media-composition' / 'do-work'
 
 
 def run(cmd):
-    r = subprocess.run(['ffmpeg', '-nostdin', '-y', '-hide_banner', '-loglevel', 'error', *cmd], capture_output=True, text=True)
+    r = subprocess.run([FFMPEG, '-nostdin', '-y', '-hide_banner', '-loglevel', 'error', *cmd], capture_output=True, text=True)
     if r.returncode:
         raise Refused(f"ffmpeg failed ({r.returncode}): {r.stderr.strip()[-800:]}")
 
@@ -28,7 +31,7 @@ def lufs(path, start=None, seconds=None, channels=None):
     given (the compositor measures a placed stretch on 2); None when it has none"""
     span = (['-ss', str(round(start, 3))] if start is not None else []) + (['-t', str(round(seconds, 3))] if seconds is not None else [])
     layout = ['-ac', str(channels)] if channels else []
-    err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', *span, '-i', str(path), *layout, '-af', 'ebur128', '-f', 'null', '-'],
+    err = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-nostats', *span, '-i', str(path), *layout, '-af', 'ebur128', '-f', 'null', '-'],
                          capture_output=True, text=True).stderr
     m = re.search(r'I:\s+(-?[\d.]+) LUFS', err[err.rfind('Summary:'):])
     return float(m.group(1)) if m else None

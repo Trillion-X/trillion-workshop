@@ -14,13 +14,14 @@ import { execFileSync } from 'node:child_process';
 import { detectBeatsFromChannel } from './beat-onset-picker.mjs';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 /** Analysis sample rate for onset detection (mono). Lower is fine and fast; onsets are broadband. */
 const ANALYSIS_SR = 22050;
 
 /** Extract the whole file as a mono Float64 PCM channel at ANALYSIS_SR (s16le, normalized to [-1,1]). */
 export function extractMonoPcm(file, { sampleRate = ANALYSIS_SR } = {}) {
-  const raw = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', file,
+  const raw = execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', file,
     '-map', 'a:0?', '-ac', '1', '-ar', String(sampleRate), '-f', 's16le', '-'], { maxBuffer: 1 << 28 });
   const n = Math.floor(raw.length / 2);
   const s = new Float64Array(n);

@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import { bestPosterTime } from './pick-poster-frame.mjs';
 import { pathToFileURL } from 'node:url';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const args = new Map();
@@ -34,7 +35,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
     const picked = given === null ? bestPosterTime(video, args.has('step') ? { step: Number(args.get('step')) } : {}) : null;
     const time = given ?? picked.t;
     const width = Number(args.get('width') ?? 0);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(time), '-i', video, '-frames:v', '1', '-q:v', '2',
+    execFileSync(FFMPEG, ['-v', 'error', '-y', '-ss', String(time), '-i', video, '-frames:v', '1', '-q:v', '2',
       ...(width > 0 ? ['-vf', `scale=${Math.round(width / 2) * 2}:-2`] : []), output]);
     const bytes = statSync(output).size;
     if (!bytes) throw new Error('No video frame could be read at the chosen time.');

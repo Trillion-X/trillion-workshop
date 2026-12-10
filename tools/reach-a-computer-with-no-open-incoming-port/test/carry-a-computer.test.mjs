@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { WAYS, copyCarrier, ensureProgram, keptKey, localTime, makeKey, installCarrier, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
+import { PAUSE_FILE, STARTED_AGAIN_EXIT, WAYS, copyCarrier, ensureProgram, keptKey, localTime, makeKey, installCarrier, pauseCarrier, pauseLeftMs, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, resumeCarrier, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
 
 const relayHost = { id: 'relay-example', hostname: 'relay.example.test', params: { control_port: 2333, ssh_port: 22, host_key: 'ssh-ed25519 AAAAEXAMPLE' } };
 const way = id => WAYS.find(row => row.id === id);
@@ -288,6 +288,37 @@ test('a renewal the meeting point gives no answer to keeps the link, and an unan
   assert.equal(asked.length, 7, 'the renewals after the unanswered ones were still asked');
 });
 
+test('a carrier the meeting point never answers ends to be started again, and one still inside its wait keeps asking', async t => {
+  // Dec 9 2026, 5:32 PM CST: the engine whose network the carrier had joined was killed for memory and restarted, the carrier was
+  // left in a network with no way out, and it asked, unanswered, for 80 minutes until it was restarted by hand.
+  const run = async (restartAfter, stopAfterAsks) => {
+    const state = folder(t);
+    const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+      ...(restartAfter && { restart_after_unanswered_seconds: restartAfter }),
+      announce: { argv: ['/bin/announce', '{"salt": "{salt}", "carried": {carried}}'], every_seconds: 1, gives: { remote_port: 'port', certificate: 'certificate' } } };
+    const controller = new AbortController();
+    const asked = [], rows = [];
+    const spawnImpl = exe => {
+      const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough(); child.kill = () => {};
+      asked.push(exe);
+      if (asked.length >= stopAfterAsks) controller.abort();
+      setTimeout(() => { child.stdout.end(''); child.emit('exit', 4); }, 1);
+      return child;
+    };
+    let clock = 0;
+    const served = await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, now: () => (clock += 100_000), signal: controller.signal, report: row => rows.push(row) });
+    return { served, asked, rows };
+  };
+  const silent = await run(600, 50);
+  assert.deepEqual(silent.served, { startedAgain: true });
+  assert.ok(silent.asked.length >= 3 && silent.asked.length < 10, `it asked ${silent.asked.length} times before it ended`);
+  assert.equal(silent.rows.filter(row => row.why === 'the meeting point has not answered for the whole wait; the carrier ends to start again').length, 1);
+  const waiting = await run(1_000_000, 6);
+  assert.equal(waiting.served, undefined);
+  assert.equal(waiting.asked.length, 6, 'a carrier inside its wait keeps asking');
+  assert.equal(STARTED_AGAIN_EXIT, 75);
+});
+
 test('an announcing command that ends with its own refusal is said with its words, never as a meeting point that gave no answer', async t => {
   // A Linux carrier on Dec 8 2026: its kept announcement named the command word `op`, which the command
   // renamed on Dec 1 2026. The command ended at once with status 2 and "Unknown command op. It was renamed: ...", and the carrier
@@ -450,4 +481,77 @@ test('a carrier whose meeting point gives the port refuses a way that cannot say
   const config = { way: { ...way('ssh-certificate'), client: { ...way('ssh-certificate').client, holds_port_when: undefined } }, relay_host: relayHost, computer_id: 'mac-1', local_port: 9000,
     values: { public_key: 'ssh-ed25519 AAAAPUB carrier' }, announce: { argv: ['/bin/announce', '{}'], every_seconds: 10, gives: { remote_port: 'port' } } };
   await assert.rejects(serveCarrier(config, { credential: async () => 'PRIVATE', state: folder(t), spawnImpl: () => { throw new Error('nothing runs'); } }), /holds_port_when/);
+});
+
+// A carrier that gives its port at each start and holds it once its client says so; `clients` collects each client it dials.
+const giving = (asked, clients, onClient) => (exe, argv) => {
+  const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough(); child.kill = () => { setTimeout(() => child.emit('exit', 143), 1); };
+  if (exe === '/bin/announce') {
+    asked.push(argv[0]);
+    setTimeout(() => { child.stdout.end(JSON.stringify({ port: 31337, certificate: 'CERTIFICATE port-31337' })); child.emit('exit', 0); }, 1);
+    return child;
+  }
+  clients.push(child);
+  setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337\n'), 5);
+  onClient?.(child);
+  return child;
+};
+const pausable = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+  announce: { argv: ['/bin/announce', '{"carried": {carried}}'], every_seconds: 60, gives: { remote_port: 'port', certificate: 'certificate' } } };
+
+test('a pause is a whole number of minutes up to the most the computer allows, kept as the time it ends, and a resume or a lapsed time ends it', t => {
+  const state = folder(t);
+  let clock = Date.parse('2026-12-10T07:00:00Z');
+  assert.equal(pauseLeftMs(state, () => clock), 0, 'no file, no pause');
+  for (const bad of [0, 61, 1.5, NaN, -3]) assert.throws(() => pauseCarrier(state, bad, { clock: () => clock }), /whole number of minutes from 1 to 60/, `${bad} minutes is refused`);
+  assert.throws(() => pauseCarrier(state, 11, { max: 10, clock: () => clock }), /from 1 to 10/, 'a computer that allows less refuses more');
+  const said = pauseCarrier(state, 3, { clock: () => clock });
+  assert.deepEqual({ paused: said.paused, minutes: said.minutes }, { paused: true, minutes: 3 });
+  assert.match(said.until, /^2026-12-10T0[0-9]:03:00\.000[-+]\d\d:\d\d$/, 'the end is said in this computer\'s own time with its offset');
+  assert.equal(pauseLeftMs(state, () => clock), 180_000);
+  assert.equal(statSync(join(state, PAUSE_FILE)).mode & 0o777, 0o600);
+  clock += 179_999;
+  assert.equal(pauseLeftMs(state, () => clock), 1, 'one millisecond before the end it still holds');
+  clock += 1;
+  assert.equal(pauseLeftMs(state, () => clock), 0, 'at the end it holds no more, with nothing to run');
+  pauseCarrier(state, 5, { clock: () => clock });
+  resumeCarrier(state);
+  assert.equal(pauseLeftMs(state, () => clock), 0, 'a resume ends it at once');
+  assert.deepEqual(resumeCarrier(state), { paused: false }, 'and a resume with no pause is no error');
+  writeFileSync(join(state, PAUSE_FILE), '{not json');
+  assert.equal(pauseLeftMs(state, () => clock), 0, 'a file that cannot be read pauses nothing');
+});
+
+test('a paused carrier asks and dials nothing until the pause ends, then carries the computer again by itself', async t => {
+  const state = folder(t);
+  let clock = Date.parse('2026-12-10T07:00:00Z');
+  pauseCarrier(state, 3, { clock: () => clock });
+  const until = clock + 180_000, asked = [], clients = [], rows = [], waits = [], askedAt = [];
+  const controller = new AbortController();
+  const spawnImpl = giving({ push: argv => { asked.push(argv); askedAt.push(clock); } }, clients, () => setTimeout(() => controller.abort(), 20));
+  await serveCarrier(pausable, { credential: async () => 'PRIVATE', state, spawnImpl, pauseClock: () => clock, signal: controller.signal, report: row => rows.push(row),
+    wait: async ms => { if (clock < until) waits.push(ms); clock += 60_000; } });
+  assert.deepEqual(waits, [2000, 2000, 2000], 'a paused carrier only looks at the clock, every two seconds at most');
+  assert.ok(askedAt.length >= 1 && askedAt.every(at => at >= until), 'the meeting point is asked nothing before the pause ends');
+  assert.ok(clients.length >= 1, 'and the client is dialed after it');
+  assert.equal(rows[0].paused, true);
+  assert.equal(rows[0].until, localTime(new Date(until)));
+  assert.equal(rows.findIndex(row => row.resumed), 1, 'the carrier says when it carries again');
+});
+
+test('a pause made while the client runs ends the client and announces nothing more, within a second', async t => {
+  const state = folder(t);
+  const clock = Date.parse('2026-12-10T07:00:00Z');
+  const asked = [], clients = [], rows = [];
+  const controller = new AbortController();
+  const spawnImpl = giving({ push: argv => asked.push(argv) }, clients, () => setTimeout(() => pauseCarrier(state, 2, { clock: () => clock }), 30));
+  await serveCarrier({ ...pausable, announce: { ...pausable.announce, every_seconds: 0.01 } }, { credential: async () => 'PRIVATE', state, spawnImpl, pauseClock: () => clock, signal: controller.signal, report: row => { rows.push(row); if (row.paused) controller.abort(); },
+    wait: async () => {} });
+  const ended = rows.find(row => row.ended);
+  assert.equal(ended?.why, 'the carrier is paused', 'the client is asked to end, and the carrier says why');
+  assert.equal(clients.length, 1, 'no second client starts');
+  const askedBefore = asked.length;
+  await new Promise(done => setTimeout(done, 120));
+  assert.equal(asked.length, askedBefore, 'a renewal timer left over from the ended client asks nothing');
+  assert.equal(rows.at(-1).paused, true);
 });

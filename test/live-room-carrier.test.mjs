@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { importSource } from '../test-helpers/import-source-for-tests.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const bundle = await build({ absWorkingDir: root, entryPoints: ['tools/workspace-screens/web/src/workspace/live-room.ts'], bundle: true,
+const bundle = await build({ absWorkingDir: root, entryPoints: ['tools/records-door/show/live-room.ts'], bundle: true,
   write: false, platform: 'node', format: 'esm', logLevel: 'silent', loader: { '.json': 'json' } });
 const liveRoom = await importSource(bundle.outputFiles[0].text, 'live-room-carrier');
 const notKept = JSON.parse(readFileSync(new URL('../tools/records-door/show/live-room.json', import.meta.url))).words.not_kept;

@@ -29,6 +29,7 @@ CHECK_MODULES = {
     'joins': 'joins',
     'cut-placement': 'cut_placement',
     'word-clip': 'word_clip',
+    'final-words-match-the-outline': 'final_words',
     'jitter': 'jitter',
     'text': 'text',
     'face': 'face',

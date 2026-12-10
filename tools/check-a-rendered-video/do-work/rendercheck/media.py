@@ -3,6 +3,9 @@ import json
 import subprocess
 
 import numpy as np
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def probe(path):
@@ -34,7 +37,7 @@ def _raw(cmd):
 def frames(path, w, h, pix='gray', ss=0.0, t=None, vf_pre=''):
     """All frames as uint8 array (n, h, w[, 3]). vf_pre is prepended to the filter chain (e.g. alphaextract,)."""
     ch = 3 if pix == 'rgb24' else 1
-    cmd = ['ffmpeg', '-nostdin', '-v', 'error'] + (['-ss', f'{ss:.4f}'] if ss else []) + ['-i', path] + \
+    cmd = [FFMPEG, '-nostdin', '-v', 'error'] + (['-ss', f'{ss:.4f}'] if ss else []) + ['-i', path] + \
           (['-t', f'{t:.4f}'] if t else []) + ['-vf', f'{vf_pre}scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', pix, '-']
     a = np.frombuffer(_raw(cmd), np.uint8)
     return a.reshape(-1, h, w, 3) if ch == 3 else a.reshape(-1, h, w)
@@ -52,5 +55,5 @@ def rgba_frame(path, w, h, ss):
 
 
 def audio(path, sr=16000):
-    raw = _raw(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-vn', '-ac', '1', '-ar', str(sr), '-f', 's16le', '-'])
+    raw = _raw([FFMPEG, '-nostdin', '-v', 'error', '-i', path, '-vn', '-ac', '1', '-ar', str(sr), '-f', 's16le', '-'])
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768, sr

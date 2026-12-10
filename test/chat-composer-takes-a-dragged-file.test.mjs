@@ -8,30 +8,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchChromium } from '../test-helpers/chromium.mjs';
+// The page's own names (#workspace-records and the rest) resolve as the page builder resolves them, read from the
+// package.json files that declare them.
+import { esbuildPageBuilderNames } from '../test-helpers/page-builder-names.mjs';
 
 const require = createRequire(import.meta.url);
 const esbuild = require('esbuild');
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-// The page's own import map (as test/screen-entries-build.test.mjs gives it): `#workspace-records` is the workspace's
-// records module, which the shared parts read their rows through.
-const pageWorkspace = fileURLToPath(new URL('../tools/workspace-screens/web/src/workspace/', import.meta.url));
-const pageImportMap = {
-  name: 'page-import-map',
-  setup(builder) {
-    builder.onResolve({ filter: /^#workspace-records$/ }, () => ({ path: join(pageWorkspace, 'records.ts') }));
-  },
-};
-
 const entry = `
 import { createElement, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChatComposer } from '#tools/chat/show/input/index.ts';
 import { contextGrantForAttachedFile } from '#tools/chat/read-data/read-addressed-exchange.ts';
 import { buildLiveChatPrompt } from '#tools/chat/do-work/build-live-chat-prompt.ts';
-import { fileTab } from '#tools/workspace-screens/web/src/workspace/open-screen.ts';
+import { fileTab } from '#tools/organize-the-sidebar/show/workspace/open-screen.ts';
 import { setPlaceableSurfaceDragData } from '#tools/ui/show/placeable-surface-intent/placeable-surface-intent.ts';
 import { isOverChildDropOwner } from '#tools/screen-arrangement/show/region-drop-intents.ts';
 
@@ -79,7 +71,7 @@ test('a Files row dropped on the chat composer is attached and reaches the next 
   const script = (await esbuild.build({
     stdin: { contents: entry, resolveDir: HERE, loader: 'js' },
     bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' },
-    define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'error', absWorkingDir: HERE, plugins: [pageImportMap],
+    define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'error', absWorkingDir: HERE, plugins: [esbuildPageBuilderNames],
   })).outputFiles[0].text;
   const browser = await launchChromium();
   try {

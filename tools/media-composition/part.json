@@ -35,6 +35,8 @@
     "transformation-provenance": "read-data/transformation-provenance.mjs"
   },
   "public": [
+    "do-work/edit-cuts.mjs",
+    "do-work/safe-zone.mjs",
     "do-work/stage-reuse.mjs",
     "read-data/layers-to-edit.mjs",
     "do-work/export-xmeml.mjs",

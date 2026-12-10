@@ -6,6 +6,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -81,6 +82,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -145,6 +147,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -200,6 +203,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -269,6 +273,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -351,6 +356,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -432,6 +438,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",
@@ -497,6 +504,7 @@
     {
       "payload": {
         "uses_tools": [
+          "trillion-workshop/generate-speech",
           "trillion-workshop/settings"
         ],
         "kind": "ai-tool-descriptor",

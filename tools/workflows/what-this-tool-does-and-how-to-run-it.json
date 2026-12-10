@@ -557,6 +557,7 @@
             "command"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "library": {
               "type": "string",
               "description": "The folder the schema's files are relative to, put where {library} is in the command."
@@ -753,6 +754,7 @@
             "command"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["change-a-folder"],"properties":{"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "library": {
               "type": "string",
               "description": "The library folder inside the folder you grant for this run."
@@ -1336,24 +1338,24 @@
             "wf": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1137eeab0d58b47a_d20261209_m022935_c005_v0501051_t0042_u01796783375591",
-                  "version": "0.1.0-main-0123d2f",
-                  "blake3": "d42949b3781fbd8733ec82921cb03c8832112970ee5d75ee818d7fca615e5a91",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1003de3f2b79d889_d20261210_m092414_c005_v0501055_t0015_u01796894654711",
+                  "version": "0.1.0-main-1d7cf5c",
+                  "blake3": "1f30a335a1f77286854a2965d944703c7048f8098d8cbc0fcb3e012f460e86bf",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1033c43e0cac7dbf_d20261209_m022952_c005_v0501054_t0057_u01796783392948"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1184786aea5a71f2_d20261210_m092423_c005_v0501052_t0026_u01796894663052"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-1d7cf5c in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f117c187f50fb4da8_d20261209_m022947_c005_v0501047_t0042_u01796783387376",
-                  "version": "0.1.0-main-0123d2f",
-                  "blake3": "db902651014966ad8c2a6c8567cc7b7a8bbce4e8486f5ea770c17d9085b6f83c",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1117534e8156d5c1_d20261210_m092432_c005_v0501055_t0052_u01796894672605",
+                  "version": "0.1.0-main-1d7cf5c",
+                  "blake3": "bae8a4785205cf4dc55054b12f8de97112022f244b4f26def5d2915cfcbf749c",
                   "executable": "wf",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f106f1b5aab0d6048_d20261209_m022957_c005_v0501041_t0038_u01796783397143"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11578dedd7a71fa1_d20261210_m092440_c005_v0501054_t0017_u01796894680475"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-0123d2f in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.0-main-1d7cf5c in the B2 downloads store). A computer of this system uses the wf found on it (search, search_path)."
                 }
               },
               "search": "wf",
@@ -1514,6 +1516,24 @@
             "budget": {
               "steps": 40,
               "wall_ms": 2400000
+            }
+          },
+          {
+            "id": "a-main-line-moved",
+            "on": {
+              "fact": {
+                "kind": "something-changed",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "change": "moved"
+                }
+              }
+            },
+            "budget": {
+              "steps": 40,
+              "wall_ms": 3600000
             }
           },
           {
@@ -1823,6 +1843,7 @@
             "items"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["read-a-folder","use-git-in-a-folder"],"properties":{"read-a-folder":{"type":"object","description":"Read the files in one folder you choose, and the folders inside it.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}},"use-git-in-a-folder":{"type":"object","description":"Run the system's git in one project folder you choose: see, stage and commit its changes, with your git settings.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "resolver": {
               "type": "string",
               "description": "The resolver row to use; code-line for code citations"

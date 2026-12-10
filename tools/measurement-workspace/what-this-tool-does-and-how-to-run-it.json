@@ -1,12 +1,22 @@
 {
+  "invoke": {"pages": {"package": "measurement-workspace", "folder": "show"}},
   "kind": "package-set-records",
   "record_set": "measurement-workspace-tool-row",
   "what_this_is": "A private account screen over cost measurement Lists. The rows come in as its measurements input, read from the person's own store by workflow:read-cost-measurements; the screen reads no store itself and runs pricing through tool:manage-usage-pricing.",
   "records": [{
     "payload": {
       "uses_tools": [
+        "trillion-workshop/device-copy",
+        "trillion-workshop/hand-off-jobs-between-agents",
+        "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+        "trillion-workshop/keep-lists-of-rows",
         "trillion-workshop/measurement-ledger",
-        "trillion-workshop/ui"
+        "trillion-workshop/records-door",
+        "trillion-workshop/refuse-a-change-made-from-an-open-page",
+        "trillion-workshop/say-why-a-call-failed",
+        "trillion-workshop/send-requests-to-an-engine",
+        "trillion-workshop/ui",
+        "trillion-workshop/workspace-screens"
       ],
       "kind": "ai-tool-descriptor",
       "id": "tool:measurement-workspace",

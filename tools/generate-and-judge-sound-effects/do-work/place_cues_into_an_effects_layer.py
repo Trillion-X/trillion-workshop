@@ -5,12 +5,15 @@
 import json, pathlib, subprocess, sys
 import numpy as np
 import soundfile as sf
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 SR = 48000
 
 
 def load(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'],
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', str(path), '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'],
                          check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).astype(np.float64)
 
@@ -29,7 +32,7 @@ def layer(palette, plan):
 
 
 def lufs(path):
-    r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-i', str(path), '-af', 'ebur128', '-f', 'null', '-'],
+    r = subprocess.run([FFMPEG, '-nostdin', '-hide_banner', '-i', str(path), '-af', 'ebur128', '-f', 'null', '-'],
                        capture_output=True, text=True).stderr
     return float(r.rsplit('I:', 1)[1].split('LUFS')[0])
 

@@ -16,6 +16,7 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -27,7 +28,7 @@ function probeDuration(file) {
 
 /** Mean difference-frame luma (raw motion) over one [start, start+dur) window. */
 function rawMotionWindow(file, start, dur) {
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(start), '-t', String(dur),
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-ss', String(start), '-t', String(dur),
     '-i', file, '-vf', 'tblend=all_mode=difference,signalstats,metadata=print:file=-', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const text = `${r.stdout || ''}${r.stderr || ''}`;
   let sum = 0, n = 0; const re = /signalstats\.YAVG=([0-9.]+)/g; let m;

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -13,30 +13,55 @@ const editA = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' 
 const editB = JSON.stringify({ encode: { width: 1080, height: 1920, fps: '30/1' }, spine: { segments: [{ id: 'one', kind: 'clip', source: 'a.mp4', in: 0, out: 1, frames: 30 }, { id: 'two', kind: 'clip', source: 'b.mp4', in: 0.5, out: 1.5, frames: 30 }] } });
 const hex = char => `1f:${char.repeat(64)}`;
 
-test('readHead finds the head of a ref, its saved edit and its parent\'s saved edit', () => {
+test('readHead finds the head of a ref, its saved edit and its parent\'s saved edit', async () => {
   const asked = [];
   const ask = (database, sql, params) => {
     asked.push({ database, sql, params });
-    if (/ref_heads/.test(sql)) return [{ id: hex('b'), generation: '21', parents: [hex('a')], files: { [EDIT_PATH]: identityOf(editB), 'a.mp4': hex('1') } }];
-    return [{ edit: identityOf(editA) }];
+    if (/jsonb_each_text/.test(sql)) return [{ key: 'a.mp4', value: hex('1') }];
+    return [{ id: hex('b'), generation: '21', parents: [hex('a')], edit_identity: identityOf(editB), parent_edit: identityOf(editA) }];
   };
-  const head = readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
+  const head = await readHead({ database: 'ethos_for_who_runs_it', piece: 'forehands', ref: 'main' }, ask);
   assert.equal(head.head, hex('b'));
   assert.equal(head.generation, 21);
   assert.equal(head.parent, hex('a'));
   assert.equal(head.editIdentity, identityOf(editB));
   assert.equal(head.parentEditIdentity, identityOf(editA));
-  assert.deepEqual(asked[0].params, ['project_folder:forehands', 'main']);
+  assert.deepEqual(asked.map(item => item.params), [['project_folder:forehands', 'main', EDIT_PATH]]);
+  assert.doesNotMatch(asked[0].sql, /content->'files' as files/, 'the whole file map is not read with the head');
+  assert.deepEqual(await head.readFiles(['a.mp4', 'a.mp4', '']), { 'a.mp4': hex('1') });
+  assert.deepEqual(asked[1].params, [hex('b'), 'project_folder:forehands', ['a.mp4']]);
+  assert.deepEqual(await head.readFiles([]), {});
 });
 
-test('readHead takes a version id as the version to compare, and refuses what it cannot read', () => {
-  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /from versions where id = \$1 and thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], files: { [EDIT_PATH]: identityOf(editA) } }] : []);
-  assert.equal(readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId).head, hex('c'));
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], files: {} }]), /no saved edit/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
-  assert.throws(() => readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
-  assert.throws(() => readHead({ piece: 'p' }, () => []), /Name the database/);
+test('readHead takes a version id as the version to compare, and refuses what it cannot read', async () => {
+  const byId = (database, sql, params) => (/ref_heads/.test(sql) ? [] : /where v\.id = \$1 and v\.thing/.test(sql) ? [{ id: params[0], generation: 3, parents: [], edit_identity: identityOf(editA) }] : []);
+  assert.equal((await readHead({ database: 'd', piece: 'p', ref: hex('c') }, byId)).head, hex('c'));
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => []), /no version at main/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'main' }, () => [{ id: hex('b'), generation: 1, parents: [], edit_identity: null }]), /no saved edit/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p;drop', ref: 'main' }, () => []), /Name the piece/);
+  await assert.rejects(readHead({ database: 'd', piece: 'p', ref: 'a b' }, () => []), /neither a ref name nor a version id/);
+  await assert.rejects(readHead({ piece: 'p' }, () => []), /Name the database/);
+});
+
+test('a version handed in as a cut has its preview made from the cache and answered by file and identity, with nothing served', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-version-'));
+  const stopped = [];
+  const asked = [];
+  const reads = {
+    readHead: ({ ref }) => { asked.push(ref); return { thing: 'project_folder:p', ref, head: hex('b'), generation: 2, parent: hex('a'), parentEditIdentity: identityOf(editA), files: {}, editIdentity: identityOf(editB) }; },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async () => ({ address: identity => identity, stop() { stopped.push(true); } }),
+    previewSegments: async () => { const file = join(cache, 'joined.mp4'); writeFileSync(file, 'the preview'); return { out: file, segments: 2, segments_reused: 1, rendered: [{ id: 'two' }], flat_reused: false, bytes: 11, mbps: 0.1, files_used: [file] }; },
+  };
+  const made = await previewOfVersion({ database: 'd', piece: 'p', ref: hex('b'), cache }, reads);
+  assert.deepEqual(asked, [hex('b')]);
+  assert.equal(made.version, hex('b'));
+  assert.equal(made.preview, join(cache, 'joined.mp4'));
+  assert.equal(made.identity, identityOf('the preview'));
+  assert.equal(made.bytes, 11);
+  assert.equal(made.piece, 'project_folder:p');
+  assert.deepEqual(made.prepared.rendered, ['two']);
+  assert.deepEqual(stopped, [true], 'the Files stream is stopped once the preview is made');
 });
 
 test('a piece has its own Files read label, and a label no lead released is refused by name', async () => {
@@ -115,4 +140,278 @@ test('a page names the ref it watches: each ref has its own head, and moving one
     assert.equal((await plan('try/x')).head, hex('b'));
     assert.equal((await plan()).head, hex('a'));
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('the player hears a ref move from the database, swaps only that ref, and reads again after a lost connection', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-hear-'));
+  const at = { main: hex('a'), 'try/x': hex('a') };
+  const edits = new Map([[hex('a'), editA], [hex('b'), editB]]);
+  const asked = [];
+  let rows = [];
+  let heard = null;
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref.startsWith('1f:') ? ref : at[ref];
+      return { thing: 'project_folder:p', ref, head, generation: head === hex('a') ? 1 : 2, parent: head === hex('a') ? null : hex('a'), parentEditIdentity: head === hex('a') ? null : identityOf(editA), files: {}, editIdentity: identityOf(edits.get(head)) };
+    },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async (database, sql, params) => { asked.push({ sql, params }); return /max\(position\)/.test(sql) ? [{ top: 10 }] : rows; },
+    listen: handlers => { heard = handlers; return { stop() { heard.stopped = true; } }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  const head = async ref => (await (await fetch(`${url}plan.json?ref=${encodeURIComponent(ref)}`)).json()).head;
+  try {
+    assert.equal(await head('try/x'), hex('a'));
+    await heard.onOpen();
+
+    // A move of an open ref, announced by its position, swaps that ref and no other.
+    at['try/x'] = hex('b');
+    rows = [{ position: 11, ref: 'try/x' }];
+    await heard.onNotify(11);
+    assert.equal(await head('try/x'), hex('b'));
+    assert.equal(await head('main'), hex('a'));
+    const asking = asked.at(-1);
+    assert.match(asking.sql, /place' = 'refs'/);
+    assert.equal(asking.params[1], 'ref:project_folder:p#%');
+
+    // A ref no page watches, and a notice that names no ref of this piece, move nothing.
+    rows = [{ position: 12, ref: 'try/nobody-watches' }];
+    await heard.onNotify(12);
+    rows = [];
+    await heard.onNotify(13);
+    assert.equal(await head('main'), hex('a'));
+
+    // The connection was lost and main moved while nothing listened: the next LISTEN reads every open ref once.
+    at.main = hex('b');
+    await heard.onOpen();
+    assert.equal(await head('main'), hex('b'));
+  } finally { server.closeAllConnections(); server.close(); }
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(heard.stopped, true);
+});
+
+test('the row listener listens again after the connection is lost, and says when each LISTEN is in force', async () => {
+  const { listenForRows } = await import('../do-work/row-listener.mjs');
+  const { EventEmitter } = await import('node:events');
+  const { PassThrough } = await import('node:stream');
+  const children = [];
+  const start = () => { const child = new EventEmitter(); child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.kill = () => {}; children.push(child); return child; };
+  const seen = [];
+  const listener = listenForRows({ database: 'd', onOpen: () => seen.push('open'), onNotify: position => seen.push(`notify ${position}`), onTrouble: error => seen.push(`trouble ${error.message.slice(0, 22)}`) }, start);
+  children[0].stdout.write('{"listening": true}\n{"channel": "row_changes", "payload": "4112"}\nnot json\n');
+  await new Promise(done => setTimeout(done, 50));
+  children[0].emit('exit', 1);
+  await new Promise(done => setTimeout(done, 1100));
+  assert.equal(children.length, 2);
+  children[1].stdout.write('{"listening": true}\n');
+  await new Promise(done => setTimeout(done, 50));
+  listener.stop();
+  assert.deepEqual(seen, ['open', 'notify 4112', 'trouble The row listener stopp', 'open']);
+  assert.throws(() => listenForRows({ database: 'a b' }, start), /Name the database/);
+});
+
+test('the page lists every line of the piece and the versions of the line it is on, kept until a ref moves, and a version id opens as its own line', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-pick-'));
+  const asked = [];
+  let lines = [{ ref: 'main', head: hex('a'), generation: 21, label: 'v30' }, { ref: 'try/v31-federer', head: hex('b'), generation: 22, label: null }];
+  let notify = null;
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: ref.startsWith('1f:') ? ref : hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
+    ask: async (database, sql, params) => {
+      if (/max\(position\)/.test(sql)) return [{ top: 5 }];
+      if (/from row_changes/.test(sql)) return [{ position: 6, ref: 'try/v31-gap' }];
+      asked.push({ sql, params });
+      if (/from ref_heads/.test(sql)) return lines;
+      assert.deepEqual(params, ['project_folder:p', params[1]]);
+      return params[1] === hex('b')
+        ? [{ id: hex('b'), generation: 22, label: null, made_by: 'x', made_at: '2026-12-09T22:00:00Z' }, { id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }]
+        : [{ id: hex('a'), generation: 21, label: 'v30', made_by: 'x', made_at: '2026-12-09T20:00:00Z' }];
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  const choicesAt = async query => (await (await fetch(`${url}versions.json${query}`)).json());
+  try {
+    const main = await choicesAt('');
+    assert.deepEqual(main.refs.map(item => item.ref), ['main', 'try/v31-federer']);
+    assert.deepEqual(main.versions.map(item => item.label), ['v30']);
+    const federer = await choicesAt(`?ref=${encodeURIComponent('try/v31-federer')}`);
+    assert.deepEqual(federer.versions.map(item => item.id), [hex('b'), hex('a')]);
+    assert.equal((await choicesAt(`?ref=${encodeURIComponent(hex('b'))}`)).versions.length, 2);
+    assert.deepEqual((await choicesAt('?ref=no/such/line')).versions, []);
+    await choicesAt('');
+    assert.equal(asked.filter(item => /from ref_heads/.test(item.sql)).length, 1, 'the lines are read once until a ref moves');
+    assert.equal(asked.filter(item => /recursive/.test(item.sql)).length, 2, 'each head\'s versions are read once');
+    // A ref of the piece moves: every open page is told, and the lines are read again.
+    const events = await fetch(`${url}events`);
+    const reader = events.body.getReader();
+    await reader.read();
+    lines = [...lines, { ref: 'try/v31-gap', head: hex('c'), generation: 23, label: null }];
+    await notify(6);
+    const heard = new TextDecoder().decode((await reader.read()).value);
+    assert.match(heard, /event: choices/);
+    assert.deepEqual((await choicesAt('')).refs.map(item => item.ref), ['main', 'try/v31-federer', 'try/v31-gap']);
+    await reader.cancel();
+    assert.equal((await (await fetch(`${url}plan.json?ref=${encodeURIComponent(hex('c'))}`)).json()).head, hex('c'));
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('small files are read through the open Files stream, one local read each, and a large one is refused', async () => {
+  const { readSmallFromStream, SMALL_BYTES } = await import('../do-work/files-road.mjs');
+  const { createServer } = await import('node:http');
+  const body = Buffer.from('{"spine":{}}');
+  const server = createServer((request, response) => {
+    if (request.url.endsWith(hex('9'))) { response.writeHead(403, { 'x-files-refusal': 'caller_not_released' }); response.end(); return; }
+    if (request.url.endsWith(hex('8'))) { response.writeHead(200, { 'content-length': String(SMALL_BYTES + 1) }); response.end(); return; }
+    response.writeHead(200, { 'content-length': String(body.length) });
+    response.end(body);
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const stream = { address: identity => `http://127.0.0.1:${server.address().port}/x/${identity}` };
+  try {
+    assert.deepEqual(await readSmallFromStream(hex('1'), stream), body);
+    await assert.rejects(readSmallFromStream(hex('9'), stream), /refused .* 403 caller_not_released/);
+    await assert.rejects(readSmallFromStream(hex('8'), stream), /is streamed, not read whole/);
+    await assert.rejects(readSmallFromStream('nope', stream), /A Files identity is 1f:/);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('parity reads the last SSIM summary of a span, and a span it cannot read is a failure, never a skip', async () => {
+  const { parseSsim, spanSimilarity, checkParity, SSIM_THRESHOLD } = await import('../do-work/parity-check.mjs');
+  assert.equal(parseSsim('x\n[Parsed_ssim_3 @ 0x1] SSIM Y:0.9 U:0.9 V:0.9 All:0.912345 (10.5)\n'), 0.912345);
+  assert.equal(parseSsim('[Parsed_ssim_3] SSIM All:0.5 (3)\n[Parsed_ssim_3] SSIM All:0.987654 (19)\n'), 0.987654);
+  assert.equal(parseSsim('no summary here'), null);
+  const asked = [];
+  const run = (program, args) => { asked.push(args.join(' ')); return { stderr: 'SSIM Y:1 U:1 V:1 All:0.99 (20)' }; };
+  assert.equal(spanSimilarity('a.mp4', 'b.mp4', 3, 2, run), 0.99);
+  assert.match(asked[0], /trim=start=3:end=5/);
+  assert.equal(SSIM_THRESHOLD, 0.97);
+  await assert.rejects(checkParity({ head: hex('a'), preview: 'p.mp4', plan: { segments: [] }, recipe: { edit: JSON.parse(editA), root: '.', resolveFile: () => null } }, { cache: mkdtempSync(join(tmpdir(), 'parity-')), swap: ['nope', 'one'] }), /has no segment nope/);
+});
+
+test('the cache is kept inside its budget by removing the least recently played files, never one a page plays', async () => {
+  const { evictToBudget, touchPlayed, cacheFiles } = await import('../do-work/cache-budget.mjs');
+  const { linkSync, utimesSync, existsSync } = await import('node:fs');
+  const folder = mkdtempSync(join(tmpdir(), 'cache-budget-'));
+  const make = (name, bytes, ageSeconds) => { const path = join(folder, name); writeFileSync(path, Buffer.alloc(bytes, 1)); const when = new Date(Date.now() - ageSeconds * 1000); utimesSync(path, when, when); return path; };
+  const oldest = make('oldest.mp4', 400, 500);
+  const middle = make('middle.mp4', 400, 300);
+  const playing = make('playing.mp4', 400, 900);
+  const newest = make('newest.mp4', 400, 10);
+  const table = make('table.cube', 300, 1000);
+  linkSync(table, join(folder, 'table-link.cube'));
+  assert.equal(cacheFiles(folder).reduce((sum, file) => sum + file.bytes, 0), 400 * 4 + 300, 'a hard link is counted once');
+
+  const result = evictToBudget({ folder, budgetBytes: 1100, protect: new Set([playing]) });
+  assert.equal(result.met, true);
+  assert.deepEqual(result.evicted.map(item => item.path), [oldest, middle].slice(0, result.evicted.length), 'the oldest played go first');
+  assert.equal(existsSync(playing), true, 'a file a page plays is kept however old');
+  assert.equal(existsSync(table), true, 'a file with another name is not a candidate');
+  assert.equal(existsSync(newest), true);
+
+  // Playing a file makes it the most recent, so it outlives a file that was written after it.
+  const first = make('first.mp4', 400, 200);
+  const second = make('second.mp4', 400, 100);
+  touchPlayed([first]);
+  const again = evictToBudget({ folder, budgetBytes: 1500, protect: new Set([playing]) });
+  assert.equal(existsSync(first), true, 'the file just played outlives an older one');
+  assert.equal(existsSync(second), false, 'the one played longer ago went instead');
+  assert.equal(again.met, true);
+
+  // When the protected files alone are over the budget, it is reported as not met and nothing protected is removed.
+  const stuck = evictToBudget({ folder, budgetBytes: 10, protect: new Set([playing, first]) });
+  assert.equal(stuck.met, false);
+  assert.equal(existsSync(playing) && existsSync(first), true);
+  assert.throws(() => evictToBudget({ folder, budgetBytes: -1 }), /budget is a number of bytes/);
+});
+
+test('a new head is refused, and the reason read back, when the files pages play are over the cache budget by themselves', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-budget-'));
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, Buffer.alloc(50, 1)); return { out: file, files_used: [file], segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 50, mbps: 0.1 }; },
+  };
+  // 20 bytes of budget, and the one open page plays a 50-byte file: nothing can be evicted to make room.
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, budgetBytes: 20 }, reads);
+  try {
+    assert.equal((await fetch(`${url}plan.json`)).status, 200, 'the open page keeps playing');
+    const refused = await fetch(`${url}plan.json?ref=try/new`);
+    assert.equal(refused.status, 500);
+    assert.match((await refused.json()).error, /holds 0\.0 MB that open pages are playing, over its 0 MB budget, so a new head is refused/);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('narration placements are made as stems only when none ducks and nothing but narration is in the graph', async () => {
+  const { independentPlacements } = await import('../do-work/preview-segments.mjs');
+  const row = { artifact: 'a.wav', start: 0 };
+  assert.equal(independentPlacements({ narration: [row, { ...row, start: 2 }] }), true);
+  assert.equal(independentPlacements({ narration: [row] }), false, 'one placement is one mix already');
+  assert.equal(independentPlacements({ narration: [row, { ...row, duck: true }] }), false, 'a ducked placement is keyed by the others');
+  assert.equal(independentPlacements({ narration: [row, row], music_bed: { artifact: 'm.wav' } }), false);
+});
+
+test('the player opens one Files stream and names the recordings of each later head to it', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-stream-'));
+  const at = { main: hex('a'), 'try/x': hex('b') };
+  const edits = new Map([[hex('a'), editA], [hex('b'), editB]]);
+  const started = [], admitted = [];
+  let stopped = 0;
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref.startsWith('1f:') ? ref : at[ref];
+      return { thing: 'project_folder:p', ref, head, generation: head === hex('a') ? 1 : 2, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(edits.get(head)) };
+    },
+    readSmall: identity => Buffer.from(identity === identityOf(editA) ? editA : editB),
+    startStream: async identities => { started.push(identities); return { address: identity => identity, admit: more => admitted.push(more), alive: () => true, stop() { stopped += 1; } }; },
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    await fetch(`${url}plan.json?ref=try%2Fx`);
+    await fetch(`${url}head`, { method: 'POST', body: JSON.stringify({ ref: 'try/x', head: hex('b') }) });
+    assert.equal(started.length, 1, 'one stream for every head');
+    assert.deepEqual(admitted.at(-1), [identityOf(editB)]);
+    assert.equal(stopped, 0, 'a head that is replaced does not stop the stream');
+  } finally { server.closeAllConnections(); server.close(); }
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(stopped, 1, 'the stream stops with the player');
+});
+
+test('the Export route starts the accept workflow for the piece and the version asked, and reads the run back; it renders nothing', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-export-'));
+  const started = [];
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    exporter: {
+      start: async input => { started.push(input); return { run: '1796000000-1-workflow_accept-a-version-and-render-its-final' }; },
+      status: async run => ({ run, status: 'paused', waiting: ['render'], failed: [], link: null }),
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const run = await (await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' })).json();
+    assert.deepEqual(started, [{ database: 'd', piece: 'p', ref: hex('a') }]);
+    const now = await (await fetch(`${url}export.json?run=${run.run}`)).json();
+    assert.deepEqual({ status: now.status, waiting: now.waiting }, { status: 'paused', waiting: ['render'] });
+    assert.equal((await fetch(`${url}export.json?run=${encodeURIComponent('../etc')}`)).status, 400, 'a run id is the id of a run, never a path');
+    assert.equal((await fetch(`${url}export`)).status, 404, 'a GET starts nothing');
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('an export run is read for the page: its step, its failures and the share link it made', async () => {
+  const { exportStatus, linkOf } = await import('../do-work/exporter.mjs');
+  assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'paused', waiting: [{ step: 'render' }], failed: [] }), { run: '1-2-w', status: 'paused', waiting: ['render'], failed: [], link: null });
+  assert.deepEqual(exportStatus({ run: '/x/runs/1-2-w', status: 'failed', failed: [{ step: 'keep', error: 'refused' }] }).failed, ['keep: refused']);
+  assert.equal(linkOf('{"share":{"link":"https://example.test/s/abc?k=1"}}'), 'https://example.test/s/abc?k=1');
+  assert.equal(linkOf('{"nothing":"https://example.test/x"}'), null, 'only an answer that names a share has a share link');
 });

@@ -19,6 +19,25 @@ const LOCK_WAIT_MS = 30_000;
 // How long one git call may run before it is stopped and the pass ends with an error that names it (Dec 9 2026: one `git add` held a
 // pass for 19 minutes, and every later pass waited behind it).
 export const GIT_CALL_LIMIT_MS = 1_200_000;
+// How long a whole pass may run (Dec 9 2026: a pass that started at 3:49 PM sat at 0% CPU for 70 minutes and every later pass waited
+// behind it). The clock starts when keepCurrent starts; every git call after that is given no more than the time left, and a call
+// made after the limit throws PassLimitReached, which keepCurrent turns into a pass that ended with the outcome 'stopped'.
+export const PASS_LIMIT_MS = 600_000;
+export class PassLimitReached extends Error {}
+let passEndsAt = null;
+export const startPassClock = (limitMs = PASS_LIMIT_MS) => {
+  passEndsAt = Date.now() + limitMs;
+};
+export const stopPassClock = () => {
+  passEndsAt = null;
+};
+// The time one call may take: its own limit, or what is left of the pass when that is less.
+export function callLimitMs(timeoutMs) {
+  if (passEndsAt === null) return timeoutMs;
+  const left = passEndsAt - Date.now();
+  if (left <= 0) throw new PassLimitReached(`the pass limit of ${PASS_LIMIT_MS / 1000} s passed`);
+  return Math.min(timeoutMs, left);
+}
 const LOCK_RETRY_MS = 200;
 const lockHeld = (stderr) => /index\.lock': File exists/.test(stderr);
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -28,13 +47,16 @@ const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 // so the pass's `why` names the call that failed and the words git gave.
 export function git(root, args, { env = {}, timeoutMs = GIT_CALL_LIMIT_MS } = {}) {
   const started = Date.now();
-  const spawn = () => spawnSync('git', ['-C', root, ...args], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'], timeout: timeoutMs });
+  const spawn = () => spawnSync('git', ['-C', root, ...args], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'], timeout: callLimitMs(timeoutMs) });
   let run = spawn();
   while (run.status !== 0 && lockHeld(run.stderr || '') && Date.now() - started < LOCK_WAIT_MS) {
     pause(LOCK_RETRY_MS);
     run = spawn();
   }
-  if (run.error?.code === 'ETIMEDOUT') throw new Error(`git ${args.join(' ')} timed out after ${Math.round(timeoutMs / 1000)} s and was stopped`);
+  if (run.error?.code === 'ETIMEDOUT') {
+    callLimitMs(timeoutMs);
+    throw new Error(`git ${args.join(' ')} timed out after ${Math.round(timeoutMs / 1000)} s and was stopped`);
+  }
   if (run.error || run.status !== 0) {
     const stderr = (run.stderr || run.error?.message || '').trim();
     throw new Error(`git ${args.join(' ')} failed (status ${run.status ?? run.signal}): ${stderr}`);
@@ -46,7 +68,8 @@ export function git(root, args, { env = {}, timeoutMs = GIT_CALL_LIMIT_MS } = {}
 export function gitOrNull(root, args, options) {
   try {
     return git(root, args, options);
-  } catch {
+  } catch (error) {
+    if (error instanceof PassLimitReached) throw error;
     return null;
   }
 }
@@ -172,8 +195,11 @@ export function addWorkingState(root, env, result) {
     // diff.ignoreSubmodules=all: an untracked folder that holds a whole repository of its own (a lane's clone left in the
     // checkout) is added as one entry, and by default git then runs `git status` inside it for every pass (702 s of a 719 s
     // pass on Dec 9 2026, four nested Workshop clones); the repository's own state is not what this rescue saves.
-    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.', ...nested.map((path) => `:(exclude,literal)${path}`)], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28, timeout: GIT_CALL_LIMIT_MS });
-    if (added.error?.code === 'ETIMEDOUT') throw new Error(`git add -A timed out after ${GIT_CALL_LIMIT_MS / 1000} s and was stopped`);
+    const added = spawnSync('git', ['-C', root, '-c', 'diff.ignoreSubmodules=all', 'add', '-A', '--ignore-errors', '--', '.', ...nested.map((path) => `:(exclude,literal)${path}`)], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 28, timeout: callLimitMs(GIT_CALL_LIMIT_MS) });
+    if (added.error?.code === 'ETIMEDOUT') {
+      callLimitMs(GIT_CALL_LIMIT_MS);
+      throw new Error(`git add -A timed out after ${GIT_CALL_LIMIT_MS / 1000} s and was stopped`);
+    }
     if (added.status === 0) return;
     const lines = (added.stderr ?? '').split('\n').filter(Boolean);
     const vanished = lines.length > 0 && lines.every((line) => /^(fatal|error): unable to stat '/.test(line) || line === 'fatal: adding files failed');

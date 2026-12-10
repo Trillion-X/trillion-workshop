@@ -1,11 +1,16 @@
 """Connect a workflow stage's media readers to its Files content identities."""
 
+import collections
 import json
 import os
 import select
 import shutil
+import socket
 import subprocess
+import sys
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -17,6 +22,12 @@ class StreamFailure(RuntimeError):
 
 
 DENIED = "namespace_source_denied"
+
+# One /status call waits this long. A reader busy streaming ranges on a loaded computer answers late, not never, so a
+# call that timed out is asked again, with a growing pause, until the whole wait reaches STATUS_BUDGET_S.
+STATUS_TIMEOUT_S = 5
+STATUS_BUDGET_S = 60
+STDERR_TAIL_LINES = 20
 
 
 class ReadCapReached(Exception):
@@ -70,8 +81,9 @@ class FilesStreams:
         runner = self.job.get("stream_runner") or (
             Path(__file__).resolve().parents[2] / "live-namespace" / "do-work" / "files-stream.mjs")
         self.process = subprocess.Popen(
-            ["node", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            ["node", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
         )
+        self.watch(self.process)
         try:
             self.process.stdin.write(json.dumps({
                 "cli": os.path.realpath(executable), "invoked": os.path.basename(call[0]),
@@ -93,6 +105,18 @@ class FilesStreams:
         except Exception:
             self.__exit__()
             raise
+
+    def watch(self, process):
+        """Pass the reader's stderr on to this program's stderr as it comes, and keep its last lines, so a status call
+        that finds the reader gone can say how it ended."""
+        self.stderr_tail = collections.deque(maxlen=STDERR_TAIL_LINES)
+
+        def pass_on():
+            for line in process.stderr:
+                self.stderr_tail.append(line.rstrip("\n"))
+                print(line, end="", file=sys.stderr, flush=True)
+        self.stderr_reader = threading.Thread(target=pass_on, daemon=True)
+        self.stderr_reader.start()
 
     def refused_before_reading(self):
         """Ask for one byte of the first recording under the job's caller label. The stream refuses a label no lead has
@@ -143,6 +167,8 @@ class FilesStreams:
                 self.process.wait()
         finally:
             self.process.stdout.close()
+            self.stderr_reader.join(2)
+            self.process.stderr.close()
 
     def size(self, identity):
         """The recording's length in bytes, from the stream's answer to a one-byte read (its first block, which the
@@ -158,12 +184,48 @@ class FilesStreams:
     def source(self, path):
         return self.base + self.clips[path] if path in self.clips else path
 
-    def status(self, identity=None):
-        try:
-            with urllib.request.urlopen(self.base + "status" + ("/" + identity if identity else ""), timeout=5) as reply:
-                return json.load(reply)
-        except (OSError, ValueError) as error:
-            raise StreamFailure("The local Files stream reader stopped") from error
+    def status(self, identity=None, busy_waits=10):
+        """The stream's status. A stream that answers busy (503: the caller book every stream shares was locked) is asked
+        again, once a second, up to busy_waits times. A call that timed out is asked again until STATUS_BUDGET_S has
+        passed. A refused connection means the reader is gone, and the failure says how it ended and what it last wrote."""
+        url = self.base + "status" + ("/" + identity if identity else "")
+        began, pause = time.monotonic(), 1.0
+        while True:
+            try:
+                with urllib.request.urlopen(url, timeout=STATUS_TIMEOUT_S) as reply:
+                    return json.load(reply)
+            except json.JSONDecodeError as error:
+                raise StreamFailure(f"The local Files stream reader answered /status with text that is not JSON ({error})") from error
+            except urllib.error.HTTPError as error:
+                if error.code != 503:
+                    raise StreamFailure(f"The local Files stream reader answered {error.code}") from error
+                if not busy_waits:
+                    raise StreamFailure(f"The local Files stream reader stayed busy ({error.read()[:200]!r})") from error
+                busy_waits -= 1
+                time.sleep(1)
+            except (OSError, ValueError) as error:
+                reason = getattr(error, "reason", error)
+                if isinstance(reason, (socket.timeout, TimeoutError)):
+                    waited = time.monotonic() - began
+                    if waited + pause < STATUS_BUDGET_S:
+                        time.sleep(pause)
+                        pause = min(pause * 2, 16.0)
+                        continue
+                    raise StreamFailure(f"The local Files stream reader did not answer /status within {waited:.0f} s "
+                                        f"(each call waited {STATUS_TIMEOUT_S} s); {self.ended()}") from error
+                raise StreamFailure(f"The local Files stream reader stopped ({type(reason).__name__}: {reason}); "
+                                    f"{self.ended()}") from error
+
+    def ended(self):
+        """How the reader process stands now: its exit code and last stderr lines, or that it still runs."""
+        if self.process is None:
+            return "there is no reader process"
+        code = self.process.poll()
+        if code is None:
+            return "its process is still running"
+        self.stderr_reader.join(2)
+        tail = " | ".join(self.stderr_tail)
+        return f"its process ended with exit code {code}" + (f"; its last stderr: {tail}" if tail else "; it wrote nothing to stderr")
 
     def check(self, clip):
         """Fails when the recording had a read failure since the last check of it: one failed range fails the clip

@@ -16,7 +16,7 @@
  * --preview true renders the budget size (540 rows, at most 2 Mbps) instead of the edit's own size.
  * Output (stdout, JSON, last line): { result: { duration_seconds, width, height, has_audio, bytes, segments } }; a preview adds mbps, preview: true, render_seconds.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -158,6 +158,10 @@ export function previewEdl(edl, crf = PREVIEW_CRF) {
   const shown = previewEncode(width, height, crf);
   const encode = { ...edl.encode, ...shown };
   delete encode.resolution;
+  // The preview's rate is its crf's: the final's encoder and rate (a VideoToolbox encoder at a target_bitrate, which ignores a crf,
+  // and the bit depth only that encoder takes) are the final's, never the preview's. Dec 9 2026: a 35 s vertical edit naming
+  // h264_videotoolbox at 40M rendered its 540p preview at 17.76 Mbps twice and was refused.
+  for (const key of ['video_encoder', 'target_bitrate', 'bit_depth']) delete encode[key];
   const factor = shown.height / height;
   const out = { ...edl, encode };
   if (factor === 1) return out;
@@ -189,15 +193,38 @@ export function renderPreview(edl, output, options = {}) {
 }
 
 /** Render `edl` to `output` with video-compose (its pieces made in `workdir` when given) and return the measured result. */
-export function renderEdl(edl, output, { workdir } = {}) {
+export function renderEdl(edl, output, { workdir, cwd } = {}) {
   try {
-    execFileSync(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    // `cwd`: the folder an edit's relative names (a grade table inside a filter) are read from, as the player renders a segment.
+    execFileSync(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { ...(cwd ? { cwd } : {}), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     // Node's stack trace and version line close every crash, so the words kept are the lines that say what failed.
     const said = String(error.stderr || error.message).split('\n').filter(line => line.trim() && !/^\s+at |^Node\.js v|^\s*\^+\s*$/.test(line));
     throw new Error(`The edit could not be rendered: ${said.slice(-3).join(' ').slice(0, 2000)}`);
   }
   return { ...measureVideo(output), segments: edl?.spine?.segments?.length ?? 0 };
+}
+
+/**
+ * The same render with the event loop free. A caller that keeps a child running while it renders (the Files stream a version's
+ * recordings are read through, a database reader) must read that child's pipes: renderEdl blocks the loop in execFileSync, so
+ * a child that wrote more than a pipe holds (64 KB of stream log) stopped, and the render stopped waiting for its bytes with no
+ * error (Dec 9 2026: two renders of a version sat idle for 10 minutes after their first split).
+ */
+export function renderEdlAsync(edl, output, { workdir, cwd } = {}) {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [COMPOSE, '--edl', JSON.stringify(editWithItsOwnSize(edl)), '--out', output, ...(workdir ? ['--workdir', resolve(workdir)] : [])], { ...(cwd ? { cwd } : {}), stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.on('data', chunk => { said = (said + chunk).slice(-8000); });
+    child.on('error', fail);
+    child.on('close', code => {
+      if (code !== 0) {
+        const lines = said.split('\n').filter(line => line.trim() && !/^\s+at |^Node\.js v|^\s*\^+\s*$/.test(line));
+        return fail(new Error(`The edit could not be rendered: ${lines.slice(-3).join(' ').slice(0, 2000)}`));
+      }
+      try { done({ ...measureVideo(output), segments: edl?.spine?.segments?.length ?? 0 }); } catch (error) { fail(error); }
+    });
+  });
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {

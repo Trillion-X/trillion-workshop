@@ -11,7 +11,8 @@
  *    directly), with parameters ($1, $2), never text put into SQL. No second reader of the version layer is written here.
  * 2. Nothing is written. A ref with no version, or a version with no saved edit, is refused in words.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const SQL_HERE = fileURLToPath(new URL('../../run-sql-in-my-database/do-work/sql_here.py', import.meta.url));
@@ -21,35 +22,64 @@ const PIECE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const REF = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
 const DATABASE = /^[a-z0-9_]+$/;
 
-/** Rows of one statement, as the held connection answers them (each row an object). */
-export function askDatabase(database, sql, params) {
-  const run = spawnSync('python3', ['-I', SQL_HERE, '--request'], {
-    input: JSON.stringify({ database, sql, params }), encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000,
-  });
-  if (run.status !== 0) throw new Error(`The version layer could not be read from ${database}: ${(run.stderr || run.stdout).trim().split('\n')[0]}`);
-  return run.stdout.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+// One kept connection (sql_here.py --lines answers one request per line on a connection it keeps open), so the vault read and the
+// connect are paid once, not for every head.
+let reader = null;
+function reading() {
+  if (reader && reader.child.exitCode === null) return reader;
+  const child = spawn('python3', ['-I', SQL_HERE, '--lines'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const waiting = [];
+  let said = '';
+  child.stderr.on('data', chunk => { said = (said + chunk).slice(-1500); });
+  const lines = createInterface({ input: child.stdout });
+  lines.on('line', line => { if (line.trim().startsWith('{')) waiting.shift()?.resolve(JSON.parse(line)); });
+  child.on('exit', () => { while (waiting.length) waiting.shift().reject(new Error(`The version layer reader stopped: ${said.trim().split('\n').slice(-1)[0] ?? ''}`)); });
+  reader = { child, waiting };
+  return reader;
 }
 
+/** Rows of one statement, as the held connection answers them (each row an object). */
+export async function askDatabase(database, sql, params) {
+  const { child, waiting } = reading();
+  const answer = await new Promise((resolve, reject) => {
+    waiting.push({ resolve, reject });
+    // The player only reads: read_only runs the statement in a read-only session without a transaction around it (one round trip).
+    child.stdin.write(`${JSON.stringify({ database, sql, params, read_only: true })}\n`);
+  });
+  if (answer.error !== undefined) throw new Error(`The version layer could not be read from ${database}: ${answer.error}`);
+  const rows = answer.result?.rows ?? answer.result;
+  return Array.isArray(rows) ? rows : [];
+}
+
+/** Stop the kept connection. */
+export function stopReading() { reader?.child.kill(); reader = null; }
+
 /** The version a ref (or a version id) names for a piece, with its parent's saved edit. */
-export function readHead({ database, piece, ref = 'main' }, ask = askDatabase) {
+export async function readHead({ database, piece, ref = 'main' }, ask = askDatabase) {
   if (!DATABASE.test(database ?? '')) throw new Error('Name the database that keeps the piece (--database), a held database name such as ethos_for_who_runs_it.');
   if (!PIECE.test(piece ?? '')) throw new Error('Name the piece (--piece PIECE_ID, the part after project_folder:).');
   const thing = `project_folder:${piece}`;
+  // One statement reads the version, its saved edit and its parent's saved edit. The version's file map is large (432 KB for a
+  // piece with 80 versions), so it is not read here: readFiles(names) reads only the entries the edit names, once the edit is known.
+  const columns = "v.id, v.generation, v.parents, v.content->'files'->>$3 as edit_identity, p.content->'files'->>$3 as parent_edit";
   let rows;
   if (VERSION_ID.test(ref)) {
-    rows = ask(database, 'select id, generation, parents, content->\'files\' as files from versions where id = $1 and thing = $2', [ref, thing]);
+    rows = await ask(database, `select ${columns} from versions v left join versions p on p.id = v.parents[1] where v.id = $1 and v.thing = $2`, [ref, thing, EDIT_PATH]);
   } else if (REF.test(ref)) {
-    rows = ask(database, 'select v.id, v.generation, v.parents, v.content->\'files\' as files from versions v join ref_heads h on h.head = v.id and h.thing = v.thing where h.thing = $1 and h.ref = $2', [thing, ref]);
+    rows = await ask(database, `select ${columns} from ref_heads h join versions v on v.id = h.head and v.thing = h.thing left join versions p on p.id = v.parents[1] where h.thing = $1 and h.ref = $2`, [thing, ref, EDIT_PATH]);
   } else throw new Error(`${ref} is neither a ref name nor a version id (1f: and 64 hex digits).`);
   if (rows.length === 0) throw new Error(`${thing} has no version at ${ref}.`);
   const row = rows[0];
-  const editIdentity = row.files?.[EDIT_PATH];
+  const editIdentity = row.edit_identity;
   if (!VERSION_ID.test(editIdentity ?? '')) throw new Error(`The version ${row.id} of ${thing} holds no saved edit at ${EDIT_PATH}.`);
   const parent = row.parents?.[0] ?? null;
-  let parentEditIdentity = null;
-  if (parent) {
-    const found = ask(database, 'select content->\'files\'->>$2 as edit from versions where id = $1', [parent, EDIT_PATH]);
-    parentEditIdentity = VERSION_ID.test(found[0]?.edit ?? '') ? found[0].edit : null;
-  }
-  return { thing, ref, head: row.id, generation: Number(row.generation), parent, files: row.files, editIdentity, parentEditIdentity };
+  const parentEditIdentity = VERSION_ID.test(row.parent_edit ?? '') ? row.parent_edit : null;
+  /** The entries of this version's file map under these names (a name the version does not hold is absent). */
+  const readFiles = async names => {
+    const wanted = [...new Set(names)].filter(name => typeof name === 'string' && name);
+    if (wanted.length === 0) return {};
+    const entries = await ask(database, 'select f.key, f.value from versions v, jsonb_each_text(v.content->\'files\') f where v.id = $1 and v.thing = $2 and f.key = any($3)', [row.id, thing, wanted]);
+    return Object.fromEntries(entries.map(entry => [entry.key, entry.value]));
+  };
+  return { thing, ref, head: row.id, generation: Number(row.generation), parent, readFiles, editIdentity, parentEditIdentity };
 }

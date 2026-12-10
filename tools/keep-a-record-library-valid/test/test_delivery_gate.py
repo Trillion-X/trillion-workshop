@@ -464,7 +464,7 @@ class Gate(Base):
             {'type': 'unlisted_type', 'id': 'f', 'label': 'a label', 'side': 'right', 'font': 'x.ttf'}])
         _, strings, _, unresolved = dg.option_words(self.store, self.piece, lane, 'c9m01-r1-1')
         self.assertEqual(unresolved, [])
-        self.assertEqual(strings, ['shown label', 'line one', 'line two', 'inserted', 'T', 'Made-up protein, the label', 'cap', 'src', 'a label'])
+        self.assertEqual(strings, ['inserted', 'line one', 'line two', 'Made-up protein, the label', 'T', 'cap', 'src', 'shown label', 'a label'])
 
     def test_a_pick_replaced_by_a_later_pick_of_the_same_moment_is_superseded_not_an_offender(self):
         lane = self.in_craft(self.lane([{'type': 'pause', 'at': 0.0}]))

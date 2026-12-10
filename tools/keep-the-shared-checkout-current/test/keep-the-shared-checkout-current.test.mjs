@@ -2,10 +2,10 @@ import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { historyVersions, keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
+import { historyVersions, keepCurrent, workingFingerprint } from '../do-work/keep-the-shared-checkout-current.mjs';
 
 const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@localhost'];
 const git = (cwd, args) => execFileSync('git', [...IDENTITY, '-C', cwd, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } }).trim();
@@ -303,6 +303,22 @@ test('a reader that stops reading the output line does not make the finished pas
   assert.equal(read(env, 'late.txt'), 'late\n');
 });
 
+test('a pass whose working state is the one the last pass saw still writes a tracked path missing from disk', () => {
+  const env = setup();
+  const first = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(first.outcome, 'ran');
+  rmSync(join(env.shared, 'b.txt'));
+  // The last pass's record now says what the working state is with b.txt missing: the pass must not call that current.
+  const stateFile = join(env.shared, '.git', 'keep-the-shared-checkout-current.json');
+  const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+  state.seen.working = workingFingerprint(env.shared);
+  writeFileSync(stateFile, JSON.stringify(state));
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.notEqual(result.outcome, 'current');
+  assert.equal(read(env, 'b.txt'), 'b one\n');
+  assert.equal(git(env.shared, ['status', '--porcelain']), '');
+});
+
 test('paths that need no history are written before the history is read', () => {
   // Dec 9 2026: the first full history read ran 18 minutes at load 44 while 35 paths that needed none of it waited.
   const env = setup();
@@ -496,4 +512,36 @@ test('a pass still moves HEAD in a shared checkout that has the git-level ref gu
   assert.equal(result.behind_after, 0);
   assert.equal(read(env, 'a.txt'), 'a origin\n');
   assert.throws(() => git(env.shared, ['reset', '-q', '--mixed', 'HEAD~1']), /refused/);
+});
+
+test('a pass past its time limit stops with the outcome stopped, and the next pass moves the checkout', () => {
+  const env = setup();
+  publish(env, { 'b.txt': 'b origin\n' }, 'change b');
+  const stopped = keepCurrent(env.shared, { now: LATER(), limitMs: 0 });
+  assert.equal(stopped.outcome, 'stopped');
+  assert.match(stopped.why, /pass limit of 600 s passed/);
+  assert.equal(read(env, 'b.txt'), 'b one\n');
+  const next = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(next.outcome, 'ran');
+  assert.equal(read(env, 'b.txt'), 'b origin\n');
+});
+
+test('a git that never answers ends the process inside its limit, with exit code 0 and the outcome stopped', () => {
+  const env = setup();
+  publish(env, { 'b.txt': 'b origin\n' }, 'change b');
+  // A git that sleeps when asked for origin's main and is the real git for everything else.
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const fakes = join(env.base, 'fakes');
+  mkdirSync(fakes, { recursive: true });
+  writeFileSync(join(fakes, 'git'), `#!/bin/sh\ncase "$*" in *ls-remote*) exec sleep 60;; esac\nexec ${realGit} "$@"\n`);
+  chmodSync(join(fakes, 'git'), 0o755);
+  const tool = new URL('../do-work/keep-the-shared-checkout-current.mjs', import.meta.url).pathname;
+  const started = Date.now();
+  const run = spawnSync(process.execPath, ['--no-warnings', tool, '--root', env.shared, '--limit-seconds', '2'], { env: { PATH: `${fakes}:${process.env.PATH}`, HOME: process.env.HOME }, encoding: 'utf8', timeout: 30_000 });
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(Date.now() - started < 20_000, 'the process ended inside its limit');
+  const answer = JSON.parse(run.stdout.split('\n')[0]);
+  assert.equal(answer.outcome, 'stopped');
+  assert.match(answer.why, /pass limit/);
+  assert.equal(read(env, 'b.txt'), 'b one\n');
 });

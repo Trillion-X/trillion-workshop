@@ -10,7 +10,8 @@
  * NON-NEGOTIABLE INVARIANTS:
  * 1. Sources are named as the person's editor will find them for xmeml (absolute paths on their computer); nothing here
  *    opens a source, so the timeline can be made where the recordings are not.
- * 2. `otio` and `edl_json` write a source's name and identity, and its path only with --with-paths.
+ * 2. `otio` and `edl_json` write a source's name and identity, and its path only with --with-paths. `otio` also writes each
+ *    layer (overlays, narration, music) it can place; a layer whose length only a probe gives needs --source-metadata.
  * 3. What the file keeps and what it could not carry are returned (`retained`, `limitations`), never hidden.
  *
  * Usage: node export-editor-timeline.mjs (--edl JSON | --edit FILE.json [--root DIR]) --title TEXT --output FILE
@@ -32,8 +33,10 @@ export function exportTimeline({ format = 'xmeml', title, edl, sourceMetadata = 
     const { xml, support } = exportXmeml({ title, edl, sourceMetadata });
     return { text: xml, result: { format, sequence: support.sequence, retained: support.retained, limitations: support.limitations } };
   }
-  const { text, support } = exportEditList({ title, edl, format, withPaths });
-  return { text, result: { format, sequence: { duration_frames: support.frames, seconds: support.seconds, cuts: support.cuts }, retained: ['source-cuts', 'cut-times'], limitations: support.limitations } };
+  const { text, support } = exportEditList({ title, edl, format, withPaths, sourceMetadata });
+  const kept = support.layers ?? { music: 0, narration: 0, overlays: 0 };
+  const retained = ['source-cuts', 'cut-times', ...(kept.overlays ? ['overlay-placements'] : []), ...(kept.narration ? ['narration-placements'] : []), ...(kept.music ? ['music-track'] : [])];
+  return { text, result: { format, sequence: { duration_frames: support.frames, seconds: support.seconds, cuts: support.cuts }, retained, limitations: support.limitations } };
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {

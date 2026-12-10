@@ -43,7 +43,11 @@ test('the rows run on the person\'s computer with the change-a-folder grant, wit
     assert.equal(row.invoke.may_reach, undefined);
     assert.deepEqual(row.invoke.run.at(-1), { fill: { from: 'task', field: 'grants.change-a-folder.folder' } });
   }
-  assert.deepEqual(rows[1].input_schema.properties.edits.items, rows[0].input_schema, 'each edit is the one-piece request');
+  // The grant is the run's, named once under input.computer (cc49fbde3), never per edit: each edit is the one-piece request
+  // without it, and both rows take the same grant.
+  const { computer, ...onePiece } = rows[0].input_schema.properties;
+  assert.deepEqual(rows[1].input_schema.properties.edits.items, { ...rows[0].input_schema, properties: onePiece }, 'each edit is the one-piece request');
+  assert.deepEqual(rows[1].input_schema.properties.computer, computer, 'both rows take the same change-a-folder grant');
 });
 
 test('a run changes only the one run of text and reports the sizes', t => {

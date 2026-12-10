@@ -9,6 +9,9 @@ import math
 import os
 from pathlib import Path
 import subprocess
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['HF_HUB_DISABLE_IMPLICIT_TOKEN'] = '1'
@@ -40,7 +43,7 @@ def run():
     frames_dir, masks_dir, previews_dir = [root/name for name in ['source-frames','masks','preview']]
     for folder in [frames_dir, masks_dir, previews_dir]:
         folder.mkdir()
-    subprocess.run(['ffmpeg','-v','error','-ss',str(args.start),'-i',args.video,'-t',str(args.end-args.start),'-vf',f'fps={args.fps},scale=720:720:force_original_aspect_ratio=decrease','-start_number','0',str(frames_dir/'%05d.png')],check=True)
+    subprocess.run([FFMPEG,'-v','error','-ss',str(args.start),'-i',args.video,'-t',str(args.end-args.start),'-vf',f'fps={args.fps},scale=720:720:force_original_aspect_ratio=decrease','-start_number','0',str(frames_dir/'%05d.png')],check=True)
     import torch
     import numpy as np
     from PIL import Image
@@ -68,7 +71,7 @@ def run():
                 counts[index]=int((mask>0).sum())
     if len(counts) != len(frames) or not counts.get(selected):
         raise ValueError('No object was found at the selected points. Choose another point or add a point inside the object.')
-    subprocess.run(['ffmpeg','-v','error','-framerate',str(args.fps),'-i',str(masks_dir/'%05d.png'),'-c:v','ffv1','-pix_fmt','gray',str(root/'mask.mkv')],check=True)
+    subprocess.run([FFMPEG,'-v','error','-framerate',str(args.fps),'-i',str(masks_dir/'%05d.png'),'-c:v','ffv1','-pix_fmt','gray',str(root/'mask.mkv')],check=True)
     result={'start':args.start,'end':args.end,'fps':args.fps,'frames':len(frames),'width':width,'height':height,'selected_frame':selected,'pixels':[counts[i] for i in range(len(frames))],'model':args.model}
     (root/'result.json').write_text(json.dumps(result))
     # Only disposable frames created by this invocation are removed.

@@ -31,6 +31,7 @@
             "out"
           ],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["start-a-program","change-a-folder"],"properties":{"start-a-program":{"type":"object","description":"Start one program from this computer's list of programs it may start, for this tool, with the folders that program is given.","required":[],"properties":{}},"change-a-folder":{"type":"object","description":"Read, add, change and remove the files in one folder you choose.","required":["folder"],"properties":{"folder":{"type":"string","description":"An existing folder, by its full path"}}}}},
             "mode": {
               "enum": [
                 "window",
@@ -227,7 +228,9 @@
                   "read-data"
                 ],
                 "at": "/opt/settings"
-              }
+              },
+              {"package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity"},
+              {"packages": ["node_modules/@noble/hashes"], "paths": ["LICENSE", "package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes"}
             ]
           }
         },

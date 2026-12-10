@@ -13,6 +13,7 @@
           "additionalProperties": false,
           "required": ["step", "scratch"],
           "properties": {
+            "computer": {"type":"object","description":"The capabilities this tool needs, each named with what the person grants it. The engine runs this tool only for the person's own run, and only when every capability is named here.","required":["use-this-computer-as-you"],"properties":{"use-this-computer-as-you":{"type":"object","description":"Run a program the way it runs when you start it yourself: it reads, changes, starts and reaches what you can, with your home folder and your programs. Because it can reach anything you can, it is never handed one of your held keys.","required":[],"properties":{}}}},
             "step": { "enum": ["plan", "build", "verify"] },
             "scratch": { "type": "string", "description": "An absolute folder for builds (one folder per commit and the lock)." },
             "repository": { "type": "string", "description": "plan and build: the absolute path of a local clone of the engine repository whose origin is its shared remote." },
@@ -76,7 +77,7 @@
             ]
           }
         },
-        "result_selector": "$.result",
+        "result_selector": "$",
         "needs": { "expected_seconds": 600, "network_egress": true },
         "maker": "maker:build-a-linux-engine-archive",
         "licence_class": "licence:maker-own",

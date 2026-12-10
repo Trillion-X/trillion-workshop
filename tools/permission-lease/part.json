@@ -4,6 +4,7 @@
   ],
   "public": [
     "read-data/capability-permission.ts",
+    "read-data/hold-reason.ts",
     "show/CapabilityPermissionPrompt.tsx"
   ]
 }

@@ -6,34 +6,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -388,34 +372,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -788,34 +756,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -1147,34 +1099,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -1529,34 +1465,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -1929,34 +1849,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -2288,34 +2192,18 @@
     {
       "payload": {
         "uses_tools": [
-          "trillion-workshop/account-session",
-          "trillion-workshop/addressed-marks",
-          "trillion-workshop/arrange-screens-in-panes",
           "trillion-workshop/browse-and-upload-my-files",
           "trillion-workshop/browse-public-page",
-          "trillion-workshop/command-the-trading-agent-and-its-cockpit",
           "trillion-workshop/content-identity",
-          "trillion-workshop/decide-when-things-show",
           "trillion-workshop/file-content-renderer",
-          "trillion-workshop/formula-engine",
-          "trillion-workshop/graph-canvas",
-          "trillion-workshop/guided-overlay",
-          "trillion-workshop/headless-browser",
           "trillion-workshop/keep-lists-of-rows",
-          "trillion-workshop/local-files",
-          "trillion-workshop/make-screen-layouts-and-controls",
-          "trillion-workshop/organize-the-sidebar",
           "trillion-workshop/permission-lease",
           "trillion-workshop/records-door",
           "trillion-workshop/refuse-requests-to-private-addresses",
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/screen-arrangement",
-          "trillion-workshop/screen-look",
-          "trillion-workshop/screens",
           "trillion-workshop/show-any-file-as-itself",
-          "trillion-workshop/sidebar",
           "trillion-workshop/social-posts",
-          "trillion-workshop/turn-frames-into-slides",
           "trillion-workshop/ui",
           "trillion-workshop/watch-my-sources",
           "trillion-workshop/workflows"
@@ -2481,6 +2369,381 @@
             "held": {},
             "replies": [],
             "shape_read_at": "2026-11-19"
+          }
+        ]
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/file-content-renderer",
+          "trillion-workshop/keep-lists-of-rows",
+          "trillion-workshop/permission-lease",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/show-any-file-as-itself",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/ui",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/workflows"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:show-my-trading-center",
+        "label": "Show my Trading Center",
+        "job": "Show my trading agents: each one's account value, today's change and goal, why it held, the signals it weighed and what it holds, from my trading pursuit's own database",
+        "description": "Reads the newest cycle each trading agent kept in trading_agent_cycles (read-data/trading-center.sql) of the trading pursuit's own database, through the held connection named by credential_name, and answers agents (value, change, goal, buying power, positions, open orders, orders placed, momentum gate, why it held), signals (symbol, momentum, Buy or Hold) and positions (holding, quantity, value), each with its count. The parts screen of the same id (part.json) draws it with the shared parts. Nothing is written, sent to a broker or kept.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "credential_name"
+          ],
+          "properties": {
+            "credential_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The held name of the trading database connection string, such as trading_for_who_runs_it-connection."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "agents",
+            "signals",
+            "positions",
+            "agent_count",
+            "signal_count",
+            "position_count"
+          ],
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "signals": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "positions": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "agent_count": {
+              "type": "integer"
+            },
+            "signal_count": {
+              "type": "integer"
+            },
+            "position_count": {
+              "type": "integer"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/trading",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/trading/read-data/show-my-trading-center.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "trading",
+                "paths": [
+                  "read-data/show-my-trading-center.mjs",
+                  "read-data/account-board.ts"
+                ],
+                "at": "/opt/trading"
+              },
+              {
+                "package": "permission-lease",
+                "paths": [
+                  "read-data/hold-reason.ts"
+                ],
+                "at": "/opt/permission-lease"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "packages": [
+                  "pg"
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "pg-connection-string"
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "pg-pool"
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "pg-protocol"
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "pg-types"
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "pg-int8"
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "postgres-array"
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "postgres-bytea"
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "postgres-date"
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "postgres-interval"
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "xtend"
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "pgpass"
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "split2"
+                ],
+                "at": "/opt/node_modules/split2"
+              }
+            ]
+          },
+          "packages": {
+            "pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 3,
+              "only_when": {
+                "input": "credential_name",
+                "present": true
+              }
+            }
+          ]
+        },
+        "status": "active",
+        "result_selector": "$",
+        "needs": {
+          "expected_seconds": 10,
+          "memory_mb": 256
+        },
+        "maker": "maker:trading",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "The Bitfield Trading Center panel (bitfield-packages, its investment-command package), moved off the retired runtime onto a parts screen and a read of the pursuit's own database (dec8-f7, Dec 10 2026)."
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "a PostgreSQL database the person's computer reaches through the run's proxy, holding trading_agent_cycles (read-data/trading-center.sql)",
+            "proved_on": null
           }
         ]
       }

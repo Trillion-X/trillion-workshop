@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "make_one_piece_checks_hands_the_clarity_parts_to_the_render_check",
+  "why": "The render check judges each part of a cut (tool:check-a-rendered-video serves-about: whether slowed stretches, freezes and marks serve what the part is about, and whether things shown at once are told apart; grade_rule:every-edit-serves-what-its-part-is-about and grade_rule:every-part-is-demonstrably-clear) only from the spec's clarity parts with their spine segments, and the content pipeline handed it none, so it found an empty set (Dec 9 2026). The edit and film steps now name each part's segments and keep the clarity answer beside the cut; the checks steps put it and the cut's edit into the spec the render check reads.",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "54a65b4f809c3e7468b388f661d272a9f9637d1b6839d1fefea7599b9d59ed39",
+      "corrected_step_sha256": "05443c1972a0a5c981bbf1b668d9b7d2639b8b8148daac92a49119dc2acbd3d7",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are;",
+          "text_after": "so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; that spec also carries clarity (the parts of the piece folder's cuts/clarity/<the same name>.json, each with about, segments and techniques) and composition_edit (the cut's edit.json), so the render check's serves-about judges whether each part's slowed stretches, freezes and marks serve what the part is about and whether things shown at once are told apart, and a serves or told-apart FAIL is a failed check;"
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "e120ef7c24389619afa99adade6b4888541e5ec247d755f35017f6c61daa1a0d",
+      "corrected_step_sha256": "b1f8933d208dbae01fc809463310b1ee5b9efc459afbf4d145436a560abb8479",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are;",
+          "text_after": "so the checklist's render check reads the very spec checks#measure read and knows where the cut's joins are; that spec also carries clarity (the parts of the piece folder's cuts/clarity/<the same name>.json, each with about, segments and techniques) and composition_edit (the cut's edit.json), so the render check's serves-about judges whether each part's slowed stretches, freezes and marks serve what the part is about and whether things shown at once are told apart, and a serves or told-apart FAIL is a failed check;"
+        }
+      ]
+    }
+  ]
+}

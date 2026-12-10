@@ -13,6 +13,9 @@ bytes is here); a path is used as given.
 Last line: {"result": {...}} or {"error": "..."}.
 """
 import argparse, json, subprocess, sys, time
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 NAMES = ["nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_elbow", "r_elbow",
          "l_wrist", "r_wrist", "l_hip", "r_hip", "l_knee", "r_knee", "l_ankle", "r_ankle"]
@@ -53,7 +56,7 @@ def main():
     w = int(round(sw * h / sh / 2) * 2)
     sx, sy = sw / w, sh / h
     model = YOLO(a.checkpoint)
-    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.video, "-vf", f"scale={w}:{h}", "-f", "rawvideo",
+    dec = subprocess.Popen([FFMPEG, "-v", "error", "-i", a.video, "-vf", f"scale={w}:{h}", "-f", "rawvideo",
                             "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
     frames, batch, n, prev = [], [], 0, None
     t0 = time.time()

@@ -15,6 +15,9 @@ from PIL import Image
 from overlay import events, look, stage
 from overlay.build import OPEN_END, Build
 from overlay.lock import render_lock, wait_while  # noqa: F401  (the entry takes the lock from here)
+import sys
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[3] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 def sound_events(sounds, library, trim):
@@ -71,7 +74,7 @@ def render(spec, stills=None):
     """spec: the spec object. Returns the answer: what was written."""
     events.bind(Build)
     stage.W, stage.H = spec.get('canvas', (stage.W, stage.H))  # a still slide (a carousel's 1080x1350) draws on its own canvas
-    b = Build(spec)
+    b = Build(spec, stills=bool(stills))
     b.build()
     out = look.FOLDERS['out']
     os.makedirs(out, exist_ok=True)
@@ -127,11 +130,11 @@ def render(spec, stills=None):
     answer = {'id': spec['id'], 'frames': b.n_frames, 'duration_s': round(dur, 4), 'overlay': ov}
     if labels:
         graph = ';'.join(chains) + ';' + ''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:dropout_transition=0,volume={snd["stem_gain_db"]}dB,apad=whole_len={int(round(dur * 48000))},atrim=0:{dur:.4f}[out]'
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', wav], check=True)
+        subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y'] + inputs + ['-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s24le', wav], check=True)
         answer['sound'] = wav
         if v and len(labels) > 1:  # effects alone, for measuring them against the voices
             g2 = ';'.join(chains[1:]) + ';' + ''.join(labels[1:]) + f'amix=inputs={len(labels) - 1}:normalize=0:dropout_transition=0,volume={snd["stem_gain_db"]}dB,apad=whole_len={int(round(dur * 48000))},atrim=0:{dur:.4f}[out]'
-            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y'] + inputs[2:] + ['-filter_complex', shift_inputs(g2), '-map', '[out]', '-c:a', 'pcm_s24le',
+            subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-y'] + inputs[2:] + ['-filter_complex', shift_inputs(g2), '-map', '[out]', '-c:a', 'pcm_s24le',
                             os.path.join(out, 'sfx-only.wav')], check=True)
             answer['sfx_only'] = os.path.join(out, 'sfx-only.wav')
     # an element carried off by tear_exit (or slide_out) keeps being a box while it moves: one box per frame from its exit to the frame it

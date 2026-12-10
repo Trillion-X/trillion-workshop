@@ -188,6 +188,10 @@ test('an arbitrary command, native context, source revision or wrong row baselin
 
 test('canonical apply and hold bytes remain identical to their reviewed source objects', () => {
   const blob = file => { const b = readFileSync(new URL(file, import.meta.url)); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
-  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'a50cdbdd69f2109636ab3ca87bbd0122314dde3e');
+  // Reviewed Dec 9 2026 (dec8-e1b): b6cdbe6cd and 072a19fbe changed only the program's own command-line run (the Workshop
+  // folder from the program's path, ancestry and archives from kept bare copies under the repository cache) and added the
+  // exports workshopRootOf, keptWorkshopRepository and archiveOfCommit; applyARow and every seam the contained owner calls are
+  // unchanged.
+  assert.equal(blob('../do-work/apply-a-computer-row.mjs'), 'fec8e3944196ab9ffb7f19735777765ce98763d5');
   assert.equal(blob('../do-work/hold-a-computer-row.mjs'), '365a8ed86fb2c9bd492dc052aa50080522ca5464');
 });

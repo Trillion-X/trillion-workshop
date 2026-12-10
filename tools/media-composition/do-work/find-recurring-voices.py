@@ -18,6 +18,8 @@ import kaldi_native_fbank as knf
 import numpy as np
 import onnxruntime as ort
 import webrtcvad
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 
 MODEL = "/opt/models/campplus-voice/campplus_cn_en_common_200k.onnx"
@@ -57,7 +59,7 @@ def unit(values: object) -> np.ndarray | None:
 
 
 def audio_from(url: str, seconds: int) -> np.ndarray:
-    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", url, "-vn", "-ac", "1", "-ar", str(RATE), "-t", str(seconds), "-f", "s16le", "pipe:1"]
+    command = [FFMPEG, "-hide_banner", "-loglevel", "error", "-i", url, "-vn", "-ac", "1", "-ar", str(RATE), "-t", str(seconds), "-f", "s16le", "pipe:1"]
     run = subprocess.run(command, capture_output=True, timeout=max(90, seconds * 2), check=False)
     if run.returncode:
         raise ValueError(f"Could not read this file's sound: {run.stderr.decode(errors='replace')[-250:]}")

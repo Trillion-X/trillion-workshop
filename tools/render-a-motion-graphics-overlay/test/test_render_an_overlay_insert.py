@@ -98,9 +98,14 @@ class Insert(unittest.TestCase):
             frames = math.ceil(dur * FPS)
             self.assertEqual((got['id'], got['frames']), ('made-up-shot', frames))
             folder = os.path.join(out, 'made-up-shot')
-            self.assertEqual(sorted(os.listdir(folder)), sorted(f'made-up-shot-{n}' for n in (
+            made = sorted(os.listdir(folder))
+            records = [name for name in made if name.endswith('.made-from.json')]
+            self.assertEqual(sorted(set(made) - set(records)), sorted(f'made-up-shot-{n}' for n in (
                 'overlay-prores4444.mov', 'narrator.wav', 'sfx-music.wav', 'plate-slog3-prores422hq.mov', 'plate-graded-prores422hq.mov',
                 'preview.mp4', 'timeline.json')), 'every file, and no scratch plate frame left behind')
+            # each file ffmpeg wrote carries its made-from record, written by the ffmpeg runner, beside it
+            self.assertIn('made-up-shot-narrator.wav.made-from.json', records)
+            self.assertTrue(all(name[:-len('.made-from.json')] in made for name in records), records)
             ov = probe(got['overlay'], count=True)
             self.assertEqual((ov['codec_name'], ov['pix_fmt'][:4], ov['width'], ov['height'], int(ov['nb_read_frames'])), ('prores', 'yuva', 640, 360, frames))
             plate = probe(got['plate'], count=True)

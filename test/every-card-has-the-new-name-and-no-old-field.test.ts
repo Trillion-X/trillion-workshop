@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { CARD, OLD_CARD, oldCardIn, oldFieldsOf, placesOf, root, tools } from '../test-helpers/tool-rows.mjs';
+import { CARD, OLD_CARD, oldCardIn, oldFieldsOf, folders, placesOf, root, tools } from '../test-helpers/tool-rows.mjs';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Payload = { [key: string]: Json };
@@ -34,7 +34,8 @@ function filesNamed(folder: string, name: string, out: string[] = []): string[] 
   return out;
 }
 
-const toolFolders = readdirSync(tools, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+// The tracked tool folders (test-helpers/tool-rows.mjs): an untracked folder beside them, such as tools/.wrangler, is no tool.
+const toolFolders = folders;
 const cards = toolFolders.filter(folder => existsSync(join(tools, folder, CARD)));
 
 /** One line for each field of one place that is missing its type or holds an old name. */

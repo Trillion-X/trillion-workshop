@@ -34,6 +34,9 @@
           "placement:small-container",
           "placement:hosted-sites",
           "placement:this-worker",
+          "placement:this-account",
+          "placement:held-values",
+          "placement:your-browser",
           "placement:your-computer"
         ],
         "serve_source_link": false,

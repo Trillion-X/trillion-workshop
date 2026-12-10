@@ -48,6 +48,8 @@ import sys
 import tempfile
 import time
 from fractions import Fraction
+sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
+from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'settings' / 'read-data'))
 from settings import request_settings  # noqa: E402
@@ -157,7 +159,7 @@ def frame(ident, t, out):
         with open(sparse, 'r+b') as f:
             f.seek(int(key['pos']))
             f.write(read_range(ident, int(key['pos']), int(key['size']), tmp))
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', key['pts_time'], '-i', sparse, '-frames:v', '1',
+        subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', key['pts_time'], '-i', sparse, '-frames:v', '1',
                         '-vf', 'scale=960:-2', out], check=True)
     print(f'{ident} frame at {key["pts_time"]} s (keyframe at or before {t}): {int(key["size"]) / 1e6:.2f} MB -> {out}')
     return {'mode': 'frame', 'identity': ident, 'frame_at': float(key['pts_time']), 'asked_at': t, 'packet_bytes': int(key['size']), 'out': out}
@@ -187,7 +189,7 @@ def window(ident, start, end, out):
             for pos, size in ranges:
                 f.seek(pos)
                 f.write(read_range(ident, pos, size, tmp))
-        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-to', f'{end:.2f}',
+        subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-to', f'{end:.2f}',
                         '-vn', '-i', sparse, '-map', '0:a:0', '-af', f'adelay={round(start * 1000)}:all=1',
                         '-ac', '1', '-ar', '48000', out], check=True)
     fetched = sum(size for _, size in ranges)
@@ -282,7 +284,7 @@ def video_window(ident, start, end, out, max_bytes):
         # compressed packets to an independent movie and prove every packet
         # agrees with the source index and stored bytes before decoding.
         packet_movie = str(pathlib.Path(tmp) / "packets.mp4")
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error',
+        subprocess.run([FFMPEG, '-nostdin', '-v', 'error',
                         '-fflags', '+noparse+nofillin', '-analyzeduration', '0',
                         '-probesize', '32', '-copyts', '-ss', f'{pts[first]:.9f}',
                         '-i', sparse, '-map', '0:v:0', '-c:v', 'copy',
@@ -324,7 +326,7 @@ def video_window(ident, start, end, out, max_bytes):
         try:
             # Encode the proven grid without changing its rate. Verify the
             # decoded pixels as well as the frame timestamps, independently.
-            cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+            cmd = [FFMPEG, '-nostdin', '-v', 'error', '-xerror',
                    '-err_detect', 'explode', '-copyts', '-i', packet_movie,
                    '-map', '0:v:0', '-an', '-sn', '-dn',
                    '-map_metadata', '-1', '-map_chapters', '-1', '-vf', trim,
@@ -333,7 +335,7 @@ def video_window(ident, start, end, out, max_bytes):
                    '-movflags', '+faststart', '-y', str(partial)]
             subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=180)
             def frame_hashes(path, extra):
-                proc = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror',
+                proc = subprocess.run([FFMPEG, '-nostdin', '-v', 'error', '-xerror',
                                        '-err_detect', 'explode', *extra[:1],
                                        '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn',
                                        *extra[1:], '-fps_mode', 'passthrough',
