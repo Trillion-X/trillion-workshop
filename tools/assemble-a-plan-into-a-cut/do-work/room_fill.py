@@ -121,18 +121,8 @@ def stretches(levels: list[float], step: float, spoken: list[tuple[float, float]
 
 def words_of_folder(folder: str | None) -> dict[str, list[tuple[float, float]]]:
     """{recording identity: [(start, end)] of its saved words, in its own seconds} for each <clip>.words.json in `folder` that names
-    its recording (source), read by the cutter's own reader; {} for no folder"""
-    if not folder:
-        return {}
-    out: dict[str, list[tuple[float, float]]] = {}
-    for path in sorted(Path(folder).glob('*.words.json')):
-        clip = path.name[:-len('.words.json')]
-        try:
-            source = spans.source_for(clip, {}, folder)
-        except KeyError:
-            continue  # a words file that names no recording (a made voice's) holds no recording's room
-        out.setdefault(source, []).extend((float(w['start']), float(w['end'])) for w in spans.clip_words(clip, folder))
-    return {identity: sorted(said) for identity, said in out.items()}
+    its recording (source), read by the cutter's own reader (spans.recording_words); {} for no folder"""
+    return {identity: [(float(w['start']), float(w['end'])) for w in said] for identity, said in spans.recording_words(folder).items()}
 
 
 def fill(found: list[tuple[float, float, float]], seconds: float, join_s: float) -> list[tuple[float, float, float, float]]:
