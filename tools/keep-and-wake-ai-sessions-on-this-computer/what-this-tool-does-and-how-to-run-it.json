@@ -101,8 +101,8 @@
             },
             "reviewed_definition_hashes": {
               "type": "array",
-              "minItems": 4,
-              "maxItems": 4,
+              "minItems": 3,
+              "maxItems": 3,
               "uniqueItems": true,
               "items": {
                 "type": "string",
