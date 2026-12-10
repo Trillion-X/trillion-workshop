@@ -323,6 +323,23 @@ def checked_frame_grid(video, metadata):
     return grid
 
 
+def checked_pose_frames(track, person, source_grid):
+    """Check the exact selected pose grid before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "read-data"))
+    from same_time_pose import validate_pose_track_grid
+
+    try:
+        frames, _ = validate_pose_track_grid(
+            track, person["track_id"], expected_frames=source_grid["frames"],
+            expected_fps=source_grid["fps"],
+            size=(source_grid["width"], source_grid["height"]),
+            tolerance=FRAME_GRID_TOLERANCE_S)
+    except (ValueError, TypeError, KeyError) as error:
+        raise Refusal(f"source pose grid is invalid: {error}") from error
+    return frames
+
+
 def check_encoded_grid(video, source_grid, expected_metadata):
     """Check the private candidate before it can become the output file."""
     metadata = probe(video)
@@ -441,6 +458,7 @@ def run(request):
     started = time.time()
     fw, fh, rate, nframes = probe(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
+    pose_frames = checked_pose_frames(track, person, source_grid)
     frames = decode(source, work / "source-frames")
     if len(frames) != nframes:
         raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
@@ -448,7 +466,7 @@ def run(request):
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
 
-    by_index = {f["i"]: f["kp"] for f in person["frames"]}
+    by_index = {f["i"]: f["kp"] for f in pose_frames}
     min_conf = float(s.get("min_confidence", 0.3))
     boxes = [person_box(by_index[i], min_conf, s["box_margin"]) if i in by_index else None for i in range(n)]
     if sum(b is not None for b in boxes) < n * 0.8:

@@ -57,6 +57,16 @@ def _frames(track, track_id, expected_frames, expected_fps, size, tolerance):
     return frames, times
 
 
+def validate_pose_track_grid(track, track_id, *, expected_frames, expected_fps, size, tolerance):
+    """Share the strict measured-grid contract with appearance-only producers.
+
+    Refusing incomplete, duplicated or shifted tracks before model execution
+    avoids drawing a pose at a different source frame. The existing comparator
+    continues to use the same underlying checks.
+    """
+    return _frames(track, track_id, expected_frames, expected_fps, size, tolerance)
+
+
 def _add_frame(ranges, index):
     """Compact, inclusive frame-index ranges for the existing visual reviewer."""
     if ranges and ranges[-1][1] == index - 1:
