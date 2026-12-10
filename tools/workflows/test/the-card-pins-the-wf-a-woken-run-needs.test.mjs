@@ -1,0 +1,42 @@
+// The wf a run the engine wakes runs is the one tool:run-a-workflow's card pins (invoke.programs.wf.fetch), fetched for the
+// computer's system, never the wf placed beside the engine. Dec 9 2026, 4:44 AM CST: the mover took Elestio to a commit whose card
+// pinned wf 0123d2f, older than the wf that records a woken run's work place and tool pins (trillion-x PRs 68 and 71, in 1d7cf5c),
+// and every run after it left wf_runs.workshop_tree empty while the row of the computer still named 1d7cf5c (T18-12, 21 hours).
+// A pin that says one thing for one system and another for the next, or that is older than the wf that holds the recorder, is
+// refused here before it reaches a computer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const card = JSON.parse(readFileSync(resolve(here, '..', 'what-this-tool-does-and-how-to-run-it.json'), 'utf8'));
+const run = card.records.map(record => record.payload).find(payload => payload?.id === 'tool:run-a-workflow');
+const wf = run.invoke.programs.wf;
+const SYSTEMS = ['linux-x86_64', 'macos-aarch64'];
+// The wf commit that records a woken run's work place and tool pins in its wf_runs row (trillion-x PR 71, whose merge holds PR 68).
+const RECORDS_A_WOKEN_RUN_FROM = '1d7cf5cea6ee7e3ce7c44430e948b7c007d4b741';
+
+test('the card asks the engine to hand a woken run the Workshop tree and the installed store', () => {
+  assert.deepEqual(run.invoke.source_tree, { env: 'WF_WORKSHOP_PLACE' });
+  assert.deepEqual(run.invoke.installed_store, { env: 'WF_INSTALLED_ARTEFACTS' });
+});
+
+test('each system the engine is released for has one pinned wf, and every system pins the same wf commit', () => {
+  const pinned = SYSTEMS.map(system => ({ system, ...wf.fetch[system] }));
+  for (const pin of pinned) {
+    assert.match(pin.version, /^0\.1\.0-main-[0-9a-f]{7}$/, `${pin.system} names the commit its wf was built from`);
+    assert.match(pin.blake3, /^[0-9a-f]{64}$/, `${pin.system} pins the BLAKE3 of the file`);
+    assert.equal(pin.executable, 'wf');
+    for (const address of [pin.url, pin.checked_against]) assert.match(address, /^https:\/\/[^/]+\//, `${pin.system} names its addresses over https`);
+  }
+  assert.equal(new Set(pinned.map(pin => pin.version)).size, 1, 'one wf commit for every system: a woken run behaves the same on each');
+});
+
+test('the pinned wf is not older than the wf that records a woken run\'s work place and tool pins', { skip: !process.env.WF_SOURCE_CHECKOUT || !existsSync(process.env.WF_SOURCE_CHECKOUT) }, () => {
+  const commit = wf.fetch[SYSTEMS[0]].version.split('-').at(-1);
+  const holds = () => { try { execFileSync('git', ['-C', process.env.WF_SOURCE_CHECKOUT, 'merge-base', '--is-ancestor', RECORDS_A_WOKEN_RUN_FROM, commit], { stdio: 'ignore' }); return true; } catch { return false; } };
+  assert.ok(holds(), `wf ${commit} does not hold ${RECORDS_A_WOKEN_RUN_FROM.slice(0, 7)}: a run it wakes would leave wf_runs.workshop_tree empty`);
+});
