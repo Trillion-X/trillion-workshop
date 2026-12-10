@@ -353,6 +353,16 @@ adds `work_place` to its closed schema: `wf` hands the request's work place in e
 names none, so the schema had refused every start. Applies once with the same
 `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
 
+`final-words-are-computed-make-one-piece-edit.json`, `final-words-are-computed-make-one-piece-checks.json` and
+`final-words-are-computed-make-one-piece-checks-fix-once.json` (2026-12-09, `changes` form): `edit#continue` runs the render
+check's `final-words-match-the-outline` on each made cut with `--script` (the piece's accepted script lines) and `--words`
+(tool:time-words-in-a-recording on the final mix), and a review reads that diff, never judging words by ear; `checks`,
+`checks#again` and `checks#recheck` take that check's verdict from the measure, every differing word counting, and answer a
+mishearing by timing the words again. Why: Brian, 9:12 PM CST, the v30 forehand cut said "drag" for "the racket tip drags" and
+passed a review that read the word timer's output ("how do we have a part of the system already that made this shit
+impossible"); grade_rule:final-words-match-the-outline-is-computed. Applied to trillion_x_pursuits_for_who_runs_it at 10:29 PM
+CST with read_back true.
+
 `edit-continue-cites-the-persons-words-for-each-part` (workflow:make-one-piece-edit `edit#continue`, Dec 9 2026): the
 operations file carries `said` {person, rows [{id, by, at, words, parts}]}, the person's own correction and review rows read
 from their store, and every op carries `cites` [{row, words}] quoting a row of `said` that records the op's part;
