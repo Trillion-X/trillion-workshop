@@ -17,7 +17,7 @@ program or broader execution authority.
 | `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
 | `read-data/units.ts` | paths and rule patterns, `chooseRule` (kind, then `*`, then the shape default), `units` (content to unit map), identities, shard layout |
 | `read-data/ways.ts` | `mergeContent` (the N-way fold over a base and any number of sides), the ways (`map`, `sequence`, `set`, `lines`, `atomic`, `sum`, `precedence`, `derive`, `tool:<id>`), `together`, `fanIn`/`mergeByFanIn` (`max_parents`) |
-| `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road |
+| `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road; run directly, it reads and keeps `1f:` bytes through the person's Files (`filesHooks`: live-namespace's whole-file reader and direct sender), and reads a transaction's answer under `rows` (the engine) or `statements` (the local reader) |
 | `read-data/history.ts` | version ids, the version graph (ancestors, best common ancestors), ref sources and globs, resolutions, unit diffs |
 | `read-data/names.json` | every ref prefix, default ref, rule row kind and meaning the operations use (DATA, so the source names no ref and no kind) |
 | `what-this-tool-does-and-how-to-run-it.json` | the tool card: input and output of every op |
