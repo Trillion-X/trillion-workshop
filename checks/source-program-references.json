@@ -34,7 +34,8 @@
         "tools/add-a-tool-to-a-project/test/compatible-dependencies.test.ts",
         "test/source-program-uses.test.mjs",
         "tools/add-a-tool-to-a-project/test/manifest-closure.test.ts",
-        "test/pinned-files.test.mjs"
+        "test/pinned-files.test.mjs",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/selected-source-closure.test.ts"
       ],
       "seconds": 300
     },
