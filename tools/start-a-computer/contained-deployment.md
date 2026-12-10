@@ -105,3 +105,14 @@ The tests exercise real Git bundles and immutable-byte failures, canonical dry-r
 Native acceptance proceeds through the five `contract`/sample-capable rows as appropriate, an actual standalone source preparation, `plan` for proposed edits, and `inspect` of the already-running engine. It does not require applying the completed release again. Source registration remains with the existing source owner and its exact expected-current checks; this adapter neither places source nor changes native account permissions.
 
 The canonical apply and hold bytes are checked against their reviewed Git blobs in the tests. Installation on an older approved Workshop copy must compare the runtime closure and transplant only the exact required reviewed files. It must preserve unrelated newer local source and dependencies.
+
+## Each contained card's package closure is the one the engine lays (Dec 9 2026, dec8-e1b)
+
+The engine lays a row from the Workshop's `package-files.json`, which `test-helpers/write-package-files.mjs` makes from what each
+row's files import; `test/contained-cards.test.mjs` holds each contained card's `package_files` equal to that entry, so a closure
+that grows is reviewed in the card. `tool:prepare-a-computer-renderer` lays only the three files its program runs
+(`do-work/prepare-contained-source.mjs`, `do-work/contained-source.mjs`, `read-data/contained-renderers.json`), not the whole
+`do-work` folder, whose other programs had grown its closure by nine packages it never loads. The four cards that lay `do-work`
+whole now list the packages the folder reaches since Dec 9 (`running-programs` through `move-a-workshop-place.mjs`,
+`browse-and-upload-my-files` through `records-door/read-data/whole-file.mjs`, and the run-sql files). `test/contained-owner.test.mjs`
+pins the reviewed bytes of `apply-a-computer-row.mjs` as of b6cdbe6cd and 072a19fbe.

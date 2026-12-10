@@ -797,8 +797,9 @@
               {
                 "package": "start-a-computer",
                 "paths": [
-                  "do-work",
-                  "read-data"
+                  "do-work/prepare-contained-source.mjs",
+                  "do-work/contained-source.mjs",
+                  "read-data/contained-renderers.json"
                 ],
                 "at": "/opt/start-a-computer"
               },
@@ -1412,6 +1413,44 @@
                   "."
                 ],
                 "at": "/opt/node_modules/split2"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/run-sql.mjs",
+                  "package.json",
+                  "read-data/page-words-door.json",
+                  "read-data/role-recipes.json",
+                  "read-data/sql-here.json",
+                  "read-data/time-limits.json",
+                  "what-this-tool-does-and-how-to-run-it.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/serve-sql-calls.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
               }
             ]
           },
@@ -1955,6 +1994,31 @@
                   "one-look-rules.json"
                 ],
                 "at": "/opt/screen-look"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
               }
             ]
           },
@@ -2315,6 +2379,31 @@
                   "one-look-rules.json"
                 ],
                 "at": "/opt/screen-look"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
               }
             ]
           },
@@ -2654,6 +2743,79 @@
                   "do-work/through-the-run-proxy.mjs"
                 ],
                 "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "administer-a-rented-host",
+                "paths": [
+                  "do-work/administration-arguments.mjs"
+                ],
+                "at": "/opt/administer-a-rented-host"
+              },
+              {
+                "package": "move-the-public-door",
+                "paths": [
+                  "do-work/portable-dns-cutover.mjs"
+                ],
+                "at": "/opt/move-the-public-door"
+              },
+              {
+                "package": "page-critic",
+                "paths": [
+                  "do-work/gate-page-words.mjs",
+                  "do-work/judge-words.mjs",
+                  "on-this-computer/gate-page-words.mjs",
+                  "read-data/page-words.json"
+                ],
+                "at": "/opt/page-critic"
+              },
+              {
+                "package": "process-session",
+                "paths": [
+                  "do-work/computer-cache-folder.mjs"
+                ],
+                "at": "/opt/process-session"
+              },
+              {
+                "package": "reach-a-computer-with-no-open-incoming-port",
+                "paths": [
+                  "do-work/carry-a-computer.mjs"
+                ],
+                "at": "/opt/reach-a-computer-with-no-open-incoming-port"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/byte-pages.mjs",
+                  "read-data/large-file.json",
+                  "read-data/raw-pieces.mjs",
+                  "read-data/records-door.mjs",
+                  "read-data/settled-write.mjs"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/sql-reader.mjs",
+                  "read-data/sql-here.json"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "running-programs",
+                "paths": [
+                  "read-data/process-snapshot.mjs",
+                  "read-data/running-programs.json"
+                ],
+                "at": "/opt/running-programs"
+              },
+              {
+                "package": "screen-look",
+                "paths": [
+                  "do-work/check-one-look.mjs",
+                  "one-look-rules.json"
+                ],
+                "at": "/opt/screen-look"
               }
             ]
           },

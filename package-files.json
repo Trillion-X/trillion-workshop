@@ -3564,6 +3564,13 @@
     "read-data/running-programs.json"
    ],
    "at": "/opt/running-programs"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:apply-a-pair-state-message": [
@@ -45531,8 +45538,9 @@
   {
    "package": "start-a-computer",
    "paths": [
-    "do-work",
-    "read-data"
+    "do-work/prepare-contained-source.mjs",
+    "do-work/contained-source.mjs",
+    "read-data/contained-renderers.json"
    ],
    "at": "/opt/start-a-computer"
   },
@@ -45558,80 +45566,6 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
-  },
-  {
-   "package": "administer-a-rented-host",
-   "paths": [
-    "do-work/administration-arguments.mjs"
-   ],
-   "at": "/opt/administer-a-rented-host"
-  },
-  {
-   "package": "move-the-public-door",
-   "paths": [
-    "do-work/portable-dns-cutover.mjs"
-   ],
-   "at": "/opt/move-the-public-door"
-  },
-  {
-   "package": "page-critic",
-   "paths": [
-    "do-work/gate-page-words.mjs",
-    "do-work/judge-words.mjs",
-    "on-this-computer/gate-page-words.mjs",
-    "read-data/page-words.json"
-   ],
-   "at": "/opt/page-critic"
-  },
-  {
-   "package": "process-session",
-   "paths": [
-    "do-work/computer-cache-folder.mjs"
-   ],
-   "at": "/opt/process-session"
-  },
-  {
-   "package": "reach-a-computer-with-no-open-incoming-port",
-   "paths": [
-    "do-work/carry-a-computer.mjs"
-   ],
-   "at": "/opt/reach-a-computer-with-no-open-incoming-port"
-  },
-  {
-   "package": "records-door",
-   "paths": [
-    "read-data/byte-pages.mjs",
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs",
-    "read-data/records-door.mjs",
-    "read-data/settled-write.mjs"
-   ],
-   "at": "/opt/records-door"
-  },
-  {
-   "package": "run-sql-in-my-database",
-   "paths": [
-    "do-work/sql-reader.mjs",
-    "do-work/through-the-run-proxy.mjs",
-    "read-data/sql-here.json"
-   ],
-   "at": "/opt/run-sql-in-my-database"
-  },
-  {
-   "package": "running-programs",
-   "paths": [
-    "read-data/process-snapshot.mjs",
-    "read-data/running-programs.json"
-   ],
-   "at": "/opt/running-programs"
-  },
-  {
-   "package": "screen-look",
-   "paths": [
-    "do-work/check-one-look.mjs",
-    "one-look-rules.json"
-   ],
-   "at": "/opt/screen-look"
   }
  ],
  "tool:prepare-a-corrected-cut-revision": [],
