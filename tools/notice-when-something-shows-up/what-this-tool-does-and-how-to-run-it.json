@@ -740,6 +740,28 @@
             }
           },
           {
+            "id": "keep-noticing-a-repository-main-line",
+            "on": {
+              "running": {}
+            },
+            "budget": {
+              "steps": 2,
+              "wall_ms": 600000
+            },
+            "retry": {
+              "attempts": 64,
+              "factor": 2,
+              "first_ms": 30000,
+              "most_ms": 600000
+            },
+            "input": {
+              "programs": {
+                "git": {}
+              },
+              "waiters": []
+            }
+          },
+          {
             "id": "replay-main-line-edge-cases",
             "on": {
               "running": {}
