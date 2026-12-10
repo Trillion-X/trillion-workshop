@@ -979,7 +979,7 @@ function refuseBriefShowing({ edlPath, workshop, limits }) {
  * every revision carried it on). Each such row is replaced in place by the rows that lay it again; files named relative to the edit
  * are read from this process's folder, as the renderer reads them. Returns what was laid again ([] when no row loops).
  */
-function relayLoopedRoom(edl) {
+export function relayLoopedRoom(edl) {
   const rows = edl.audio_graph?.narration ?? [];
   if (!rows.some(row => /aloop=/.test(row.audio_filters ?? ''))) return [];
   const program = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assemble-a-plan-into-a-cut', 'do-work', 'room_fill.py');

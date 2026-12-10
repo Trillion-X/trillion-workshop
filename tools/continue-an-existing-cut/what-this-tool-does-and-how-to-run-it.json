@@ -318,6 +318,86 @@
           "source": "do-work/prepare-compiled-checkpoint.mjs; do-work/compiled_checkpoint.py; test/test_compiled_checkpoint.py covers timing/audio preservation, source mapping, dependency drift, path containment and keep-only refusal"
         }
       }
+    },
+    {
+      "id": "package::continue-an-existing-cut::tool::merge-edits-by-replaying-their-plans",
+      "address": "package::continue-an-existing-cut::tool::merge-edits-by-replaying-their-plans",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/content-identity",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/assemble-a-plan-into-a-cut"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:merge-edits-by-replaying-their-plans",
+        "label": "Merge edits by replaying their plans",
+        "status": "active",
+        "job": "Merge an edit several branches changed at once by replaying every branch plan onto the edit they started from, as the derive unit of a merge rule",
+        "description": "The derive unit of merge-changes-from-branches for an edit kept at <folder>/edit.json in a file map: it reads the base edit and every plan at <folder>/plans/<ref>.json whose base is that edit from Files, checks the plans against each other (two naming the same span, row, overlay or field; a removal or split renumbering a row another names; two adding to the end of one list; a change of the cut's length before a time another places something at), applies them in ref-name order and in reverse order with continue-an-existing-cut's own operations, and answers a conflict with its reason when any check fails or the two orders differ. Otherwise it keeps the edit in Files and answers its identity.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "content"
+          ],
+          "properties": {
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The kind of thing merged"
+            },
+            "path": {
+              "type": "string",
+              "description": "The edit's place in the content, a file of a file map: files[\"<folder>/edit.json\"]"
+            },
+            "together": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The unit's together paths, as the merge hands them"
+            },
+            "content": {
+              "type": "object",
+              "description": "The merged content; the edit's place holds the base edit's identity"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "result {value: the merged edit's Files identity} or {conflict: the reason}. Work and replay.json (the plans, order, both-order check and changes) are written under replayed/ in the current folder."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "run": "node tools/continue-an-existing-cut/do-work/replay-plans.mjs",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "needs": [
+            "node 22 or later",
+            "the person's Files reached through their account command (live-namespace kept-bytes-on-this-computer.mjs)",
+            "every file the plans name, on this computer"
+          ],
+          "say": "Named by a merge_rule unit {\"way\": \"derive\", \"tool\": \"tool:merge-edits-by-replaying-their-plans\"} on an edit file; merge-changes-from-branches runs it here with the derive input on stdin. Run it from the folder the edit's relative files are read from."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:continue-an-existing-cut",
+        "provenance": {
+          "source": "do-work/replay-plans.mjs; test/replay-plans.test.mjs exercises the both-order replay, each kind of clash and the derive call over Files"
+        }
+      }
     }
   ]
 }
