@@ -142,6 +142,33 @@ test('a screen\'s route_prefix address is answered by its prefix page, after the
   assert.equal((text.match(/^\t\tnot file \{$/gm) ?? []).length, 2, 'a page the path names exactly is never rewritten to a prefix page');
 });
 
+// dec8-e2, Dec 9 2026: a signed-in browser's page at the front door reaches the person's own engine. The browser holds only its
+// session cookie: Caddy asks the sign-in's loopback listener for the person's pass first and puts it on the request to the engine.
+const SIGNED_IN = 'tools/keep-an-engine-on-a-computer/caddy-route-engine-signed-in-pages.caddy';
+const signedIn = { ...single, engine_routes: [ENGINE, SIGNED_IN], engine_signed_in_paths: ['/pages/*'], signed_in_pass_door: '127.0.0.1:8798', signed_in_pass_path: '/session/pass' };
+
+test('a signed-in page path asks the sign-in listener for the pass, then goes to the engine pool with it', async () => {
+  const file = await siteFile(signedIn);
+  assert.match(file.text, /^	@engine_signed_in \{\n\t\tmethod GET HEAD\n\t\tpath \/pages\/\*\n\t\}\n\thandle @engine_signed_in \{\n\t\tforward_auth 127\.0\.0\.1:8798 \{\n\t\t\turi \/session\/pass\n\t\t\tcopy_headers Authorization\n\t\t\}\n\t\treverse_proxy 127\.0\.0\.1:7199 127\.0\.0\.1:7198 \{/m);
+  assert.ok(file.text.indexOf('@engine_signed_in') < file.text.indexOf('respond "Not found" 404'), 'before the catch-all');
+  for (const field of ['engine_signed_in_paths', 'signed_in_pass_door', 'signed_in_pass_path']) {
+    const { [field]: _, ...without } = signedIn;
+    await assert.rejects(siteFile(without), new RegExp(`caddy-route-engine-signed-in-pages\\.caddy needs ${field}`));
+  }
+});
+
+test('Caddy reads the signed-in page route: the pass check runs before the engine is asked', { skip: spawnSync('caddy', ['version']).status !== 0 && 'caddy is not installed' }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'signed-in-pages-'));
+  const path = join(folder, 'Caddyfile');
+  writeFileSync(path, (await siteFile(signedIn)).text);
+  const adapted = spawnSync('caddy', ['adapt', '--config', path, '--adapter', 'caddyfile'], { encoding: 'utf8' });
+  assert.equal(adapted.status, 0, adapted.stderr);
+  const routes = JSON.stringify(JSON.parse(adapted.stdout));
+  const pass = routes.indexOf('"uri":"/session/pass"'), engine = routes.indexOf('"dial":"127.0.0.1:7199"', pass);
+  assert.ok(pass > 0 && engine > pass, 'the pass is asked first, then the engine');
+  assert.match(routes, /"Authorization":\["\{http\.reverse_proxy\.header\.Authorization\}"\]/, 'the pass the sign-in answered is the one the engine gets');
+});
+
 test('a routes slot the site leaves empty is no line at all; a missing field or an unknown site file is refused', async () => {
   const { engine_paths, ...noPaths } = single;
   await assert.rejects(siteFile(noPaths), /caddy-route-engine\.caddy needs engine_paths/);

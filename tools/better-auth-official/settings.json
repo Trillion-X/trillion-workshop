@@ -46,6 +46,8 @@
     "pass_path": "/api-key/pass",
     "pass_seconds": 300,
     "pass_audience": "http://localhost:8792/api-key/pass",
+    "session_pass_path": "/session/pass",
+    "_session_pass_why": "A browser that opens a page at this computer's front door holds only its session cookie (no pass leaves the server: /token stays off), so the front door asks session_pass_path on this inner listener with the browser's own headers (Caddy forward_auth, keep-an-engine-on-a-computer caddy-route-engine-signed-in-pages.caddy) and passes the request on to the person's engine with the pass it answers in Authorization; no session is 401, given to the browser.",
     "_pass_why": "A call made with a key that the gateway carries on to a person's own computer goes with a pass in the key's place (pass_path, asked on this inner listener only), so the key never leaves the computer that checked it and every computer checks the pass by signature. 300 s: the gateway asks again near its end, and a revoked key stops at the gateway's key check (its issuer row's api_keys.cache_seconds) before the pass outlives it by more than this."
   },
   "credential_standing": {
