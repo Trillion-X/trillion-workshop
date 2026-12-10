@@ -229,7 +229,7 @@ export async function loadHead({ database, piece, ref, cache }, reads = { readHe
     // they are touched as played, and kept while a page holds the head.
     used: [...(prepared.files_used ?? []), ...[...files.values()].filter(path => path.startsWith(cache))],
     captionProxiesMade,
-    stop: () => stream?.stop(),
+    stop: () => { if (!stream?.shared) stream?.stop(); },
   };
 }
 
@@ -238,7 +238,18 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
   rmSync(join(cache, 'heads'), { recursive: true, force: true });
-  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, reads);
+  // One Files stream for the player: the first head opens it, every later head names its new recordings to it, so a head no longer
+  // pays to start a stream (2 to 9 s) and the recordings the pages already read stay served.
+  let streaming = Promise.resolve(null);
+  const streamOf = (identities, label) => {
+    streaming = streaming.catch(() => null).then(async have => {
+      if (have && (have.alive?.() ?? true)) { have.admit?.(identities); return have; }
+      return (reads?.startStream ?? startStream)(identities, label);
+    });
+    return streaming.then(open => ({ address: open.address, stop() {}, shared: true }));
+  };
+  const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
+  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, readers);
   let loading = 0;
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
@@ -411,7 +422,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       response.end(JSON.stringify({ error: error.message }));
     }
   });
-  server.on('close', () => listener?.stop());
+  server.on('close', () => { listener?.stop(); streaming.then(open => open?.stop(), () => {}); });
   return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
 }
 
