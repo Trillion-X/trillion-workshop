@@ -5,20 +5,12 @@
 // notice, take, finish and ack, the store's largest writer on 2026-10-08. A kept run still keeps everything.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { fileURLToPath } from 'node:url';
-import { importSource } from '../test-helpers/import-source-for-tests.mjs';
-
-// The current agent owner imports Workshop TypeScript. Bundle the actual owners in memory because Node cannot
-// strip types from packages in node_modules; keep all three exports in one bundle so they share module state.
-const root = fileURLToPath(new URL('..', import.meta.url));
-const owner = path => JSON.stringify(fileURLToPath(import.meta.resolve(`trillion-workshop/tools/${path}`)));
-const owners = await build({ absWorkingDir: root, stdin: { resolveDir: root, contents: `
-  export { makeAgents } from ${owner('shared-code/src/agents.mjs')};
-  export { agentStoreForTests } from ${owner('shared-code/test/agent-store-for-tests.mjs')};
-  export { runOnAgent } from ${owner('hand-off-jobs-between-agents/src/agent-tool-runs.mjs')};
-` }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { makeAgents, agentStoreForTests, runOnAgent } = await importSource(owners.outputFiles[0].text);
+// The current owners, imported as they are: one module graph, so the three share module state. (They were bundled in
+// memory while they imported TypeScript Node could not strip; a bundle names one import.meta.url for every file, and the
+// timed-action engine's wasm, read beside its own file since b4ba6863a, could not be found from it.)
+import { makeAgents } from 'trillion-workshop/tools/shared-code/src/agents.mjs';
+import { agentStoreForTests } from 'trillion-workshop/tools/shared-code/test/agent-store-for-tests.mjs';
+import { runOnAgent } from 'trillion-workshop/tools/hand-off-jobs-between-agents/src/agent-tool-runs.mjs';
 
 function account({ live = true } = {}) {
   const store = agentStoreForTests();
