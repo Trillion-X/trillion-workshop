@@ -333,7 +333,13 @@ test('one footage row makes one request file, zero jobs when it is already timed
     assert.equal(made.jobs, 1);
     assert.equal(made.request, join(root, ID(3).slice(3, 19), 'request.json'));
     assert.deepEqual(JSON.parse(readFileSync(made.request, 'utf8')), { cli: 'x', computer: 'a-pin', state: join(root, ID(3).slice(3, 19)),
-      jobs: [{ identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' }], keep: { a_db: ROWS }, videos_at_once: 1 });
+      jobs: [{ identity: ID(3), name: 'C0001.MP4', owner_db: 'a_db' }], keep: { a_db: ROWS }, videos_at_once: 1,
+      caller: `transcribe:${ID(3).slice(3)}` });
+    const retry = await requestOneRecording(input, { sql: sqlWith(false) });
+    const next = await requestOneRecording({ ...input, footage: { ...footage, identity: ID(4) } }, { sql: sqlWith(false) });
+    const callerOf = ({ request }) => JSON.parse(readFileSync(request, 'utf8')).caller;
+    assert.equal(callerOf(retry), callerOf(made), 'retrying the same recording keeps its Files accounting');
+    assert.notEqual(callerOf(next), callerOf(made), 'another recording has its own Files accounting');
     assert.deepEqual([asked[0].database, asked[0].then], ['a_db', 'rollback'], 'the lookup writes nothing');
     assert.deepEqual(await requestOneRecording(input, { sql: sqlWith(true) }), { request: '', jobs: 0 });
     await assert.rejects(requestOneRecording({ ...input, owner_keep_shape: null }, { sql: sqlWith(false) }), /names no segment shape for a_db/);

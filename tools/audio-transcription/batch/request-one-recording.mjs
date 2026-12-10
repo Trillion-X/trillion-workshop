@@ -88,7 +88,10 @@ export async function requestOneRecording(input, deps = {}) {
   const state = join(root, job.identity.slice(3, 19));
   mkdirSync(state, { recursive: true });
   const request = join(state, 'request.json');
-  writeFileSync(request, `${JSON.stringify({ cli, ...(computer ? { computer } : {}), state, jobs: [job], keep: { [job.owner_db]: shape }, videos_at_once: 1 }, null, 2)}\n`);
+  // Files keeps a caller's charges across runs. Keep retries of this recording on the
+  // same label, apart from other recordings and batches that set their own read cap.
+  const caller = `transcribe:${job.identity.slice(3)}`;
+  writeFileSync(request, `${JSON.stringify({ cli, ...(computer ? { computer } : {}), state, jobs: [job], keep: { [job.owner_db]: shape }, videos_at_once: 1, caller }, null, 2)}\n`);
   return { request, jobs: 1 };
 }
 

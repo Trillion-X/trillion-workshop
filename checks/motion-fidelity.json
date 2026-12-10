@@ -9,6 +9,16 @@
       "seconds": 120
     },
     {
+      "id": "dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 900
+    },
+    {
       "id": "character-transform-model-free",
       "run": [
         "python3",
@@ -58,16 +68,6 @@
         "test_pull_window.py"
       ],
       "seconds": 300
-    },
-    {
-      "id": "dependencies",
-      "run": [
-        "npm",
-        "ci",
-        "--no-audit",
-        "--no-fund"
-      ],
-      "seconds": 900
     },
     {
       "id": "provenance-canonical",

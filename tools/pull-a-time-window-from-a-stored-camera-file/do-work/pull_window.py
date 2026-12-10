@@ -99,8 +99,12 @@ class Reader:
             if self.max_bytes is not None and self.bytes_requested + length > self.max_bytes:
                 raise Refusal('read budget would be exceeded before fetching another range')
             self.bytes_requested += length
+            # A successful marker must refer to this attempt, never an earlier range.
+            pathlib.Path(out).unlink(missing_ok=True)
             run = subprocess.run([word.format(**fill) for word in self.spec['argv']], cwd=self.cwd, env=self.env, capture_output=True, text=True)
             if run.returncode == 0 and self.marker in run.stdout:
+                if not pathlib.Path(out).is_file():
+                    raise Refusal('storage reader reported success without writing a fresh range')
                 data = pathlib.Path(out).read_bytes()
                 if self.max_bytes is not None and len(data) != length:
                     raise Refusal('storage reader returned a short or oversized range')

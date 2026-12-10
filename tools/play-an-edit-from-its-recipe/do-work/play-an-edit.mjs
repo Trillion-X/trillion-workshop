@@ -367,7 +367,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
   // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
   const ask = hearing.ask ?? askDatabase;
-  const exporter = reads?.exporter ?? workflowExporter();
+  const exporter = reads?.exporter ?? workflowExporter({ database, piece });
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
   // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
@@ -438,8 +438,9 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       } else if (url.pathname === '/export.json') {
         const run = url.searchParams.get('run') ?? '';
         if (!/^[0-9]+-[0-9]+-[A-Za-z0-9_.-]+$/.test(run)) { response.writeHead(400, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ error: 'run is the id of an export run' })); return; }
+        const status = await exporter.status(run);
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(await exporter.status(run)));
+        response.end(JSON.stringify(status));
       } else if (url.pathname === '/events') {
         const line = lineOf(refOf(url));
         await stateOf(refOf(url));
@@ -467,7 +468,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.end();
       }
     } catch (error) {
-      response.writeHead(500, { 'Content-Type': 'application/json' });
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify({ error: error.message }));
     }
   });

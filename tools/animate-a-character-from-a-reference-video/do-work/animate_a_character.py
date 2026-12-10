@@ -53,7 +53,7 @@ import sys
 import time
 from pathlib import Path
 sys.path.insert(1, str(__import__('pathlib').Path(__file__).resolve().parents[2] / 'content-identity' / 'read-data'))
-from made_from import FFMPEG  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
+from made_from import FFMPEG, made_from_of  # noqa: E402  the one way to run ffmpeg: it records what each file it writes was made from
 
 DEFAULTS = {
     "steps": 30,
@@ -323,6 +323,23 @@ def checked_frame_grid(video, metadata):
     return grid
 
 
+def checked_pose_frames(track, person, source_grid):
+    """Check the exact selected pose grid before decoding or model work."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent /
+                           "track-and-compare-movement" / "read-data"))
+    from same_time_pose import validate_pose_track_grid
+
+    try:
+        frames, _ = validate_pose_track_grid(
+            track, person["track_id"], expected_frames=source_grid["frames"],
+            expected_fps=source_grid["fps"],
+            size=(source_grid["width"], source_grid["height"]),
+            tolerance=FRAME_GRID_TOLERANCE_S)
+    except (ValueError, TypeError, KeyError) as error:
+        raise Refusal(f"source pose grid is invalid: {error}") from error
+    return frames
+
+
 def check_encoded_grid(video, source_grid, expected_metadata):
     """Check the private candidate before it can become the output file."""
     metadata = probe(video)
@@ -349,6 +366,9 @@ def encode(folder, rate, out, *, verify=None):
     """Encode privately, then publish the new local file without replacing an existing path."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    sidecar = made_from_of(out)
+    if sidecar.exists() or sidecar.is_symlink():
+        raise Refusal("output provenance already exists; choose a new output path")
     # FFmpeg -n alone can exit successfully when a destination already exists.
     # A same-directory temporary file plus an exclusive hard link makes a late
     # collision an explicit refusal even on those FFmpeg builds.
@@ -358,12 +378,24 @@ def encode(folder, rate, out, *, verify=None):
         subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", rate, "-i", str(folder / "%05d.png"),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-r", rate, name], check=True)
         evidence = verify(Path(name)) if verify is not None else None
+        receipt = made_from_of(name)
+        if not receipt.is_file():
+            raise Refusal("encoded candidate has no made-from receipt")
         try:
             os.link(name, out)
         except FileExistsError:
             raise Refusal("output already exists; choose a new output path")
+        try:
+            # The receipt is bound to bytes, not the temporary output name.
+            # Keep the original encoder receipt rather than inventing one later.
+            os.link(receipt, sidecar)
+        except OSError as error:
+            if out.exists() and os.path.samefile(name, out):
+                out.unlink()
+            raise Refusal("could not retain output provenance; choose a new output path") from error
         return evidence
     finally:
+        made_from_of(name).unlink(missing_ok=True)
         Path(name).unlink(missing_ok=True)
 
 
@@ -436,11 +468,14 @@ def run(request):
             raise Refusal(f"{key} not found: {request[key]}")
     if out.exists() or out.is_symlink():
         raise Refusal("output already exists; keep the original and derivatives and choose a new output path")
+    if made_from_of(out).exists() or made_from_of(out).is_symlink():
+        raise Refusal("output provenance already exists; choose a new output path")
     track = read_bound_pose(source, request["pose_track"])
     person = pick_track(track, request.get("track_id"))
     started = time.time()
     fw, fh, rate, nframes = probe(source)
     source_grid = checked_frame_grid(source, (fw, fh, rate, nframes))
+    pose_frames = checked_pose_frames(track, person, source_grid)
     frames = decode(source, work / "source-frames")
     if len(frames) != nframes:
         raise Refusal(f"decoded {len(frames)} frames but the stream says {nframes}")
@@ -448,7 +483,7 @@ def run(request):
         frames = frames[: int(s["max_frames"])]
     n = len(frames)
 
-    by_index = {f["i"]: f["kp"] for f in person["frames"]}
+    by_index = {f["i"]: f["kp"] for f in pose_frames}
     min_conf = float(s.get("min_confidence", 0.3))
     boxes = [person_box(by_index[i], min_conf, s["box_margin"]) if i in by_index else None for i in range(n)]
     if sum(b is not None for b in boxes) < n * 0.8:

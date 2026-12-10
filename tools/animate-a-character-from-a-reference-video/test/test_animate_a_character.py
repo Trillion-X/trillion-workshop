@@ -198,6 +198,7 @@ class CharacterTransformTests(unittest.TestCase):
             def encode_fixture(argv, **kwargs):
                 self.assertNotEqual(Path(argv[-1]), out)
                 Path(argv[-1]).write_bytes(b"new derivative")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
                 out.write_bytes(b"concurrent derivative")
 
             with patch.object(a.subprocess, "run", side_effect=encode_fixture):
@@ -206,10 +207,13 @@ class CharacterTransformTests(unittest.TestCase):
             self.assertEqual(out.read_bytes(), b"concurrent derivative")
             self.assertEqual(list(root.glob(".character-*")), [])
             out.unlink()
-            with patch.object(a.subprocess, "run",
-                              side_effect=lambda argv, **kw: Path(argv[-1]).write_bytes(b"new derivative")):
+            def successful_encode(argv, **kw):
+                Path(argv[-1]).write_bytes(b"new derivative")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
+            with patch.object(a.subprocess, "run", side_effect=successful_encode):
                 a.encode(root, "24/1", out)
             self.assertEqual(out.read_bytes(), b"new derivative")
+            self.assertEqual(a.made_from_of(out).read_text(), "encoder receipt")
             self.assertEqual(list(root.glob(".character-*")), [])
 
     def test_actual_encoded_frame_grid_and_variable_rate_refusal(self):
@@ -242,6 +246,39 @@ class CharacterTransformTests(unittest.TestCase):
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
 
+    def test_source_pose_grid_refuses_missing_duplicate_and_retimed_frames(self):
+        from copy import deepcopy
+        sys.path.insert(0, str(Path(a.__file__).resolve().parent.parent.parent /
+                               "track-and-compare-movement" / "read-data"))
+        from pose_schema import COCO
+
+        grid = {"frames": 5, "fps": 24000 / 1001, "width": 64, "height": 48}
+        track = {"schema": "pose.keypoints.v1", "keypoint_names": COCO,
+                 "video": {"frames": 5, "fps": 23.976, "width": 64, "height": 48},
+                 "persons": [{"track_id": 1, "frames": [
+                     {"i": i, "t": round(i / grid["fps"], 4), "kp": [[1, 2, 1]] * 17}
+                     for i in range(5)]}]}
+        self.assertEqual(a.checked_pose_frames(track, track["persons"][0], grid),
+                         track["persons"][0]["frames"])
+        for defect in ("missing", "duplicate", "shifted", "wrong_size", "wrong_names", "duplicate_subject"):
+            with self.subTest(defect=defect):
+                bad = deepcopy(track)
+                frames = bad["persons"][0]["frames"]
+                if defect == "missing":
+                    frames.pop(2)
+                elif defect == "duplicate":
+                    frames[2]["i"] = 1
+                elif defect == "shifted":
+                    frames[2]["t"] += .01
+                elif defect == "wrong_size":
+                    bad["video"]["width"] = 65
+                elif defect == "wrong_names":
+                    bad["keypoint_names"] = list(reversed(COCO))
+                elif defect == "duplicate_subject":
+                    bad["persons"].append(deepcopy(bad["persons"][0]))
+                with self.assertRaisesRegex(a.Refusal, "source pose grid is invalid"):
+                    a.checked_pose_frames(bad, bad["persons"][0], grid)
+
     def test_failed_private_candidate_check_never_retains_output(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -251,9 +288,55 @@ class CharacterTransformTests(unittest.TestCase):
                 self.assertTrue(candidate.exists())
                 self.assertFalse(out.exists())
                 raise a.Refusal("timing mismatch")
-            with patch.object(a.subprocess, "run",
-                              side_effect=lambda argv, **kw: Path(argv[-1]).write_bytes(b"candidate")):
+            def encode_fixture(argv, **kw):
+                Path(argv[-1]).write_bytes(b"candidate")
+                a.made_from_of(argv[-1]).write_text("encoder receipt")
+            with patch.object(a.subprocess, "run", side_effect=encode_fixture):
                 with self.assertRaisesRegex(a.Refusal, "timing mismatch"):
                     a.encode(root, "24/1", out, verify=fail)
             self.assertFalse(out.exists())
+            self.assertEqual(list(root.glob(".character-*")), [])
+
+    def test_missing_or_colliding_receipt_never_retains_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / "result.mp4"
+            sidecar = a.made_from_of(out)
+            def missing(argv, **kw):
+                Path(argv[-1]).write_bytes(b"candidate")
+            with patch.object(a.subprocess, "run", side_effect=missing):
+                with self.assertRaisesRegex(a.Refusal, "no made-from receipt"):
+                    a.encode(root, "24/1", out)
+            self.assertFalse(out.exists())
+            self.assertFalse(sidecar.exists())
+            self.assertEqual(list(root.glob(".character-*")), [])
+            def collision(argv, **kw):
+                missing(argv, **kw)
+                a.made_from_of(argv[-1]).write_text("candidate receipt")
+                sidecar.write_text("other receipt")
+            with patch.object(a.subprocess, "run", side_effect=collision):
+                with self.assertRaisesRegex(a.Refusal, "could not retain output provenance"):
+                    a.encode(root, "24/1", out)
+            self.assertFalse(out.exists())
+            self.assertEqual(sidecar.read_text(), "other receipt")
+            self.assertEqual(list(root.glob(".character-*")), [])
+            with patch.object(a.subprocess, "run") as runner:
+                with self.assertRaisesRegex(a.Refusal, "output provenance already exists"):
+                    a.encode(root, "24/1", out)
+                runner.assert_not_called()
+
+    def test_actual_encoder_retains_exact_frame_input_receipt(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for i in range(1, 6):
+                Image.new("RGB", (64, 48), (i * 20, 30, 40)).save(root / f"{i:05d}.png")
+            out = root / "result.mp4"
+            a.encode(root, "24/1", out)
+            receipt = json.loads(a.made_from_of(out).read_text())
+            self.assertEqual(receipt["bytes"], out.stat().st_size)
+            self.assertRegex(receipt["output"], r"^1f:[0-9a-f]{64}$")
+            self.assertEqual([Path(item["path"]).name for item in receipt["inputs"]],
+                             [f"{i:05d}.png" for i in range(1, 6)])
+            self.assertEqual(a.probe(out), (64, 48, "24/1", 5))
             self.assertEqual(list(root.glob(".character-*")), [])
