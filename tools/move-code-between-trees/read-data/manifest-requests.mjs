@@ -78,3 +78,78 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false, buil
   for (const node of ast.body[0].body) read(node);
   return found.sort((a,b)=>a.start-b.start);
 }
+
+
+/** Conventional build inputs have no path token to rewrite. Inspect only the
+ *  pinned source names and the manifest's actual configuration, not the host's
+ *  filesystem. This covers implicit build.rs, library and modern binary targets.
+ *  Edition inheritance and legacy manually configured target inference remain
+ *  Cargo's responsibility; do not guess them here. */
+export function implicitBuildTargetsIn(file, text, sourcePaths) {
+  if (!isManifest(file)) return [];
+  const ast = parseTOML(text, {tomlVersion:'1.0.0'});
+  const config = new Map();
+  const bins = [];
+  let hasLib = false;
+  function read(node, prefix = [], bin = null) {
+    if (node.type === 'TOMLTable') {
+      const keys = getStaticTOMLValue(node.key);
+      if (keys[0] === 'lib') hasLib = true;
+      if (keys.length === 1 && keys[0] === 'bin') {
+        bin = new Map(); bins.push(bin);
+      }
+      for (const child of node.body) read(child, keys, bin);
+    } else if (node.type === 'TOMLKeyValue') {
+      const keys = [...prefix, ...getStaticTOMLValue(node.key)];
+      const value = node.value;
+      if (keys[0] === 'lib') hasLib = true;
+      if (value.type === 'TOMLInlineTable') {
+        for (const child of value.body) read(child, keys, bin);
+      } else if (keys.length === 1 && keys[0] === 'bin' && value.type === 'TOMLArray') {
+        for (const entry of value.elements) if (entry.type === 'TOMLInlineTable') {
+          const item = new Map(); bins.push(item);
+          for (const child of entry.body) read(child, keys, item);
+        }
+      } else if (value.type === 'TOMLValue') {
+        if (bin && keys.length === 2 && keys[0] === 'bin') bin.set(keys[1], value.value);
+        else if (keys.length === 2 && ['package','lib'].includes(keys[0])) config.set(keys.join('.'),value.value);
+      }
+    }
+  }
+  for (const node of ast.body[0].body) read(node);
+  if (typeof config.get('package.name') !== 'string') return [];
+  const directory = file.split('/').slice(0,-1).join('/');
+  const prefix = directory ? directory + '/' : '';
+  const found = new Set();
+  const keep = path => { if (sourcePaths.has(prefix + path)) found.add(prefix + path); };
+  const build = config.get('package.build');
+  if (build === undefined || build === true) keep('build.rs');
+  if (hasLib ? !config.has('lib.path') : config.get('package.autolib') !== false) keep('src/lib.rs');
+  const explicit = bins.filter(bin => typeof bin.get('name') === 'string');
+  const packageName = config.get('package.name');
+  const edition = config.get('package.edition');
+  // A workspace-inherited edition is not in the local manifest. Only infer
+  // automatic binaries when the local edition or explicit autobins establishes it.
+  const auto = config.get('package.autobins') === true ||
+    (config.get('package.autobins') !== false && ['2018','2021','2024'].includes(edition));
+  const candidates = new Map();
+  if (sourcePaths.has(prefix + 'src/main.rs')) candidates.set(packageName,['src/main.rs']);
+  for (const path of sourcePaths) {
+    if (!path.startsWith(prefix + 'src/bin/')) continue;
+    const relative = path.slice(prefix.length);
+    const parts = relative.split('/');
+    const name = parts.length === 3 && parts[2].endsWith('.rs') ? parts[2].slice(0,-3)
+      : parts.length === 4 && parts[3] === 'main.rs' ? parts[2] : null;
+    if (!name || name.startsWith('.')) continue;
+    const paths = candidates.get(name) ?? [];
+    paths.push(relative); candidates.set(name,paths);
+  }
+  const explicitPaths = new Set(explicit.filter(bin => typeof bin.get('path') === 'string').map(bin => bin.get('path').replace(/^\.\//u,'')));
+  for (const [name, paths] of candidates) {
+    const named = explicit.find(bin=>bin.get('name')===name);
+    if (named ? !named.has('path') : auto) {
+      for (const path of paths) if (!explicitPaths.has(path)) keep(path);
+    }
+  }
+  return [...found].sort();
+}
