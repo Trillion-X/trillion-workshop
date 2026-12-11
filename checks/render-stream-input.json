@@ -1,6 +1,19 @@
 {
   "steps": [
     {
+      "id": "install-content-identity-locked-dependencies",
+      "run": [
+        "npm",
+        "ci",
+        "--prefix",
+        "tools/content-identity",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 180
+    },
+    {
       "id": "renderer-syntax",
       "run": [
         "node",
