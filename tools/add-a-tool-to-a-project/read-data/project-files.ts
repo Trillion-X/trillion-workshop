@@ -255,7 +255,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
     const selected = held(source);
     if (isManifest(file) && sourcePaths && selected) {
       missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
-      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths)) {
+      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, candidate => files.get(candidate)?.toString('utf8'))) {
         if (!selected.has(target)) missing.push({file,request:posix.relative(posix.dirname(file),target),target:posix.join(source,target)});
       }
     }
