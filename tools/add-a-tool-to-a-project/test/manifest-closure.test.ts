@@ -297,3 +297,39 @@ test('explicit Cargo build targets are source-file requirements, not crate direc
   assert.deepEqual(metadata.packages[0].targets.map(t=>t.kind[0]).sort(),['bin','custom-build','lib']);
   assert.deepEqual((await add(input)).added,[]);
 });
+
+
+test('selected modern Cargo packages preserve conventional build inputs while respecting opt-outs', async () => {
+  const source = {
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[package]\nname="outer-tool"\nversion="0.1.0"\nedition="2021"\n',
+    'tools/root/build.rs':'fn main() {}',
+    'tools/root/src/lib.rs':'pub fn value()->u32 { 42 }',
+    'tools/root/src/main.rs':'fn main() {}',
+    'tools/root/src/bin/cli.rs':'fn main() {}',
+    'tools/root/src/bin/nested/main.rs':'fn main() {}',
+    'tools/root/unrelated.txt':'not a target',
+  };
+  const {repo,commit}=makeRepo(source);
+  const paths=['Cargo.toml','build.rs','src/lib.rs','src/main.rs','src/bin/cli.rs','src/bin/nested/main.rs'];
+  for (const omitted of paths.slice(1)) {
+    const project=emptyProject();
+    const result=await add({project,tool:'root',from:{repo,path:'tools/root',commit,paths:paths.filter(p=>p!==omitted)},prepare:false});
+    assert.ok(result.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/'+omitted)), omitted);
+    assert.equal(existsSync(join(project,'root')),false);
+  }
+  const project=emptyProject();
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+  assert.deepEqual((await add(input)).refused,[]);
+  const targets=(manifest:string)=>JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',manifest],{encoding:'utf8'})).packages[0].targets;
+  const actual=targets(join(project,'root','Cargo.toml'));
+  assert.deepEqual(actual.map(t=>t.kind[0]).sort(),['bin','bin','bin','custom-build','lib']);
+  for (const target of actual) assert.equal(existsSync(target.src_path),true);
+  assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+  assert.deepEqual((await add(input)).added,[]);
+  const disabled=makeRepo({...source,'tools/root/Cargo.toml':source['tools/root/Cargo.toml']+'build=false\nautobins=false\n'});
+  const other=emptyProject();
+  const result=await add({project:other,tool:'root',from:{repo:disabled.repo,path:'tools/root',commit:disabled.commit,paths:['Cargo.toml','src/lib.rs']},prepare:false});
+  assert.deepEqual(result.refused,[]);
+  assert.deepEqual(targets(join(other,'root','Cargo.toml')).map(t=>t.kind[0]),['lib']);
+});
