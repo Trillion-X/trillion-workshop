@@ -43,7 +43,7 @@ import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
 import { previewSegments } from './preview-segments.mjs';
-import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
+import { cacheFileOf, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -360,6 +360,11 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // The geometry of every clip and the cut's timed words, made from this version's recipe (version-parts.mjs): a part that cannot be made
     // is named with its reason and left out, never made up, so the check that needs it reports it not run in those words.
     const geometry = `${state.preview}.geometry.json`, words = `${state.preview}.words.json`, parts = { edit, timeline }, partsNotMade = {};
+    // Where each file the edit names is read from (its path on this computer or its Files stream address), the recipe's own resolution, so
+    // a check that reads a source itself (comparison-sync reads each cell in its source window) reads the bytes this preview was made from.
+    try {
+      writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile)))}\n`);
+    } catch (error) { partsNotMade.files = String(error.message ?? error).slice(0, 400); }
     for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
       ['words', words, () => wordsOfEdit(state.preview, words)]]) {
       try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }
