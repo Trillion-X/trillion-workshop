@@ -132,3 +132,35 @@ test('sync cannot treat a held whole-folder dependency as if its registry reloca
   assert.equal(git(project, 'rev-parse', 'HEAD'),base);
   assert.equal(readFileSync(record,'utf8'),before);
 });
+
+test('sync preserves the selected source lock boundary when upstream introduces a Cargo workspace lock', async () => {
+  const {repo, commit} = makeRepo({
+    ...standInTool('root'),
+    'tools/root/Cargo.toml': '[workspace]\nresolver="2"\nmembers=["member"]\n',
+    'tools/root/member/Cargo.toml': '[package]\nname="member"\nversion="0.1.0"\nedition="2021"\n',
+    'tools/root/member/src/lib.rs': 'pub fn value() {}\n',
+  });
+  const selectedPaths = ['Cargo.toml','member/Cargo.toml','member/src/lib.rs'];
+  const project = emptyProject();
+  assert.deepEqual((await add({project,tool:'root',from:{repo,path:'tools/root',commit,paths:selectedPaths},prepare:false})).refused,[]);
+  git(project,'branch','-M','main');
+  const base = commitAll(project);
+  const record = join(project,'where-each-tool-comes-from.json');
+  const before = readFileSync(record,'utf8');
+  execFileSync('cargo',['generate-lockfile','--offline','--manifest-path',join(repo,'tools/root/Cargo.toml')]);
+  const next = commitAll(repo);
+  const io: Io = {
+    remoteHead: () => next,
+    fetchCommit: (dir, address, at, index) => new FetchedCommit(dir, address, at, index, [repo]),
+    readRegistry: async () => { throw new Error('direct source must not read a registry'); },
+  };
+  const input = {state:scratch('selected-lock-sync'),repo:project,branch:'main',only:['root']};
+  const result = await plan(input,io);
+  assert.equal(result.tools.root.state,'refused');
+  assert.equal(result.tools.root.why,'import-target-missing');
+  assert.match(result.tools.root.said ?? '',/Cargo\.lock/);
+  await apply({...input,plan:result},io);
+  assert.equal(git(project,'for-each-ref','refs/heads/sync'),'');
+  assert.equal(git(project,'rev-parse','HEAD'),base);
+  assert.equal(readFileSync(record,'utf8'),before);
+});
