@@ -263,3 +263,37 @@ test('ordinary Cargo filename globs keep the exact required members without pull
   assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['a','b']);
   assert.deepEqual((await add(input)).added,[]);
 });
+
+test('explicit Cargo build targets are source-file requirements, not crate directories or metadata', async () => {
+  const manifest=crate('outer-tool','build="build/custom.rs"\n[lib]\npath="custom/library.rs"\n[[bin]]\nname="cli"\npath="custom/main.rs"\n[package.metadata]\npath="not-required.rs"');
+  const refs=manifestRequestsIn('Cargo.toml',manifest,{buildTargets:true});
+  assert.deepEqual(refs.map(r=>[r.how,r.specifier]),[
+    ['manifest-file','build/custom.rs'],['manifest-file','custom/library.rs'],['manifest-file','custom/main.rs'],
+  ]);
+  for(const r of refs) assert.equal(JSON.parse(manifest.slice(r.start,r.end)),r.specifier);
+  assert.deepEqual(manifestRequestsIn('Cargo.toml','[package]\nbuild=false\n',{buildTargets:true}),[]);
+  const {repo,commit}=makeRepo({
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':manifest,
+    'tools/root/build/custom.rs':'fn main() {}',
+    'tools/root/custom/library.rs':'pub fn value()->u32 { 42 }',
+    'tools/root/custom/main.rs':'fn main() {}',
+    'tools/root/unrelated.rs':'not a target',
+  });
+  const selected=['Cargo.toml','custom/library.rs','custom/main.rs','build/custom.rs'];
+  for(const omitted of selected.slice(1)){
+    const project=emptyProject();
+    const result=await add({project,tool:'root',from:{repo,path:'tools/root',commit,paths:selected.filter(p=>p!==omitted)},prepare:false});
+    assert.ok(result.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/'+omitted)));
+    assert.equal(existsSync(join(project,'root')),false);
+  }
+  const project=emptyProject();
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(project,'root','unrelated.rs')),false);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  for(const target of metadata.packages[0].targets) assert.equal(existsSync(target.src_path),true);
+  assert.deepEqual(metadata.packages[0].targets.map(t=>t.kind[0]).sort(),['bin','custom-build','lib']);
+  assert.deepEqual((await add(input)).added,[]);
+});
