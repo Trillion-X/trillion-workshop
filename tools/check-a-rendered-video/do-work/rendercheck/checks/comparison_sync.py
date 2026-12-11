@@ -42,6 +42,9 @@ def edit_path(ctx):
     given = ctx.spec.get('composition_edit')
     if given:
         return given if os.path.isabs(given) else os.path.join(os.path.dirname(os.path.abspath(ctx.preview)), given)
+    # the edit the context found the way every check finds it (the --edit given, else <video name>.edit.json beside the video)
+    if getattr(ctx, 'composition_path', None):
+        return ctx.composition_path
     return os.path.join(os.path.dirname(os.path.abspath(ctx.preview)), 'edit.json')
 
 

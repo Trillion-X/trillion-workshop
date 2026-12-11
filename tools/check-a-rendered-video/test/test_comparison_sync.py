@@ -110,6 +110,20 @@ class ComparisonSync(unittest.TestCase):
         self.assertIn('place in the cut is unknown', comparison_sync.needs(self.ctx([loose, STACKED])))
 
 
+class EditGiven(unittest.TestCase):
+    def test_the_edit_given_to_the_check_is_the_edit_the_comparison_reads(self):
+        """--edit (or <video name>.edit.json beside the video) is the edit every check reads; comparison-sync looked only for edit.json."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        video = os.path.join(tmp, 'flat-abc.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=108x192:r=30:d=1', '-pix_fmt', 'yuv420p', video], check=True)
+        beside = os.path.join(tmp, 'flat-abc.edit.json')
+        with open(beside, 'w') as f:
+            json.dump(edit(), f)
+        ctx = Context(video, {}, config.load(LIMITS))
+        self.assertEqual(comparison_sync.edit_path(ctx), beside)
+
+
 class PreviewScale(unittest.TestCase):
     """A 540p preview is the edit's frame scaled down: each cell is read from where the video holds it (Dec 11 2026: the stacked opening of the
     forehand short was never measured at the preview stage, ffmpeg refusing a 1080x1920 crop of a 304x540 picture)."""
