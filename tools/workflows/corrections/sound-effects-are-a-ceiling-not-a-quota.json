@@ -1,0 +1,39 @@
+{
+  "recipe": "workflow:make-one-piece-checks",
+  "source_key": "sound_effects_are_a_ceiling_not_a_quota",
+  "why": "team-lead, Dec 11 2026 3:4x PM CST: the rule landed earlier the same day failed every voice-clock cut with fewer than two sound effects. The research (research:trillion_x_pursuits-2026-12-11-editing-element-order-by-video-type, Q26, Q32) says two to four on payoffs only: a ceiling and a target, not a quota, and it is not Jibran's rule. Now no effect passes when the beat declines sound_effects with a measured reason, more than four fails, and an effect not on a measured payoff fails. Calibrated on arm-start 1f:d79670bd and inside-out 1f:867e8b66 (no effect, declined: no ball is hit), which pass, and Ethos Part 3 1f:563c0b8b (two effects on the measured contacts at 30.087 and 39.700 s), which passes.",
+  "steps": [
+    {
+      "step": "checks",
+      "original_step_sha256": "e0c5e847126db584aa64bec37093bbb3c0a882766c1776dc971469e57d6045f4",
+      "corrected_step_sha256": "8ea2d7536495658cf1ec865c13a5150318c4c24eb842ac946e2526ca0c0f4f02",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "on a voice or action clock the cut carries fewer than two or more than four sound effects, or one that lands on no payoff, or music that is not under the voice by at least 11 dB (research Q26, Q66)",
+          "text_after": "on a voice or action clock the cut carries more than four sound effects, or one that does not land on a measured payoff (a contact or a result the edit names with its measured second), or a beat whose sound_effects entry is neither used on such a payoff nor declined with a measured reason (what was measured, such as tool:find-action-moments on the take's sound or the frames read, and that it found no payoff), or music that is not under the voice by at least 11 dB (research Q26, Q32, Q66: up to four, on real payoffs only, is a ceiling and a target, never a quota, so a cut with no payoff carries none and passes)"
+        }
+      ]
+    },
+    {
+      "step": "checks#again",
+      "original_step_sha256": "fab4334994b9003ce108447fd2beb7e66b80e71c0a53718b342be577c30cb865",
+      "corrected_step_sha256": "a35102b04f75dec19b932a054261bc052dd9c6b1e23a912652efab0dd5deea39",
+      "changes": [
+        {
+          "path": [
+            "config",
+            "input",
+            "do"
+          ],
+          "text_before": "on a voice or action clock the cut carries fewer than two or more than four sound effects, or one that lands on no payoff, or music that is not under the voice by at least 11 dB (research Q26, Q66)",
+          "text_after": "on a voice or action clock the cut carries more than four sound effects, or one that does not land on a measured payoff (a contact or a result the edit names with its measured second), or a beat whose sound_effects entry is neither used on such a payoff nor declined with a measured reason (what was measured, such as tool:find-action-moments on the take's sound or the frames read, and that it found no payoff), or music that is not under the voice by at least 11 dB (research Q26, Q32, Q66: up to four, on real payoffs only, is a ceiling and a target, never a quota, so a cut with no payoff carries none and passes)"
+        }
+      ]
+    }
+  ]
+}
