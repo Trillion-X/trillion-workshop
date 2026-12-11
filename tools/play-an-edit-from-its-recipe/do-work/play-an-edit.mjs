@@ -322,7 +322,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       timing_ms: { read_version_and_files: read - started, prepare_preview: finished - read, total: finished - started, steps: { read_head_row: headRead - started, open_stream: streamOpened - headRead, read_edit_and_tables: read - streamOpened, preview_segments: preparedAt - preparing, dry_run_diff: diffed - preparedAt, layers: finished - diffed } },
     },
     files,
-    recipe: { edit, root, resolveFile },
+    recipe: { edit, root, resolveFile, caption },
     preview: prepared.out,
     // The cache files this head plays from (its segments, sound, joined preview) and draws over the picture (caption proxies):
     // they are touched as played, and kept while a page holds the head.
@@ -364,7 +364,10 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
       ['words', words, () => wordsOfEdit(state.preview, words)]]) {
       try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }
     }
-    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`));
+    // the caption layer's own recipe, as the version holds it (caption-request.json), is read before any path on disk
+    let versionRequest = null;
+    if (state.recipe.caption) { try { versionRequest = JSON.parse((await state.recipe.caption.read()).toString('utf8')); } catch { versionRequest = null; } }
+    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest));
     return {
       parts, parts_not_made: partsNotMade,
       preview: state.preview, identity, bytes: bytes.length,

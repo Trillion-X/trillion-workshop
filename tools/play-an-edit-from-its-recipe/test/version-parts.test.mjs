@@ -56,6 +56,16 @@ test('a layer whose file is gone is drawn again from the request kept with the p
   assert.equal(made.overlay_drawn_again, true);
 });
 
+test('the version\'s own saved request is read before any path on disk, and draws the layer into the folder the edit names', () => {
+  const { folder, drawn, edit } = layerFolder();
+  const saved = { settings: { look: 'x' }, spec: { events: [{ type: 'boxed_words' }] } };
+  writeFileSync(join(folder, 'overlay-0', 'overlay-request.json'), JSON.stringify({ out: drawn, spec: { events: [{ type: 'other' }] } }));
+  let asked = null;
+  const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'), req => { asked = req; writeFileSync(join(drawn, 'overlay.mov'), 'z'); }, saved);
+  assert.deepEqual(asked, { assets: drawn, settings: saved.settings, spec: saved.spec, out: drawn }, 'the request on disk beside the layer is not used when the version holds one');
+  assert.deepEqual(JSON.parse(readFileSync(made.overlay_spec, 'utf8')), saved.spec);
+});
+
 test('a layer with no file and no kept request is named not made, with the reason, never skipped silently', () => {
   const { folder, edit } = layerFolder();
   const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'));

@@ -72,17 +72,23 @@ export function wordsOfEdit(preview, out, hear = hearWords) {
  * saved recipe or by a Files name is drawn by the player's own caption preview and is not handed here. The file is referenced where it is,
  * never copied or sent to Files: a derived layer is recorded by its recipe (its made-from record beside it).
  */
-export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromRequest) {
+export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromRequest, versionRequest = null) {
   const keptRequest = specOut.replace(/\.overlay-spec\.json$/, '.overlay-request.json');
   for (const layer of edit.video_overlays ?? []) {
     const file = layer?.source_path;
     if (typeof file !== 'string' || !file.startsWith('/')) continue;
+    // The version's own saved request (src/rebuild/timeline/caption-request.json, kept by the edit step's keeper) is read first, before any
+    // path on disk: it is the layer's recipe. It draws into the folder the edit names the layer in.
+    if (versionRequest?.spec?.events) {
+      const request = { assets: dirname(file), ...versionRequest, out: dirname(file) };
+      writeFileSync(keptRequest, `${JSON.stringify(request)}\n`);
+    }
     // the request the renderer drew the layer from sits beside its output folder and names that folder as its `out`: it is the layer's
     // recipe. It is kept with the preview (under its recipe key) the first time it is seen, so the layer can be drawn again when its file
     // is gone from this computer, the way the preview itself is rendered again from its recipe.
     const beside = join(dirname(dirname(file)), 'overlay-request.json');
     let request = null;
-    for (const candidate of [beside, keptRequest]) {
+    for (const candidate of versionRequest?.spec?.events ? [keptRequest] : [beside, keptRequest]) {
       try {
         const asked = JSON.parse(readFileSync(candidate, 'utf8'));
         if (asked.out === dirname(file) && asked.spec?.events) { request = asked; if (candidate === beside) writeFileSync(keptRequest, `${JSON.stringify(asked)}\n`); break; }
