@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_gather_resolves_the_pieces_chosen_format_as_a_library_id",
+ "why": "Run 1796978147-48980215441000 (Dec 11 2026): the piece row now holds facts.chosen_format = format:ethos-short-form, and gather read it, but the library-id reader returns no table for a bare id, so selected_format_id stayed empty and the pacing rows (no-long-stretch-without-speech, breath-between-cuts) were still not read. The piece row's format id is a format_references row of the piece's own database, so gather names it that way before reading it.",
+ "steps": [
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "f6a8140b51982c8022bbe8dfa5620885be96a96116b78df59ab81a5629dd3ffb",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "    given['chosen_format'] = (chosen_rows[0]['chosen'] if chosen_rows else None) or None\n",
+     "text_after": "    given['chosen_format'] = (chosen_rows[0]['chosen'] if chosen_rows else None) or None\n# a piece row names its content format by the format's own id (format:...), which lives in this database's format_references: the library id the reader below resolves\nif isinstance(given.get('chosen_format'), str) and given['chosen_format'].startswith('format:'):\n    given['chosen_format'] = f\"{db}.format_references:{given['chosen_format']}\"\n"
+    }
+   ],
+   "corrected_step_sha256": "48e21bf43624c94b8b7b03047b7b9fe4ce7753545b1cf36ee67de6a19e16aaed"
+  }
+ ]
+}
