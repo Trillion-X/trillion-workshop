@@ -69,6 +69,54 @@ test('a piece has its own Files read label, and a label no lead released is refu
   await assert.rejects(startStream(['not an identity'], readLabel('p')), /A Files identity is 1f:/);
 });
 
+test('a saved caption recipe serves its layer and reuses it across revisions until the recipe changes', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-captions-'));
+  const mapPath = 'src/rebuild/timeline/caption-request.json';
+  const edit = JSON.stringify({ ...JSON.parse(editA), video_overlays: [{ source_path: 'captions/overlay.mov', start: 0, end: 2 }] });
+  const text = (center_x, duration_s = 2) => JSON.stringify({ settings: { look: {} }, spec: {
+    id: 'caption', canvas: [1080, 1920], duration_s, events: [{ type: 'boxed_words', center_x }],
+  } });
+  const old = text(476), centered = text(540), wrong = text(540, 100);
+  const recipes = new Map([[hex('a'), old], [hex('b'), old], [hex('c'), centered], [hex('d'), wrong]]);
+  const saved = new Map([edit, old, centered, wrong].map(item => [identityOf(item), item]));
+  const made = [];
+  const reads = {
+    readHead: ({ ref }) => {
+      const head = ref === 'main' ? hex('a') : ref;
+      return { thing: 'project_folder:p', ref, head, editIdentity: identityOf(edit), readFiles: names => {
+        assert.ok(names.includes(mapPath));
+        return { [mapPath]: identityOf(recipes.get(head)) };
+      } };
+    },
+    readSmall: identity => Buffer.from(saved.get(identity)),
+    readSmallFromStream: identity => Buffer.from(saved.get(identity)),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => ({ segments: 2, segments_reused: 2, rendered: [], flat_reused: true }),
+    drawCaption: async ({ spec, out }) => {
+      assert.deepEqual(spec.canvas, [1080, 1920]);
+      const x = spec.events[0].center_x;
+      made.push(x);
+      writeFileSync(join(out, 'overlay.mov'), String(x));
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', cache }, reads);
+  try {
+    const plan = ref => fetch(`${url}plan.json?ref=${encodeURIComponent(ref)}`);
+    for (const [ref, x] of [['main', 476], [hex('b'), 476], [hex('c'), 540]]) {
+      const version = await (await plan(ref)).json();
+      assert.deepEqual(version.local_only.filter(item => item.missing), []);
+      const response = await fetch(new URL(version.overlays[0].media, url), { headers: { Range: 'bytes=0-2' } });
+      assert.equal(response.status, 206);
+      assert.equal(response.headers.get('content-type'), 'video/webm');
+      assert.equal(await response.text(), String(x));
+    }
+    assert.deepEqual(made, [476, 540]);
+    const wrongTime = await plan(hex('d'));
+    assert.equal(wrongTime.status, 500);
+    assert.match(await wrongTime.text(), /does not match the size and time/);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
 test('the player follows a moved head: POST /head swaps it, the page is told over events, and an unchanged head moves nothing', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-'));
   let current = { head: hex('a'), editIdentity: identityOf(editA), parent: null, parentEditIdentity: null, generation: 1 };

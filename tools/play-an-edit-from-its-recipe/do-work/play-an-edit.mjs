@@ -27,8 +27,8 @@
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
  */
-import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,12 +44,28 @@ import { cacheFileOf, dryRunDiff, mediaOf, pathResolver, playPlan, previewEdit, 
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const OVERLAY_RENDERER = fileURLToPath(new URL('../../render-a-motion-graphics-overlay/do-work/render_a_motion_graphics_overlay.py', import.meta.url));
 const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 
 const refuse = message => { throw new Error(message); };
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
 export const readLabel = piece => `play-an-edit-from-its-recipe:${piece}`;
 const hexOf = identity => identity.replace(':', '-');
+const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
+const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
+  '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8'];
+const captionDraws = new Map();
+
+function drawCaptionOverlay(request) {
+  return new Promise((done, fail) => {
+    const child = execFile('python3', ['-B', OVERLAY_RENDERER], { timeout: 180000 }, (error, stdout, stderr) => {
+      if (error) return fail(new Error(`The saved caption layer could not be drawn: ${(stderr || stdout || error.message).trim().split('\n').at(-1)}`));
+      done();
+    });
+    child.stdin.on('error', () => {}); // A renderer that refuses input answers on exit.
+    child.stdin.end(JSON.stringify(request));
+  });
+}
 
 /** A caption layer a browser cannot play (ProRes with alpha) as a VP9 alpha proxy, made once per layer identity, size and time. */
 function playableOverlay(source, cache, identity) {
@@ -59,8 +75,51 @@ function playableOverlay(source, cache, identity) {
   const stamp = remote ? identity.replace(':', '-') : `${statSync(source).size}-${Math.round(statSync(source).mtimeMs)}`;
   const proxy = join(cache, `overlay-${stamp}.webm`);
   if (existsSync(proxy)) return { path: proxy, made: false };
-  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-an', '-vf', 'scale=540:-2', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '8', proxy]);
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-an', '-vf', 'scale=540:-2', ...alphaPreviewEncoding, proxy]);
   return { path: proxy, made: true };
+}
+
+/** A version can name its single caption layer by its saved text recipe instead of keeping a rendered movie. */
+async function savedCaptionPreview({ cache, caption, encode, overlay, draw }) {
+  const { settings, spec } = JSON.parse((await caption.read()).toString('utf8'));
+  if (!settings || !Array.isArray(spec?.events) || spec.events.length === 0 ||
+      spec.events.some(event => event?.type !== 'boxed_words')) {
+    refuse('The saved caption recipe needs inline settings and timed boxed words.');
+  }
+  if (spec.canvas?.[0] !== encode.width || spec.canvas?.[1] !== encode.height ||
+      !Number.isFinite(spec.duration_s) || spec.duration_s <= 0 ||
+      !Number.isFinite(overlay.start) || !Number.isFinite(overlay.end) ||
+      Math.abs(spec.duration_s - (overlay.end - overlay.start)) > 0.05) {
+    refuse('The saved caption recipe does not match the size and time of its layer.');
+  }
+  const file = join(cache, `caption-preview-v1-${hexOf(caption.identity)}.webm`);
+  if (existsSync(file)) return { path: file, made: false };
+  if (captionDraws.has(file)) { await captionDraws.get(file); return { path: file, made: false }; }
+
+  const pending = (async () => {
+    const out = mkdtempSync(join(cache, 'caption-render-'));
+    try {
+      const { height } = previewEncode(encode.width, encode.height);
+      await draw({ assets: out, out, settings, spec: {
+        id: spec.id, canvas: spec.canvas, duration_s: spec.duration_s, safe_zone: spec.safe_zone, events: spec.events,
+        subtitles: false, encode: ['-vf', `scale=-2:${height}`, ...alphaPreviewEncoding, '-f', 'webm'],
+      } });
+      const produced = join(out, 'overlay.mov');
+      if (!(statSync(produced, { throwIfNoEntry: false })?.size > 0)) refuse('The caption renderer made no playable layer.');
+      const receipt = `${produced}.made-from.json`;
+      if (existsSync(receipt)) renameSync(receipt, `${file}.made-from.json`);
+      renameSync(produced, file);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  })();
+  captionDraws.set(file, pending);
+  try {
+    await pending;
+    return { path: file, made: true };
+  } finally {
+    captionDraws.delete(file);
+  }
 }
 
 /** Answer one request for a file with HTTP Range, so a seek reads only the bytes it needs. */
@@ -138,7 +197,9 @@ export async function openVersion({ database, piece, ref, cache }, reads = { rea
   const editFile = join(dir, 'edit.json');
   await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
-  head.files = head.readFiles ? await head.readFiles([...allStrings(edit), ...tableNames(edit)]) : head.files ?? {};
+  const names = [...allStrings(edit), ...tableNames(edit)];
+  if (edit.video_overlays?.length === 1) names.push(CAPTION_REQUEST_PATH);
+  head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
   const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
   stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
   const streamOpened = Date.now();
@@ -173,8 +234,10 @@ export async function openVersion({ database, piece, ref, cache }, reads = { rea
   for (const [name, identity] of wanted) remote.set(name, { identity, url: stream.address(identity) });
   // A grade table is written under this head's own folder, so its path and time differ for every head; its recipe key follows its identity.
   for (const name of tables) { const held = head.files[name]; if (typeof held === 'string' && IDENTITY.test(held)) remote.set(name, { identity: held, url: null }); }
+  const identity = head.files[CAPTION_REQUEST_PATH];
+  const caption = IDENTITY.test(identity ?? '') ? { identity, read: () => readSmall(identity) } : null;
   const read = Date.now();
-  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote };
+  return { started, head, headRead, streamOpened, read, stream, dir, editFile, edit, parentFile, root, remote, caption };
 }
 
 /**
@@ -184,7 +247,7 @@ export async function openVersion({ database, piece, ref, cache }, reads = { rea
  */
 export async function loadHead(request, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
   const { cache } = request;
-  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote } = await openVersion(request, reads);
+  const { started, head, headRead, streamOpened, read, stream, editFile, edit, parentFile, root, remote, caption } = await openVersion(request, reads);
 
   const preparing = Date.now();
   const prepared = await reads.previewSegments({ editFile, cache, out: null, root, parentFile, versionOut: null, remote });
@@ -206,11 +269,18 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
   const layerAddress = new Map();
   let captionProxiesMade = 0;
   for (const item of mediaOf(edit, resolveFile)) {
-    if (!item.path) { localOnly.push({ name: item.name, missing: true }); continue; }
-    const isCaptionLayer = (edit.video_overlays ?? []).some(row => row.source_path === item.name);
+    const overlay = (edit.video_overlays ?? []).find(row => row.source_path === item.name);
     const identity = resolveFile.identityOf(item.name);
-    if (!identity) localOnly.push({ name: item.name });
-    const served = isCaptionLayer ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
+    let served;
+    if (item.path) {
+      if (!identity) localOnly.push({ name: item.name });
+      served = overlay ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
+    } else if (caption && overlay && edit.video_overlays.length === 1 && extname(item.name) === '.mov') {
+      served = await savedCaptionPreview({ cache, caption, encode: edit.encode, overlay, draw: reads.drawCaption ?? drawCaptionOverlay });
+    } else {
+      localOnly.push({ name: item.name, missing: true });
+      continue;
+    }
     if (served.made) captionProxiesMade += 1;
     if (/^https?:\/\//.test(served.path)) layerAddress.set(item.name, served.path);
     else { const id = `${hexOf(head.head).slice(3, 11)}-${files.size}`; files.set(id, served.path); layerAddress.set(item.name, `/m/${id}`); }
@@ -229,6 +299,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
       piece: head.thing,
       ref: head.ref,
       head: head.head,
+      edit_identity: head.editIdentity,
       generation: head.generation,
       parent: head.parent,
       operations,
@@ -494,7 +565,21 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const budget = args.get('budget-mb');
     if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
-    const { url, state } = await startPlayer({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });
+    const database = args.get('database'), piece = args.get('piece');
+    const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });
+    if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
+      const registration = join(cache, 'player.json');
+      const pending = `${registration}.${process.pid}`;
+      try {
+        writeFileSync(pending, JSON.stringify({ url, piece: state.plan.piece, database }));
+        renameSync(pending, registration);
+      } catch (error) {
+        rmSync(pending, { force: true });
+        server.close();
+        throw error;
+      }
+    }
     process.stdout.write(`${JSON.stringify({ result: { url, piece: state.plan.piece, ref: state.plan.ref, head: state.head, generation: state.plan.generation, segments: state.plan.segments.length, seconds: Math.round(state.plan.seconds * 1000) / 1000, prepared: state.plan.prepared, local_only: state.plan.local_only, caption_proxies_made: state.captionProxiesMade, timing_ms: state.plan.timing_ms } })}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
