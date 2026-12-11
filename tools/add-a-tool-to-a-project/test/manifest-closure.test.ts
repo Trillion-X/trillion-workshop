@@ -362,3 +362,36 @@ test('legacy Cargo packages without explicit binary targets retain conventional 
   assert.equal(existsSync(join(other,'root','src/main.rs')),false);
   assert.deepEqual(targets(other).map(t=>t.kind[0]).sort(),['bin','lib']);
 });
+
+test('selected Cargo workspace edition controls conventional binary discovery beside explicit targets', async () => {
+  for (const edition of ['2015','2021']) for (const explicitWorkspace of [false,true]) {
+    const root='[workspace]\nresolver="2"\nmembers=["member"]\n[workspace.package]\nedition="'+edition+'"\n';
+    const member='[package]\nname="member"\nversion="0.1.0"\nedition.workspace=true\n'+(explicitWorkspace?'workspace=".."\n':'')+'[[bin]]\nname="cli"\npath="src/bin/cli.rs"\n';
+    const {repo,commit}=makeRepo({
+      ...standInTool('root'),
+      'tools/root/Cargo.toml':root,
+      'tools/root/member/Cargo.toml':member,
+      'tools/root/member/src/lib.rs':'pub fn value() {}',
+      'tools/root/member/src/main.rs':'fn main() {}',
+      'tools/root/member/src/bin/cli.rs':'fn main() {}',
+      'tools/root/member/unrelated.txt':'not a target',
+    });
+    const project=emptyProject();
+    const paths=['Cargo.toml','member/Cargo.toml','member/src/lib.rs','member/src/bin/cli.rs'];
+    const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+    const first=await add(input);
+    if(edition==='2021') {
+      assert.ok(first.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/member/src/main.rs')));
+      assert.equal(existsSync(join(project,'root')),false);
+      paths.push('member/src/main.rs');
+      assert.deepEqual((await add(input)).refused,[]);
+    } else assert.deepEqual(first.refused,[]);
+    const manifest=join(project,'root','member','Cargo.toml');
+    const actual=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',manifest],{encoding:'utf8'})).packages[0];
+    assert.equal(actual.edition,edition);
+    assert.deepEqual(actual.targets.map(t=>t.name).sort(),edition==='2021'?['cli','member','member']:['cli','member']);
+    assert.equal(existsSync(join(project,'root','member','src/main.rs')),edition==='2021');
+    assert.equal(existsSync(join(project,'root','member','unrelated.txt')),false);
+    assert.deepEqual((await add(input)).added,[]);
+  }
+});
