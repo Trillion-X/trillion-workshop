@@ -505,3 +505,15 @@ at a time in that order, its body `workflow:make-one-piece-edit:decide-one-layer
 answers all 17 element groups and names every thing with its step (kept, held, generated, made), things id, Files identity
 and database; the new `thing` catalog of recipe-check-kinds.json reads each id in its owner's own database.
 `checks-measure-every-element-by-its-clock.json` makes the required check run check-a-rendered-video's layer modules.
+
+`sound-effects-are-a-ceiling-not-a-quota.json` and `edit-lays-sound-effects-on-payoffs-up-to-four.json` (team-lead, Dec 11 2026 3:4x PM CST) fix the count those two records set.
+- The research's "two to four sound effects on payoffs" (Q26, Q32) is a ceiling and a target, never a quota, and it is not Jibran's rule.
+- The required check `checks` and `checks#again`:
+  - fails more than four effects;
+  - fails an effect that is not on a measured payoff;
+  - fails a beat that neither uses effects on such a payoff nor declines with a measured reason;
+  - passes a cut with no payoff and no effect.
+- The edit's layer step (`decide` in `workflow:make-one-piece-edit:decide-one-layer`, changed through `inside`) lays at most four, on payoffs only. A beat with no payoff declines with what was measured.
+- Calibration:
+  - arm-start 1f:d79670bd and inside-out 1f:867e8b66 have no effect, declined because no ball is hit. Both pass.
+  - Ethos Part 3 1f:563c0b8b has two effects on contacts measured at 30.087 s and 39.700 s. It passes.
