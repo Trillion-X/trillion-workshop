@@ -55,3 +55,9 @@ test('the cuts a run made are the one cut gather verified, so a version\'s previ
     assert.deepEqual(change.value_after, ['steps', 'checks#gather', 'cut']);
   }
 });
+
+test('the reread after the consumers accepts the proof of a version\'s preview as it accepts a producer copy', () => {
+  const reread = correction('checks-copy-consistency-rereads-a-version-preview');
+  assert.equal(reread.steps[0].step, 'checks#copy-consistency');
+  assert.match(reread.steps[0].changes[0].text_after, /'current-producer-local-copy', 'version-preview'/);
+});
