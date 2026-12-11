@@ -42,7 +42,7 @@
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
-import { isManifest, manifestRequestsIn, implicitBuildTargetsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
+import { isManifest, manifestRequestsIn, implicitBuildTargetsIn, omittedInheritedWorkspace } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
 import type { Fetched, FileMap, SourceImports } from './fetch-folder.ts';
 import type { ModuleRequests } from './record.ts';
 
@@ -256,7 +256,10 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
     const selected = held(source);
     if (isManifest(file) && sourcePaths && selected) {
       missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
-      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, candidate => manifestFiles.get(candidate)?.toString('utf8'))) {
+      const manifestText = (candidate: string) => manifestFiles.get(candidate)?.toString('utf8');
+      const inherited = omittedInheritedWorkspace(file, bytes.toString('utf8'), sourcePaths, manifestText);
+      if (inherited !== undefined) missing.push({file,request:posix.relative(posix.dirname(file),inherited),target:posix.join(source,inherited)});
+      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, manifestText)) {
         if (!selected.has(target)) missing.push({file,request:posix.relative(posix.dirname(file),target),target:posix.join(source,target)});
       }
     }
