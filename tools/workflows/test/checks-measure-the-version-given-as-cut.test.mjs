@@ -88,3 +88,8 @@ test('the checks are handed the version\'s geometry, timed words and caption-lay
   assert.match(text, /facts->>'chosen_format'/);
   assert.match(more.steps.find(item => item.step === 'checks#version-preview').changes[0].text_after, /'parts_not_made': made\.get\('parts_not_made'\)/);
 });
+
+test('gather names a bare format id as a row of the piece\'s own format_references', () => {
+  const more = correction('checks-gather-resolves-the-pieces-chosen-format-as-a-library-id');
+  assert.match(more.steps[0].changes[0].text_after, /format_references:\{given\['chosen_format'\]\}/);
+});
