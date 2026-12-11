@@ -19,6 +19,24 @@ import animate_a_character as a  # noqa: E402
 
 
 class CharacterTransformTests(unittest.TestCase):
+    def test_person_mask_must_match_source_frame_dimensions(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            Image.new("L", (20, 30), 255).save(folder / "person-00000.png")
+            self.assertEqual(a.read_person_mask(folder, 0, (20, 30)).size, (20, 30))
+            with self.assertRaisesRegex(a.Refusal, "has size"):
+                a.read_person_mask(folder, 0, (30, 20))
+
+    def test_person_mask_missing_or_corrupt_frame_refuses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is missing or unreadable"):
+                a.read_person_mask(folder, 1, (20, 30))
+            (folder / "person-00001.png").write_bytes(b"not a PNG")
+            with self.assertRaisesRegex(a.Refusal, "frame 1 is missing or unreadable"):
+                a.read_person_mask(folder, 1, (20, 30))
+
     def test_neutral_background_composite_is_independent_of_source_pixels(self):
         from PIL import Image
         first = Image.new("RGB", (20, 20), (255, 0, 0))
