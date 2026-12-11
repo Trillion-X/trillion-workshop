@@ -344,6 +344,18 @@ def checked_pose_frames(track, person, source_grid):
 
 def check_encoded_grid(video, source_grid, expected_metadata):
     """Check the private candidate before it can become the output file."""
+    # A character derivative is a silent picture track. Check all streams,
+    # not only v:0, so unexpected audio, subtitles or attached data cannot
+    # be retained with otherwise valid frame timing.
+    try:
+        streams = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+             "-of", "json", str(video)], capture_output=True, text=True, check=True
+        ).stdout)["streams"]
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise Refusal("cannot verify output stream inventory") from error
+    if streams != [{"codec_type": "video"}]:
+        raise Refusal("character output must contain exactly one video stream and no audio or other streams")
     metadata = probe(video)
     if metadata != expected_metadata:
         raise Refusal(f"output metadata {metadata} differs from expected {expected_metadata}")
@@ -640,7 +652,8 @@ def run(request):
                                            "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
                                            "carry_made_frames", "seed_per_segment", "control", "pose_opacity", "background_mode")},
             "region": "person silhouette" if masks_dir else "joint box",
-            "source_background_composited": s["background_mode"] == "source"}
+            "source_background_composited": s["background_mode"] == "source",
+            "audio_streams": 0}
 
 
 def main(argv=None):
