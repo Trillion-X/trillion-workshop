@@ -130,6 +130,7 @@ class Context:
         else <video name>.edit.json beside the video, else edit.json beside it (the folder continue-an-existing-cut renders cut.mp4 in), else None."""
         base, stem = os.path.dirname(self.preview), os.path.splitext(os.path.basename(self.preview))[0]
         found = [p for p in (path, os.path.join(base, stem + '.edit.json'), os.path.join(base, 'edit.json')) if p and os.path.exists(p)]
+        self.composition_path = found[0] if found else None
         return jsonio.read(found[0]) if found else None
 
     def _load_source_words(self, path):
