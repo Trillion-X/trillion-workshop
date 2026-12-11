@@ -171,3 +171,33 @@ test('a selected workspace cannot silently shrink a pinned glob membership', asy
   assert.deepEqual(again.refused,[]);
   assert.deepEqual(again.added,[]);
 });
+
+test('exact workspace exclusions do not force acquisition of excluded crates or remove real dependency edges', async () => {
+  const files={
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[workspace]\nresolver="2"\nmembers=["crates/*"]\nexclude=["crates/b"]\n',
+    'tools/root/crates/a/Cargo.toml':crate('a'),
+    'tools/root/crates/a/src/lib.rs':'pub fn value()->u32 { 1 }\n',
+    'tools/root/crates/b/Cargo.toml':crate('b'),
+    'tools/root/crates/b/src/lib.rs':'pub fn value()->u32 { 2 }\n',
+  };
+  const selected=['Cargo.toml','crates/a/Cargo.toml','crates/a/src/lib.rs'];
+  const refs=manifestRequestsIn('Cargo.toml',files['tools/root/Cargo.toml'],{workspacePatterns:true});
+  assert.deepEqual(refs.map(r=>[r.how,r.specifier]),[
+    ['manifest-member-pattern','crates/*'],['manifest-member-exclude','crates/b'],
+  ]);
+  const {repo,commit}=makeRepo(files);
+  const project=emptyProject();
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(project,'root','crates','b')),false);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name),['a']);
+  assert.deepEqual((await add(input)).added,[]);
+  const required=makeRepo({...files,'tools/root/crates/a/Cargo.toml':crate('a','[dependencies]\nb={path="../b"}')});
+  const other=emptyProject();
+  const refused=await add({project:other,tool:'root',from:{repo:required.repo,path:'tools/root',commit:required.commit,paths:selected},prepare:false});
+  assert.ok(refused.refused.some(x=>x.why==='import-target-missing'));
+  assert.equal(existsSync(join(other,'root')),false);
+});
