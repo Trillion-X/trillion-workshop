@@ -464,3 +464,5 @@ and "Only checked cuts are ready" compared results with the edit step's cut file
 the one cut checks#gather verified as this run's (the edit step's file when it handed one, else the version's preview).
 `checks-copy-consistency-rereads-a-version-preview.json` (same recipe, `checks#copy-consistency`, Dec 11 2026): the reread after the consumers refused any
 gather proof not of kind current-producer-local-copy; it accepts a version-preview proof too (the same complete-bytes, SHA256, length and fingerprint reread).
+`checks-verdicts-made-list-is-optional.json` (same recipe, `checks#verdicts`, Dec 11 2026): the made list is read from the edit step with omit_if_missing, so a check run with no
+edit step failed binding-missing instead of making the list from the given version.

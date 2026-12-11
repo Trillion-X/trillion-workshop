@@ -61,3 +61,10 @@ test('the reread after the consumers accepts the proof of a version\'s preview a
   assert.equal(reread.steps[0].step, 'checks#copy-consistency');
   assert.match(reread.steps[0].changes[0].text_after, /'current-producer-local-copy', 'version-preview'/);
 });
+
+test('the verdicts step reads the edit step\'s made list only when there is one', () => {
+  const optional = correction('checks-verdicts-made-list-is-optional');
+  const after = optional.steps[0].changes[0].value_after;
+  assert.equal(after.transform[0].args.values[0].omit_if_missing, true);
+  assert.equal(after.transform[0].args.values[0].select.path, 'output.made');
+});
