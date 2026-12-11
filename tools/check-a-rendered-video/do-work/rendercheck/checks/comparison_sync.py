@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 
+from .. import media
 from ..report import Finding
 
 NAME = 'comparison-sync'
@@ -74,10 +75,28 @@ def needs(ctx):
     return None
 
 
-def cell_contact(ctx, c, at, secs, cell):
+def read_rect(cell, scale):
+    """The cell's rectangle (in the edit's frame) in the pixels of the video it is read from: a 540p preview is the edit's frame scaled down, so a
+    cell cut out at the edit's own pixels would lie outside it (ffmpeg: invalid argument) and the comparison would never be measured at the stage
+    people look at the cut. Whole, even numbers, as the crop filter takes them."""
+    if abs(scale - 1) < 0.001:
+        return cell['w'], cell['h'], cell['x'], cell['y']
+    even = lambda value: max(2, 2 * round(value * scale / 2))
+    return even(cell['w']), even(cell['h']), max(0, round(cell['x'] * scale)), max(0, round(cell['y'] * scale))
+
+
+def read_scale(ctx, edit_file):
+    """The video's height over the edit's encoded height (1 when the edit names no size)."""
+    with open(edit_file, encoding='utf-8') as f:
+        encoded = (json.load(f).get('encode') or {}).get('height')
+    return media.probe(ctx.preview)['height'] / encoded if isinstance(encoded, (int, float)) and encoded > 0 else 1.0
+
+
+def cell_contact(ctx, c, at, secs, cell, scale=1.0):
     """(result, None, None) for a cell with a swing, (None, why, 'no_swing') for a cell with none, (None, why, 'unread') when the reader failed."""
+    w, h, x, y = read_rect(cell, scale)
     argv = [c['python'], SWING_CONTACT, '--video', ctx.preview, '--from', f'{at:.4f}', '--to', f'{at + secs:.4f}',
-            '--crop', f'{cell["w"]}:{cell["h"]}:{cell["x"]}:{cell["y"]}', '--checkpoint', json.dumps(c['checkpoint']) if isinstance(c['checkpoint'], dict) else c['checkpoint'],
+            '--crop', f'{w}:{h}:{x}:{y}', '--checkpoint', json.dumps(c['checkpoint']) if isinstance(c['checkpoint'], dict) else c['checkpoint'],
             '--device', c['device'], '--height', str(c['height']), '--min-speed', str(c['min_speed']), '--min-arc', str(c['min_arc'])]
     if c.get('shell'):
         argv += ['--shell', c['shell']]
@@ -97,9 +116,10 @@ def cell_contact(ctx, c, at, secs, cell):
 def run(ctx):
     c = ctx.cfg['comparison_sync']
     found, fps = comparisons(edit_path(ctx))
+    scale = read_scale(ctx, edit_path(ctx))
     out = []
     for sid, at, secs, cells in found:
-        read = [cell_contact(ctx, c, at, secs, cell) for cell in cells]
+        read = [cell_contact(ctx, c, at, secs, cell, scale) for cell in cells]
         cells_read = [{'cell': i, 'rect': cells[i], **({'contact_frame': r['contact_frame'], 'contact_s': round(r['contact_s'], 3)} if r else {kind: why})}
                       for i, (r, why, kind) in enumerate(read)]
         if all(kind == 'no_swing' for _, _, kind in read):
