@@ -193,7 +193,17 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
   const missing: MissingTarget[] = [];
   const originalManifests = [...original].filter(name => isManifest(name));
   const omitted = originalManifests.filter(name => !selected.has(name));
-  for (const request of manifestRequestsIn(file, bytes.toString('utf8'), {workspacePatterns:true})) {
+  const requests = manifestRequestsIn(file, bytes.toString('utf8'), {workspacePatterns:true});
+  // An exact, source-local exclusion can remove a glob member, but never a
+  // path dependency or a default-member requirement. Do not guess wildcard
+  // exclusion semantics or allow an exclusion to authorize another source.
+  const excluded = new Set(requests.filter(request =>
+    request.how === 'manifest-member-exclude' &&
+    !/[*?\[\]\\]/u.test(request.specifier) &&
+    !posix.isAbsolute(request.specifier) && !/^[A-Za-z]:/u.test(request.specifier) &&
+    !request.specifier.split('/').includes('..')
+  ).map(request => posix.normalize(posix.join(posix.dirname(file),request.specifier)).replace(/\/$/u,'')));
+  for (const request of requests) {
     if (request.how !== 'manifest-member-pattern') continue;
     const specifier = request.specifier;
     const parts = specifier.split('/');
@@ -214,7 +224,9 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
       continue;
     }
     for (const name of omitted) {
-      const directory = posix.dirname(name).split('/');
+      const member = posix.dirname(name);
+      if (request.workspaceKey === 'members' && excluded.has(member)) continue;
+      const directory = member.split('/');
       if (directory.length===components.length &&
           components.every((part,index)=>part==='*'||part===directory[index])) {
         missing.push({file,request:specifier,target:posix.join(source,name)});
