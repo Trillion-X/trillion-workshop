@@ -429,3 +429,15 @@ name a removed step is refused (`edge_names_a_removed_step`), so the same record
 - `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
   reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
 
+
+`buyer-words-take-the-audience-from-the-piece-row-*.json` (Dec 10 2026, three records, applied in this order by the same
+`do-work/correct-checks-read-bindings.mjs`; grade_rule:an-edit-reads-what-it-needs-from-the-piece-row): a piece row names who
+it is for in `facts.audience`, but `workflow:read-the-buyers-words-by-slot` took the audience only from its input, a site or the one
+audience its store holds, so `workflow:make-one-piece-checks` stopped at `checks#buyer-words` (run 1796967029-26566564901000)
+although the piece row named `tennis-player`.
+- `...-read-the-buyers-words-by-slot.json`: its `read` step takes an optional `piece` (the input schema gains it) and chooses the
+  audience from the input, then that piece row's `facts.audience`, then the site, then the one audience the store holds.
+- `...-make-one-piece-checks.json` and `...-make-one-piece-edit.json`: `checks#buyer-words` and `edit#buyer-words` pass the
+  start input's `piece` (the edit's `piece_id`) when there is one.
+Proof: `make-one-piece-checks` started on head 1f:901f9ee9... with no `audience` read `tennis-player`, complete, 194 usable
+phrases (run 1796967496-31793931576000); it then stops at `checks#gather` only because that version has no rendered preview in Files.
