@@ -301,6 +301,27 @@ class CharacterTransformTests(unittest.TestCase):
             with self.assertRaisesRegex(a.Refusal, "output metadata"):
                 a.check_encoded_grid(shifted, grid, source_meta)
 
+    def test_character_output_rejects_audio_even_on_exact_frame_grid(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / "candidate.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=64x48:rate=24:duration=0.5",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                            "-shortest", str(candidate)], check=True)
+            meta = a.probe(candidate)
+            grid = a.checked_frame_grid(candidate, meta)
+            self.assertEqual(grid["frames"], 12)
+            with self.assertRaisesRegex(a.Refusal, "no audio or other streams"):
+                a.check_encoded_grid(candidate, grid, meta)
+
+    def test_character_output_refuses_unreadable_stream_inventory(self):
+        with patch.object(a.subprocess, "run") as runner:
+            runner.return_value.stdout = "{}"
+            with self.assertRaisesRegex(a.Refusal, "cannot verify output stream inventory"):
+                a.check_encoded_grid("candidate.mp4", {}, (64, 48, "24/1", 5))
+
     def test_source_pose_grid_refuses_missing_duplicate_and_retimed_frames(self):
         from copy import deepcopy
         sys.path.insert(0, str(Path(a.__file__).resolve().parent.parent.parent /
