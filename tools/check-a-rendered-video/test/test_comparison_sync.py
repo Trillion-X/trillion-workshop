@@ -178,6 +178,29 @@ class SourceWindow(unittest.TestCase):
         self.assertEqual(comparison_sync.resolve('https://files.example/stream/1f-abc', ctx, edit_file), 'https://files.example/stream/1f-abc')
         self.assertTrue(comparison_sync.readable('https://files.example/stream/1f-abc'))
 
+    def test_a_held_source_is_read_as_its_local_copy_kept_by_identity(self):
+        """A file Files holds is named in the map by its identity (never the player's stream address, which closes with the player) and read
+        as the local copy files_road keeps once by that identity, fetched through the limits' shell; a failed fetch leaves the name unreadable."""
+        kept = os.path.join(self._t.name, 'kept-crop.mp4')
+        open(kept, 'wb').close()
+        edit_file = os.path.join(self._t.name, 'cut.edit.json')
+        with open(os.path.join(self._t.name, 'cut.files.json'), 'w') as f:
+            json.dump({'assets/v23/crop-opening.mp4': {'identity': '1f:' + 'c' * 64}}, f)
+        ctx = Context(self.video, {}, config.load(LIMITS))
+        asked = []
+
+        class Road:
+            @staticmethod
+            def local_copy(ref, shell=None):
+                asked.append((ref, shell))
+                if not shell:
+                    raise ValueError('fetching a kept file needs the person\'s installed command')
+                return kept, ref['identity']
+        with mock.patch.object(comparison_sync, 'files_road', lambda: Road):
+            self.assertEqual(comparison_sync.resolve('assets/v23/crop-opening.mp4', ctx, edit_file, 'trillion'), kept)
+            self.assertEqual(asked[0], ({'identity': '1f:' + 'c' * 64, 'name': 'crop-opening.mp4'}, 'trillion'))
+            self.assertFalse(comparison_sync.readable(comparison_sync.resolve('assets/v23/crop-opening.mp4', ctx, edit_file)))
+
     def test_a_cell_not_on_this_computer_or_with_its_own_time_is_read_from_the_delivered_video(self):
         split = {**STACKED, 'frames': 60, 'sources': [{'source': 'gone.mp4', 'in': 0, 'out': 2}, {'source': 'bottom.mp4', 'in': 0, 'out': 2, 'speed_ramp': [{'t': 0, 'speed': 0.5}]}]}
         found, asked = self.run_split(split, {})

@@ -360,10 +360,13 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // The geometry of every clip and the cut's timed words, made from this version's recipe (version-parts.mjs): a part that cannot be made
     // is named with its reason and left out, never made up, so the check that needs it reports it not run in those words.
     const geometry = `${state.preview}.geometry.json`, words = `${state.preview}.words.json`, parts = { edit, timeline }, partsNotMade = {};
-    // Where each file the edit names is read from (its path on this computer or its Files stream address), the recipe's own resolution, so
-    // a check that reads a source itself (comparison-sync reads each cell in its source window) reads the bytes this preview was made from.
+    // Where each file the edit names is read from, the recipe's own resolution, so a check that reads a source itself (comparison-sync reads
+    // each cell in its source window) reads the bytes this preview was made from: its path on this computer, or for a file Files holds its
+    // identity ({identity}). Never the stream address: that stream belongs to this process and closes with it (Dec 11 2026, the forehand
+    // short's crop-opening was named http://127.0.0.1:56006/... and the checks that ran after could not read it).
     try {
-      writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile)))}\n`);
+      const where = ([name, path]) => [name, /^https?:\/\//.test(path) ? { identity: state.recipe.resolveFile.identityOf?.(name) ?? null } : path];
+      writeFileSync(`${state.preview}.files.json`, `${JSON.stringify(Object.fromEntries(namedFiles(state.recipe.edit, state.recipe.resolveFile).map(where)))}\n`);
     } catch (error) { partsNotMade.files = String(error.message ?? error).slice(0, 400); }
     for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
       ['words', words, () => wordsOfEdit(state.preview, words)]]) {
