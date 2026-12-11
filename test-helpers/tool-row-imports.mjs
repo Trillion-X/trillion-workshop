@@ -517,13 +517,23 @@ function programReferencesOf(desc, covers) {
   // The shared manifest may name another spelling of the same executable
   // (the catalog resolves exactly one same_as edge). Do not infer Node from a
   // basename or from an overridden alias: neither proves the selected runner.
-  const sharedNodeAlias = typeof argv[0] === 'string'
-    && Object.hasOwn(pinnedPrograms, argv[0])
-    && pinnedPrograms[argv[0]]?.same_as === 'node'
-    && Object.hasOwn(pinnedPrograms, 'node')
-    && !pinnedPrograms.node?.same_as
-    && !Object.hasOwn(invoke.programs ?? {}, argv[0]);
-  if (argv[0] !== 'node' && !sharedNodeAlias) return { refs, uses: [] };
+  const runner = argv[0];
+  const sharedNodeAlias = typeof runner === 'string'
+    && Object.hasOwn(pinnedPrograms, runner)
+    && pinnedPrograms[runner]?.same_as === 'node';
+  // The runtime retains explicit program entries instead of applying the shared
+  // pin. A direct spelling is no stronger evidence than an alias: an override,
+  // a removed map, or a pin with prepended arguments can change what argv does.
+  // Leave those invocations to their owner and runtime selection.
+  const sharedNode = pinnedPrograms.node;
+  if ((runner !== 'node' && !sharedNodeAlias)
+      || !Object.hasOwn(pinnedPrograms, 'node') || !jsonObject(sharedNode)
+      || Object.hasOwn(sharedNode, 'same_as')
+      || (Object.hasOwn(sharedNode, 'fixed_arguments')
+          && (!Array.isArray(sharedNode.fixed_arguments) || sharedNode.fixed_arguments.length !== 0))
+      || (Object.hasOwn(invoke, 'programs')
+          && (!jsonObject(invoke.programs) || Object.hasOwn(invoke.programs, runner))))
+    return { refs, uses: [] };
   let first = 1;
   while (['--experimental-strip-types', '--no-warnings', '--enable-source-maps'].includes(argv[first])) first++;
   if (argv[first] === '--') first++;
