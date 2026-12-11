@@ -490,3 +490,6 @@ do all this otehr stuff" (music, sound effects, transitions, overlays, motion gr
   changed part the full layer. Tested by `test/edit-lays-kept-sound-and-picture.test.mjs`.
 - `checks-measure-sound-and-picture-from-kept-assets.json` (workflow:make-one-piece-checks: `checks`, `checks#again`):
   a result for the required Video check `sound-and-picture-from-kept-assets`, measured on the rendered cut.
+- `edit-continue-lays-music-and-effects-with-add-placement.json` (workflow:make-one-piece-edit: `edit#continue`): the step
+  said tool:continue-an-existing-cut had no operation that adds a music or effect placement; its `add-placement` operation
+  does (role music or effect, the kept row's Files identity, start, in, out, volume). The sentence now names it.
