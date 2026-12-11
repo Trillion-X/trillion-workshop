@@ -49,3 +49,307 @@ test('proof arguments bind the two actual preceding step outputs, not caller inp
  assert.ok(input.sql.includes("$8::jsonb->'before'=$7::jsonb"));
  assert.ok(!input.sql.includes("OR req.fid IN (SELECT version FROM k WHERE version IS NOT NULL)"));
 });
+
+/* The two exact reviewed live steps (definition 5d0eb4bc7d32acba357cf7f37b753cfd).
+ * This is an immutable regression fixture, never an installed recipe. Execute the real route
+ * program after the normal guarded correction, with only the database budget lookup replaced
+ * by a fixed test budget. No live database writes or account lookups from this test. */
+import {spawnSync} from 'node:child_process';
+const recutRule=correction('checks-reverdicts-bind-current-kept-recut');
+const recutFixture={
+  "steps": [
+    {
+      "config": {
+        "context": {
+          "step_id": "fix#route",
+          "title": "After one fix pass: done, again (the failing set shrank and the budget allows), ask (a choice only a person holds) or waiting_on_tool (its owner named); no AI turn."
+        },
+        "input": {
+          "argv": [
+            "-I",
+            "-c",
+            "\"\"\"fix#route of workflow:make-one-piece-checks:fix-once, run directly on this computer: after one fix pass, what the run does next,\ndecided from the checks alone (no AI turn). stdin = {round, before (failed check ids this pass started with), before_results,\nresults and ready (checks#recheck), measure (checks#remeasure checks), lips (checks#relip-sync answer), clips (checks#reclip-quality answer), cannot_fix (edit#fix's, when it re-cut\nnothing), store (the run's store)}. On ask it also names subject, scope, device and purpose for answer-a-question. The fix budget is the agency's settings row record:setting:make-one-piece-checks~fix-rounds (max_rounds).\n\nEach failing check still failing is one of:\n  owner        cannot_fix names {check, owner: {kind: finding|lane, id}}: a tool gap; the run waits on that owner, never on the person\n  ask          cannot_fix names {check, choice_between: [rule row, rule row]} (a choice between the person's own rules),\n               {check, consent_of: {subject}} (a right only another person can give) or {check, needs_footage: what} (filming)\n  unclassified anything else\ndecision: done (nothing fails) | again (something still fails, the set shrank, rounds < max_rounds, and the fix re-cut) |\n          ask (some failure is a choice only the person or another person holds) | waiting_on_tool (the rest: named owners first;\n          unclassified failures wait on \"anyone\" to name their owner). Prints the decision with every list; always exits 0.\"\"\"\nimport json\nimport sys\n\nLIB = '/Users/brianakhtar/dev/ai-command-center/.claude/hooks/lib'\nROW = 'record:setting:make-one-piece-checks~fix-rounds'\n\ngiven = json.load(sys.stdin)\n\n\ndef budget():\n    \"\"\"max_rounds from the agency's settings row (held road); 1 when it cannot be read, with why\"\"\"\n    try:\n        sys.path.insert(0, LIB)\n        import agency_database\n        import agency_database; sql_here = agency_database.sql_here()\n        conn = sql_here.connect(agency_database.connection())\n        try:\n            with conn.cursor() as cur:\n                cur.execute(\"SELECT settings->>'max_rounds' FROM public.settings WHERE id = %s AND status = 'active'\", [ROW])\n                got = cur.fetchone()\n        finally:\n            conn.close()\n        return (int(got[0]), None) if got and got[0] else (1, f'{ROW} holds no max_rounds')\n    except Exception as error:\n        return 1, f'could not read {ROW}: {str(error)[:200]}'\n\n\ndef failing(results, measure, lips, clips=None):\n    out = [r for r in results or [] if isinstance(r, dict) and r.get('status') == 'failed']\n    seen = {r.get('check') for r in out}\n    for c in measure or []:\n        if isinstance(c, dict) and c.get('passed') is False and c.get('id') not in seen:\n            out.append({'check': c.get('id'), 'status': 'failed', 'evidence': f\"{c.get('value')} against {c.get('limit')}\"})\n    if isinstance(lips, dict) and lips.get('verdict') == 'fail' and 'voice-and-mouth-in-sync' not in seen:\n        out.append({'check': 'voice-and-mouth-in-sync', 'status': 'failed', 'evidence': 'lip sync failed: ' + json.dumps(lips.get('failed'))})\n    if isinstance(clips, dict) and clips.get('verdict') == 'fail' and 'no-upscaled-low-quality-sources' not in seen:\n        out.append({'check': 'no-upscaled-low-quality-sources', 'status': 'failed',\n                    'evidence': '; '.join(f\"clip {c.get('clip')}: {', '.join(c.get('reasons') or [])}\" for c in clips.get('failed') or [])[:600] or 'clip quality failed'})\n    return out\n\n\nrounds = int(given.get('round') or 0) + 1\nmax_rounds, budget_why = budget()\nbefore = set(given.get('before') or [])\ncannot = given.get('cannot_fix')\ncannot = cannot if isinstance(cannot, list) else []\nrecut = not cannot\nnow = failing(given.get('results'), given.get('measure'), given.get('lips'), given.get('clips')) if recut else list(given.get('before_results') or [])\nids = sorted({str(r.get('check')) for r in now})\nnamed = {str(c.get('check')): c for c in cannot if isinstance(c, dict) and c.get('check')}\nowners, asks, unclassified = [], [], []\nfor i in ids:\n    c = named.get(i)\n    if c and isinstance(c.get('owner'), dict) and c['owner'].get('kind') in ('finding', 'lane') and c['owner'].get('id'):\n        owners.append({'check': i, 'owner': f\"{c['owner']['kind']}:{c['owner']['id']}\".replace('finding:finding:', 'finding:'),\n                       'why': c.get('why')})\n    elif c and (c.get('choice_between') or c.get('consent_of') or c.get('needs_footage')):\n        asks.append({'check': i, **{k: c[k] for k in ('choice_between', 'consent_of', 'needs_footage', 'why') if c.get(k)}})\n    else:\n        unclassified.append(i)\nshrank = bool(before) and set(ids) < before\nif not ids:\n    decision = 'done'\nelif recut and shrank and rounds < max_rounds:\n    decision = 'again'\nelif asks:\n    decision = 'ask'\nelse:\n    decision = 'waiting_on_tool'\nwaiting_on = owners[0]['owner'] if owners else 'anyone'\n\n\ndef store_account():\n    \"\"\"the account whose pursuit store this run writes (account_stores.fills.store.credential_name); None with why when unread\"\"\"\n    cred = (given.get('store') or {}).get('credential_name') if isinstance(given.get('store'), dict) else None\n    if not cred:\n        return None, 'the run names no store credential'\n    try:\n        sys.path.insert(0, LIB)\n        import agency_database\n        import agency_database; sql_here = agency_database.sql_here()\n        agency = sql_here.connect(agency_database.connection())\n        try:\n            with agency.cursor() as cur:\n                cur.execute(\"SELECT s->>'database' FROM public.where_each_kind_lives w, jsonb_array_elements(w.sources) s WHERE w.pursuit = 'trillion_x_pursuits' AND w.kind = 'accounts' AND s->>'table' = 'account_stores' LIMIT 1\")\n                where = cur.fetchone()\n        finally:\n            agency.close()\n        if not where:\n            return None, 'the map names no source for the kind accounts'\n        conn = sql_here.connect(where[0] + '-connection')\n        try:\n            with conn.cursor() as cur:\n                cur.execute(\"SELECT DISTINCT account FROM public.account_stores WHERE fills->'store'->>'credential_name' = %s\", [cred])\n                got = [r[0] for r in cur.fetchall()]\n        finally:\n            conn.close()\n        return (got[0], None) if len(got) == 1 else (None, f'{len(got)} accounts hold {cred}')\n    except Exception as error:\n        return None, f'could not read account_stores: {str(error)[:200]}'\n\n\n# Who the question is about, and which approval scope decides it (approval_setting scope rows): another person's right is that person's;\n# a choice between rules or filming belongs to the account that holds this run's store (person_aliases maps it to a person).\nask_about = {}\nif decision == 'ask':\n    consent = next((a['consent_of'] for a in asks if a.get('consent_of')), None)\n    if consent:\n        who = consent.get('subject') if isinstance(consent, dict) else consent\n        ask_about = {'subject': str(who) if who else None, 'scope': None, 'device': False}\n    else:\n        account, account_why = store_account()\n        ask_about = {'subject': account, 'device': any(a.get('needs_footage') for a in asks),\n                     'scope': 'choice-between-his-rules' if any(a.get('choice_between') for a in asks) else 'device-in-hand',\n                     **({'subject_why': account_why} if account_why else {})}\n    ask_about['purpose'] = 'fix a failing check: ' + ', '.join(a['check'] for a in asks)\nprint(json.dumps({'round': rounds, 'max_rounds': max_rounds, **({'budget_why': budget_why} if budget_why else {}), 'decision': decision,\n                  'continue': decision == 'again', 'held': not ids, 'shrank': shrank, 'before': sorted(before), 'failed_ids': ids,\n                  'failed_results': now, 'results': given.get('results') or [], 'ready': [c for c in given.get('ready') or [] if not ids], 'owners': owners, 'asks': asks,\n                  'unclassified': unclassified, 'waiting_on': waiting_on, **ask_about}))\n"
+          ],
+          "do": "After one fix pass: done, again (the failing set shrank and the budget allows), ask (a choice only a person holds) or waiting_on_tool (its owner named); no AI turn.",
+          "stdin": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "before": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "fix#failures",
+                          "path": "output.failed_ids"
+                        }
+                      },
+                      "before_results": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "fix#failures",
+                          "path": "output.failed"
+                        }
+                      },
+                      "cannot_fix": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "edit#fix",
+                          "path": "output.cannot_fix"
+                        }
+                      },
+                      "clips": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "checks#reclip-quality",
+                          "path": "output"
+                        }
+                      },
+                      "lips": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "checks#relip-sync",
+                          "path": "output"
+                        }
+                      },
+                      "measure": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "checks#remeasure",
+                          "path": "output.checks"
+                        }
+                      },
+                      "ready": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "checks#recheck",
+                          "path": "output.ready"
+                        }
+                      },
+                      "results": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "steps",
+                          "key": "checks#recheck",
+                          "path": "output.results"
+                        }
+                      },
+                      "round": {
+                        "$kind": "binding",
+                        "select": {
+                          "from": "steps",
+                          "key": "fix#failures",
+                          "path": "output.round"
+                        }
+                      },
+                      "store": {
+                        "$kind": "binding",
+                        "omit_if_missing": true,
+                        "select": {
+                          "from": "input",
+                          "path": "store"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "submit": {
+            "properties": {
+              "decision": {
+                "enum": [
+                  "done",
+                  "again",
+                  "ask",
+                  "waiting_on_tool"
+                ]
+              }
+            },
+            "required": [
+              "decision",
+              "continue",
+              "round",
+              "failed_ids"
+            ],
+            "type": "object"
+          }
+        },
+        "name": "python3"
+      },
+      "id": "fix#route",
+      "kind": "ask"
+    },
+    {
+      "config": {
+        "context": {
+          "do": "Write each required piece check's result for the exact cut as a piece_check_verdicts row (no AI turn), so piece_gate reads a verdict per required check.",
+          "step_id": "checks#reverdicts",
+          "title": "Record each required check's verdict on the exact cut"
+        },
+        "input": {
+          "database": {
+            "$kind": "binding",
+            "resolve_nested_bindings": true,
+            "select": {
+              "from": "literal",
+              "value": 0
+            },
+            "transform": [
+              {
+                "args": {
+                  "values": [
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "database"
+                      }
+                    },
+                    {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      },
+                      "transform": [
+                        {
+                          "args": {
+                            "pattern": "-connection$",
+                            "replacement": ""
+                          },
+                          "op": "op:core.text_regex_replace"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "op": "op:core.coalesce"
+              }
+            ]
+          },
+          "params": [
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "checks#recheck",
+                "path": "output"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "format": "json"
+                  },
+                  "op": "op:core.stringify"
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "edit#answer",
+                "path": "output.made"
+              },
+              "transform": [
+                {
+                  "args": {
+                    "format": "json"
+                  },
+                  "op": "op:core.stringify"
+                }
+              ]
+            },
+            {
+              "$kind": "binding",
+              "select": {
+                "from": "start",
+                "path": "start_id"
+              }
+            },
+            "checks#recheck"
+          ],
+          "sql": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made, $3::text run, $4::text step),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.made)='array' THEN p.made ELSE '[]'::jsonb END) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.res->'results')='array' THEN p.res->'results' ELSE '[]'::jsonb END) x WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now())),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON r.x->>'cut'=req.fid AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'check'=req.check_id) DESC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||p.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', p.step, 'given_by_check', pick.x->>'check'), p.run, pick.piece\n  FROM pick, p RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT count(*) FROM k)::int AS kinds"
+        },
+        "name": "tool:run-sql-in-my-database"
+      },
+      "id": "checks#reverdicts",
+      "kind": "ask"
+    }
+  ],
+  "edges": []
+};
+const recutFixed=()=>correctedDefinition(recutFixture,recutRule).definition;
+const routeOf=definition=>definition.steps.find(s=>s.id==='fix#route');
+const recutId='1f:'+'a'.repeat(64), wrongId='1f:'+'b'.repeat(64);
+const positiveProof=()=>({proof_bound:true,checked_recut:recutId,written:1,no_result:[],verdicts:[{cut:recutId,check:'example-check',passed:true}]});
+function executeRoute(definition,overrides={}) {
+ const program=routeOf(definition).config.input.argv[2];
+ const marker='max_rounds, budget_why = budget()';
+ assert.equal(program.split(marker).length,2);
+ const controlled=program.replace(marker,'max_rounds, budget_why = 1, None');
+ const given={round:0,before:['example-check'],before_results:[],results:[],ready:[recutId],cannot_fix:[],verdict_proof:positiveProof(),...overrides};
+ const result=spawnSync('python3',['-I','-c',controlled],{input:JSON.stringify(given),encoding:'utf8',timeout:10000});
+ assert.equal(result.status,0,result.stderr||String(result.error||''));
+ return JSON.parse(result.stdout);
+}
+test('recut correction verifies original and resulting step hashes; reapply is idempotent',()=>{
+ const saved=structuredClone(recutFixture);
+ for(const part of recutRule.steps)assert.equal(hash(recutFixture.steps.find(s=>s.id===part.step)),part.original_step_sha256);
+ const fixed=recutFixed();
+ for(const part of recutRule.steps)assert.equal(hash(fixed.steps.find(s=>s.id===part.step)),part.corrected_step_sha256);
+ assert.deepEqual(recutFixture,saved);
+ assert.equal(correctedDefinition(fixed,recutRule).changed,false);
+ const route=routeOf(fixed);
+ assert.deepEqual(route.config.input.stdin.transform[0].args.values[0].verdict_proof.select,{from:'steps',key:'checks#reverdicts',path:'output.rows.0'});
+});
+test('exact bound passing recut reaches done',()=>{
+ const r=executeRoute(recutFixed());assert.equal(r.decision,'done');assert.deepEqual(r.ready,[recutId]);
+});
+test('original route reproduces false completion without evidence or after refused recut',()=>{
+ assert.equal(executeRoute(recutFixture,{verdict_proof:null}).decision,'done');
+ assert.equal(executeRoute(recutFixture,{cannot_fix:[{check:'example-check',owner:{kind:'finding',id:'existing-finding'}}]}).decision,'done');
+});
+for(const [label,overrides] of [
+ ['missing proof',{verdict_proof:null}],
+ ['unbound proof',{verdict_proof:{...positiveProof(),proof_bound:false}}],
+ ['empty verdicts',{verdict_proof:{...positiveProof(),written:0,verdicts:[]}}],
+ ['count mismatch',{verdict_proof:{...positiveProof(),written:2}}],
+ ['wrong verdict cut',{verdict_proof:{...positiveProof(),verdicts:[{cut:wrongId,check:'example-check',passed:true}]}}],
+ ['missing required result',{verdict_proof:{...positiveProof(),no_result:[{cut:recutId,check:'missing'}]}}],
+ ['negative verdict',{verdict_proof:{...positiveProof(),verdicts:[{cut:recutId,check:'example-check',passed:false}]}}],
+ ['wrong ready cut',{ready:[wrongId]}],
+ ['missing ready cut',{ready:[]}],
+ ['refused recut with missing prior failures',{cannot_fix:[{check:'example-check',owner:{kind:'finding',id:'existing-finding'}}]}],
+ ['malformed refusal',{cannot_fix:['refused']}],
+]){
+ test('recut holds on '+label,()=>{
+  const r=executeRoute(recutFixed(),overrides);
+  assert.equal(r.decision,'waiting_on_tool');
+  assert.deepEqual(r.ready,[]);
+  assert.ok(r.failed_ids.length>0);
+  if(label==='refused recut with missing prior failures')assert.equal(r.waiting_on,'finding:existing-finding');
+ });
+}
