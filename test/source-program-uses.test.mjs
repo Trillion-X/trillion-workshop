@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tempFolder } from '../test-helpers/temp-folder.mjs';
@@ -44,6 +44,9 @@ function fixture() {
     row('tool:shared-node-alias',{run:['/usr/local/bin/node','do-work/common.cjs']}),
     row('tool:unknown-node-path',{run:['/private/bin/node','do-work/common.cjs']}),
     row('tool:overridden-node-alias',{run:['/usr/local/bin/node','do-work/common.cjs'],programs:{'/usr/local/bin/node':pinned}}),
+    row('tool:overridden-node-direct',{run:['node','do-work/common.cjs'],programs:{node:{search:'another-runner',fixed_arguments:['--eval','0']}}}),
+    row('tool:removed-program-map',{run:['node','do-work/common.cjs'],programs:null}),
+    row('tool:removed-alias-program-map',{run:['/usr/local/bin/node','do-work/common.cjs'],programs:null}),
     row('tool:ambiguous-js',{run:['node','do-work/common.js']}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
@@ -145,8 +148,20 @@ test('source references follow actual entry imports; unused neighbors and type-o
     assert.deepEqual(results.find(row=>row.id===id).programReferences,{refs:[],uses:[]});
   assert.deepEqual(results.find(row=>row.id==='tool:node-file-flags').programReferences.uses,['common-probe']);
   assert.deepEqual(results.find(row=>row.id==='tool:shared-node-alias').programReferences,common);
-  for (const id of ['tool:unknown-node-path','tool:overridden-node-alias'])
+  for (const id of ['tool:unknown-node-path','tool:overridden-node-alias','tool:overridden-node-direct','tool:removed-program-map','tool:removed-alias-program-map'])
     assert.deepEqual(results.find(row=>row.id===id).programReferences,{refs:[],uses:[]});
   assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:shared-node-alias':['common-probe'],'tool:node-file-flags':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
+});
+
+test('shared Node pin with fixed arguments does not prove direct file execution', () => {
+  const repo=fixture();
+  const file=join(repo,'pinned-files.json');
+  const manifest=JSON.parse(readFileSync(file,'utf8'));
+  manifest.programs.node.fixed_arguments=['--eval','0'];
+  writeFileSync(file,JSON.stringify(manifest));
+  const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}});
+  git(['add','pinned-files.json']); git(['commit','-qm','runner changes argv']);
+  const uses=programUsesByRow({repo});
+  assert.deepEqual(uses,{});
 });
