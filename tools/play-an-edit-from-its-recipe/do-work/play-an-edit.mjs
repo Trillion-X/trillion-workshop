@@ -35,6 +35,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
+import { geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
@@ -356,8 +357,16 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     const edit = `${state.preview}.edit.json`, timeline = `${state.preview}.timeline.json`;
     writeFileSync(edit, `${JSON.stringify(state.recipe.edit)}\n`);
     writeFileSync(timeline, `${JSON.stringify({ segments: state.plan.segments.map(item => ({ seg: item.id, kind: item.kind, start: item.start, dur: item.seconds })) })}\n`);
+    // The geometry of every clip and the cut's timed words, made from this version's recipe (version-parts.mjs): a part that cannot be made
+    // is named with its reason and left out, never made up, so the check that needs it reports it not run in those words.
+    const geometry = `${state.preview}.geometry.json`, words = `${state.preview}.words.json`, parts = { edit, timeline }, partsNotMade = {};
+    for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
+      ['words', words, () => wordsOfEdit(state.recipe.edit, state.recipe.resolveFile, words)]]) {
+      try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }
+    }
+    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`));
     return {
-      parts: { edit, timeline },
+      parts, parts_not_made: partsNotMade,
       preview: state.preview, identity, bytes: bytes.length,
       piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
       seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,
