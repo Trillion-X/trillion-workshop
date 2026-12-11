@@ -469,3 +469,7 @@ edit step failed binding-missing instead of making the list from the given versi
 `checks-gather-hands-the-versions-own-parts.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): the player program writes the version's saved edit and
 the cutter's timeline of it beside the preview (`<preview>.edit.json`, `<preview>.timeline.json`); gather hands them as `edit` and `timeline`, and takes the script from the
 piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry, which the version does not hold for its current edit (its checks/ files are the v23 final's).
+`checks-gather-hands-the-versions-geometry-words-and-caption-layer.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): a version is a recipe, so its parts are made from it
+beside its preview (version-parts.mjs): the geometry of every clip (clip_geometry.py), the cut's timed words (each spoken placement timed by the word timer, in the cut's seconds) and the
+caption layer the edit names (overlay, its timeline, the spec of the request that drew it). Gather hands geometry, words and spec, answers `version_parts` for the render check and reads
+the selected content format from the piece row (`facts.chosen_format`).

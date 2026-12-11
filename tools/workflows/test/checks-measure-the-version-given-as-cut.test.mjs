@@ -78,3 +78,13 @@ test('the checks are handed the version\'s own parts: its edit, the timeline of 
   assert.equal(gather.changes.some(change => change.path.at(-1) === 'piece'), true, 'the run\'s piece reaches gather');
   assert.match(parts.steps.find(item => item.step === 'checks#version-preview').changes[0].text_after, /'parts': made\.get\('parts'\)/);
 });
+
+test('the checks are handed the version\'s geometry, timed words and caption-layer spec, and the piece\'s selected format when its row holds one', () => {
+  const more = correction('checks-gather-hands-the-versions-geometry-words-and-caption-layer');
+  const gather = more.steps.find(item => item.step === 'checks#gather');
+  const text = gather.changes.map(change => change.text_after ?? '').join('\n');
+  assert.match(text, /\('geometry', 'geometry'\), \('words', 'words'\), \('spec', 'overlay_spec'\)/);
+  assert.match(text, /version_parts=dict\(shown_parts/);
+  assert.match(text, /facts->>'chosen_format'/);
+  assert.match(more.steps.find(item => item.step === 'checks#version-preview').changes[0].text_after, /'parts_not_made': made\.get\('parts_not_made'\)/);
+});
