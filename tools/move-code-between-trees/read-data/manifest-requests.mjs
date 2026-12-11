@@ -161,6 +161,34 @@ export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = (
   return [...found].sort();
 }
 
+/** A selected member which inherits Cargo workspace values cannot silently lose
+ *  the enclosing manifest. Use only regular paths in this exact pinned source.
+ *  An omitted nearer manifest is conservatively required: without its bytes we
+ *  cannot establish whether it is the workspace root. Explicit package.workspace
+ *  is already handled by manifestRequestsIn; no host or cross-repository search. */
+export function omittedInheritedWorkspace(file, text, sourcePaths, manifestText) {
+  if (!isManifest(file)) return undefined;
+  const data = getStaticTOMLValue(parseTOML(text, {tomlVersion:'1.0.0'}));
+  if (!data.package || data.workspace !== undefined || typeof data.package.workspace === 'string') return undefined;
+  const inherited = value => value !== null && typeof value === 'object' && value.workspace === true;
+  const inheritedDependencies = table => [...dependencyTables].some(key =>
+    Object.values(table?.[key] ?? {}).some(inherited));
+  if (!Object.entries(data.package).some(([key,value]) => key !== 'metadata' && inherited(value)) &&
+      !inherited(data.lints) && !inheritedDependencies(data) &&
+      !Object.values(data.target ?? {}).some(inheritedDependencies)) return undefined;
+  const directory = posix.dirname(file);
+  if (directory === '.') return undefined;
+  for (let at = posix.dirname(directory); ; at = posix.dirname(at)) {
+    const candidate = posix.join(at, 'Cargo.toml');
+    if (sourcePaths.has(candidate)) {
+      const parent = manifestText(candidate);
+      if (typeof parent !== 'string') return candidate;
+      if (getStaticTOMLValue(parseTOML(parent, {tomlVersion:'1.0.0'})).workspace !== undefined) return undefined;
+    }
+    if (at === '.') return undefined;
+  }
+}
+
 /** Cargo permits an explicit package.workspace or the nearest enclosing workspace.
  *  Follow only manifests in the already acquired source; do not read arbitrary host
  *  files, choose another source revision, or look beyond a missing nearer manifest. */
