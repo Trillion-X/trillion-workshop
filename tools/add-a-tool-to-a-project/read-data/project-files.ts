@@ -183,8 +183,8 @@ export type MissingTarget = { file: string; request: string; target: string };
 /** A whole-folder copy retains its internal Cargo glob layout. A selected copy must
  *  not silently shrink a workspace merely because Cargo expands a pattern against
  *  what happens to be present after copying. Compare against the exact pinned
- *  tree names already supplied by the source owner. A single whole-component
- *  star has an unambiguous directory interpretation. Other glob forms are left
+ *  tree names already supplied by the source owner. Whole-component stars
+ *  at distinct directory levels each match one component. Other glob forms are left
  *  to Cargo on complete trees; when manifest names have been omitted we cannot
  *  prove their membership and refuse instead of inventing a relocation.
  */
@@ -217,7 +217,7 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
       continue;
     }
     const components = pattern.split('/');
-    const simple = components.filter(part=>part==='*').length===1 &&
+    const simple = components.some(part=>part==='*') &&
       components.every(part=>part==='*'||! /[*?\[\]]/u.test(part));
     if (!simple) {
       if (omitted.length) missing.push({file,request:specifier,target:posix.join(source,pattern)});
