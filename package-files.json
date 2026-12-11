@@ -38223,6 +38223,7 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
+    "do-work/air_kept.py",
     "do-work/cut_timeline.py",
     "do-work/on_screen_text.py",
     "do-work/picture_detail.py",
