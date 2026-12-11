@@ -19,6 +19,16 @@
       "seconds": 900
     },
     {
+      "id": "camera-raw-package-map",
+      "run": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {packageFilesByRow} from './test-helpers/tool-row-imports.mjs'; import {readFileSync} from 'node:fs'; import assert from 'node:assert/strict'; const id='tool:pull-a-time-window-from-a-stored-camera-file'; const generated=packageFilesByRow({repo:process.cwd(),ref:'HEAD'}); const kept=JSON.parse(readFileSync('package-files.json','utf8')); assert.ok(Object.hasOwn(generated,id)); assert.deepEqual(kept[id],generated[id]); console.log(JSON.stringify({id,matches:true}));"
+      ],
+      "seconds": 300
+    },
+    {
       "id": "character-transform-model-free",
       "run": [
         "python3",

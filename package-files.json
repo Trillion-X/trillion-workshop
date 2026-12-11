@@ -47182,12 +47182,17 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "records-door",
+   "package": "live-namespace",
    "paths": [
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs"
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
    ],
-   "at": "/opt/records-door"
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:pull-my-discord-messages": [
