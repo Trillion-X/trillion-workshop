@@ -1,0 +1,41 @@
+// tools/workflows/test/checks-measure-the-version-given-as-cut.test.mjs
+// The correction that makes workflow:make-one-piece-checks measure the version it is given as its cut (Dec 10 2026).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { correction, hash } from '../do-work/correct-checks-read-bindings.mjs';
+
+const record = correction('checks-measure-the-version-given-as-cut');
+const added = record.steps.find(part => part.added_step).added_step;
+const program = added.config.input.argv[2];
+const run = given => {
+  const done = spawnSync('python3', ['-I', '-c', program], { input: JSON.stringify(given), encoding: 'utf8', env: { PATH: process.env.PATH } });
+  return { code: done.status, answer: JSON.parse(done.stdout.trim().split('\n').at(-1)) };
+};
+
+test('the record adds checks#version-preview before checks#gather and names the one existing player program', () => {
+  assert.equal(record.recipe, 'workflow:make-one-piece-checks');
+  assert.equal(record.steps.find(part => part.added_step).corrected_step_sha256, hash(added));
+  assert.match(program, /play-an-edit\.mjs/);
+  assert.match(program, /'--serve', 'false'/);
+  const edges = record.steps.find(part => part.edges_changed).edges_changed;
+  assert.deepEqual(edges.map(change => [change.before?.to ?? null, change.after.from + '>' + change.after.to]),
+    [['checks#gather', 'checks#buyer-words>checks#version-preview'], [null, 'checks#version-preview>checks#gather']]);
+  const gather = record.steps.find(part => part.step === 'checks#gather');
+  const text = gather.changes.map(change => change.text_after ?? '').join('\n');
+  assert.match(text, /verify_version_preview\(version_preview, given\['cut'\]\)/);
+  assert.match(text, /record\.get\('recipe'\) != version/, 'the made-from record beside the preview must name the version');
+});
+
+test('a file the edit handed in, or no version to read, makes no preview and says why', () => {
+  assert.match(run({ file: '1f:' + 'a'.repeat(64) }).answer.skipped, /handed in a file/);
+  const none = run({ piece: 'project_folder:p' });
+  assert.equal(none.code, 0);
+  assert.match(none.answer.skipped, /no version, database/);
+});
+
+test('a version with no Workshop place or work place is refused in words, not measured on nothing', () => {
+  const refused = run({ version: '1f:' + 'b'.repeat(64), piece: 'project_folder:p', database: 'd' });
+  assert.equal(refused.code, 1);
+  assert.match(refused.answer.error, /WF_WORKSHOP_PLACE/);
+});
