@@ -888,6 +888,20 @@ class World(unittest.TestCase):
         stand_in = [c for c, s in zip(geometry['clips'], [s for s in edit['spine']['segments'] if s.get('source')]) if s.get('ken_burns')]
         self.assertTrue(all(c['zoom'] > 1 for c in stand_in))
 
+    def test_2d2_the_cuts_overlay_is_drawn_with_the_clip_geometry_so_captions_are_placed_by_each_shots_framing(self):
+        # Jibran, Dec 11 2026: captions centred by measure, and in the bars of a shot fitted with bars; the renderer places each
+        # caption box by the geometry it is handed, the same geometry.json the cutter writes beside the edit
+        req = self.fresh('drawn-with-geometry')
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        work = Path(req['folders']['work']) / 'chain-fixture'
+        geometry = json.loads((work / 'geometry.json').read_text())
+        drawn = [json.loads(p.read_text()) for p in work.rglob('specs/*.json')]
+        cut = [s for s in drawn if 'geometry' in s]
+        self.assertEqual(len(cut), 1, f'one overlay of the cut is drawn, with the geometry: {[s.get("id") for s in drawn]}')
+        self.assertEqual((cut[0]['geometry'], cut[0]['geometry_at_s']), (geometry, 0))
+
     def test_2e_an_event_with_no_why_stops_the_cut_by_name_and_the_renderer_is_never_given_whys(self):
         req = self.fresh('why')
         run_tool('voice-lines', req)

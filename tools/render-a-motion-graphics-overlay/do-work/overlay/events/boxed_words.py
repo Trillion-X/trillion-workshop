@@ -24,7 +24,8 @@ Where a box goes is measured, never typed (Jibran, Dec 11 2026: "the captsion ar
   in the part of that bar inside the placement area: the lower bar when the box fits there, else the upper bar (Jibran, Dec 11 2026:
   "once u p ut i thoriital and had thhose bars and had teh space to mvoe the captiosn there then do it otherwise its blocksings whas the
   viewing area"). On a shot that fills the frame, or when no bar has room, the box sits with its bottom at `bottom`, moved up or down just
-  far enough to stay inside the placement area. A caption drawn without `geometry` stops the render by name.
+  far enough to stay inside the placement area. A caption drawn into a video without `geometry` stops the render by name; stills
+  (frames drawn alone, as a measure of a caption's own box) are over no cut's picture and need none.
 
 Every box is placed inside the placement area (Build.area: the title-safe area, and the spec's `safe_zone` when it names one, the edit's
 rectangle clear of the platforms' interface).
@@ -121,6 +122,8 @@ def pictures_of(self):
     """[(t0, t1, top, bottom)] in this overlay's seconds and canvas pixels: where each clip of the cut puts its picture, from the spec's
     geometry (clip_geometry.py's rows, scaled from its frame to the canvas). A caption drawn without the cut's geometry stops by name."""
     g = self.shot.get('geometry')
+    if g is None and self.stills:
+        return []  # stills are drawn alone (a measure of a caption's own box, a slide), over no cut's picture: no shot has bars
     if not (isinstance(g, dict) and isinstance(g.get('frame'), dict) and isinstance(g.get('clips'), list)):
         raise SystemExit(f"{self.id}: a boxed_words caption needs spec.geometry, the cut's clip geometry ({{frame, clips}} from clip_geometry.py), "
                          'so each box is placed by the framing of the shot under it')

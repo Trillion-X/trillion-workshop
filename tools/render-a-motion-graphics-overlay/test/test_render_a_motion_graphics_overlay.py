@@ -228,6 +228,16 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
         lower = [b['box'] for b in high if b['id'].startswith('b-')]
         self.assertTrue(lower and all(b[1] >= 700 and b[3] <= ZONE['y1'] for b in lower), f'the lower bar has room: {lower}')
 
+    def test_stills_of_a_caption_need_no_geometry_being_over_no_cuts_picture(self):
+        # the cutter measures a caption's own box as stills drawn alone (graphics.Renderer.opaque_columns)
+        cap = {**CAP, 'text': 'the ball', 'times': [0.2, 0.4], 'out': 1.0}
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = run(request(out, [cap], duration_s=2.0, canvas=(1080, 1920), stills=[0.5],
+                                          spec_extra={'still_bg': 'none', 'still_format': 'png', 'safe_zone': ZONE, 'geometry': None}))
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            cols = np.where(np.asarray(Image.open(answer['result']['stills'][0]).convert('RGBA'))[..., 3].max(axis=0) > 200)[0]
+        self.assertLessEqual(abs((cols.min() + cols.max() + 1) / 2 - 540), 1, 'centred on the canvas')
+
     def test_a_caption_without_the_cuts_geometry_stops_by_name(self):
         with tempfile.TemporaryDirectory() as out:
             code, answer, _ = self.video(out, [{**CAP, 'text': 'the ball', 'times': [0.2, 0.4], 'out': 1.0}], geometry=None)
