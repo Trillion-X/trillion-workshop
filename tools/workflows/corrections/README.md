@@ -475,3 +475,18 @@ caption layer the edit names (overlay, its timeline, the spec of the request tha
 the selected content format from the piece row (`facts.chosen_format`).
 `checks-gather-resolves-the-pieces-chosen-format-as-a-library-id.json` (same recipe, `checks#gather`, Dec 11 2026): a piece row's `facts.chosen_format` is a bare format id (`format:...`), a row of the piece's own database's format_references; gather names it `<database>.format_references:<id>` so the selected-format pacing rows can be read.
 `checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run.json` (same recipe, `checks#failed` and its two edges, Dec 11 2026): a run given a version as `cut` measures it and ends after its verdicts; the fix loop belongs to the edit workflow (it reads read-records#rows). `checks#failed` answers `fix`; the edges to the fix loop and to done read it.
+
+Sound and picture from the kept library, per beat (Dec 11 2026). Jibran: "its not jsut about music its that u giusy ddnt
+do all this otehr stuff" (music, sound effects, transitions, overlays, motion graphics). Two records of the `changes` form:
+- `edit-lays-kept-sound-and-picture-per-beat.json` (workflow:make-one-piece-edit: `edit`, `edit#again`, their compiled
+  `#checks` and `#wrong`, and `edit#continue`): the edit answers a required `sound_and_picture`, one entry per script beat
+  with `music` (a kept music_track chosen by the kind of video its kept purpose names: `video_kind` and the purpose words
+  `fits`), `sound_effects` (kept sound_effect cues at their seconds), `transitions` (each join) and `overlays` (kept graphic
+  or motion_template pictures), each `used` with its items or `declined` with `why`. The shape refuses an empty layer; the
+  added rules (compiled by `read-data/check-bindings.mjs checkSteps`, which reproduces the live compiled checks before the
+  rules are added) refuse a beat with no entry, a named id that is not a kept asset `edit#assets` read, a sound effect or
+  picture missing from `assets_used` (what workflow:lay-kept-sound-and-motion-over-a-cut laid), and a music `fits` that is
+  not words of a kept purpose. `edit#continue` keeps an approved part's layer unless the person's words ask, and gives a
+  changed part the full layer. Tested by `test/edit-lays-kept-sound-and-picture.test.mjs`.
+- `checks-measure-sound-and-picture-from-kept-assets.json` (workflow:make-one-piece-checks: `checks`, `checks#again`):
+  a result for the required Video check `sound-and-picture-from-kept-assets`, measured on the rendered cut.
