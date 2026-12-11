@@ -37,6 +37,36 @@ class CharacterTransformTests(unittest.TestCase):
             with self.assertRaisesRegex(a.Refusal, "frame 1 is missing or unreadable"):
                 a.read_person_mask(folder, 1, (20, 30))
 
+    def test_crop_includes_foreground_beyond_pose_box_in_both_modes(self):
+        from PIL import Image, ImageDraw
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            size = (100, 100)
+            pose_boxes = [(35, 35, 60, 60)] * 2
+            for i, rect in enumerate([(2, 8, 53, 90), (44, 10, 98, 94)]):
+                mask = Image.new("L", size)
+                ImageDraw.Draw(mask).rectangle(rect, fill=255)
+                mask.save(root / f"person-{i:05d}.png")
+            self.assertEqual(a.mask_crop_boxes(pose_boxes, None, size), pose_boxes)
+            enlarged = a.mask_crop_boxes(pose_boxes, root, size)
+            self.assertEqual(enlarged, [(2, 8, 60, 91), (35, 10, 99, 95)])
+            for mode in ("fixed", "follow"):
+                windows = a.crop_windows(enlarged, *size, 480 * 480, mode)
+                for i, window in enumerate(windows):
+                    mask = a.read_person_mask(root, i, size)
+                    a.check_mask_inside_window(mask, i, window)
+                    with self.assertRaisesRegex(a.Refusal, "extends outside"):
+                        a.check_mask_inside_window(mask, i, (35, 35, 25, 25))
+
+    def test_empty_foreground_mask_refuses_before_crop_or_model(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for value in (0, 127):
+                Image.new("L", (20, 30), value).save(root / "person-00000.png")
+                with self.assertRaisesRegex(a.Refusal, "no foreground pixels"):
+                    a.mask_crop_boxes([(1, 2, 15, 20)], root, (20, 30))
+
     def test_neutral_background_composite_is_independent_of_source_pixels(self):
         from PIL import Image
         first = Image.new("RGB", (20, 20), (255, 0, 0))
