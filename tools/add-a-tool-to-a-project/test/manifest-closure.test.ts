@@ -419,3 +419,36 @@ test('a selected Cargo member cannot discard the enclosing manifest it inherits 
   assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
   assert.deepEqual((await add(input)).added,[]);
 });
+
+test('a selected Cargo package keeps workspace semantics even with no inherited package fields', async () => {
+  const member=crate('member');
+  const root='[workspace]\nresolver="2"\nmembers=["member"]\n[profile.release]\nopt-level=1\n';
+  const source={
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':root,
+    'tools/root/member/Cargo.toml':member,
+    'tools/root/member/src/lib.rs':'pub fn value() {}',
+    'tools/root/unrelated.txt':'not a target',
+  };
+  const {repo,commit}=makeRepo(source);
+  const project=emptyProject();
+  const paths=['member/Cargo.toml','member/src/lib.rs'];
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+  const first=await add(input);
+  assert.ok(first.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/Cargo.toml')));
+  assert.equal(existsSync(join(project,'root')),false);
+  const complete={...input,from:{...input.from,paths:[...paths,'Cargo.toml']}};
+  assert.deepEqual((await add(complete)).refused,[]);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','member','Cargo.toml')],{encoding:'utf8'}));
+  assert.equal(metadata.workspace_root,join(project,'root'));
+  assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+  assert.deepEqual((await add(complete)).added,[]);
+  // A non-workspace ancestor is not a reason to expand the selected copy.
+  for (const manifest of [crate('unrelated'),root.replace('members=["member"]','members=[]\nexclude=["member"]')]) {
+    const standalone=makeRepo({...source,'tools/root/Cargo.toml':manifest,'tools/root/src/lib.rs':'pub fn unrelated() {}'});
+    const other=emptyProject();
+    const result=await add({...input,project:other,from:{...input.from,repo:standalone.repo,commit:standalone.commit}});
+    assert.deepEqual(result.refused,[]);
+    assert.equal(existsSync(join(other,'root','Cargo.toml')),false);
+  }
+});

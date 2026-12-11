@@ -42,7 +42,7 @@
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
-import { isManifest, manifestRequestsIn, implicitBuildTargetsIn, omittedInheritedWorkspace } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
+import { isManifest, manifestRequestsIn, implicitBuildTargetsIn, omittedWorkspaceManifest } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
 import type { Fetched, FileMap, SourceImports } from './fetch-folder.ts';
 import type { ModuleRequests } from './record.ts';
 
@@ -248,7 +248,7 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
  *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
  *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
  *  (that is a missing tool, not a missing file). */
-export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>, targetSourcePaths?: (folder: string) => ReadonlySet<string> | undefined): MissingTarget[] {
+export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>, targetSourcePaths?: (folder: string) => ReadonlySet<string> | undefined, sourceManifestText?: (file: string) => string | undefined): MissingTarget[] {
   const missing: MissingTarget[] = [];
   const manifestFiles = new Map(files.filter(([file]) => isManifest(file)).map(([file, bytes]) => [file, bytes] as const));
   for (const [file, bytes] of files) {
@@ -257,7 +257,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
     if (isManifest(file) && sourcePaths && selected) {
       missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
       const manifestText = (candidate: string) => manifestFiles.get(candidate)?.toString('utf8');
-      const inherited = omittedInheritedWorkspace(file, bytes.toString('utf8'), sourcePaths, manifestText);
+      const inherited = omittedWorkspaceManifest(file, bytes.toString('utf8'), sourcePaths, manifestText, sourceManifestText);
       if (inherited !== undefined) missing.push({file,request:posix.relative(posix.dirname(file),inherited),target:posix.join(source,inherited)});
       for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths, manifestText)) {
         if (!selected.has(target)) missing.push({file,request:posix.relative(posix.dirname(file),target),target:posix.join(source,target)});

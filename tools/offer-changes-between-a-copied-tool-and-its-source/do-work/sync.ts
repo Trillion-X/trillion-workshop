@@ -447,7 +447,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
             selectedTrees.set(key, tree);
           }
           return tree;
-        });
+        }, candidate => fetchAt(upstream.repo, upstream.commit).folder(upstream.path, [candidate]).files[0]?.[1].toString('utf8'));
     } catch (error) {
       if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
       computed.push(refused('fetch-refused', error.message));

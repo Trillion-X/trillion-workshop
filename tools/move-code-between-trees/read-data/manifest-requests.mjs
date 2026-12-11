@@ -161,29 +161,40 @@ export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = (
   return [...found].sort();
 }
 
-/** A selected member which inherits Cargo workspace values cannot silently lose
- *  the enclosing manifest. Use only regular paths in this exact pinned source.
- *  An omitted nearer manifest is conservatively required: without its bytes we
- *  cannot establish whether it is the workspace root. Explicit package.workspace
- *  is already handled by manifestRequestsIn; no host or cross-repository search. */
-export function omittedInheritedWorkspace(file, text, sourcePaths, manifestText) {
+/** A selected member must not silently become a standalone Cargo package. Even
+ *  without workspace=true fields, a workspace owns the resolver, patches, profiles
+ *  and lockfile context. Read omitted ancestor manifests only from this exact pinned
+ *  source to distinguish a workspace from an unrelated enclosing package. When that
+ *  proof is unavailable, do not silently assume the omitted manifest is irrelevant.
+ *  Explicit package.workspace is handled by manifestRequestsIn. */
+export function omittedWorkspaceManifest(file, text, sourcePaths, manifestText, sourceManifestText = () => undefined) {
   if (!isManifest(file)) return undefined;
   const data = getStaticTOMLValue(parseTOML(text, {tomlVersion:'1.0.0'}));
   if (!data.package || data.workspace !== undefined || typeof data.package.workspace === 'string') return undefined;
   const inherited = value => value !== null && typeof value === 'object' && value.workspace === true;
   const inheritedDependencies = table => [...dependencyTables].some(key =>
     Object.values(table?.[key] ?? {}).some(inherited));
-  if (!Object.entries(data.package).some(([key,value]) => key !== 'metadata' && inherited(value)) &&
-      !inherited(data.lints) && !inheritedDependencies(data) &&
-      !Object.values(data.target ?? {}).some(inheritedDependencies)) return undefined;
+  const inherits = Object.entries(data.package).some(([key,value]) => key !== 'metadata' && inherited(value)) ||
+      inherited(data.lints) || inheritedDependencies(data) ||
+      Object.values(data.target ?? {}).some(inheritedDependencies);
   const directory = posix.dirname(file);
   if (directory === '.') return undefined;
   for (let at = posix.dirname(directory); ; at = posix.dirname(at)) {
     const candidate = posix.join(at, 'Cargo.toml');
     if (sourcePaths.has(candidate)) {
-      const parent = manifestText(candidate);
+      const retained = manifestText(candidate);
+      const parent = typeof retained === 'string' ? retained : sourceManifestText(candidate);
       if (typeof parent !== 'string') return candidate;
-      if (getStaticTOMLValue(parseTOML(parent, {tomlVersion:'1.0.0'})).workspace !== undefined) return undefined;
+      const workspace = getStaticTOMLValue(parseTOML(parent, {tomlVersion:'1.0.0'})).workspace;
+      if (workspace !== undefined) {
+        // A literal exclusion of this exact directory is enough to prove a
+        // non-inheriting package is independent. Do not guess wildcard exclusions.
+        const member = posix.relative(at, directory);
+        const excluded = !inherits && Array.isArray(workspace.exclude) &&
+          workspace.exclude.some(path => typeof path === 'string' &&
+            !/[*?\[\]]/u.test(path) && posix.normalize(path) === member);
+        return excluded || typeof retained === 'string' ? undefined : candidate;
+      }
     }
     if (at === '.') return undefined;
   }

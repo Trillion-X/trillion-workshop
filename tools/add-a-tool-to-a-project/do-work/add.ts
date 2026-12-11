@@ -446,7 +446,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         }
         if (invalidLocal) continue;
         needs = [...new Set([...reached.needs, ...localNeeds.keys()])].sort();
-        members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare });
+        members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: wanted.commit, files_blake3: fetched.files_blake3, needs, fetched, prepare: card.prepare, ...(wanted.paths ? { selectedSource: { repo: wanted.repo, path: wanted.path, commit: wanted.commit } } : {}) });
       }
       for (const need of needs) {
         const recorded = 'repo' in wanted.from ? wanted.from.repo : recordedAddress(wanted.repo);
@@ -572,7 +572,13 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
-      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports, new Set(member.fetched!.source_paths ?? Object.keys(member.fetched!.digests)), folder => sourceTrees.get(`${member.source.repo}\n${folder}`));
+      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports, new Set(member.fetched!.source_paths ?? Object.keys(member.fetched!.digests)), folder => sourceTrees.get(`${member.source.repo}\n${folder}`), candidate => {
+        const pin = member.selectedSource;
+        if (!pin) return undefined;
+        // Only a manifest already named by the exact source tree is requested.
+        // This is evidence, not an expansion of the selected copy.
+        return commitOf(pin.repo, pin.commit).folder(pin.path, [candidate]).files[0]?.[1].toString('utf8');
+      });
       if (missing.length) {
         refused.push({ tool: member.folder, why: 'import-target-missing', missing_files: missing.map(one => one.target),
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
