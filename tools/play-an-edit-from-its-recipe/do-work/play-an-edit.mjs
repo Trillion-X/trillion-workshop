@@ -161,6 +161,25 @@ export function sendFile(request, response, path) {
   createReadStream(path, { start, end }).pipe(response);
 }
 
+/** Answer one request for a file the Files stream serves, passing the Range asked for and the stream's answer through as they are. */
+export async function relayRange(request, response, address) {
+  const asked = /^bytes=\d*-\d*$/.test(request.headers.range ?? '') ? { range: request.headers.range } : {};
+  // A page that seeks or leaves closes its request; the read from the stream stops with it, so no byte is read for nobody.
+  const leaving = new AbortController();
+  response.on('close', () => leaving.abort());
+  try {
+    const answer = await fetch(address, { headers: asked, signal: leaving.signal });
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    for (const name of ['content-length', 'content-range', 'x-files-refusal']) if (answer.headers.get(name)) headers[name] = answer.headers.get(name);
+    response.writeHead(answer.status, headers);
+    if (!answer.body) { response.end(); return; }
+    for await (const chunk of answer.body) if (!response.write(chunk)) await new Promise(done => { response.once('drain', done); response.once('close', done); });
+    response.end();
+  } catch (error) {
+    if (!leaving.signal.aborted) throw error;
+  }
+}
+
 /** Every name in a value that a grade filter reads a table from (`lut3d=file=a.cube`). */
 function tableNames(value, found = new Set()) {
   if (typeof value === 'string') for (const match of value.matchAll(/file=([^,:\s"]+)/g)) found.add(match[1]);
@@ -441,20 +460,26 @@ export function keptPreviewOf(folder, head) {
   return null;
 }
 
-/** What the home view shows of every piece, newest first: its name, its stage and the head its main is at. Read once until a ref moves. */
-export const PIECES_SQL = `select substr(h.thing, 16) as piece, t.title, h.head, v.generation, v.made_at,
+/**
+ * What the home view shows of every piece, newest first: its name, its stage, the head its main is at, and its final when it has
+ * one: the newest deliverable render the pursuit keeps in Files that is the head's own (the head's note names its identity, or the
+ * render names the head among what it was made from). Read once until a ref moves.
+ */
+export const PIECES_SQL = `select substr(h.thing, 16) as piece, t.title, h.head, v.generation, v.made_at, fin.identity as final,
   exists (select 1 from ref_heads a where a.thing = h.thing and a.head = h.head and (a.ref like 'release/accepted/%' or a.ref like 'approved/%')) as done,
   exists (select 1 from ref_heads r where r.thing = h.thing and r.head = h.head and r.ref like 'review/%') as checking
 from ref_heads h join versions v on v.id = h.head and v.thing = h.thing join things t on t.id = h.thing
+left join lateral (select f.identity from things f where f.kind = 'render' and f.facts->>'role' = 'deliverable' and f.identity is not null
+  and (position(f.identity in v.note::text) > 0 or jsonb_exists(coalesce(f.facts->'recipe_of', '[]'::jsonb), h.head)) order by f.made_at desc limit 1) fin on true
 where h.ref = 'main' and h.thing like 'project_folder:%' and jsonb_exists(v.content->'files', $1)
 order by v.made_at desc`;
 const STAGES = ['done', 'working', 'checking'];
 /** A piece's one short name: its title, or its id in words when the title is only the id. */
 export const nameOfPiece = row => (row.title && row.title !== `project_folder:${row.piece}` ? row.title : row.piece.replace(/[-_]+/g, ' ').replace(/^./, letter => letter.toUpperCase()));
-/** The home list from the rows: done first, then in progress, then being checked; newest first within each. */
+/** The home list from the rows: done first (accepted, approved, or exported: its final is kept), then in progress, then being checked. */
 export function piecesOfRows(rows) {
   const pieces = rows.map(row => ({ piece: row.piece, name: nameOfPiece(row), head: row.head, generation: Number(row.generation), made_at: row.made_at,
-    stage: row.done ? 'done' : row.checking ? 'checking' : 'working' }));
+    final: IDENTITY.test(row.final ?? '') ? row.final : null, stage: row.done || IDENTITY.test(row.final ?? '') ? 'done' : row.checking ? 'checking' : 'working' }));
   return STAGES.flatMap(stage => pieces.filter(item => item.stage === stage));
 }
 
@@ -683,6 +708,13 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         let asked = {};
         try { asked = body ? JSON.parse(body) : {}; } catch { json(response, 400, { error: 'The body is JSON: {"ref": "main", "head": "1f:..."} or nothing.' }); return; }
         json(response, 200, await follow(pieceOf(url), asked.ref ?? refOf(url), asked.head ?? null));
+      } else if (url.pathname === '/final.mp4') {
+        // A done piece's final, read from Files by byte range under the piece's own label; nothing is rendered or copied.
+        const of = pieceOf(url);
+        const final = (await readPieces()).find(item => item.piece === of)?.final;
+        if (!final) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
+        const stream = await streamOf([final], labelOfPiece(of, filesCaller));
+        await relayRange(request, response, stream.address(final));
       } else if (url.pathname === '/tile.mp4') {
         // A home tile plays only a preview already made for the head; it never renders and never reads Files.
         const of = pieceOf(url);

@@ -637,3 +637,40 @@ test('a home tile plays only a preview already made for its head: it never rende
     assert.equal(keptPreviewOf(other, hex('d')), null, 'a preview outside the piece\'s cache is never named');
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('a piece whose final is kept is done, and its final is relayed from the Files stream by the range asked, never rendered', async () => {
+  assert.deepEqual(piecesOfRows([{ piece: 'four', title: 'project_folder:four', head: hex('a'), generation: 4, made_at: '1', done: false, checking: false, final: hex('f') }]).map(item => [item.stage, item.final]), [['done', hex('f')]]);
+  assert.equal(piecesOfRows([{ piece: 'x', title: 'x', head: hex('a'), generation: 1, made_at: '1', done: false, checking: false, final: 'not an identity' }])[0].stage, 'working');
+  const { createServer } = await import('node:http');
+  const bytes = Buffer.from('0123456789');
+  const ranges = [];
+  const files = createServer((request, response) => {
+    ranges.push(request.headers.range ?? null);
+    const [, start, end] = /bytes=(\d+)-(\d+)/.exec(request.headers.range ?? 'bytes=0-9');
+    response.writeHead(206, { 'content-range': `bytes ${start}-${end}/10`, 'content-length': Number(end) - Number(start) + 1 });
+    response.end(bytes.subarray(Number(start), Number(end) + 1));
+  }).listen(0, '127.0.0.1');
+  await new Promise(done => files.once('listening', done));
+  const root = mkdtempSync(join(tmpdir(), 'player-final-'));
+  const labels = [];
+  const loads = [];
+  const reads = {
+    readHead: ({ piece, ref }) => ({ thing: `project_folder:${piece}`, ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async (identities, label) => { labels.push(label); return { address: identity => `http://127.0.0.1:${files.address().port}/${identity}`, stop() {} }; },
+    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${'e'.repeat(64)}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async () => [{ piece: 'four', title: 'Part 4', head: hex('b'), generation: 4, made_at: '1', done: false, checking: false, final: hex('f') }],
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache: join(root, 'p', 'preview-cache') }, reads);
+  try {
+    const before = loads.length;
+    const final = await fetch(`${url}final.mp4?piece=four`, { headers: { Range: 'bytes=2-5' } });
+    assert.equal(final.status, 206);
+    assert.equal(final.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal(await final.text(), '2345');
+    assert.deepEqual(ranges, ['bytes=2-5']);
+    assert.equal(labels.at(-1), readLabel('four'), 'the final is read under the piece\'s own label');
+    assert.equal(loads.length, before, 'nothing is loaded or rendered for a final');
+    assert.equal((await fetch(`${url}final.mp4?piece=p`)).status, 404, 'a piece with no final has none to play');
+  } finally { server.closeAllConnections(); server.close(); files.close(); }
+});
