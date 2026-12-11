@@ -47,7 +47,7 @@ class ComparisonSync(unittest.TestCase):
         """cell_contact stand-ins: a frame number is a swing whose contact is there, a string is that refusal."""
         calls = []
 
-        def answer(ctx, c, at, secs, cell):
+        def answer(ctx, c, at, secs, cell, scale=1.0):
             calls.append((at, secs, cell))
             got = frames[len(calls) - 1]
             if isinstance(got, int):
@@ -108,6 +108,33 @@ class ComparisonSync(unittest.TestCase):
     def test_a_split_after_a_segment_without_frames_is_not_placed(self):
         loose = {**CLIP, 'frames': None}
         self.assertIn('place in the cut is unknown', comparison_sync.needs(self.ctx([loose, STACKED])))
+
+
+class PreviewScale(unittest.TestCase):
+    """A 540p preview is the edit's frame scaled down: each cell is read from where the video holds it (Dec 11 2026: the stacked opening of the
+    forehand short was never measured at the preview stage, ffmpeg refusing a 1080x1920 crop of a 304x540 picture)."""
+
+    def test_a_cell_is_read_at_the_pixels_of_the_video(self):
+        cell = {'w': 1080, 'h': 960, 'x': 0, 'y': 960}
+        self.assertEqual(comparison_sync.read_rect(cell, 1.0), (1080, 960, 0, 960))
+        w, h, x, y = comparison_sync.read_rect(cell, 540 / 1920)
+        self.assertEqual((w % 2, h % 2), (0, 0), 'the crop filter takes whole even sizes')
+        self.assertLessEqual(x + w, 304)
+        self.assertLessEqual(y + h, 540)
+
+    def test_the_scale_is_the_videos_height_over_the_edits(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = os.path.join(tmp, 'edit.json')
+        with open(path, 'w') as f:
+            json.dump({'encode': {'width': 1080, 'height': 1920}}, f)
+        ctx = mock.Mock(preview='v.mp4')
+        with mock.patch.object(comparison_sync.media, 'probe', return_value={'height': 540}):
+            self.assertAlmostEqual(comparison_sync.read_scale(ctx, path), 540 / 1920)
+        with open(path, 'w') as f:
+            json.dump({}, f)
+        with mock.patch.object(comparison_sync.media, 'probe', return_value={'height': 540}):
+            self.assertEqual(comparison_sync.read_scale(ctx, path), 1.0)
 
 
 class Pin(unittest.TestCase):
