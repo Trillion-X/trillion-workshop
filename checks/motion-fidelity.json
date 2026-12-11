@@ -79,6 +79,15 @@
       "seconds": 300
     },
     {
+      "id": "files-scoped-raw-range",
+      "run": [
+        "node",
+        "--test",
+        "tools/live-namespace/test/files-stream-admit.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
       "id": "provenance-canonical",
       "run": [
         "node",

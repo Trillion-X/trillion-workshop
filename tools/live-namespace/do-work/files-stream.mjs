@@ -185,12 +185,25 @@ export async function filesReader(cli = shellModule, invoked) {
  * run's own door, so the bytes arrive as they are and are checked by the same range reader as the engine road's. The capability
  * is a bearer: it is never printed, logged or returned, and a 401 (the run ended) is final.
  */
-export function capabilityReader(route) {
+export function capabilityReader(route, { sourceName, pinnedIdentity } = {}) {
+  // The folder-scoped right names a path; the response must still identify
+  // the exact immutable recording requested by the caller.
+  if (sourceName !== undefined || pinnedIdentity !== undefined) {
+    if (typeof sourceName !== 'string' || !sourceName.startsWith('/') ||
+        /[\\\x00-\x1f\x7f]/.test(sourceName) ||
+        sourceName.slice(1).split('/').some(part => !part || part === '.' || part === '..') ||
+        typeof pinnedIdentity !== 'string' || !identityPattern.test(pinnedIdentity)) {
+      throw new Error('A canonical Files name and pinned immutable identity are required');
+    }
+  }
   if (typeof route?.url !== 'string' || !route.url || typeof route.capability !== 'string' || !route.capability ||
       typeof route.files_resource !== 'string' || !route.files_resource) {
     throw new Error('This run was not handed a files right');
   }
   const ask = async (identity, from, length, signal) => {
+    if (sourceName !== undefined && identity !== pinnedIdentity) {
+      throw Object.assign(new Error('Files read does not match the pinned identity'), { permanent: true });
+    }
     const response = await fetch(route.url, { method: 'POST', redirect: 'error', signal, headers: {
       authorization: 'Bearer ' + route.capability,
       accept: 'application/json, text/event-stream, application/octet-stream',
@@ -200,7 +213,7 @@ export function capabilityReader(route) {
       name: 'do_one_thing_in_my_account', arguments: {
         address: route.tools_resource ?? '@tools', method: 'tools:run', request_key: randomUUID(),
         input: { tool: route.files_resource, call: { name: 'read_file_span',
-          arguments: { name_or_identity: identity, offset: from, length, raw: true } } },
+          arguments: { name_or_identity: sourceName ?? identity, offset: from, length, raw: true } } },
       },
     } }) });
     if (response.status === 401) {
