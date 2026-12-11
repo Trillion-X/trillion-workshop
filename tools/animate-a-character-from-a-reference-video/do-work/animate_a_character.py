@@ -153,11 +153,16 @@ def crop_window(box, frame_w, frame_h, aspect):
         w = h * aspect
     else:
         h = w / aspect
-    w, h = min(w, frame_w), min(h, frame_h)
+    # Outward integer bounds are required: rounding size and origin
+    # separately can leave visible source pixels outside the fixed crop.
+    vx0, vy0 = max(0, min(frame_w, math.floor(x0))), max(0, min(frame_h, math.floor(y0)))
+    vx1, vy1 = max(0, min(frame_w, math.ceil(x1))), max(0, min(frame_h, math.ceil(y1)))
+    w = min(frame_w, max(1, math.ceil(w), vx1 - vx0))
+    h = min(frame_h, max(1, math.ceil(h), vy1 - vy0))
     cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-    left = min(max(cx - w / 2.0, 0.0), frame_w - w)
-    top = min(max(cy - h / 2.0, 0.0), frame_h - h)
-    return int(round(left)), int(round(top)), int(round(w)), int(round(h))
+    left = min(max(round(cx - w / 2.0), max(0, vx1 - w)), min(frame_w - w, vx0))
+    top = min(max(round(cy - h / 2.0), max(0, vy1 - h)), min(frame_h - h, vy0))
+    return left, top, w, h
 
 
 def crop_windows(boxes, frame_w, frame_h, pixels, mode="follow", smooth=6):

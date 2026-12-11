@@ -111,6 +111,26 @@ class CharacterTransformTests(unittest.TestCase):
         x, y, w, h = a.crop_window((300, 700, 900, 1450), 1080, 1920, 0.8)
         assert x <= 300 and y <= 700 and x + w >= 900 and y + h >= 1450
 
+    def test_fixed_crop_rounds_outward_and_holds_all_visible_pixels(self):
+        import math
+        cases = [
+            [(10.6, 20.6, 50.4, 60.4)],
+            [(-10.4, 90.5, 285.3, 590.8), (780.2, 1300.4, 1090.4, 1930.3)],
+            [(3.9, 100.2, 1079.7, 1700.1)],
+            [(100.9, 100.9, 401.1, 401.1), (110.4, 120.6, 410.6, 420.4)],
+        ]
+        for boxes in cases:
+            with self.subTest(boxes=boxes):
+                windows = a.crop_windows(boxes, 1080, 1920, 480 * 480, "fixed")
+                self.assertEqual(len(set(windows)), 1)
+                for (x, y, w, h), box in zip(windows, boxes):
+                    self.assertTrue(0 <= x < x + w <= 1080)
+                    self.assertTrue(0 <= y < y + h <= 1920)
+                    self.assertLessEqual(x, max(0, math.floor(box[0])))
+                    self.assertLessEqual(y, max(0, math.floor(box[1])))
+                    self.assertGreaterEqual(x + w, min(1080, math.ceil(box[2])))
+                    self.assertGreaterEqual(y + h, min(1920, math.ceil(box[3])))
+
     def test_openpose_points_neck_and_unseen_joints(self):
         kp = [[10.0 * i, 20.0 * i, 0.9] for i in range(17)]
         kp[0][2] = 0.1  # the nose unseen
