@@ -3,7 +3,7 @@
 
 PURPOSE: the person in a source video is replaced, in place, by the character in a reference picture (for example a
 plain grey mannequin). The body follows the person's measured pose in every frame; everything outside the person's
-region is the source's own pixels. A pose-driven video model running on this computer (default: Wan 2.1 VACE 1.3B
+region is the source's own pixels by default. Optional neutral background mode uses a plain canvas and pose-only control, never direct source pixels in the output composite. A pose-driven video model running on this computer (default: Wan 2.1 VACE 1.3B
 through diffusers, on Apple silicon's GPU) paints the region. No hosted provider is called.
 
 HOW (each piece small and checked by test/test_animate_a_character.py):
@@ -37,7 +37,8 @@ REQUEST.json:
   "out": "/path/out.mp4",
   "settings": {"steps": 30, "guidance": 5.0, "seed": 0, "pixels": 230400, "segment_frames": 21,
                "overlap_frames": 4, "box_margin": 0.35, "feather": 4, "device": "mps", "prompt": "...",
-               "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null}
+               "negative_prompt": "...", "conditioning_scale": 1.0, "max_frames": null,
+               "background_mode": "source"}
 }
 The last line printed is {"result": {...}} or {"error": "..."}; exit 0 or 2.
 """
@@ -80,6 +81,7 @@ DEFAULTS = {
                                   # the limbs' direction and left/right colours guide the model while the depth keeps
                                   # the body's shape, and the lines are less likely to be painted onto the body
     "max_frames": None,
+    "background_mode": "source",  # "neutral": no source pixels in control or output canvas; separate visual review required
     "prompt": ("A smooth matte grey mannequin with a featureless oval head, no face, no hair and no clothes, "
                "the same plain grey all over its body, moving exactly as posed. Natural daylight, sharp, realistic."),
     "negative_prompt": ("human skin, face, eyes, hair, clothes, hoodie, shirt, shorts, shoes, text, watermark, "
@@ -452,6 +454,30 @@ def depth_pictures(crops, model_dir, device):
     return out
 
 
+NEUTRAL_BACKGROUND = (128, 128, 128)
+
+
+def background_canvas(image, mode):
+    """Return the legacy source canvas or a solid canvas independent of source pixel values."""
+    from PIL import Image
+    if mode == "source":
+        return image.copy()
+    if mode == "neutral":
+        return Image.new("RGB", image.size, NEUTRAL_BACKGROUND)
+    raise Refusal('background_mode must be "source" or "neutral"')
+
+
+def composite_character(frame, generated, mask, window, feather, background_mode):
+    """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
+    from PIL import Image, ImageFilter
+    x, y, w, h = window
+    canvas = background_canvas(frame, background_mode)
+    patch = generated.resize((w, h), Image.LANCZOS)
+    alpha = mask.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(feather))
+    canvas.paste(patch, (x, y), alpha)
+    return canvas
+
+
 def run(request):
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -459,6 +485,10 @@ def run(request):
     source = Path(request["source_video"])
     work = Path(request["work"])
     out = Path(request["out"])
+    if s["background_mode"] not in ("source", "neutral"):
+        raise Refusal('background_mode must be "source" or "neutral"')
+    if s["background_mode"] == "neutral" and s["control"] != "pose":
+        raise Refusal("neutral background requires pose-only control; source depth may reveal the setting")
     if s["control"] not in ("pose", "depth", "depth_pose"):
         raise Refusal('control must be "pose", "depth" or "depth_pose"')
     if s["control"] != "pose" and not request.get("depth_model_dir"):
@@ -528,7 +558,7 @@ def run(request):
             mask = person.filter(ImageFilter.MaxFilter(min(grow * 2 + 1, 61)))
         else:
             ImageDraw.Draw(mask).rectangle(box, fill=255)
-        control = crop.copy()
+        control = background_canvas(crop, s["background_mode"])
         control.paste(depths[i] if depths else Image.new("RGB", (gw, gh), (0, 0, 0)), mask=mask)
         if i in by_index and s["control"] != "depth":
             opacity = float(s["pose_opacity"]) if s["control"] == "depth_pose" else 1.0
@@ -582,10 +612,8 @@ def run(request):
         old.unlink()
     for i in range(n):
         frame = Image.open(frames[i]).convert("RGB")
-        patch = made[i].resize((cw, ch), Image.LANCZOS)
-        alpha = masks[i].resize((cw, ch), Image.BILINEAR).filter(ImageFilter.GaussianBlur(s["feather"]))
-        frame.paste(patch, (windows[i][0], windows[i][1]), alpha)
-        frame.save(outdir / f"{i + 1:05d}.png")
+        composite_character(frame, made[i], masks[i], windows[i], s["feather"],
+                            s["background_mode"]).save(outdir / f"{i + 1:05d}.png")
     (ow, oh, orate, oframes), max_frame_time_error_s = encode(
         outdir, rate, out, verify=lambda candidate: check_encoded_grid(
             candidate, source_grid, (fw, fh, rate, n)))
@@ -597,8 +625,9 @@ def run(request):
             "seconds": round(time.time() - started, 1),
             "settings": {k: s[k] for k in ("steps", "guidance", "seed", "pixels", "segment_frames",
                                            "overlap_frames", "box_margin", "mask_grow", "conditioning_scale", "crop",
-                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity")},
-            "region": "person silhouette" if masks_dir else "joint box"}
+                                           "carry_made_frames", "seed_per_segment", "control", "pose_opacity", "background_mode")},
+            "region": "person silhouette" if masks_dir else "joint box",
+            "source_background_composited": s["background_mode"] == "source"}
 
 
 def main(argv=None):
