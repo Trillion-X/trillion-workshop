@@ -265,6 +265,34 @@ class Pure(unittest.TestCase):
         self.assertEqual(pw.join_ranges([(100, 10), (115, 10)], 0), [[100, 10], [115, 10]])
         self.assertEqual(pw.join_ranges([], 5), [])
 
+    def test_join_ranges_never_shrinks_a_containing_range(self):
+        self.assertEqual(pw.join_ranges([(100, 50), (110, 5), (145, 10)], 0), [[100, 55]])
+
+    def test_video_packet_ranges_refuse_overlaps_and_preserve_gaps(self):
+        boxes = [('mdat', 100, 1000)]
+        self.assertEqual(pw.video_packet_ranges([(130, 10), (100, 10), (110, 10)], boxes),
+                         [[100, 20], [130, 10]])
+        for spans in ([(100, 50), (110, 5)], [(100, 10), (100, 10)]):
+            with self.subTest(spans=spans), self.assertRaisesRegex(pw.Refusal, 'overlap'):
+                pw.video_packet_ranges(spans, boxes)
+        for spans in ([(99, 10)], [(1095, 10)], [(100, 0)]):
+            with self.subTest(spans=spans), self.assertRaisesRegex(pw.Refusal, 'outside'):
+                pw.video_packet_ranges(spans, boxes)
+
+    def test_copied_packet_evidence_requires_finite_times_and_exact_bytes(self):
+        data = b'picture'
+        packet = {'pts_time': '1.04', 'dts_time': '1.00', 'size': str(len(data)),
+                  'data_hash': 'SHA256:' + pw.hashlib.sha256(data).hexdigest()}
+        pw.verify_copied_packet(packet, data, len(data), 1.04, 1.00)
+        for field, value in (('pts_time', 'nan'), ('dts_time', 'nan'), ('pts_time', 'inf'),
+                             ('dts_time', '-inf'), ('pts_time', '1.08'), ('dts_time', 'N/A'),
+                             ('size', '99'), ('size', None), ('data_hash', None),
+                             ('data_hash', 'sha256:' + '0'*64)):
+            with self.subTest(field=field, value=value), self.assertRaises(pw.Refusal):
+                pw.verify_copied_packet(dict(packet, **{field: value}), data, len(data), 1.04, 1.00)
+        with self.assertRaises(pw.Refusal):
+            pw.verify_copied_packet(packet, data[:-1], len(data), 1.04, 1.00)
+
     def test_a_file_with_a_box_running_to_the_end_is_refused(self):
         class Fake:
             def read(self, ident, offset, length, tmp):
