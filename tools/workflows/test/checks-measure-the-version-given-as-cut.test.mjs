@@ -46,3 +46,12 @@ test('a version\'s preview is measured at the preview stage, so no final-resolut
   assert.match(text, /\*\*\(\{'stage': 'preview'\} if version_preview else \{\}\)/);
   assert.equal(stage.steps[0].step, 'checks#gather');
 });
+
+test('the cuts a run made are the one cut gather verified, so a version\'s preview is not refused as not made in this run', () => {
+  const made = correction('checks-made-cut-is-the-one-gather-verified');
+  assert.deepEqual(made.steps.map(item => item.step), ['checks', 'checks#checks', 'checks#wrong', 'checks#again', 'checks#again#checks', 'checks#again#wrong']);
+  for (const part of made.steps) for (const change of part.changes) {
+    assert.deepEqual(change.value_before, ['steps', 'edit#answer', 'cuts', '*', 'file']);
+    assert.deepEqual(change.value_after, ['steps', 'checks#gather', 'cut']);
+  }
+});
