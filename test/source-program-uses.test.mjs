@@ -35,6 +35,11 @@ function fixture() {
         {package:'user',paths:['do-work/absolute.mjs'],at:'/opt/user'},
         {package:'helper',paths:['read-data/absolute.mjs'],at:'/opt/helper'},
       ]}}}}}),
+    row('tool:argument-only',{run:['echo','do-work/common.cjs']}),
+    row('tool:eval-argument',{run:['node','--eval','console.log(process.argv[1])','do-work/common.cjs']}),
+    row('tool:preload-argument',{run:['node','--require','do-work/common.cjs','do-work/entry.mjs']}),
+    row('tool:non-code-entry',{run:['node','do-work/data','do-work/common.cjs']}),
+    row('tool:node-file-flags',{run:['node','--no-warnings','--enable-source-maps','--','do-work/common.cjs']}),
     row('tool:commonjs',{run:['node','do-work/common.cjs']}),
     row('tool:ambiguous-js',{run:['node','do-work/common.js']}),
     row('tool:conditional',{programs_named_by_input:true}),
@@ -133,6 +138,9 @@ test('source references follow actual entry imports; unused neighbors and type-o
   assert.ok(common.refs.some(ref=>ref.source==='tools/user/do-work/common.cjs' && ref.name==='common-probe' && !ref.deferred && Number.isInteger(ref.start)));
   assert.ok(common.refs.some(ref=>ref.name==='optional' && ref.deferred==='conditional-executable'));
   assert.deepEqual(results.find(row=>row.id==='tool:ambiguous-js').programReferences.uses,[]);
-  assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  for (const id of ['tool:argument-only','tool:eval-argument','tool:preload-argument','tool:non-code-entry'])
+    assert.deepEqual(results.find(row=>row.id===id).programReferences,{refs:[],uses:[]});
+  assert.deepEqual(results.find(row=>row.id==='tool:node-file-flags').programReferences.uses,['common-probe']);
+  assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:node-file-flags':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
