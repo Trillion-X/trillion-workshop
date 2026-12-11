@@ -118,17 +118,25 @@ export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = (
     }
   }
   for (const node of ast.body[0].body) read(node);
-  if (typeof config.get('package.name') !== 'string') return [];
   const directory = file.split('/').slice(0,-1).join('/');
   const prefix = directory ? directory + '/' : '';
   const found = new Set();
   const keep = path => { if (sourcePaths.has(prefix + path)) found.add(prefix + path); };
+  const data = getStaticTOMLValue(ast);
+  // The pinned root's lock is a build input, not a conventional source target.
+  // A virtual workspace has no package.name, but its lock governs every member.
+  // Do not require member-local locks: Cargo resolves members using the workspace
+  // root lock, and dependency crates do not independently select their versions.
+  if (data.workspace !== undefined ||
+      (file === 'Cargo.toml' && data.package && typeof data.package.workspace !== 'string')) {
+    keep('Cargo.lock');
+  }
+  if (typeof config.get('package.name') !== 'string') return [...found].sort();
   const build = config.get('package.build');
   if (build === undefined || build === true) keep('build.rs');
   if (hasLib ? !config.has('lib.path') : config.get('package.autolib') !== false) keep('src/lib.rs');
   const explicit = bins.filter(bin => typeof bin.get('name') === 'string');
   const packageName = config.get('package.name');
-  const data = getStaticTOMLValue(ast);
   const inherited = data.package?.edition?.workspace === true;
   const edition = inherited ? inheritedEdition(file, data, sourcePaths, manifestText) : config.get('package.edition');
   // Cargo infers binaries in every edition when no [[bin]] target is supplied.
