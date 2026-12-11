@@ -459,3 +459,6 @@ are keyed by the version id whatever identity or path a result cites for the pre
 `checks-measure-a-versions-preview-at-the-preview-stage.json` (same recipe, `checks#gather`, Dec 11 2026): the preview of a version is
 540p by design, so the request asks `measure-a-cut-against-its-limits` for `stage: preview` and the checks the format's
 `limits.stages` names for the final stage (render-width, render-height) are left for the final, not failed on a 540p picture.
+`checks-made-cut-is-the-one-gather-verified.json` (same recipe, the checks and their held claims, Dec 11 2026): "Only cuts made in this run are checked"
+and "Only checked cuts are ready" compared results with the edit step's cut files, which a version-handed or standalone cut never has; they now compare with
+the one cut checks#gather verified as this run's (the edit step's file when it handed one, else the version's preview).
