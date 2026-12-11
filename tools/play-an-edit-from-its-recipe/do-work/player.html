@@ -65,6 +65,20 @@
   .bar .act.playing .pause { display: block; }
   input[type=range] { flex: 1; accent-color: var(--accent); }
 
+  /* Comment: one icon on the full view. It opens a sheet with a box for the words and a send icon; the icon says by its look
+     whether the comment was kept (a check) or not (the mark), and nothing is written on the screen. */
+  #comment[data-state=kept] { color: var(--done); }
+  #comment[data-state=failed] { color: #ff6b5b; }
+  #comment .icon { display: none; }
+  #comment[data-state=ready] .icon.speak, #comment[data-state=busy] .icon.speak, #comment[data-state=kept] .icon.kept, #comment[data-state=failed] .icon.failed { display: block; }
+  #comment[data-state=busy] .icon.speak { animation: breathe 1.2s ease-in-out infinite; }
+  #say { width: min(560px, calc(100vw - 32px)); margin: auto auto 16px; padding: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  #say::backdrop { background: rgba(0, 0, 0, .55); }
+  #say form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
+  #say textarea { flex: 1; min-height: 88px; max-height: 40dvh; resize: vertical; padding: 10px 12px; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; }
+  #say textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #say .send { background: var(--accent); color: #1c1b19; }
+
   /* A phone fills its width: two upright tiles a row, a wide one across both. */
   @media (max-width: 760px) {
     :root { --gap: 12px; --row-gap: 20px; --stage-gap: 40px; }
@@ -73,7 +87,7 @@
     .piece.wide { grid-column: span 2; }
     .tile { width: 100%; height: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy, #comment[data-state=busy] .icon.speak { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -86,7 +100,18 @@
     <a class="act" href="/" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="title"></h1>
     <span id="export-place"></span>
+    <button id="comment" class="act" type="button" data-state="ready" aria-label="Comment on this moment" hidden>
+      <svg viewBox="0 0 24 24" class="icon speak" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+      <svg viewBox="0 0 24 24" class="icon kept" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
   </header>
+  <dialog id="say" aria-label="Comment on this moment">
+    <form method="dialog">
+      <textarea id="words" aria-label="Your comment" maxlength="4000" rows="3"></textarea>
+      <button class="act send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h13m0 0-5.5-5.5M18 12l-5.5 5.5"/></svg></button>
+    </form>
+  </dialog>
   <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
   <div class="bar">
     <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -300,11 +325,44 @@ async function full() {
     window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
   });
 
+  // Comment: the icon pauses the video and opens the sheet at that second; Send keeps the words as a seed with the piece, the
+  // version on the screen and that second. The person is the one the front door signed in, which the server reads itself.
+  const comment = $('comment'), say = $('say'), words = $('words');
+  if ((await fetch('/feedback.json').then(answer => answer.json()).catch(() => ({}))).on) {
+    comment.hidden = false;
+    let moment = 0;
+    const showing = (state, spoken) => { comment.dataset.state = state; comment.setAttribute('aria-label', spoken); };
+    comment.addEventListener('click', () => {
+      main.pause();
+      moment = main.currentTime;
+      showing('ready', 'Comment on this moment');
+      say.showModal();
+      words.focus();
+    });
+    say.querySelector('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const typed = words.value.trim();
+      if (!typed) { say.close(); return; }
+      say.close();
+      showing('busy', 'Sending the comment');
+      try {
+        const sent = await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          client_id: crypto.randomUUID(), piece, ref: named.ref ?? 'main', version: plan.head, seconds: moment, words: typed }) });
+        const answer = await sent.json();
+        if (!sent.ok) throw new Error(answer.error ?? `the server answered ${sent.status}`);
+        words.value = '';
+        showing('kept', 'The comment was kept');
+        window.__comment = answer;
+      } catch (error) { showing('failed', `The comment was not kept: ${error.message}`); }
+    });
+  }
+
   const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
   playButton.addEventListener('click', toggle);
   viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
   addEventListener('keydown', event => {
+    if (say.open || event.target.tagName === 'TEXTAREA') return;
     if (event.key === 'Escape') { location.href = '/'; return; }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
     if (event.key === ' ') { event.preventDefault(); toggle(); }

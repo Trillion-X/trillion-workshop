@@ -679,3 +679,51 @@ test('a piece whose final is kept is done, and its final is relayed from the Fil
     assert.equal((await fetch(`${url}final.mp4?piece=p`)).status, 404, 'a piece with no final has none to play');
   } finally { server.closeAllConnections(); server.close(); files.close(); }
 });
+
+test('a comment is kept as one seed naming the front door\'s person, the piece, the version and the second; without sign-in nothing is kept', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-feedback-'));
+  const written = [];
+  const reads = {
+    readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async () => [],
+    listen: () => ({ stop() {} }),
+    write: async (database, sql, params) => { written.push({ database, sql, params }); return [{ id: params[0], kept_at: '2026-12-11 17:00:00+00' }]; },
+  };
+  const send = (url, body, headers = {}) => fetch(`${url}feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const comment = { client_id: '0f8e2c4a-1111-4b6e-9c3d-222233334444', piece: 'p', ref: 'main', version: hex('a'), seconds: 12.3456, words: '  the second swing is late  ' };
+  const off = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    assert.deepEqual(await (await fetch(`${off.url}feedback.json`)).json(), { on: false });
+    assert.equal((await send(off.url, comment, { 'X-Signed-In-Email': 'reviewer-one' })).status, 404);
+  } finally { off.server.closeAllConnections(); off.server.close(); }
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache, feedbackDatabase: 'owners_own_database', personHeader: 'X-Signed-In-Email' }, reads);
+  try {
+    assert.deepEqual(await (await fetch(`${url}feedback.json`)).json(), { on: true });
+    const unsigned = await send(url, { ...comment, person: 'someone-else' });
+    assert.equal(unsigned.status, 401);
+    assert.equal(written.length, 0);
+    assert.equal((await send(url, { ...comment, seconds: -1 }, { 'X-Signed-In-Email': 'reviewer-one' })).status, 400);
+    assert.equal((await send(url, { ...comment, version: 'main' }, { 'X-Signed-In-Email': 'reviewer-one' })).status, 400);
+    assert.equal((await send(url, { ...comment, words: ' ' }, { 'X-Signed-In-Email': 'reviewer-one' })).status, 400);
+    assert.equal(written.length, 0);
+    const kept = await send(url, comment, { 'X-Signed-In-Email': 'reviewer-one' });
+    assert.equal(kept.status, 200);
+    assert.deepEqual(await kept.json(), { id: `review:${comment.client_id}`, kept_at: '2026-12-11 17:00:00+00' });
+    assert.equal(written.length, 1);
+    const [{ database, sql, params }] = written;
+    assert.equal(database, 'owners_own_database');
+    assert.match(sql, /^with ins as \(insert into seeds \(id, words, came_from, at, kept_at\)/);
+    assert.equal(params[0], `review:${comment.client_id}`);
+    assert.equal(params[1], 'the second swing is late');
+    const cameFrom = JSON.parse(params[2]);
+    assert.equal(cameFrom.source, 'review-player');
+    assert.equal(cameFrom.sender, 'reviewer-one');
+    assert.equal(cameFrom.thing, 'project_folder:p');
+    assert.equal(cameFrom.version, hex('a'));
+    assert.equal(cameFrom.seconds, 12.346);
+    assert.equal(cameFrom.at, params[3]);
+  } finally { server.closeAllConnections(); server.close(); }
+});
