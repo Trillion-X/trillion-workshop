@@ -10286,6 +10286,7 @@
     "do-work/rendercheck/checks/bridge.py",
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
+    "do-work/rendercheck/checks/caption_centering.py",
     "do-work/rendercheck/checks/caption_tail.py",
     "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
