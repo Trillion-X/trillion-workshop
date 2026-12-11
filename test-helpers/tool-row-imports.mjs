@@ -514,7 +514,16 @@ function programReferencesOf(desc, covers) {
   // to a different Node entry. Only prove the direct, file-mode Node grammar.
   // Unknown flags (including preload and eval modes) need separate evidence;
   // never scan past them to find a convenient source file.
-  if (argv[0] !== 'node') return { refs, uses: [] };
+  // The shared manifest may name another spelling of the same executable
+  // (the catalog resolves exactly one same_as edge). Do not infer Node from a
+  // basename or from an overridden alias: neither proves the selected runner.
+  const sharedNodeAlias = typeof argv[0] === 'string'
+    && Object.hasOwn(pinnedPrograms, argv[0])
+    && pinnedPrograms[argv[0]]?.same_as === 'node'
+    && Object.hasOwn(pinnedPrograms, 'node')
+    && !pinnedPrograms.node?.same_as
+    && !Object.hasOwn(invoke.programs ?? {}, argv[0]);
+  if (argv[0] !== 'node' && !sharedNodeAlias) return { refs, uses: [] };
   let first = 1;
   while (['--experimental-strip-types', '--no-warnings', '--enable-source-maps'].includes(argv[first])) first++;
   if (argv[first] === '--') first++;
