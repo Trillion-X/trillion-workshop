@@ -601,6 +601,35 @@ test('a wrong identity, unknown span or field, missing why, a span named twice o
   assert.equal(existsSync(join(out, 'edit.json')), false);
 });
 
+test('change-grade sets the grade chain of a clip span or of one cell of a split, and nothing else', t => {
+  const at = opsFolder(t), base = savedEdit(at);
+  const LUT = 'format=gbrp16le,lut3d=file=grade/look.cube';
+  base.spine.segments[1].grade = LUT;
+  base.spine.segments.splice(0, 1, { id: '01:stacked', kind: 'split', layout: 'v', duration: 2, frames: 60, speed: 0.5,
+    sources: [{ source: join(at, 'top.mp4'), in: 1, out: 2, grade: 'hue=s=0' }, { source: join(at, 'a.mp4'), in: 0, out: 1, grade: LUT }] });
+  // a clip span: the cut's LUT chain stays, the adjustment is laid after it
+  const clip = applyEditOperations(base, [{ op: 'change-grade', span: '02', grade: `${LUT},hue=h=6`, why: 'Skin hue into the format range.' }]);
+  assert.equal(clip.edl.spine.segments[1].grade, `${LUT},hue=h=6`);
+  assert.deepEqual({ ...clip.edl.spine.segments[1], grade: LUT }, base.spine.segments[1], 'only the grade changed');
+  assert.deepEqual(clip.changes.map(change => [change.op, change.target]), [['change-grade', { span: '02' }]]);
+  // one cell of a split: the other cell and the split's timing stay the same bytes
+  const cell = applyEditOperations(base, [{ op: 'change-grade', span: '01:stacked', cell: 1, grade: `${LUT},hue=h=6`, why: 'Skin hue into the format range.' }]).edl.spine.segments[0];
+  assert.equal(cell.sources[1].grade, `${LUT},hue=h=6`);
+  assert.deepEqual(cell.sources[0], base.spine.segments[0].sources[0]);
+  assert.deepEqual({ ...cell, sources: base.spine.segments[0].sources }, base.spine.segments[0]);
+  // null removes it
+  assert.equal(Object.hasOwn(applyEditOperations(base, [{ op: 'change-grade', span: '02', grade: null, why: 'w' }]).edl.spine.segments[1], 'grade'), false);
+  const refuses = (ops, pattern) => assert.throws(() => applyEditOperations(base, ops), pattern);
+  refuses([{ op: 'change-grade', span: '02', grade: LUT, why: 'w' }], /changes nothing in the grade of span 02/);
+  refuses([{ op: 'change-grade', span: '03', grade: null, why: 'w' }], /changes nothing/);
+  refuses([{ op: 'change-grade', span: '02', grade: { hue: 6 }, why: 'w' }], /must be the filter chain/);
+  refuses([{ op: 'change-grade', span: '02', grade: ' ', why: 'w' }], /must be the filter chain/);
+  refuses([{ op: 'change-grade', span: '01:stacked', grade: LUT, why: 'w' }], /is a split; name the cell/);
+  refuses([{ op: 'change-grade', span: '01:stacked', cell: 2, grade: LUT, why: 'w' }], /must be a cell of span 01:stacked \(0 to 1\)/);
+  refuses([{ op: 'change-grade', span: '02', cell: 0, grade: LUT, why: 'w' }], /names a cell of a split; span 02 is clip/);
+  refuses([{ op: 'change-grade', span: '02', grade: 'hue=h=6', crop: { w: 1 }, why: 'w' }], /unsupported fields/);
+});
+
 /** The person's render-check limits as far as a render reads them: the seen minimums and how a slowed stretch is told. */
 function seenLimits(at) {
   const file = join(at, 'limits.json');

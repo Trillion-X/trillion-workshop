@@ -756,6 +756,32 @@ const EDIT_OPERATIONS = {
       return { target: { span: before.id }, before, after };
     },
   },
+  /**
+   * Change how a span is graded: its `grade`, the ffmpeg filter chain the compositor runs on its picture after its recording's
+   * colour facts are read; with `cell`, the grade of that cell of a split. `grade` is the whole chain the span is to have, so the
+   * cut's own LUTs stay named in it and an adjustment is laid after them; null removes it. Every other field stays the same bytes.
+   * Why (Dec 11 2026): two opening spans of the Ethos forehand short measured skin hue 42.46 and 42.18 against the format's
+   * 45.7-65.7 (required check picture-exposure-and-colour), and no operation could set a span's grade (change-framing refused it).
+   */
+  'change-grade': {
+    fields: ['op', 'why', 'span', 'cell', 'grade'],
+    apply(edl, op, index) {
+      const segments = edl.spine.segments, at = spanAt(segments, op.span, index), before = segments[at], after = clone(before);
+      if (op.grade !== null && !(typeof op.grade === 'string' && op.grade.trim())) refuse(`ops[${index}].grade must be the filter chain the span is to have, or null to remove it.`);
+      let graded = after;
+      if (op.cell !== undefined) {
+        if (before.kind !== 'split' || !Array.isArray(before.sources)) refuse(`ops[${index}].cell names a cell of a split; span ${op.span} is ${before.kind}.`);
+        if (!Number.isSafeInteger(op.cell) || op.cell < 0 || op.cell >= before.sources.length) refuse(`ops[${index}].cell must be a cell of span ${op.span} (0 to ${before.sources.length - 1}).`);
+        if (typeof after.sources[op.cell] === 'string') after.sources[op.cell] = { source: after.sources[op.cell] };
+        graded = after.sources[op.cell];
+      } else if (before.kind === 'split') refuse(`ops[${index}]: span ${op.span} is a split; name the cell whose grade changes.`);
+      const grade = op.grade === null ? undefined : op.grade.trim();
+      if (graded.grade === grade) refuse(`ops[${index}] changes nothing in the grade of span ${op.span}.`);
+      if (grade === undefined) delete graded.grade; else graded.grade = grade;
+      segments[at] = after;
+      return { target: { span: before.id }, before, after };
+    },
+  },
   /** Replace one overlay entry's file: a given file by its identity, or a caption overlay drawn again by the installed overlay renderer. */
   /**
    * Remove a span, or a range inside it, from the cut. Narration rows that start in the removed time go with it when the op
