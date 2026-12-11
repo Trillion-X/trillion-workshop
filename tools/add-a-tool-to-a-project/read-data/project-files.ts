@@ -250,7 +250,7 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
  *  (that is a missing tool, not a missing file). */
 export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>, targetSourcePaths?: (folder: string) => ReadonlySet<string> | undefined): MissingTarget[] {
   const missing: MissingTarget[] = [];
-  const manifestFiles = new Map(files.filter(([file]) => isManifest(file)));
+  const manifestFiles = new Map(files.filter(([file]) => isManifest(file)).map(([file, bytes]) => [file, bytes] as const));
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
     const selected = held(source);
