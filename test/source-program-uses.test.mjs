@@ -41,6 +41,9 @@ function fixture() {
     row('tool:non-code-entry',{run:['node','do-work/data','do-work/common.cjs']}),
     row('tool:node-file-flags',{run:['node','--no-warnings','--enable-source-maps','--','do-work/common.cjs']}),
     row('tool:commonjs',{run:['node','do-work/common.cjs']}),
+    row('tool:shared-node-alias',{run:['/usr/local/bin/node','do-work/common.cjs']}),
+    row('tool:unknown-node-path',{run:['/private/bin/node','do-work/common.cjs']}),
+    row('tool:overridden-node-alias',{run:['/usr/local/bin/node','do-work/common.cjs'],programs:{'/usr/local/bin/node':pinned}}),
     row('tool:ambiguous-js',{run:['node','do-work/common.js']}),
     row('tool:conditional',{programs_named_by_input:true}),
     row('tool:variant',{by_input:{variants:{}}}),
@@ -74,7 +77,7 @@ function fixture() {
   put('tools/user/do-work/types.ts', "import {execFileSync} from 'node:child_process';\nexecFileSync('type-only', []);\nexport type T=string;");
   put('test-helpers/tool-row-imports.json',{provided_by_the_system:[]});
   put('package-lock.json',{packages:{}});
-  put('pinned-files.json',{programs:{probe:pinned,'common-probe':pinned,'absolute-probe':pinned,'hidden-probe':pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
+  put('pinned-files.json',{programs:{node:pinned,'/usr/local/bin/node':{same_as:'node'},probe:pinned,'common-probe':pinned,'absolute-probe':pinned,'hidden-probe':pinned,'own-probe':pinned,'function-probe':pinned,'unused-export':pinned,optional:pinned,lazy:pinned,'lazy-child':pinned,unrelated:pinned,'type-only':pinned,'alternate-probe':pinned,'export-load':pinned,'export-call':pinned},packages:{}});
   const git = args => execFileSync('git',['-C',repo,...args],{env:{...process.env,GIT_AUTHOR_NAME:'check',GIT_AUTHOR_EMAIL:'check@example.test',GIT_COMMITTER_NAME:'check',GIT_COMMITTER_EMAIL:'check@example.test'}}).toString();
   git(['init','-q']); git(['add','-A']); git(['commit','-qm','fixture']);
   return repo;
@@ -141,6 +144,9 @@ test('source references follow actual entry imports; unused neighbors and type-o
   for (const id of ['tool:argument-only','tool:eval-argument','tool:preload-argument','tool:non-code-entry'])
     assert.deepEqual(results.find(row=>row.id===id).programReferences,{refs:[],uses:[]});
   assert.deepEqual(results.find(row=>row.id==='tool:node-file-flags').programReferences.uses,['common-probe']);
-  assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:node-file-flags':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
+  assert.deepEqual(results.find(row=>row.id==='tool:shared-node-alias').programReferences,common);
+  for (const id of ['tool:unknown-node-path','tool:overridden-node-alias'])
+    assert.deepEqual(results.find(row=>row.id===id).programReferences,{refs:[],uses:[]});
+  assert.deepEqual(programUsesByRow({repo}),{'tool:commonjs':['common-probe'],'tool:shared-node-alias':['common-probe'],'tool:node-file-flags':['common-probe'],'tool:absolute-import':['absolute-probe','hidden-probe'],'tool:absolute-import-variant':{normal:['absolute-probe','hidden-probe'],restricted:['absolute-probe']},'tool:function-entry':['export-load'],'tool:export-entry':{normal:['export-load']},'tool:explicit':['own-probe'],'tool:relocated':['own-probe','probe'],'tool:user':['own-probe','probe'],'tool:variant-real':{primary:['own-probe','probe'],alternate:['alternate-probe'],explicit:['own-probe']}});
   assert.deepEqual(programUsesByRow({repo}),programUsesByRow({repo}));
 });
