@@ -467,6 +467,19 @@ def background_canvas(image, mode):
     raise Refusal('background_mode must be "source" or "neutral"')
 
 
+def read_person_mask(folder, frame_index, source_size):
+    """Refuse missing, unreadable or differently sized masks instead of silently cropping them."""
+    from PIL import Image
+    path = folder / f"person-{frame_index:05d}.png"
+    try:
+        with Image.open(path) as image:
+            if image.size != source_size:
+                raise Refusal(f"person mask frame {frame_index} has size {image.size}, expected {source_size}")
+            return image.convert("L")
+    except OSError as error:
+        raise Refusal(f"person mask frame {frame_index} is missing or unreadable: {path}") from error
+
+
 def composite_character(frame, generated, mask, window, feather, background_mode):
     """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
     from PIL import Image, ImageFilter
@@ -546,7 +559,7 @@ def run(request):
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
         if masks_dir:
-            person = Image.open(masks_dir / f"person-{i:05d}.png").convert("L")
+            person = read_person_mask(masks_dir, i, (fw, fh))
             person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
