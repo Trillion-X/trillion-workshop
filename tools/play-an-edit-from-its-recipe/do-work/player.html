@@ -163,8 +163,9 @@ async function home() {
     const video = li.querySelector('video');
     video.addEventListener('loadedmetadata', () => li.classList.toggle('wide', video.videoWidth > video.videoHeight));
     video.addEventListener('error', () => li.classList.add('empty'));
-    // Only a preview already made for this head plays; a head with none stays dark until its edit run makes one.
-    video.src = `/tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    // A done piece with a kept final plays that final, read from Files by range; any other plays only a preview already made for
+    // its head, and a head with none stays dark until its edit run makes one.
+    video.src = item.final ? `/final.mp4?piece=${encodeURIComponent(item.piece)}` : `/tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
     seen.observe(video);
     if (item.stage === 'done') li.querySelector('.under').append(exportAction(item));
     shown.set(key, li);
@@ -197,11 +198,19 @@ async function full() {
   const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
   const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
-  let plan = await (await fetch(at('/plan.json'))).json();
+  const all = await homeList().catch(() => []);
+  // A done piece with a kept final plays that final (its captions are in its picture), read from Files by range; nothing is
+  // rendered for it. A named version (?ref=) and every other piece play the version's preview with its layers drawn over it.
+  const chosen = named.ref ? null : all.find(item => item.piece === named.piece && item.final);
+  const finalVideo = chosen ? make('video', { id: 'main', src: `/final.mp4?piece=${encodeURIComponent(chosen.piece)}`, preload: 'auto', playsInline: true }) : null;
+  if (finalVideo) await new Promise(done => finalVideo.addEventListener('loadedmetadata', done, { once: true }));
+  let plan = chosen
+    ? { piece: `project_folder:${chosen.piece}`, head: chosen.head, width: finalVideo.videoWidth, height: finalVideo.videoHeight, overlays: [], images: [] }
+    : await (await fetch(at('/plan.json'))).json();
   const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
-  const listed = (await homeList().catch(() => [])).find(item => item.piece === piece);
+  const listed = all.find(item => item.piece === piece);
   title.textContent = listed?.name ?? piece;
   document.title = title.textContent;
   const showExport = () => { $('export-place').replaceChildren(...(listed?.stage === 'done' && listed.head === plan.head ? [exportAction({ piece, head: plan.head })] : [])); };
@@ -217,7 +226,7 @@ async function full() {
   addEventListener('resize', fit); fit();
 
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
-  const main = make('video', { id: 'main', src: at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
+  const main = finalVideo ?? make('video', { id: 'main', src: at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
   stage.append(main);
   let overlays = [], images = [];
   function drawLayers() {
@@ -270,9 +279,10 @@ async function full() {
   ['seeked', 'pause', 'ended', 'timeupdate'].forEach(name => main.addEventListener(name, syncLayers));
   syncLayers();
 
-  // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause.
+  // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause. A final
+  // is not a head that moves, and following one would load (and might render) the head, so a final's page does not follow.
   let shownHead = plan.head;
-  new EventSource(at('/events')).addEventListener('head', async event => {
+  if (!finalVideo) new EventSource(at('/events')).addEventListener('head', async event => {
     const landed = JSON.parse(event.data);
     if (landed.head === shownHead) return;
     const position = main.currentTime, playing = !main.paused;
