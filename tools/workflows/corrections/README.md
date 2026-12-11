@@ -493,3 +493,15 @@ do all this otehr stuff" (music, sound effects, transitions, overlays, motion gr
 - `edit-continue-lays-music-and-effects-with-add-placement.json` (workflow:make-one-piece-edit: `edit#continue`): the step
   said tool:continue-an-existing-cut had no operation that adds a music or effect placement; its `add-placement` operation
   does (role music or effect, the kept row's Files identity, start, in, out, volume). The sentence now names it.
+
+Each part's clock, and every element in its order (Dec 11 2026). Jibran: "if it is lmore a really cniemtatic or steoyr
+telling based and shtuff hte music might go first ... but a video liek this tennis one in education teh music palcement
+doesnt really matter to hapen first". `edit-chooses-each-part-clock-and-every-element-in-order.json` adds `edit#clock`
+(per part: music, voice or action), `edit#layer-order` (the order for the video type, read from the kept row
+thing:trillion_x_pursuits:edit_layer_order:by-video-type, made from the research
+research:trillion_x_pursuits-2026-12-11-editing-element-order-by-video-type), `edit#layers` (a loop that decides one layer
+at a time in that order, its body `workflow:make-one-piece-edit:decide-one-layer`, added with the corrector's new
+`added_use`) and `edit#route` (the fresh path to `edit`, a prior cut to `edit#continue`). The per-beat `sound_and_picture`
+answers all 17 element groups and names every thing with its step (kept, held, generated, made), things id, Files identity
+and database; the new `thing` catalog of recipe-check-kinds.json reads each id in its owner's own database.
+`checks-measure-every-element-by-its-clock.json` makes the required check run check-a-rendered-video's layer modules.

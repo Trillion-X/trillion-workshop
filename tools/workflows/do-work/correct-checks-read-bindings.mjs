@@ -1,7 +1,8 @@
 /** Correct only the named steps of one recipe, one reviewed correction record at a time: the unexecuted checks gather program and
  * its input bindings, the input keys a tool step carries that its tool's input schema refuses, moved to its context
  * (`input_keys_moved_to_context`), or reviewed changes at named paths of a step (`changes`: a text replaced once, a value set or
- * removed), a reviewed step added (`added_step`) or removed (`removed_step`), reviewed edges moved, removed or added (`edges_changed`), or reviewed
+ * removed), a reviewed step added (`added_step`) or removed (`removed_step`), a reviewed inline workflow added to the recipe's
+ * `uses` (`added_use`: a loop body or a check reader a reviewed step names), reviewed edges moved, removed or added (`edges_changed`), or reviewed
  * changes to the recipe's input_schema column (`input_schema`, its original and corrected hashes and its changes). A record in
  * ../corrections names the exact step (or `steps`) it was made against, its changes and the exact step it makes, and each
  * edge it changes exactly as it was. The recipe's declared Files allowance, every edge and step a record does not name,
@@ -112,6 +113,20 @@ function addStep(steps,part) {
   return true;
 }
 
+/** A reviewed inline workflow the recipe does not carry yet in its `uses` (`added_use`, its id the part's `use`): a loop's body
+ * or a check's reader that a reviewed step names by definition_id. Added once; a carried workflow of that id that is not exactly
+ * the reviewed one is refused, never overwritten (Dec 11 2026: the edit decides each layer in a loop over the kept order). */
+function addUse(definition,part) {
+  const used=part.added_use;
+  if(!used||typeof used!=='object'||used.id!==part.use||hash(used)!==part.corrected_use_sha256)throw new Error('added_use_differs');
+  definition.uses??=[];
+  const found=definition.uses.filter(held=>held?.id===part.use);
+  if(found.length===1&&hash(found[0])===part.corrected_use_sha256)return false;
+  if(found.length)throw new Error('use_changed');
+  definition.uses.push(structuredClone(used));
+  return true;
+}
+
 /** A reviewed step the recipe no longer holds (`removed_step: true`, its id the part's `step`, its reviewed bytes as
  * `original_step_sha256`): removed once. A step of that id that is not exactly the reviewed one is refused; a recipe that holds
  * no step of that id was already corrected and changes nothing. Its edges are removed by the same record's `edges_changed`, and
@@ -152,7 +167,7 @@ function changeEdges(edges,part) {
 }
 
 /** A record that changes only the recipe's input_schema names no step, edge or added step of its own. */
-const schemaOnly=rule=>rule.input_schema!==undefined&&!['step','edges_changed','added_step','removed_step'].some(key=>Object.hasOwn(rule,key));
+const schemaOnly=rule=>rule.input_schema!==undefined&&!['step','edges_changed','added_step','removed_step','added_use'].some(key=>Object.hasOwn(rule,key));
 
 /** The recipe's input_schema (the workflow_recipes column wf checks a start's input against) with a record's reviewed
  * `input_schema` part applied: {original_sha256, corrected_sha256, changes}, each change as changeAtPath takes it. A schema
@@ -183,6 +198,10 @@ export function correctedDefinition(before,rule) {
   let changed=false;
   const removed=new Map();
   for(const part of rule.steps??(schemaOnly(rule)?[]:[rule])) {
+    if(part.added_use!==undefined) {
+      changed=addUse(definition,part)||changed;
+      continue;
+    }
     // `inside` names a workflow the recipe carries in its `uses` (a step of that inline workflow); without it the step is the recipe's own.
     const holders=part.inside===undefined?[definition]:(definition.uses??[]).filter(used=>used?.id===part.inside);
     if(holders.length!==1||!Array.isArray(holders[0].steps))throw new Error('inside_workflow_missing_or_duplicated');
