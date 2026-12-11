@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_measure_a_versions_preview_at_the_preview_stage",
+ "why": "A version's preview is 540p by design (previews are played at 540p; full resolution is rendered once on accept), so measuring it with every check ran the final-stage render-width and render-height checks against 1080x1920 and failed a cut that was never meant to have those pixels (run 1796969672-73650343735000, Dec 11 2026: 304x540 against 1080x1920). measure-a-cut-against-its-limits takes stage (limits.stages of the format's row is the one home of the split); checks#gather now asks for stage preview when the cut is a version's preview.",
+ "steps": [
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "9975f0f12d8c3e94bc59e539c30688d1fac212c092a2566b366ee7dc5c98e04c",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "           **({'cut_words': given['words']} if given.get('words') else {}),\n",
+     "text_after": "           # a version's preview is the cut the person looks at (540 rows at most): only the checks the format's limits.stages names for the preview stage run on it\n           **({'stage': 'preview'} if version_preview else {}),\n           **({'cut_words': given['words']} if given.get('words') else {}),\n"
+    }
+   ],
+   "corrected_step_sha256": "406dda64a89d66aac3951cdc766d72447075876fef91a6072845407712917bf9"
+  }
+ ]
+}
