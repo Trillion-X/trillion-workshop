@@ -8,7 +8,7 @@ const part=rule.steps[0];
 const original={id:'checks#verdicts',kind:'ask',config:{context:{do:"Write each required piece check's result for the exact cut as a piece_check_verdicts row (no AI turn), so piece_gate reads a verdict per required check.",step_id:'checks#verdicts',title:"Record each required check's verdict on the exact cut"},name:'tool:run-sql-in-my-database',input:{database:{$kind:'binding',resolve_nested_bindings:true,select:{from:'literal',value:0},transform:[{args:{values:[{$kind:'binding',select:{from:'input',path:'database'}},{$kind:'binding',select:{from:'input',path:'store.credential_name'},transform:[{args:{pattern:'-connection$',replacement:''},op:'op:core.text_regex_replace'}]}]},op:'op:core.coalesce'}]}}}};
 for(const c of part.changes)original.config.input[c.path.at(-1)]=structuredClone(c.value_before);
 const fixture=()=>({steps:[{id:'checks#gather',kind:'ask',config:{name:'python3'}},{id:'checks#copy-consistency',kind:'ask',config:{name:'python3'}},structuredClone(original),{id:'checks#failed',kind:'return'}],edges:[{from:'checks#copy-consistency',to:'checks#verdicts',kind:'on_result'},{from:'checks#verdicts',to:'checks#failed',kind:'always'}]});
-test('guard matches reviewed writer and only changes its SQL and params',()=>{
+test('guard matches reviewed writer and only changes its SQL, params and named edges',()=>{
  const before=fixture(),saved=structuredClone(before);
  assert.equal(hash(original),part.original_step_sha256);
  const fixed=correctedDefinition(before,rule);
@@ -16,6 +16,9 @@ test('guard matches reviewed writer and only changes its SQL and params',()=>{
  assert.deepEqual(before,saved);
  const expected=structuredClone(before);
  for(const c of part.changes)expected.steps[2].config.input[c.path.at(-1)]=c.value_after;
+ const edges=rule.steps[1].edges_changed;
+ expected.edges[1]=structuredClone(edges[0].after);
+ expected.edges.push(structuredClone(edges[1].after));
  assert.deepEqual(fixed.definition,expected);
  assert.equal(hash(fixed.definition.steps[2]),part.corrected_step_sha256);
 });
@@ -35,6 +38,28 @@ test('refuses an altered live writer and leaves it untouched',()=>{
 test('refuses a duplicate writer',()=>{
  const before=fixture();before.steps.push(structuredClone(original));
  assert.throws(()=>correctedDefinition(before,rule),/step_missing_or_duplicated/);
+});
+test('initial writer refuses incomplete persistence and uses existing quality path only for complete results',()=>{
+ const before=fixture();
+ const {definition}=correctedDefinition(before,rule);
+ const edges=definition.edges.filter(e=>e.from==='checks#verdicts');
+ assert.equal(edges.length,2);
+ assert.ok(edges.every(e=>e.kind==='on_result'));
+ const good=edges.find(e=>e.to==='checks#failed');
+ const bad=edges.find(e=>e.to==='checks#verdicts-unkept');
+ assert.deepEqual(good.config.select,{from:'input',path:'output.rows.0.verdicts_complete'});
+ assert.deepEqual(good.config.transform,[{args:{value:true},op:'op:core.equals'}]);
+ assert.deepEqual(bad.config.transform,[...good.config.transform,{op:'op:core.not'}]);
+ const sql=definition.steps[2].config.input.sql;
+ assert.ok(sql.includes('((SELECT count(*) FROM k)=1 AND (SELECT count(*) FROM ins)>0 AND NOT EXISTS'));
+ assert.ok(sql.endsWith('AS verdicts_complete'));
+});
+test('initial writer edge drift is refused rather than overwritten',()=>{
+ const before=fixture();
+ before.edges[1].kind='on_result';
+ const saved=structuredClone(before);
+ assert.throws(()=>correctedDefinition(before,rule),/edge_changed/);
+ assert.deepEqual(before,saved);
 });
 test('proof arguments bind the two actual preceding step outputs, not caller input',()=>{
  const {definition}=correctedDefinition(fixture(),rule);
