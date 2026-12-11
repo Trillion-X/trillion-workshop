@@ -201,3 +201,34 @@ test('exact workspace exclusions do not force acquisition of excluded crates or 
   assert.ok(refused.refused.some(x=>x.why==='import-target-missing'));
   assert.equal(existsSync(join(other,'root')),false);
 });
+
+test('workspace membership across separate wildcard directory levels preserves required crates only', async () => {
+  const files={
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[workspace]\nresolver="2"\nmembers=["groups/*/crates/*"]\nexclude=["groups/one/crates/b"]\n',
+    'tools/root/groups/one/crates/a/Cargo.toml':crate('a'),
+    'tools/root/groups/one/crates/a/src/lib.rs':'pub fn value()->u32 { 1 }\n',
+    'tools/root/groups/one/crates/b/Cargo.toml':crate('b'),
+    'tools/root/groups/one/crates/b/src/lib.rs':'pub fn value()->u32 { 2 }\n',
+    'tools/root/groups/two/crates/c/Cargo.toml':crate('c'),
+    'tools/root/groups/two/crates/c/src/lib.rs':'pub fn value()->u32 { 3 }\n',
+    'tools/root/unrelated/d/Cargo.toml':crate('d'),
+    'tools/root/unrelated/d/src/lib.rs':'pub fn value()->u32 { 4 }\n',
+  };
+  const {repo,commit}=makeRepo(files);
+  const selected=['Cargo.toml','groups/one/crates/a/Cargo.toml','groups/one/crates/a/src/lib.rs'];
+  const missing=emptyProject();
+  const refused=await add({project:missing,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false});
+  assert.ok(refused.refused.some(x=>x.why==='import-target-missing'));
+  assert.equal(existsSync(join(missing,'root')),false);
+  const project=emptyProject();
+  const paths=[...selected,'groups/two/crates/c/Cargo.toml','groups/two/crates/c/src/lib.rs'];
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(project,'root','groups','one','crates','b')),false);
+  assert.equal(existsSync(join(project,'root','unrelated')),false);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['a','c']);
+  assert.deepEqual((await add(input)).added,[]);
+});
