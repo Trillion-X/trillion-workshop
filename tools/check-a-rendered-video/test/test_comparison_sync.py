@@ -110,6 +110,81 @@ class ComparisonSync(unittest.TestCase):
         self.assertIn('place in the cut is unknown', comparison_sync.needs(self.ctx([loose, STACKED])))
 
 
+@unittest.skipUnless(shutil.which('node') and shutil.which('ffmpeg'), 'node and ffmpeg are needed')
+class SourceWindow(unittest.TestCase):
+    """A cell whose source is on this computer is read in its own window (in to out, inside its crop) and placed on the output by the split's
+    speed, the reading the stack operation lines a comparison up by. Why (Dec 11 2026): on the forehand short's 540p preview the pose reader put
+    the bottom cell's contact on the follow-through (frame 61) while its source window put it at frame 48, beside the top cell's 49."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.video = os.path.join(self._t.name, 'cut.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=108x192:r=30:d=4', '-pix_fmt', 'yuv420p', self.video], check=True)
+        for name in ('top.mp4', 'bottom.mp4'):
+            open(os.path.join(self._t.name, name), 'wb').close()
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def run_split(self, split, contacts):
+        """contacts: {file name: source second of its contact}; a cell read from the delivered video answers frame 61."""
+        with open(os.path.join(self._t.name, 'edit.json'), 'w') as f:
+            json.dump(edit(CLIP, split), f)
+        ctx = Context(self.video, {}, config.load(LIMITS))
+        asked = []
+
+        def swing(c, video, start, end, crop):
+            asked.append((os.path.basename(video), start, end, crop))
+            if video == ctx.preview:
+                return {'contact_frame': 61, 'contact_s': start + 61 / 30, 'fps': 30.0}, None, None
+            return {'contact_frame': round((contacts[os.path.basename(video)] - start) * 30), 'contact_s': contacts[os.path.basename(video)], 'fps': 30.0}, None, None
+        with mock.patch.object(comparison_sync, 'swing', swing):
+            return comparison_sync.run(ctx), asked
+
+    def test_the_forehand_opening_reads_one_frame_apart_at_half_speed(self):
+        """v35's opening: top img-2867 1.05-2.55 contact 1.867, bottom crop-opening 0.4-1.9 contact 1.2, 0.5x: output frames 49 and 48."""
+        split = {**STACKED, 'speed': 0.5, 'frames': 90, 'duration': 3, 'sources': [
+            {'source': 'top.mp4', 'in': 1.05, 'out': 2.55, 'crop': {'w': 855, 'h': 760, 'x': 572, 'y': 300}},
+            {'source': 'bottom.mp4', 'in': 0.4, 'out': 1.9, 'crop': {'w': 1080, 'h': 960, 'x': 0, 'y': 520}}]}
+        found, asked = self.run_split(split, {'top.mp4': 1.866667, 'bottom.mp4': 1.2})
+        self.assertEqual([f.status for f in found], ['INFO'])
+        self.assertEqual([x['contact_frame'] for x in found[0].data['cells']], [49, 48])
+        self.assertEqual([x['read_from'] for x in found[0].data['cells']], ['source window', 'source window'])
+        self.assertEqual(asked, [('top.mp4', 1.05, 2.55, '855:760:572:300'), ('bottom.mp4', 0.4, 1.9, '1080:960:0:520')])
+        self.assertAlmostEqual(found[0].data['cells'][0]['contact_s'], 1.0 + (1.866667 - 1.05) / 0.5, places=3)
+
+    def test_the_known_bad_opening_still_fails(self):
+        """out-20b (Dec 9 2026): both cells from their files' start at 1x, top contact 1.867 s, bottom 1.2 s: frames 56 and 36."""
+        split = {**STACKED, 'frames': 90, 'duration': 3, 'sources': [{'source': 'top.mp4', 'in': 0, 'out': 3}, {'source': 'bottom.mp4', 'in': 0, 'out': 3}]}
+        found, _ = self.run_split(split, {'top.mp4': 1.866667, 'bottom.mp4': 1.2})
+        self.assertEqual([f.status for f in found], ['FAIL'])
+        self.assertEqual(found[0].data['frames_apart'], 20)
+
+    def test_a_relative_source_is_read_where_the_players_files_map_says(self):
+        """The player writes <video>.files.json beside <video>.edit.json: a relative name is read where the recipe read it."""
+        held = os.path.join(self._t.name, 'held')
+        os.makedirs(held)
+        open(os.path.join(held, 'crop-opening.mp4'), 'wb').close()
+        edit_file = os.path.join(self._t.name, 'cut.edit.json')
+        split = {**STACKED, 'frames': 90, 'duration': 3, 'sources': [{'source': 'top.mp4', 'in': 0, 'out': 3}, {'source': 'assets/v23/crop-opening.mp4', 'in': 0, 'out': 3}]}
+        with open(edit_file, 'w') as f:
+            json.dump(edit(split), f)
+        with open(os.path.join(self._t.name, 'cut.files.json'), 'w') as f:
+            json.dump({'assets/v23/crop-opening.mp4': os.path.join(held, 'crop-opening.mp4')}, f)
+        ctx = Context(self.video, {}, config.load(LIMITS))
+        self.assertEqual(comparison_sync.edit_path(ctx), edit_file)
+        window = comparison_sync.source_window(ctx, edit_file, split, 1, 3)
+        self.assertEqual(window[0], os.path.join(held, 'crop-opening.mp4'))
+        self.assertEqual(comparison_sync.resolve('https://files.example/stream/1f-abc', ctx, edit_file), 'https://files.example/stream/1f-abc')
+        self.assertTrue(comparison_sync.readable('https://files.example/stream/1f-abc'))
+
+    def test_a_cell_not_on_this_computer_or_with_its_own_time_is_read_from_the_delivered_video(self):
+        split = {**STACKED, 'frames': 60, 'sources': [{'source': 'gone.mp4', 'in': 0, 'out': 2}, {'source': 'bottom.mp4', 'in': 0, 'out': 2, 'speed_ramp': [{'t': 0, 'speed': 0.5}]}]}
+        found, asked = self.run_split(split, {})
+        self.assertEqual([x['read_from'] for x in found[0].data['cells']], ['delivered video', 'delivered video'])
+        self.assertEqual([a[0] for a in asked], ['cut.mp4', 'cut.mp4'])
+
+
 class EditGiven(unittest.TestCase):
     def test_the_edit_given_to_the_check_is_the_edit_the_comparison_reads(self):
         """--edit (or <video name>.edit.json beside the video) is the edit every check reads; comparison-sync looked only for edit.json."""
