@@ -19,6 +19,43 @@ import animate_a_character as a  # noqa: E402
 
 
 class CharacterTransformTests(unittest.TestCase):
+    def test_neutral_background_composite_is_independent_of_source_pixels(self):
+        from PIL import Image
+        first = Image.new("RGB", (20, 20), (255, 0, 0))
+        second = Image.new("RGB", (20, 20), (0, 255, 0))
+        generated = Image.new("RGB", (8, 8), (0, 0, 255))
+        mask = Image.new("L", (8, 8), 127)
+        window = (4, 4, 8, 8)
+        left = a.composite_character(first, generated, mask, window, 2, "neutral")
+        right = a.composite_character(second, generated, mask, window, 2, "neutral")
+        self.assertEqual(left.tobytes(), right.tobytes())
+        self.assertEqual(left.size, first.size)
+        self.assertEqual(left.getpixel((0, 0)), a.NEUTRAL_BACKGROUND)
+        self.assertNotEqual(left.getpixel((8, 8)), a.NEUTRAL_BACKGROUND)
+        self.assertEqual(a.background_canvas(first, "neutral").tobytes(),
+                         a.background_canvas(second, "neutral").tobytes())
+
+    def test_default_background_keeps_existing_compositor_behavior(self):
+        from PIL import Image
+        first = Image.new("RGB", (20, 20), (255, 0, 0))
+        generated = Image.new("RGB", (8, 8), (0, 0, 255))
+        mask = Image.new("L", (8, 8), 255)
+        self.assertEqual(a.DEFAULTS["background_mode"], "source")
+        output = a.composite_character(first, generated, mask, (4, 4, 8, 8), 0, "source")
+        self.assertEqual(output.getpixel((0, 0)), (255, 0, 0))
+        self.assertEqual(output.getpixel((8, 8)), (0, 0, 255))
+        self.assertEqual(first.getpixel((8, 8)), (255, 0, 0))
+
+    def test_invalid_or_depth_based_neutral_background_refuses_before_work(self):
+        for settings, why in [
+            ({"background_mode": "unknown"}, "background_mode must be"),
+            ({"background_mode": "neutral", "control": "depth"}, "requires pose-only"),
+            ({"background_mode": "neutral", "control": "depth_pose"}, "requires pose-only"),
+        ]:
+            request = {"source_video": "missing.mp4", "work": "missing", "out": "missing.mp4", "settings": settings}
+            with self.subTest(settings=settings), self.assertRaisesRegex(a.Refusal, why):
+                a.run(request)
+
     def test_every_frame_made_once_in_model_sized_segments(self):
         for frames, length, overlap in [(96, 81, 8), (96, 97, 8), (81, 81, 8), (21, 21, 4), (200, 81, 8), (5, 81, 2), (82, 81, 8), (150, 49, 12)]:
             with self.subTest(frames=frames, length=length, overlap=overlap):
