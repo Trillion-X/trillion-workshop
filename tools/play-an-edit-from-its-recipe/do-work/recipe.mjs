@@ -16,6 +16,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { cutsOf, framesPerSecond, secondsOf } from '../../media-composition/do-work/edit-cuts.mjs';
 import { zoneOf } from '../../media-composition/do-work/safe-zone.mjs';
+import { projectSplitFits } from '../../media-composition/do-work/split-cells.mjs';
 
 /** The folders a relative path in an edit is looked for in, first match wins: the render root, the edit's folder, its parent. */
 export function searchFolders(editFile, root) {
@@ -87,8 +88,15 @@ function fingerprint([name, path], resolveFile) {
 export function previewEdit(edl, previewEncode) {
   const own = edl.encode ?? {};
   const { target_bitrate: _rate, quality: _quality, bit_depth: _depth, ...kept } = own;
-  const encode = previewEncode(own.width ?? 1080, own.height ?? 1920);
-  return { ...edl, encode: { ...kept, ...encode, deterministic: false, video_encoder: 'libx264', preset: 'veryfast' } };
+  const original = { width: own.width ?? 1080, height: own.height ?? 1920 };
+  const encode = previewEncode(original.width, original.height);
+  const preview = { ...edl, encode: { ...kept, ...encode, deterministic: false, video_encoder: 'libx264', preset: 'veryfast' } };
+  const saved = edl.spine?.segments;
+  if (Array.isArray(saved)) {
+    const segments = saved.map(segment => projectSplitFits(segment, original, encode));
+    if (segments.some((segment, index) => segment !== saved[index])) preview.spine = { ...edl.spine, segments };
+  }
+  return preview;
 }
 
 /** The recipe of one segment: what a render of that segment alone depends on. */

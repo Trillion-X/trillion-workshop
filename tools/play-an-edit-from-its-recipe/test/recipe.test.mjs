@@ -39,6 +39,24 @@ test('the preview encode drops the final encoder and bitrate and sets the previe
   assert.equal(preview.encode.width, 540);
 });
 
+test('a caption-only revision of a fitted comparison reuses its preview picture', () => {
+  const crop = { x: 0, y: 0, w: 1920, h: 1080 };
+  const sources = [
+    { source: 'a.mp4', crop, fit: { fill: 'blur', cell: [1080, 896], inner: { x: 0, y: 288, w: 1080, h: 608 } } },
+    { source: 'b.mp4' },
+  ];
+  const segment = { id: 'comparison', kind: 'split', layout: 'v', weights: [896, 1024], sources, in: 0, out: 1, frames: 30 };
+  const parent = edit([segment]);
+  const child = { ...parent, video_overlays: [{ source_path: 'c.mp4', start: 0, end: 1 }] };
+  const projected = previewEdit(child, finalPreviewEncode);
+  assert.deepEqual(projected.spine.segments[0].sources[0].fit.cell, [304, 252]);
+  assert.equal(projected.spine.segments[0].sources[0].crop, crop);
+  const diff = dryRunDiff(parent, child, resolve, finalPreviewEncode);
+  assert.equal(diff.preview.reused, 1);
+  assert.deepEqual(diff.preview.rerender, []);
+  assert.deepEqual(diff.operations.map(item => item.layer), ['video_overlays']);
+});
+
 test('diffEdits names removed, moved, changed and added segments and changed layers', () => {
   const parent = edit([clip('one', 'a.mp4'), clip('two', 'b.mp4'), clip('three', 'c.mp4')], { image_overlays: [] });
   const child = edit([clip('three', 'c.mp4'), clip('one', 'a.mp4', { frames: 44 }), clip('four', 'a.mp4')], { image_overlays: [{ image_path: 'a.mp4', x: 0, y: 0, start: 0, end: 1 }] });
