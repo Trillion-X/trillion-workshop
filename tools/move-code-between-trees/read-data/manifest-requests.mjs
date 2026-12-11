@@ -35,7 +35,7 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false } = {
       const value = node.value;
       if (value.type === 'TOMLInlineTable') {
         for (const child of value.body) read(child, keys);
-      } else if (keys.length === 2 && keys[0] === 'workspace' && ['members', 'default-members'].includes(keys[1])) {
+      } else if (keys.length === 2 && keys[0] === 'workspace' && ['members', 'default-members', 'exclude'].includes(keys[1])) {
         // A selected workspace pointer must retain its explicitly named member manifests.
         // Wildcards require Cargo's workspace expansion; do not guess a folder or add a
         // new source grant for a pattern. Exclude entries are not dependency edges.
@@ -43,8 +43,12 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false } = {
         for (const member of value.elements) {
           if (member.type !== 'TOMLValue' || member.kind !== 'string' || !member.value)
             throw new Error(`${file}: ${keys.join('.')} contains an invalid member path`);
+          if (keys[1] === 'exclude') {
+            if (workspacePatterns) found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-member-exclude',whole:member.range});
+            continue;
+          }
           if (/[*?\[\]]/u.test(member.value)) {
-            if (workspacePatterns) found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-member-pattern',whole:member.range});
+            if (workspacePatterns) found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-member-pattern',workspaceKey:keys[1],whole:member.range});
             continue;
           }
           found.push({specifier:member.value,start:member.range[0],end:member.range[1],how:'manifest-path',whole:member.range});
