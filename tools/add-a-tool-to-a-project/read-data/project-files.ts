@@ -226,14 +226,8 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
       continue;
     }
     const matchers = components.map(part => new RegExp('^' + [...part].map(char =>
-      char === '*' ? '.*' : char === '?' ? '.' : char.replace(/[.*+?^${}()|[\]\\]/gu, '\\    const components = pattern.split('/');
-    const simple = components.some(part=>part==='*') &&
-      components.every(part=>part==='*'||! /[*?\[\]]/u.test(part));
-    if (!simple) {
-      if (omitted.length) missing.push({file,request:specifier,target:posix.join(source,pattern)});
-      continue;
-    }')
-    ).join('') + '
+      char === '*' ? '.*' : char === '?' ? '.' : char.replace(/[.*+?^{}()|[\]\\]/gu, '\\$&')
+    ).join('') + '$', 'su'));
     for (const name of omitted) {
       const member = posix.dirname(name);
       if (request.workspaceKey === 'members' && excluded.has(member)) continue;
