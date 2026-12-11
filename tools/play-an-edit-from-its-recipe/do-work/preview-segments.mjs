@@ -352,14 +352,21 @@ export async function previewSegments({ editFile, cache, out, root, parentFile, 
   const soundDone = Date.now();
   const flat = makeHashCodeHexFromJson({ segments: state.map(item => item.key), sound: sound.key });
   const target = out ?? join(cache, `flat-${flat.replace(':', '-')}.mp4`);
-  let flatReused = false;
-  try { flatReused = !out && existsSync(target) && probe(target) > 0; } catch { flatReused = false; }
+  // A flat preview named by its recipe key is made once and never written over: a check that verified it (checks#gather reads it by
+  // its identity) must find the same bytes later (Dec 11 2026: the player rewrote Part 3's flat at 15:53:28, after its checks had kept
+  // records of it at 15:33:06, and checks#gather refused it as producer-copy-file-changed). It is made under a .part name and moved into
+  // place whole, so no reader ever sees a half-written file; one already there that does not read as a video is refused by name.
+  const flatReused = !out && existsSync(target);
+  let keptLength = 0;
+  if (flatReused) { try { keptLength = probe(target); } catch { keptLength = 0; } }
+  if (flatReused && !(keptLength > 0)) refuse(`The kept preview ${target} does not read as a video; it is not written over. Move it aside to make it again.`);
   if (!flatReused) {
     const list = join(cache, `join-${basename(target)}.txt`);
     writeFileSync(list, `${state.map(item => `file '${item.file}'`).join('\n')}\n`);
-    const joined = `${target}.joined.mp4`;
+    const joined = `${target}.joined.mp4`, part = `${target}.part.mp4`;
     execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
-    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), target]);
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', joined, ...(sound.file ? ['-i', sound.file, '-map', '1:a', '-c:a', 'copy'] : ['-an']), '-map', '0:v', '-c:v', 'copy', '-t', String(seconds), part]);
+    renameSync(part, target);
     rmSync(joined, { force: true });
     rmSync(list, { force: true });
   }

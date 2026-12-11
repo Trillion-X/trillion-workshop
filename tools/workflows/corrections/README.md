@@ -473,6 +473,10 @@ piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry,
 beside its preview (version-parts.mjs): the geometry of every clip (clip_geometry.py), the cut's timed words (each spoken placement timed by the word timer, in the cut's seconds) and the
 caption layer the edit names (overlay, its timeline, the spec of the request that drew it). Gather hands geometry, words and spec, answers `version_parts` for the render check and reads
 the selected content format from the piece row (`facts.chosen_format`).
+`checks-measure-the-version-with-its-layers-burned-in.json` (same recipe, `checks#version-preview`, Dec 11 2026): the checks measured the version's flat
+preview, which holds picture and sound only (the page lays captions and graphics over it at play time), so no check could see a caption or a graphic. The step
+passes `--checks-out <work place>/.git/scratch/<piece>/checks/<run>` to the player program, which answers the composite (the flat with every layer burned in,
+made once there under its recipe's identity, never written over, its made-from record naming the version) as the cut, and names the flat beside it.
 `checks-gather-resolves-the-pieces-chosen-format-as-a-library-id.json` (same recipe, `checks#gather`, Dec 11 2026): a piece row's `facts.chosen_format` is a bare format id (`format:...`), a row of the piece's own database's format_references; gather names it `<database>.format_references:<id>` so the selected-format pacing rows can be read.
 `checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run.json` (same recipe, `checks#failed` and its two edges, Dec 11 2026): a run given a version as `cut` measures it and ends after its verdicts; the fix loop belongs to the edit workflow (it reads read-records#rows). `checks#failed` answers `fix`; the edges to the fix loop and to done read it.
 

@@ -95,15 +95,17 @@ test('a player can use a released successor for its own piece and refuses a labe
   await assert.rejects(openVersion({ ...request, filesCaller: `${readLabel('other')}:run2` }, reads), /must belong to forehand/);
 });
 
-test('a saved caption recipe serves its layer and reuses it across revisions until the recipe changes', async () => {
+test('a saved caption recipe serves its layer, drawn with the version\'s clip geometry, and reuses it across revisions until the recipe or the geometry changes', async () => {
   const cache = mkdtempSync(join(tmpdir(), 'player-captions-'));
   const mapPath = 'src/rebuild/timeline/caption-request.json';
   const edit = JSON.stringify({ ...JSON.parse(editA), video_overlays: [{ source_path: 'captions/overlay.mov', start: 0, end: 2 }] });
-  const text = (center_x, duration_s = 2) => JSON.stringify({ settings: { look: {} }, spec: {
-    id: 'caption', canvas: [1080, 1920], duration_s, events: [{ type: 'boxed_words', center_x }],
+  const text = (said, duration_s = 2) => JSON.stringify({ settings: { look: {} }, spec: {
+    id: 'caption', canvas: [1080, 1920], duration_s, events: [{ type: 'boxed_words', text: said }],
   } });
-  const old = text(476), centered = text(540), wrong = text(540, 100);
-  const recipes = new Map([[hex('a'), old], [hex('b'), old], [hex('c'), centered], [hex('d'), wrong]]);
+  const old = text('first'), centered = text('second'), wrong = text('second', 100);
+  const bars = { frame: { width: 1080, height: 1920 }, clips: [{ id: 'wide', at: 0, secs: 2, output: { x: 0, y: 656, w: 1080, h: 608 } }] };
+  const filled = { frame: { width: 1080, height: 1920 }, clips: [{ id: 'close', at: 0, secs: 2, output: { x: 0, y: 0, w: 1080, h: 1920 } }] };
+  const recipes = new Map([[hex('a'), old], [hex('b'), old], [hex('c'), centered], [hex('d'), wrong], [hex('e'), centered]]);
   const saved = new Map([edit, old, centered, wrong].map(item => [identityOf(item), item]));
   const made = [];
   const reads = {
@@ -118,28 +120,31 @@ test('a saved caption recipe serves its layer and reuses it across revisions unt
     readSmallFromStream: identity => Buffer.from(saved.get(identity)),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => ({ segments: 2, segments_reused: 2, rendered: [], flat_reused: true }),
+    // head e is the same caption recipe as head c over a cut framed another way
+    geometryOfEdit: (_edit, _resolve, out) => (out.includes(hex('e').replace(':', '-')) ? filled : bars),
     drawCaption: async ({ spec, out }) => {
       assert.deepEqual(spec.canvas, [1080, 1920]);
-      const x = spec.events[0].center_x;
+      assert.equal(spec.geometry_at_s, 0, 'the layer starts the cut');
+      const x = `${spec.events[0].text}:${spec.geometry.clips[0].id}`;
       made.push(x);
-      writeFileSync(join(out, 'overlay.mov'), String(x));
+      writeFileSync(join(out, 'overlay.mov'), x);
     },
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', cache }, reads);
   try {
     const plan = ref => fetch(`${url}plan.json?ref=${encodeURIComponent(ref)}`);
-    for (const [ref, x] of [['main', 476], [hex('b'), 476], [hex('c'), 540]]) {
+    for (const [ref, x] of [['main', 'first:wide'], [hex('b'), 'first:wide'], [hex('c'), 'second:wide'], [hex('e'), 'second:close']]) {
       const version = await (await plan(ref)).json();
       assert.deepEqual(version.local_only.filter(item => item.missing), []);
-      const response = await fetch(new URL(version.overlays[0].media, url), { headers: { Range: 'bytes=0-2' } });
+      const response = await fetch(new URL(version.overlays[0].media, url), { headers: { Range: 'bytes=0-63' } });
       assert.equal(response.status, 206);
       assert.equal(response.headers.get('content-type'), 'video/webm');
-      assert.equal(await response.text(), String(x));
+      assert.equal(await response.text(), x);
     }
-    assert.deepEqual(made, [476, 540]);
+    assert.deepEqual(made, ['first:wide', 'second:wide', 'second:close']);
     const wrongTime = await plan(hex('d'));
     assert.equal(wrongTime.status, 500);
-    assert.match(await wrongTime.text(), /does not match the size and time/);
+    assert.match(await wrongTime.text(), /lasts 100 s, its layer 2 s: more than one frame per second/);
   } finally { server.closeAllConnections(); server.close(); }
 });
 

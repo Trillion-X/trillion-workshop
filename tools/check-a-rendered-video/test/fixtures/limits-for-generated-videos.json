@@ -1154,5 +1154,11 @@
     "alpha_threshold": 230,
     "tolerance_px": 1,
     "row_pad_px": 4
+  },
+  "caption_in_bars": {
+    "_why": "Jibran, Dec 11 2026: on a shot fitted with bars the caption goes into a bar, not over the picture (\"once u p ut i thoriital and had thhose bars and had teh space to mvoe the captiosn there then do it otherwise its blocksings whas the viewing area\").",
+    "types": ["boxed_words"],
+    "alpha_threshold": 230,
+    "row_pad_px": 0
   }
 }

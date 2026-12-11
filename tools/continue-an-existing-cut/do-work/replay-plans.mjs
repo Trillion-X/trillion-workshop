@@ -122,18 +122,19 @@ function firstDifference(a, b, path = '') {
 }
 
 /** Apply the plans' operations in the given order to the base, into `out`; then lay the room again (relayRoom), judged against the
- * saved words in `wordsFolder`. `drawings` holds the captions already drawn for the other order (prepare-revision.mjs). */
-function applyInOrder(base, plans, out, wordsFolder, drawings) {
+ * saved words in `wordsFolder`. `drawings` holds the captions already drawn for the other order (prepare-revision.mjs); `geometryOf`,
+ * when given, reads the edit's clip geometry a caption is placed by (prepare-revision.mjs reads it with clip_geometry.py otherwise). */
+function applyInOrder(base, plans, out, wordsFolder, drawings, geometryOf) {
   mkdirSync(out, { recursive: true });
   const ops = plans.flatMap(plan => plan.ops);
   const { edl, changes } = applyEditOperations(base, ops, { out, drawings, words: savedWords(wordsFolder),
-    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
+    resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()), ...(geometryOf ? { geometryOf } : {}) });
   const room_relaid = relayRoom(edl, { wordsFolder });
   return { edl, changes, room_relaid };
 }
 
 /** The replay (invariants 1 to 3) of plans [{ref, ops}] onto the base edit: {edl, changes} or {conflict}. */
-export function replayPlans({ base, plans, out, wordsFolder }) {
+export function replayPlans({ base, plans, out, wordsFolder, geometryOf }) {
   if (plans.length === 0) return { conflict: 'No plan names this edit as its base, so there is nothing to replay.' };
   const ordered = [...plans].sort((x, y) => byBytes(x.ref, y.ref));
   const reasons = plansAgainstEachOther(base, ordered);
@@ -142,8 +143,8 @@ export function replayPlans({ base, plans, out, wordsFolder }) {
   // The reverse order asks for the captions the forward order drew: a request drawn once is not drawn again (prepare-revision.mjs).
   const drawings = new Map();
   try {
-    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder, drawings);
-    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder, drawings);
+    forward = applyInOrder(base, ordered, join(out, 'forward'), wordsFolder, drawings, geometryOf);
+    reverse = applyInOrder(base, [...ordered].reverse(), join(out, 'reverse'), wordsFolder, drawings, geometryOf);
   } catch (error) {
     return { conflict: `continue-an-existing-cut refused the replay: ${error.message}` };
   }
