@@ -37,7 +37,7 @@ const query = async (database, text, values = []) => {
 const blocks = () => query(SITE, 'SELECT block_order, heading, body FROM page_blocks ORDER BY block_order');
 
 before(async () => {
-  server = new EmbeddedPostgres({ databaseDir: tempFolder(join(tmpdir(), 'keep-page-words-')), user: 'p_owner', password: PASSWORD, port: PORT, persistent: false, onLog: () => {}, onError: () => {} });
+  server = new EmbeddedPostgres({ databaseDir: tempFolder(join(tmpdir(), 'keep-page-words-')), user: 'p_owner', password: PASSWORD, port: PORT, postgresFlags: ['-c', 'unix_socket_directories='], persistent: false, onLog: () => {}, onError: () => {} });
   await server.initialise();
   await server.start();
   for (const database of [STORE, SITE, OTHER]) await server.createDatabase(database);
@@ -78,7 +78,8 @@ test('the row hands the site database on descriptor 3 and the rules store on des
   ]);
   assert.deepEqual(row.invoke.may_reach, []);
   assert.deepEqual(row.invoke.run, ['node', '/opt/page-critic/do-work/keep-page-words.mjs']);
-  assert.deepEqual(row.input_schema.required, ['store', 'database', 'site', 'table', 'key', 'values']);
+  assert.deepEqual(row.input_schema.required, ['store', 'database', 'site', 'table', 'key']);
+  assert.deepEqual(row.input_schema.oneOf, [{ required: ['values'] }, { required: ['patch'] }]);
   const packed = Object.fromEntries(row.invoke.files.package_files.filter(item => item.package).map(item => [item.package, item]));
   assert.ok(packed['page-critic'].paths.includes('do-work') && packed['page-critic'].paths.includes('read-data'));
   assert.ok(packed['run-sql-in-my-database'].paths.includes('do-work') && packed['run-sql-in-my-database'].paths.includes('read-data'));
