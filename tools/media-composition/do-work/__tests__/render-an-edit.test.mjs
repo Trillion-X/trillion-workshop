@@ -9,9 +9,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PREVIEW_MAX_MBPS, editWithItsOwnSize, previewEdl, previewEncode, renderEdl, renderPreview } from '../render-an-edit.mjs';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const clip = { kind: 'clip', id: 'a', source: 'https://files.example/video.mp4', in: 0, out: 2 };
 
@@ -150,4 +151,29 @@ test('the label of a spine clip and a text overlay of a preview frame are the fi
   near(previewBox.y0, finalBox.y0, 'top of the label');
   near(previewBox.y1, finalBox.y1, 'bottom of the text');
   near(previewBox.height, finalBox.height, 'height of everything drawn');
+});
+
+test('streamed CLI preserves an already resolved source instead of inventing an /input mount', { timeout: 180000 }, () => {
+  const folder = mkdtempSync(join(tmpdir(), 'render-resolved-source-'));
+  try {
+    const source = join(folder, 'source.mp4');
+    const output = join(folder, 'preview.mp4');
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=24:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', source], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    const edl = { encode: { width: 320, height: 180, fps: '24/1' }, spine: { segments: [{ kind: 'clip', id: 'resolved', source, in: 0, out: 1, muted: true }] } };
+    // A local resolved path stands in for the runtime's admitted source reference.
+    // The old CLI rewrote the matching value to /input/source.mp4.
+    const files = [{ name: 'source.mp4', identity: source, bytes: statSync(source).size }];
+    const cli = fileURLToPath(new URL('../render-an-edit.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [cli, '--edl', JSON.stringify(edl), '--files', JSON.stringify(files), '--output', output, '--preview', 'true'], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(run.status, 0, run.stderr || String(run.error));
+    const { result } = JSON.parse(run.stdout);
+    assert.equal(result.preview, true);
+    assert.equal(result.height, 180);
+    assert.ok(result.mbps <= PREVIEW_MAX_MBPS);
+    const decoded = spawnSync('ffmpeg', ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-'], { encoding: 'utf8' });
+    assert.equal(decoded.status, 0, decoded.stderr);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
