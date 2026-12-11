@@ -1101,10 +1101,13 @@ def run(req, work):
         timeline = cut_timeline.segments(req['timeline']) if req.get('timeline') is not None else []
     except cut_timeline.NotATimeline as err:
         raise Refused(str(err))
-    if timeline:
+    timeline_script = [s.get('text', '') for s in timeline if s.get('spoken', True)]
+    if any(timeline_script):
         # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
-        # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used
-        script, script_from = [s.get('text', '') for s in timeline if s.get('spoken', True)], 'timeline'
+        # on-screen words (a pill, a card) never are, so a script given beside a timeline that carries words is not used. A timeline that
+        # carries no words (the timeline of a version's saved edit gives each segment's place and length, never what is said) says nothing
+        # of the script, so the script given is the one the cut is held to (Dec 11 2026: 105 heard words all counted as extra against a script of 0 words).
+        script, script_from = timeline_script, 'timeline'
     else:
         script, script_from = req.get('script'), 'script'
         if script is None:
