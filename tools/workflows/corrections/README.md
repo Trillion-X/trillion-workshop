@@ -462,3 +462,5 @@ are keyed by the version id whatever identity or path a result cites for the pre
 `checks-made-cut-is-the-one-gather-verified.json` (same recipe, the checks and their held claims, Dec 11 2026): "Only cuts made in this run are checked"
 and "Only checked cuts are ready" compared results with the edit step's cut files, which a version-handed or standalone cut never has; they now compare with
 the one cut checks#gather verified as this run's (the edit step's file when it handed one, else the version's preview).
+`checks-copy-consistency-rereads-a-version-preview.json` (same recipe, `checks#copy-consistency`, Dec 11 2026): the reread after the consumers refused any
+gather proof not of kind current-producer-local-copy; it accepts a version-preview proof too (the same complete-bytes, SHA256, length and fingerprint reread).
