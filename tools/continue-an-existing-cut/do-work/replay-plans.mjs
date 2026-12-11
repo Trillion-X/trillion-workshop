@@ -53,7 +53,7 @@ export function factsOfPlan(base, plan) {
   const { edl, changes } = applyEditOperations(base, plan.ops, { dryRun: true, words: savedWords(plan.words_folder),
     resolveFile: pathResolver(join(workPlace(), 'edit.json'), workPlace()) });
   // a merged plan changes the person's cut as much as an applied one: each operation is asked for by the person's own words
-  refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes);
+  refuseWhatThePersonDidNotAsk(plan.said, plan.ops, changes, { approved: plan.approved, checks: plan.checks });
   // and every word the person said that the plan takes out is named by their own cited words
   refuseRemovedSpeechThePersonDidNotName({ wordsFolder: plan.words_folder, base, edl, said: plan.said, ops: plan.ops, lengthOf: fileLengthOfRow(pathResolver(join(workPlace(), 'edit.json'), workPlace())) });
   const facts = { ref: plan.ref, names: new Map(), renumbersAfter: Infinity, appendsTo: new Set(), movesTimeFrom: Infinity, placesAt: [] };
@@ -187,7 +187,7 @@ export async function deriveEdit({ path, content, together = [] }, { readBytes, 
   const names = Object.keys(files).filter(key => key.startsWith(folder) && key.endsWith('.json')).sort(byBytes);
   const [base, ...found] = await Promise.all([read(baseIdentity), ...names.map(name => read(files[name]))]);
   const plans = names.flatMap((name, at) => found[at]?.base?.edl_identity === baseIdentity
-    ? [{ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: found[at].said, words_folder: found[at].words_folder, ops: found[at].ops }] : []);
+    ? [{ ref: name.slice(folder.length, -'.json'.length), identity: files[name], said: found[at].said, approved: found[at].approved, checks: found[at].checks, words_folder: found[at].words_folder, ops: found[at].ops }] : []);
   mkdirSync(join(here, 'replayed'), { recursive: true });
   const out = realpathSync(mkdtempSync(join(here, 'replayed', `${baseIdentity.slice(3, 11)}-`)));
   // the project's saved words (every <clip>.words.json its file map holds), so the replay judges room against them as an apply does

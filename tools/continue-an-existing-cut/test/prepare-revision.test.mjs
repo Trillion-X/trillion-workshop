@@ -1180,6 +1180,43 @@ test('an operation that cites nothing is refused, as are a row not handed in, a 
   assert.equal(existsSync(out), false);
 });
 
+// ---- The lock covers approved parts only (Dec 11 2026): the six Dec 4 shorts have no typed approval, yet every head part was locked ----
+// `approved` is the parts an approval record covers; `checks` the verdicts of the piece's required checks. An approved part changes only
+// by the person's own words; a part no approval covers also changes on a failed required check ({check}) that judged that part.
+const FAILED_COLOUR = { id: 'verdict:colour:1f-867e8b66', verdict: 'FAIL', parts: ['span 03'] };
+function approvedRun(at, ops, extra) {
+  const file = cited(at, ops), asked = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...asked, ...extra }));
+  return () => continueByOperations({ heldInFiles: heldByFiles, operationsFile: file, out: join(at, 'out') });
+}
+
+test('an approved part plus words that ask for another part is refused; plus its own words it passes', t => {
+  const at = opsFolder(t);
+  assert.throws(approvedRun(at, [{ ...FEDERER_CUT_AWAY, cites: [SPLICE_CITE] }], { approved: { parts: ['span 02', 'span 03'] } }), /cited words do not ask for span 02; they ask for span 03, span 04c, span 05\. An approved part changes only when/);
+  const result = approvedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [SPLICE_CITE] }], { approved: { parts: ['span 02', 'span 03'] } })();
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [SPLICE.id] }]);
+});
+
+test('a part no approval covers changes on a failed required check that judged it, and on nothing else', t => {
+  const checks = [FAILED_COLOUR, { id: 'verdict:colour:passed', verdict: 'PASS', parts: ['span 03'] }, { id: 'verdict:colour:other-span', verdict: 'FAIL', parts: ['span 01'] }];
+  const op = check => ({ ...SPLICE_REMOVE, cites: check === undefined ? [] : [{ check }] });
+  const unapproved = { approved: { parts: ['span 01'] }, checks };
+  const result = approvedRun(opsFolder(t), [op(FAILED_COLOUR.id)], unapproved)();
+  assert.deepEqual(result.asked, [{ index: 0, part: 'span 03', rows: [], checks: [FAILED_COLOUR.id] }]);
+  assert.throws(approvedRun(opsFolder(t), [op()], unapproved), /ops\[0\] \(remove on span 03\) cites nothing: a part no approval covers changes for a reason/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:colour:passed')], unapproved), /whose verdict is PASS/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:colour:other-span')], unapproved), /judged span 01, not span 03/);
+  assert.throws(approvedRun(opsFolder(t), [op('verdict:never-kept')], unapproved), /not among the verdicts of the piece's required checks/);
+});
+
+test('a failed check never unlocks an approved part, and a run that names no approvals locks every part', t => {
+  const checks = [FAILED_COLOUR], op = { ...SPLICE_REMOVE, cites: [{ check: FAILED_COLOUR.id }] };
+  assert.throws(approvedRun(opsFolder(t), [op], { approved: { parts: ['span 03'] }, checks }), /for an approved part: a failed check does not unlock an approved part/);
+  assert.throws(approvedRun(opsFolder(t), [op], { checks }), /for an approved part: a failed check does not unlock an approved part/);
+  assert.throws(approvedRun(opsFolder(t), [{ ...SPLICE_REMOVE, cites: [] }], { approved: { parts: [] } }), /cites nothing: a part no approval covers/);
+  assert.throws(approvedRun(opsFolder(t), [SPLICE_REMOVE], { approved: { parts: 'span 03' } }), /operations.approved must be \{parts: \[\.\.\.\]\}/);
+});
+
 // ---- Every word the person said stays unless the person names it (Brian, Dec 9 2026: "why did you remove the so") ----
 // Known bad: v31 removed the So Brian says before "then", on a reviewer's finding. Here narration row 1 plays a recording's seconds
 // 10 to 14 at cut second 3; its saved words put "so" at 11.0-11.3 s of the recording (cut 4.0-4.3 s).
