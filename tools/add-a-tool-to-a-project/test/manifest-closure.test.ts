@@ -452,3 +452,43 @@ test('a selected Cargo package keeps workspace semantics even with no inherited 
     assert.equal(existsSync(join(other,'root','Cargo.toml')),false);
   }
 });
+
+test('selected Cargo build roots retain their exact pinned lock without requiring unused member locks', async () => {
+  for (const workspace of [false,true]) {
+    const member = workspace ? 'member/' : '';
+    const root = workspace ? '[workspace]\nresolver="2"\nmembers=["member"]\n' : crate('root');
+    const source = {
+      ...standInTool('root'),
+      'tools/root/Cargo.toml': root,
+      ...(workspace ? {
+        'tools/root/member/Cargo.toml': crate('member'),
+        'tools/root/member/Cargo.lock': 'not the workspace lock',
+      } : {}),
+      [`tools/root/${member}src/lib.rs`]: 'pub fn value() {}',
+      'tools/root/unrelated.txt': 'not a build input',
+    };
+    const {repo}=makeRepo(source);
+    const manifest=join(repo,'tools/root/Cargo.toml');
+    execFileSync('cargo',['generate-lockfile','--offline','--manifest-path',manifest]);
+    const lock=readFileSync(join(repo,'tools/root/Cargo.lock'),'utf8');
+    const git=(...args:string[])=>execFileSync('git',['-C',repo,...args],{encoding:'utf8'}).trim();
+    git('add','tools/root/Cargo.lock');
+    git('-c','user.name=Example','-c','user.email=maker@example.com','commit','-qm','pin actual Cargo lock');
+    const commit=git('rev-parse','HEAD');
+    const project=emptyProject();
+    const paths=['Cargo.toml',...(workspace?['member/Cargo.toml']:[]),member+'src/lib.rs'];
+    const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+    const first=await add(input);
+    assert.ok(first.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/Cargo.lock')));
+    assert.equal(existsSync(join(project,'root')),false);
+    const complete={...input,from:{...input.from,paths:[...paths,'Cargo.lock']}};
+    assert.deepEqual((await add(complete)).refused,[]);
+    const copied=join(project,'root','Cargo.lock');
+    assert.equal(readFileSync(copied,'utf8'),lock);
+    execFileSync('cargo',['metadata','--locked','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')]);
+    assert.equal(readFileSync(copied,'utf8'),lock);
+    assert.equal(existsSync(join(project,'root','member','Cargo.lock')),false);
+    assert.equal(existsSync(join(project,'root','unrelated.txt')),false);
+    assert.deepEqual((await add(complete)).added,[]);
+  }
+});
