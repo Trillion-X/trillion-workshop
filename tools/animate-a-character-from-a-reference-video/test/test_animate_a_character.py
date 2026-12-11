@@ -94,6 +94,32 @@ class CharacterTransformTests(unittest.TestCase):
         self.assertEqual(output.getpixel((8, 8)), (0, 0, 255))
         self.assertEqual(first.getpixel((8, 8)), (255, 0, 0))
 
+    def test_original_foreground_remains_opaque_despite_resizing_and_feather(self):
+        from PIL import Image, ImageDraw
+        # A narrow foreground feature can disappear entirely on the model grid.
+        red = Image.new("RGB", (40, 40), (255, 0, 0))
+        green = Image.new("RGB", (40, 40), (0, 255, 0))
+        generated = Image.new("RGB", (2, 2), (0, 0, 255))
+        model_mask = Image.new("L", (2, 2), 0)
+        foreground = Image.new("L", (20, 20), 0)
+        ImageDraw.Draw(foreground).line((5, 2, 5, 17), fill=255)
+        window = (10, 10, 20, 20)
+        for feather in (0, 4):
+            first = a.composite_character(red, generated, model_mask, window, feather, "source", foreground)
+            second = a.composite_character(green, generated, model_mask, window, feather, "source", foreground)
+            for y in range(12, 28):
+                self.assertEqual(first.getpixel((15, y)), (0, 0, 255))
+                self.assertEqual(second.getpixel((15, y)), (0, 0, 255))
+            self.assertEqual(first.getpixel((16, 20)), (255, 0, 0))
+            self.assertEqual(second.getpixel((16, 20)), (0, 255, 0))
+
+    def test_original_foreground_must_match_composite_crop(self):
+        from PIL import Image
+        with self.assertRaisesRegex(a.Refusal, "does not match"):
+            a.composite_character(Image.new("RGB", (40, 40)), Image.new("RGB", (2, 2)),
+                                  Image.new("L", (2, 2)), (10, 10, 20, 20), 4, "source",
+                                  Image.new("L", (19, 20)))
+
     def test_invalid_or_depth_based_neutral_background_refuses_before_work(self):
         for settings, why in [
             ({"background_mode": "unknown"}, "background_mode must be"),
