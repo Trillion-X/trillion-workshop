@@ -232,3 +232,34 @@ test('workspace membership across separate wildcard directory levels preserves r
   assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['a','c']);
   assert.deepEqual((await add(input)).added,[]);
 });
+
+test('ordinary Cargo filename globs keep the exact required members without pulling unrelated directories', async () => {
+  const files={
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':'[workspace]\nresolver="2"\nmembers=["groups/g?/crates/lib.v*"]\n',
+    'tools/root/groups/g1/crates/lib.va/Cargo.toml':crate('a'),
+    'tools/root/groups/g1/crates/lib.va/src/lib.rs':'pub fn value()->u32 { 1 }\n',
+    'tools/root/groups/g2/crates/lib.vb/Cargo.toml':crate('b'),
+    'tools/root/groups/g2/crates/lib.vb/src/lib.rs':'pub fn value()->u32 { 2 }\n',
+    'tools/root/groups/g22/crates/lib.vc/Cargo.toml':crate('c'),
+    'tools/root/groups/g22/crates/lib.vc/src/lib.rs':'pub fn value()->u32 { 3 }\n',
+    'tools/root/groups/g1/crates/libXvd/Cargo.toml':crate('d'),
+    'tools/root/groups/g1/crates/libXvd/src/lib.rs':'pub fn value()->u32 { 4 }\n',
+  };
+  const {repo,commit}=makeRepo(files);
+  const selected=['Cargo.toml','groups/g1/crates/lib.va/Cargo.toml','groups/g1/crates/lib.va/src/lib.rs'];
+  const missing=emptyProject();
+  const refused=await add({project:missing,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false});
+  assert.ok(refused.refused.some(x=>x.why==='import-target-missing' && x.missing_files?.includes('tools/root/groups/g2/crates/lib.vb/Cargo.toml')));
+  assert.equal(existsSync(join(missing,'root')),false);
+  const project=emptyProject();
+  const paths=[...selected,'groups/g2/crates/lib.vb/Cargo.toml','groups/g2/crates/lib.vb/src/lib.rs'];
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths},prepare:false};
+  const result=await add(input);
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(project,'root','groups','g22')),false);
+  assert.equal(existsSync(join(project,'root','groups','g1','crates','libXvd')),false);
+  const metadata=JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'}));
+  assert.deepEqual(metadata.packages.map(p=>p.name).sort(),['a','b']);
+  assert.deepEqual((await add(input)).added,[]);
+});
