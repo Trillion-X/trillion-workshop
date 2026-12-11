@@ -68,3 +68,13 @@ test('the verdicts step reads the edit step\'s made list only when there is one'
   assert.equal(after.transform[0].args.values[0].omit_if_missing, true);
   assert.equal(after.transform[0].args.values[0].select.path, 'output.made');
 });
+
+test('the checks are handed the version\'s own parts: its edit, the timeline of it and the piece\'s script row', () => {
+  const parts = correction('checks-gather-hands-the-versions-own-parts');
+  const gather = parts.steps.find(item => item.step === 'checks#gather');
+  const text = gather.changes.map(change => change.text_after ?? '').join('\n');
+  assert.match(text, /for part in \('edit', 'timeline'\)/);
+  assert.match(text, /thing:ethos:script:/);
+  assert.equal(gather.changes.some(change => change.path.at(-1) === 'piece'), true, 'the run\'s piece reaches gather');
+  assert.match(parts.steps.find(item => item.step === 'checks#version-preview').changes[0].text_after, /'parts': made\.get\('parts'\)/);
+});

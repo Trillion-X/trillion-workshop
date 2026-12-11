@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_gather_hands_the_versions_own_parts",
+ "why": "A version's preview was handed to the checks alone (run 1796971844-17515869024000, Dec 11 2026: nine required checks not-run, each for a missing input its tool already takes). The version's own parts are read out of it: the player program writes the version's saved edit and the cutter's timeline of that edit beside the preview, checks#gather hands them as edit and timeline (lip sync reads the edit, the joins and breath checks the timeline), and the script is the piece's own script row thing:ethos:script:<piece>, which final-words-match-the-outline reads. The version holds no saved words for its current narration lines and its checks/geometry.json and checks/timeline.json are the v23 final's (15 segments, 40 s), not this edit's, so those are not handed.",
+ "steps": [
+  {
+   "step": "checks#version-preview",
+   "original_step_sha256": "17fcd839cfa4e6471c731aa4806848fbda6f83e08daafb74522709e98ac782d9",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "    'timing_ms': made.get('timing_ms')}}))",
+     "text_after": "    'timing_ms': made.get('timing_ms'), 'parts': made.get('parts')}}))"
+    }
+   ],
+   "corrected_step_sha256": "d0f346beccd7177e732849d58770f55b4d541edafd4ffc9d8b5449f917a6507a"
+  },
+  {
+   "step": "checks#gather",
+   "original_step_sha256": "406dda64a89d66aac3951cdc766d72447075876fef91a6072845407712917bf9",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "piece"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "omit_if_missing": true,
+      "select": {
+       "from": "input",
+       "path": "piece"
+      }
+     }
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "edit_file = given['edit'] if isinstance(given.get('edit'), str)",
+     "text_after": "# a version's own parts, written beside its preview by the player program from the version's saved edit: the edit and the cutter's timeline of it\nfor part in ('edit', 'timeline'):\n    if version_preview and (version_preview.get('parts') or {}).get(part) and not given.get(part):\n        given[part] = version_preview['parts'][part]\nedit_file = given['edit'] if isinstance(given.get('edit'), str)"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "script = None if timeline else [b['words'] for b in given.get('beats') or [] if b.get('source') != 'on-screen' and b.get('words')]",
+     "text_after": "# the script is the piece's own script row (thing:ethos:script:<piece>), the one final-words-match-the-outline reads; else the timeline's texts, else every spoken beat\nscript_lines = None\nif given.get('piece'):\n    script_rows = call(db, \"SELECT facts->'lines' AS lines FROM public.things WHERE id = $1\",\n                       ['thing:ethos:script:' + str(given['piece']).split(':', 1)[-1]])\n    found_lines = script_rows[0]['lines'] if script_rows else None\n    found_lines = json.loads(found_lines) if isinstance(found_lines, str) else found_lines\n    script_lines = [item['text'] for item in found_lines or [] if isinstance(item, dict) and item.get('text')] or None\nscript = script_lines or (None if timeline else [b['words'] for b in given.get('beats') or [] if b.get('source') != 'on-screen' and b.get('words')])"
+    }
+   ],
+   "corrected_step_sha256": "194697b62352621de717ccc14ea415411596d359eef14706925371920f7b5838"
+  }
+ ]
+}

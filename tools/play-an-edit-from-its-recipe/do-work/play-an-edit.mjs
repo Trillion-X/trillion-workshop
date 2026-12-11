@@ -351,7 +351,13 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
       tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity: state.plan.edit_identity }], output: identity,
       piece: state.plan.piece, ref: state.plan.ref, version: state.head,
     });
+    // The version's own parts a check reads beside the picture: its saved edit, and the cutter's timeline of that edit (each spine segment's
+    // start and length in the cut, as the preview was joined), written beside the preview by the recipe key it is kept under.
+    const edit = `${state.preview}.edit.json`, timeline = `${state.preview}.timeline.json`;
+    writeFileSync(edit, `${JSON.stringify(state.recipe.edit)}\n`);
+    writeFileSync(timeline, `${JSON.stringify({ segments: state.plan.segments.map(item => ({ seg: item.id, kind: item.kind, start: item.start, dur: item.seconds })) })}\n`);
     return {
+      parts: { edit, timeline },
       preview: state.preview, identity, bytes: bytes.length,
       piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
       seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,

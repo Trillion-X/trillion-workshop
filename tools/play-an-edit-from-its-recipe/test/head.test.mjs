@@ -67,6 +67,8 @@ test('a version handed in as a cut has its preview made from the cache and answe
   assert.equal(record.version, hex('b'));
   assert.equal(record.piece, 'project_folder:p');
   assert.deepEqual(record.inputs.map(item => item.identity), [identityOf(editB)]);
+  assert.equal(JSON.parse(readFileSync(made.parts.edit, 'utf8')).spine.segments.length, 2, 'the version\'s saved edit is written beside the preview');
+  assert.deepEqual(JSON.parse(readFileSync(made.parts.timeline, 'utf8')).segments.map(item => [item.seg, item.start]), [['one', 0], ['two', 1]], 'and the cutter\'s timeline of it');
   assert.deepEqual(made.prepared.rendered, ['two']);
   assert.deepEqual(stopped, [true], 'the Files stream is stopped once the preview is made');
 });
