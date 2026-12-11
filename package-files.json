@@ -10286,6 +10286,7 @@
     "do-work/rendercheck/checks/bridge.py",
     "do-work/rendercheck/checks/broll.py",
     "do-work/rendercheck/checks/camera.py",
+    "do-work/rendercheck/checks/caption_centering.py",
     "do-work/rendercheck/checks/caption_tail.py",
     "do-work/rendercheck/checks/comparison_sync.py",
     "do-work/rendercheck/checks/cue.py",
@@ -47181,12 +47182,17 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
-   "package": "records-door",
+   "package": "live-namespace",
    "paths": [
-    "read-data/large-file.json",
-    "read-data/raw-pieces.mjs"
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
+    "on-a-computer/send-files-settings.json"
    ],
-   "at": "/opt/records-door"
+   "at": "/opt/live-namespace"
   }
  ],
  "tool:pull-my-discord-messages": [
