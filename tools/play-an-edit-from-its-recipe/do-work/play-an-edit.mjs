@@ -22,19 +22,25 @@
  * 4. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
  *    POST /head is answered only to this computer.
  *
+ * Every piece, one server: the bare address is the home view, every piece of the database whose main holds a saved edit, each
+ * playing its main head's preview, grouped done, in progress, being checked (PIECES_SQL, read once until a ref moves). A page
+ * that names `?piece=` (and or `?ref=`) plays that piece; with no piece named it is the started piece. Each piece reads Files
+ * under its own label and keeps its own cache beside the started piece's (`<place>/<piece>/preview-cache`); heads load one
+ * at a time. Export starts only for a piece that is done.
+ *
  * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--serve false]
- * A lead can explicitly select a subsequently released allowance for the same piece with --files-caller LABEL.
+ * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
+import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
@@ -386,33 +392,105 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
   } finally { state.stop(); }
 }
 
+/**
+ * The Files read label each piece reads under, from the labels a lead released: the one that belongs to the piece
+ * (`play-an-edit-from-its-recipe:PIECE` or its released successor `...:PIECE:NAME`), else the piece's own first label.
+ * `callers` is one label or several separated by commas.
+ */
+export function labelOfPiece(piece, callers) {
+  const first = readLabel(piece);
+  const given = String(callers ?? '').split(',').map(item => item.trim()).filter(Boolean);
+  return given.find(item => item === first || item.startsWith(`${first}:`)) ?? first;
+}
+
+/** A piece's preview cache: the started piece's own, and for any other piece the folder beside it of the same shape. */
+export function cacheOfPiece({ piece, cache }, other) {
+  if (other === piece) return cache;
+  const tail = `/${piece}/preview-cache`;
+  if (!cache.endsWith(tail)) refuse(`Only ${piece} can be played: its cache ${cache} is not <place>/${piece}/preview-cache, so no other piece's cache is known.`);
+  return join(cache.slice(0, -tail.length), other, 'preview-cache');
+}
+
+const FLAT_NAME = /^flat-[0-9a-z-]+\.mp4$/;
+/** Where a piece's cache names the preview made for a head: a pointer written each time the player loads the head. */
+const pointerOf = (folder, head) => join(folder, 'preview-of', hexOf(head));
+/** Name, in a piece's cache, the preview just made or reused for a head, so a tile can find it without rendering or reading Files. */
+export function notePreviewOf(folder, head, preview) {
+  if (typeof preview !== 'string' || dirname(preview) !== folder ||!FLAT_NAME.test(basename(preview))) return;
+  mkdirSync(join(folder, 'preview-of'), { recursive: true });
+  writeFileSync(pointerOf(folder, head), basename(preview));
+}
+/**
+ * The preview already made for a head in a piece's cache, or null. It never renders and never reads Files: the file is the one
+ * the player noted when it loaded the head, or one whose made-from record names the head as its version (an edit run's preview,
+ * previewOfVersion). A head with neither has no tile to play until its preview is made.
+ */
+export function keptPreviewOf(folder, head) {
+  if (!IDENTITY.test(head ?? '') || !existsSync(folder)) return null;
+  const pointer = pointerOf(folder, head);
+  const named = existsSync(pointer) ? readFileSync(pointer, 'utf8').trim() : '';
+  if (FLAT_NAME.test(named) && existsSync(join(folder, named))) return join(folder, named);
+  for (const name of readdirSync(folder)) {
+    if (!name.endsWith(SIDECAR) || !FLAT_NAME.test(name.slice(0, -SIDECAR.length))) continue;
+    try {
+      const record = JSON.parse(readFileSync(join(folder, name), 'utf8'));
+      const file = join(folder, name.slice(0, -SIDECAR.length));
+      if (record.version === head && existsSync(file)) return file;
+    } catch { /* a record that cannot be read names nothing */ }
+  }
+  return null;
+}
+
+/** What the home view shows of every piece, newest first: its name, its stage and the head its main is at. Read once until a ref moves. */
+export const PIECES_SQL = `select substr(h.thing, 16) as piece, t.title, h.head, v.generation, v.made_at,
+  exists (select 1 from ref_heads a where a.thing = h.thing and a.head = h.head and (a.ref like 'release/accepted/%' or a.ref like 'approved/%')) as done,
+  exists (select 1 from ref_heads r where r.thing = h.thing and r.head = h.head and r.ref like 'review/%') as checking
+from ref_heads h join versions v on v.id = h.head and v.thing = h.thing join things t on t.id = h.thing
+where h.ref = 'main' and h.thing like 'project_folder:%' and jsonb_exists(v.content->'files', $1)
+order by v.made_at desc`;
+const STAGES = ['done', 'working', 'checking'];
+/** A piece's one short name: its title, or its id in words when the title is only the id. */
+export const nameOfPiece = row => (row.title && row.title !== `project_folder:${row.piece}` ? row.title : row.piece.replace(/[-_]+/g, ' ').replace(/^./, letter => letter.toUpperCase()));
+/** The home list from the rows: done first, then in progress, then being checked; newest first within each. */
+export function piecesOfRows(rows) {
+  const pieces = rows.map(row => ({ piece: row.piece, name: nameOfPiece(row), head: row.head, generation: Number(row.generation), made_at: row.made_at,
+    stage: row.done ? 'done' : row.checking ? 'checking' : 'working' }));
+  return STAGES.flatMap(stage => pieces.filter(item => item.stage === stage));
+}
+
 export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
   rmSync(join(cache, 'heads'), { recursive: true, force: true });
-  // One Files stream for the player: the first head opens it, every later head names its new recordings to it, so a head no longer
-  // pays to start a stream (2 to 9 s) and the recordings the pages already read stay served.
-  let streaming = Promise.resolve(null);
+  // One Files stream for each read label: the first head of a piece opens it, every later head of that piece names its new
+  // recordings to it, so a head no longer pays to start a stream (2 to 9 s) and one piece never reads under another's label.
+  const streams = new Map();
   const streamOf = (identities, label) => {
-    streaming = streaming.catch(() => null).then(async have => {
+    const opened = (streams.get(label) ?? Promise.resolve(null)).catch(() => null).then(async have => {
       if (have && (have.alive?.() ?? true)) { have.admit?.(identities); return have; }
       return (reads?.startStream ?? startStream)(identities, label);
     });
-    return streaming.then(open => ({ address: open.address, stop() {}, shared: true }));
+    streams.set(label, opened);
+    return opened.then(open => ({ address: open.address, stop() {}, shared: true }));
   };
   const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
-  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache, filesCaller }, readers);
+  // Heads load one at a time: a home view asks for every piece at once, and each load may render segments.
+  let turn = Promise.resolve();
+  const inTurn = work => { const run = turn.then(work); turn = run.catch(() => {}); return run; };
+  const loadOne = (of, name, version = null) => inTurn(() => loadTracked(of, { database, piece: of, ref: version ?? name, cache: cacheOfPiece({ piece, cache }, of), filesCaller: labelOfPiece(of, filesCaller) }, readers));
   let loading = 0;
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
-  /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
-  async function loadTracked(request, readers) {
+  /** Load a head, touch what it plays from, and, when nothing else is loading, bring its piece's cache back inside its budget. */
+  async function loadTracked(of, request, readers) {
+    const folder = request.cache;
+    mkdirSync(folder, { recursive: true });
     // Making room comes first. When it cannot (the files pages are playing are over the budget by themselves), a new head,
     // which would write more into the cache, is refused, and the reason is what the caller reads back.
     if (budgetBytes !== null && loading === 0) {
-      const room = evictToBudget({ folder: cache, budgetBytes, protect: lineFiles() });
+      const room = evictToBudget({ folder, budgetBytes, protect: lineFiles() });
       if (!room.met) {
-        throw new Error(`The preview cache ${cache} holds ${(room.after / 1e6).toFixed(1)} MB that open pages are playing, over its ${(budgetBytes / 1e6).toFixed(0)} MB budget, so a new head is refused. Close a page or raise the budget (scratch-roots work_place.caches).`);
+        throw new Error(`The preview cache ${folder} holds ${(room.after / 1e6).toFixed(1)} MB that open pages are playing, over its ${(budgetBytes / 1e6).toFixed(0)} MB budget, so a new head is refused. Close a page or raise the budget (scratch-roots work_place.caches).`);
       }
     }
     loading += 1;
@@ -420,6 +498,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     let loaded = [];
     try {
       const state = await loadHead(request, readers);
+      notePreviewOf(folder, state.head, state.preview);
       loaded = state.used;
       touchPlayed(state.used);
       return state;
@@ -427,41 +506,53 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
       loading -= 1;
       if (loading === 0 && budgetBytes !== null) {
         const kept = new Set([...lineFiles(), ...loaded]);
-        const result = evictToBudget({ folder: cache, budgetBytes, protect: kept });
+        const result = evictToBudget({ folder, budgetBytes, protect: kept });
         if (result.evicted.length) process.stderr.write(`cache ${(result.before / 1e6).toFixed(1)} MB over ${(budgetBytes / 1e6).toFixed(0)} MB: removed ${result.evicted.length} least recently played files, now ${(result.after / 1e6).toFixed(1)} MB\n`);
       }
     }
   }
   const page = readFileSync(join(HERE, 'player.html'));
-  // One line for each ref the pages ask for: its state, the pages watching it, and the move being made (one at a time; a move
-  // asked for while one runs is made after it).
+  // One line for each piece and ref the pages ask for: its state, the pages watching it, and the move being made (one at a time;
+  // a move asked for while one runs is made after it). A load that failed is kept as failed until a ref of its piece moves or
+  // RETRY_FAILED_MS pass (a lead may release a read allowance meanwhile, which no row change announces).
   const lines = new Map();
-  const lineOf = name => {
-    if (!lines.has(name)) lines.set(name, { state: null, loading: null, watchers: new Set(), working: null, again: null });
-    return lines.get(name);
+  const RETRY_FAILED_MS = 5 * 60 * 1000;
+  const lineOf = (of, name) => {
+    const key = `${of} ${name}`;
+    if (!lines.has(key)) lines.set(key, { piece: of, ref: name, state: null, loading: null, failed: null, watchers: new Set(), working: null, again: null });
+    return lines.get(key);
   };
-  const refOf = url => url.searchParams.get('ref') || ref;
-  const landed = line => ({ ref: line.state.plan.ref, head: line.state.head, generation: line.state.plan.generation, parent: line.state.plan.parent, operations: line.state.plan.operations, prepared: line.state.plan.prepared, timing_ms: line.state.plan.timing_ms, at: new Date().toISOString() });
-  const tell = (line, event, data) => { for (const response of line.watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  const PIECE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+  const pieceOf = url => {
+    const named = url.searchParams.get('piece') || piece;
+    if (!PIECE_NAME.test(named)) refuse(`${JSON.stringify(named.slice(0, 80))} is not a piece name.`);
+    return named;
+  };
+  const refOf = url => url.searchParams.get('ref') || (pieceOf(url) === piece ? ref : 'main');
+  const landed = line => ({ piece: line.piece, ref: line.state.plan.ref, head: line.state.head, generation: line.state.plan.generation, parent: line.state.plan.parent, operations: line.state.plan.operations, prepared: line.state.plan.prepared, timing_ms: line.state.plan.timing_ms, at: new Date().toISOString() });
+  const tellAll = (watchers, event, data) => { for (const response of watchers) response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  const tell = (line, event, data) => tellAll(line.watchers, event, data);
 
-  /** The state of a ref, made the first time it is asked for. */
-  async function stateOf(name) {
-    const line = lineOf(name);
+  /** The state of a piece's ref, made the first time it is asked for. */
+  async function stateOf(of, name) {
+    const line = lineOf(of, name);
+    if (line.failed && Date.now() < line.failed.until) throw line.failed.error;
     if (!line.state) {
-      line.loading ??= loadOne(name).then(next => { line.state = next; return next; }).finally(() => { line.loading = null; });
+      line.loading ??= loadOne(of, name).then(next => { line.state = next; return next; }, error => { line.failed = { error, until: Date.now() + RETRY_FAILED_MS }; throw error; }).finally(() => { line.loading = null; });
       await line.loading;
     }
     return line.state;
   }
 
-  /** Move a ref to the head it is at now (or the version named), once at a time. */
-  async function follow(name, version) {
-    const line = lineOf(name);
-    await stateOf(name);
+  /** Move a piece's ref to the head it is at now (or the version named), once at a time. */
+  async function follow(of, name, version) {
+    const line = lineOf(of, name);
+    line.failed = null;
+    await stateOf(of, name);
     if (line.working) { line.again = version ?? null; return line.working; }
     line.working = (async () => {
       try {
-        const next = await loadOne(name, version);
+        const next = await loadOne(of, name, version);
         if (next.head === line.state.head) { next.stop(); return { moved: false, ref: name, head: line.state.head }; }
         const old = line.state;
         line.state = next;
@@ -470,111 +561,137 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         return { moved: true, ref: name, head: next.head };
       } finally {
         line.working = null;
-        if (line.again !== null) { const queued = line.again; line.again = null; follow(name, queued).catch(() => {}); }
+        if (line.again !== null) { const queued = line.again; line.again = null; follow(of, name, queued).catch(() => {}); }
       }
     })();
     return line.working;
   }
 
   const fileFor = id => { for (const line of lines.values()) if (line.state?.files.has(id)) return line.state.files.get(id); return null; };
-  const first = await stateOf(ref);
+  const first = await stateOf(piece, ref);
 
   // Hear each ref move as the owner's trigger records it (NOTIFY row_changes, payload the row's position), so an open page swaps
   // within moments with no workflow hop and no polling. A real run listens by default; a test hands in `listen` and `ask`.
   const hearing = reads === undefined ? { listen: listenForRows, ask: askDatabase } : { listen: reads.listen, ask: reads.ask };
   const ask = hearing.ask ?? askDatabase;
-  const exporter = reads?.exporter ?? workflowExporter({ database, piece });
+  const exporters = new Map();
+  const exporterOf = of => {
+    if (!exporters.has(of)) exporters.set(of, reads?.exporter ?? workflowExporter({ database, piece: of }));
+    return exporters.get(of);
+  };
   let heard = 0;
   const OUT_OF_ORDER_WINDOW = 64;
-  // What a page can choose to play. The lines (refs) are read once and kept until a ref of the piece moves, which is the only
-  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is
-  // kept by its head. Nothing is read again per page view.
-  let linesRead = null;
+  // What a page can choose to play and what the home view shows. Each is read once and kept until a ref moves, which is the only
+  // thing that changes them; a line's versions are its head's ancestry, and a version's ancestry never changes, so each is kept
+  // by its head. Nothing is read again per page view.
+  let piecesRead = null;
+  const homeWatchers = new Set();
+  const readPieces = () => (piecesRead ??= ask(database, PIECES_SQL, [EDIT_PATH]).then(piecesOfRows).catch(error => { piecesRead = null; throw error; }));
+  const linesRead = new Map();
+  const readLines = of => {
+    if (!linesRead.has(of)) linesRead.set(of, ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [`project_folder:${of}`]).catch(error => { linesRead.delete(of); throw error; }));
+    return linesRead.get(of);
+  };
   const versionsOfHead = new Map();
   const VERSION_CHOICES = 80;
-  const readLines = () => (linesRead ??= ask(database, "select h.ref, h.head, v.generation, v.note->>'editorial_version' as label from ref_heads h join versions v on v.id = h.head and v.thing = h.thing where h.thing = $1 order by (h.ref = 'main') desc, h.ref", [`project_folder:${piece}`]).catch(error => { linesRead = null; throw error; }));
-  const readLineVersions = head => {
-    if (!versionsOfHead.has(head)) {
-      versionsOfHead.set(head, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${piece}`, head]).catch(error => { versionsOfHead.delete(head); throw error; }));
+  const readLineVersions = (of, head) => {
+    const key = `${of} ${head}`;
+    if (!versionsOfHead.has(key)) {
+      versionsOfHead.set(key, ask(database, "with recursive line as (select v.id, v.generation, v.parents, v.note, v.made_by, v.made_at from versions v where v.thing = $1 and v.id = $2 union select p.id, p.generation, p.parents, p.note, p.made_by, p.made_at from versions p join line l on p.id = any(l.parents) where p.thing = $1) select id, generation, note->>'editorial_version' as label, made_by, made_at from line order by made_at desc limit " + VERSION_CHOICES, [`project_folder:${of}`, head]).catch(error => { versionsOfHead.delete(key); throw error; }));
       if (versionsOfHead.size > 64) versionsOfHead.delete(versionsOfHead.keys().next().value);
     }
-    return versionsOfHead.get(head);
+    return versionsOfHead.get(key);
   };
-  /** A ref of the piece moved or was made: the lines are read again on the next ask, and every open page is told. */
-  const linesChanged = () => {
-    linesRead = null;
-    for (const line of lines.values()) tell(line, 'choices', { at: new Date().toISOString() });
+  /** Refs of these pieces moved or were made: their lines and the home list are read again on the next ask, and every open page is told. */
+  const linesChanged = pieces => {
+    piecesRead = null;
+    tellAll(homeWatchers, 'pieces', { at: new Date().toISOString() });
+    for (const of of pieces) linesRead.delete(of);
+    for (const line of lines.values()) if (pieces.includes(line.piece)) { line.failed = null; tell(line, 'choices', { at: new Date().toISOString() }); }
   };
   /** Every open line is read once: what moved while nothing was listening is found now. */
   const catchUp = async () => {
-    linesChanged();
+    linesChanged([...new Set([...lines.values()].map(line => line.piece))]);
     const top = Number((await hearing.ask(database, 'select coalesce(max(position), 0) as top from row_changes', []))[0]?.top ?? 0);
     heard = Math.max(heard, top);
-    await Promise.all([...lines.keys()].map(name => follow(name, null)));
+    await Promise.all([...lines.values()].map(line => follow(line.piece, line.ref, null).catch(() => {})));
   };
-  /** A change was recorded: the refs of this piece that moved in it are followed. Rows commit out of order, so a short window
+  /** A change was recorded: the refs of every piece that moved in it are followed. Rows commit out of order, so a short window
    *  before the last position is read again; a ref whose head did not change moves nothing. */
   const changed = async position => {
     const rows = await hearing.ask(database,
-      "select position, after->>'key' as ref from row_changes where position > $1 and table_name = 'statements' and after->>'place' = 'refs' and after->>'source' like $2 order by position",
-      [Math.max(0, Math.min(heard, position) - OUT_OF_ORDER_WINDOW), `ref:project_folder:${piece}#%`]);
+      "select position, after->>'key' as ref, after->>'source' as source from row_changes where position > $1 and table_name = 'statements' and after->>'place' = 'refs' and after->>'source' like $2 order by position",
+      [Math.max(0, Math.min(heard, position) - OUT_OF_ORDER_WINDOW), 'ref:project_folder:%']);
     heard = Math.max(heard, position, ...rows.map(row => Number(row.position)));
-    if (rows.length > 0) linesChanged();
-    await Promise.all([...new Set(rows.map(row => row.ref))].filter(name => lines.has(name)).map(name => follow(name, null)));
+    const moved = rows.map(row => ({ piece: /^ref:project_folder:([^#]+)#/.exec(row.source ?? '')?.[1], ref: row.ref })).filter(row => row.piece);
+    if (moved.length > 0) linesChanged([...new Set(moved.map(row => row.piece))]);
+    const open = [...new Set(moved.map(row => `${row.piece} ${row.ref}`))].filter(key => lines.has(key)).map(key => lines.get(key));
+    await Promise.all(open.map(line => follow(line.piece, line.ref, null)));
   };
   const listener = hearing.listen
     ? hearing.listen({ database, onOpen: catchUp, onNotify: changed, onTrouble: error => process.stderr.write(`${error.message}\n`) })
     : null;
+  const thisComputer = request => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+  const json = (response, status, value) => { response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); };
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     try {
       if (url.pathname === '/') {
+        // One page: at the bare address it is the home view (every piece at once); naming a piece or a ref plays it.
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(page);
+      } else if (url.pathname === '/home.json') {
+        json(response, 200, { pieces: await readPieces() });
+      } else if (url.pathname === '/home-events') {
+        response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+        response.write(': open\n\n');
+        homeWatchers.add(response);
+        request.on('close', () => homeWatchers.delete(response));
       } else if (url.pathname === '/plan.json') {
-        const state = await stateOf(refOf(url));
-        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(state.plan));
+        json(response, 200, (await stateOf(pieceOf(url), refOf(url))).plan);
       } else if (url.pathname === '/versions.json') {
         // What a person can choose to play: every line (ref) of the piece, and the versions of the line the page is on
         // (a ref name, or a version id whose own history is listed), newest first.
-        const refs = await readLines();
+        const of = pieceOf(url);
+        const refs = await readLines(of);
         const shown = refOf(url);
         const head = /^1f:[0-9a-f]{64}$/.test(shown) ? shown : refs.find(line => line.ref === shown)?.head ?? null;
-        const versions = head === null ? [] : await readLineVersions(head);
-        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify({ refs, line: shown, versions }));
+        json(response, 200, { refs, line: shown, versions: head === null ? [] : await readLineVersions(of, head) });
       } else if (url.pathname === '/export' && request.method === 'POST') {
-        // Export is the accept workflow, started for this piece and the version the page shows; this server renders nothing.
-        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) { response.writeHead(403); response.end(); return; }
-        const started = await exporter.start({ database, piece, ref: refOf(url) });
-        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(started));
+        // Export is the accept workflow, started for a piece that is done and the version the page shows; this server renders nothing.
+        if (!thisComputer(request)) { response.writeHead(403); response.end(); return; }
+        const of = pieceOf(url);
+        if ((await readPieces()).find(item => item.piece === of)?.stage !== 'done') { json(response, 409, { error: `${of} is not approved; only an approved piece is exported.` }); return; }
+        json(response, 200, await exporterOf(of).start({ database, piece: of, ref: refOf(url) }));
       } else if (url.pathname === '/export.json') {
         const run = url.searchParams.get('run') ?? '';
-        if (!/^[0-9]+-[0-9]+-[A-Za-z0-9_.-]+$/.test(run)) { response.writeHead(400, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ error: 'run is the id of an export run' })); return; }
-        const status = await exporter.status(run);
-        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify(status));
+        if (!/^[0-9]+-[0-9]+-[A-Za-z0-9_.-]+$/.test(run)) { json(response, 400, { error: 'run is the id of an export run' }); return; }
+        json(response, 200, await exporterOf(pieceOf(url)).status(run));
       } else if (url.pathname === '/events') {
-        const line = lineOf(refOf(url));
-        await stateOf(refOf(url));
+        const of = pieceOf(url), name = refOf(url);
+        const line = lineOf(of, name);
+        await stateOf(of, name);
         response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         response.write(`event: head\ndata: ${JSON.stringify(landed(line))}\n\n`);
         line.watchers.add(response);
         request.on('close', () => line.watchers.delete(response));
       } else if (url.pathname === '/head' && request.method === 'POST') {
-        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) { response.writeHead(403); response.end(); return; }
+        if (!thisComputer(request)) { response.writeHead(403); response.end(); return; }
         let body = '';
         for await (const chunk of request) body += chunk;
         let asked = {};
-        try { asked = body ? JSON.parse(body) : {}; } catch { response.writeHead(400); response.end(JSON.stringify({ error: 'The body is JSON: {"ref": "main", "head": "1f:..."} or nothing.' })); return; }
-        const done = await follow(asked.ref ?? refOf(url), asked.head ?? null);
-        response.writeHead(200, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify(done));
+        try { asked = body ? JSON.parse(body) : {}; } catch { json(response, 400, { error: 'The body is JSON: {"ref": "main", "head": "1f:..."} or nothing.' }); return; }
+        json(response, 200, await follow(pieceOf(url), asked.ref ?? refOf(url), asked.head ?? null));
+      } else if (url.pathname === '/tile.mp4') {
+        // A home tile plays only a preview already made for the head; it never renders and never reads Files.
+        const of = pieceOf(url);
+        const kept = keptPreviewOf(cacheOfPiece({ piece, cache }, of), url.searchParams.get('head'));
+        if (!kept) { response.writeHead(404, { 'Cache-Control': 'no-store' }); response.end(); return; }
+        touchPlayed([kept]);
+        sendFile(request, response, kept);
       } else if (url.pathname === '/preview.mp4') {
-        const shown = await stateOf(refOf(url));
+        const shown = await stateOf(pieceOf(url), refOf(url));
         touchPlayed([shown.preview]);
         sendFile(request, response, shown.preview);
       } else if (/^\/m\/[0-9a-f]{8}-\d+$/.test(url.pathname) && fileFor(url.pathname.slice(3))) {
@@ -588,12 +705,11 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         response.destroy();
         return;
       }
-      response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify({ error: error.message }));
+      json(response, 500, { error: error.message });
     }
   });
-  server.on('close', () => { listener?.stop(); streaming.then(open => open?.stop(), () => {}); });
-  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow })));
+  server.on('close', () => { listener?.stop(); for (const opened of streams.values()) opened.then(open => open?.stop(), () => {}); });
+  return new Promise(done => server.listen(port, '127.0.0.1', () => done({ server, url: `http://127.0.0.1:${server.address().port}/`, state: first, follow: (name, version) => follow(piece, name, version) })));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -603,9 +719,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
+    for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
+      if (!label.startsWith(`${readLabel('')}`) || !/^[A-Za-z0-9][A-Za-z0-9._-]*(:[a-z0-9][a-z0-9-]*)?$/.test(label.slice(readLabel('').length))) refuse(`${label} is not a Files read label of a piece (play-an-edit-from-its-recipe:PIECE or a released successor PIECE:NAME).`);
+    }
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
     if (serve === 'false') {
-      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller });
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller: labelOfPiece(args.get('piece'), filesCaller) });
       process.stdout.write(`${JSON.stringify({ result: made })}\n`);
       process.exit(0);
     }
