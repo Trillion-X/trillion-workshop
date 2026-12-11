@@ -509,8 +509,16 @@ function programReferencesOf(desc, covers) {
   // Input-selected companion ceilings and variant invocations retain their own owner-defined
   // selection. We do not flatten every possible variant into a mandatory list.
   if (invoke.kind !== 'container' || invoke.programs_named_by_input === true || invoke.by_input || !argv.length) return { refs, uses: [] };
-  const first = argv.findIndex((word, index) => index > 0 && typeof word === 'string' && !word.startsWith('-') && isCode(word));
-  if (first < 0) return { refs, uses: [] };
+  // A JS-looking argv value is not necessarily an executed module: it may be an
+  // argument to another executable, a positional after --eval, or data passed
+  // to a different Node entry. Only prove the direct, file-mode Node grammar.
+  // Unknown flags (including preload and eval modes) need separate evidence;
+  // never scan past them to find a convenient source file.
+  if (argv[0] !== 'node') return { refs, uses: [] };
+  let first = 1;
+  while (['--experimental-strip-types', '--no-warnings', '--enable-source-maps'].includes(argv[first])) first++;
+  if (argv[first] === '--') first++;
+  if (typeof argv[first] !== 'string' || argv[first].startsWith('-') || !isCode(argv[first])) return { refs, uses: [] };
   const installed = path.posix.resolve(invoke.workdir ?? '/', argv[first]);
   const entry = toWorkshop(installed, covers);
   if (!entry?.declared || !fileSet.has(entry.ws)) return { refs, uses: [] };
