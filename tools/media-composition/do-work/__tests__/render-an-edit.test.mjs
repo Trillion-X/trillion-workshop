@@ -8,8 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PREVIEW_MAX_MBPS, editWithItsOwnSize, previewEdl, previewEncode, renderEdl, renderPreview } from '../render-an-edit.mjs';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { spawnSync, execFile } from 'node:child_process';
+import { createServer } from 'node:http';
+import { promisify } from 'node:util';
+import { mkdtempSync, rmSync, statSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -174,6 +176,50 @@ test('streamed CLI preserves an already resolved source instead of inventing an 
     const decoded = spawnSync('ffmpeg', ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-'], { encoding: 'utf8' });
     assert.equal(decoded.status, 0, decoded.stderr);
   } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('streamed CLI renders an HTTP byte-range source without replacing the URL', { timeout: 180000 }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'render-http-range-'));
+  let server;
+  try {
+    const source = join(folder, 'source.mp4');
+    const output = join(folder, 'preview.mp4');
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=24:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', source], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    const bytes = readFileSync(source);
+    const ranges = [];
+    server = createServer((req, res) => {
+      if (req.url !== '/fixture.mp4') { res.writeHead(404).end(); return; }
+      const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      const start = match ? Number(match[1]) : 0;
+      const end = match && match[2] ? Math.min(Number(match[2]), bytes.length - 1) : bytes.length - 1;
+      if (start > end || start >= bytes.length) { res.writeHead(416, { 'Content-Range': 'bytes */' + bytes.length }).end(); return; }
+      const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, Connection: 'close' };
+      if (match) {
+        ranges.push([start, end]);
+        headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + bytes.length;
+      }
+      res.writeHead(match ? 206 : 200, headers);
+      res.end(req.method === 'HEAD' ? undefined : bytes.subarray(start, end + 1));
+    });
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+    const url = 'http://127.0.0.1:' + server.address().port + '/fixture.mp4';
+    const edl = { encode: { width: 320, height: 180, fps: '24/1' }, spine: { segments: [{ kind: 'clip', id: 'streamed', source: url, in: 0.5, out: 1.5, muted: true }] } };
+    const files = [{ name: 'source.mp4', identity: url, bytes: bytes.length }];
+    const cli = fileURLToPath(new URL('../render-an-edit.mjs', import.meta.url));
+    // Run asynchronously so the parent can serve FFmpeg's byte-range requests.
+    const { stdout } = await promisify(execFile)(process.execPath, [cli, '--edl', JSON.stringify(edl), '--files', JSON.stringify(files), '--output', output, '--preview', 'true'], { timeout: 120000, maxBuffer: 1024 * 1024 });
+    const { result } = JSON.parse(stdout);
+    assert.equal(result.preview, true);
+    assert.equal(result.height, 180);
+    assert.ok(result.mbps <= PREVIEW_MAX_MBPS);
+    assert.ok(ranges.length > 0, 'FFmpeg must read actual HTTP byte ranges');
+    const decoded = spawnSync('ffmpeg', ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-'], { encoding: 'utf8' });
+    assert.equal(decoded.status, 0, decoded.stderr);
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
     rmSync(folder, { recursive: true, force: true });
   }
 });
