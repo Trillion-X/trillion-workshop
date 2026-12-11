@@ -34,6 +34,15 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.
 SPLIT_CELLS = os.path.join(TOOLS, 'media-composition/do-work/split-cells.mjs')
 SWING_CONTACT = os.path.join(TOOLS, 'track-and-compare-movement/do-work/swing_contact.py')
 CLIP_GEOMETRY = os.path.join(TOOLS, 'assemble-a-plan-into-a-cut/do-work/clip_geometry.py')
+FILES_ROAD = os.path.join(TOOLS, 'track-and-compare-movement/do-work/files_road.py')
+
+
+def files_road():
+    """The movement tools' one road to a file Files holds: a local copy kept once by identity (the road the pose model is read by)."""
+    spec = importlib.util.spec_from_file_location('files_road_for_comparison_sync', FILES_ROAD)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def clip_geometry():
@@ -120,12 +129,19 @@ def readable(path):
     return path.startswith(('http://', 'https://')) or os.path.isfile(path)
 
 
-def resolve(path, ctx, edit_file):
-    """A source path as the compositor reads it: where the version's recipe read it (the player's files map beside the edit), else absolute,
-    else under the spec's source_root, the edit's folder or the folder above it."""
+def resolve(path, ctx, edit_file, shell=None):
+    """A source path as the compositor reads it: where the version's recipe read it (the player's files map beside the edit: a path, or
+    {identity} for a file Files holds, read as the local copy kept once by that identity, fetched through `shell` when none is here), else
+    absolute, else under the spec's source_root, the edit's folder or the folder above it. A held file that cannot be copied resolves to its
+    own name, which no reader finds, so the cell is read from the delivered video."""
     held = files_beside(edit_file).get(path)
     if isinstance(held, str) and held:
         return held
+    if isinstance(held, dict) and str(held.get('identity') or '').startswith('1f:'):
+        try:
+            return files_road().local_copy({'identity': held['identity'], 'name': os.path.basename(path)}, shell=shell)[0]
+        except Exception:  # noqa: BLE001  the road's own refusal (no shell, a failed fetch): the cell falls back, read_from says so
+            return path
     if os.path.isabs(path) or path.startswith(('http://', 'https://')):
         return path
     roots = [ctx.spec.get('source_root'), os.path.dirname(edit_file), os.path.dirname(os.path.dirname(edit_file))]
@@ -135,7 +151,7 @@ def resolve(path, ctx, edit_file):
     return os.path.join(roots[0] or roots[1], path)
 
 
-def source_window(ctx, edit_file, segment, index, secs):
+def source_window(ctx, edit_file, segment, index, secs, shell=None):
     """(file, in, out, crop or None, speed) of cell `index` of a split as the compositor plays it, or None when it cannot be read there: its
     source is not on this computer, or its time is its own (a still or a speed ramp)."""
     sources = segment.get('sources') or []
@@ -143,7 +159,7 @@ def source_window(ctx, edit_file, segment, index, secs):
     s = {'source': s} if isinstance(s, str) else s
     if not isinstance(s, dict) or not isinstance(s.get('source'), str) or segment.get('still') or s.get('speed_ramp'):
         return None
-    path = resolve(s['source'], ctx, edit_file)
+    path = resolve(s['source'], ctx, edit_file, shell)
     if not readable(path):
         return None
     speed = segment.get('speed') if isinstance(segment.get('speed'), (int, float)) and segment['speed'] > 0 else 1.0
@@ -198,7 +214,7 @@ def run(ctx):
         splits = {s.get('id'): s for s in (json.load(f).get('spine') or {}).get('segments', []) if s.get('kind') == 'split'}
     out = []
     for sid, at, secs, cells in found:
-        windows = [source_window(ctx, edit_path(ctx), splits.get(sid) or {}, i, secs) for i in range(len(cells))]
+        windows = [source_window(ctx, edit_path(ctx), splits.get(sid) or {}, i, secs, c.get('shell')) for i in range(len(cells))]
         read = [source_contact(c, w, at, fps or 30.0) if w else cell_contact(ctx, c, at, secs, cell, scale) for w, cell in zip(windows, cells)]
         cells_read = [{'cell': i, 'rect': cells[i], 'read_from': 'source window' if windows[i] else 'delivered video',
                        **({'source': windows[i][0], 'in': windows[i][1], 'out': windows[i][2], 'speed': windows[i][4]} if windows[i] else {}),
