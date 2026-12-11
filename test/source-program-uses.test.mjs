@@ -35,6 +35,7 @@ function fixture() {
         {package:'user',paths:['do-work/absolute.mjs'],at:'/opt/user'},
         {package:'helper',paths:['read-data/absolute.mjs'],at:'/opt/helper'},
       ]}}}}}),
+    row('tool:code-url',{run:['node','do-work/code-url.mjs'],files:{package_files:[{package:'user',paths:['do-work/code-url.mjs'],at:'/opt/user'}]}}),
     row('tool:argument-only',{run:['echo','do-work/common.cjs']}),
     row('tool:eval-argument',{run:['node','--eval','console.log(process.argv[1])','do-work/common.cjs']}),
     row('tool:preload-argument',{run:['node','--require','do-work/common.cjs','do-work/entry.mjs']}),
@@ -71,6 +72,10 @@ function fixture() {
   put('tools/helper/read-data/absolute.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('absolute-probe', []);");
   put('tools/hidden/do-work/hidden.mjs', "import {execFileSync} from 'node:child_process'; execFileSync('hidden-probe', []);");
   for (const ext of ['cjs','js']) put('tools/user/do-work/common.'+ext, "const {spawnSync}=require('node:child_process'); spawnSync('common-probe', []); if (flag) spawnSync('optional', []);");
+  put('tools/user/do-work/code-url.mjs', "import {fileURLToPath} from 'node:url'; import {spawn} from 'node:child_process'; const child=fileURLToPath(new URL('../../child/do-work/entry.mjs', import.meta.url)); if (flag) spawn(process.execPath,[child]); // new URL('../../child/do-work/unrelated.mjs', import.meta.url)\n");
+  put('tools/child/do-work/entry.mjs', "import './helper.mjs'; import {spawnSync} from 'node:child_process'; spawnSync('probe', []);");
+  put('tools/child/do-work/helper.mjs', "export const helper=true;");
+  put('tools/child/do-work/unrelated.mjs', "export const unrelated=true;");
   put('tools/user/do-work/alternate.mjs', "import {execFileSync} from 'node:child_process';\nexecFileSync('alternate-probe', []);");
   put('tools/records-door/do-work/run-an-export.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
   put('tools/workflows/do-work/run-a-function.mjs', "const [file, name] = process.argv.slice(2); const fn = (await import(file))[name]; await fn();");
@@ -164,4 +169,15 @@ test('shared Node pin with fixed arguments does not prove direct file execution'
   git(['add','pinned-files.json']); git(['commit','-qm','runner changes argv']);
   const uses=programUsesByRow({repo});
   assert.deepEqual(uses,{});
+});
+
+
+test('exact child script URLs carry source and imports without promoting child execution to an unconditional pin', () => {
+  const repo=fixture();
+  const row=toolRowFindings({repo,discoverPrograms:true}).results.find(row=>row.id==='tool:code-url');
+  const child=row.items.find(item=>item.package==='child' && item.at==='/opt/child');
+  assert.ok(child,'the selected child script has a generated package mount');
+  assert.deepEqual([...child.paths].sort(),['do-work/entry.mjs','do-work/helper.mjs']);
+  assert.deepEqual(row.programReferences.uses,[]);
+  assert.ok(!row.programReferences.refs.some(ref=>ref.source==='tools/child/do-work/entry.mjs'));
 });
