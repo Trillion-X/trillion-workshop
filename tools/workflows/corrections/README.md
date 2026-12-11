@@ -517,3 +517,13 @@ and database; the new `thing` catalog of recipe-check-kinds.json reads each id i
 - Calibration:
   - arm-start 1f:d79670bd and inside-out 1f:867e8b66 have no effect, declined because no ball is hit. Both pass.
   - Ethos Part 3 1f:563c0b8b has two effects on contacts measured at 30.087 s and 39.700 s. It passes.
+
+One Draft workflow per recorded path (Dec 11 2026). `the-recorded-path-drafter-keeps-one-draft-per-path.json`
+(workflow:turn-a-recorded-path-into-a-workflow, `match` and `draft`): the draft step wrote one Draft `workflow_recipes` row per
+recorded AI tool call, 21,082 rows from 435 recorded paths in three days, and `wf find` and `wf kinds` read every row with a
+definition, so with 18 sessions reading together they timed out after 120 s. `draft` now keeps one Draft row per recorded path,
+`workflow:<path_id>`, holding the path's steps as `do-N` (with `notify-N`, `approve-N` and `not-approved-N` for a step that
+sends to the lead) chained by `always` edges, and leaves out a step the recorder labelled `read with ...` (it changed nothing).
+A path with nothing to draft keeps no row. Recording a path again updates its Draft while the Draft keeps every step it had;
+a Draft that was promoted is never overwritten. `match` counts the steps to draft without the read steps. Apply with
+`do-work/correct-checks-read-bindings.mjs --correction the-recorded-path-drafter-keeps-one-draft-per-path --database D --by ACTOR`.
