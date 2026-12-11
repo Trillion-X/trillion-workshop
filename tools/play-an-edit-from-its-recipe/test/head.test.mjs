@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { openVersion, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -67,6 +67,23 @@ test('a version handed in as a cut has its preview made from the cache and answe
 test('a piece has its own Files read label, and a label no lead released is refused by name', async () => {
   assert.equal(readLabel('effortless-forehands-series-part-1'), 'play-an-edit-from-its-recipe:effortless-forehands-series-part-1');
   await assert.rejects(startStream(['not an identity'], readLabel('p')), /A Files identity is 1f:/);
+});
+
+test('a player can use a released successor for its own piece and refuses a label for another piece', async () => {
+  const cache = mkdtempSync(join(tmpdir(), 'player-allowance-'));
+  const request = { database: 'd', piece: 'forehand', ref: 'main', cache };
+  const reads = {
+    readHead: () => ({ head: hex('b'), editIdentity: identityOf(editA), files: {} }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async (identities, label) => {
+      assert.deepEqual(identities, [identityOf(editA)]);
+      assert.equal(label, `${readLabel('forehand')}:run2`);
+      return { stop() {} };
+    },
+  };
+  const opened = await openVersion({ ...request, filesCaller: `${readLabel('forehand')}:run2` }, reads);
+  opened.stream.stop();
+  await assert.rejects(openVersion({ ...request, filesCaller: `${readLabel('other')}:run2` }, reads), /must belong to forehand/);
 });
 
 test('a saved caption recipe serves its layer and reuses it across revisions until the recipe changes', async () => {

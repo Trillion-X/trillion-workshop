@@ -23,6 +23,7 @@
  *    POST /head is answered only to this computer.
  *
  * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--serve false]
+ * A lead can explicitly select a subsequently released allowance for the same piece with --files-caller LABEL.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
  * (previewOfVersion), and the program ends: the file a check measures when a cut is handed in as a version.
@@ -50,6 +51,15 @@ const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav',
 const refuse = message => { throw new Error(message); };
 /** The Files read label of a piece: each piece has its own allowance, released once by a lead, so one piece never spends another's. */
 export const readLabel = piece => `play-an-edit-from-its-recipe:${piece}`;
+function readLabelFor(piece, caller) {
+  const first = readLabel(piece);
+  if (caller == null || caller === first) return first;
+  if (typeof caller !== 'string' || caller.length > 80 ||
+      !caller.startsWith(first) || !/^:[a-z0-9][a-z0-9-]*$/.test(caller.slice(first.length))) {
+    refuse(`The Files read label must belong to ${piece}; use ${first} or its explicitly released successor.`);
+  }
+  return caller;
+}
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
 const alphaPreviewEncoding = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '38',
@@ -175,7 +185,8 @@ async function keepOnce(file, identity, readBytes) {
  * tables written under the version's own folder, and the stream addresses of the recordings it names. The player's preview and
  * the export's full-size render both start from this, so a version is read one way.
  */
-export async function openVersion({ database, piece, ref, cache }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+export async function openVersion({ database, piece, ref, cache, filesCaller }, reads = { readHead, readSmall, readSmallFromStream, startStream, previewSegments }) {
+  const label = readLabelFor(piece, filesCaller);
   const started = Date.now();
   const head = await reads.readHead({ database, piece, ref });
   const headRead = Date.now();
@@ -201,7 +212,7 @@ export async function openVersion({ database, piece, ref, cache }, reads = { rea
   if (edit.video_overlays?.length === 1) names.push(CAPTION_REQUEST_PATH);
   head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
   const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
-  stream = held.length ? await reads.startStream(held, readLabel(piece)) : null;
+  stream = held.length ? await reads.startStream(held, label) : null;
   const streamOpened = Date.now();
   let parentFile = null;
   if (head.parentEditIdentity) {
@@ -326,9 +337,9 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
  * preview the page plays for that version, kept only in the cache under its recipe key, never handed in and never kept in
  * Files, and made again from the recipe when the cache has let it go. `ref` is a version id (or a ref name, read at its head).
  */
-export async function previewOfVersion({ database, piece, ref, cache }, reads) {
+export async function previewOfVersion({ database, piece, ref, cache, filesCaller }, reads) {
   mkdirSync(cache, { recursive: true });
-  const state = await loadHead({ database, piece, ref, cache }, reads);
+  const state = await loadHead({ database, piece, ref, cache, filesCaller }, reads);
   try {
     touchPlayed(state.used);
     const bytes = readFileSync(state.preview);
@@ -341,7 +352,7 @@ export async function previewOfVersion({ database, piece, ref, cache }, reads) {
   } finally { state.stop(); }
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
@@ -357,7 +368,7 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
     return streaming.then(open => ({ address: open.address, stop() {}, shared: true }));
   };
   const readers = { readHead, readSmall, readSmallFromStream, previewSegments, ...(reads ?? {}), startStream: streamOf };
-  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache }, readers);
+  const loadOne = (name, version = null) => loadTracked({ database, piece, ref: version ?? name, cache, filesCaller }, readers);
   let loading = 0;
   const lineFiles = () => new Set([...lines.values()].flatMap(line => line.state?.used ?? []));
   /** Load a head, touch what it plays from, and, when nothing else is loading, bring the cache back inside its budget. */
@@ -557,9 +568,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false]');
     const serve = args.get('serve') ?? 'true';
+    const filesCaller = args.get('files-caller');
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
     if (serve === 'false') {
-      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')) });
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller });
       process.stdout.write(`${JSON.stringify({ result: made })}\n`);
       process.exit(0);
     }
@@ -567,7 +579,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
     const database = args.get('database'), piece = args.get('piece');
     const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6 });
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller });
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;
