@@ -1,0 +1,329 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks",
+ "source_key": "checks_verdicts_bind_complete_preview_before_and_after",
+ "why": "Bind a version-preview verdict to the actual complete bytes measured before and after checks. Missing or mismatched proof produces no version verdict. This is a bounded preview-writer repair, not authentication of reviewer, final delivery proof, or an authorization to publish. Keep the legacy file route unchanged pending its separate producer binding.",
+ "steps": [
+  {
+   "step": "checks#verdicts",
+   "original_step_sha256": "262e13174b291ddf221c36e237abee95c030950720178155ffebfc7dee1bcd79",
+   "corrected_step_sha256": "c9c86d1023ee87dcc6881fc1fd65c124c912cfbabebee8aed6d0dd6d68b18c3b",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "value_before": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made_in, $3::text run, $4::text step, nullif($5::text,'') version, nullif($6::text,'') timeline),\nd AS (SELECT p.*, (SELECT t.id FROM public.things t WHERE t.kind='piece' AND t.facts->>'timeline' = p.timeline LIMIT 1) stable FROM p),\nm AS (SELECT CASE WHEN jsonb_typeof(d.made_in)='array' AND jsonb_array_length(d.made_in)>0 THEN d.made_in\n    WHEN d.version IS NOT NULL AND d.stable IS NOT NULL THEN jsonb_build_array(jsonb_build_object('piece', d.stable,\n      'kind', coalesce((SELECT g.kind FROM public.piece_gate_decisions g WHERE g.piece = d.stable ORDER BY g.at DESC LIMIT 1), 'Video'),\n      'version', d.version, 'ref', 'main'))\n    ELSE '[]'::jsonb END made, d.res, d.run, d.step FROM d),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece, x->>'version' version FROM m, jsonb_array_elements(m.made) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM m, jsonb_array_elements(CASE WHEN jsonb_typeof(m.res->'results')='array' THEN m.res->'results' ELSE '[]'::jsonb END) x),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now()) WHERE k.version IS NULL\n  UNION ALL\n  SELECT k.version, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' FROM k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now()) WHERE k.version IS NOT NULL),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON (r.x->>'cut'=req.fid OR req.fid IN (SELECT version FROM k WHERE version IS NOT NULL)) AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'check'=req.check_id) DESC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||m.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', m.step, 'given_by_check', pick.x->>'check'), m.run, pick.piece\n  FROM pick, m RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT count(*) FROM k)::int AS kinds",
+     "value_after": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made_in, $3::text run, $4::text step, nullif($5::text,'') version, nullif($6::text,'') timeline),\nd AS (SELECT p.*, (SELECT t.id FROM public.things t WHERE t.kind='piece' AND t.facts->>'timeline' = p.timeline LIMIT 1) stable FROM p),\nm AS (SELECT CASE WHEN jsonb_typeof(d.made_in)='array' AND jsonb_array_length(d.made_in)>0 THEN d.made_in\n    WHEN d.version IS NOT NULL AND d.stable IS NOT NULL THEN jsonb_build_array(jsonb_build_object('piece', d.stable,\n      'kind', coalesce((SELECT g.kind FROM public.piece_gate_decisions g WHERE g.piece = d.stable ORDER BY g.at DESC LIMIT 1), 'Video'),\n      'version', d.version, 'ref', 'main'))\n    ELSE '[]'::jsonb END made, d.res, d.run, d.step FROM d),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece, x->>'version' version FROM m, jsonb_array_elements(m.made) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM m, jsonb_array_elements(CASE WHEN jsonb_typeof(m.res->'results')='array' THEN m.res->'results' ELSE '[]'::jsonb END) x),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now()) WHERE k.version IS NULL\n  UNION ALL\n  SELECT k.version, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' FROM k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now()) WHERE k.version IS NOT NULL),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON ((NOT EXISTS (SELECT 1 FROM k WHERE version=req.fid) AND r.x->>'cut'=req.fid) OR (EXISTS (SELECT 1 FROM k WHERE version=req.fid) AND $7::jsonb->>'kind'='version-preview' AND $7::jsonb->'verified'='true'::jsonb AND $7::jsonb->'complete_file_read'='true'::jsonb AND $7::jsonb->>'version'=req.fid AND $7::jsonb->>'identity' ~ '^1f:[0-9a-f]{64}$' AND $7::jsonb->>'path' LIKE '/%'  AND $8::jsonb->'applicable'='true'::jsonb AND $8::jsonb->'consistent'='true'::jsonb AND $8::jsonb->'passed'='true'::jsonb AND $8::jsonb->'complete_file_read'='true'::jsonb AND $8::jsonb->>'cut'=$7::jsonb->>'identity' AND $8::jsonb->'before'=$7::jsonb AND $8::jsonb->'after'->'verified'='true'::jsonb AND $8::jsonb->'after'->'complete_file_read'='true'::jsonb AND $7::jsonb->>'sha256' ~ '^[0-9a-f]{64}$' AND $7::jsonb->>'bytes' ~ '^[1-9][0-9]*$' AND $8::jsonb->'after'->>'identity'=$7::jsonb->>'identity' AND $8::jsonb->'after'->>'sha256'=$7::jsonb->>'sha256' AND $8::jsonb->'after'->'bytes'=$7::jsonb->'bytes' AND $8::jsonb->'after'->>'path'=$7::jsonb->>'path' AND $8::jsonb->'after'->>'resolved_path'=$7::jsonb->>'resolved_path' AND $7::jsonb->>'resolved_path' LIKE '/%' AND r.x->>'cut' IN ($7::jsonb->>'identity',$7::jsonb->>'path'))) AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'status'='passed') ASC NULLS FIRST, (r.x->>'check'=req.check_id) DESC, r.x::text ASC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||m.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', m.step, 'given_by_check', pick.x->>'check', 'checked_source', $7::jsonb, 'copy_consistency', $8::jsonb), m.run, pick.piece\n  FROM pick, m RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT count(*) FROM k)::int AS kinds"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "params"
+     ],
+     "value_before": [
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "steps",
+        "key": "checks#answer",
+        "path": "output"
+       },
+       "transform": [
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#answer",
+             "path": "output.made"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "start",
+        "path": "start_id"
+       }
+      },
+      "checks",
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#answer",
+             "path": "output.cuts.0.version"
+            }
+           },
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "input",
+             "path": "cut"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "input",
+             "path": "piece"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      }
+     ],
+     "value_after": [
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "steps",
+        "key": "checks#answer",
+        "path": "output"
+       },
+       "transform": [
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#answer",
+             "path": "output.made"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "start",
+        "path": "start_id"
+       }
+      },
+      "checks",
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#answer",
+             "path": "output.cuts.0.version"
+            }
+           },
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "input",
+             "path": "cut"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "input",
+             "path": "piece"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "checks#gather",
+             "path": "output.cut_source"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "checks#copy-consistency",
+             "path": "output"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
