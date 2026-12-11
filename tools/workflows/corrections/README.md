@@ -428,3 +428,50 @@ name a removed step is refused (`edge_names_a_removed_step`), so the same record
   `on_result` edge from review that holds only when a passing review carries said.
 - `results-read-the-post-from-a-routed-row-change.json` (workflow:record-a-published-piece-and-its-verdict): `read-the-post`
   reads the post id from `fact.after` (the routed post_numbers row) and falls back to `fact.key`.
+
+
+`buyer-words-take-the-audience-from-the-piece-row-*.json` (Dec 10 2026, three records, applied in this order by the same
+`do-work/correct-checks-read-bindings.mjs`; grade_rule:an-edit-reads-what-it-needs-from-the-piece-row): a piece row names who
+it is for in `facts.audience`, but `workflow:read-the-buyers-words-by-slot` took the audience only from its input, a site or the one
+audience its store holds, so `workflow:make-one-piece-checks` stopped at `checks#buyer-words` (run 1796967029-26566564901000)
+although the piece row named `tennis-player`.
+- `...-read-the-buyers-words-by-slot.json`: its `read` step takes an optional `piece` (the input schema gains it) and chooses the
+  audience from the input, then that piece row's `facts.audience`, then the site, then the one audience the store holds.
+- `...-make-one-piece-checks.json` and `...-make-one-piece-edit.json`: `checks#buyer-words` and `edit#buyer-words` pass the
+  start input's `piece` (the edit's `piece_id`) when there is one.
+Proof: `make-one-piece-checks` started on head 1f:901f9ee9... with no `audience` read `tennis-player`, complete, 194 usable
+phrases (run 1796967496-31793931576000); it then stops at `checks#gather` only because that version has no rendered preview in Files.
+
+A cut handed in as a version is measured from its own preview (Dec 10 2026). `checks-measure-the-version-given-as-cut.json`
+(workflow:make-one-piece-checks): a cut is a version of the piece's timeline, never an exported file, so checks#gather had no picture
+to measure and refused a version ("no kept cut for None"). The new step `checks#version-preview` (after `checks#buyer-words`, before
+`checks#gather`) makes the version's one 540p preview with the existing player program
+(`play-an-edit-from-its-recipe` `play-an-edit.mjs --serve false`) in the work place's preview cache for the piece
+(`<work place>/.git/scratch/<piece>/preview-cache`), rendering only the segments whose recipe changed; the program writes the
+preview's made-from record, which names the version. `checks#gather` takes the cut from the edit step's file when it handed one,
+else from the preview, reads the file completely (its BLAKE3 identity is the cut) and refuses it unless the record beside it names
+that version and those bytes. The version is the edit step's `cuts.0.version`, else the run's input `cut`; the database is the run's
+input `database` when no earlier step read one. Apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+`checks-verdicts-key-the-version-given-as-cut.json` (same recipe, `checks#verdicts`, Dec 11 2026): piece_gate decides by version, so a
+check that measures a version writes its verdict rows for that version id. With no `made` list from the edit step, the step makes one
+for the piece whose timeline is the run's `piece` (kind: its latest gate decision's, else Video, ref main); a made version's verdicts
+are keyed by the version id whatever identity or path a result cites for the preview it measured.
+`checks-measure-a-versions-preview-at-the-preview-stage.json` (same recipe, `checks#gather`, Dec 11 2026): the preview of a version is
+540p by design, so the request asks `measure-a-cut-against-its-limits` for `stage: preview` and the checks the format's
+`limits.stages` names for the final stage (render-width, render-height) are left for the final, not failed on a 540p picture.
+`checks-made-cut-is-the-one-gather-verified.json` (same recipe, the checks and their held claims, Dec 11 2026): "Only cuts made in this run are checked"
+and "Only checked cuts are ready" compared results with the edit step's cut files, which a version-handed or standalone cut never has; they now compare with
+the one cut checks#gather verified as this run's (the edit step's file when it handed one, else the version's preview).
+`checks-copy-consistency-rereads-a-version-preview.json` (same recipe, `checks#copy-consistency`, Dec 11 2026): the reread after the consumers refused any
+gather proof not of kind current-producer-local-copy; it accepts a version-preview proof too (the same complete-bytes, SHA256, length and fingerprint reread).
+`checks-verdicts-made-list-is-optional.json` (same recipe, `checks#verdicts`, Dec 11 2026): the made list is read from the edit step with omit_if_missing, so a check run with no
+edit step failed binding-missing instead of making the list from the given version.
+`checks-gather-hands-the-versions-own-parts.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): the player program writes the version's saved edit and
+the cutter's timeline of it beside the preview (`<preview>.edit.json`, `<preview>.timeline.json`); gather hands them as `edit` and `timeline`, and takes the script from the
+piece's script row `thing:ethos:script:<piece>`. Not handed: words and geometry, which the version does not hold for its current edit (its checks/ files are the v23 final's).
+`checks-gather-hands-the-versions-geometry-words-and-caption-layer.json` (same recipe, `checks#version-preview` and `checks#gather`, Dec 11 2026): a version is a recipe, so its parts are made from it
+beside its preview (version-parts.mjs): the geometry of every clip (clip_geometry.py), the cut's timed words (each spoken placement timed by the word timer, in the cut's seconds) and the
+caption layer the edit names (overlay, its timeline, the spec of the request that drew it). Gather hands geometry, words and spec, answers `version_parts` for the render check and reads
+the selected content format from the piece row (`facts.chosen_format`).
+`checks-gather-resolves-the-pieces-chosen-format-as-a-library-id.json` (same recipe, `checks#gather`, Dec 11 2026): a piece row's `facts.chosen_format` is a bare format id (`format:...`), a row of the piece's own database's format_references; gather names it `<database>.format_references:<id>` so the selected-format pacing rows can be read.
+`checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run.json` (same recipe, `checks#failed` and its two edges, Dec 11 2026): a run given a version as `cut` measures it and ends after its verdicts; the fix loop belongs to the edit workflow (it reads read-records#rows). `checks#failed` answers `fix`; the edges to the fix loop and to done read it.
