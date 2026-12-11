@@ -97,13 +97,13 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
   const top = tools === '.' ? '' : `${tools}/`;
   const requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside'; target: string }> = [];
   let found: ReturnType<typeof requestsIn>;
-  try { found = manifest ? manifestRequestsIn(file, text) : requestsIn(text); } catch (error) {
+  try { found = manifest ? manifestRequestsIn(file, text, {buildTargets:true}) : requestsIn(text); } catch (error) {
     // A declaration file (.d.ts, .d.mts) holds ambient types the module grammar does not take (`export const x: T;`): no request is read from it.
     if (/\.d\.[cm]?ts$/u.test(file)) return null;
     throw error;
   }
   for (const request of found) {
-    const sourcePath = request.how === 'manifest-path';
+    const sourcePath = request.how === 'manifest-path' || request.how === 'manifest-file';
     const path = sourcePath ? request.specifier : request.specifier.split(/[?#]/u, 1)[0];
     if (sourcePath && (posix.isAbsolute(path) || /^[A-Za-z]:/u.test(path) || /[\\\x00-\x1f\x7f]/u.test(path))) {
       throw new Error(source + '/' + file + ': dependency path leaves the pinned source: ' + path);
@@ -137,6 +137,9 @@ function requestsOf(file: string, bytes: Buffer, source: string, imports: Source
       continue;
     }
     if (sourcePath && source !== '.' && (!target.startsWith(top) || target.length === top.length)) {
+      // A file outside the known source places does not identify a copyable folder.
+      // Do not guess a containing root or acquire arbitrary sibling files.
+      if (request.how === 'manifest-file') throw new Error(source + '/' + file + ': build target needs an unrecorded source folder: ' + path);
       // A manifest path names the dependency's actual directory, including a standalone
       // source beyond sibling tools. The existing pinned-source copy graph owns it.
       requests.push({request,path,folder:target,rest:'',target,kind:'tool'}); continue;
@@ -171,7 +174,7 @@ export function localSourceFoldersReached(files: Fetched['files'], source: strin
   for (const [file, bytes] of files) {
     if (!isManifest(file)) continue;
     for (const one of crossRequests(file, bytes, source, imports)?.requests ?? []) {
-      if (one.request.how === 'manifest-path') reached.add(one.folder);
+      if (one.request.how === 'manifest-path' || one.request.how === 'manifest-file') reached.add(one.folder);
     }
   }
   return [...reached].sort();
@@ -255,7 +258,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
       // A selected pointer may omit a file that its own literal module import or exact data-file URL
       // resolves to in the pinned source. Use tree names, not extra source bytes;
       // generated outputs absent from the source tree are not guessed here.
-      if (kind === 'own' && sourcePaths && request.how !== 'manifest-path') {
+      if (kind === 'own' && sourcePaths && request.how !== 'manifest-path' && request.how !== 'manifest-file') {
         const from = posix.join(source, file);
         const original = request.how === 'url'
           ? (sourcePaths.has(withinSource(source, target)!) ? target : null)
@@ -269,14 +272,14 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
         }
         continue;
       }
-      if (kind !== 'tool' && !(kind === 'own' && request.how === 'manifest-path')) continue;
+      if (kind !== 'tool' && !(kind === 'own' && ['manifest-path','manifest-file'].includes(request.how))) continue;
       const inside = held(folder);
       if (inside === null) continue;
       // A different copied folder can also be a selected pointer. If its exact
       // pinned tree is already known, do not substitute a similarly named file
       // for the literal target that actually exists in that tree.
       const originalPaths = kind === 'tool' && !isLooseFile(folder) ? targetSourcePaths?.(folder) : undefined;
-      if (originalPaths && request.how !== 'manifest-path') {
+      if (originalPaths && request.how !== 'manifest-path' && request.how !== 'manifest-file') {
         const from = posix.join(source, file);
         const original = request.how === 'url'
           ? (originalPaths.has(withinSource(folder, target)!) ? target : null)
@@ -294,7 +297,7 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
         return rel !== null && inside.has(rel);
       };
       const relative = relativeFrom(posix.dirname(posix.join(source, file)), target);
-      const found = request.how === 'manifest-path' ? exists(posix.join(target, 'Cargo.toml')) : isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
+      const found = request.how === 'manifest-path' ? exists(posix.join(target, 'Cargo.toml')) : request.how === 'manifest-file' ? (isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : exists(target)) : isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
         ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
         : resolveRequest(posix.join(source, file), relative, exists) !== null;
       if (!found) missing.push({ file, request: request.specifier, target });
@@ -322,15 +325,15 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
   const projectDir = posix.dirname(posix.join(own.at, file));
   const edits: Array<{ start: number; end: number; specifier: string }> = [];
   for (const { request, path, folder, rest, kind } of found.requests) {
-    const ownAlias = kind === 'own' && request.how !== 'manifest-path' && !isRelative(request.specifier);
+    const ownAlias = kind === 'own' && !['manifest-path','manifest-file'].includes(request.how) && !isRelative(request.specifier);
     if (kind !== 'tool' && !ownAlias) continue;
     const copy = ownAlias ? { name: '', at: own.at, source: own.source } : copyOf(folder, copies);
     if (copy === null) { unplaced.push({ file, request: request.specifier, missing_tool: posix.basename(folder) }); continue; }
     if (!ownAlias) reached.add(copy.name);
     const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
     const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
-    if (request.how === 'manifest-path') {
-      const destination = posix.join(copy.at, rest);
+    if (request.how === 'manifest-path' || request.how === 'manifest-file') {
+      const destination = posix.join(copy.at, request.how === 'manifest-file' ? inFolder : rest);
       if (posix.normalize(posix.join(projectDir, request.specifier)) !== destination) {
         edits.push({start:request.start,end:request.end,specifier:JSON.stringify(relativeFrom(projectDir,destination))});
       }
@@ -408,8 +411,8 @@ export function testReach(file: string, bytes: Buffer, source: string, own: Read
         const relative = withinSource(source, candidate);
         return relative !== null && set.has(relative);
       };
-      const there = request.how === 'manifest-path' ? inside(ownAll)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, relative, inside(ownAll)) !== null;
-      const kept = request.how === 'manifest-path' ? inside(own)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(own)(target) : resolveRequest(from, relative, inside(own)) !== null;
+      const there = request.how === 'manifest-path' ? inside(ownAll)(posix.join(target,'Cargo.toml')) : (request.how === 'url' || request.how === 'manifest-file') ? inside(ownAll)(target) : resolveRequest(from, relative, inside(ownAll)) !== null;
+      const kept = request.how === 'manifest-path' ? inside(own)(posix.join(target,'Cargo.toml')) : (request.how === 'url' || request.how === 'manifest-file') ? inside(own)(target) : resolveRequest(from, relative, inside(own)) !== null;
       if (there && !kept) return request.specifier;
       continue;
     }
@@ -417,7 +420,7 @@ export function testReach(file: string, bytes: Buffer, source: string, own: Read
     if (inside === null) return request.specifier;
     if (isLooseFile(folder)) { if (target !== folder || !inside.has(posix.basename(folder))) return request.specifier; continue; }
     const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
-    const found2 = request.how === 'manifest-path' ? exists(posix.join(target,'Cargo.toml')) : request.how === 'url'
+    const found2 = request.how === 'manifest-path' ? exists(posix.join(target,'Cargo.toml')) : request.how === 'manifest-file' ? exists(target) : request.how === 'url'
       ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
       : resolveRequest(from, relative, exists) !== null;
     if (!found2) return request.specifier;
