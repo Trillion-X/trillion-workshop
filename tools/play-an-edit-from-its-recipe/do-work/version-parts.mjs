@@ -24,7 +24,7 @@ const TOOLS = fileURLToPath(new URL('../../', import.meta.url));
 const CLIP_GEOMETRY = join(TOOLS, 'assemble-a-plan-into-a-cut/do-work/clip_geometry.py');
 const WORDTIME = join(TOOLS, 'audio-transcription/do-work/wordtime.py');
 /** The rule the words are derived by: a words file made by another rule is made again, so a changed rule never reads an older cut's words. */
-const WORDS_RULE = 'version-parts/2: a word belongs to the placement that plays its middle';
+const WORDS_RULE = 'version-parts/3: every word heard in the rendered cut';
 const TIMER_PYTHON = join(homedir(), '.local/share/tool-environments/audio-transcription/bin/python');
 
 /** geometry.json of the edit: {frame, clips: [row]}, its sources read where they are (a held one through the Files stream). */
@@ -41,41 +41,28 @@ export function geometryOfEdit(edit, resolveFile, out) {
   }
 }
 
-/** Every distinct sound a spoken placement plays, timed once whole: {artifact name: [{text, start, end}] in that sound's own seconds}. */
-function timeSounds(names, resolveFile, folder) {
-  const timed = new Map();
-  for (const name of names) {
-    const source = resolveFile(name) ?? name;
-    const out = join(folder, `heard-${Buffer.from(name).toString('hex').slice(-24)}.words.json`);
-    if (!existsSync(out)) {
-      const python = existsSync(TIMER_PYTHON) ? TIMER_PYTHON : 'python3';
-      execFileSync(python, ['-I', WORDTIME], { input: JSON.stringify({ source, out }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    }
-    timed.set(name, JSON.parse(readFileSync(out, 'utf8')).words ?? []);
-  }
-  return timed;
+/** Times the words of a recording with tool:time-words-in-a-recording (audio-transcription wordtime.py, its own environment's python when held). */
+export function hearWords(source, out) {
+  const python = existsSync(TIMER_PYTHON) ? TIMER_PYTHON : 'python3';
+  execFileSync(python, ['-I', WORDTIME], { input: JSON.stringify({ source, out }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** words.json of the cut: {words: [{text, start, end}], by: 'the edit'} in the cut's seconds, from the edit's spoken placements. */
-export function wordsOfEdit(edit, resolveFile, out) {
+/**
+ * words.json of the cut: {words: [{text, start, end}], by: 'the edit'} in the cut's seconds: every word anyone says in it, heard in the
+ * rendered cut itself (its whole mix, so narration rows, the person's own voice in continued original clips and any other voiced span are
+ * covered, each already in cut time). Not summed from placements: a placement that plays speech without a name, or a slice that starts
+ * mid-word, would be lost or doubled.
+ */
+export function wordsOfEdit(preview, out, hear = hearWords) {
   const kept = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
   if (kept?.derived_by === WORDS_RULE) return kept;
   mkdirSync(dirname(out), { recursive: true });
-  const placements = (edit.audio_graph?.narration ?? []).filter(row => typeof row.name === 'string' && row.name && typeof row.artifact === 'string');
-  const timed = timeSounds([...new Set(placements.map(row => row.artifact))], resolveFile, dirname(out));
-  const words = [];
-  for (const row of placements) {
-    const from = row.in ?? 0, to = row.out ?? Infinity, start = row.start ?? 0;
-    for (const word of timed.get(row.artifact)) {
-      // a word belongs to the placement that plays its middle: the word timer's bounds run a little past the sound's own (up to 0.18 s)
-      const middle = (word.start + word.end) / 2;
-      if (middle < from || middle > to) continue;
-      words.push({ text: word.text, start: Math.round((start + word.start - from) * 1000) / 1000, end: Math.round((start + word.end - from) * 1000) / 1000 });
-    }
-  }
-  words.sort((a, b) => a.start - b.start);
+  const heard = `${out}.heard.json`;
+  hear(preview, heard);
+  const words = (JSON.parse(readFileSync(heard, 'utf8')).words ?? []).map(({ text, start, end }) => ({ text, start, end }));
   const answer = { words, by: 'the edit', derived_by: WORDS_RULE };
   writeFileSync(out, `${JSON.stringify(answer, null, 1)}\n`);
+  rmSync(heard, { force: true });
   return answer;
 }
 
@@ -85,21 +72,37 @@ export function wordsOfEdit(edit, resolveFile, out) {
  * saved recipe or by a Files name is drawn by the player's own caption preview and is not handed here. The file is referenced where it is,
  * never copied or sent to Files: a derived layer is recorded by its recipe (its made-from record beside it).
  */
-export function overlayOfEdit(edit, specOut) {
+export function overlayOfEdit(edit, specOut, drawOverlay = drawOverlayFromRequest) {
+  const keptRequest = specOut.replace(/\.overlay-spec\.json$/, '.overlay-request.json');
   for (const layer of edit.video_overlays ?? []) {
     const file = layer?.source_path;
-    if (typeof file !== 'string' || !file.startsWith('/') || !existsSync(file)) continue;
+    if (typeof file !== 'string' || !file.startsWith('/')) continue;
+    // the request the renderer drew the layer from sits beside its output folder and names that folder as its `out`: it is the layer's
+    // recipe. It is kept with the preview (under its recipe key) the first time it is seen, so the layer can be drawn again when its file
+    // is gone from this computer, the way the preview itself is rendered again from its recipe.
+    const beside = join(dirname(dirname(file)), 'overlay-request.json');
+    let request = null;
+    for (const candidate of [beside, keptRequest]) {
+      try {
+        const asked = JSON.parse(readFileSync(candidate, 'utf8'));
+        if (asked.out === dirname(file) && asked.spec?.events) { request = asked; if (candidate === beside) writeFileSync(keptRequest, `${JSON.stringify(asked)}\n`); break; }
+      } catch { /* not there */ }
+    }
+    let drawn = false, notMade = null;
+    if (!existsSync(file)) {
+      if (!request) { notMade = `${file} is not on this computer and no request that drew it is kept`; } else {
+        try { drawOverlay(request); drawn = existsSync(file); if (!drawn) notMade = `the overlay renderer ran and did not write ${file}`; } catch (error) { notMade = `the overlay could not be drawn again: ${String(error.message ?? error).slice(0, 300)}`; }
+      }
+      if (!existsSync(file)) return { overlay_not_made: notMade };
+    }
     const timeline = join(dirname(file), 'timeline.json');
-    // the request the renderer drew the layer from sits beside its output folder and names that folder as its `out`; its spec (the events
-    // the layer draws) is what the render check judges the layer by (which graphics are captions meant to sit centred)
-    const request = join(dirname(dirname(file)), 'overlay-request.json');
-    let spec = null;
-    try {
-      const asked = JSON.parse(readFileSync(request, 'utf8'));
-      if (asked.out === dirname(file) && asked.spec?.events) spec = asked.spec;
-    } catch { spec = null; }
-    if (spec && specOut) writeFileSync(specOut, `${JSON.stringify(spec)}\n`);
-    return { overlay: file, ...(existsSync(timeline) ? { overlay_timeline: timeline } : {}), ...(spec && specOut ? { overlay_spec: specOut } : {}) };
+    if (request) writeFileSync(specOut, `${JSON.stringify(request.spec)}\n`);
+    return { overlay: file, ...(existsSync(timeline) ? { overlay_timeline: timeline } : {}), ...(request ? { overlay_spec: specOut } : {}), ...(drawn ? { overlay_drawn_again: true } : {}) };
   }
   return {};
+}
+
+/** Draws the layer again from its request with tool:render-a-motion-graphics-overlay (its one command), the way it was first drawn. */
+export function drawOverlayFromRequest(request) {
+  execFileSync('node', [join(TOOLS, 'render-a-motion-graphics-overlay/do-work/render-overlay.mjs')], { input: JSON.stringify(request), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 1800000 });
 }

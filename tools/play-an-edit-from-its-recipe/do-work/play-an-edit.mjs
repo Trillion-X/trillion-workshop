@@ -361,7 +361,7 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // is named with its reason and left out, never made up, so the check that needs it reports it not run in those words.
     const geometry = `${state.preview}.geometry.json`, words = `${state.preview}.words.json`, parts = { edit, timeline }, partsNotMade = {};
     for (const [name, file, make] of [['geometry', geometry, () => geometryOfEdit(state.recipe.edit, state.recipe.resolveFile, geometry)],
-      ['words', words, () => wordsOfEdit(state.recipe.edit, state.recipe.resolveFile, words)]]) {
+      ['words', words, () => wordsOfEdit(state.preview, words)]]) {
       try { make(); parts[name] = file; } catch (error) { partsNotMade[name] = String(error.message ?? error).slice(0, 400); }
     }
     Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`));
