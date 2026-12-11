@@ -441,3 +441,14 @@ although the piece row named `tennis-player`.
   start input's `piece` (the edit's `piece_id`) when there is one.
 Proof: `make-one-piece-checks` started on head 1f:901f9ee9... with no `audience` read `tennis-player`, complete, 194 usable
 phrases (run 1796967496-31793931576000); it then stops at `checks#gather` only because that version has no rendered preview in Files.
+
+A cut handed in as a version is measured from its own preview (Dec 10 2026). `checks-measure-the-version-given-as-cut.json`
+(workflow:make-one-piece-checks): a cut is a version of the piece's timeline, never an exported file, so checks#gather had no picture
+to measure and refused a version ("no kept cut for None"). The new step `checks#version-preview` (after `checks#buyer-words`, before
+`checks#gather`) makes the version's one 540p preview with the existing player program
+(`play-an-edit-from-its-recipe` `play-an-edit.mjs --serve false`) in the work place's preview cache for the piece
+(`<work place>/.git/scratch/<piece>/preview-cache`), rendering only the segments whose recipe changed; the program writes the
+preview's made-from record, which names the version. `checks#gather` takes the cut from the edit step's file when it handed one,
+else from the preview, reads the file completely (its BLAKE3 identity is the cut) and refuses it unless the record beside it names
+that version and those bytes. The version is the edit step's `cuts.0.version`, else the run's input `cut`; the database is the run's
+input `database` when no earlier step read one. Apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.

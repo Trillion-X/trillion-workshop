@@ -34,6 +34,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
@@ -343,8 +344,15 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
   try {
     touchPlayed(state.used);
     const bytes = readFileSync(state.preview);
+    const identity = makeHashCodeHexFromBytes(bytes);
+    // What made this file is recorded by the tool that makes it: the preview's own record names the version it plays (its recipe),
+    // the version's saved edit it was read from, and these exact bytes, so a check that measures it reads the version from the record.
+    recordMadeFrom(state.preview, {
+      tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity: state.plan.edit_identity }], output: identity,
+      piece: state.plan.piece, ref: state.plan.ref, version: state.head,
+    });
     return {
-      preview: state.preview, identity: makeHashCodeHexFromBytes(bytes), bytes: bytes.length,
+      preview: state.preview, identity, bytes: bytes.length,
       piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
       seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,
       timing_ms: state.plan.timing_ms,

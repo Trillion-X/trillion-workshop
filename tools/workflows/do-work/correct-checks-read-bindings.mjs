@@ -64,7 +64,7 @@ function changeGather(step,rule) {
 /** Replace a unique text at `path` (text_before -> text_after), optionally through a unique `text_through` marker after it.
  * The enclosing reviewed hash covers the whole range, so a shared correction need not copy the original range's private bytes.
  * Values are set, added or removed only when their state matches value_before (omitted means the path holds nothing yet). */
-function changeAtPath(step,change) {
+export function changeAtPath(step,change) {
   const path=change.path;
   if(!Array.isArray(path)||!path.length||path.some(key=>typeof key!=='string'||!key))throw new Error('change_path_required');
   // A key reaches into an object by its name and into a list by its position (a whole number written as text, such as the
