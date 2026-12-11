@@ -333,3 +333,32 @@ test('selected modern Cargo packages preserve conventional build inputs while re
   assert.deepEqual(result.refused,[]);
   assert.deepEqual(targets(join(other,'root','Cargo.toml')).map(t=>t.kind[0]),['lib']);
 });
+
+test('legacy Cargo packages without explicit binary targets retain conventional binaries', async () => {
+  const manifest='[package]\nname="outer-tool"\nversion="0.1.0"\n';
+  const source={
+    ...standInTool('root'),
+    'tools/root/Cargo.toml':manifest,
+    'tools/root/src/lib.rs':'pub fn value()->u32 { 42 }',
+    'tools/root/src/main.rs':'fn main() {}',
+    'tools/root/src/bin/cli.rs':'fn main() {}',
+    'tools/root/unrelated.txt':'not a target',
+  };
+  const selected=['Cargo.toml','src/lib.rs','src/main.rs','src/bin/cli.rs'];
+  const targets=(project:string)=>JSON.parse(execFileSync('cargo',['metadata','--offline','--format-version','1','--manifest-path',join(project,'root','Cargo.toml')],{encoding:'utf8'})).packages[0].targets;
+  const {repo,commit}=makeRepo(source);
+  const project=emptyProject();
+  const input={project,tool:'root',from:{repo,path:'tools/root',commit,paths:selected},prepare:false};
+  const missing=await add({...input,from:{...input.from,paths:selected.filter(p=>p!=='src/bin/cli.rs')}});
+  assert.ok(missing.refused.some(x=>x.why==='import-target-missing'&&x.missing_files?.includes('tools/root/src/bin/cli.rs')));
+  assert.equal(existsSync(join(project,'root')),false);
+  assert.deepEqual((await add(input)).refused,[]);
+  assert.deepEqual(targets(project).map(t=>t.kind[0]).sort(),['bin','bin','lib']);
+  assert.deepEqual((await add(input)).added,[]);
+  const explicit=makeRepo({...source,'tools/root/Cargo.toml':manifest+'[[bin]]\nname="cli"\npath="src/bin/cli.rs"\n'});
+  const other=emptyProject();
+  const result=await add({project:other,tool:'root',from:{repo:explicit.repo,path:'tools/root',commit:explicit.commit,paths:['Cargo.toml','src/lib.rs','src/bin/cli.rs']},prepare:false});
+  assert.deepEqual(result.refused,[]);
+  assert.equal(existsSync(join(other,'root','src/main.rs')),false);
+  assert.deepEqual(targets(other).map(t=>t.kind[0]).sort(),['bin','lib']);
+});
