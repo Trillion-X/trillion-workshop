@@ -21,6 +21,8 @@
  *    "local only" on the page and in the plan; it is never presented as kept.
  * 4. Only the preview and the layer files the edit names are served, each by an id; no path from a request is ever opened.
  *    POST /head is answered only to this computer.
+ * 5. A comment (POST /feedback) names the person only from the front door's header (--person-header), never from its body; the
+ *    server listens on this computer only, so that header can come from nowhere but the front door.
  *
  * Every piece, one server: the bare address is the home view, every piece of the database whose main holds a saved edit, each
  * playing its main head's preview, grouped done, in progress, being checked (PIECES_SQL, read once until a ref moves). A page
@@ -29,6 +31,7 @@
  * at a time. Export starts only for a piece that is done.
  *
  * Usage: node play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--serve false]
+ *        [--feedback-database DB --person-header NAME]: comments on the full view are kept as seeds in DB (feedbackRow).
  * A lead can explicitly select a subsequently released allowance with --files-caller LABEL[,LABEL...], one label per piece.
  * Output (stdout, first line): {"result": {"url", "head", ...}}; the server then runs until stopped. With --serve false nothing is
  * served: the version's preview is made from the cache, {"result": {"preview", "identity", "bytes", "version", ...}} is answered
@@ -44,7 +47,7 @@ import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-f
 import { compositeOfVersion, geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
-import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
+import { EDIT_PATH, askDatabase, readHead, writeDatabase } from './head.mjs';
 import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
@@ -67,6 +70,38 @@ function readLabelFor(piece, caller) {
     refuse(`The Files read label must belong to ${piece}; use ${first} or its explicitly released successor.`);
   }
   return caller;
+}
+// A comment typed on the full view is kept as one seed: a row of the owner's own `seeds` table (id, words, came_from, at,
+// kept_at), the table and columns the shared composer keeps a message in (messages-screen send-to-seeds.json) and a chat
+// message is kept in, so whatever acts on seeds takes it from there. The id is review:<client id>, so the same comment sent
+// again answers the row already held. The person is never read from the body: it is the header the front door sets after
+// sign-in (`--person-header`), and a request without it keeps nothing.
+export const FEEDBACK_SQL = 'with ins as (insert into seeds (id, words, came_from, at, kept_at) values ($1, $2, $3::jsonb, $4::timestamptz, now()) '
+  + 'on conflict (id) do nothing returning id, kept_at) select id, kept_at::text as kept_at from ins '
+  + 'union all select id, kept_at::text as kept_at from seeds where id = $1 and not exists (select 1 from ins)';
+export const FEEDBACK_WORDS_MOST = 4000;
+const refused = (status, message) => Object.assign(new Error(message), { status });
+
+/** The row one comment keeps ({id, params} for FEEDBACK_SQL), or a refusal with its HTTP status. */
+export function feedbackRow(asked, { person, at = new Date(), host = '' }) {
+  if (typeof person !== 'string' || !person.trim()) throw refused(401, 'Sign in to leave a comment.');
+  const words = typeof asked?.words === 'string' ? asked.words.trim() : '';
+  if (!words) throw refused(400, 'A comment has words.');
+  if (words.length > FEEDBACK_WORDS_MOST) throw refused(400, `A comment is at most ${FEEDBACK_WORDS_MOST} characters.`);
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(asked.client_id ?? '')) throw refused(400, 'client_id is 8 to 64 letters, digits or dashes, made once by the page for each comment.');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(asked.piece ?? '')) throw refused(400, 'piece is the part after project_folder:.');
+  if (!/^1f:[0-9a-f]{64}$/.test(asked.version ?? '')) throw refused(400, 'version is the version on the screen, 1f: and 64 hex digits.');
+  if (asked.ref !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(asked.ref)) throw refused(400, 'ref is a ref name such as main, or the version id.');
+  const seconds = Number(asked.seconds);
+  if (asked.seconds === undefined || asked.seconds === null || !Number.isFinite(seconds) || seconds < 0) throw refused(400, 'seconds is the position in the video, 0 or more.');
+  const when = at.toISOString();
+  const cameFrom = {
+    source: 'review-player', channel: 'web', sender: person.trim(), at: when,
+    thing: `project_folder:${asked.piece}`, piece: asked.piece, ref: asked.ref ?? 'main', version: asked.version,
+    seconds: Math.round(seconds * 1000) / 1000, ...(host ? { host } : {}),
+  };
+  const id = `review:${asked.client_id}`;
+  return { id, params: [id, words, JSON.stringify(cameFrom), when] };
 }
 const hexOf = identity => identity.replace(':', '-');
 const CAPTION_REQUEST_PATH = 'src/rebuild/timeline/caption-request.json';
@@ -504,7 +539,7 @@ export function piecesOfRows(rows) {
   return STAGES.flatMap(stage => pieces.filter(item => item.stage === stage));
 }
 
-export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller }, reads) {
+export async function startPlayer({ database, piece, ref = 'main', cache, port = 0, budgetBytes = null, filesCaller, feedbackDatabase = null, personHeader = null }, reads) {
   mkdirSync(cache, { recursive: true });
   // A head's own folder (its edit, its parent edit, links to its grade tables) is made again by its next load, so none is kept
   // across a start; the heavy files (segments, sounds, joined previews) stay under the budget below.
@@ -729,6 +764,21 @@ export async function startPlayer({ database, piece, ref = 'main', cache, port =
         let asked = {};
         try { asked = body ? JSON.parse(body) : {}; } catch { json(response, 400, { error: 'The body is JSON: {"ref": "main", "head": "1f:..."} or nothing.' }); return; }
         json(response, 200, await follow(pieceOf(url), asked.ref ?? refOf(url), asked.head ?? null));
+      } else if (url.pathname === '/feedback' && request.method === 'POST') {
+        // Comments are on only when the server was started with the database that keeps them and the header that names the person.
+        if (!feedbackDatabase || !personHeader) { response.writeHead(404); response.end(); return; }
+        let body = '';
+        for await (const chunk of request) { body += chunk; if (body.length > FEEDBACK_WORDS_MOST * 8) { json(response, 413, { error: 'A comment is too long.' }); return; } }
+        let asked;
+        try { asked = JSON.parse(body); } catch { json(response, 400, { error: 'The body is JSON: {client_id, piece, ref, version, seconds, words}.' }); return; }
+        try {
+          const row = feedbackRow(asked, { person: request.headers[personHeader.toLowerCase()], host: request.headers.host ?? '' });
+          const kept = (await (reads?.write ?? writeDatabase)(feedbackDatabase, FEEDBACK_SQL, row.params))[0];
+          if (!kept?.id) { json(response, 502, { error: `${feedbackDatabase} answered without the comment's row.` }); return; }
+          json(response, 200, { id: kept.id, kept_at: kept.kept_at });
+        } catch (error) { json(response, error.status ?? 500, { error: error.message }); }
+      } else if (url.pathname === '/feedback.json') {
+        json(response, 200, { on: Boolean(feedbackDatabase && personHeader) });
       } else if (url.pathname === '/final.mp4') {
         // A done piece's final, read from Files by byte range under the piece's own label; nothing is rendered or copied.
         const of = pieceOf(url);
@@ -769,7 +819,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]] [--feedback-database DB --person-header NAME]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -786,7 +836,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (budget !== undefined && !(Number(budget) >= 0)) refuse('--budget-mb is a number of megabytes, 0 or more.');
     const database = args.get('database'), piece = args.get('piece');
     const ref = args.get('ref') ?? 'main', cache = resolve(args.get('cache'));
-    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller });
+    const feedbackDatabase = args.get('feedback-database') ?? null, personHeader = args.get('person-header') ?? null;
+    if (feedbackDatabase !== null && !/^[a-z0-9_]+$/.test(feedbackDatabase)) refuse('--feedback-database is the held name of the database whose seeds table keeps the comments.');
+    if ((feedbackDatabase === null) !== (personHeader === null)) refuse('--feedback-database and --person-header go together: comments are kept only with the person the front door signed in.');
+    if (personHeader !== null && !/^[A-Za-z0-9-]+$/.test(personHeader)) refuse('--person-header is the name of the header the front door sets after sign-in.');
+    const { url, state, server } = await startPlayer({ database, piece, ref, cache, port: Number(args.get('port') ?? 0), budgetBytes: budget === undefined ? null : Number(budget) * 1e6, filesCaller, feedbackDatabase, personHeader });
     if (ref === 'main' && cache.endsWith(`/${piece}/preview-cache`)) {
       const registration = join(cache, 'player.json');
       const pending = `${registration}.${process.pid}`;

@@ -13,7 +13,7 @@ From the root of the Workshop checkout:
 
 ```sh
 D=tools/play-an-edit-from-its-recipe/do-work
-node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]]
+node $D/play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--files-caller LABEL[,LABEL...]] [--feedback-database DB --person-header NAME]
 node $D/preview-segments.mjs --edit EDIT.json --cache DIR [--out FILE.mp4] [--root DIR] [--parent PARENT_EDIT.json] [--version-out FILE.json]
 node $D/preview-segments.mjs --dry-run true --edit EDIT.json --parent HEAD_EDIT.json [--cache DIR] [--root DIR]
 node --test tools/play-an-edit-from-its-recipe/test/recipe.test.mjs
@@ -43,6 +43,18 @@ The only words on either view are each piece's name: its `things.title`, or its 
 
 One server serves every piece. Each piece reads Files under its own label (`--files-caller` takes one label per piece, separated by commas; a piece with none given reads under `play-an-edit-from-its-recipe:PIECE`) and keeps its own cache beside the started piece's (`<place>/<piece>/preview-cache`, the same budget). Only the full view loads a head (and renders only the segments the cache does not hold); heads load one at a time. A piece whose head cannot load (its label not released, its read budget spent) answers its reason at `/plan.json?piece=PIECE`; it is tried again when a ref of that piece moves, or five minutes later (a released allowance is not announced by any row).
 
+## Comments: what a person types is kept as a seed
+
+Started with `--feedback-database DB --person-header NAME`, the full view shows one more icon, a speech bubble. It pauses the video and opens a sheet with a box for the words and a send icon. Send posts `POST /feedback` `{client_id, piece, ref, version, seconds, words}`. The server keeps it as one row of DB's `seeds` table (`FEEDBACK_SQL`): the same table and columns the shared composer keeps a message in (messages-screen `send-to-seeds.json`) and a chat message is kept in. Whatever acts on seeds takes it from there; this tool routes nothing.
+
+- `id` is `review:<client_id>`. The page makes one client id for each comment, so the same comment sent again answers the row already held.
+- `came_from` is `{source: "review-player", channel: "web", sender, at, thing, piece, ref, version, seconds, host}`. `version` is the version on the screen and `seconds` the moment the icon was pressed.
+- `sender` is the value of the header NAME, which the front door sets after sign-in. It is never read from the body. A request without it is answered 401 and keeps nothing. The server listens on this computer only (127.0.0.1), so that header can come from nowhere but the front door in front of it.
+- Without both options, `/feedback` answers 404, `/feedback.json` answers `{on: false}` and the icon stays hidden.
+- The icon tells by its look alone whether the comment was kept: a check, or a mark. No words are shown (grade_rule:screens-show-no-labels-or-secondary-text).
+
+Checked Dec 11 2026: `test/head.test.mjs` (a comment without the header keeps nothing, bad bodies are refused, a kept comment names the header's person). A real row was written to the owner's seeds table through `writeDatabase`, read back, sent again to show the same row came back, and deleted.
+
 ## The cache has a home and a budget
 
 `--cache DIR` is a cache, never a store: everything in it (segments, sounds, joined previews, caption proxies, small files read from Files by identity) is made again from the recipe. The folder and its byte budget are declared as DATA by the work place that holds it (`scratch-roots.json`, `work_place.caches` of the video-editing root: `.git/scratch/<piece>/preview-cache`, 200 MB) and handed to the player as `--budget-mb`; the tool reads no DATA file itself. With a budget, `cache-budget.mjs` removes the least recently played files (a file's modified time, set to now each time a head is loaded or played) once nothing is loading, never a file a page is playing, and never a file with another name (a grade table a head links to). If the protected files alone are over the budget (nothing more can be made room for), a new head, which would write more into the cache, is refused and the reason is read back (`holds N MB that open pages are playing, over its M MB budget, so a new head is refused`); the pages already open keep playing. The player removes its `heads/` folders at every start; a head's folder holds only its edit, its parent edit and links to its grade tables, and its next load makes it again.
@@ -65,7 +77,7 @@ One server serves every piece. Each piece reads Files under its own label (`--fi
 |------|---------|
 | `do-work/recipe.mjs` | The one reading of an edit: segment keys, the diff between a parent and a child edit (`diffEdits`), the dry-run diff with time ranges and re-render list (`dryRunDiff`), the preview encode, the plan the page shows. Pure; it writes nothing. Cut times come from `media-composition/do-work/edit-cuts.mjs`. |
 | `do-work/preview-segments.mjs` | The segment cache and the join, and the dry run over files (`dryRunOfFiles`). Renders missing segments (picture alone) with `media-composition/do-work/video-compose.mjs`, joins them by stream copy, makes the edit's own sound with the same renderer over a tiny black picture, and keeps each by key. |
-| `do-work/head.mjs` | The piece's head: the version a ref is at, its saved edit and its parent's, read through run-sql-in-my-database's `sql_here.py --request` with parameters. |
+| `do-work/head.mjs` | The piece's head: the version a ref is at, its saved edit and its parent's, read through run-sql-in-my-database's `sql_here.py --request` with parameters. `writeDatabase` is the one write, a comment kept as a seed. |
 | `do-work/row-listener.mjs`, `do-work/listen-for-row-changes.py` | The kept `LISTEN row_changes` connection that tells the player a ref moved: the Node side restarts it when it is lost and says each time a LISTEN is in force; the Python side (psycopg2) waits on the socket and prints each notification as one JSON line. |
 | `do-work/files-road.mjs` | The two Files roads: a small file whole as raw spans of `read_file_span`, and live-namespace's stream server for the sources. `soundAddress` names where the sound is read: a recording's sound-only address (`<address>/audio`, live-namespace `audio-only.mjs`) when the stream has one. `streamState` says which callers' read budgets are spent and how many recordings failed. |
 | `do-work/play-an-edit.mjs` | The server: the page, the plan, the preview and the layer files, by id, with HTTP byte ranges. Makes a small VP9 alpha proxy of a ProRes caption layer once. |
