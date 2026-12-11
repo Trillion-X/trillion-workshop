@@ -497,6 +497,30 @@ def read_person_mask(folder, frame_index, source_size):
         raise Refusal(f"person mask frame {frame_index} is missing or unreadable: {path}") from error
 
 
+def person_mask_bounds(mask, frame_index):
+    """Bounds of all foreground pixels, before cropping or resampling."""
+    bounds = mask.point(lambda v: 255 if v > 127 else 0).getbbox()
+    if bounds is None:
+        raise Refusal(f"person mask frame {frame_index} has no foreground pixels")
+    return bounds
+
+
+def mask_crop_boxes(boxes, masks_dir, source_size):
+    """A measured pose box is not a bound on the entire visible silhouette."""
+    if masks_dir is None:
+        return boxes
+    return [union_box([box, person_mask_bounds(
+        read_person_mask(masks_dir, i, source_size), i)]) for i, box in enumerate(boxes)]
+
+
+def check_mask_inside_window(mask, frame_index, window):
+    """Refuse a changed or clipped mask before the model sees its crop."""
+    left, top, right, bottom = person_mask_bounds(mask, frame_index)
+    x, y, w, h = window
+    if left < x or top < y or right > x + w or bottom > y + h:
+        raise Refusal(f"person mask frame {frame_index} extends outside its planned crop")
+
+
 def composite_character(frame, generated, mask, window, feather, background_mode):
     """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
     from PIL import Image, ImageFilter
@@ -553,15 +577,16 @@ def run(request):
         if boxes[i] is None:
             near = min((j for j in range(n) if boxes[j]), key=lambda j: abs(j - i))
             boxes[i] = boxes[near]
-    windows = crop_windows(boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
+    masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
+    # Keep pose boxes for body-height calculations, but plan the crop from the
+    # union of the pose and the actual foreground silhouette in every frame.
+    crop_boxes = mask_crop_boxes(boxes, masks_dir, (fw, fh))
+    windows = crop_windows(crop_boxes, fw, fh, s["pixels"], s["crop"], int(s["follow_smooth"]))
     cw, ch = windows[0][2], windows[0][3]
     gw, gh = model_grid(cw, ch, s["pixels"])
     sx, sy = gw / cw, gh / ch
     log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
 
-    masks_dir = Path(request["person_masks"]) if request.get("person_masks") else None
-    if masks_dir and not (masks_dir / "person-00000.png").exists():
-        raise Refusal(f"person_masks has no person-00000.png: {masks_dir}")
     controls, masks, crops = [], [], []
     stick = max(2, int(round(4 * gw / 512)))
     for i in range(n):
@@ -577,6 +602,7 @@ def run(request):
         mask = Image.new("L", (gw, gh), 0)
         if masks_dir:
             person = read_person_mask(masks_dir, i, (fw, fh))
+            check_mask_inside_window(person, i, windows[i])
             person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
