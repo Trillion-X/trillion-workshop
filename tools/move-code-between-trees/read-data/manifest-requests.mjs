@@ -2,6 +2,7 @@
 // references mean. Cargo already states its local dependencies in its manifest. Use the
 // established TOML grammar and source spans, not a second dependency list or a regex parser.
 import { parseTOML, getStaticTOMLValue } from 'toml-eslint-parser';
+import { posix } from 'node:path';
 
 export const isManifest = file => file.split('/').at(-1) === 'Cargo.toml';
 const dependencyTables = new Set(['dependencies', 'dev-dependencies', 'build-dependencies']);
@@ -83,9 +84,9 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false, buil
 /** Conventional build inputs have no path token to rewrite. Inspect only the
  *  pinned source names and the manifest's actual configuration, not the host's
  *  filesystem. This covers implicit build.rs, library and modern binary targets.
- *  Edition inheritance with explicit targets and legacy manually configured target inference remain
- *  Cargo's responsibility; do not guess them here. */
-export function implicitBuildTargetsIn(file, text, sourcePaths) {
+ *  An inherited edition is read from the selected workspace manifest of the same pinned
+ *  source, never the host's workspace. Cross-source inheritance remains unresolved here. */
+export function implicitBuildTargetsIn(file, text, sourcePaths, manifestText = () => undefined) {
   if (!isManifest(file)) return [];
   const ast = parseTOML(text, {tomlVersion:'1.0.0'});
   const config = new Map();
@@ -127,14 +128,17 @@ export function implicitBuildTargetsIn(file, text, sourcePaths) {
   if (hasLib ? !config.has('lib.path') : config.get('package.autolib') !== false) keep('src/lib.rs');
   const explicit = bins.filter(bin => typeof bin.get('name') === 'string');
   const packageName = config.get('package.name');
-  const edition = config.get('package.edition');
+  const data = getStaticTOMLValue(ast);
+  const inherited = data.package?.edition?.workspace === true;
+  const edition = inherited ? inheritedEdition(file, data, sourcePaths, manifestText) : config.get('package.edition');
   // Cargo infers binaries in every edition when no [[bin]] target is supplied.
   // With explicit binary targets the 2015 default disables additional inference;
-  // modern editions enable it. A workspace-inherited edition with explicit bins
-  // still needs its workspace manifest to settle that default.
+  // modern editions enable it. An unresolved inherited edition must not make an
+  // incomplete selected copy appear complete: retain possible conventional targets
+  // until the same-source workspace can prove its actual default.
   const auto = config.get('package.autobins') === true ||
     (config.get('package.autobins') !== false &&
-      (bins.length === 0 || ['2018','2021','2024'].includes(edition)));
+      (bins.length === 0 || ['2018','2021','2024'].includes(edition) || inherited && edition === undefined));
   const candidates = new Map();
   if (sourcePaths.has(prefix + 'src/main.rs')) candidates.set(packageName,['src/main.rs']);
   for (const path of sourcePaths) {
@@ -155,4 +159,33 @@ export function implicitBuildTargetsIn(file, text, sourcePaths) {
     }
   }
   return [...found].sort();
+}
+
+/** Cargo permits an explicit package.workspace or the nearest enclosing workspace.
+ *  Follow only manifests in the already acquired source; do not read arbitrary host
+ *  files, choose another source revision, or look beyond a missing nearer manifest. */
+function inheritedEdition(file, data, sourcePaths, manifestText) {
+  const read = candidate => {
+    if (candidate === file) return data;
+    const text = manifestText(candidate);
+    return typeof text === 'string' ? getStaticTOMLValue(parseTOML(text, {tomlVersion:'1.0.0'})) : undefined;
+  };
+  const editionOf = value => typeof value?.workspace?.package?.edition === 'string' ? value.workspace.package.edition : undefined;
+  const directory = posix.dirname(file);
+  if (typeof data.package?.workspace === 'string') {
+    const root = data.package.workspace;
+    if (posix.isAbsolute(root) || /^[A-Za-z]:/u.test(root) || root.includes('\\')) return undefined;
+    const candidate = posix.normalize(posix.join(directory, root, 'Cargo.toml'));
+    if (candidate === '..' || candidate.startsWith('../') || !sourcePaths.has(candidate)) return undefined;
+    return editionOf(read(candidate));
+  }
+  for (let at = directory; ; at = posix.dirname(at)) {
+    const candidate = posix.join(at, 'Cargo.toml');
+    if (sourcePaths.has(candidate)) {
+      const value = read(candidate);
+      if (value === undefined) return undefined;
+      if (value.workspace !== undefined) return editionOf(value);
+    }
+    if (at === '.') return undefined;
+  }
 }
