@@ -328,6 +328,29 @@ test('a checkout declared in the person\'s own declaration holds source with no 
   assert.match(unreadable.stdout, /has no list at ownership\.absent/);
 });
 
+test('a declared work place that is not a repository passes in its scratch folder and nowhere else', async (t) => {
+  const { home, root } = world(t);
+  // Dec 11 2026: dev/video-editing-projects holds only .git/scratch (no HEAD), so no checkout held it and its scratch was
+  // placed in "the home folder". scratch-roots.json declares it with work_place.scratch_root.
+  const declaration = join(home, 'scratch-roots.json');
+  writeFileSync(declaration, JSON.stringify({ roots: [
+    { repo: 'dev/video-editing-projects', paths: ['.git/scratch'], work_place: { kind: 'video-editing', scratch_root: '.git/scratch' } },
+    { repo: 'dev/plain', paths: ['.git/scratch'] },
+    { repo: 'dev/escape', work_place: { scratch_root: '../elsewhere' } },
+    { repo: 'dev/whole', work_place: { scratch_root: '.' } },
+  ] }));
+  const rules = { ...RULES, scratch_homes_from: { file: declaration, list: 'roots', path_field: 'repo', scratch_field: 'work_place.scratch_root' } };
+  const placed = (file) => judgeCall({ call: write(file), root, rules, home });
+  const place = join(home, 'dev', 'video-editing-projects');
+  assert.equal((await placed(join(place, '.git', 'scratch', 'run', 'x.json'))).valid, true, 'its scratch passes');
+  assert.equal((await placed(join(place, '.git', 'scratch', 'x.json'))).valid, true, 'a file directly in its scratch passes');
+  assert.equal((await placed(join(place, 'notes.txt'))).valid, false, 'the rest of the folder is still the home folder');
+  assert.equal((await placed(join(place, '.git', 'scratch-other', 'x.json'))).valid, false, 'a sibling of the scratch folder is not it');
+  assert.equal((await placed(join(home, 'dev', 'plain', '.git', 'scratch', 'x.json'))).valid, false, 'a row with no work_place declares no home');
+  assert.equal((await placed(join(home, 'dev', 'elsewhere', 'x.json'))).valid, false, 'a scratch folder that climbs out declares no home');
+  assert.equal((await placed(join(home, 'dev', 'whole', 'x.json'))).valid, false, 'a scratch folder that is the whole work place declares no home');
+});
+
 test('a stray folder named .git inside a checkout is not a checkout: the checkout around it still holds its source', async (t) => {
   const { home, root } = world(t);
   // Dec 4 2026: a test made <checkout>/.claude/.git/scratch, and every write under .claude was placed in "the home folder".

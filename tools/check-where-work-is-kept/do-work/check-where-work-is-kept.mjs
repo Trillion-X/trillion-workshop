@@ -15,6 +15,10 @@
 //                                                 keeps: `list` is the dotted key of its rows in `file`, `path_field`
 //                                                 each row's folder (joined to `under`, default ~, unless it starts
 //                                                 there); only folders that are checkouts count
+//     scratch_homes_from: { file, list, path_field, scratch_field, under? },   the scratch folders of work places that are
+//                                                 not repositories, read from a declaration the person keeps: each row
+//                                                 of `list` names its folder in `path_field` and the scratch folder
+//                                                 inside it in `scratch_field` (a dotted key); a write there passes
 //     scratch: ".git/scratch",                    the one place under a checkout's .git an AI may write
 //     new_files_refused: [{ why, pattern, except?, list? }],   a NEW file in a checkout whose path matches is refused
 //     list_copies: [{ folder, list }],            folders the list-copy sync writes; an AI writing there is refused
@@ -406,6 +410,32 @@ function checkoutsDeclaredIn(from, home) {
   return checkouts;
 }
 
+// The scratch homes of `scratch_homes_from`: a declaration the person keeps of the work places whose scratch is a folder
+// that is not a repository (a folder holding only `.git/scratch` has no HEAD, so no checkout holds it). Each row of
+// `list` in `file` names its folder in `path_field` (joined to `under`, default ~) and the scratch folder inside it in
+// `scratch_field` (a dotted key); a row with no scratch folder declares no home. Read once per process.
+const scratchHomes = new Map();
+function scratchHomesDeclaredIn(from, home) {
+  const under = fromHome(from.under ?? '~', home).replace(/\/$/, '');
+  const file = fromHome(from.file, home);
+  const key = `${file}\0${from.list}\0${from.path_field}\0${from.scratch_field}\0${under}`;
+  if (scratchHomes.has(key)) return scratchHomes.get(key);
+  let rows = JSON.parse(readFileSync(file, 'utf8'));
+  for (const step of String(from.list).split('.')) rows = rows?.[step];
+  if (!Array.isArray(rows)) throw new Error(`${file} has no list at ${from.list}`);
+  const dotted = (row, field) => String(field).split('.').reduce((value, step) => value?.[step], row);
+  const homes = rows.map((row) => [String(row?.[from.path_field] ?? ''), String(dotted(row, from.scratch_field) ?? '')])
+    .filter(([folder, scratch]) => folder && scratch && scratch !== '.' && !scratch.startsWith('/') && !scratch.split('/').includes('..'))
+    .map(([folder, scratch]) => join(folder === under || folder.startsWith(`${under}/`) ? folder : join(under, folder), scratch));
+  scratchHomes.set(key, homes);
+  return homes;
+}
+
+function declaredScratchHome(path, rules, home) {
+  if (!rules.scratch_homes_from) return undefined;
+  return scratchHomesDeclaredIn(rules.scratch_homes_from, home).find((folder) => path === folder || path.startsWith(`${folder}/`));
+}
+
 function declaredCheckout(checkout, rules, home) {
   const real = realOr(checkout);
   const rows = [...(rules.source_checkouts ?? []), ...(rules.source_checkouts_from ? checkoutsDeclaredIn(rules.source_checkouts_from, home) : [])];
@@ -465,6 +495,8 @@ export function placePath(path, rules, { home = homedir() } = {}) {
     if (refused) return { verdict: 'refuse', why: `a new ${refused.why} in ${repository}, which is not its source`, list: refused.list, checkout, repository };
     return { verdict: 'pass', why: `new source of ${repository}`, checkout, repository };
   }
+  const scratchHome = declaredScratchHome(path, rules, home);
+  if (scratchHome) return { verdict: 'pass', why: `the declared work place's scratch ${scratchHome}` };
   const pathParts = segments(path);
   const copy = (rules.list_copies ?? []).find((row) => placeHolds(placeOf(row.folder, home), pathParts));
   if (copy) return { verdict: 'refuse', why: `the copy of ${copy.list} that the list-copy sync writes; write the row and the sync makes the file`, list: copy.list };
