@@ -59,10 +59,11 @@ Both print one JSON line: `{"result": {...}}` or `{"error": "what to change"}`. 
 | `do-work/preview-segments.mjs` | The segment cache and the join, and the dry run over files (`dryRunOfFiles`). Renders missing segments (picture alone) with `media-composition/do-work/video-compose.mjs`, joins them by stream copy, makes the edit's own sound with the same renderer over a tiny black picture, and keeps each by key. |
 | `do-work/head.mjs` | The piece's head: the version a ref is at, its saved edit and its parent's, read through run-sql-in-my-database's `sql_here.py --request` with parameters. |
 | `do-work/row-listener.mjs`, `do-work/listen-for-row-changes.py` | The kept `LISTEN row_changes` connection that tells the player a ref moved: the Node side restarts it when it is lost and says each time a LISTEN is in force; the Python side (psycopg2) waits on the socket and prints each notification as one JSON line. |
-| `do-work/files-road.mjs` | The two Files roads: a small file whole as raw spans of `read_file_span`, and live-namespace's stream server for the sources. |
+| `do-work/files-road.mjs` | The two Files roads: a small file whole as raw spans of `read_file_span`, and live-namespace's stream server for the sources. `soundAddress` names where the sound is read: a recording's sound-only address (`<address>/audio`, live-namespace `audio-only.mjs`) when the stream has one. `streamState` says which callers' read budgets are spent and how many recordings failed. |
 | `do-work/play-an-edit.mjs` | The server: the page, the plan, the preview and the layer files, by id, with HTTP byte ranges. Makes a small VP9 alpha proxy of a ProRes caption layer once. |
 | `do-work/player.html` | The page: one video, the caption layer and still labels at its time, a segment list marked with what changed. |
 | `test/recipe.test.mjs` | Keys, diffs, the plan, byte ranges, and a real run: three tiny clips, a second preview that reuses all three, a changed segment that renders alone. |
+| `test/sound-reads.test.mjs` | The sound's reads: a recording is read at its sound-only address, an mp3 at its own, and a spent budget is refused. A sound made while a read was refused is named. A placement that is digital silence where it plays is refused. A silent stem kept before this check is made again. |
 | `kits/` | One kit for each row. |
 
 ## Key types and functions
@@ -74,12 +75,27 @@ Both print one JSON line: `{"result": {...}}` or `{"error": "what to change"}`. 
 | `dryRunDiff(parent, child, resolveFile, previewEncode, cached)` | answer | The operations with time ranges and changed fields, and the preview segments that render again (`cached` is the set of keys already made). |
 | `previewEdit(edl, previewEncode)` | edl | The edit with the preview encode (540 rows, libx264) in place of the final's. `previewEncode` is `render-an-edit`'s, so the budget has one owner. |
 | `previewSegments({editFile, cache, out, root, parentFile, versionOut})` | answer | Renders what is missing, joins, lays the sound, refuses a preview over 2 Mbps. |
+| `withSoundAddresses(graph, resolveFile)` | graph | The audio graph with each streamed file named by its sound-only address where the stream has one, so the sound of a camera recording is read without its picture. |
+| `refusedWhileMade(before, after)` | reason or null | Why a sound made between two `streamState` answers can not be kept: a caller's read budget was spent, or a recording failed, meanwhile. |
+| `stemIsHeard(file, row, seconds)` | boolean | Whether a stem holds sound where its placement plays (`playedSpan`). The answer is measured once and kept as `<stem>.heard.json`; a placement at volume 0 is silent on purpose. |
 | `loadPlayer` / `startPlayer` | state / server | Prepare the preview and plan for an edit; serve them. |
 
 ## What the page does not show
 
 - The caption layer is the rendered layer the edit names; when a caption changes, the layer is drawn again by its own renderer and the proxy is made again.
 - Narration plays at the level the edit's renderer gives it; the mastered loudness of the final is the final's own.
+
+## The sound is read as sound, and never kept from a read that did not arrive
+
+On Dec 11 2026 the preview of Ethos Part 3 broke in two ways:
+- It made the 61.3 s voice stem from camera recording C0221 through the recording's own address. That read 1,498,315,347 bytes of 4K picture for 7.5 MB of sound.
+- The label's budget ran out part way through the read. The renderer took the refusal for the end of the file, and the stem was kept as 19,686 bytes of digital silence. The next preview played the music and two effects with no voice, and its loudness check passed.
+
+Now these rules hold:
+- Each streamed file in the audio graph is read at its sound-only address (`<identity>/audio`) when the stream has one.
+- A stem or a whole sound is kept only when the stream refused no read while it was made (`refusedWhileMade`).
+- A stem is kept only when it holds sound where its placement plays (`stemIsHeard`).
+- Otherwise the preview is refused, naming the placement, and nothing is kept.
 - The preview is 540p. The final is rendered once, when the person accepts.
 
 ## How it was checked
