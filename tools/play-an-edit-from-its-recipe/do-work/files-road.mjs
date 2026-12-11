@@ -7,6 +7,8 @@
  *     tools:run of tool:your-files.
  *   - startStream(identities): live-namespace's files-stream.mjs, the seekable local address a renderer and a browser read a
  *     recording from by byte range; `address(identity)` is where one is read.
+ *   - soundAddress(address): where the stream serves a recording's sound alone (`<address>/audio`), for a reader of sound.
+ *   - streamState(address): what the stream has refused so far (callers whose read budget is spent, recordings it failed).
  *
  * NON-NEGOTIABLE INVARIANTS:
  * 1. A file larger than SMALL_BYTES is refused by readSmall: a recording is streamed, not read whole.
@@ -99,4 +101,48 @@ export async function startStream(identities, caller) {
   // The stream stays open for later versions: more recordings are named to it on its standard input.
   const admit = more => { if (more.length) child.stdin.write(`${JSON.stringify({ admit: more })}\n`); };
   return { address, stop, admit, alive: () => child.exitCode === null };
+}
+
+/** A stream address (`<base><identity>`), split; null for any other address. */
+const STREAM_ADDRESS = /^(http:\/\/127\.0\.0\.1:\d+\/(?:[^?]*\/)?)(1f:[0-9a-f]{64})$/;
+
+const sounds = new Map();
+/**
+ * Where a reader of sound reads a recording the stream serves: its sound-only address, `<address>/audio` (live-namespace
+ * audio-only.mjs: the sound track alone on the recording's own timeline, so seeking to a second reads about that much sound and
+ * none of the picture), when the stream holds a sound-only file of it; the address itself when it holds none (a file with no
+ * sample index, such as an mp3, is answered 422) or for an address that is not the stream's. A refused read (403, such as a spent
+ * read budget) is thrown with the stream's reason: the sound can not be read either way. Asked once per address.
+ * Why (Dec 11 2026): the preview of Ethos Part 3 made the 61.3 s voice stem of camera recording C0221 through the recording's
+ * own address and read 1,498,315,347 bytes of 4K picture for 7.5 MB of sound.
+ */
+export function soundAddress(address) {
+  if (!STREAM_ADDRESS.test(address)) return Promise.resolve(address);
+  if (!sounds.has(address)) {
+    sounds.set(address, (async () => {
+      const response = await fetch(`${address}/audio`, { headers: { range: 'bytes=0-0' } });
+      await response.arrayBuffer().catch(() => {});
+      if (response.status === 206 && String(response.headers.get('content-type')).startsWith('audio/')) return `${address}/audio`;
+      if (response.status === 403) throw new Error(`The Files stream refused the sound of ${address}: ${response.headers.get('x-files-refusal') ?? 'refused'}.`);
+      return address;
+    })());
+  }
+  return sounds.get(address);
+}
+
+/**
+ * What the stream of `address` has refused so far: `capped`, the callers whose read budget is spent (every read of theirs is
+ * refused from then on), and `failed`, how many recordings it could not read. A reader compares the state before and after its
+ * read, so a file made while a read was refused is never taken for the sound it was meant to hold.
+ */
+export async function streamState(address) {
+  const at = STREAM_ADDRESS.exec(address);
+  if (!at) return null;
+  const response = await fetch(`${at[1]}status`);
+  if (!response.ok) throw new Error(`The Files stream did not say its state: HTTP ${response.status}.`);
+  const status = await response.json();
+  return {
+    capped: Object.entries(status.callers ?? {}).filter(([, caller]) => caller.read_cap_reached).map(([who]) => who),
+    failed: Number(status.failed ?? 0),
+  };
 }
