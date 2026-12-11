@@ -171,14 +171,15 @@ test('a captions request drawn by the forward order is not drawn again for the r
     'record_made_from(os.path.join(req["out"], "overlay.mov"), tool="tool:render-a-motion-graphics-overlay", recipe=identity_of_bytes(text.encode()))\n' +
     'print(json.dumps({"result": {"id": req["spec"]["id"], "overlay": os.path.join(req["out"], "overlay.mov")}}))\n');
   const request = join(at, 'overlay-request.json');
-  const line = { id: 'cap', type: 'boxed_words', text: 'Do you swing hard', center_x: 540, times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2 };
+  const line = { id: 'cap', type: 'boxed_words', text: 'Do you swing hard', times: [0.1, 0.4, 0.8, 1.2], ends: [0.4, 0.8, 1.2, 1.6], out: 2 };
   writeFileSync(request, JSON.stringify({ assets: at, root: at, settings: {}, spec: { id: 'v25', duration_s: 7.5, events: [line] } }));
   const captions = { workshop: join(at, 'workshop'), request, request_identity: makeHashCodeHexFromBytes(readFileSync(request)) };
   const plans = [
     asked('try/captions', [{ op: 'replace-overlay', overlay: 0, captions, why: 'The hook words changed.' }], ['overlay 0']),
     asked('try/framing', [framing], ['span 03']),
   ];
-  const got = replayPlans({ base, plans, out: join(at, 'out') });
+  const geometryOf = () => ({ frame: { width: 1080, height: 1920 }, clips: [{ id: 'whole', at: 0, secs: 7.5, output: { x: 0, y: 0, w: 1080, h: 1920 } }] });
+  const got = replayPlans({ base, plans, out: join(at, 'out'), geometryOf });
   assert.equal(got.conflict, undefined, got.conflict);
   assert.equal(readFileSync(draws, 'utf8'), 'x', 'the renderer ran once for the two orders');
   assert.equal(got.edl.video_overlays[0].source_path, join(at, 'out/forward/overlay-0/drawn/overlay.mov'));
@@ -186,7 +187,7 @@ test('a captions request drawn by the forward order is not drawn again for the r
   assert.match(readFileSync(join(at, 'out/reverse/overlay-1/overlay-stdout.txt'), 'utf8'), /out\/reverse\/overlay-1\/drawn\/overlay\.mov/);
   // The captions are drawn inside the edit's safe zone, so a request is the same only when the zone is: with a zone plan the
   // forward order (captions before the zone) draws without it and the reverse order (zone first) draws within it, two requests.
-  const other = replayPlans({ base, plans: [asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }], ['field safe_zone']), ...plans], out: join(at, 'second') });
+  const other = replayPlans({ base, plans: [asked('try/zone', [{ op: 'set-edit-field', field: 'safe_zone', value: zone, why: 'Zone.' }], ['field safe_zone']), ...plans], out: join(at, 'second'), geometryOf });
   assert.equal(other.conflict, undefined, other.conflict);
   assert.equal(readFileSync(draws, 'utf8'), 'xxx', 'two requests that differ are two draws, each drawn once');
 });

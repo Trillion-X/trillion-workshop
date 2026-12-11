@@ -32,8 +32,17 @@ def run(request):
     return p.returncode, (json.loads(last) if last.startswith('{') else None), p
 
 
+def full_frame(duration_s, canvas):
+    """the geometry of a made-up cut of one clip that fills the frame (clip_geometry.py's shape)"""
+    w, h = canvas
+    return {'frame': {'width': w, 'height': h}, 'clips': [{'id': 'whole', 'at': 0, 'secs': duration_s, 'output': {'x': 0, 'y': 0, 'w': w, 'h': h}}]}
+
+
 def request(out, events, duration_s=2.0, canvas=(640, 360), **extra):
-    spec = {'id': 'made-up', 'duration_s': duration_s, 'canvas': list(canvas), 'events': events, **extra.pop('spec_extra', {})}
+    spec = {'id': 'made-up', 'duration_s': duration_s, 'canvas': list(canvas), 'events': events,
+            'geometry': full_frame(duration_s, canvas), **extra.pop('spec_extra', {})}
+    if spec['geometry'] is None:
+        del spec['geometry']
     return {'settings': LOOK, 'spec': spec, 'assets': EXAMPLE, 'out': out, **extra}
 
 
@@ -62,7 +71,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
     def test_boxed_words_light_the_said_words_and_group_by_the_rule(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two three four five', 'times': [0.2, 0.5, 0.8, 1.1, 1.4], 'out': 1.8,
                'size': 22, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10,
-               'center_x': 320, 'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+               'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
         with tempfile.TemporaryDirectory() as out:
             first = self.still(os.path.join(out, 'a'), [cap], 0.6)
             second = self.still(os.path.join(out, 'b'), [cap], 1.2)
@@ -82,7 +91,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
     def test_with_word_ends_each_group_leaves_after_its_last_word_ends_and_its_hold(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two.', 'times': [0.2, 0.4], 'ends': [0.35, 0.6], 'out': 1.9,
                'size': 22, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10,
-               'center_x': 320, 'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+               'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
         with tempfile.TemporaryDirectory() as out:
             up = self.still(os.path.join(out, 'a'), [cap], 0.8)
             gone = self.still(os.path.join(out, 'b'), [cap], 1.0)
@@ -92,7 +101,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
     def test_the_last_caption_stays_to_the_end_when_the_picture_runs_on_by_no_more_than_the_looks_caption_tail(self):
         def cap(name, text, times, ends):
             return {'type': 'boxed_words', 'id': name, 'text': text, 'times': times, 'ends': ends, 'out': 2.0, 'size': 22, 'fill': 'white',
-                    'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+                    'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'bottom': 300,
                     'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
         closing = cap('cap', 'one two.', [0.2, 0.4], [0.35, 0.6])
         with tempfile.TemporaryDirectory() as out:
@@ -109,7 +118,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
 
     def test_a_caption_held_to_the_end_is_on_the_last_frame_without_the_last_frame_check_refusing_it(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two.', 'times': [0.2, 0.4], 'ends': [0.35, 0.6], 'out': 2.0, 'size': 22,
-               'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'center_x': 320, 'bottom': 300,
+               'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10, 'bottom': 300,
                'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
         with tempfile.TemporaryDirectory() as out:
             held = run({**request(out, [cap], duration_s=2.0, spec_extra={'subtitles': False}), 'settings': {**LOOK, 'caption_tail': {'hold_to_end_s': 2}}})
@@ -119,7 +128,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
             self.assertIn('last overlay frame', p.stdout + p.stderr)
 
     def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
-        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'bottom': 300}
         with tempfile.TemporaryDirectory() as out:
             code, answer, p = run(request(out, [cap], stills=[0.5], spec_extra={'still_bg': 'none', 'still_format': 'png'}))
             self.assertNotEqual(code, 0)
@@ -134,7 +143,7 @@ class ChipsAndBoxedWords(unittest.TestCase):
 V30 = json.load(open(os.path.join(HERE, 'fixtures', 'v30-forehand-captions.json')))
 ZONE = V30['safe_zone']
 CAP = {'type': 'boxed_words', 'id': 'cap', 'size': 56, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 104, 'pad_x': 32,
-       'radius': 26, 'center_x': 540, 'bottom': 1050, 'group': {'max_words': 4, 'break_after': '.,?', 'hold_s': 0.25}}
+       'radius': 26, 'bottom': 1050, 'group': {'max_words': 4, 'break_after': '.,?', 'hold_s': 0.25}}
 
 
 class CaptionsInsideTheSafeZone(unittest.TestCase):
@@ -142,10 +151,12 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
     into boxes shown one after another, a box asked past the zone is moved inside it, a word that cannot fit stops the render by name,
     and the comma ending a box is left off when the caption asks (drop_ending_comma)."""
 
-    def video(self, out, events, zone=ZONE, duration_s=2.0, canvas=(1080, 1920)):
+    def video(self, out, events, zone=ZONE, duration_s=2.0, canvas=(1080, 1920), geometry=False):
         extra = {'subtitles': False, 'encode': ['-c:v', 'qtrle', '-pix_fmt', 'argb']}
         if zone is not None:
             extra['safe_zone'] = zone
+        if geometry is not False:
+            extra['geometry'] = geometry
         return run(request(out, events, duration_s=duration_s, canvas=canvas, spec_extra=extra))
 
     def boxes(self, answer):
@@ -166,6 +177,63 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
         self.assertGreaterEqual(len(boxes), 105, 'every lit step of every v30 caption is a placed box')
         self.assertInside(boxes)
 
+    def test_every_box_is_centred_on_the_canvas_whatever_centre_a_request_still_carries(self):
+        # Jibran, Dec 11 2026: "the captsion are shfited toteh left AGin THE SAME AMOUTN". Ethos's caption style typed center_x 476, and
+        # the renderer drew every box at it: 64 px (5.9% of 1080) left of centre on every video. The centre is the canvas's, never an input.
+        text = 'I am gonna literally try to feel like this at contact'
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(out, [{**CAP, 'center_x': 476, 'text': text, 'times': [0.1 * k for k in range(1, 12)], 'out': 1.8}])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            boxes = self.boxes(answer)
+        self.assertGreaterEqual(len(boxes), 11)
+        for box in boxes:
+            x0, _, x1, _ = box['box']
+            self.assertLessEqual(abs((x0 + x1) / 2 - 540), 1, f"{box['id']} at {box['box']} is centred at {(x0 + x1) / 2}, not 540")
+
+    def test_a_box_wider_than_the_room_right_of_centre_is_broken_never_pushed_left(self):
+        # the zone is 120..780: 420 px left of centre, 240 px right; a box 500 px wide centred at 540 would reach 790 and be pushed left
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(out, [{**CAP, 'text': 'most effortless forehands', 'times': [0.2, 0.5, 0.8], 'ends': [0.5, 0.8, 1.1], 'out': 1.5}])
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            boxes = self.boxes(answer)
+        self.assertInside(boxes)
+        for box in boxes:
+            x0, _, x1, _ = box['box']
+            self.assertLessEqual(x1 - x0, 2 * (780 - 540) + 1, f"{box['id']} is wider than a centred box may be")
+            self.assertLessEqual(abs((x0 + x1) / 2 - 540), 1, f"{box['id']} at {box['box']} was pushed off centre")
+
+    def test_on_a_shot_fitted_with_bars_the_caption_goes_into_a_bar_and_on_a_filled_shot_it_stays(self):
+        # Jibran, Dec 11 2026: "once u p ut i thoriital and had thhose bars and had teh space to mvoe the captiosn there then do it
+        # otherwise its blocksings whas the viewing area". Part 3's wide shot: the picture lands at y 656..1264 of 1920.
+        def cut(band):
+            return {'frame': {'width': 1080, 'height': 1920}, 'clips': [
+                {'id': 'filled', 'at': 0, 'secs': 1.0, 'output': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920}},
+                {'id': 'fitted', 'at': 1.0, 'secs': 1.0, 'output': {'x': 0, 'y': band[0], 'w': 1080, 'h': band[1] - band[0]}}]}
+        caps = [{**CAP, 'id': 'a', 'text': 'on the fill.', 'times': [0.1, 0.3, 0.5], 'ends': [0.3, 0.5, 0.7], 'out': 0.9},
+                {**CAP, 'id': 'b', 'text': 'over the bars.', 'times': [1.1, 1.3, 1.5], 'ends': [1.3, 1.5, 1.7], 'out': 1.9}]
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = self.video(os.path.join(out, 'wide'), caps, geometry=cut((656.3, 1263.7)))
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            wide = self.boxes(answer)
+            code, answer, p = self.video(os.path.join(out, 'high'), caps, geometry=cut((288, 700)))
+            self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
+            high = self.boxes(answer)
+        for boxes in (wide, high):
+            self.assertInside(boxes)
+            filled = [b['box'] for b in boxes if b['id'].startswith('a-')]
+            self.assertTrue(filled and all(b[3] == CAP['bottom'] for b in filled), f'on the filled shot the caption keeps its bottom: {filled}')
+        upper = [b['box'] for b in wide if b['id'].startswith('b-')]
+        self.assertTrue(upper and all(b[3] <= 656.3 and b[1] >= ZONE['y0'] for b in upper), f'the lower bar is below the zone, so the upper bar: {upper}')
+        self.assertTrue(all(abs((b[1] + b[3]) / 2 - (ZONE['y0'] + 656.3) / 2) <= 1 for b in upper), 'centred in the bar inside the zone')
+        lower = [b['box'] for b in high if b['id'].startswith('b-')]
+        self.assertTrue(lower and all(b[1] >= 700 and b[3] <= ZONE['y1'] for b in lower), f'the lower bar has room: {lower}')
+
+    def test_a_caption_without_the_cuts_geometry_stops_by_name(self):
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, _ = self.video(out, [{**CAP, 'text': 'the ball', 'times': [0.2, 0.4], 'out': 1.0}], geometry=None)
+        self.assertNotEqual(code, 0)
+        self.assertIn('needs spec.geometry', answer['error'])
+
     def test_a_box_asked_past_the_zone_is_moved_just_inside_it(self):
         with tempfile.TemporaryDirectory() as out:
             code, answer, p = self.video(out, [{**CAP, 'text': 'powerful forehands.', 'times': [0.2, 0.5], 'ends': [0.5, 0.8], 'out': 1.5, 'bottom': 1400}])
@@ -177,12 +245,12 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
     def test_a_group_too_wide_for_the_zone_becomes_two_boxes_each_inside_from_its_first_words_time(self):
         text = 'whippy looking effect everywhere'
         with tempfile.TemporaryDirectory() as out:
-            code, answer, p = self.video(out, [{**CAP, 'size': 90, 'height': 150, 'text': text, 'times': [0.2, 0.5, 0.8, 1.1], 'ends': [0.5, 0.8, 1.1, 1.4], 'out': 1.8}])
+            code, answer, p = self.video(out, [{**CAP, 'size': 70, 'height': 120, 'text': text, 'times': [0.2, 0.5, 0.8, 1.1], 'ends': [0.5, 0.8, 1.1, 1.4], 'out': 1.8}])
             self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
             boxes = self.boxes(answer)
         self.assertInside(boxes)
         firsts = {b['id'].rsplit('-', 1)[0]: b['t0'] for b in reversed(boxes)}
-        self.assertGreaterEqual(len(firsts), 2, f'one group of four words at size 90 is broken into boxes: {sorted(firsts)}')
+        self.assertGreaterEqual(len(firsts), 2, f'one group of four words at size 70 is broken into boxes: {sorted(firsts)}')
         self.assertIn(firsts['cap-1'], (0.5, 0.8, 1.1), 'the second box opens at its own first word')
 
     def test_a_long_word_or_a_zone_narrower_than_one_word_stops_by_name(self):
@@ -233,7 +301,7 @@ class CaptionsInsideTheSafeZone(unittest.TestCase):
 
     def test_a_zone_in_another_frame_is_scaled_to_the_canvas(self):
         with tempfile.TemporaryDirectory() as out:
-            code, answer, p = self.video(out, [{**CAP, 'size': 28, 'height': 52, 'pad_x': 16, 'center_x': 270, 'bottom': 700, 'text': 'powerful forehands.',
+            code, answer, p = self.video(out, [{**CAP, 'size': 28, 'height': 52, 'pad_x': 16, 'bottom': 700, 'text': 'powerful forehands.',
                                                 'times': [0.2, 0.5], 'out': 1.5}], canvas=(540, 960))
             self.assertEqual(code, 0, p.stdout[-600:] + p.stderr[-600:])
             box = self.boxes(answer)[0]['box']

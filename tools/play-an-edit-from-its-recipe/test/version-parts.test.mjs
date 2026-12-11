@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { overlayOfEdit, wordsOfEdit } from '../do-work/version-parts.mjs';
+import { compositeOfVersion, overlayOfEdit, wordsOfEdit } from '../do-work/version-parts.mjs';
 
 const hearing = words => (source, out) => writeFileSync(out, JSON.stringify({ source, words: words.map(([text, start, end]) => ({ text, start, end, start_heard: start })) }));
 
@@ -42,7 +43,54 @@ test('the layer the edit names is handed with its timeline and the spec of the r
   assert.equal(made.overlay_timeline, join(drawn, 'timeline.json'));
   assert.deepEqual(JSON.parse(readFileSync(made.overlay_spec, 'utf8')), spec);
   assert.ok(existsSync(join(folder, 'v.overlay-request.json')), 'the request is kept with the preview, so the layer can be drawn again');
-  assert.deepEqual(overlayOfEdit({ video_overlays: [{ source_path: 'assets/held.mov' }] }, join(folder, 'w.overlay-spec.json')), {});
+  assert.match(overlayOfEdit({ video_overlays: [{ source_path: 'assets/held.mov' }] }, join(folder, 'w.overlay-spec.json')).overlay_not_made,
+    /assets\/held.mov is named by a Files name and the version holds no caption request/, 'a layer the checks cannot see is named, never skipped');
+});
+
+// a version's caption request as the keeper saves it: drawn into a folder named caption-layer, for a 1080x1920 cut of 2 s at 30 fps
+const ENCODE = { width: 1080, height: 1920, fps: '30/1' };
+const savedRequest = (duration_s = 2) => ({ settings: { look: 'x' }, out: '/run/scratch/caption-layer',
+  spec: { canvas: [1080, 1920], duration_s, events: [{ type: 'boxed_words', out: duration_s }] } });
+const captionEdit = (...more) => ({ encode: ENCODE, video_overlays: [{ source_path: 'caption-layer/overlay.mov', start: 0, end: 2 }, ...more] });
+
+test('a caption layer named by a Files name is drawn from the version\'s caption request beside the preview, so the checks measure it', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'version-parts-'));
+  const saved = savedRequest();
+  const geometry = { frame: { width: 1080, height: 1920 }, clips: [] };
+  let asked = null;
+  const made = overlayOfEdit(captionEdit(), join(folder, 'v.overlay-spec.json'), req => {
+    asked = req; writeFileSync(join(req.out, 'overlay.mov'), 'c'); writeFileSync(join(req.out, 'timeline.json'), '{}');
+  }, saved, geometry);
+  const drawn = join(folder, 'v.overlay-drawn');
+  assert.equal(asked.out, drawn);
+  assert.deepEqual(asked.spec, { ...saved.spec, geometry, geometry_at_s: 0 });
+  assert.deepEqual(JSON.parse(readFileSync(made.overlay_spec, 'utf8')), asked.spec, 'the checks read the spec the layer was drawn with, its geometry too');
+  assert.deepEqual([made.overlay, made.overlay_timeline, made.overlay_drawn_again], [join(drawn, 'overlay.mov'), join(drawn, 'timeline.json'), true]);
+});
+
+test('the caption layer is the one its request draws, whatever graphic is laid beside it, before or after it', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'version-parts-'));
+  const ring = { source_path: 'assets/kept/dec04-arm-start-ring-overlay.mov', start: 0, end: 2 };
+  for (const [name, edit] of [['after', captionEdit(ring)], ['before', { encode: ENCODE, video_overlays: [ring, ...captionEdit().video_overlays] }]]) {
+    let asked = null;
+    const made = overlayOfEdit(edit, join(folder, `${name}.overlay-spec.json`), req => { asked = req; writeFileSync(join(req.out, 'overlay.mov'), 'c'); }, savedRequest());
+    assert.equal(asked.out, join(folder, `${name}.overlay-drawn`), `${name}: the captions are drawn`);
+    assert.equal(made.overlay, join(folder, `${name}.overlay-drawn`, 'overlay.mov'));
+  }
+  const none = overlayOfEdit({ encode: ENCODE, video_overlays: [ring] }, join(folder, 'none.overlay-spec.json'), () => assert.fail('nothing to draw'), savedRequest());
+  assert.match(none.overlay_not_made, /no overlay of the edit is the layer its caption request draws/);
+});
+
+test('a caption request a little longer than its layer is fitted to it; one longer by more than a frame a second is named not made', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'version-parts-'));
+  let asked = null;
+  // inside-out, Dec 11 2026: the request said 19 s for an 18.5 s layer (0.5 s, under the 0.617 s one frame a second allows at 30 fps)
+  const edit = { encode: ENCODE, video_overlays: [{ source_path: 'caption-layer/overlay.mov', start: 0, end: 18.5 }] };
+  overlayOfEdit(edit, join(folder, 'a.overlay-spec.json'), req => { asked = req; writeFileSync(join(req.out, 'overlay.mov'), 'c'); }, savedRequest(19));
+  assert.equal(asked.spec.duration_s, 18.5);
+  assert.equal(asked.spec.events[0].out, 18.5, 'each caption ends inside the layer');
+  const far = overlayOfEdit(edit, join(folder, 'b.overlay-spec.json'), () => assert.fail('not drawn'), savedRequest(20));
+  assert.match(far.overlay_not_made, /lasts 20 s, its layer 18.5 s: more than one frame per second/);
 });
 
 test('a layer whose file is gone is drawn again from the request kept with the preview', () => {
@@ -56,19 +104,31 @@ test('a layer whose file is gone is drawn again from the request kept with the p
   assert.equal(made.overlay_drawn_again, true);
 });
 
-test('the version\'s own saved request is read before any path on disk, and draws the layer into the folder the edit names', () => {
-  const { folder, drawn, edit } = layerFolder();
-  const saved = { settings: { look: 'x' }, spec: { events: [{ type: 'boxed_words' }] } };
-  writeFileSync(join(folder, 'overlay-0', 'overlay-request.json'), JSON.stringify({ out: drawn, spec: { events: [{ type: 'other' }] } }));
-  let asked = null;
-  const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'), req => { asked = req; writeFileSync(join(drawn, 'overlay.mov'), 'z'); }, saved);
-  assert.deepEqual(asked, { assets: drawn, settings: saved.settings, spec: saved.spec, out: drawn }, 'the request on disk beside the layer is not used when the version holds one');
-  assert.deepEqual(JSON.parse(readFileSync(made.overlay_spec, 'utf8')), saved.spec);
-});
-
 test('a layer with no file and no kept request is named not made, with the reason, never skipped silently', () => {
   const { folder, edit } = layerFolder();
   const made = overlayOfEdit(edit, join(folder, 'v.overlay-spec.json'));
   assert.match(made.overlay_not_made, /no request that drew it is kept/);
   assert.equal(made.overlay, undefined);
+});
+
+test('the picture a check measures is the flat with every layer burned in, made once by its recipe identity and never written over', { timeout: 120000 }, () => {
+  const folder = mkdtempSync(join(tmpdir(), 'version-composite-'));
+  const flat = join(folder, 'flat.mp4'), layer = join(folder, 'layer.webm');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=108x192:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', flat]);
+  // a caption layer drawn at another size than the flat: a white box over its left half, clear elsewhere
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black@0.0:s=304x540:r=30:d=1,format=rgba[b];color=white:s=152x100:r=30:d=1,format=rgba[w];[b][w]overlay=0:200',
+    '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', layer]);
+  const plan = { width: 1080, height: 1920, seconds: 2, overlays: [{ media: '/m/a', start: 0.5 }], images: [] };
+  const identityOf = file => `1f:${readFileSync(file).length.toString(16).padStart(64, '0')}`;
+  const out = join(folder, 'checks');
+  const made = compositeOfVersion({ flat, flatIdentity: '1f:' + 'f'.repeat(64), plan, media: id => (id === '/m/a' ? layer : null), out, identityOf });
+  assert.ok(made.file.startsWith(join(out, 'composite-1f-')));
+  const pixel = (at, x, y) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(at), '-i', made.file, '-frames:v', '1', '-vf', `format=gray,crop=2:2:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])[0];
+  assert.ok(pixel(1.0, 20, 88) > 200, 'the layer is burned in where it is drawn, scaled to the flat');
+  assert.ok(pixel(1.0, 90, 88) < 40, 'and the picture shows elsewhere');
+  assert.ok(pixel(0.2, 20, 88) < 40, 'before its start the layer is not there');
+  const kept = statSync(made.file);
+  const again = compositeOfVersion({ flat, flatIdentity: '1f:' + 'f'.repeat(64), plan, media: () => layer, out, identityOf });
+  assert.equal(again.file, made.file);
+  assert.equal(statSync(again.file).mtimeMs, kept.mtimeMs, 'never written over');
 });

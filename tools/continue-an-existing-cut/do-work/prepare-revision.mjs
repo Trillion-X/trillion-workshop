@@ -362,9 +362,11 @@ function overlayAt(rows, name, index) {
 
 /**
  * Draw the captions again with the installed overlay renderer (render-a-motion-graphics-overlay) from a pinned request:
- * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds only the edit's
- * safe_zone, as spec.safe_zone, so every caption box is placed inside it. Before drawing, every boxed_words caption must be centred
- * on the canvas, say as many words as it times, and end inside the cut.
+ * {assets, root, settings, spec}. The renderer, the look and the caption style are the project's own; this adds the edit's
+ * safe_zone, as spec.safe_zone, so every caption box is placed inside it, and the edit's clip geometry as it stands at this operation,
+ * as spec.geometry (with geometry_at_s, where the layer starts on the cut), so each box is placed by the framing of the shot under it:
+ * centred on the canvas always, and in a bar on a shot fitted with bars. Before drawing, every boxed_words caption must say as many
+ * words as it times and end inside the cut.
  */
 /** A span's length in seconds: its frames at the edit's rate, else its duration, else out minus in. */
 function lengthOfSpan(segment, rate) {
@@ -381,13 +383,11 @@ function drawCaptions(edl, captions, index, context, part = null) {
   const request = pinnedFile(captions.request, captions.request_identity, `${label}.request`);
   const asked = JSON.parse(readFileSync(request.path, 'utf8'));
   if (!object(asked) || !object(asked.spec) || !Array.isArray(asked.spec.events)) refuse(`${label}.request must be an overlay request with spec.events.`);
-  const width = edl.encode?.width, length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
-  if (!finite(width) || width <= 0) refuse(`${label}: the edit has no encode.width to measure the centring against.`);
+  const length = timelineOfEdit(edl).length_s, rate = declaredFramesPerSecond(edl.encode) ?? 30;
   const lines = asked.spec.events.filter(event => event?.type === 'boxed_words');
   if (!lines.length) refuse(`${label}.request.spec has no boxed_words caption.`);
   for (const line of lines) {
     const words = typeof line.text === 'string' ? line.text.trim().split(/\s+/).length : -1;
-    if (line.center_x !== width / 2) refuse(`${label}: caption ${line.id ?? '?'} is centred at ${line.center_x}, not the canvas centre ${width / 2}.`);
     if (!Array.isArray(line.times) || !Array.isArray(line.ends) || line.times.length !== words || line.ends.length !== words) refuse(`${label}: caption ${line.id ?? '?'} must time each of its words (times and ends).`);
     // A partial overlay (add-overlay) plays from part.start, so its captions end inside what is left of the cut after it.
     const room = length - (part?.start ?? 0);
@@ -406,7 +406,8 @@ function drawCaptions(edl, captions, index, context, part = null) {
   if (context.dryRun) return { overlay: { path: `(drawn by ops[${index}].captions)`, identity: null }, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, drawn: null } };
   const folder = join(context.out, `overlay-${index}`);
   mkdirSync(folder, { recursive: true });
-  const sent = { ...asked, spec, out: join(folder, 'drawn') };
+  const geometry = (context.geometryOf ?? clipGeometryOf(context.resolveFile, label))(edl, join(folder, 'geometry.json'));
+  const sent = { ...asked, spec: { ...spec, geometry, geometry_at_s: part?.start ?? 0 }, out: join(folder, 'drawn') };
   // A request drawn already in this batch's other order (context.drawings: the replay of plans applies them in both orders) is not
   // drawn again: its folder is copied (cloned where the disk can) and the paths in what the renderer answered name the new folder.
   // The renderer is named by its identity beside the request, so another renderer or another request draws afresh.
@@ -431,6 +432,23 @@ function drawCaptions(edl, captions, index, context, part = null) {
   if (!earlier) context.drawings?.set(drawingKey, { folder, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' });
   if (!readMadeFrom(overlay.path, overlay.identity)) refuse(`${label}: the overlay renderer left no made-from record beside ${overlay.path}.`);
   return { overlay, receipt: { request: { file: request.path, identity: request.identity }, renderer: { file: renderer, identity: identityOfFile(renderer) }, result: answer.result, drawn: overlay } };
+}
+
+const CLIP_GEOMETRY = fileURLToPath(new URL('../../assemble-a-plan-into-a-cut/do-work/clip_geometry.py', import.meta.url));
+/**
+ * The reader of an edit's clip geometry (clip_geometry.py, the cutter's one reading of where each clip's picture lands in the frame), its
+ * sources read where `resolveFile` finds them; it writes the geometry to `out` and answers it.
+ */
+function clipGeometryOf(resolveFile, label) {
+  return (edl, out) => {
+    if (!resolveFile) refuse(`${label}: the captions are placed by the edit's clip geometry, and no reader of the edit's files was given.`);
+    const addressed = `${out}.edit.json`;
+    writeFileSync(addressed, JSON.stringify(withAddresses(edl, resolveFile)));
+    const ran = spawnSync('python3', ['-I', CLIP_GEOMETRY, addressed], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (ran.status !== 0) refuse(`${label}: the edit's clip geometry could not be read: ${(ran.stderr ?? '').trim().split('\n').at(-1)}`);
+    writeFileSync(out, ran.stdout);
+    return JSON.parse(ran.stdout);
+  };
 }
 
 const SWING_CONTACT = fileURLToPath(new URL('../../track-and-compare-movement/do-work/swing_contact.py', import.meta.url));
@@ -1408,7 +1426,7 @@ export function refuseUnrecordedSources(baseEdl, edl, resolveFile, held = filesH
  * would do: its changes and the diff from the prior edit (dryRunDiff: each operation's time range, the fields that differ, and
  * which preview segments would render again). A batch that changes nothing answers an empty diff.
  */
-export function continueByOperations({ operationsFile, out, measureContact: measured, dryRun = false, heldInFiles = filesHoldsHere }) {
+export function continueByOperations({ operationsFile, out, measureContact: measured, geometryOf, dryRun = false, heldInFiles = filesHoldsHere }) {
   absoluteFile(operationsFile, 'the operations file');
   absoluteFile(out, 'the output folder');
   const receiptPath = join(out, 'operations-applied.json');
@@ -1442,7 +1460,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const baseEdl = JSON.parse(baseBytes.toString('utf8')), outExisted = existsSync(out);
   let applied, room_relaid, asked, speech_removed;
   try {
-    applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}) });
+    applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
     asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });

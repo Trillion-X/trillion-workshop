@@ -41,7 +41,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { SIDECAR, recordMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
+import { compositeOfVersion, geometryOfEdit, overlayOfEdit, wordsOfEdit } from './version-parts.mjs';
 import { previewEncode } from '../../media-composition/do-work/render-an-edit.mjs';
 import { readSmall, readSmallFromStream, startStream } from './files-road.mjs';
 import { EDIT_PATH, askDatabase, readHead } from './head.mjs';
@@ -49,7 +49,7 @@ import { evictToBudget, touchPlayed } from './cache-budget.mjs';
 import { listenForRows } from './row-listener.mjs';
 import { workflowExporter } from './exporter.mjs';
 import { previewSegments } from './preview-segments.mjs';
-import { cacheFileOf, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
+import { cacheFileOf, captionLayerOf, captionSpecForLayer, dryRunDiff, mediaOf, namedFiles, pathResolver, playPlan, previewEdit, segmentKeys } from './recipe.mjs';
 import { FFMPEG } from '../../content-identity/read-data/ffmpeg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -97,20 +97,21 @@ function playableOverlay(source, cache, identity) {
   return { path: proxy, made: true };
 }
 
-/** A version can name its single caption layer by its saved text recipe instead of keeping a rendered movie. */
-async function savedCaptionPreview({ cache, caption, encode, overlay, draw }) {
-  const { settings, spec } = JSON.parse((await caption.read()).toString('utf8'));
-  if (!settings || !Array.isArray(spec?.events) || spec.events.length === 0 ||
-      spec.events.some(event => event?.type !== 'boxed_words')) {
+/**
+ * A version can name its caption layer by its saved text recipe instead of keeping a rendered movie (captionLayerOf: whatever other
+ * overlays it holds). The layer is drawn with the version's clip geometry (`geometry`, clip_geometry.py's {frame, clips}), so each caption
+ * box is placed by the framing of the shot under it (render-a-motion-graphics-overlay boxed_words), and with its length fitted to the
+ * layer (captionSpecForLayer); the preview is kept under the caption recipe, that geometry and that length together.
+ */
+async function savedCaptionPreview({ cache, caption, recipe, encode, overlay, draw, geometry }) {
+  const { settings } = recipe;
+  if (!settings || !Array.isArray(recipe.spec?.events) || recipe.spec.events.length === 0 ||
+      recipe.spec.events.some(event => event?.type !== 'boxed_words')) {
     refuse('The saved caption recipe needs inline settings and timed boxed words.');
   }
-  if (spec.canvas?.[0] !== encode.width || spec.canvas?.[1] !== encode.height ||
-      !Number.isFinite(spec.duration_s) || spec.duration_s <= 0 ||
-      !Number.isFinite(overlay.start) || !Number.isFinite(overlay.end) ||
-      Math.abs(spec.duration_s - (overlay.end - overlay.start)) > 0.05) {
-    refuse('The saved caption recipe does not match the size and time of its layer.');
-  }
-  const file = join(cache, `caption-preview-v1-${hexOf(caption.identity)}.webm`);
+  const spec = captionSpecForLayer(recipe.spec, overlay, encode);
+  const placed = makeHashCodeHexFromBytes(Buffer.from(JSON.stringify({ geometry, length: spec.duration_s }))).slice(3, 19);
+  const file = join(cache, `caption-preview-v2-${hexOf(caption.identity)}-${placed}.webm`);
   if (existsSync(file)) return { path: file, made: false };
   if (captionDraws.has(file)) { await captionDraws.get(file); return { path: file, made: false }; }
 
@@ -119,7 +120,7 @@ async function savedCaptionPreview({ cache, caption, encode, overlay, draw }) {
     try {
       const { height } = previewEncode(encode.width, encode.height);
       await draw({ assets: out, out, settings, spec: {
-        id: spec.id, canvas: spec.canvas, duration_s: spec.duration_s, safe_zone: spec.safe_zone, events: spec.events,
+        id: spec.id, canvas: spec.canvas, duration_s: spec.duration_s, safe_zone: spec.safe_zone, events: spec.events, geometry, geometry_at_s: overlay.start,
         subtitles: false, encode: ['-vf', `scale=-2:${height}`, ...alphaPreviewEncoding, '-f', 'webm'],
       } });
       const produced = join(out, 'overlay.mov');
@@ -236,7 +237,7 @@ export async function openVersion({ database, piece, ref, cache, filesCaller }, 
   await keepOnce(editFile, head.editIdentity, readSmall);
   const edit = JSON.parse(readFileSync(editFile, 'utf8'));
   const names = [...allStrings(edit), ...tableNames(edit)];
-  if (edit.video_overlays?.length === 1) names.push(CAPTION_REQUEST_PATH);
+  if (edit.video_overlays?.length) names.push(CAPTION_REQUEST_PATH);
   head.files = head.readFiles ? await head.readFiles(names) : head.files ?? {};
   const held = [...new Set([head.editIdentity, head.parentEditIdentity, ...Object.values(head.files)].filter(value => typeof value === 'string' && IDENTITY.test(value)))];
   stream = held.length ? await reads.startStream(held, label) : null;
@@ -306,6 +307,8 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
   const localOnly = [];
   const layerAddress = new Map();
   let captionProxiesMade = 0;
+  const captionRecipe = caption ? JSON.parse((await caption.read()).toString('utf8')) : null;
+  const captionLayer = captionRecipe ? captionLayerOf(edit, captionRecipe) : null;
   for (const item of mediaOf(edit, resolveFile)) {
     const overlay = (edit.video_overlays ?? []).find(row => row.source_path === item.name);
     const identity = resolveFile.identityOf(item.name);
@@ -313,8 +316,9 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
     if (item.path) {
       if (!identity) localOnly.push({ name: item.name });
       served = overlay ? playableOverlay(item.path, cache, identity) : { path: item.path, made: false };
-    } else if (caption && overlay && edit.video_overlays.length === 1 && extname(item.name) === '.mov') {
-      served = await savedCaptionPreview({ cache, caption, encode: edit.encode, overlay, draw: reads.drawCaption ?? drawCaptionOverlay });
+    } else if (captionLayer && overlay === captionLayer) {
+      const geometry = (reads.geometryOfEdit ?? geometryOfEdit)(edit, resolveFile, join(cache, `geometry-${hexOf(head.head)}.json`));
+      served = await savedCaptionPreview({ cache, caption, recipe: captionRecipe, encode: edit.encode, overlay, draw: reads.drawCaption ?? drawCaptionOverlay, geometry });
     } else {
       localOnly.push({ name: item.name, missing: true });
       continue;
@@ -364,7 +368,7 @@ export async function loadHead(request, reads = { readHead, readSmall, readSmall
  * preview the page plays for that version, kept only in the cache under its recipe key, never handed in and never kept in
  * Files, and made again from the recipe when the cache has let it go. `ref` is a version id (or a ref name, read at its head).
  */
-export async function previewOfVersion({ database, piece, ref, cache, filesCaller }, reads) {
+export async function previewOfVersion({ database, piece, ref, cache, filesCaller, checksOut = null }, reads) {
   mkdirSync(cache, { recursive: true });
   const state = await loadHead({ database, piece, ref, cache, filesCaller }, reads);
   try {
@@ -400,10 +404,27 @@ export async function previewOfVersion({ database, piece, ref, cache, filesCalle
     // the caption layer's own recipe, as the version holds it (caption-request.json), is read before any path on disk
     let versionRequest = null;
     if (state.recipe.caption) { try { versionRequest = JSON.parse((await state.recipe.caption.read()).toString('utf8')); } catch { versionRequest = null; } }
-    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest));
+    Object.assign(parts, overlayOfEdit(state.recipe.edit, `${state.preview}.overlay-spec.json`, undefined, versionRequest, parts.geometry ? JSON.parse(readFileSync(parts.geometry, 'utf8')) : null));
+    // For a checks run (checksOut, its own folder): the picture the checks measure is the flat with every layer the page lays over it burned
+    // in (version-parts.mjs compositeOfVersion), made once there under its recipe's identity; the flat in the shared cache is named beside it.
+    let measured = { preview: state.preview, identity, bytes: bytes.length };
+    if (checksOut) {
+      const held = new Map();
+      for (const name of [...(state.recipe.edit.video_overlays ?? []).map(row => row.source_path), ...(state.recipe.edit.image_overlays ?? []).map(row => row.image_path)]) {
+        const at = typeof name === 'string' ? state.recipe.resolveFile(name) : null;
+        const kept = typeof name === 'string' ? state.recipe.resolveFile.identityOf?.(name) : null;
+        if (at && kept) held.set(at, kept);
+      }
+      const media = id => (/^https?:\/\//.test(id) ? id : state.files.get(id.replace(/^\/m\//, '')) ?? null);
+      const identityOf = file => held.get(file) ?? makeHashCodeHexFromBytes(readFileSync(file));
+      const made = compositeOfVersion({ flat: state.preview, flatIdentity: identity, plan: state.plan, media, out: resolve(checksOut), identityOf });
+      recordMadeFrom(made.file, { tool: 'tool:play-an-edit-from-its-recipe', recipe: state.head, inputs: [{ identity }, { identity: state.plan.edit_identity }], output: made.identity,
+        piece: state.plan.piece, ref: state.plan.ref, version: state.head });
+      measured = { preview: made.file, identity: made.identity, bytes: statSync(made.file).size, flat: { preview: state.preview, identity, bytes: bytes.length } };
+    }
     return {
       parts, parts_not_made: partsNotMade,
-      preview: state.preview, identity, bytes: bytes.length,
+      ...measured,
       piece: state.plan.piece, ref: state.plan.ref, version: state.head, generation: state.plan.generation,
       seconds: Math.round(state.plan.seconds * 1000) / 1000, local_only: state.plan.local_only, prepared: state.plan.prepared,
       timing_ms: state.plan.timing_ms,
@@ -748,7 +769,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false]');
+    for (const name of ['piece', 'database', 'cache']) if (!args.get(name)) refuse('usage: play-an-edit.mjs --piece PIECE --database DB --cache DIR [--ref main|VERSION_ID] [--port N] [--budget-mb N] [--serve false [--checks-out DIR]]');
     const serve = args.get('serve') ?? 'true';
     const filesCaller = args.get('files-caller');
     for (const label of String(filesCaller ?? '').split(',').map(item => item.trim()).filter(Boolean)) {
@@ -756,7 +777,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     if (!['true', 'false'].includes(serve)) refuse('--serve is true (the player, the default) or false (make the version\'s preview, answer its file and stop).');
     if (serve === 'false') {
-      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller: labelOfPiece(args.get('piece'), filesCaller) });
+      const checksOut = args.get('checks-out');
+      const made = await previewOfVersion({ database: args.get('database'), piece: args.get('piece'), ref: args.get('ref') ?? 'main', cache: resolve(args.get('cache')), filesCaller: labelOfPiece(args.get('piece'), filesCaller), checksOut });
       process.stdout.write(`${JSON.stringify({ result: made })}\n`);
       process.exit(0);
     }
