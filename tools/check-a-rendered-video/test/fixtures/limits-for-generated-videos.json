@@ -1147,5 +1147,12 @@
     "min_run_s": 0.2,
     "bleed_area_frac": 0.3,
     "match_rms_max": 40
+  },
+  "caption_centering": {
+    "_why": "The person's correction, Dec 10 2026, 5:17 PM CST: the captions were shifted left and not centered. A caption meant to be centred has the middle of its drawn box at half the frame width (grade_rule:boxed-video-captions-stay-centered-in-the-frame).",
+    "types": ["boxed_words"],
+    "alpha_threshold": 230,
+    "tolerance_px": 1,
+    "row_pad_px": 4
   }
 }
