@@ -36,7 +36,7 @@
   .stage.checking .cue { display: block; animation: breathe 2s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: .35; } }
   .under { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .name { font-size: 14px; font-weight: 550; line-height: 1.35; text-wrap: balance; padding-top: 2px; }
+  .name { margin: 0; font-size: 14px; font-weight: 550; line-height: 1.35; text-wrap: balance; padding-top: 2px; }
   .under .act { width: 28px; height: 28px; margin-top: -4px; }
   .under .icon { width: 18px; height: 18px; }
 
@@ -77,11 +77,11 @@
 </style>
 </head>
 <body>
-<main id="home" hidden>
+<main id="home" data-screen="app" hidden>
   <h1 class="unseen">Videos</h1>
   <div id="stages"></div>
 </main>
-<main id="full" hidden>
+<main id="full" data-screen="app" hidden>
   <header class="top">
     <a class="act" href="/" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="title"></h1>
@@ -96,7 +96,7 @@
 <template id="tile">
   <li class="piece">
     <a class="tile"><video muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="cue" aria-hidden="true"></span></a>
-    <div class="under"><span class="name"></span></div>
+    <div class="under"><h2 class="name"></h2></div>
   </li>
 </template>
 <template id="export">
