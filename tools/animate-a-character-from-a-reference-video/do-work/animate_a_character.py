@@ -521,13 +521,19 @@ def check_mask_inside_window(mask, frame_index, window):
         raise Refusal(f"person mask frame {frame_index} extends outside its planned crop")
 
 
-def composite_character(frame, generated, mask, window, feather, background_mode):
+def composite_character(frame, generated, mask, window, feather, background_mode, source_foreground=None):
     """Blend only generated pixels onto the chosen canvas, preserving the original frame grid."""
-    from PIL import Image, ImageFilter
+    from PIL import Image, ImageChops, ImageFilter
     x, y, w, h = window
     canvas = background_canvas(frame, background_mode)
     patch = generated.resize((w, h), Image.LANCZOS)
     alpha = mask.resize((w, h), Image.BILINEAR).filter(ImageFilter.GaussianBlur(feather))
+    if source_foreground is not None:
+        if source_foreground.size != (w, h):
+            raise Refusal("source foreground does not match the composite crop")
+        # Feather only outside the measured original silhouette. Downsampling
+        # and blurring must not restore original source pixels inside it.
+        alpha = ImageChops.lighter(alpha, source_foreground.point(lambda v: 255 if v > 127 else 0))
     canvas.paste(patch, (x, y), alpha)
     return canvas
 
@@ -587,7 +593,7 @@ def run(request):
     sx, sy = gw / cw, gh / ch
     log(f"{n} frames {fw}x{fh} @ {rate}; {s['crop']} crop {cw}x{ch} -> model {gw}x{gh}")
 
-    controls, masks, crops = [], [], []
+    controls, masks, crops, source_foregrounds = [], [], [], []
     stick = max(2, int(round(4 * gw / 512)))
     for i in range(n):
         cx, cy = windows[i][0], windows[i][1]
@@ -600,10 +606,12 @@ def run(request):
         x0, y0, x1, y1 = boxes[i]
         box = ((x0 - cx) * sx, (y0 - cy) * sy, (x1 - cx) * sx, (y1 - cy) * sy)
         mask = Image.new("L", (gw, gh), 0)
+        source_foreground = None
         if masks_dir:
             person = read_person_mask(masks_dir, i, (fw, fh))
             check_mask_inside_window(person, i, windows[i])
-            person = person.crop((cx, cy, cx + cw, cy + ch)).resize((gw, gh), Image.BILINEAR)
+            source_foreground = person.crop((cx, cy, cx + cw, cy + ch))
+            person = source_foreground.resize((gw, gh), Image.BILINEAR)
             body_h = (box[3] - box[1]) / (1 + 2 * s["box_margin"])
             if i in by_index:
                 body = Image.new("L", (gw, gh), 0)
@@ -621,6 +629,7 @@ def run(request):
             control = pose_over(control, openpose_points(by_index[i], min_conf), (cx, cy), (sx, sy), stick, opacity)
         controls.append(control)
         masks.append(mask)
+        source_foregrounds.append(source_foreground)
     (work / "control").mkdir(parents=True, exist_ok=True)
     for i in (0, n // 2, n - 1):
         controls[i].save(work / "control" / f"{i:05d}.png")
@@ -669,7 +678,7 @@ def run(request):
     for i in range(n):
         frame = Image.open(frames[i]).convert("RGB")
         composite_character(frame, made[i], masks[i], windows[i], s["feather"],
-                            s["background_mode"]).save(outdir / f"{i + 1:05d}.png")
+                            s["background_mode"], source_foregrounds[i]).save(outdir / f"{i + 1:05d}.png")
     (ow, oh, orate, oframes), max_frame_time_error_s = encode(
         outdir, rate, out, verify=lambda candidate: check_encoded_grid(
             candidate, source_grid, (fw, fh, rate, n)))
