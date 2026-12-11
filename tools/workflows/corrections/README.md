@@ -456,3 +456,6 @@ input `database` when no earlier step read one. Apply with `do-work/correct-chec
 check that measures a version writes its verdict rows for that version id. With no `made` list from the edit step, the step makes one
 for the piece whose timeline is the run's `piece` (kind: its latest gate decision's, else Video, ref main); a made version's verdicts
 are keyed by the version id whatever identity or path a result cites for the preview it measured.
+`checks-measure-a-versions-preview-at-the-preview-stage.json` (same recipe, `checks#gather`, Dec 11 2026): the preview of a version is
+540p by design, so the request asks `measure-a-cut-against-its-limits` for `stage: preview` and the checks the format's
+`limits.stages` names for the final stage (render-width, render-height) are left for the final, not failed on a 540p picture.

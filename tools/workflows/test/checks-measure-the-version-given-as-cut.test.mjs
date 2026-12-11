@@ -39,3 +39,10 @@ test('a version with no Workshop place or work place is refused in words, not me
   assert.equal(refused.code, 1);
   assert.match(refused.answer.error, /WF_WORKSHOP_PLACE/);
 });
+
+test('a version\'s preview is measured at the preview stage, so no final-resolution check fails a 540p picture', () => {
+  const stage = correction('checks-measure-a-versions-preview-at-the-preview-stage');
+  const text = stage.steps[0].changes[0].text_after;
+  assert.match(text, /\*\*\(\{'stage': 'preview'\} if version_preview else \{\}\)/);
+  assert.equal(stage.steps[0].step, 'checks#gather');
+});
