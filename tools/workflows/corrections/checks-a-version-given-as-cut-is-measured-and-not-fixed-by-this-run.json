@@ -384,93 +384,93 @@
      }
     }
    ],
-   "corrected_step_sha256": "d777d70e1a84a105f9d8d2d4bf220db93a2055c35c7aa8721998c3b625e69a39"
-  }
- ],
- "edges_changed": [
-  {
-   "before": {
-    "config": {
-     "$kind": "binding",
-     "select": {
-      "from": "input",
-      "path": "output.failed"
-     },
-     "transform": [
-      {
-       "args": {
-        "value": true
+   "corrected_step_sha256": "d777d70e1a84a105f9d8d2d4bf220db93a2055c35c7aa8721998c3b625e69a39",
+   "edges_changed": [
+    {
+     "before": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.failed"
        },
-       "op": "op:core.equals"
-      }
-     ]
-    },
-    "from": "checks#failed",
-    "kind": "on_result",
-    "to": "checks#fix"
-   },
-   "after": {
-    "config": {
-     "$kind": "binding",
-     "select": {
-      "from": "input",
-      "path": "output.fix"
+       "transform": [
+        {
+         "args": {
+          "value": true
+         },
+         "op": "op:core.equals"
+        }
+       ]
+      },
+      "from": "checks#failed",
+      "kind": "on_result",
+      "to": "checks#fix"
      },
-     "transform": [
-      {
-       "args": {
-        "value": true
+     "after": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.fix"
        },
-       "op": "op:core.equals"
-      }
-     ]
+       "transform": [
+        {
+         "args": {
+          "value": true
+         },
+         "op": "op:core.equals"
+        }
+       ]
+      },
+      "from": "checks#failed",
+      "kind": "on_result",
+      "to": "checks#fix"
+     }
     },
-    "from": "checks#failed",
-    "kind": "on_result",
-    "to": "checks#fix"
-   }
-  },
-  {
-   "before": {
-    "config": {
-     "$kind": "binding",
-     "select": {
-      "from": "input",
-      "path": "output.failed"
+    {
+     "before": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.failed"
+       },
+       "transform": [
+        {
+         "args": {
+          "value": false
+         },
+         "op": "op:core.equals"
+        }
+       ]
+      },
+      "from": "checks#failed",
+      "kind": "on_result",
+      "to": "checks#done"
      },
-     "transform": [
-      {
-       "args": {
-        "value": false
+     "after": {
+      "config": {
+       "$kind": "binding",
+       "select": {
+        "from": "input",
+        "path": "output.fix"
        },
-       "op": "op:core.equals"
-      }
-     ]
-    },
-    "from": "checks#failed",
-    "kind": "on_result",
-    "to": "checks#done"
-   },
-   "after": {
-    "config": {
-     "$kind": "binding",
-     "select": {
-      "from": "input",
-      "path": "output.fix"
-     },
-     "transform": [
-      {
-       "args": {
-        "value": false
-       },
-       "op": "op:core.equals"
-      }
-     ]
-    },
-    "from": "checks#failed",
-    "kind": "on_result",
-    "to": "checks#done"
-   }
+       "transform": [
+        {
+         "args": {
+          "value": false
+         },
+         "op": "op:core.equals"
+        }
+       ]
+      },
+      "from": "checks#failed",
+      "kind": "on_result",
+      "to": "checks#done"
+     }
+    }
+   ]
   }
  ]
 }

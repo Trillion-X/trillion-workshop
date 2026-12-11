@@ -92,9 +92,10 @@ test('the checks are handed the version\'s geometry, timed words and caption-lay
 test('a standalone run on a version given as cut ends after its verdicts: the fix loop and done read `fix`, not `failed`', () => {
   const more = correction('checks-a-version-given-as-cut-is-measured-and-not-fixed-by-this-run');
   assert.deepEqual(more.steps[0].changes[0].path, ['config', 'value', 'fix']);
-  assert.equal(more.edges_changed.length, 2);
-  for (const change of more.edges_changed) assert.equal(change.after.config.select.path, 'output.fix');
-  assert.deepEqual(more.edges_changed.map(change => change.after.to), ['checks#fix', 'checks#done']);
+  const edges = more.steps[0].edges_changed;
+  assert.equal(edges.length, 2);
+  for (const change of edges) assert.equal(change.after.config.select.path, 'output.fix');
+  assert.deepEqual(edges.map(change => change.after.to), ['checks#fix', 'checks#done']);
   assert.match(JSON.stringify(more.steps[0].changes[0].value_after), /"path":"cut"/);
 });
 
