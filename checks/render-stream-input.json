@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "id": "renderer-syntax",
+      "run": [
+        "node",
+        "--check",
+        "tools/media-composition/do-work/render-an-edit.mjs"
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "renderer-tests",
+      "run": [
+        "node",
+        "--test",
+        "tools/media-composition/do-work/__tests__/render-an-edit.test.mjs"
+      ],
+      "seconds": 180
+    }
+  ]
+}
