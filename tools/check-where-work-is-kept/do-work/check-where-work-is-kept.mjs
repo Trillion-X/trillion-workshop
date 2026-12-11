@@ -49,7 +49,7 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ASK = join(HERE, '..', '..', 'ask-a-small-model-for-a-verdict', 'do-work', 'ask-a-small-model.mjs');
+const ASK = fileURLToPath(new URL('../../ask-a-small-model-for-a-verdict/do-work/ask-a-small-model.mjs', import.meta.url));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Reading a shell command: heredoc bodies left out, then words, operators and redirects, quotes taken off.
