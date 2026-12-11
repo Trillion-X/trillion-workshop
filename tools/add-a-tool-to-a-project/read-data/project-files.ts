@@ -42,7 +42,7 @@
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
-import { isManifest, manifestRequestsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
+import { isManifest, manifestRequestsIn, implicitBuildTargetsIn } from '../../move-code-between-trees/read-data/manifest-requests.mjs';
 import type { Fetched, FileMap, SourceImports } from './fetch-folder.ts';
 import type { ModuleRequests } from './record.ts';
 
@@ -253,7 +253,12 @@ export function missingTargets(files: Fetched['files'], source: string, held: (f
   for (const [file, bytes] of files) {
     const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
     const selected = held(source);
-    if (isManifest(file) && sourcePaths && selected) missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
+    if (isManifest(file) && sourcePaths && selected) {
+      missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
+      for (const target of implicitBuildTargetsIn(file, bytes.toString('utf8'), sourcePaths)) {
+        if (!selected.has(target)) missing.push({file,request:posix.relative(posix.dirname(file),target),target:posix.join(source,target)});
+      }
+    }
     for (const { request, path, folder, target, kind } of requests) {
       // A selected pointer may omit a file that its own literal module import or exact data-file URL
       // resolves to in the pinned source. Use tree names, not extra source bytes;
