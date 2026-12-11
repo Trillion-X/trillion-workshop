@@ -1071,51 +1071,93 @@ export function partOfChange({ target }) {
 const plainWords = text => text.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
- * Refuse every operation the person's own words did not ask for. `said` is {person, rows: [{id, by, words, parts?}]}: the rows of
- * the person's own words the operations cite (their correction or review rows, as the step read them from the person's store),
- * `person` naming who the piece answers to. Each op carries `cites`: [{row, words}], `words` quoted exactly from that row. An op is
- * refused when it cites nothing; when a cited row is not in `said`, or is by anyone but the person (a builder's brief or a lead's
- * message is not the person's words); when its quoted words are not in the row; and when no cited row records the part the op
- * changes in its `parts` (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge, and
- * recorded there; quoted words alone never name a part). Answers [{index, part, rows}] for the receipt ([] for a revision with no
+ * Refuse every operation nothing allows. The lock covers the approved parts of the cut only. `approved` is {parts: ["span 03", ...]}:
+ * the parts an approval record covers (the step reads them from the piece's approvals: piece_gate_decisions, the accepted version's
+ * release ref); a part not listed was never approved. A run that gives no `approved` locks every part, so a caller that did not read
+ * the approvals can never unlock one. `said` is {person, rows: [{id, by, words, parts?}]}: the rows of the person's own words the
+ * operations cite, `person` naming who the piece answers to. `checks` is [{id, verdict, parts}]: the verdicts of the piece's required
+ * checks, as the step read them (piece_check_verdicts). Each op carries `cites`, each cite either {row, words} (`words` quoted exactly
+ * from that row of the person's words) or {check} (a check row whose verdict is FAIL and whose `parts` name the part). An op is refused
+ * when it cites nothing; when a cited row is not in `said`, or is by anyone but the person (a builder's brief or a lead's message is
+ * not the person's words); when its quoted words are not in the row; when no cited row records the part the op changes in its `parts`
+ * (the part a correction asks for is decided once, when its row is kept, by the grade rule's judge; quoted words alone never name a
+ * part); when a cited check did not fail or does not name the part; and when it cites a failed check for an approved part (only the
+ * person's words change an approved part). Answers [{index, part, rows, checks?}] for the receipt ([] for a revision with no
  * operation, which only lays the room again by the room rule).
  */
-export function refuseWhatThePersonDidNotAsk(said, ops, changes) {
+export function refuseWhatThePersonDidNotAsk(said, ops, changes, { approved, checks } = {}) {
   if (!changes.length) return [];
+  if (approved !== undefined && !(object(approved) && Array.isArray(approved.parts) && approved.parts.every(part => typeof part === 'string' && part.trim()))) {
+    refuse('operations.approved must be {parts: [...]}: the parts of the cut an approval record covers ("span 03").');
+  }
+  const approvedParts = approved ? new Set(approved.parts) : null;
+  const isApproved = part => approvedParts === null || approvedParts.has(part);
+  const restoreOnly = change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length;
   // a batch of restores only cites no one, so it needs no said
-  if (changes.every(change => ops[change.index].op === 'restore' && !ops[change.index].cites?.length)) {
+  if (changes.every(restoreOnly)) {
     return changes.map(change => ({ index: change.index, part: partOfChange(change), rows: [], restores: change.restored_from }));
   }
-  if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
-    refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
-  }
-  const rows = new Map();
-  said.rows.forEach((row, at) => {
-    fields(row, ['id', 'by', 'at', 'words', 'parts'], `operations.said.rows[${at}]`);
-    if (typeof row.id !== 'string' || !row.id || rows.has(row.id)) refuse(`operations.said.rows[${at}].id must name one row of the person's store, once.`);
-    if (typeof row.by !== 'string' || !row.by.trim() || typeof row.words !== 'string' || !row.words.trim()) refuse(`operations.said.rows[${at}] needs by (who said it) and words (what they said, as the row holds them).`);
-    if (row.parts !== undefined && !(Array.isArray(row.parts) && row.parts.every(part => typeof part === 'string' && part.trim()))) refuse(`operations.said.rows[${at}].parts must list the parts of the cut the row asks to change ("span 03").`);
-    rows.set(row.id, row);
+  const verdicts = new Map();
+  (checks ?? []).forEach((check, at) => {
+    fields(check, ['id', 'verdict', 'parts'], `operations.checks[${at}]`);
+    if (typeof check.id !== 'string' || !check.id || verdicts.has(check.id)) refuse(`operations.checks[${at}].id must name one verdict of the piece's required checks, once.`);
+    if (typeof check.verdict !== 'string' || !Array.isArray(check.parts) || !check.parts.every(part => typeof part === 'string' && part.trim())) refuse(`operations.checks[${at}] needs verdict and parts: the parts of the cut the check judged ("span 03").`);
+    verdicts.set(check.id, check);
   });
+  // the person's own words are needed when an op cites a row, or changes an approved part (which only they can ask for)
+  const needsSaid = changes.some(change => {
+    const op = ops[change.index];
+    if (restoreOnly(change)) return false;
+    return op.cites?.length ? op.cites.some(cite => object(cite) && cite.row !== undefined) : isApproved(partOfChange(change));
+  });
+  const rows = new Map();
+  if (needsSaid || said !== undefined) {
+    if (!object(said) || typeof said.person !== 'string' || !said.person.trim() || !Array.isArray(said.rows)) {
+      refuse('operations.said must be {person, rows}: who the piece answers to, and the rows of their own words the operations cite.');
+    }
+    said.rows.forEach((row, at) => {
+      fields(row, ['id', 'by', 'at', 'words', 'parts'], `operations.said.rows[${at}]`);
+      if (typeof row.id !== 'string' || !row.id || rows.has(row.id)) refuse(`operations.said.rows[${at}].id must name one row of the person's store, once.`);
+      if (typeof row.by !== 'string' || !row.by.trim() || typeof row.words !== 'string' || !row.words.trim()) refuse(`operations.said.rows[${at}] needs by (who said it) and words (what they said, as the row holds them).`);
+      if (row.parts !== undefined && !(Array.isArray(row.parts) && row.parts.every(part => typeof part === 'string' && part.trim()))) refuse(`operations.said.rows[${at}].parts must list the parts of the cut the row asks to change ("span 03").`);
+      rows.set(row.id, row);
+    });
+  }
   return changes.map(change => {
     const { index } = change, op = ops[index], part = partOfChange(change);
-    const label = `ops[${index}] (${op.op} on ${part})`;
+    const label = `ops[${index}] (${op.op} on ${part})`, locked = isApproved(part);
     // a restore lays a part back exactly as an approved version holds it: it undoes an unasked change, so no words need ask for it
-    if (op.op === 'restore' && !op.cites?.length) return { index, part, rows: [], restores: change.restored_from };
-    if (!Array.isArray(op.cites) || !op.cites.length) refuse(`${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`);
-    const asking = op.cites.map((cite, at) => {
+    if (restoreOnly(change)) return { index, part, rows: [], restores: change.restored_from };
+    if (!Array.isArray(op.cites) || !op.cites.length) {
+      refuse(locked
+        ? `${label} cites nothing: every operation cites the person's own words that ask for it (a correction or review row, by id, with the words quoted).`
+        : `${label} cites nothing: a part no approval covers changes for a reason, so cite the person's words ({row, words}) or a failed required check ({check}).`);
+    }
+    const asking = [], failing = [];
+    op.cites.forEach((cite, at) => {
+      if (!object(cite)) refuse(`ops[${index}].cites[${at}] must be {row, words} or {check}.`);
+      if (cite.check !== undefined) {
+        fields(cite, ['check'], `ops[${index}].cites[${at}]`);
+        if (locked) refuse(`${label} cites the check ${cite.check} for an approved part: a failed check does not unlock an approved part, and an approved part changes only when the person's own words ask for that part.`);
+        const check = verdicts.get(cite.check);
+        if (!check) refuse(`${label} cites ${cite.check ?? 'no check'}, which is not among the verdicts of the piece's required checks (operations.checks).`);
+        if (String(check.verdict).toUpperCase() !== 'FAIL') refuse(`${label} cites ${check.id}, whose verdict is ${check.verdict}: only a failed check is a reason to change a part no approval covers.`);
+        if (!check.parts.includes(part)) refuse(`${label}: the check ${check.id} judged ${check.parts.join(', ') || 'no part'}, not ${part}.`);
+        failing.push(check);
+        return;
+      }
       fields(cite, ['row', 'words'], `ops[${index}].cites[${at}]`);
       const row = rows.get(cite.row);
       if (!row) refuse(`${label} cites ${cite.row ?? 'no row'}, which is not among the rows of the person's words (operations.said.rows).`);
       if (row.by !== said.person) refuse(`${label} cites ${row.id}, words of ${row.by}, not of ${said.person}: a brief or a lead's message is not the person's own words, and an approved part changes only when the person's own words ask for it.`);
       if (typeof cite.words !== 'string' || plainWords(cite.words).length < 3 || !plainWords(row.words).includes(plainWords(cite.words))) refuse(`${label} quotes words that are not in ${row.id}: quote the person's words exactly as the row holds them.`);
-      return row;
+      asking.push(row);
     });
-    if (!asking.some(row => row.parts?.includes(part))) {
+    if (!failing.length && !asking.some(row => row.parts?.includes(part))) {
       const recorded = [...new Set(asking.flatMap(row => row.parts ?? []))];
       refuse(`${label}: the person's cited words do not ask for ${part}${recorded.length ? `; they ask for ${recorded.join(', ')}` : ', and no cited row records the part it asks for (its parts, decided once by the grade rule\'s judge when the row is kept)'}. An approved part changes only when the person's own words ask for that part.`);
     }
-    return { index, part, rows: asking.map(row => row.id) };
+    return { index, part, rows: asking.map(row => row.id), ...(failing.length ? { checks: failing.map(check => check.id) } : {}) };
   });
 }
 
@@ -1432,7 +1474,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   const receiptPath = join(out, 'operations-applied.json');
   if (!dryRun && existsSync(receiptPath)) refuse('This folder already holds an operations receipt; give a new folder.');
   const raw = readFileSync(operationsFile), operations = JSON.parse(raw.toString('utf8'));
-  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'ops', 'render', 'words_folder', 'script'], 'operations');
+  fields(operations, ['version', 'piece', 'kind', 'base', 'said', 'approved', 'checks', 'ops', 'render', 'words_folder', 'script'], 'operations');
   if (operations.script !== undefined) absoluteFile(operations.script, 'operations.script (the piece\'s accepted script lines, read from its script row)');
   if (operations.script !== undefined && operations.render === undefined) refuse('operations.script is heard against a render: give render too, or leave script out.');
   if (operations.version !== 1) refuse('operations.version must be 1.');
@@ -1461,7 +1503,7 @@ export function continueByOperations({ operationsFile, out, measureContact: meas
   let applied, room_relaid, asked, speech_removed;
   try {
     applied = applyEditOperations(baseEdl, operations.ops, { out, words: savedWords(operations.words_folder), resolveFile: pathResolver(operations.base.edl, process.cwd()),...(dryRun ? { dryRun: true } : {}), ...(measured ? { measureContact: measured } : {}), ...(geometryOf ? { geometryOf } : {}) });
-    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes);
+    asked = refuseWhatThePersonDidNotAsk(operations.said, operations.ops, applied.changes, { approved: operations.approved, checks: operations.checks });
     // after the operations, the room is laid so none repeats or runs past the end (room_relaid names each row changed, as the operations left it)
     room_relaid = relayRoom(applied.edl, { wordsFolder: operations.words_folder });
     // every word the person said that the batch would take out is named by their own cited words, or the batch is refused
