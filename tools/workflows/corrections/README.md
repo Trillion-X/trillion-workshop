@@ -452,3 +452,7 @@ preview's made-from record, which names the version. `checks#gather` takes the c
 else from the preview, reads the file completely (its BLAKE3 identity is the cut) and refuses it unless the record beside it names
 that version and those bytes. The version is the edit step's `cuts.0.version`, else the run's input `cut`; the database is the run's
 input `database` when no earlier step read one. Apply with `do-work/correct-checks-read-bindings.mjs --correction NAME --database D --by ACTOR`.
+`checks-verdicts-key-the-version-given-as-cut.json` (same recipe, `checks#verdicts`, Dec 11 2026): piece_gate decides by version, so a
+check that measures a version writes its verdict rows for that version id. With no `made` list from the edit step, the step makes one
+for the piece whose timeline is the run's `piece` (kind: its latest gate decision's, else Video, ref main); a made version's verdicts
+are keyed by the version id whatever identity or path a result cites for the preview it measured.
