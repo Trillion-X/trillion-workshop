@@ -183,10 +183,10 @@ export type MissingTarget = { file: string; request: string; target: string };
 /** A whole-folder copy retains its internal Cargo glob layout. A selected copy must
  *  not silently shrink a workspace merely because Cargo expands a pattern against
  *  what happens to be present after copying. Compare against the exact pinned
- *  tree names already supplied by the source owner. Whole-component stars
- *  at distinct directory levels each match one component. Other glob forms are left
- *  to Cargo on complete trees; when manifest names have been omitted we cannot
- *  prove their membership and refuse instead of inventing a relocation.
+ *  tree names already supplied by the source owner. Literal components and ordinary
+ *  filename stars/question marks match one path component. Recursive stars and character
+ *  classes are left to Cargo on complete trees; when manifest names have been omitted
+ *  we cannot prove their membership and refuse instead of inventing a relocation.
  */
 function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
   original: ReadonlySet<string>, selected: ReadonlySet<string>): MissingTarget[] {
@@ -217,12 +217,220 @@ function missingWorkspaceMembers(file: string, bytes: Buffer, source: string,
       continue;
     }
     const components = pattern.split('/');
+    // Cargo's ordinary filename globs match within one component. Do not
+    // reinterpret recursive stars or bracket classes as ordinary filenames.
+    const simple = components.some(part=>/[*?]/u.test(part)) &&
+      components.every(part=>!part.includes('**') && !/[\[\]]/u.test(part));
+    if (!simple) {
+      if (omitted.length) missing.push({file,request:specifier,target:posix.join(source,pattern)});
+      continue;
+    }
+    const matchers = components.map(part => new RegExp('^' + [...part].map(char =>
+      char === '*' ? '.*' : char === '?' ? '.' : char.replace(/[.*+?^${}()|[\]\\]/gu, '\\    const components = pattern.split('/');
     const simple = components.some(part=>part==='*') &&
       components.every(part=>part==='*'||! /[*?\[\]]/u.test(part));
     if (!simple) {
       if (omitted.length) missing.push({file,request:specifier,target:posix.join(source,pattern)});
       continue;
+    }')
+    ).join('') + '
+    for (const name of omitted) {
+      const member = posix.dirname(name);
+      if (request.workspaceKey === 'members' && excluded.has(member)) continue;
+      const directory = member.split('/');
+      if (directory.length===components.length &&
+          matchers.every((matcher,index)=>matcher.test(directory[index]))) {
+        missing.push({file,request:specifier,target:posix.join(source,name)});
+      }
     }
+  }
+  return missing;
+}
+
+/** Every request in `files` (a tool at `source`) of another tool's file that the copy of that tool will not hold, found the
+ *  way a bundler finds it (the endings and index files the shared parser's resolveRequest tries; a `new URL` path may name a
+ *  folder). `held(folder)` is the set of paths inside that tool's folder its copy holds, or null when there is no copy
+ *  (that is a missing tool, not a missing file). */
+export function missingTargets(files: Fetched['files'], source: string, held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}, sourcePaths?: ReadonlySet<string>, targetSourcePaths?: (folder: string) => ReadonlySet<string> | undefined): MissingTarget[] {
+  const missing: MissingTarget[] = [];
+  for (const [file, bytes] of files) {
+    const requests = requestsOf(file, bytes, source, imports)?.requests ?? [];
+    const selected = held(source);
+    if (isManifest(file) && sourcePaths && selected) missing.push(...missingWorkspaceMembers(file, bytes, source, sourcePaths, selected));
+    for (const { request, path, folder, target, kind } of requests) {
+      // A selected pointer may omit a file that its own literal module import or exact data-file URL
+      // resolves to in the pinned source. Use tree names, not extra source bytes;
+      // generated outputs absent from the source tree are not guessed here.
+      if (kind === 'own' && sourcePaths && request.how !== 'manifest-path') {
+        const from = posix.join(source, file);
+        const original = request.how === 'url'
+          ? (sourcePaths.has(withinSource(source, target)!) ? target : null)
+          : resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+            const rel = withinSource(source, candidate);
+            return rel !== null && sourcePaths.has(rel);
+          });
+        const selected = held(folder);
+        if (original !== null && selected !== null && !selected.has(withinSource(source, original)!)) {
+          missing.push({ file, request: request.specifier, target: original });
+        }
+        continue;
+      }
+      if (kind !== 'tool' && !(kind === 'own' && request.how === 'manifest-path')) continue;
+      const inside = held(folder);
+      if (inside === null) continue;
+      // A different copied folder can also be a selected pointer. If its exact
+      // pinned tree is already known, do not substitute a similarly named file
+      // for the literal target that actually exists in that tree.
+      const originalPaths = kind === 'tool' && !isLooseFile(folder) ? targetSourcePaths?.(folder) : undefined;
+      if (originalPaths && request.how !== 'manifest-path') {
+        const from = posix.join(source, file);
+        const original = request.how === 'url'
+          ? (originalPaths.has(withinSource(folder, target)!) ? target : null)
+          : resolveRequest(from, relativeFrom(posix.dirname(from), target), candidate => {
+            const rel = withinSource(folder, candidate);
+            return rel !== null && originalPaths.has(rel);
+          });
+        if (original !== null && !inside.has(withinSource(folder, original)!)) {
+          missing.push({ file, request: request.specifier, target: original });
+          continue;
+        }
+      }
+      const exists = (candidate: string) => {
+        const rel = withinSource(folder, candidate);
+        return rel !== null && inside.has(rel);
+      };
+      const relative = relativeFrom(posix.dirname(posix.join(source, file)), target);
+      const found = request.how === 'manifest-path' ? exists(posix.join(target, 'Cargo.toml')) : isLooseFile(folder) ? target === folder && inside.has(posix.basename(folder)) : request.how === 'url'
+        ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
+        : resolveRequest(posix.join(source, file), relative, exists) !== null;
+      if (!found) missing.push({ file, request: request.specifier, target });
+    }
+  }
+  return missing;
+}
+
+/** The one copy of a source folder: the line named as the folder, else the only line copied from it; null for none or two. */
+function copyOf(folder: string, copies: CopyPlace[]): CopyPlace | null {
+  const holding = copies.filter(copy => copy.source === folder);
+  const named = holding.filter(copy => copy.name === needName(folder));
+  const chosen = named.length === 1 ? named : holding;
+  return chosen.length === 1 ? chosen[0] : null;
+}
+
+/** A copied file's bytes as they belong in the project, the record lines it reaches, and its requests of tools the
+ *  project has no one copy of: see the invariants above. `file` is relative to the tool folder. */
+export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies: CopyPlace[], imports: SourceImports = {}): Projected {
+  const unplaced: Unplaced[] = [];
+  const reached = new Set<string>();
+  const found = requestsOf(file, bytes, own.source, imports);
+  if (found === null) return { bytes, unplaced, reached: [] };
+  const { text } = found;
+  const projectDir = posix.dirname(posix.join(own.at, file));
+  const edits: Array<{ start: number; end: number; specifier: string }> = [];
+  for (const { request, path, folder, rest, kind } of found.requests) {
+    const ownAlias = kind === 'own' && request.how !== 'manifest-path' && !isRelative(request.specifier);
+    if (kind !== 'tool' && !ownAlias) continue;
+    const copy = ownAlias ? { name: '', at: own.at, source: own.source } : copyOf(folder, copies);
+    if (copy === null) { unplaced.push({ file, request: request.specifier, missing_tool: posix.basename(folder) }); continue; }
+    if (!ownAlias) reached.add(copy.name);
+    const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
+    const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
+    if (request.how === 'manifest-path') {
+      const destination = posix.join(copy.at, rest);
+      if (posix.normalize(posix.join(projectDir, request.specifier)) !== destination) {
+        edits.push({start:request.start,end:request.end,specifier:JSON.stringify(relativeFrom(projectDir,destination))});
+      }
+      continue;
+    }
+    const named = ownAlias || request.how === 'url' || own.module_requests === 'relative'
+      ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${own.root}${copy.name}${inFolder}`;
+    const quote = text[request.start - 1];
+    let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
+    if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);
+    if (quote === '`') written = written.replaceAll('${', '\\${');
+    if (written !== text.slice(request.start, request.end)) edits.push({ start: request.start, end: request.end, specifier: written });
+  }
+  return { bytes: edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes, unplaced, reached: [...reached].sort() };
+}
+
+/** `bytes` of `file` with every module request of an old name written by its new name: `renames` is [old, new] pairs of import
+ *  names (import-names.mjs renamesOf; a `/*` entry names the same rename). A request is renamed when it is the old name or
+ *  starts with it and a slash; only the specifier's characters change (invariant 3). A file that is not code, or not text,
+ *  is returned as it is. */
+export function renameRequests(file: string, bytes: Buffer, renames: Array<[string, string]>): Buffer {
+  // A more specific alias wins over a containing one, irrespective of settings insertion order.
+  const names = [...new Map(renames.map(([from, to]) => [from.replace(/\/\*$/u, ''), to.replace(/\/\*$/u, '')])).entries()]
+    .sort(([a], [b]) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  if (!isCode(file) || bytes.includes(0) || !names.length) return bytes;
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text).equals(bytes) || !names.some(([from]) => text.includes(from))) return bytes;
+  let found: ReturnType<typeof requestsIn>;
+  try { found = requestsIn(text); } catch (error) {
+    if (/\.d\.[cm]?ts$/u.test(file)) return bytes;
+    throw error;
+  }
+  const edits: Array<{ start: number; end: number; specifier: string }> = [];
+  for (const request of found) {
+    const rename = names.find(([from]) => request.specifier === from || request.specifier.startsWith(`${from}/`));
+    if (rename) edits.push({ start: request.start, end: request.end, specifier: rename[1] + request.specifier.slice(rename[0].length) });
+  }
+  return edits.length ? Buffer.from(replaceRequests(text, edits)) : bytes;
+}
+
+const relativeFrom = (from: string, to: string): string => {
+  const path = posix.relative(from, to);
+  return path.startsWith('../') ? path : `./${path}`;
+};
+
+/** Every fetched file as it belongs in the project, the digest of each one that changed (a line's projected_files), every
+ *  request of a tool the project has no one copy of, and the record lines its files reach (the copy's needs_tools). */
+export function projectCopy(fetched: Fetched, own: OwnPlace, copies: CopyPlace[]): { files: Fetched['files']; projected: FileMap; unplaced: Unplaced[]; reached: string[] } {
+  const projected: FileMap = {};
+  const unplaced: Unplaced[] = [];
+  const reached = new Set<string>();
+  const files: Fetched['files'] = fetched.files.map(([path, bytes, executable]) => {
+    const placed = projectModule(path, bytes, own, copies, fetched.imports);
+    unplaced.push(...placed.unplaced);
+    for (const name of placed.reached) reached.add(name);
+    if (placed.bytes !== bytes) projected[path] = fileDigest(placed.bytes);
+    return [path, placed.bytes, executable];
+  });
+  return { files, projected, unplaced, reached: [...reached].sort() };
+}
+
+/** Why a test file stays out of the copies, or null when it comes in: the first request of its that reaches nothing the project
+ *  will hold, as written in the file. `held(folder)` is the paths a copy of that source folder (a tool, or a loose file) will hold,
+ *  or null when there is none; `own` is the paths the test's own tool will still hold. */
+export function testReach(file: string, bytes: Buffer, source: string, own: ReadonlySet<string>, ownAll: ReadonlySet<string>,
+  held: (folder: string) => ReadonlySet<string> | null, imports: SourceImports = {}): string | null {
+  const found = requestsOf(file, bytes, source, imports);
+  if (found === null) return null;
+  for (const { request, path, kind, folder, target } of found.requests) {
+    const from = posix.join(source, file);
+    const relative = relativeFrom(posix.dirname(from), target);
+    if (kind === 'outside') return request.specifier;
+    if (kind === 'own') {
+      const inside = (set: ReadonlySet<string>) => (candidate: string) => {
+        const relative = withinSource(source, candidate);
+        return relative !== null && set.has(relative);
+      };
+      const there = request.how === 'manifest-path' ? inside(ownAll)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, relative, inside(ownAll)) !== null;
+      const kept = request.how === 'manifest-path' ? inside(own)(posix.join(target,'Cargo.toml')) : request.how === 'url' ? inside(own)(target) : resolveRequest(from, relative, inside(own)) !== null;
+      if (there && !kept) return request.specifier;
+      continue;
+    }
+    const inside = held(folder);
+    if (inside === null) return request.specifier;
+    if (isLooseFile(folder)) { if (target !== folder || !inside.has(posix.basename(folder))) return request.specifier; continue; }
+    const exists = (candidate: string) => candidate.startsWith(`${folder}/`) && inside.has(candidate.slice(folder.length + 1));
+    const found2 = request.how === 'manifest-path' ? exists(posix.join(target,'Cargo.toml')) : request.how === 'url'
+      ? exists(target) || [...inside].some(one => `${folder}/${one}`.startsWith(`${target.replace(/\/$/u, '')}/`))
+      : resolveRequest(from, relative, exists) !== null;
+    if (!found2) return request.specifier;
+  }
+  return null;
+}
+, 'su'));
     for (const name of omitted) {
       const member = posix.dirname(name);
       if (request.workspaceKey === 'members' && excluded.has(member)) continue;
