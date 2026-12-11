@@ -1,0 +1,281 @@
+{
+ "version": 1,
+ "recipe": "workflow:make-one-piece-checks-fix-once",
+ "source_key": "checks_reverdicts_bind_current_kept_recut",
+ "why": "Bind the physical recut verdict to the actual current edit#fix keeper, regather result and exact persisted producer identity, not an arbitrary cut named by the recheck or an original version. Preserve the original declaration solely as the stable piece/kind scope; fail closed if ambiguous. Hold the existing fix route on missing proof or missing current required verdicts except checks explicitly carried to a later stage. No version promotion, final master acceptance or reviewer authentication is implied.",
+ "steps": [
+  {
+   "step": "checks#reverdicts",
+   "original_step_sha256": "ba9478ba046dd93316bc8ee66ba56040c14e12bcdf02cccb7acc93148b8955be",
+   "corrected_step_sha256": "be30dccb0e6eeac866834d3dc0fca227a2839e70051195655619e54aea69538c",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "sql"
+     ],
+     "value_before": "WITH p AS (SELECT $1::jsonb res, $2::jsonb made, $3::text run, $4::text step),\nk AS (SELECT DISTINCT x->>'kind' kind, x->>'piece' piece FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.made)='array' THEN p.made ELSE '[]'::jsonb END) x WHERE coalesce(x->>'kind','')<>''),\nr AS (SELECT x FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.res->'results')='array' THEN p.res->'results' ELSE '[]'::jsonb END) x WHERE x->>'cut' ~ '^1f:[0-9a-f]{64}$'),\ncuts AS (SELECT DISTINCT x->>'cut' fid FROM r),\nreq AS (SELECT cuts.fid, k.kind, k.piece, q.check_id, q.threshold->'bar'->>'superseded_by' via FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now())),\npick AS (SELECT DISTINCT ON (req.fid, req.check_id) req.fid, req.kind, req.piece, req.check_id, r.x FROM req JOIN r ON r.x->>'cut'=req.fid AND r.x->>'check' IN (req.check_id, coalesce(req.via, req.check_id)) ORDER BY req.fid, req.check_id, (r.x->>'check'=req.check_id) DESC),\nins AS (INSERT INTO public.piece_check_verdicts (file_identity, check_id, passed, reviewer, maker, reason, evidence, run, piece)\n  SELECT pick.fid, pick.check_id, pick.x->>'status'='passed', nullif(btrim(pick.x->>'by'),''), 'run:'||p.run||'#edit',\n         left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n         jsonb_build_object('result', pick.x, 'step', p.step, 'given_by_check', pick.x->>'check'), p.run, pick.piece\n  FROM pick, p RETURNING file_identity, check_id, passed, reviewer)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n  coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n  (SELECT count(*) FROM k)::int AS kinds",
+     "value_after": "WITH p AS (\n SELECT $1::jsonb res, $2::jsonb declared, $3::text run, $4::text step, $5::jsonb kept, $6::jsonb gathered, nullif($7::text,'') piece_id\n), declared_scope AS (\n SELECT DISTINCT x->>'kind' kind, x->>'piece' piece\n FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.declared)='array' THEN p.declared ELSE '[]'::jsonb END) x\n WHERE coalesce(x->>'kind','')<>'' AND coalesce(x->>'piece','')<>''\n), k AS (\n SELECT d.* FROM declared_scope d,p\n WHERE (SELECT count(*) FROM declared_scope)=1 AND (p.piece_id IS NULL OR d.piece=p.piece_id)\n), cuts AS (\n SELECT p.gathered->>'cut' fid\n FROM p CROSS JOIN k\n WHERE p.gathered->'made_by_this_run'='true'::jsonb\n AND p.gathered->>'cut' ~ '^1f:[0-9a-f]{64}$'\n AND p.kept->'kept'='true'::jsonb AND p.kept->>'step'='edit#fix'\n AND jsonb_typeof(p.kept->'cuts')='array' AND (p.kept->'cuts') ? (p.gathered->>'cut')\n AND EXISTS (\n  SELECT 1 FROM public.things t\n  WHERE t.kind IN ('cut','render') AND t.identity=p.gathered->>'cut'\n  AND t.facts->'made_by_run'->>'run'=p.run\n  AND t.facts->'made_by_run'->>'step'='edit#fix'\n  AND t.facts->'made_by_run'->>'output_identity'=t.identity\n  AND (t.facts->>'piece' IS NULL OR t.facts->>'piece'=k.piece)\n )\n), r AS (\n SELECT x FROM p, jsonb_array_elements(CASE WHEN jsonb_typeof(p.res->'results')='array' THEN p.res->'results' ELSE '[]'::jsonb END) x\n WHERE x->>'status' IN ('passed','failed','not-run')\n), req AS (\n SELECT cuts.fid,k.kind,k.piece,q.check_id,q.threshold->'bar'->>'superseded_by' via\n FROM cuts CROSS JOIN k JOIN public.piece_required_checks q ON q.kind=k.kind AND q.required AND (q.since IS NULL OR q.since<=now())\n), pick AS (\n SELECT DISTINCT ON (req.fid,req.check_id) req.fid,req.kind,req.piece,req.check_id,r.x\n FROM req JOIN r ON r.x->>'cut'=req.fid AND r.x->>'check' IN (req.check_id,coalesce(req.via,req.check_id))\n ORDER BY req.fid,req.check_id,(r.x->>'status'='passed') ASC,(r.x->>'check'=req.check_id) DESC,r.x::text ASC\n), ins AS (\n INSERT INTO public.piece_check_verdicts (file_identity,check_id,passed,reviewer,maker,reason,evidence,run,piece)\n SELECT pick.fid,pick.check_id,pick.x->>'status'='passed',nullif(btrim(pick.x->>'by'),''),'run:'||p.run||'#edit',\n left(coalesce(pick.x->>'status','')||': '||coalesce(pick.x->>'evidence',''),1000),\n jsonb_build_object('result',pick.x,'step',p.step,'given_by_check',pick.x->>'check','checked_recut',pick.fid,'recut_keeper',p.kept,'recut_gather',p.gathered),p.run,pick.piece\n FROM pick,p RETURNING file_identity,check_id,passed,reviewer\n)\nSELECT (SELECT count(*) FROM ins)::int AS written,\n coalesce((SELECT jsonb_agg(jsonb_build_object('cut',file_identity,'check',check_id,'passed',passed,'reviewer',reviewer)) FROM ins),'[]'::jsonb) AS verdicts,\n coalesce((SELECT jsonb_agg(jsonb_build_object('cut',req.fid,'check',req.check_id)) FROM req WHERE NOT EXISTS (SELECT 1 FROM pick WHERE pick.fid=req.fid AND pick.check_id=req.check_id)),'[]'::jsonb) AS no_result,\n (SELECT count(*) FROM k)::int AS kinds,\n ((SELECT count(*) FROM cuts)=1 AND (SELECT count(*) FROM k)=1 AND EXISTS (SELECT 1 FROM req)) AS proof_bound,\n (SELECT fid FROM cuts LIMIT 1) AS checked_recut"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "params"
+     ],
+     "value_before": [
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "steps",
+        "key": "checks#recheck",
+        "path": "output"
+       },
+       "transform": [
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "steps",
+        "key": "edit#answer",
+        "path": "output.made"
+       },
+       "transform": [
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "start",
+        "path": "start_id"
+       }
+      },
+      "checks#recheck"
+     ],
+     "value_after": [
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "steps",
+        "key": "checks#recheck",
+        "path": "output"
+       },
+       "transform": [
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#answer",
+             "path": "output.made"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "select": {
+        "from": "start",
+        "path": "start_id"
+       }
+      },
+      "checks#recheck",
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "edit#fix#keep",
+             "path": "output"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "steps",
+             "key": "checks#regather",
+             "path": "output"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        },
+        {
+         "args": {
+          "format": "json"
+         },
+         "op": "op:core.stringify"
+        }
+       ]
+      },
+      {
+       "$kind": "binding",
+       "resolve_nested_bindings": true,
+       "select": {
+        "from": "literal",
+        "value": null
+       },
+       "transform": [
+        {
+         "args": {
+          "values": [
+           {
+            "$kind": "binding",
+            "omit_if_missing": true,
+            "select": {
+             "from": "input",
+             "path": "piece_id"
+            }
+           }
+          ]
+         },
+         "op": "op:core.coalesce"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": "fix#route",
+   "original_step_sha256": "9080b7fb758877be39048a8f77eaf177fdcc304b1c215c594380470980ee0960",
+   "corrected_step_sha256": "ef09c8a1f676559598972fb0e1268dee90cd18d5b65352412833c49fe5ae1f0f",
+   "changes": [
+    {
+     "path": [
+      "config",
+      "input",
+      "argv",
+      "2"
+     ],
+     "text_before": "ids = sorted({str(r.get('check')) for r in now})",
+     "text_after": "# The SQL writer must have bound the fixed cut's actual keep/gather proof; a missing writer answer never means done.\nif recut:\n    proof = given.get('verdict_proof')\n    if not isinstance(proof, dict) or proof.get('proof_bound') is not True:\n        now.append({'check': 'exact-recut-verdict-proof', 'status': 'failed',\n                    'evidence': 'The fixed cut has no bound current keep/gather/producer verdict proof'})\n    else:\n        carried = {(c.get('cut'), c.get('check')) for c in given.get('carried') or [] if isinstance(c, dict) and c.get('required_at')}\n        missing = proof.get('no_result')\n        verdicts = proof.get('verdicts')\n        if not isinstance(missing, list) or not isinstance(verdicts, list):\n            now.append({'check': 'exact-recut-verdict-proof', 'status': 'failed', 'evidence': 'Missing required-verdict result list'})\n        else:\n            for m in missing:\n                if not isinstance(m, dict) or (m.get('cut'), m.get('check')) not in carried:\n                    now.append({'check': m.get('check') if isinstance(m, dict) and m.get('check') else 'exact-recut-verdict-proof',\n                                'status': 'failed', 'evidence': 'No verdict for this required check on the fixed cut'})\n            for v in verdicts:\n                if not isinstance(v, dict) or v.get('passed') is not True:\n                    now.append({'check': v.get('check') if isinstance(v, dict) and v.get('check') else 'exact-recut-verdict-proof',\n                                'status': 'failed', 'evidence': 'Recorded required verdict did not pass on the fixed cut'})\n        if not now and given.get('ready') != [proof.get('checked_recut')]:\n            now.append({'check': 'exact-recut-verdict-proof', 'status': 'failed',\n                        'evidence': 'The ready cut does not match the one bound checked recut'})\nids = sorted({str(r.get('check')) for r in now})"
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "verdict_proof"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "omit_if_missing": true,
+      "select": {
+       "from": "steps",
+       "key": "checks#reverdicts",
+       "path": "output.rows.0"
+      }
+     }
+    },
+    {
+     "path": [
+      "config",
+      "input",
+      "stdin",
+      "transform",
+      "0",
+      "args",
+      "values",
+      "0",
+      "carried"
+     ],
+     "value_after": {
+      "$kind": "binding",
+      "omit_if_missing": true,
+      "select": {
+       "from": "steps",
+       "key": "checks#recheck",
+       "path": "output.carried"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
