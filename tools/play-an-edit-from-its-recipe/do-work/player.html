@@ -4,76 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Play this edit</title>
+<meta name="theme-color" content="#151513">
+<title>Videos</title>
 <style>
-  :root { color-scheme: dark; --ink: #f2efe8; --quiet: #a8a398; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; }
+  /* One look for both views. The only words on the screen are each piece's name (Jibran, Dec 11 2026: no small lines over a
+     heading, no labels, no secondary text, counts, instructions or tooltips). A stage is told by its place and one quiet mark:
+     done owns the green ring, being checked owns the breathing dot, in progress has no mark. */
+  :root { color-scheme: dark; --ink: #f2efe8; --ground: #151513; --panel: #1f1f1c; --line: #34332e; --accent: #f8c21a; --done: #5bd16f;
+    --tile: 300px; --gap: 20px; --row-gap: 28px; --stage-gap: 56px; --radius: 10px; --ease: cubic-bezier(.2, .8, .2, 1); --layer-top: 2; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  main { display: flex; gap: 24px; height: 100dvh; padding: 20px; }
-  #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: 6px; }
+  html, body { margin: 0; min-height: 100dvh; background: var(--ground); color: var(--ink); font: 15px/1.4 var(--font-primary, system-ui); }
+  [hidden] { display: none !important; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .act { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; color: var(--ink); background: transparent; border: 0; border-radius: 50%; cursor: pointer; transition: background-color 160ms var(--ease); }
+  .act:hover { background: var(--panel); }
+  .act:focus-visible, .tile:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Home: every piece at once, grouped by stage in the order done, in progress, being checked. */
+  #home { padding: 32px clamp(16px, 4vw, 48px) 64px; }
+  #stages { display: flex; flex-direction: column; gap: var(--stage-gap); }
+  .stage { display: flex; flex-wrap: wrap; gap: var(--row-gap) var(--gap); margin: 0; padding: 0; list-style: none; }
+  .piece { display: flex; flex-direction: column; gap: 10px; width: min-content; }
+  .tile { position: relative; display: block; height: var(--tile); aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius); background: #000; transition: transform 200ms var(--ease); }
+  .piece.wide .tile { aspect-ratio: 16 / 9; }
+  .tile:hover { transform: scale(1.015); }
+  .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .piece.empty video { visibility: hidden; }
+  .stage.done .tile { box-shadow: 0 0 0 2px var(--done); }
+  .cue { display: none; position: absolute; top: 12px; right: 12px; z-index: var(--layer-top); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .stage.checking .cue { display: block; animation: breathe 2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .under { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .name { margin: 0; font-size: 14px; font-weight: 550; line-height: 1.35; text-wrap: balance; padding-top: 2px; }
+  .under .act { width: 28px; height: 28px; margin-top: -4px; }
+  .under .icon { width: 18px; height: 18px; }
+
+  /* Export: one icon; it turns while the run goes and becomes the link to the shared file. */
+  .export { display: inline-flex; }
+  .export a, .export .icon { display: none; }
+  .export[data-state=ready] .icon.export-mark, .export[data-state=busy] .icon.busy, .export[data-state=failed] .icon.failed { display: block; }
+  .export[data-state=busy] .icon.busy { animation: turn 900ms linear infinite; }
+  .export[data-state=failed] button { color: #ff6b5b; }
+  .export[data-state=shared] button { display: none; }
+  .export[data-state=shared] a, .export[data-state=shared] a .icon { display: inline-grid; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+
+  /* Full: the piece with sound, a way back, and nothing else. */
+  #full { display: flex; flex-direction: column; align-items: center; gap: 14px; height: 100dvh; padding: 14px 20px 20px; }
+  .top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1200px; }
+  .top h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+  #viewport { flex: none; position: relative; overflow: hidden; background: #000; border-radius: var(--radius); cursor: pointer; }
   #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; overflow: hidden; }
   #main, .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
   .layer { background: transparent; pointer-events: none; }
   .image { position: absolute; display: none; pointer-events: none; }
-  aside { flex: 1; min-width: 280px; max-width: 520px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-  h1 { font-size: 18px; margin: 0; font-weight: 650; }
-  .quiet { color: var(--quiet); margin: 0; }
-  .bar { display: flex; align-items: center; gap: 12px; }
-  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: var(--quiet); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #play { min-width: 84px; background: var(--accent); color: #1c1b19; border-color: var(--accent); font-weight: 650; }
+  .bar { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 720px; }
+  .bar .act { background: var(--accent); color: #1c1b19; }
+  .bar .act .pause, .bar .act.playing .play { display: none; }
+  .bar .act.playing .pause { display: block; }
   input[type=range] { flex: 1; accent-color: var(--accent); }
-  #clock { font-variant-numeric: tabular-nums; color: var(--quiet); min-width: 110px; text-align: right; }
-  ol { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
-  li button { width: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 8px 12px; }
-  li button[aria-current=true] { background: var(--panel); box-shadow: inset 3px 0 var(--accent); }
-  .tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #3b2a05; color: var(--accent); }
-  .num { color: var(--quiet); font-variant-numeric: tabular-nums; }
-  .notes p { margin: 0 0 4px; }
-  .pick { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-  .pick label { display: flex; align-items: center; gap: 8px; color: var(--quiet); }
-  .pick select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 260px; }
-  .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (max-width: 760px) { main { flex-direction: column; overflow: auto; height: auto; } }
+
+  /* A phone fills its width: two upright tiles a row, a wide one across both. */
+  @media (max-width: 760px) {
+    :root { --gap: 12px; --row-gap: 20px; --stage-gap: 40px; }
+    .stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .piece { width: auto; }
+    .piece.wide { grid-column: span 2; }
+    .tile { width: 100%; height: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stage.checking .cue, .export[data-state=busy] .icon.busy { animation: none; } .tile, .act { transition: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
-<main>
-  <div id="viewport" role="region" aria-label="The edit, playing from its source clips"><div id="stage"></div></div>
-  <aside>
-    <h1 id="title">Play this edit</h1>
-    <p class="quiet" id="what"></p>
-    <nav class="pick" aria-label="Choose what to play">
-      <label>Line <select id="refs"></select></label>
-      <label>Version <select id="versions"></select></label>
-    </nav>
-    <div class="bar">
-      <button id="play" type="button">Play</button>
-      <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the edit">
-      <span id="clock" aria-live="off">0.0 / 0.0 s</span>
-      <button id="export" type="button" title="Render this version at full size once, keep it and share it">Export</button>
-    </div>
-    <p class="quiet" id="exported" aria-live="polite"></p>
-    <ol id="list" aria-label="Segments of the edit"></ol>
-    <div class="notes" id="notes"></div>
-  </aside>
+<main id="home" data-screen="app" hidden>
+  <h1 class="unseen">Videos</h1>
+  <div id="stages"></div>
 </main>
-<script>
-(async () => {
-  const $ = id => document.getElementById(id);
+<main id="full" data-screen="app" hidden>
+  <header class="top">
+    <a class="act" href="/" aria-label="All videos"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 id="title"></h1>
+    <span id="export-place"></span>
+  </header>
+  <div id="viewport" role="region" aria-label="The video"><div id="stage"></div></div>
+  <div class="bar">
+    <button id="play" class="act" type="button" aria-label="Play"><svg viewBox="0 0 24 24" class="icon play" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="icon pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    <input id="scrub" type="range" min="0" value="0" step="1" aria-label="Position in the video">
+  </div>
+</main>
+<template id="tile">
+  <li class="piece">
+    <a class="tile"><video muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="cue" aria-hidden="true"></span></a>
+    <div class="under"><h2 class="name"></h2></div>
+  </li>
+</template>
+<template id="export">
+  <span class="export" data-state="ready">
+    <button class="act" type="button" aria-label="Export">
+      <svg viewBox="0 0 24 24" class="icon export-mark" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      <svg viewBox="0 0 24 24" class="icon busy" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>
+      <svg viewBox="0 0 24 24" class="icon failed" aria-hidden="true"><path d="M12 7v6m0 4h.01M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"/></svg>
+    </button>
+    <a class="act" target="_blank" rel="noreferrer" aria-label="Open the exported video"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M14 5h5v5m0-5-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg></a>
+  </span>
+</template>
+<script type="module">
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const named = { piece: params.get('piece'), ref: params.get('ref') };
+const homeList = async () => (await (await fetch('/home.json')).json()).pieces;
+
+// Export: the accept workflow for a done piece's version on the screen; the icon turns while the run goes and becomes the link to
+// the shared file. No words are shown; each state is named for a screen reader only. The server starts nothing for a piece not done.
+const ENDED = ['failed', 'cancelled', 'expired', 'held-for-review', 'held-stale', 'engine-error'];
+function exportAction({ piece, head }) {
+  const action = $('export').content.firstElementChild.cloneNode(true);
+  const button = action.querySelector('button'), link = action.querySelector('a');
+  const at = (path, more) => `${path}?piece=${encodeURIComponent(piece)}&${more}`;
+  const showing = (state, words) => { action.dataset.state = state; button.setAttribute('aria-label', words); button.disabled = state === 'busy'; };
+  button.addEventListener('click', async event => {
+    event.preventDefault();
+    showing('busy', 'Exporting');
+    try {
+      const started = await (await fetch(at('/export', `ref=${encodeURIComponent(head)}`), { method: 'POST' })).json();
+      if (!started.run) throw new Error(started.error ?? 'the export did not start');
+      for (;;) {
+        const now = await (await fetch(at('/export.json', `run=${encodeURIComponent(started.run)}`))).json();
+        if (now.error) throw new Error(now.error);
+        if (now.link) { link.href = now.link; showing('shared', 'Export'); return; }
+        if (ENDED.includes(now.status)) throw new Error(`the export ${now.status}: ${now.failed.join('; ') || started.run}`);
+        if (now.status === 'completed') { showing('ready', 'Export'); return; }
+        await new Promise(done => setTimeout(done, 3000));
+      }
+    } catch (error) { showing('failed', `The export could not run: ${error.message}`); }
+  });
+  return action;
+}
+
+// Home: every piece at once. Each tile plays the preview already made for its main head, muted and looping, while it is on the screen.
+async function home() {
+  $('home').hidden = false;
+  const stages = $('stages'), tile = $('tile');
+  const ORDER = ['done', 'working', 'checking'];
+  const SPOKEN = { done: 'Done', working: 'In progress', checking: 'Being checked' };
+  const shown = new Map();
+  const seen = new IntersectionObserver(entries => {
+    for (const entry of entries) { if (entry.isIntersecting) entry.target.play().catch(() => {}); else entry.target.pause(); }
+  });
+  const tileOf = item => {
+    const key = `${item.piece} ${item.head} ${item.stage}`;
+    if (shown.has(key)) return shown.get(key);
+    const li = tile.content.firstElementChild.cloneNode(true);
+    const link = li.querySelector('.tile');
+    link.href = `/?piece=${encodeURIComponent(item.piece)}`;
+    link.setAttribute('aria-label', item.name);
+    li.querySelector('.name').textContent = item.name;
+    const video = li.querySelector('video');
+    video.addEventListener('loadedmetadata', () => li.classList.toggle('wide', video.videoWidth > video.videoHeight));
+    video.addEventListener('error', () => li.classList.add('empty'));
+    // Only a preview already made for this head plays; a head with none stays dark until its edit run makes one.
+    video.src = `/tile.mp4?piece=${encodeURIComponent(item.piece)}&head=${encodeURIComponent(item.head)}`;
+    seen.observe(video);
+    if (item.stage === 'done') li.querySelector('.under').append(exportAction(item));
+    shown.set(key, li);
+    return li;
+  };
+  const draw = async () => {
+    const pieces = await homeList();
+    const keep = new Set(pieces.map(item => `${item.piece} ${item.head} ${item.stage}`));
+    for (const [key, li] of shown) if (!keep.has(key)) { seen.unobserve(li.querySelector('video')); shown.delete(key); }
+    stages.replaceChildren(...ORDER.map(stage => {
+      const items = pieces.filter(item => item.stage === stage);
+      if (items.length === 0) return null;
+      const list = document.createElement('ul');
+      list.className = `stage ${stage}`;
+      list.setAttribute('aria-label', SPOKEN[stage]);
+      list.append(...items.map(tileOf));
+      return list;
+    }).filter(Boolean));
+  };
+  // A ref of any piece moved: the server says so once, and the tiles are drawn again from its one kept answer.
+  new EventSource('/home-events').addEventListener('pieces', () => draw().catch(() => {}));
+  await draw();
+  window.__home = { get tiles() { return [...shown.values()]; } };
+}
+
+// Full: one piece with its sound, a way back home, and Export when it is done. A page watches one ref: main, or ?ref=.
+async function full() {
+  $('full').hidden = false;
+  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), title = $('title');
   const make = (tag, attrs = {}) => Object.assign(document.createElement(tag), attrs);
-  const viewport = $('viewport'), stage = $('stage'), scrub = $('scrub'), playButton = $('play'), clock = $('clock'), list = $('list'), what = $('what'), notes = $('notes'), title = $('title');
-  // A page watches one ref: main, or the one named by ?ref=.
-  const refName = new URLSearchParams(location.search).get('ref');
-  const query = refName ? `ref=${encodeURIComponent(refName)}` : '';
+  const query = [named.piece ? `piece=${encodeURIComponent(named.piece)}` : '', named.ref ? `ref=${encodeURIComponent(named.ref)}` : ''].filter(Boolean).join('&');
   const at = (path, more = '') => `${path}?${[query, more].filter(Boolean).join('&')}`;
   let plan = await (await fetch(at('/plan.json'))).json();
+  const piece = plan.piece.replace('project_folder:', '');
   stage.style.width = `${plan.width}px`; stage.style.height = `${plan.height}px`;
 
+  const listed = (await homeList().catch(() => [])).find(item => item.piece === piece);
+  title.textContent = listed?.name ?? piece;
+  document.title = title.textContent;
+  const showExport = () => { $('export-place').replaceChildren(...(listed?.stage === 'done' && listed.head === plan.head ? [exportAction({ piece, head: plan.head })] : [])); };
+  showExport();
+
   function fit() {
-    const room = viewport.parentElement;
-    const scale = Math.min(Math.max(240, room.clientHeight - 40) / plan.height, Math.max(200, room.clientWidth - 340) / plan.width);
+    const room = $('full');
+    const free = room.clientHeight - room.querySelector('.top').offsetHeight - room.querySelector('.bar').offsetHeight - 56;
+    const scale = Math.min(Math.max(200, free) / plan.height, (room.clientWidth - 40) / plan.width);
     stage.style.transform = `scale(${scale})`;
     viewport.style.width = `${plan.width * scale}px`; viewport.style.height = `${plan.height * scale}px`;
   }
@@ -82,14 +219,13 @@
   // One video holds the picture and the narration, so one clock drives both and a seek moves both.
   const main = make('video', { id: 'main', src: at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`), preload: 'auto', playsInline: true });
   stage.append(main);
-  let overlays = [];
-  let images = [];
+  let overlays = [], images = [];
   function drawLayers() {
     overlays.forEach(row => row.video.remove());
     images.forEach(row => row.img.remove());
     overlays = plan.overlays.map(row => {
       const video = make('video', { className: 'layer', muted: true, playsInline: true, preload: 'auto', src: row.media });
-      video.muted = true; video.style.display = 'none';
+      video.muted = true; video.hidden = true;
       stage.append(video);
       return { ...row, video };
     });
@@ -117,63 +253,31 @@
     images.forEach(row => { row.img.style.display = time >= row.start && time < row.end ? 'block' : 'none'; });
     overlays.forEach(row => {
       const layerTime = time - row.start;
-      if (layerTime < 0) { row.video.style.display = 'none'; if (!row.video.paused) row.video.pause(); return; }
-      row.video.style.display = 'block';
+      if (layerTime < 0) { row.video.hidden = true; if (!row.video.paused) row.video.pause(); return; }
+      row.video.hidden = false;
       if (!row.video.seeking && Math.abs(row.video.currentTime - layerTime) > 0.08) row.video.currentTime = layerTime;
       if (!main.paused && row.video.paused && layerTime < row.video.duration) row.video.play().catch(() => {});
       if (main.paused && !row.video.paused) row.video.pause();
     });
-    const index = plan.segments.reduce((at, segment, i) => (segment.start <= time + 1e-3 ? i : at), 0);
-    list.querySelectorAll('button').forEach((button, i) => { if (i === index) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
     if (document.activeElement !== scrub) scrub.value = String(Math.round(time * 1000));
-    clock.textContent = `${time.toFixed(1)} / ${total.toFixed(1)} s`;
-    playButton.textContent = main.paused ? 'Play' : 'Pause';
+    playButton.classList.toggle('playing', !main.paused);
+    playButton.setAttribute('aria-label', main.paused ? 'Play' : 'Pause');
   }
-  // The layers follow the picture's own time every animation frame, and at once on a seek, play or pause.
-  (function keepUp() { syncLayers(); requestAnimationFrame(keepUp); })();
-  ['seeked', 'play', 'pause', 'ended'].forEach(name => main.addEventListener(name, syncLayers));
+  // The layers follow the picture's own time every animation frame while it plays, and at once on a seek, play or pause.
+  let frame = 0;
+  const keepUp = () => { syncLayers(); frame = main.paused ? 0 : requestAnimationFrame(keepUp); };
+  main.addEventListener('play', () => { cancelAnimationFrame(frame); keepUp(); });
+  ['seeked', 'pause', 'ended', 'timeupdate'].forEach(name => main.addEventListener(name, syncLayers));
+  syncLayers();
 
-  const note = text => notes.append(make('p', { className: 'quiet', textContent: text }));
-  const operationWords = operation => {
-    const span = operation.in_child ? ` at ${operation.in_child.start.toFixed(1)} to ${operation.in_child.end.toFixed(1)} s` : operation.in_parent ? ` (was ${operation.in_parent.start.toFixed(1)} to ${operation.in_parent.end.toFixed(1)} s)` : '';
-    const what = operation.segment ? `segment ${operation.segment}` : operation.layer;
-    return `${operation.op.replace('-', ' ')} ${what}${span}`;
-  };
-  function describe() {
-    title.textContent = `${plan.piece.replace('project_folder:', '')}, version ${plan.generation}`;
-    what.textContent = `${plan.segments.length} segments, ${total.toFixed(1)} seconds, 540p. ${plan.prepared.rendered.length} of ${plan.prepared.segments} segments were made for this version (${plan.prepared.rendered.join(', ') || 'none'}); ${plan.prepared.reused} came from the cache. No full video is exported.`;
-    list.replaceChildren();
-    plan.segments.forEach(segment => {
-      const li = make('li');
-      const button = make('button', { type: 'button' });
-      button.append(make('span', { textContent: segment.id }), make('span', { className: 'tag', textContent: segment.change ? segment.change.replace('-segment', '') : '', hidden: !segment.change }), make('span', { className: 'num', textContent: `${segment.start.toFixed(1)} s` }));
-      button.addEventListener('click', () => { main.currentTime = segment.start; });
-      li.append(button); list.append(li);
-    });
-    notes.replaceChildren();
-    note(`Version ${plan.head.slice(0, 12)} of ${plan.ref}${plan.parent ? `, after ${plan.parent.slice(0, 12)}` : ''}.`);
-    if (plan.operations.length) {
-      note(`What landed (${plan.operations.length} operation${plan.operations.length === 1 ? '' : 's'}):`);
-      plan.operations.forEach(operation => note(`- ${operationWords(operation)}`));
-    }
-    if (plan.removed.length) note(`Removed since the parent: ${plan.removed.join(', ')}.`);
-    if (plan.local_only.length) note(`Local only, not in Files: ${plan.local_only.map(entry => entry.name.split('/').slice(-1)[0] + (entry.missing ? ' (missing)' : '')).join(', ')}.`);
-    note('Narration here is laid at its recorded level; the final render sets the mastered loudness.');
-  }
-  describe();
-
-  // A new head arrives over server-sent events: the page swaps to it, keeps its play position and its play or pause, and
-  // says what landed. Nothing here asks the server whether anything changed.
-  let shown = plan.head;
-  const events = new EventSource(at('/events'));
-  events.addEventListener('head', async event => {
+  // A new head arrives over server-sent events: the page swaps to it and keeps its play position and its play or pause.
+  let shownHead = plan.head;
+  new EventSource(at('/events')).addEventListener('head', async event => {
     const landed = JSON.parse(event.data);
-    if (landed.head === shown) return;
-    const position = main.currentTime;
-    const playing = !main.paused;
+    if (landed.head === shownHead) return;
+    const position = main.currentTime, playing = !main.paused;
     plan = await (await fetch(at('/plan.json'))).json();
-    shown = plan.head;
-    total = main.duration;
+    shownHead = plan.head;
     main.src = at('/preview.mp4', `head=${encodeURIComponent(plan.head)}`);
     await new Promise(done => main.addEventListener('loadedmetadata', done, { once: true }));
     total = main.duration;
@@ -182,75 +286,27 @@
     main.currentTime = Math.min(position, Math.max(0, total - 0.05));
     await new Promise(done => { if (!main.seeking) done(); else main.addEventListener('seeked', done, { once: true }); });
     if (playing) main.play().catch(() => {});
-    describe();
-    showChoices();
+    showExport();
     window.__landed = { head: plan.head, at: performance.timeOrigin + performance.now(), server_at: landed.at };
   });
 
-  // Choose what to play: a line (a ref, which follows its head) or one saved version of the line being played. Choosing opens
-  // the page on it. The lists are filled without holding up the player, a failed read says so and is tried again, and the
-  // server says when a ref moves (event "choices") so the lists are read again then.
-  const refsSelect = $('refs'), versionsSelect = $('versions');
-  const open = value => { location.search = value === 'main' ? '' : `?ref=${encodeURIComponent(value)}`; };
-  const when = text => new Date(text).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  let choicesAsked = 0, choicesRetry = null;
-  async function showChoices() {
-    const asked = ++choicesAsked;
-    clearTimeout(choicesRetry);
-    try {
-      const response = await fetch(at('/versions.json'));
-      if (!response.ok) throw new Error(`the server answered ${response.status}`);
-      const choices = await response.json();
-      if (asked !== choicesAsked) return;
-      const onLine = choices.refs.some(item => item.ref === (refName || 'main'));
-      refsSelect.replaceChildren(...(onLine ? [] : [make('option', { value: '', textContent: 'One saved version', disabled: true, selected: true })]),
-        ...choices.refs.map(item => make('option', { value: item.ref, selected: item.ref === (refName || 'main'), textContent: `${item.ref}${item.label ? ` (${item.label})` : ''}` })));
-      versionsSelect.replaceChildren(...choices.versions.map(item => make('option', { value: item.id, selected: item.id === plan.head, textContent: `${item.label ?? `version ${item.generation}`} \u00b7 ${when(item.made_at)}` })));
-    } catch (error) {
-      if (asked !== choicesAsked) return;
-      const failed = text => make('option', { value: '', textContent: text, disabled: true, selected: true });
-      refsSelect.replaceChildren(failed('Could not read the lines, trying again'));
-      versionsSelect.replaceChildren(failed('Could not read the versions, trying again'));
-      choicesRetry = setTimeout(showChoices, 2000);
-    }
-  }
-  refsSelect.addEventListener('change', () => open(refsSelect.value));
-  versionsSelect.addEventListener('change', () => open(versionsSelect.value));
-  events.addEventListener('choices', showChoices);
-  showChoices();
-
-  // Export: the version on the screen goes to the accept workflow (full size once, kept, shared). The page shows the run as it goes
-  // and the link when there is one; nothing is rendered here.
-  const exportButton = $('export'), exported = $('exported');
-  const say = (words, link) => { exported.replaceChildren(words); if (link) exported.append(' ', make('a', { href: link, textContent: link, target: '_blank', rel: 'noreferrer' })); };
-  exportButton.addEventListener('click', async () => {
-    exportButton.disabled = true;
-    try {
-      const started = await (await fetch(`/export?ref=${encodeURIComponent(plan.head)}`, { method: 'POST' })).json();
-      if (!started.run) throw new Error(started.error ?? 'the export did not start');
-      for (;;) {
-        const now = await (await fetch(`/export.json?run=${encodeURIComponent(started.run)}`)).json();
-        if (now.error) throw new Error(now.error);
-        if (now.link) { say('Exported and shared:', now.link); break; }
-        if (['failed', 'cancelled', 'expired', 'held-for-review', 'held-stale', 'engine-error'].includes(now.status)) { say(`The export ${now.status}: ${now.failed.join('; ') || 'see the run ' + started.run}`); break; }
-        if (now.status === 'completed') { say('The export finished; its run is ' + started.run + '.'); break; }
-        say(`Exporting version ${plan.generation}: ${now.status}${now.waiting.length ? ', at ' + now.waiting.join(', ') : ''}`);
-        await new Promise(done => setTimeout(done, 3000));
-      }
-    } catch (error) { say(`The export could not run: ${error.message}`); }
-    exportButton.disabled = false;
-  });
-
-  playButton.addEventListener('click', () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play(); } else main.pause(); });
+  const toggle = () => { if (main.paused) { if (main.ended) main.currentTime = 0; main.play().catch(() => {}); } else main.pause(); };
+  playButton.addEventListener('click', toggle);
+  viewport.addEventListener('click', toggle);
   scrub.addEventListener('input', () => { main.currentTime = Number(scrub.value) / 1000; });
   addEventListener('keydown', event => {
+    if (event.key === 'Escape') { location.href = '/'; return; }
     if (event.target.tagName === 'BUTTON' && event.key === ' ') return;
-    if (event.key === ' ') { event.preventDefault(); playButton.click(); }
+    if (event.key === ' ') { event.preventDefault(); toggle(); }
     if (event.key === 'ArrowLeft') main.currentTime = Math.max(0, main.currentTime - 1);
     if (event.key === 'ArrowRight') main.currentTime = Math.min(total, main.currentTime + 1);
   });
+  // Opened by a click on its tile, it plays with its sound at once; where the browser holds sound back, the play icon waits.
+  main.play().catch(() => syncLayers());
   window.__player = { main, get overlays() { return overlays; }, get plan() { return plan; }, get t() { return main.currentTime; }, seek: time => { main.currentTime = time; }, play: () => main.play(), pause: () => main.pause(), get total() { return total; } };
-})();
+}
+
+if (named.piece || named.ref) await full(); else await home();
 </script>
 </body>
 </html>

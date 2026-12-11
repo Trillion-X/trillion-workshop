@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readMadeFrom } from '../../content-identity/read-data/made-from.mjs';
-import { openVersion, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
+import { cacheOfPiece, keptPreviewOf, labelOfPiece, nameOfPiece, notePreviewOf, openVersion, piecesOfRows, previewOfVersion, startPlayer, readLabel } from '../do-work/play-an-edit.mjs';
 import { EDIT_PATH, readHead } from '../do-work/head.mjs';
 import { startStream } from '../do-work/files-road.mjs';
 
@@ -242,16 +242,21 @@ test('the player hears a ref move from the database, swaps only that ref, and re
 
     // A move of an open ref, announced by its position, swaps that ref and no other.
     at['try/x'] = hex('b');
-    rows = [{ position: 11, ref: 'try/x' }];
+    rows = [{ position: 11, ref: 'try/x', source: 'ref:project_folder:p#try/x' }];
     await heard.onNotify(11);
     assert.equal(await head('try/x'), hex('b'));
     assert.equal(await head('main'), hex('a'));
     const asking = asked.at(-1);
     assert.match(asking.sql, /place' = 'refs'/);
-    assert.equal(asking.params[1], 'ref:project_folder:p#%');
+    assert.equal(asking.params[1], 'ref:project_folder:%');
 
-    // A ref no page watches, and a notice that names no ref of this piece, move nothing.
-    rows = [{ position: 12, ref: 'try/nobody-watches' }];
+    // A ref no page watches, the same ref name on another piece, and a notice that names no ref, move nothing.
+    rows = [{ position: 12, ref: 'try/nobody-watches', source: 'ref:project_folder:p#try/nobody-watches' }];
+    await heard.onNotify(12);
+    at['try/x'] = hex('a');
+    rows = [{ position: 12, ref: 'try/x', source: 'ref:project_folder:other#try/x' }];
+    await heard.onNotify(12);
+    assert.equal(await head('try/x'), hex('b'), 'a move of another piece\'s ref of the same name moves nothing here');
     await heard.onNotify(12);
     rows = [];
     await heard.onNotify(13);
@@ -299,7 +304,7 @@ test('the page lists every line of the piece and the versions of the line it is 
     listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
     ask: async (database, sql, params) => {
       if (/max\(position\)/.test(sql)) return [{ top: 5 }];
-      if (/from row_changes/.test(sql)) return [{ position: 6, ref: 'try/v31-gap' }];
+      if (/from row_changes/.test(sql)) return [{ position: 6, ref: 'try/v31-gap', source: 'ref:project_folder:p#try/v31-gap' }];
       asked.push({ sql, params });
       if (/from ref_heads/.test(sql)) return lines;
       assert.deepEqual(params, ['project_folder:p', params[1]]);
@@ -462,11 +467,15 @@ test('the Export route starts the accept workflow for the piece and the version 
   const cache = mkdtempSync(join(tmpdir(), 'player-export-'));
   const started = [];
   const runId = '1796000000-1-workflow_accept-a-version-and-render-its-final';
+  let stages = [{ piece: 'p', title: 'project_folder:p', head: hex('a'), generation: 1, done: false, checking: false }];
+  let heard = null;
   const reads = {
     readHead: ({ ref }) => ({ thing: 'project_folder:p', ref, head: hex('a'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
     readSmall: () => Buffer.from(editA),
     startStream: async () => ({ address: identity => identity, stop() {} }),
     previewSegments: async () => { const file = join(cache, `${Math.random()}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    ask: async (database, sql) => (/max\(position\)/.test(sql) ? [{ top: 0 }] : /from row_changes/.test(sql) ? [{ position: 1, ref: 'release/accepted/aaaaaaaa', source: 'ref:project_folder:p#release/accepted/aaaaaaaa' }] : /release\/accepted/.test(sql) ? stages : []),
+    listen: handlers => { heard = handlers; return { stop() {} }; },
     exporter: {
       start: async input => { started.push(input); return { run: runId }; },
       status: async run => {
@@ -477,6 +486,13 @@ test('the Export route starts the accept workflow for the piece and the version 
   };
   const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
   try {
+    // Only an approved piece is exported: one that is not done is refused, and nothing starts.
+    const early = await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' });
+    assert.equal(early.status, 409);
+    assert.deepEqual(started, []);
+    // The piece is accepted (its ref moves): the home list is read again once, and Export starts.
+    stages = [{ ...stages[0], done: true }];
+    await heard.onNotify(1);
     const run = await (await fetch(`${url}export?ref=${encodeURIComponent(hex('a'))}`, { method: 'POST' })).json();
     assert.deepEqual(started, [{ database: 'd', piece: 'p', ref: hex('a') }]);
     const refused = await fetch(`${url}export.json?run=1796000000-2-workflow_make-one-piece-edit`);
@@ -516,4 +532,108 @@ test('an export run is read for the page: its step, its failures and the share l
   input.ref = hex('b');
   await assert.rejects(exporter.status(started.run), /different version/);
   assert.equal(exportStatus({ status: 'completed' }, { url: 'https://example.test/help' }).link, null);
+});
+
+test('each piece reads under its own label and keeps its own cache beside the started piece\'s', () => {
+  const first = readLabel('part-4');
+  assert.equal(labelOfPiece('part-4', undefined), first);
+  assert.equal(labelOfPiece('part-4', `${readLabel('part-3')}:sm5,${first}:home`), `${first}:home`);
+  assert.equal(labelOfPiece('part-4', `${readLabel('part-40')}:x`), first, 'a label of a piece whose name only starts the same is not this piece\'s');
+  assert.equal(cacheOfPiece({ piece: 'part-3', cache: '/w/.git/scratch/part-3/preview-cache' }, 'part-3'), '/w/.git/scratch/part-3/preview-cache');
+  assert.equal(cacheOfPiece({ piece: 'part-3', cache: '/w/.git/scratch/part-3/preview-cache' }, 'part-4'), '/w/.git/scratch/part-4/preview-cache');
+  assert.throws(() => cacheOfPiece({ piece: 'part-3', cache: '/tmp/somewhere' }, 'part-4'), /Only part-3 can be played/);
+});
+
+test('the home list is every piece in stage order, done first, then in progress, then being checked, each with one short name', () => {
+  const rows = [
+    { piece: 'c', title: 'project_folder:c', head: hex('c'), generation: '3', made_at: '3', done: false, checking: true },
+    { piece: 'part-1-series', title: 'project_folder:part-1-series', head: hex('a'), generation: '9', made_at: '2', done: false, checking: false },
+    { piece: 'six', title: 'Six Forehand Tips', head: hex('b'), generation: '7', made_at: '1', done: true, checking: true },
+  ];
+  assert.deepEqual(piecesOfRows(rows).map(item => [item.piece, item.stage, item.name]),
+    [['six', 'done', 'Six Forehand Tips'], ['part-1-series', 'working', 'Part 1 series'], ['c', 'checking', 'C']]);
+  assert.equal(nameOfPiece({ piece: 'x', title: 'project_folder:x' }), 'X');
+});
+
+test('one server shows every piece: the bare address is home, a named piece plays from its own cache and label, and the list is read once until a ref moves', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'player-home-'));
+  const cache = join(root, 'p', 'preview-cache');
+  const loads = [];
+  let asks = 0;
+  let notify = null;
+  const reads = {
+    readHead: ({ piece, ref }) => {
+      if (piece === 'broken') throw new Error('project_folder:broken has no version at main.');
+      return { thing: `project_folder:${piece}`, ref, head: hex(piece === 'p' ? 'a' : 'b'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) };
+    },
+    readSmall: () => Buffer.from(editA),
+    startStream: async (identities, label) => ({ address: identity => identity, stop() {}, label }),
+    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `${loads.length}.mp4`); writeFileSync(file, 'x'); return { out: file, segments: 2, segments_reused: 2, rendered: [], flat_reused: true, bytes: 1, mbps: 0.1 }; },
+    listen: ({ onNotify }) => { notify = onNotify; return { stop() {} }; },
+    ask: async (database, sql) => {
+      if (/max\(position\)/.test(sql)) return [{ top: 0 }];
+      if (/from row_changes/.test(sql)) return [{ position: 2, ref: 'main', source: 'ref:project_folder:q#main' }];
+      asks += 1;
+      return [{ piece: 'q', title: 'Q piece', head: hex('b'), generation: 2, made_at: '2', done: true, checking: false },
+        { piece: 'p', title: 'project_folder:p', head: hex('a'), generation: 1, made_at: '1', done: false, checking: false }];
+    },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    const page = await (await fetch(url)).text();
+    assert.match(page, /id="home"/);
+    const home = await (await fetch(`${url}home.json`)).json();
+    assert.deepEqual(home.pieces.map(item => [item.piece, item.stage, item.name]), [['q', 'done', 'Q piece'], ['p', 'working', 'P']]);
+    await fetch(`${url}home.json`);
+    assert.equal(asks, 1, 'the home list is read once until a ref moves');
+    // The started piece still answers with no piece named (a page opened at ?ref=, the keep check's plan.json).
+    assert.equal((await (await fetch(`${url}plan.json`)).json()).piece, 'project_folder:p');
+    const other = await (await fetch(`${url}plan.json?piece=q`)).json();
+    assert.equal(other.piece, 'project_folder:q');
+    assert.equal(loads.at(-1), join(root, 'q', 'preview-cache'), 'another piece keeps its own cache beside the started one');
+    assert.equal((await fetch(`${url}preview.mp4?piece=q`)).status, 200);
+    // A piece that cannot load answers its reason, and is not loaded again on every ask.
+    const broken = await fetch(`${url}preview.mp4?piece=broken`);
+    assert.equal(broken.status, 500);
+    assert.match((await broken.json()).error, /no version at main/);
+    assert.equal((await fetch(`${url}plan.json?piece=..%2Fx`)).status, 500, 'a piece name is never a path');
+    // A ref of any piece moves: the home list is read again.
+    await notify(2);
+    await fetch(`${url}home.json`);
+    assert.equal(asks, 2);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a home tile plays only a preview already made for its head: it never renders and never reads Files', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'player-tile-'));
+  const cache = join(root, 'p', 'preview-cache');
+  const other = join(root, 'q', 'preview-cache');
+  const loads = [];
+  const reads = {
+    readHead: ({ piece, ref }) => ({ thing: `project_folder:${piece}`, ref, head: hex(piece === 'p' ? 'a' : 'b'), generation: 1, parent: null, parentEditIdentity: null, files: {}, editIdentity: identityOf(editA) }),
+    readSmall: () => Buffer.from(editA),
+    startStream: async () => ({ address: identity => identity, stop() {} }),
+    previewSegments: async ({ cache: folder }) => { loads.push(folder); const file = join(folder, `flat-1f-${String(loads.length).repeat(64).slice(0, 64)}.mp4`); writeFileSync(file, 'picture'); return { out: file, segments: 1, segments_reused: 1, rendered: [], flat_reused: true, bytes: 7, mbps: 0.1 }; },
+  };
+  const { server, url } = await startPlayer({ database: 'd', piece: 'p', ref: 'main', cache }, reads);
+  try {
+    // The started piece was loaded, so its head's preview is named in its cache and the tile plays it.
+    assert.equal((await fetch(`${url}tile.mp4?head=${hex('a')}`)).status, 200);
+    // Another piece that nobody opened has no preview: the tile is refused, and nothing is loaded or rendered for it.
+    const before = loads.length;
+    assert.equal((await fetch(`${url}tile.mp4?piece=q&head=${hex('b')}`)).status, 404);
+    assert.equal(loads.length, before);
+    // An edit run's preview, named by its made-from record, is a tile's too.
+    mkdirSync(other, { recursive: true });
+    const made = join(other, `flat-1f-${'c'.repeat(64)}.mp4`);
+    writeFileSync(made, 'made by the edit run');
+    writeFileSync(`${made}.made-from.json`, JSON.stringify({ version: hex('b') }));
+    const tile = await fetch(`${url}tile.mp4?piece=q&head=${hex('b')}`);
+    assert.equal(tile.status, 200);
+    assert.equal(await tile.text(), 'made by the edit run');
+    assert.equal(loads.length, before);
+    assert.equal(keptPreviewOf(other, 'not a head'), null);
+    notePreviewOf(other, hex('d'), '/elsewhere/flat-1f-x.mp4');
+    assert.equal(keptPreviewOf(other, hex('d')), null, 'a preview outside the piece\'s cache is never named');
+  } finally { server.closeAllConnections(); server.close(); }
 });
