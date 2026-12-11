@@ -47,6 +47,7 @@ import { refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-
 import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
 import { writer } from './meaning.mjs';
+import { sourceText } from './say-why.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -102,6 +103,14 @@ export async function writeRows({ database, statements, pin = null }, run) {
 const pinOf = source => (typeof source.computer === 'string' && source.computer.trim() ? source.computer.trim().split(/\s+/)[0] : null);
 const list = value => (typeof value === 'string' ? (() => { try { return JSON.parse(value); } catch { return null; } })() : value);
 const first = (row, fields) => fields.map(field => row[field]).find(value => (typeof value === 'string' && value.trim()) || typeof value === 'number');
+const firstSourceWords = (row, reading) => {
+  const limits = { ...CONVENTIONS.reading, max_chars: reading.words_max_chars };
+  for (const field of reading.words_fields) {
+    const words = sourceText(row[field], limits);
+    if (words) return words;
+  }
+  return '';
+};
 
 /** One library row as a crossing row, or why it cannot be crossed. */
 export function crossingRow(row, source, reading = READING) {
@@ -118,7 +127,7 @@ export function crossingRow(row, source, reading = READING) {
   if (isStale(row, reading)) return { id, why: 'its words or the describer changed since it was described', stale: true };
   return { id, row: {
     id, name: String(first(row, reading.name_fields) ?? raw).slice(0, reading.name_max_chars),
-    description: String(first(row, reading.words_fields) ?? '').slice(0, reading.words_max_chars),
+    description: firstSourceWords(row, reading),
     mechanism: fields.mechanism, operates_on: fields.operates_on,
     needs: Array.isArray(fields.needs) ? fields.needs.filter(need => need && typeof need === 'object') : [],
     produces: Array.isArray(fields.produces) ? fields.produces : [],
