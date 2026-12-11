@@ -83,7 +83,7 @@ export function manifestRequestsIn(file, text, { workspacePatterns = false, buil
 /** Conventional build inputs have no path token to rewrite. Inspect only the
  *  pinned source names and the manifest's actual configuration, not the host's
  *  filesystem. This covers implicit build.rs, library and modern binary targets.
- *  Edition inheritance and legacy manually configured target inference remain
+ *  Edition inheritance with explicit targets and legacy manually configured target inference remain
  *  Cargo's responsibility; do not guess them here. */
 export function implicitBuildTargetsIn(file, text, sourcePaths) {
   if (!isManifest(file)) return [];
@@ -128,10 +128,13 @@ export function implicitBuildTargetsIn(file, text, sourcePaths) {
   const explicit = bins.filter(bin => typeof bin.get('name') === 'string');
   const packageName = config.get('package.name');
   const edition = config.get('package.edition');
-  // A workspace-inherited edition is not in the local manifest. Only infer
-  // automatic binaries when the local edition or explicit autobins establishes it.
+  // Cargo infers binaries in every edition when no [[bin]] target is supplied.
+  // With explicit binary targets the 2015 default disables additional inference;
+  // modern editions enable it. A workspace-inherited edition with explicit bins
+  // still needs its workspace manifest to settle that default.
   const auto = config.get('package.autobins') === true ||
-    (config.get('package.autobins') !== false && ['2018','2021','2024'].includes(edition));
+    (config.get('package.autobins') !== false &&
+      (bins.length === 0 || ['2018','2021','2024'].includes(edition)));
   const candidates = new Map();
   if (sourcePaths.has(prefix + 'src/main.rs')) candidates.set(packageName,['src/main.rs']);
   for (const path of sourcePaths) {
