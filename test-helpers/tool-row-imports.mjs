@@ -827,9 +827,18 @@ function checkRow(rowFile, desc) {
       }
     }
     // A file the module reads at run time (read-data/whole-file.mjs reads large-file.json) is laid out beside it, as an import is.
-    for (const read of readsOf(src)) {
+    // A literal source-relative URL may also name a child script. Its exact source bytes and imports must
+    // be available if the caller selects that script, but the URL alone does not prove its execution.
+    // Reuse the shared source parser: comments, computed paths and unresolved/generated URLs are not new mounts.
+    const codeUrls = new Set(!pyFile && src.includes('import.meta.url')
+      ? (programSource(ws)?.modules ?? []).filter(request => request.how === 'url'
+        && typeof request.specifier === 'string' && isRelative(request.specifier)
+        && !/[%?#]/u.test(request.specifier) && /\.(mjs|js|cjs|ts)$/u.test(request.specifier))
+        .map(request => request.specifier) : []);
+    for (const read of new Set([...readsOf(src), ...codeUrls])) {
       const file = path.posix.normalize(path.posix.join(path.posix.dirname(ws), read));
-      if (!fileSet.has(file) || /\.(mjs|js|cjs|ts)$/.test(file)) continue;
+      const code = /\.(mjs|js|cjs|ts)$/.test(file);
+      if (!fileSet.has(file) || (code && !codeUrls.has(read))) continue;
       const [, pkg, ...rest] = file.split('/');
       const place = path.posix.normalize(path.posix.join(path.posix.dirname(installed), read));
       const placeRoot = rootOf(place, file);
@@ -839,7 +848,8 @@ function checkRow(rowFile, desc) {
         if (!seen.has(key)) { seen.add(key); findings.push({ kind: 'read-file-not-packed', from: ws, read, needs: file, pkg }); }
         if (own) layAt(placeRoot, pkg, rest.join('/'));
       }
-      readFiles.add(file);
+      if (code) queue.push({ ws: file, from: ws, at: place });
+      else readFiles.add(file);
       (own ? ownReached : plain).add(file);
     }
   }
